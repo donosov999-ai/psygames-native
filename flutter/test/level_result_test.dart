@@ -1,6 +1,7 @@
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -89,6 +90,68 @@ void main() {
     expect(find.byKey(const Key('level-result-countdown')), findsNothing);
     await t.pump(const Duration(seconds: 4));
     expect(log, isEmpty);
+  });
+
+  testWidgets('unavailable next level keeps the victory and leaves settings usable', (t) async {
+    final calls = <String>[];
+    Future<void> show({required bool available}) => t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LevelResult(
+            passed: true,
+            level: 3,
+            score: '10 / 10',
+            onNext: available ? () => calls.add('next') : null,
+            nextUnavailable: available ? null : (message: 'No material', detail: '21.11'),
+            onSettings: () => calls.add('settings'),
+          ),
+        ),
+      ),
+    );
+    await show(available: true);
+    await t.tap(find.byKey(const Key('level-result-next')));
+    expect(calls, ['next']);
+    // The game rechecked its queue on tap and found it empty.
+    await show(available: false);
+    expect(find.text(L.t('levelDone').replaceAll('{n}', '3')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-next')), findsNothing);
+    expect(find.byKey(const Key('level-result-countdown')), findsNothing);
+    expect(find.text('No material'), findsOneWidget);
+    expect(find.text('21.11'), findsOneWidget);
+    await t.tap(find.byKey(const Key('level-result-score')));
+    await t.pump(const Duration(seconds: 3));
+    expect(calls, ['next']);
+    await t.tap(find.byKey(const Key('level-result-settings')));
+    expect(calls, ['next', 'settings']);
+  });
+
+  testWidgets('Aurora: unavailable next level fits a narrow screen with large text', (t) async {
+    LevelResult.effects = false;
+    await t.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    var settings = 0;
+    await t.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.5)),
+        child: AuroraFrame(theme: Theme.of(context), child: child!),
+      ),
+      home: Scaffold(body: LevelResult(
+        passed: true,
+        level: 3,
+        score: '10 / 10',
+        nextUnavailable: (message: L.t('srsAllDone'), detail: '21.11'),
+        onSettings: () => settings++,
+      )),
+    ));
+    expect(find.byKey(const Key('game-result')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-next')), findsNothing);
+    expect(find.byKey(const Key('level-result-countdown')), findsNothing);
+    final button = find.byKey(const Key('level-result-settings'));
+    await t.ensureVisible(button);
+    await t.pumpAndSettle();
+    await t.tap(button);
+    expect(settings, 1);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('🔴 анимация победы: звезда и искры у общего итога, у провала — нет', (t) async {

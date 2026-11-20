@@ -26,17 +26,47 @@ import 'level_ladder.dart';
 import 'reward_effects.dart';
 import 'ui_kit/game_result.dart';
 
+/// An honest result for games whose next level depends on available material.
+/// The caller supplies the reason/date; this component disables all launch paths.
+typedef LevelResultUnavailable = ({String message, String? detail});
+
+class LevelResultNotice extends StatelessWidget {
+  const LevelResultNotice({super.key, required this.unavailable});
+
+  final LevelResultUnavailable unavailable;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          unavailable.message,
+          key: const Key('level-result-unavailable'),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        if (unavailable.detail case final detail?)
+          Text(detail, textAlign: TextAlign.center),
+      ],
+    ),
+  );
+}
+
 class LevelResult extends StatefulWidget {
   const LevelResult({
     super.key,
     required this.passed,
-    required this.onNext,
+    this.onNext,
+    this.nextUnavailable,
+    this.nextLabel,
     this.level,
     this.score,
     this.details,
     this.onSettings,
     this.auto = true,
-  });
+  }) : assert((onNext == null) != (nextUnavailable == null));
 
   /// Уровень пройден (иначе — «Ещё раз» на том же).
   final bool passed;
@@ -51,7 +81,14 @@ class LevelResult extends StatefulWidget {
   final Widget? details;
 
   /// Старт следующей партии: после победы — следующий уровень, после провала — тот же.
-  final VoidCallback onNext;
+  final VoidCallback? onNext;
+
+  /// No playable next round. Do not show a button, make the card tappable,
+  /// or run the countdown in this state.
+  final LevelResultUnavailable? nextUnavailable;
+
+  /// Optional label for a game that knows the actual destination level.
+  final String? nextLabel;
 
   /// Вернуться к настройке игры. `null` — у игры её нет, кнопки нет.
   final VoidCallback? onSettings;
@@ -75,14 +112,21 @@ class LevelResult extends StatefulWidget {
   State<LevelResult> createState() => _LevelResultState();
 }
 
-class _LevelResultState extends State<LevelResult> with SingleTickerProviderStateMixin {
+class _LevelResultState extends State<LevelResult>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _countdown = AnimationController(
     vsync: this,
     duration: widget.passed ? LevelResult.winDelay : LevelResult.failDelay,
   );
   bool _gone = false;
 
-  bool get _auto => widget.auto && LevelResult.autoAdvance && !GamePreset.isWarmup;
+  bool _allowsAuto(LevelResult result) =>
+      result.onNext != null &&
+      result.auto &&
+      LevelResult.autoAdvance &&
+      !GamePreset.isWarmup;
+
+  bool get _auto => _allowsAuto(widget);
 
   @override
   void initState() {
@@ -91,6 +135,20 @@ class _LevelResultState extends State<LevelResult> with SingleTickerProviderStat
       if (s == AnimationStatus.completed) _go(widget.onNext);
     });
     if (_auto) _countdown.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant LevelResult oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.onNext != null && widget.onNext == null) {
+      _countdown.stop();
+      _gone = false;
+    } else if (oldWidget.onNext == null && widget.onNext != null) {
+      _gone = false;
+      if (_auto) _countdown.forward(from: 0);
+    } else if (_allowsAuto(oldWidget) && !_auto) {
+      _countdown.stop();
+    }
   }
 
   @override
@@ -113,11 +171,13 @@ class _LevelResultState extends State<LevelResult> with SingleTickerProviderStat
     return n == null ? L.t('done') : L.t('levelDone').replaceAll('{n}', '$n');
   }
 
-  String get _primaryLabel => widget.passed
-      ? (widget.level == null
-            ? L.t('nextLabel')
-            : '${L.t('nextLabel')} · ${L.t('label_level_short')} ${widget.level! + 1}')
-      : L.t('retry');
+  String get _primaryLabel =>
+      widget.nextLabel ??
+      (widget.passed
+          ? (widget.level == null
+                ? L.t('nextLabel')
+                : '${L.t('nextLabel')} · ${L.t('label_level_short')} ${widget.level! + 1}')
+          : L.t('retry'));
 
   /// Звёзды ЭТОЙ партии — из последней засчитанной победы на экране ([LevelLadder.lastWin]). Итог может
   /// открыться раньше, чем игра засчитает победу (у «Шульте» — так): строка подписана и появится, когда
@@ -127,7 +187,9 @@ class _LevelResultState extends State<LevelResult> with SingleTickerProviderStat
     return ValueListenableBuilder<({String gameId, int level, int stars})?>(
       valueListenable: LevelLadder.lastWin,
       builder: (_, last, _) {
-        if (last == null || last.level != widget.level) return const SizedBox.shrink();
+        if (last == null || last.level != widget.level) {
+          return const SizedBox.shrink();
+        }
         return Text(
           '★' * last.stars + '☆' * (3 - last.stars),
           key: const Key('level-result-stars'),
@@ -141,16 +203,29 @@ class _LevelResultState extends State<LevelResult> with SingleTickerProviderStat
   /// Значок исхода: победа — звезда с искрами (решение Дениса 13.11, пилот `reward_effects.dart`
   /// у всех игр), провал — значок «ещё раз».
   Widget _badge(double size, Color won, Color lost) {
-    if (!widget.passed) return Icon(Icons.replay_circle_filled_rounded, size: size, color: lost);
-    if (!LevelResult.effects) return Icon(Icons.emoji_events_rounded, size: size, color: won);
+    if (!widget.passed) {
+      return Icon(Icons.replay_circle_filled_rounded, size: size, color: lost);
+    }
+    if (!LevelResult.effects) {
+      return Icon(Icons.emoji_events_rounded, size: size, color: won);
+    }
     return SizedBox(
       width: size * 2.2,
       height: size,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          RewardStar(key: const Key('level-result-star'), enabled: true, size: size),
-          const Positioned.fill(child: VictorySparks(key: Key('level-result-sparks'), enabled: true)),
+          RewardStar(
+            key: const Key('level-result-star'),
+            enabled: true,
+            size: size,
+          ),
+          const Positioned.fill(
+            child: VictorySparks(
+              key: Key('level-result-sparks'),
+              enabled: true,
+            ),
+          ),
         ],
       ),
     );
@@ -182,7 +257,7 @@ class _LevelResultState extends State<LevelResult> with SingleTickerProviderStat
     return GestureDetector(
       key: const Key('level-result'),
       behavior: HitTestBehavior.translucent,
-      onTap: () => _go(widget.onNext),
+      onTap: widget.onNext == null ? null : () => _go(widget.onNext),
       child: body,
     );
   }
@@ -204,16 +279,20 @@ class _LevelResultState extends State<LevelResult> with SingleTickerProviderStat
         mainAxisSize: MainAxisSize.min,
         children: [
           ?widget.details,
+          if (widget.nextUnavailable case final unavailable?)
+            LevelResultNotice(unavailable: unavailable),
           if (_auto) ...[const SizedBox(height: 10), _progress(roles.selected)],
         ],
       ),
-      primary: GameResultAction(
-        key: const Key('level-result-next'),
-        label: _primaryLabel,
-        icon: widget.passed ? Icons.arrow_forward_rounded : Icons.replay,
-        trailing: widget.passed,
-        onTap: () => _go(widget.onNext),
-      ),
+      primary: widget.onNext == null
+          ? null
+          : GameResultAction(
+              key: const Key('level-result-next'),
+              label: _primaryLabel,
+              icon: widget.passed ? Icons.arrow_forward_rounded : Icons.replay,
+              trailing: widget.passed,
+              onTap: () => _go(widget.onNext),
+            ),
       pair: [
         if (widget.onSettings != null)
           GameResultAction(
@@ -253,17 +332,32 @@ class _LevelResultState extends State<LevelResult> with SingleTickerProviderStat
             ),
             if (widget.score != null) ...[
               const SizedBox(height: 8),
-              Text(widget.score!, key: const Key('level-result-score'), textAlign: TextAlign.center),
+              Text(
+                widget.score!,
+                key: const Key('level-result-score'),
+                textAlign: TextAlign.center,
+              ),
             ],
-            if (widget.details != null) ...[const SizedBox(height: 12), widget.details!],
+            if (widget.details != null) ...[
+              const SizedBox(height: 12),
+              widget.details!,
+            ],
             const SizedBox(height: 20),
-            if (_auto) ...[_progress(theme.colorScheme.primary), const SizedBox(height: 10)],
-            FilledButton.icon(
-              key: const Key('level-result-next'),
-              onPressed: () => _go(widget.onNext),
-              icon: Icon(widget.passed ? Icons.arrow_forward_rounded : Icons.replay),
-              label: Text(_primaryLabel),
-            ),
+            if (widget.nextUnavailable case final unavailable?)
+              LevelResultNotice(unavailable: unavailable),
+            if (_auto) ...[
+              _progress(theme.colorScheme.primary),
+              const SizedBox(height: 10),
+            ],
+            if (widget.onNext != null)
+              FilledButton.icon(
+                key: const Key('level-result-next'),
+                onPressed: () => _go(widget.onNext),
+                icon: Icon(
+                  widget.passed ? Icons.arrow_forward_rounded : Icons.replay,
+                ),
+                label: Text(_primaryLabel),
+              ),
             const SizedBox(height: 6),
             Row(
               children: [
@@ -281,7 +375,10 @@ class _LevelResultState extends State<LevelResult> with SingleTickerProviderStat
                     key: const Key('level-result-leave'),
                     onPressed: () => _go(() => GameShell.leaveFrom(context)),
                     icon: const Icon(Icons.exit_to_app),
-                    label: Text(L.t('pauseExitGame'), overflow: TextOverflow.ellipsis),
+                    label: Text(
+                      L.t('pauseExitGame'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ],
