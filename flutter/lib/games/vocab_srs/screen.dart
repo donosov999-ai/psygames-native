@@ -752,29 +752,24 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     if (completed == null) {
       return SizedBox(
         height: height,
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                LevelResultNotice(unavailable: unavailable!),
-                TextButton(
-                  key: const Key('level-result-settings'),
-                  onPressed: openSettings,
-                  child: Text(L.t('settings')),
-                ),
-              ],
-            ),
+        child: LevelResult.adapt(ReportOutcomeAdapter(
+          title: unavailable!.message,
+          details: unavailable.detail == null ? null : Text(unavailable.detail!),
+          action: GameResultAction(
+            key: const Key('level-result-settings'),
+            label: L.t('settings'),
+            icon: Icons.tune_rounded,
+            onTap: openSettings,
           ),
-        ),
+        )),
       );
     }
     final stats = _stats;
     return SizedBox(
       height: height,
-      child: LevelResult(
+      child: LevelResult.adapt(LevelOutcomeAdapter(
         passed: true,
-        level: completed,
+        playedLevel: completed,
         score:
             '${L.t('hud_correct')}: $_correct · ${L.t('hud_errors')}: $_wrong',
         details: stats == null
@@ -782,13 +777,13 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
             : Text(
                 '${L.t('srsLearnedLabel')}: ${stats.learned}/${stats.totalWords}',
               ),
-        onNext: _hasNext ? _start : null,
-        nextUnavailable: unavailable,
+        playNext: _hasNext ? _start : null,
+        unavailable: unavailable,
         nextLabel: _runs.level > completed
             ? '${L.t('sdkNextLevel')} · ${_runs.level}'
             : L.t('retry'),
-        onSettings: openSettings,
-      ),
+        settings: openSettings,
+      )),
     );
   }
 

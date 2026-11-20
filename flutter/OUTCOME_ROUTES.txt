@@ -1,0 +1,147 @@
+Canonical outcome routes · source inventory (not gameplay/visual coverage)
+shared-call=57 · adapter-call=87 · program-not-game=1
+1  |  shared-call  |  /games/digit-span  |  Запомни цифры  |  lib/games/digit_span/screen.dart
+2  |  shared-call  |  /games/memory-matrix  |  Матрица памяти (набор «Позиции»)  |  lib/games/memory_matrix/screen.dart
+3  |  shared-call  |  /games/corsi  |  Кубики Корси (Позиции: Блоки Корси)  |  lib/games/corsi/screen.dart
+4  |  shared-call  |  /games/spatial-span  |  Пространственный ряд (обратный) (Позиции: Наоборот)  |  lib/games/spatial_span/screen.dart
+5  |  shared-call  |  /games/listening-span  |  Слуховой охват  |  lib/games/listening_span/screen.dart
+6  |  shared-call  |  /games/reading-span  |  Reading Span: память  |  lib/games/reading_span/screen.dart
+7  |  adapter-call  |  /games/n-back  |  N-back: оперативная память  |  lib/games/n_back/screen.dart
+8  |  shared-call  |  /games/picture-pairs  |  Парные картинки  |  lib/games/picture_pairs/screen.dart
+9  |  shared-call  |  /games/ospan  |  OSpan: счёт+память  |  lib/games/ospan/screen.dart
+10  |  adapter-call  |  /games/mnemonics  |  Мнемоника: порядок  |  lib/games/mnemonics/screen.dart
+11  |  shared-call  |  /games/memory-palace  |  Дворец памяти  |  lib/games/memory_palace/screen.dart
+12  |  shared-call  |  /games/faces-names  |  Лица и имена  |  lib/games/faces_names/screen.dart
+13  |  shared-call  |  /games/word-pairs  |  Пары слов: память  |  lib/games/word_pairs/screen.dart
+14  |  adapter-call  |  /games/rmet  |  Прочти эмоцию  |  lib/games/rmet/screen.dart
+15  |  adapter-call  |  /games/vocab-srs  |  Словарь SRS  |  lib/games/vocab_srs/screen.dart
+16  |  shared-call  |  /games/semantic-sort  |  Сортировка слов  |  lib/games/semantic_sort/screen.dart
+17  |  shared-call  |  /games/cloze  |  Cloze: фразы  |  lib/games/cloze/screen.dart
+18  |  shared-call  |  /games/lexical-decision  |  Слово или нет?  |  lib/games/lexical_decision/screen.dart
+19  |  adapter-call  |  /games/anagrams  |  Анаграммы  |  lib/games/anagrams/screen.dart
+20  |  shared-call  |  /games/phonemic-fluency  |  Беглость речи (COWAT)  |  lib/games/phonemic_fluency/screen.dart
+21  |  shared-call  |  /games/story-recall  |  Story Recall: память на детали  |  lib/games/story_recall/screen.dart
+22  |  shared-call  |  /games/phoneme-pairs  |  Фонемы: минимальные пары  |  lib/games/phoneme_pairs/screen.dart
+23  |  shared-call  |  /games/chinese-tones  |  Тоны китайского  |  lib/games/chinese_tones/screen.dart
+24  |  shared-call  |  /games/pseudoword-echo  |  Эхо: псевдослова  |  lib/games/pseudoword_echo/screen.dart
+25  |  shared-call  |  /games/dictation  |  Диктант  |  lib/games/dictation/screen.dart
+26  |  shared-call  |  /games/rhythm-pitch  |  Ритм и высота  |  lib/games/rhythm_pitch/screen.dart
+27  |  shared-call  |  /games/scholars-mate  |  Детский мат  |  lib/games/scholars_mate/screen.dart
+28  |  shared-call  |  /games/chess-blind  |  Доска в уме  |  lib/games/chess_blind/screen.dart
+29  |  shared-call  |  /games/find-move  |  Найди ход  |  lib/games/find_move/screen.dart
+30  |  shared-call  |  /games/solitaire-chess  |  Шахматный пасьянс  |  lib/games/solitaire_chess/screen.dart
+31  |  shared-call  |  /games/knights-queens  |  Конь и ферзи  |  lib/games/knights_queens/screen.dart
+32  |  adapter-call  |  /games/puzzles?mode=Signpost  |  Указатели  |  lib/games/puzzles/screen.dart
+33  |  adapter-call  |  /games/puzzles?mode=Pegs  |  Колышки  |  lib/games/puzzles/screen.dart
+34  |  adapter-call  |  /games/puzzles?mode=Inertia  |  Инерция  |  lib/games/puzzles/screen.dart
+35  |  shared-call  |  /games/visual-search  |  Визуальный поиск  |  lib/games/visual_search/screen.dart
+36  |  shared-call  |  /games/find-differences  |  Найди отличия  |  lib/games/find_differences/screen.dart
+37  |  shared-call  |  /games/mahjong  |  Маджонг  |  lib/games/mahjong/screen.dart
+38  |  shared-call  |  /games/schulte  |  Шульте: внимание  |  lib/games/schulte/screen.dart
+39  |  shared-call  |  /games/object-tracker  |  Трекер объектов  |  lib/games/object_tracker/screen.dart
+40  |  shared-call  |  /games/sdmt  |  SDMT: символ→цифра  |  lib/games/sdmt/screen.dart
+41  |  shared-call  |  /games/set-game  |  SET: тройки признаков  |  lib/games/set_game/screen.dart
+42  |  adapter-call  |  /games/proofreading  |  Корректура: фокус  |  lib/games/proofreading/screen.dart
+43  |  shared-call  |  /games/hidden-character  |  Кто спрятался?  |  lib/games/hidden_character/screen.dart
+44  |  adapter-call  |  /games/puzzles?mode=Map  |  Раскраска карты  |  lib/games/puzzles/screen.dart
+45  |  adapter-call  |  /games/puzzles?mode=Dominosa  |  Домино  |  lib/games/puzzles/screen.dart
+46  |  shared-call  |  /games/monster-traits  |  Найди признак  |  lib/games/monster_traits/screen.dart
+47  |  shared-call  |  /games/monster-traits?mode=missing  |  Кого не хватает  |  lib/games/monster_traits/missing_screen.dart
+48  |  shared-call  |  /games/search-runner  |  Поиск на ходу  |  lib/games/search_runner/screen.dart
+49  |  shared-call  |  /games/kids-find  |  Найди другую  |  lib/games/kids_find/screen.dart
+50  |  shared-call  |  /games/submarines  |  Подлодки  |  lib/games/submarines/screen.dart
+51  |  adapter-call  |  /games/stroop  |  Струп — классический  |  lib/games/stroop/screen.dart
+52  |  adapter-call  |  /games/stroop-emotional  |  Эмоциональный Stroop (Струп: Эмоциональный)  |  lib/games/stroop_emotional/screen.dart
+53  |  adapter-call  |  /games/flanker  |  Flanker — «Бока» (набор «Стрелки»)  |  lib/games/flanker/screen.dart
+54  |  adapter-call  |  /games/simon  |  Simon: цвет vs позиция (Стрелки: Позиция)  |  lib/games/simon/screen.dart
+55  |  adapter-call  |  /games/choice-rt  |  Выбор-реакция: скорость (Стрелки: Выбор)  |  lib/games/choice_rt/screen.dart
+56  |  adapter-call  |  /games/ant  |  ANT: 3 сети внимания (Стрелки: Подсказка)  |  lib/games/ant/screen.dart
+57  |  adapter-call  |  /games/cpt  |  CPT — редкая цель (набор «Долгий поток»)  |  lib/games/cpt/screen.dart
+58  |  adapter-call  |  /games/switching-task  |  Переключение задач (Долгий поток: Смена правил)  |  lib/games/switching_task/screen.dart
+59  |  adapter-call  |  /games/targets  |  Мишени: реакция  |  lib/games/targets/screen.dart
+60  |  adapter-call  |  /games/wcst  |  WCST: правила  |  lib/games/wcst/screen.dart
+61  |  adapter-call  |  /games/inhibition  |  Торможение — смешанный режим (набор «Стоп и запрет»)  |  lib/games/inhibition/screen.dart
+62  |  adapter-call  |  /games/go-no-go  |  Go / No-Go: торможение (Стоп и запрет: Запрет)  |  lib/games/gonogo/screen.dart
+63  |  adapter-call  |  /games/stop-signal  |  Стоп-сигнал: торможение (Стоп и запрет: Отмена начатого)  |  lib/games/stop_signal/screen.dart
+64  |  adapter-call  |  /games/posner  |  Posner Cuing: внимание  |  lib/games/posner/screen.dart
+65  |  adapter-call  |  /games/prl  |  PRL — меняющееся правило (набор «Решения»)  |  lib/games/prl/screen.dart
+66  |  adapter-call  |  /games/iowa  |  Iowa: 4 колоды (Решения: Четыре колоды)  |  lib/games/iowa/screen.dart
+67  |  adapter-call  |  /games/bart  |  BART: риск-баллон (Решения: Надувай шар)  |  lib/games/bart/screen.dart
+68  |  shared-call  |  /games/roll-and-bank  |  Рискни и сохрани  |  lib/games/roll_and_bank/screen.dart
+69  |  adapter-call  |  /games/sudoku  |  Судоку — основной вход  |  lib/games/sudoku/screen.dart
+70  |  adapter-call  |  /games/sudoku-samurai  |  Самурай  |  lib/games/samurai/screen.dart
+71  |  adapter-call  |  /games/sudoku-fractal  |  Фрактальная судоку  |  lib/games/fractal/screen.dart
+72  |  adapter-call  |  /games/sudoku?mode=towers  |  Небоскрёбы  |  lib/games/sudoku/screen.dart
+73  |  adapter-call  |  /games/sudoku?mode=unequal  |  Неравенства  |  lib/games/sudoku/screen.dart
+74  |  adapter-call  |  /games/sudoku?mode=killer  |  Киллер  |  lib/games/sudoku/screen.dart
+75  |  adapter-call  |  /games/sudoku?mode=free  |  Свободно  |  lib/games/sudoku/screen.dart
+76  |  adapter-call  |  /games/sudoku?mode=junior  |  Судоку для малышей  |  lib/games/sudoku/screen.dart
+77  |  shared-call  |  /games/cats  |  Кошки  |  lib/games/cats/screen.dart
+78  |  adapter-call  |  /games/puzzles?mode=Unruly  |  Чёт-нечет  |  lib/games/puzzles/screen.dart
+79  |  adapter-call  |  /games/puzzles?mode=Singles  |  Лишние числа  |  lib/games/puzzles/screen.dart
+80  |  adapter-call  |  /games/puzzles?mode=Undead  |  Нежить  |  lib/games/puzzles/screen.dart
+81  |  adapter-call  |  /games/puzzles?mode=Keen  |  Клетки с арифметикой  |  lib/games/puzzles/screen.dart
+82  |  adapter-call  |  /games/puzzles?mode=Solo  |  Судоку Тэтхэма  |  lib/games/puzzles/screen.dart
+83  |  adapter-call  |  /games/puzzles?mode=Towers  |  Небоскрёбы Тэтхэма  |  lib/games/puzzles/screen.dart
+84  |  adapter-call  |  /games/puzzles?mode=Unequal  |  Неравенства Тэтхэма  |  lib/games/puzzles/screen.dart
+85  |  adapter-call  |  /games/puzzles?mode=Filling  |  Заполнение областей  |  lib/games/puzzles/screen.dart
+86  |  adapter-call  |  /games/sudoku-fractal-deep  |  Фрактал: Бездна  |  lib/games/deep/screen.dart
+87  |  shared-call  |  /games/mental-rotation  |  Ментальная ротация  |  lib/games/mental_rotation/screen.dart
+88  |  shared-call  |  /games/spatial-lab?mode=twiddle  |  Поворот чисел  |  lib/games/spatial_lab/screen.dart
+89  |  shared-call  |  /games/spatial-lab?mode=net  |  Сеть труб  |  lib/games/spatial_lab/screen.dart
+90  |  adapter-call  |  /games/puzzles?mode=Slide  |  Клоцки  |  lib/games/puzzles/screen.dart
+91  |  adapter-call  |  /games/puzzles?mode=Sokoban  |  Сокобан  |  lib/games/puzzles/screen.dart
+92  |  shared-call  |  /games/dots-connect  |  Соедини точки  |  lib/games/dots_connect/screen.dart
+93  |  shared-call  |  /games/one-line  |  Одна линия  |  lib/games/one_line/screen.dart
+94  |  shared-call  |  /games/trail-making  |  Соедини цепочку  |  lib/games/trail_making/screen.dart
+95  |  shared-call  |  /games/navigator  |  Навигатор  |  lib/games/navigator/screen.dart
+96  |  adapter-call  |  /games/puzzles?mode=Galaxies  |  Галактики  |  lib/games/puzzles/screen.dart
+97  |  adapter-call  |  /games/puzzles?mode=Loopy  |  Замкнутая петля  |  lib/games/puzzles/screen.dart
+98  |  adapter-call  |  /games/puzzles?mode=Pearl  |  Жемчужная петля  |  lib/games/puzzles/screen.dart
+99  |  adapter-call  |  /games/puzzles?mode=Slant  |  Косые черты  |  lib/games/puzzles/screen.dart
+100  |  adapter-call  |  /games/puzzles?mode=Bridges  |  Мосты  |  lib/games/puzzles/screen.dart
+101  |  adapter-call  |  /games/puzzles?mode=Train%20Tracks  |  Рельсы  |  lib/games/puzzles/screen.dart
+102  |  adapter-call  |  /games/puzzles?mode=Untangle  |  Распутать  |  lib/games/puzzles/screen.dart
+103  |  adapter-call  |  /games/puzzles?mode=Net  |  Трубы  |  lib/games/puzzles/screen.dart
+104  |  adapter-call  |  /games/puzzles?mode=Netslide  |  Трубы со сдвигом  |  lib/games/puzzles/screen.dart
+105  |  adapter-call  |  /games/puzzles?mode=Twiddle  |  Поворот квадрата  |  lib/games/puzzles/screen.dart
+106  |  adapter-call  |  /games/puzzles?mode=Sixteen  |  Шестнадцать  |  lib/games/puzzles/screen.dart
+107  |  adapter-call  |  /games/puzzles?mode=Fifteen  |  Пятнашки  |  lib/games/puzzles/screen.dart
+108  |  adapter-call  |  /games/puzzles?mode=Flip  |  Переворот  |  lib/games/puzzles/screen.dart
+109  |  adapter-call  |  /games/puzzles?mode=Cube  |  Куб по полю  |  lib/games/puzzles/screen.dart
+110  |  adapter-call  |  /games/puzzles?mode=Black%20Box  |  Чёрный ящик  |  lib/games/puzzles/screen.dart
+111  |  shared-call  |  /games/traffic-jam  |  Освободи путь  |  lib/games/traffic_jam/screen.dart
+112  |  shared-call  |  /games/spatial-lab  |  Пространственная лаборатория — общий вход  |  lib/games/spatial_lab/screen.dart
+113  |  adapter-call  |  /games/goods-sort  |  Сортировка товаров  |  lib/games/goods_sort/screen.dart
+114  |  adapter-call  |  /games/water-sort  |  Пробирки  |  lib/games/sort_tubes/screen.dart
+115  |  adapter-call  |  /games/ball-sort  |  Сортировка шариков  |  lib/games/sort_tubes/screen.dart
+116  |  adapter-call  |  /games/nut-sort  |  Сортировка гаек  |  lib/games/sort_tubes/screen.dart
+117  |  adapter-call  |  /games/cake-sort  |  Торты  |  lib/games/cake_sort/screen.dart
+118  |  adapter-call  |  /games/pizza-sort  |  Пицца  |  lib/games/cake_sort/screen.dart
+119  |  adapter-call  |  /games/hanoi  |  Ханойская башня  |  lib/games/hanoi/screen.dart
+120  |  adapter-call  |  /games/tower-london  |  Башня Лондона  |  lib/games/tower_london/screen.dart
+121  |  adapter-call  |  /games/puzzles?mode=Flood  |  Заливка  |  lib/games/puzzles/screen.dart
+122  |  adapter-call  |  /games/puzzles?mode=Same%20Game  |  Снос групп  |  lib/games/puzzles/screen.dart
+123  |  adapter-call  |  /games/animal-queue  |  Очередь зверей  |  lib/games/animal_queue/screen.dart
+124  |  adapter-call  |  /games/kids-sort  |  Цвета и формы  |  lib/games/kids_sort/screen.dart
+125  |  shared-call  |  /games/counter  |  Считалка: счёт  |  lib/games/counter/screen.dart
+126  |  shared-call  |  /games/math-slider  |  Математическая шкала  |  lib/games/math_slider/screen.dart
+127  |  shared-call  |  /games/number-run  |  Числовой забег  |  lib/games/number_run/screen.dart
+128  |  shared-call  |  /games/math-sprint  |  Математический спринт  |  lib/games/math_sprint/screen.dart
+129  |  shared-call  |  /games/number-bonds  |  Числовые пары: счёт  |  lib/games/number_bonds/screen.dart
+130  |  shared-call  |  /games/pattern  |  Паттерны: мышление  |  lib/games/pattern/screen.dart
+131  |  shared-call  |  /games/quick-count  |  Быстрый счёт  |  lib/games/quick_count/screen.dart
+132  |  adapter-call  |  /games/puzzles?mode=Mines  |  Сапёр  |  lib/games/puzzles/screen.dart
+133  |  adapter-call  |  /games/puzzles?mode=Mosaic  |  Мозаика  |  lib/games/puzzles/screen.dart
+134  |  adapter-call  |  /games/puzzles?mode=Pattern  |  Японский кроссворд  |  lib/games/puzzles/screen.dart
+135  |  adapter-call  |  /games/puzzles?mode=Range  |  Обзор  |  lib/games/puzzles/screen.dart
+136  |  adapter-call  |  /games/puzzles?mode=Light%20Up  |  Фонари  |  lib/games/puzzles/screen.dart
+137  |  adapter-call  |  /games/puzzles?mode=Tents  |  Палатки у деревьев  |  lib/games/puzzles/screen.dart
+138  |  adapter-call  |  /games/puzzles?mode=Magnets  |  Магниты  |  lib/games/puzzles/screen.dart
+139  |  adapter-call  |  /games/puzzles?mode=Rectangles  |  Прямоугольники  |  lib/games/puzzles/screen.dart
+140  |  adapter-call  |  /games/puzzles?mode=Palisade  |  Частокол  |  lib/games/puzzles/screen.dart
+141  |  adapter-call  |  /games/puzzles?mode=Guess  |  Угадай код  |  lib/games/puzzles/screen.dart
+142  |  adapter-call  |  /games/breathing  |  Дыхание  |  lib/games/pause/pause_extras.dart
+143  |  adapter-call  |  /games/pause  |  Глаза и дыхание  |  lib/games/pause/pause_extras.dart
+144  |  adapter-call  |  /games/eye-gym  |  Гимнастика для глаз  |  lib/games/pause/pause_extras.dart
+145  |  program-not-game  |  /warmup-night  |  Ночная  |  —

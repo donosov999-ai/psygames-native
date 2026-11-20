@@ -30,11 +30,13 @@ class GameResultStat {
     required this.label,
     required this.value,
     this.iconColor,
+    this.key,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final Key? key;
 
   /// Цвет значка; по умолчанию — `reward` «Авроры».
   final Color? iconColor;
@@ -60,6 +62,7 @@ class GameResultPanel extends StatelessWidget {
     required this.won,
     required this.title,
     required this.primary,
+    this.titleKey,
     this.subtitle,
     this.hero,
     this.stats = const [],
@@ -71,6 +74,7 @@ class GameResultPanel extends StatelessWidget {
   /// Исход партии.
   final bool won;
   final String title;
+  final Key? titleKey;
 
   /// Пояснение: «Отличная работа!» или причина поражения.
   final String? subtitle;
@@ -145,7 +149,7 @@ class GameResultPanel extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 title,
-                key: const Key('game-result-title'),
+                key: titleKey ?? const Key('game-result-title'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 26,
@@ -233,6 +237,7 @@ class _StatsCard extends StatelessWidget {
               ),
             Expanded(
               child: Row(
+                key: s.key,
                 children: [
                   Icon(s.icon, size: 40, color: s.iconColor ?? reward),
                   const SizedBox(width: 8),

@@ -511,7 +511,25 @@ class GameShell extends StatelessWidget {
    */
   VoidCallback? _levelMapEntry(BuildContext context) {
     final ladder = LevelLadder.current;
-    if (ladder == null || !levelMap || GamePreset.isPreset || GamePreset.isWarmup) return null;
+    return ladder == null ? null : _openMapAction(context, ladder);
+  }
+
+  /// The victory screen uses exactly the same map and replay action as the
+  /// header and pause menu. It must not bypass mode or ladder restrictions.
+  static Future<void> Function()? levelMapForVictory(
+    BuildContext context,
+    LevelLadder ladder,
+  ) {
+    if (!identical(LevelLadder.current, ladder)) return null;
+    final shell = context.findAncestorWidgetOfExactType<GameShell>();
+    return shell?._openMapAction(context, ladder);
+  }
+
+  Future<void> Function()? _openMapAction(
+    BuildContext context,
+    LevelLadder ladder,
+  ) {
+    if (!levelMap || GamePreset.isPreset || GamePreset.isWarmup) return null;
     final restart = RestartScope.of(context);
     if (_levelMapAction(context, ladder, restart) == null) return null;
     return () async {
