@@ -182,13 +182,14 @@ class _NBackScreenState extends State<NBackScreen> {
       // освоенного + 1 не даём (presetCap, веб `capPresetByLevel`).
       final want = nFromModeParam(GamePreset.str('mode', '')) ?? GamePreset.num('nLevel', 1);
       n = capPresetByLevel(want: want, atLevel: p.n, atTop: level >= 14);
-      final wantDual = GamePreset.str('modality', 'single') == 'dual';
+      final wantDual = !GamePreset.isQuiet && GamePreset.str('modality', 'single') == 'dual';
       modality = wantDual && _canSpeak ? NbModality.dual : NbModality.single;
       _showMs = 700;
       _gapMs = 1100;
     } else {
       n = p.n;
-      modality = p.modality == NbModality.dual && _canSpeak ? NbModality.dual : NbModality.single;
+      modality = p.modality == NbModality.dual && !GamePreset.isQuiet && _canSpeak
+          ? NbModality.dual : NbModality.single;
       _showMs = p.showMs;
       _gapMs = p.gapMs;
       lure = p.lureRate;
