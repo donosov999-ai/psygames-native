@@ -5,16 +5,21 @@ Input exports: `/Users/denisonosov/Downloads/Codex/2026-11-21/shestov-lexicon/`.
 
 Of 504 distinct basic English spellings, 31 overlap with the original bank
 (including existing English infinitives), and `are` / `is` are held back for
-contextual practice. The 471 remaining words are split into 101 complete
-12-language preview entries in `assets/vocab/word-bank-expansion.json` and
-370 unshipped entries in `translation-backlog.tsv`. The Russian glosses
-in the backlog are drafts, not reviewed answers.
+contextual practice. Of the remaining 471 words, 101 complete cards are in
+`assets/vocab/word-bank-expansion.json`. Luna accounted for all 370 rows in
+`translation-backlog.tsv`: 326 draft cards and 44 held for context. An
+editorial pass corrected 24 of the 326 and held four more (see
+`preview-review.tsv`). The resulting 322 cards are in
+`assets/vocab/word-bank-shestov-reviewed.json`. The local bank therefore
+contains 283 original + 101 first-batch + 322 reviewed-preview entries.
+This is an editorial pass, not approval by native speakers.
 
 Add a new entry to the expansion only when its single sense has been reviewed
 across all 12 locales. Keep the English spelling stable after activation, since
 SRS progress uses `v:<english>` keys. The common loader rejects missing locales
 and normalized duplicates. Do not invent translations by falling back to
-English. The undelivered backlog is outside the Flutter asset tree.
+English. The 48 held entries and original drafts remain outside the Flutter
+asset tree.
 
 For incoming helper files, run the read-only gate from the repository root:
 
@@ -32,6 +37,7 @@ category-dependent exercises, or the existing IPA asset. SRS is the first
 reader; other games should explicitly request the languages and data they
 need. New IPA entries need an independently verified source.
 
-Both source coverage and permission to redistribute the source-derived
-word list remain unverified. Keep this preview out of store releases pending
-content review and confirmation.
+The source is a partial A–C list, not a verified complete course dictionary.
+The owner approved continuing the local review and preview in chat. This
+branch does not mark publication or provide independent proof of the source
+rights; store integration is a separate step.

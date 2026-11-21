@@ -10,7 +10,7 @@ void main() {
     () async {
       final bank = await loadWordBank();
       expect(bank.core, hasLength(283));
-      expect(bank.extension, hasLength(101));
+      expect(bank.extension, hasLength(423));
       for (final row in bank.extension) {
         expect(row.keys, unorderedEquals(wordBankLanguages));
         for (final lang in wordBankLanguages) {
@@ -18,11 +18,36 @@ void main() {
         }
       }
       final all = bank.forLanguages(wordBankLanguages);
-      expect(all, hasLength(384));
+      expect(all, hasLength(706));
       expect(
         all.map((row) => row['en']?.toLowerCase()).toSet(),
-        hasLength(384),
+        hasLength(706),
       );
+    },
+  );
+
+  test(
+    'Luna batch corrections and exclusions are reflected in the live bank',
+    () async {
+      final bank = await loadWordBank();
+      final all = {
+        for (final row in bank.extension) row['en']!.toLowerCase(): row,
+      };
+      expect(all['cameos']?['ru'], 'камеи');
+      expect(all['abdominal']?['de'], 'abdominal');
+      expect(all['clothe']?['zh'], '给人穿衣');
+      for (final word in [
+        'brilliant',
+        'bronzed',
+        'appropriation',
+        'assuring',
+      ]) {
+        expect(all.containsKey(word), isFalse, reason: word);
+      }
+      expect(bank.extension.take(2).map((row) => row['en']), [
+        'ability',
+        'abandon',
+      ]);
     },
   );
 
@@ -78,11 +103,12 @@ void main() {
         bank.forLanguages({'ru', 'en'}, interleave: true),
       );
       final stats = await extended.getStats();
-      expect(stats.totalWords, 384);
+      expect(stats.totalWords, 706);
       expect(stats.learned, 1);
       expect(await deck.read(base.deckKey), oldState);
       final fresh = (await extended.buildQueue(5)).fresh;
       expect(fresh.first.id, 'v:ability');
+      expect(fresh.map((card) => card.id), contains('v:abandon'));
       expect(fresh.every((card) => card.id != 'v:house'), isTrue);
     },
   );

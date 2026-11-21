@@ -740,7 +740,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('/384'), findsOneWidget);
+      expect(find.textContaining('/706'), findsOneWidget);
       await tester.tap(find.byKey(const Key('vocab-start')));
       await tester.pumpAndSettle();
       await answerRight(tester, () {});
@@ -752,6 +752,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(stateOf('v:ability')?.reps, 1);
       expect(stateOf('v:ability', target: 'es')?.reps, 1);
+      expect(find.text('water'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vocab-option-вода')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 610));
+      await tester.pumpAndSettle();
+      expect(find.text('abandon'), findsOneWidget);
+      expect(find.text('abandonar'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vocab-option-оставлять')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 610));
+      await tester.pumpAndSettle();
+      expect(stateOf('v:abandon')?.reps, 1);
+      expect(stateOf('v:abandon', target: 'es')?.reps, 1);
     },
   );
 

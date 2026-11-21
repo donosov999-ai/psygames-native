@@ -60,14 +60,19 @@ class WordBank {
     if (!interleave) return [...original, ...added];
     // Keep the old relative order and IDs, but don't make a new pack wait until
     // every original card has been learned.
-    return [
-      for (var i = 0; i < original.length || i < added.length; i++) ...[
-        if (i < original.length) original[i],
-        if (i < added.length) added[i],
-      ],
-    ];
+    return _interleave(original, added);
   }
 }
+
+List<WordBankEntry> _interleave(
+  List<WordBankEntry> first,
+  List<WordBankEntry> second,
+) => [
+  for (var i = 0; i < first.length || i < second.length; i++) ...[
+    if (i < first.length) first[i],
+    if (i < second.length) second[i],
+  ],
+];
 
 Future<WordBank> loadWordBank() async {
   Future<List<WordBankEntry>> read(String path) async => [
@@ -76,6 +81,9 @@ Future<WordBank> loadWordBank() async {
   ];
   return WordBank(
     core: await read('assets/vocab/translation-vocab.json'),
-    extension: await read('assets/vocab/word-bank-expansion.json'),
+    extension: _interleave(
+      await read('assets/vocab/word-bank-expansion.json'),
+      await read('assets/vocab/word-bank-shestov-reviewed.json'),
+    ),
   );
 }
