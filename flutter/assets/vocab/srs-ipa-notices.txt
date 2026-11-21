@@ -5,7 +5,9 @@ https://github.com/open-dict-data/ipa-dict/tree/972cd67dd5f96bc5660e28070cde26e3
 https://github.com/lingz/cmudict-ipa
 https://github.com/cmusphinx/cmudict
 
-Only entries from the built-in PsyGames vocabulary are redistributed here.
+Only entries used by the built-in PsyGames vocabulary and its SRS
+expansion are redistributed here. Multiword Spanish additions are composed
+from the component readings, with specific gaps transcribed separately.
 English infinitives are composed from the dictionary's verb forms; close,
 live and read use the infinitive readings:
 https://dictionary.cambridge.org/pronunciation/english/close
