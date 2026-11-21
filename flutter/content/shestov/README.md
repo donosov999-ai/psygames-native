@@ -16,6 +16,17 @@ SRS progress uses `v:<english>` keys. The common loader rejects missing locales
 and normalized duplicates. Do not invent translations by falling back to
 English. The undelivered backlog is outside the Flutter asset tree.
 
+For incoming helper files, run the read-only gate from the repository root:
+
+```sh
+node flutter/tools/check-word-bank-draft.mjs '/Users/denisonosov/dev/psygames-game-lab/_local/shestov-luna-20261121'
+```
+
+Use `--partial` for an intermediate batch only. Final delivery must account
+for every backlog row, either drafted in `draft.json` or deferred with a source
+row, reason, and suggestion in `review.tsv`. The gate reports spelling matches
+for human review. A clean run validates structure, not translation accuracy.
+
 The preview does not change the shared 283-word asset, Cloze, Dictation,
 category-dependent exercises, or the existing IPA asset. SRS is the first
 reader; other games should explicitly request the languages and data they
