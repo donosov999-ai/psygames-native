@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/cloze/model.dart';
 import 'package:psygames_flutter/games/cloze/screen.dart';
+import 'package:psygames_flutter/games/languages/fresh_pool.dart';
+import 'package:psygames_flutter/games/languages/json_asset.dart';
 import 'package:psygames_flutter/shell/answer_feedback.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -131,5 +133,26 @@ void main() {
     await tester.tap(find.byKey(const Key('game-lesson')));
     await tester.pumpAndSettle();
     expect(find.textContaining('I like ___ now'), findsWidgets);
+  });
+
+  testWidgets('native game shows new phrases even if the original 60 were seen', (tester) async {
+    final base = await loadJsonAsset('assets/vocab/cloze-phrases.json') as Map;
+    final extra = await loadJsonAsset('assets/vocab/cloze-phrases-expansion.json') as List;
+    for (final lang in ['en', 'es']) {
+      await writeSeen(state, clozeSeenPool(lang), [
+        for (final row in base[lang] as List) row['text'] as String,
+      ]);
+    }
+    GamePreset.set({'wu': '1', 'targetLang': 'en', 'lang2': 'es', 'bilingual': '1', 'rounds': '4'});
+    await tester.pumpWidget(MaterialApp(home: ClozeScreen(state: state, clock: () => 1000)));
+    await tester.pumpAndSettle();
+    final text = tester.widget<Text>(find.byKey(const Key('cloze-text'))).data;
+    expect([
+      for (final row in extra) ...[row['en'], row['es']],
+    ], contains(text));
+    expect(find.text('1/4'), findsOneWidget);
+    for (final lang in ['en', 'es']) {
+      expect(readSeen(state, clozeSeenPool(lang)).length, greaterThan(60));
+    }
   });
 }

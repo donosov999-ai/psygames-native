@@ -15,6 +15,7 @@ import '../../shell/shared_state.dart';
 import '../languages/bilingual.dart';
 import '../languages/fresh_pool.dart';
 import '../languages/json_asset.dart';
+import 'bank.dart';
 import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
 import 'model.dart';
@@ -98,11 +99,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
           for (final e in await loadJsonAsset('assets/vocab/translation-vocab.json') as List<dynamic>)
             (e as Map).map((k, v) => MapEntry('$k', '$v')),
         ];
-    final phrases = widget.phrasesOverride ??
-        <String, List<ClozePhrase>>{
-          for (final e in (await loadJsonAsset('assets/vocab/cloze-phrases.json') as Map).entries)
-            '${e.key}': [for (final f in (e.value as List)) ClozePhrase('${(f as Map)['text']}', '${f['answerEn']}')],
-        };
+    final phrases = widget.phrasesOverride ?? await loadClozeBank();
     final names = await LangNames.load();
     if (!mounted) return;
     setState(() {
