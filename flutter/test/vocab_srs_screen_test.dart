@@ -725,6 +725,36 @@ void main() {
     },
   );
 
+  testWidgets(
+    'real shared bank brings the new cards to bilingual recognition',
+    (tester) async {
+      GamePreset.set({'targetLang': 'en', 'lang2': 'es', 'bilingual': '1'});
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VocabSrsScreen(
+            state: state,
+            clock: () => 1000,
+            storeOverride: deck,
+            random: () => 0.0,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('/384'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vocab-start')));
+      await tester.pumpAndSettle();
+      await answerRight(tester, () {});
+      expect(find.text('ability'), findsOneWidget);
+      expect(find.text('capacidad'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vocab-option-способность')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 610));
+      await tester.pumpAndSettle();
+      expect(stateOf('v:ability')?.reps, 1);
+      expect(stateOf('v:ability', target: 'es')?.reps, 1);
+    },
+  );
+
   for (final brightness in Brightness.values) {
     testWidgets(
       'Aurora $brightness: SRS Start is round, fixed and removed in play',

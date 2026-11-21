@@ -18,8 +18,8 @@ import '../../shell/voice.dart';
 import '../languages/bilingual.dart';
 import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
-import '../languages/json_asset.dart';
 import '../languages/pronunciation.dart';
+import '../languages/word_bank.dart';
 import 'model.dart';
 import 'typing.dart';
 
@@ -103,7 +103,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   late final bool _autostart;
   late final bool _temporarySettings;
   late final _feedback = AnswerFeedback(widget.state);
-  List<VocabEntry>? _vocab;
+  WordBank? _wordBank;
   LangNames _names = LangNames.empty;
 
   VocabPhase _phase = VocabPhase.config;
@@ -148,7 +148,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   /// отвлекающих — по языку карточки: у английского и испанского расписание
   /// повторов своё, и оценка, ушедшая не в ту колоду, вернула бы карточку по
   /// чужому графику. Отвлекающие из чужого языка сделали бы ответ очевидным.
-  final Map<String, VocabSrs> _engines = {};
+  final Map<(String, String?), VocabSrs> _engines = {};
+  int _statsRequest = 0;
   Map<String, List<({String base, String target})>> _pools = const {};
 
   /// Сколько раз язык НА САМОМ ДЕЛЕ сменился за партию (0 вне билингво).
@@ -219,14 +220,10 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   Future<void> _boot() async {
     _preferences = await SharedPreferences.getInstance();
     await _runs.load();
-    final vocab =
-        widget.vocabOverride ??
-        [
-          for (final e in await loadJsonAsset(
-            'assets/vocab/translation-vocab.json',
-          ) as List<dynamic>)
-            (e as Map).map((k, v) => MapEntry('$k', '$v')),
-        ];
+    final override = widget.vocabOverride;
+    final bank = override == null
+        ? await loadWordBank()
+        : WordBank(core: override);
     final names = await LangNames.load();
     final ipa = await loadWordPronunciations();
     if (!mounted) return;
@@ -235,7 +232,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         : _loadSettings();
     setState(() {
       _names = names;
-      _vocab = vocab;
+      _wordBank = bank;
       _ipa = ipa;
       // 🔴 НАСТРОЙКИ ШАГА ЗАРЯДКИ — ИЗ АДРЕСА, КАК В ВЕБЕ (`useGamePreset`).
       // Языковая зарядка открывает словарь с `?targetLang=…&bilingual=1&lang2=…`;
@@ -372,9 +369,10 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     }
   }
 
-  void _changeSettings(VoidCallback change) {
+  void _changeSettings(VoidCallback change, {bool affectsBank = false}) {
     if (_starting) return;
     setState(change);
+    if (affectsBank) unawaited(_refreshStats());
     if (_temporarySettings) return;
     unawaited(_saveSettings());
   }
@@ -406,7 +404,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   }
 
   List<String> get _langs {
-    final v = _vocab;
+    final v = _wordBank?.core;
     if (v == null || v.isEmpty) return const [];
     return [
       for (final k in v.first.keys)
@@ -414,22 +412,37 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     ];
   }
 
-  VocabSrs _engineFor(String lang) => _engines.putIfAbsent(
-    lang,
-    () => VocabSrs(
-      vocab: _vocab ?? const [],
-      baseLang: _baseLang,
-      targetLang: lang,
-      store: widget.storeOverride ?? SharedDeckStore(widget.state),
-      nowMs: () => _now,
-      random: widget.random,
-    ),
-  );
+  VocabSrs _engineFor(String lang) {
+    final paired = _dualRecognition
+        ? (lang == _targetLang ? _second : _targetLang)
+        : null;
+    return _engines.putIfAbsent(
+      (lang, paired),
+      () => VocabSrs(
+        vocab:
+            _wordBank
+                ?.forLanguages({_baseLang, lang, ?paired}, interleave: true)
+                .where(
+                  (row) =>
+                      row[_baseLang] != row[lang] &&
+                      (paired == null || row[_baseLang] != row[paired]),
+                )
+                .toList() ??
+            const [],
+        baseLang: _baseLang,
+        targetLang: lang,
+        store: widget.storeOverride ?? SharedDeckStore(widget.state),
+        nowMs: () => _now,
+        random: widget.random,
+      ),
+    );
+  }
 
   Future<void> _refreshStats() async {
+    final request = ++_statsRequest;
     final lang = _targetLang;
     final s = await _engineFor(lang).getStats();
-    if (mounted && lang == _targetLang) setState(() => _stats = s);
+    if (mounted && request == _statsRequest) setState(() => _stats = s);
   }
 
   Future<_SessionQueue> _buildSessionQueue() async {
@@ -549,7 +562,9 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   String? _wordFor(String id, String lang) {
     if (!id.startsWith('v:')) return null;
     final en = id.substring(2);
-    for (final word in _vocab ?? const <VocabEntry>[]) {
+    final bank = _wordBank;
+    if (bank == null) return null;
+    for (final word in [...bank.core, ...bank.extension]) {
       if (word['en'] == en) return word[lang];
     }
     return null;
@@ -578,7 +593,12 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         : card.target;
     final words = [
       for (final p in pool)
-        _direction == VocabDirection.recognize ? p.base : p.target,
+        // Several words can have the same translation. Do not offer a second
+        // valid answer just because the bank stores it on another card.
+        if (_direction == VocabDirection.recognize
+            ? p.target != card.target
+            : p.base != card.base)
+          _direction == VocabDirection.recognize ? p.base : p.target,
     ];
     return _engineFor(_langOf(card)).buildOptions(right, words);
   }
@@ -848,7 +868,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   /// двигает интервал; `srsTypingHint` — чем печать отличается), они уже
   /// переведены на все двенадцать языков, новых строк не заведено.
   List<DemoTrial> _demoTrials() {
-    final v = _vocab ?? const <VocabEntry>[];
+    final v = _wordBank?.core ?? const <VocabEntry>[];
     final w = v.firstWhere(
       (e) =>
           (e[_baseLang] ?? '').isNotEmpty && (e[_targetLang] ?? '').isNotEmpty,
@@ -874,7 +894,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_vocab == null) {
+    if (_wordBank == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final card = _phase == VocabPhase.playing ? _queue[_idx] : null;
@@ -948,16 +968,17 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
               for (final l in _langs)
                 if (l != _targetLang) l,
             ],
-            onLang: (l) {
-              _changeSettings(() => _targetLang = l);
-              _refreshStats();
-            },
+            onLang: (l) =>
+                _changeSettings(() => _targetLang = l, affectsBank: true),
             onLimit: (n) => _changeSettings(() => _newLimit = n),
-            onDirection: (d) => _changeSettings(() => _direction = d),
+            onDirection: (d) =>
+                _changeSettings(() => _direction = d, affectsBank: true),
             onBilingual: _second == null
                 ? null
-                : (v) => _changeSettings(() => _bilingual = v),
-            onSecond: (l) => _changeSettings(() => _wantedSecond = l),
+                : (v) =>
+                      _changeSettings(() => _bilingual = v, affectsBank: true),
+            onSecond: (l) =>
+                _changeSettings(() => _wantedSecond = l, affectsBank: true),
             onAutoPronounce: (v) => _changeSettings(() => _autoPronounce = v),
             onPronounceBoth: (v) => _changeSettings(() => _pronounceBoth = v),
           ),
