@@ -501,6 +501,7 @@
 "cloze":"Cloze",
 "clozeDesc":"Quel mot manque ?",
 "clozeHint":"Choisis le mot manquant",
+"clozeListenPhrase":"Écouter la phrase entière",
 "clozeIntroDesc":"Une phrase dans la langue cible avec un trou — choisis le mot qui convient. Grammaire et sens sont testés ensemble : les distracteurs viennent de la même catégorie sémantique, impossible de deviner à la forme. Entraîne le rappel des mots en contexte réel — tel qu'on les utilise vraiment à l'oral.",
 "clozeLvlParams":"{n} phrases · ⏱ {w} s par phrase",
 "coachAcceptButton":"Me relier à l’enseignant",

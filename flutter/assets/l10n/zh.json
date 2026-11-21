@@ -501,6 +501,7 @@
 "cloze":"Cloze：完形填空",
 "clozeDesc":"句子里缺了哪个词？",
 "clozeHint":"选出缺少的词",
+"clozeListenPhrase":"收听完整句子",
 "clozeIntroDesc":"目标语言的句子中有一个空——选出合适的词。语法和词义一起考查：干扰项来自同一语义类别，无法靠词形猜测。训练在真实语境中提取单词——这正是说话时使用单词的方式。",
 "clozeLvlParams":"{n} 个句子 · ⏱ 每句 {w} 秒",
 "coachAcceptButton":"连接这位老师",

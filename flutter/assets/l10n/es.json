@@ -501,6 +501,7 @@
 "cloze":"Cloze: frases",
 "clozeDesc":"¿Qué palabra falta en la frase?",
 "clozeHint":"Elige la palabra que falta",
+"clozeListenPhrase":"Escuchar la frase completa",
 "clozeIntroDesc":"Una frase en el idioma meta con un hueco — elige la palabra que encaja. Gramática y significado se evalúan juntos: los distractores vienen de la misma categoría semántica, así que no se puede adivinar por la forma. Entrena la recuperación de palabras en contexto real — como se usan de verdad al hablar.",
 "clozeLvlParams":"{n} frases · ⏱ {w} s por frase",
 "coachAcceptButton":"Conectarme con el profesor",

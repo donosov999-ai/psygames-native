@@ -19,6 +19,7 @@ import '../languages/bilingual.dart';
 import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
 import '../languages/json_asset.dart';
+import '../languages/pronunciation.dart';
 import 'model.dart';
 import 'typing.dart';
 
@@ -59,7 +60,6 @@ typedef _SpokenWord = ({String text, String lang});
 
 /// Сколько новых слов за подход — те же четыре значения, что в веб-версии.
 const List<int> vocabNewLimits = [5, 10, 20, 30];
-const _pronouncedLanguages = {'en', 'es'};
 
 /// Пауза перед следующей карточкой. На ошибке дольше: верный ответ надо успеть
 /// прочитать, иначе ошибка ничему не учит (числа из веб-версии).
@@ -133,7 +133,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   bool _hasNext = false;
   int? _completedLevel;
   int? _nextReviewAt;
-  Map<String, Map<String, String>> _ipa = const {};
+  WordPronunciations _ipa = const {};
   VoiceLayer? _voice;
   int _voiceTicket = 0;
   Future<void>? _voiceStop;
@@ -228,7 +228,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
             (e as Map).map((k, v) => MapEntry('$k', '$v')),
         ];
     final names = await LangNames.load();
-    final ipa = await _loadIpa();
+    final ipa = await loadWordPronunciations();
     if (!mounted) return;
     final saved = _temporarySettings
         ? const <String, Object?>{}
@@ -273,20 +273,6 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     // Уровень уже загружен — только теперь можно стартовать сам: иначе автостарт
     // («Вызов дня», шаг зарядки) сыграл бы первый подход человеку с двенадцатым.
     if (mounted && _autostart) await _start();
-  }
-
-  Future<Map<String, Map<String, String>>> _loadIpa() async {
-    try {
-      final json =
-          await loadJsonAsset('assets/vocab/srs-ipa-en-es.json') as Map;
-      return {
-        for (final lang in _pronouncedLanguages)
-          lang: (json[lang] as Map).cast<String, String>(),
-      };
-    } catch (_) {
-      // The optional aid must never block the exercise.
-      return const {};
-    }
   }
 
   void _stopVoice() {
@@ -354,12 +340,12 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     }
     final first = _langOf(card);
     final words = <_SpokenWord>[
-      if (_pronouncedLanguages.contains(first) &&
+      if (wordPronunciationLanguages.contains(first) &&
           (_pronounceBoth || first == _targetLang))
         (text: card.target, lang: first),
       if (_pronounceBoth &&
           card.secondTarget != null &&
-          _pronouncedLanguages.contains(card.secondLang))
+          wordPronunciationLanguages.contains(card.secondLang))
         (text: card.secondTarget!, lang: card.secondLang!),
     ];
     if (words.isEmpty) return;
@@ -706,7 +692,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     // replayable after grading. Timed/playlist launches keep their cadence.
     if (_direction != VocabDirection.recognize &&
         !_autostart &&
-        _pronouncedLanguages.contains(_langOf(card))) {
+        wordPronunciationLanguages.contains(_langOf(card))) {
       setState(() => _reviewReady = true);
       _scheduleAutoVoice(card);
       return;
@@ -1257,8 +1243,10 @@ class _Card extends StatelessWidget {
     String lang,
     String slot,
   ) {
-    if (!_pronouncedLanguages.contains(lang)) return const SizedBox.shrink();
-    final text = ipa[lang]?[word.trim().toLowerCase()];
+    if (!wordPronunciationLanguages.contains(lang)) {
+      return const SizedBox.shrink();
+    }
+    final text = wordIpaFor(ipa, lang, word);
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,

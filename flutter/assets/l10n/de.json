@@ -501,6 +501,7 @@
 "cloze":"Cloze: Sätze",
 "clozeDesc":"Welches Wort fehlt im Satz?",
 "clozeHint":"Wähle das fehlende Wort",
+"clozeListenPhrase":"Ganzen Satz anhören",
 "clozeIntroDesc":"Ein Satz in der Zielsprache mit einer Lücke — wähle das passende Wort. Grammatik und Bedeutung werden zusammen geprüft: Die Distraktoren stammen aus derselben semantischen Kategorie, Raten nach Form funktioniert also nicht. Trainiert den Wortabruf im echten Kontext — so, wie Wörter tatsächlich gesprochen werden.",
 "clozeLvlParams":"{n} Sätze · ⏱ {w} s pro Satz",
 "coachAcceptButton":"Mit dem Lehrer verbinden",

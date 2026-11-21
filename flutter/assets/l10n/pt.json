@@ -501,6 +501,7 @@
 "cloze":"Cloze: frases",
 "clozeDesc":"Qual palavra falta na frase?",
 "clozeHint":"Escolha a palavra que falta",
+"clozeListenPhrase":"Ouvir a frase inteira",
 "clozeIntroDesc":"Uma frase no idioma alvo com uma lacuna — escolha a palavra que encaixa. Gramática e significado são testados juntos: os distratores vêm da mesma categoria semântica, então não dá para adivinhar pela forma. Treina a recuperação de palavras em contexto real — como elas são usadas de verdade na fala.",
 "clozeLvlParams":"{n} frases · ⏱ {w} s por frase",
 "coachAcceptButton":"Conectar ao professor",

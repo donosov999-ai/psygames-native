@@ -501,6 +501,7 @@
 "cloze":"Cloze",
 "clozeDesc":"Which word is missing?",
 "clozeHint":"Pick the missing word",
+"clozeListenPhrase":"Listen to the whole sentence",
 "clozeIntroDesc":"A sentence in the target language with a gap — pick the word that fits. Grammar and meaning are tested together: distractors come from the same semantic category, so you can’t guess by form. Trains word retrieval in real context — the way words are actually used in speech.",
 "clozeLvlParams":"{n} phrases · ⏱ {w} s per phrase",
 "coachAcceptButton":"Connect to teacher",
