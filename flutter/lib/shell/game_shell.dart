@@ -21,6 +21,15 @@ import 'game_preset.dart';
 import 'warmup_owner.dart';
 import 'lesson.dart';
 
+/// Present only in a manual pre-game phase. A null callback keeps it visibly
+/// disabled while preparing; an absent action does not reserve space.
+class GameStartAction {
+  const GameStartAction({required this.onTap, this.key = const Key('game-start')});
+
+  final VoidCallback? onTap;
+  final Key key;
+}
+
 /// Каркас игрового экрана — перенос GameShell из React-версии PsyGames.
 ///
 /// Порядок сверху вниз закреплён решениями Дениса и не меняется играми:
@@ -39,6 +48,7 @@ class GameShell extends StatelessWidget {
     this.auxRow,
     this.suiteSwitch,
     this.toolbar,
+    this.startAction,
     this.onBack,
     this.onRules,
     this.onLesson,
@@ -76,6 +86,9 @@ class GameShell extends StatelessWidget {
 
   /// Липкий низ: клавиатура цифр, варианты ответа.
   final Widget? toolbar;
+
+  /// The game decides when it is ready to start; the shell owns the button.
+  final GameStartAction? startAction;
 
   final VoidCallback? onBack;
   final VoidCallback? onRules;
@@ -299,6 +312,20 @@ class GameShell extends StatelessWidget {
                 color: scheme.surface,
                 child: toolbar,
               ),
+            if (startAction case final action?)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 10),
+                  child: FilledButton.icon(
+                    key: action.key,
+                    style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                    onPressed: action.onTap,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(L.t('start')),
+                  ),
+                ),
+              ),
           ],
         );
     // 🔴 ОДИН ЖУК bugFX НА ЭКРАН (канон §bugFX, решение Дениса 04.11): в игре — кнопкой в шапке,
@@ -443,7 +470,12 @@ class GameShell extends StatelessWidget {
             width: double.infinity,
             color: auroraTransparentField ? Colors.transparent : Theme.of(context).colorScheme.surface,
             child: toolbar),
-      chrome(_AuroraGameBar(onPause: () => _pause(context), aux: auxRow, jewelPause: auroraJewelPause)),
+      chrome(_AuroraGameBar(
+        onPause: () => _pause(context),
+        aux: auxRow,
+        jewelPause: auroraJewelPause,
+        start: startAction,
+      )),
     ]);
   }
 
@@ -1567,10 +1599,11 @@ class _AuroraHelpMenu extends StatelessWidget {
 /// жёлтая глянцевая «Пауза» и кнопки игры — ОДНИМ рядом равных колонок (пауза — первая колонка),
 /// подписи под кругами. Пятивкладочной панели оболочки поверх игры нет.
 class _AuroraGameBar extends StatelessWidget {
-  const _AuroraGameBar({required this.onPause, this.aux, this.jewelPause = false});
+  const _AuroraGameBar({required this.onPause, this.aux, this.jewelPause = false, this.start});
   final VoidCallback onPause;
   final Widget? aux;
   final bool jewelPause;
+  final GameStartAction? start;
 
   @override
   Widget build(BuildContext context) {
@@ -1618,6 +1651,14 @@ class _AuroraGameBar extends StatelessWidget {
     );
     // Кнопки игры из её AuxBar — в те же равные колонки, что и пауза (реф: пять равных колонок).
     final items = aux is AuxBar ? (aux! as AuxBar).auroraChildren : null;
+    final play = start == null ? null : AuxAction(
+      key: start!.key,
+      icon: Icons.play_arrow_rounded,
+      label: L.t('start'),
+      onPressed: start!.onTap,
+      active: start!.onTap != null,
+      tint: CandyPalette.teal,
+    );
     return Container(
       key: const Key('game-bar-aurora'),
       margin: const EdgeInsets.fromLTRB(8, 2, 8, 4),
@@ -1627,10 +1668,12 @@ class _AuroraGameBar extends StatelessWidget {
           ? Row(key: const Key('aux-bar-aurora'), crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Center(child: pause)),
               for (final c in items) Expanded(child: Center(child: c)),
+              if (play != null) Expanded(child: Center(child: play)),
             ])
           : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(width: 72, child: pause),
               Expanded(child: aux ?? const SizedBox.shrink()),
+              if (play != null) SizedBox(width: 72, child: play),
             ]),
     );
   }

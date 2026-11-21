@@ -837,6 +837,12 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     final card = _phase == VocabPhase.playing ? _queue[_idx] : null;
     return GameShell(
       title: L.t('vocabSrs'),
+      startAction: _phase == VocabPhase.config && !_autostart
+          ? GameStartAction(
+              key: const Key('vocab-start'),
+              onTap: _starting ? null : _start,
+            )
+          : null,
       onBack: () {
         _stopVoice();
         Navigator.of(context).maybePop();
@@ -905,7 +911,6 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
               ? null
               : (v) => _changeSettings(() => _bilingual = v),
           onSecond: (l) => _changeSettings(() => _wantedSecond = l),
-          onStart: _starting ? null : _start,
         ),
         VocabPhase.playing => _Card(
           height: h,
@@ -981,7 +986,6 @@ class _Config extends StatelessWidget {
     required this.onDirection,
     required this.onBilingual,
     required this.onSecond,
-    required this.onStart,
   });
 
   final double height;
@@ -1005,7 +1009,6 @@ class _Config extends StatelessWidget {
   final void Function(VocabDirection) onDirection;
   final void Function(bool)? onBilingual;
   final void Function(String) onSecond;
-  final VoidCallback? onStart;
 
   @override
   Widget build(BuildContext context) {
@@ -1118,12 +1121,6 @@ class _Config extends StatelessWidget {
                 onSelected: (_) => onDirection(VocabDirection.typing),
               ),
             ],
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            key: const Key('vocab-start'),
-            onPressed: onStart,
-            child: Text(L.t('start')),
           ),
         ],
       ),
