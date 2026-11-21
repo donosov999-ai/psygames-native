@@ -604,8 +604,19 @@ void main() {
     expect(find.byKey(const Key('vocab-word-second')), findsOneWidget);
     expect(find.text('1/5'), findsOneWidget);
     expect(prefs.getString(key), persisted);
+
+    // A playlist may explicitly turn bilingual off for one round.
+    // Reopening from the catalog must still restore the user's on setting.
+    GamePreset.set({'wu': '1', 'targetLang': 'en', 'bilingual': '0'});
+    await open();
+    expect(find.byKey(const Key('vocab-word')), findsOneWidget);
+    expect(find.byKey(const Key('vocab-word-second')), findsNothing);
+    expect(prefs.getString(key), persisted);
+
     GamePreset.clear();
     await open();
+    expect(bilingual(), isTrue);
+    expect(selectedLang('vocab-lang'), 'es');
     expect(selectedLang('vocab-lang2'), 'de');
 
     await tester.tap(find.byKey(const Key('vocab-bilingual')));
