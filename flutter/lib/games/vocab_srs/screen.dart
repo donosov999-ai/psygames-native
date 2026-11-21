@@ -55,6 +55,7 @@ typedef _SessionQueue = ({
   Map<String, List<({String base, String target})>> pools,
   int switches,
 });
+typedef _SpokenWord = ({String text, String lang});
 
 /// Сколько новых слов за подход — те же четыре значения, что в веб-версии.
 const List<int> vocabNewLimits = [5, 10, 20, 30];
@@ -116,6 +117,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   /// Второй язык, КАК ЕГО ВЫБРАЛ человек. Настоящий второй — [_second]: он
   /// гарантированно не совпадает ни с первым, ни с родным.
   String _wantedSecond = 'es';
+  bool _autoPronounce = false;
+  bool _pronounceBoth = false;
 
   List<CardRef> _queue = [];
   int _idx = 0;
@@ -263,6 +266,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       _bilingual =
           _second != null &&
           (bilingual == true || bilingual == 'true' || bilingual == '1');
+      _autoPronounce = saved['autoPronounce'] == true;
+      _pronounceBoth = saved['pronounceBoth'] == true;
     });
     await _refreshStats();
     // Уровень уже загружен — только теперь можно стартовать сам: иначе автостарт
@@ -302,10 +307,15 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     }
   }
 
-  Future<void> _speak(String word, String lang) async {
+  Future<void> _speak(String word, String lang) =>
+      _speakWords([(text: word, lang: lang)]);
+
+  Future<void> _speakWords(List<_SpokenWord> words) async {
     _stopVoice();
     final ticket = _voiceTicket;
-    bool current() => mounted && ticket == _voiceTicket;
+    final route = ModalRoute.of(context);
+    bool current() =>
+        mounted && ticket == _voiceTicket && (route?.isCurrent ?? true);
     setState(() => _voiceMessage = null);
     try {
       final voice = _voice ??=
@@ -313,13 +323,18 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       if (!current()) return;
       await _voiceStop;
       if (!current()) return;
-      final spoken = await voice.speak(
-        word,
-        lang,
-        stillCurrent: current,
-        requireSystemVoice: true,
-      );
-      if (!spoken && current()) {
+      var missed = false;
+      for (final word in words) {
+        if (!current()) return;
+        final spoken = await voice.speak(
+          word.text,
+          word.lang,
+          stillCurrent: current,
+          requireSystemVoice: true,
+        );
+        missed |= !spoken;
+      }
+      if (missed && current()) {
         setState(
           () => _voiceMessage = L.t(
             voice.soundOn() ? 'srsPronunciationUnavailable' : 'voiceSoundOff',
@@ -331,6 +346,33 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         setState(() => _voiceMessage = L.t('srsPronunciationUnavailable'));
       }
     }
+  }
+
+  void _scheduleAutoVoice(CardRef card) {
+    if (!_autoPronounce || _temporarySettings || !appSoundOn(widget.state)) {
+      return;
+    }
+    final first = _langOf(card);
+    final words = <_SpokenWord>[
+      if (_pronouncedLanguages.contains(first) &&
+          (_pronounceBoth || first == _targetLang))
+        (text: card.target, lang: first),
+      if (_pronounceBoth &&
+          card.secondTarget != null &&
+          _pronouncedLanguages.contains(card.secondLang))
+        (text: card.secondTarget!, lang: card.secondLang!),
+    ];
+    if (words.isEmpty) return;
+    final ticket = _voiceTicket;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          ticket == _voiceTicket &&
+          _phase == VocabPhase.playing &&
+          identical(_queue[_idx], card) &&
+          (ModalRoute.of(context)?.isCurrent ?? true)) {
+        unawaited(_speakWords(words));
+      }
+    });
   }
 
   Map<String, Object?> _loadSettings() {
@@ -361,6 +403,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
           bilingualKey: _bilingual,
           'newLimit': _newLimit,
           'direction': _direction.name,
+          'autoPronounce': _autoPronounce,
+          'pronounceBoth': _pronounceBoth,
         }),
       );
       if (!written) throw StateError('SRS preferences were not saved');
@@ -460,6 +504,9 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         _prepare(q.cards.first);
         _shownAtMs = _now;
       });
+      if (_direction == VocabDirection.recognize) {
+        _scheduleAutoVoice(q.cards.first);
+      }
     } finally {
       if (mounted) setState(() => _starting = false);
     }
@@ -661,6 +708,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         !_autostart &&
         _pronouncedLanguages.contains(_langOf(card))) {
       setState(() => _reviewReady = true);
+      _scheduleAutoVoice(card);
       return;
     }
     await _advanceCard();
@@ -680,6 +728,9 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       _prepare(_queue[next]);
       _shownAtMs = _now;
     });
+    if (_direction == VocabDirection.recognize) {
+      _scheduleAutoVoice(_queue[next]);
+    }
   }
 
   Future<void> _finish() async {
@@ -752,38 +803,44 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     if (completed == null) {
       return SizedBox(
         height: height,
-        child: LevelResult.adapt(ReportOutcomeAdapter(
-          title: unavailable!.message,
-          details: unavailable.detail == null ? null : Text(unavailable.detail!),
-          action: GameResultAction(
-            key: const Key('level-result-settings'),
-            label: L.t('settings'),
-            icon: Icons.tune_rounded,
-            onTap: openSettings,
+        child: LevelResult.adapt(
+          ReportOutcomeAdapter(
+            title: unavailable!.message,
+            details: unavailable.detail == null
+                ? null
+                : Text(unavailable.detail!),
+            action: GameResultAction(
+              key: const Key('level-result-settings'),
+              label: L.t('settings'),
+              icon: Icons.tune_rounded,
+              onTap: openSettings,
+            ),
           ),
-        )),
+        ),
       );
     }
     final stats = _stats;
     return SizedBox(
       height: height,
-      child: LevelResult.adapt(LevelOutcomeAdapter(
-        passed: true,
-        playedLevel: completed,
-        score:
-            '${L.t('hud_correct')}: $_correct · ${L.t('hud_errors')}: $_wrong',
-        details: stats == null
-            ? null
-            : Text(
-                '${L.t('srsLearnedLabel')}: ${stats.learned}/${stats.totalWords}',
-              ),
-        playNext: _hasNext ? _start : null,
-        unavailable: unavailable,
-        nextLabel: _runs.level > completed
-            ? '${L.t('sdkNextLevel')} · ${_runs.level}'
-            : L.t('retry'),
-        settings: openSettings,
-      )),
+      child: LevelResult.adapt(
+        LevelOutcomeAdapter(
+          passed: true,
+          playedLevel: completed,
+          score:
+              '${L.t('hud_correct')}: $_correct · ${L.t('hud_errors')}: $_wrong',
+          details: stats == null
+              ? null
+              : Text(
+                  '${L.t('srsLearnedLabel')}: ${stats.learned}/${stats.totalWords}',
+                ),
+          playNext: _hasNext ? _start : null,
+          unavailable: unavailable,
+          nextLabel: _runs.level > completed
+              ? '${L.t('sdkNextLevel')} · ${_runs.level}'
+              : L.t('retry'),
+          settings: openSettings,
+        ),
+      ),
     );
   }
 
@@ -883,34 +940,41 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
               ),
             ],
       field: (context, h) => switch (_phase) {
-        VocabPhase.config => _Config(
-          height: h,
-          langs: _langs,
-          targetLang: _targetLang,
-          newLimit: _newLimit,
-          direction: _direction,
-          stats: _stats,
-          runs: _runs.level,
-          bilingual: _bilingual,
-          second: _second,
-          bilingualDesc: _second == null
-              ? null
-              : _names.bilingualDesc(_targetLang, _second!),
-          langLabel: _names.name,
-          secondChoices: [
-            for (final l in _langs)
-              if (l != _targetLang) l,
-          ],
-          onLang: (l) {
-            _changeSettings(() => _targetLang = l);
-            _refreshStats();
-          },
-          onLimit: (n) => _changeSettings(() => _newLimit = n),
-          onDirection: (d) => _changeSettings(() => _direction = d),
-          onBilingual: _second == null
-              ? null
-              : (v) => _changeSettings(() => _bilingual = v),
-          onSecond: (l) => _changeSettings(() => _wantedSecond = l),
+        VocabPhase.config => Material(
+          type: MaterialType.transparency,
+          child: _Config(
+            height: h,
+            langs: _langs,
+            targetLang: _targetLang,
+            newLimit: _newLimit,
+            direction: _direction,
+            stats: _stats,
+            runs: _runs.level,
+            bilingual: _bilingual,
+            autoPronounce: _autoPronounce,
+            pronounceBoth: _pronounceBoth,
+            second: _second,
+            bilingualDesc: _second == null
+                ? null
+                : _names.bilingualDesc(_targetLang, _second!),
+            langLabel: _names.name,
+            secondChoices: [
+              for (final l in _langs)
+                if (l != _targetLang) l,
+            ],
+            onLang: (l) {
+              _changeSettings(() => _targetLang = l);
+              _refreshStats();
+            },
+            onLimit: (n) => _changeSettings(() => _newLimit = n),
+            onDirection: (d) => _changeSettings(() => _direction = d),
+            onBilingual: _second == null
+                ? null
+                : (v) => _changeSettings(() => _bilingual = v),
+            onSecond: (l) => _changeSettings(() => _wantedSecond = l),
+            onAutoPronounce: (v) => _changeSettings(() => _autoPronounce = v),
+            onPronounceBoth: (v) => _changeSettings(() => _pronounceBoth = v),
+          ),
         ),
         VocabPhase.playing => _Card(
           height: h,
@@ -977,6 +1041,8 @@ class _Config extends StatelessWidget {
     required this.stats,
     required this.runs,
     required this.bilingual,
+    required this.autoPronounce,
+    required this.pronounceBoth,
     required this.second,
     required this.bilingualDesc,
     required this.secondChoices,
@@ -986,6 +1052,8 @@ class _Config extends StatelessWidget {
     required this.onDirection,
     required this.onBilingual,
     required this.onSecond,
+    required this.onAutoPronounce,
+    required this.onPronounceBoth,
   });
 
   final double height;
@@ -996,6 +1064,8 @@ class _Config extends StatelessWidget {
   final SrsStats? stats;
   final int runs;
   final bool bilingual;
+  final bool autoPronounce;
+  final bool pronounceBoth;
 
   /// Настоящий второй язык — уже не совпадающий ни с первым, ни с родным.
   final String? second;
@@ -1009,6 +1079,8 @@ class _Config extends StatelessWidget {
   final void Function(VocabDirection) onDirection;
   final void Function(bool)? onBilingual;
   final void Function(String) onSecond;
+  final ValueChanged<bool> onAutoPronounce;
+  final ValueChanged<bool> onPronounceBoth;
 
   @override
   Widget build(BuildContext context) {
@@ -1016,6 +1088,7 @@ class _Config extends StatelessWidget {
     return SizedBox(
       height: height,
       child: ListView(
+        key: const Key('vocab-settings-scroll'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           Text(L.t('vocabSrs'), style: Theme.of(context).textTheme.titleLarge),
@@ -1079,6 +1152,35 @@ class _Config extends StatelessWidget {
               onChanged: onSecond,
             ),
           ],
+          SwitchListTile(
+            key: const Key('vocab-auto-pronounce'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(L.t('srsAutoPronounce')),
+            subtitle: Text(
+              L.t('srsAutoPronounceDesc'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            value: autoPronounce,
+            onChanged: onAutoPronounce,
+          ),
+          if (autoPronounce && bilingual)
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  key: const Key('vocab-pronounce-primary'),
+                  label: Text(L.t('srsPronouncePrimary')),
+                  selected: !pronounceBoth,
+                  onSelected: (_) => onPronounceBoth(false),
+                ),
+                ChoiceChip(
+                  key: const Key('vocab-pronounce-both'),
+                  label: Text(L.t('srsPronounceBoth')),
+                  selected: pronounceBoth,
+                  onSelected: (_) => onPronounceBoth(true),
+                ),
+              ],
+            ),
           const SizedBox(height: 16),
 
           Text(L.t('srsNewPerSession')),

@@ -317,13 +317,7 @@ class GameShell extends StatelessWidget {
                 alignment: AlignmentDirectional.centerEnd,
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 10),
-                  child: FilledButton.icon(
-                    key: action.key,
-                    style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-                    onPressed: action.onTap,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(L.t('start')),
-                  ),
+                  child: _GameStartTile(action: action),
                 ),
               ),
           ],
@@ -1651,14 +1645,7 @@ class _AuroraGameBar extends StatelessWidget {
     );
     // Кнопки игры из её AuxBar — в те же равные колонки, что и пауза (реф: пять равных колонок).
     final items = aux is AuxBar ? (aux! as AuxBar).auroraChildren : null;
-    final play = start == null ? null : AuxAction(
-      key: start!.key,
-      icon: Icons.play_arrow_rounded,
-      label: L.t('start'),
-      onPressed: start!.onTap,
-      active: start!.onTap != null,
-      tint: CandyPalette.teal,
-    );
+    final play = start == null ? null : _GameStartTile(action: start!, aurora: true);
     return Container(
       key: const Key('game-bar-aurora'),
       margin: const EdgeInsets.fromLTRB(8, 2, 8, 4),
@@ -1675,6 +1662,81 @@ class _AuroraGameBar extends StatelessWidget {
               Expanded(child: aux ?? const SizedBox.shrink()),
               if (play != null) SizedBox(width: 72, child: play),
             ]),
+    );
+  }
+}
+
+/// A fixed-size play jewel, visually distinct from the yellow Pause jewel.
+/// Keep the caption off the glossy surface in both themes.
+class _GameStartTile extends StatelessWidget {
+  const _GameStartTile({required this.action, this.aurora = false});
+
+  final GameStartAction action;
+  final bool aurora;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = ChromePalette.of(theme.brightness == Brightness.dark);
+    final metrics = ChromeMetrics.of(context);
+    final label = L.t('start');
+    final enabled = action.onTap != null;
+    final foreground = aurora ? palette.text : theme.colorScheme.onSurface;
+    return Semantics(
+      key: action.key,
+      button: true,
+      enabled: enabled,
+      label: label,
+      excludeSemantics: true,
+      onTap: action.onTap,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: action.onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: LayoutBuilder(builder: (context, box) {
+            final size = aurora && box.maxWidth.isFinite
+                ? metrics.circleFor(box.maxWidth)
+                : 48.0;
+            return Column(mainAxisSize: MainAxisSize.min, children: [
+              Opacity(
+                opacity: enabled ? 1 : 0.55,
+                child: Container(
+                  key: const Key('game-start-face'),
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF0F725F), Color(0xFF084839), Color(0xFF062E28)],
+                    ),
+                    border: Border.all(
+                      color: aurora ? palette.goldSoft : const Color(0xFF1F8C76),
+                      width: aurora ? 2 : 1,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x46043126), offset: Offset(0, 2), blurRadius: 5),
+                    ],
+                  ),
+                  child: Icon(Icons.play_arrow_rounded, size: size * 0.56, color: Colors.white),
+                ),
+              ),
+              SizedBox(height: metrics.compact ? 3 : 5),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, maxLines: 1, style: TextStyle(
+                  color: foreground,
+                  fontSize: metrics.barLabel,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                )),
+              ),
+            ]);
+          }),
+        ),
+      ),
     );
   }
 }

@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/vocab_srs/model.dart';
 import 'package:psygames_flutter/games/languages/bilingual.dart';
 import 'package:psygames_flutter/games/vocab_srs/screen.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aurora_scope.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -57,17 +60,43 @@ void main() {
     required int Function() clock,
     List<VocabEntry>? words,
     VoiceLayer? voice,
+    Brightness? aurora,
+    double textScale = 1,
   }) => MaterialApp(
-    home: VocabSrsScreen(
-      state: state,
-      clock: clock,
-      vocabOverride: words ?? vocab,
-      storeOverride: deck,
-      random: () =>
-          0.0, // порядок вариантов закреплён: проба ищет их по подписи
-      voice: voice,
+    theme: aurora == null
+        ? null
+        : applyUiTemplate(classicShellTheme(aurora), UiTemplate.aurora),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    ),
+    home: AuroraGameScope(
+      route: '/games/vocab-srs',
+      child: VocabSrsScreen(
+        state: state,
+        clock: clock,
+        vocabOverride: words ?? vocab,
+        storeOverride: deck,
+        random: () =>
+            0.0, // порядок вариантов закреплён: проба ищет их по подписи
+        voice: voice,
+      ),
     ),
   );
+
+  Future<void> showSetting(WidgetTester tester, Finder setting) async {
+    if (setting.hitTestable().evaluate().isNotEmpty) return;
+    await tester.scrollUntilVisible(
+      setting.hitTestable(),
+      100,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('vocab-settings-scroll')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
 
   /// Состояние карточки в колоде ПАРЫ. Пара по умолчанию ru→en: для русского
   /// интерфейса веб-версия предлагает английский, и колода лежит под своим ключом.
@@ -324,6 +353,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Третье направление: ответ печатается целиком.
+      await showSetting(tester, find.byKey(const Key('vocab-dir-typing')));
       await tester.tap(find.byKey(const Key('vocab-dir-typing')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('vocab-start')));
@@ -378,6 +408,7 @@ void main() {
     var clock = 1000;
     await tester.pumpWidget(app(clock: () => clock));
     await tester.pumpAndSettle();
+    await showSetting(tester, find.byKey(const Key('vocab-dir-typing')));
     await tester.tap(find.byKey(const Key('vocab-dir-typing')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('vocab-start')));
@@ -573,7 +604,9 @@ void main() {
     await tester.tap(find.byKey(const Key('vocab-bilingual')));
     await tester.pumpAndSettle();
     await pick('vocab-lang2', 'de');
+    await showSetting(tester, find.byKey(const Key('vocab-limit-20')));
     await tester.tap(find.byKey(const Key('vocab-limit-20')));
+    await showSetting(tester, find.byKey(const Key('vocab-dir-recall')));
     await tester.tap(find.byKey(const Key('vocab-dir-recall')));
     await tester.pumpAndSettle();
     final persisted = prefs.getString(key);
@@ -590,7 +623,9 @@ void main() {
     expect(bilingual(), isTrue);
     expect(selectedLang('vocab-lang'), 'es');
     expect(selectedLang('vocab-lang2'), 'de');
+    await showSetting(tester, find.byKey(const Key('vocab-limit-20')));
     expect(selected('vocab-limit-20'), isTrue);
+    await showSetting(tester, find.byKey(const Key('vocab-dir-recall')));
     expect(selected('vocab-dir-recall'), isTrue);
 
     GamePreset.set({
@@ -635,7 +670,9 @@ void main() {
     await open();
     expect(bilingual(), isFalse);
     expect(selectedLang('vocab-lang'), 'en');
+    await showSetting(tester, find.byKey(const Key('vocab-limit-10')));
     expect(selected('vocab-limit-10'), isTrue);
+    await showSetting(tester, find.byKey(const Key('vocab-dir-recognize')));
     expect(selected('vocab-dir-recognize'), isTrue);
   });
 
@@ -688,11 +725,148 @@ void main() {
     },
   );
 
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'Aurora $brightness: SRS Start is round, fixed and removed in play',
+      (tester) async {
+        tester.view.physicalSize = const Size(640, 1136);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          app(clock: () => 1000, aurora: brightness, textScale: 2),
+        );
+        await tester.pumpAndSettle();
+        final start = find.byKey(const Key('vocab-start'));
+        final face = find.byKey(const Key('game-start-face'));
+        final pause = find.byKey(const Key('game-pause'));
+        final bilingual = find.byKey(const Key('vocab-bilingual'));
+        final bar = find.byKey(const Key('game-bar-aurora'));
+        final faceRect = tester.getRect(face);
+        expect(faceRect.width, closeTo(faceRect.height, 0.1));
+        expect(faceRect.width, inInclusiveRange(48.0, 54.0));
+        expect(faceRect.center.dx, greaterThan(tester.getCenter(pause).dx));
+        expect(tester.getCenter(pause).dy, closeTo(faceRect.center.dy, 1));
+        expect(
+          find.descendant(of: bar, matching: find.text(L.t('start'))),
+          findsOneWidget,
+        );
+        await showSetting(tester, bilingual);
+        await tester.tap(bilingual);
+        await tester.pumpAndSettle();
+        await showSetting(tester, find.byKey(const Key('vocab-dir-typing')));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(face),
+          faceRect,
+          reason: 'Start is outside the scrollable settings',
+        );
+        expect(tester.takeException(), isNull);
+        expect(start.hitTestable(), findsOneWidget);
+        await tester.tap(face);
+        await tester.pumpAndSettle();
+        expect(start, findsNothing);
+        expect(pause.hitTestable(), findsOneWidget);
+        expect(find.byKey(const Key('vocab-word-second')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'autoplay remembers one or both languages, stays quiet in workouts',
+    (tester) async {
+      final backend = _VoiceProbe();
+      final voice = VoiceLayer(backend: backend, soundOn: () => true);
+      Future<void> reopen() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(app(clock: () => 1000, voice: voice));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tap(String key) async {
+        final control = find.byKey(Key(key));
+        await tester.ensureVisible(control);
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+      }
+
+      String word(String key) =>
+          tester.widget<Text>(find.byKey(Key(key))).data!;
+      await reopen();
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('vocab-auto-pronounce')),
+            )
+            .value,
+        isFalse,
+      );
+      await tap('vocab-bilingual');
+      await tap('vocab-auto-pronounce');
+      await reopen();
+      expect(
+        tester
+            .widget<ChoiceChip>(
+              find.byKey(const Key('vocab-pronounce-primary')),
+            )
+            .selected,
+        isTrue,
+      );
+      await tap('vocab-start');
+      expect(backend.words, [(word('vocab-word'), 'en-US')]);
+
+      await reopen();
+      await tap('vocab-pronounce-both');
+      await reopen();
+      expect(
+        tester
+            .widget<ChoiceChip>(find.byKey(const Key('vocab-pronounce-both')))
+            .selected,
+        isTrue,
+      );
+      backend.words.clear();
+      await tap('vocab-start');
+      expect(backend.words, [
+        (word('vocab-word'), 'en-US'),
+        (word('vocab-word-second'), 'es-ES'),
+      ]);
+      await answerRight(tester, () {});
+      expect(backend.words.skip(2), [
+        (word('vocab-word'), 'en-US'),
+        (word('vocab-word-second'), 'es-ES'),
+      ]);
+
+      backend.words.clear();
+      GamePreset.set({'wu': '1', 'quiet': '1', 'bilingual': '1'});
+      await reopen();
+      expect(find.byKey(const Key('vocab-start')), findsNothing);
+      expect(find.byKey(const Key('vocab-word-second')), findsOneWidget);
+      expect(backend.words, isEmpty);
+      GamePreset.clear();
+      await reopen();
+      expect(
+        tester
+            .widget<ChoiceChip>(find.byKey(const Key('vocab-pronounce-both')))
+            .selected,
+        isTrue,
+      );
+    },
+  );
+
   testWidgets('recall reveals pronunciation only after grading', (
     tester,
   ) async {
-    await tester.pumpWidget(app(clock: () => 1000));
+    final backend = _VoiceProbe();
+    await tester.pumpWidget(
+      app(
+        clock: () => 1000,
+        voice: VoiceLayer(backend: backend, soundOn: () => true),
+      ),
+    );
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vocab-auto-pronounce')));
+    await tester.pumpAndSettle();
+    await showSetting(tester, find.byKey(const Key('vocab-dir-recall')));
     await tester.tap(find.byKey(const Key('vocab-dir-recall')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('vocab-start')));
@@ -703,6 +877,7 @@ void main() {
     final word = vocab.firstWhere((w) => w['ru'] == shown)['en']!;
     expect(find.byKey(const Key('vocab-speak-first')), findsNothing);
     expect(find.byKey(const Key('vocab-ipa-first')), findsNothing);
+    expect(backend.words, isEmpty);
     await tester.tap(find.byKey(Key('vocab-option-$word')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 610));
@@ -712,10 +887,14 @@ void main() {
       word,
     );
     expect(find.byKey(const Key('vocab-speak-first')), findsOneWidget);
+    expect(backend.words, [(word, 'en-US')]);
     await tester.tap(find.byKey(const Key('vocab-next-card')));
     await tester.pumpAndSettle();
     expect(find.text('2/5'), findsOneWidget);
     expect(find.byKey(const Key('vocab-speak-first')), findsNothing);
+    expect(backend.words, [
+      (word, 'en-US'),
+    ], reason: 'The next hidden answer is not read.');
   });
 
   testWidgets(
