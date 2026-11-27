@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'aurora_readability.dart';
 import 'chrome_art.dart';
 import 'crystal_palette.dart';
 import 'game_pet.dart';
@@ -156,7 +157,11 @@ class AuroraTabHeader extends StatelessWidget {
     height: 1.2,
     fontWeight: FontWeight.w700,
   );
-  static double titleHeight(BuildContext context, double width) {
+  static double titleHeight(
+    BuildContext context,
+    double width, {
+    bool compact = false,
+  }) {
     var height = MediaQuery.textScalerOf(context).scale(28) * 1.2;
     for (final key in [
       'home',
@@ -173,34 +178,51 @@ class AuroraTabHeader extends StatelessWidget {
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
         maxLines: 2,
-      )..layout(maxWidth: math.max(40, width - 136));
+      )..layout(maxWidth: math.max(40, width - (compact ? 144 : 136)));
       height = math.max(height, painter.height);
       painter.dispose();
     }
     return height;
   }
 
-  static double height(BuildContext context, double width) => math.max(
-    104,
-    20 +
-        titleHeight(context, width) +
-        4 +
-        MediaQuery.textScalerOf(context).scale(14) * 2.5 +
-        10,
+  static double height(
+    BuildContext context,
+    double width, {
+    bool compact = false,
+    bool hasSubtitle = true,
+  }) => _layoutHeight(
+    context,
+    titleHeight(context, width, compact: compact),
+    compact: compact,
+    hasSubtitle: hasSubtitle,
   );
+
+  static double _layoutHeight(
+    BuildContext context,
+    double titleSlot, {
+    required bool compact,
+    required bool hasSubtitle,
+  }) {
+    final subtitleHeight = 4 + MediaQuery.textScalerOf(context).scale(14) * 2.5;
+    if (!compact) return math.max(104, 30 + titleSlot + subtitleHeight);
+    return 20 + math.max(48, titleSlot + (hasSubtitle ? subtitleHeight : 0));
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final dark = Theme.of(context).brightness == Brightness.dark;
       final crystal = CrystalPalette.of(context);
-      final text =
-          crystal?.foreground ?? Theme.of(context).colorScheme.onSurface;
-      final secondary =
-          crystal?.foreground.withValues(alpha: .8) ??
-          Theme.of(context).colorScheme.onSurfaceVariant;
+      final compact = AuroraReadability.tab(context, route) && leading == null;
+      final text = compact
+          ? AuroraReadability.ink
+          : crystal?.foreground ?? Theme.of(context).colorScheme.onSurface;
+      final secondary = compact
+          ? AuroraReadability.secondaryInk
+          : crystal?.foreground.withValues(alpha: .8) ??
+                Theme.of(context).colorScheme.onSurfaceVariant;
       final open = onOpen ?? TabChromeHost.open;
-      var titleSlot = titleHeight(context, box.maxWidth);
+      var titleSlot = titleHeight(context, box.maxWidth, compact: compact);
       if (leading != null) {
         final painter = TextPainter(
           text: TextSpan(
@@ -220,13 +242,18 @@ class AuroraTabHeader extends StatelessWidget {
             tooltip: label,
             onPressed: open == null ? null : () => open(destination),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            constraints: BoxConstraints.tightFor(
+              width: compact ? 48 : 44,
+              height: compact ? 48 : 44,
+            ),
             icon: child,
           );
       final content = Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 12, 10),
+        padding: EdgeInsetsDirectional.fromSTEB(20, compact ? 10 : 20, 12, 10),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: compact
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
           children: [
             if (leading != null) ...[leading!, const SizedBox(width: 4)],
             Expanded(
@@ -248,21 +275,23 @@ class AuroraTabHeader extends StatelessWidget {
                           ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    height: MediaQuery.textScalerOf(context).scale(14) * 2.5,
-                    child: Text(
-                      subtitle,
-                      key: subtitleKey,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.25,
-                        color: secondary,
+                  if (!compact || subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      height: MediaQuery.textScalerOf(context).scale(14) * 2.5,
+                      child: Text(
+                        subtitle,
+                        key: subtitleKey,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.25,
+                          color: secondary,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -298,13 +327,11 @@ class AuroraTabHeader extends StatelessWidget {
         ),
       );
       return SizedBox(
-        height: math.max(
-          height(context, box.maxWidth),
-          20 +
-              titleSlot +
-              4 +
-              MediaQuery.textScalerOf(context).scale(14) * 2.5 +
-              10,
+        height: _layoutHeight(
+          context,
+          titleSlot,
+          compact: compact,
+          hasSubtitle: subtitle.isNotEmpty,
         ),
         child: DecoratedBox(
           key: const ValueKey('aurora-tab-header'),
@@ -332,6 +359,10 @@ class AuroraTabHeader extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
+                  if (compact)
+                    const IgnorePointer(
+                      child: DecoratedBox(decoration: AuroraReadability.matte),
+                    ),
                   child!,
                   if (value < 1)
                     Positioned.fill(

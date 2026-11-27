@@ -1061,7 +1061,12 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
           ? AuxBar(children: [
               if (!(s['phase'] == 'running' || _leadUntil != null))
                 AuxAction(key: const Key('pause-practice-resume'), icon: Icons.play_arrow, label: ps('resume'), onPressed: () => act('resume')),
-              AuxAction(key: const Key('pause-skip'), icon: Icons.skip_next, label: pc('skipStepBtn'), onPressed: () => act('skip')),
+              AuxAction(
+                key: const Key('pause-skip'),
+                icon: Icons.air_rounded,
+                label: L.t('pauseNextPhase'),
+                onPressed: () => act('skip'),
+              ),
               AuxAction(key: const Key('pause-extend'), icon: Icons.more_time, label: pc('extend30'), onPressed: () => act('extend')),
               AuxAction(inPause: true, key: const Key('pause-restart'), icon: Icons.replay, label: ps('restart'), onPressed: _again),
             ])

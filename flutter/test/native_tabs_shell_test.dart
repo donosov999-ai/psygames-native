@@ -7,8 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:psygames_flutter/games/one_line/screen.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/catalog_screen.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/feedback_fab.dart';
 import 'package:psygames_flutter/shell/feedback_screen.dart';
 import 'package:psygames_flutter/shell/friends_screen.dart';
@@ -172,14 +174,17 @@ void main() {
     await t.pump();
   }
 
-  Future<void> mount(WidgetTester t, {Map<String, String> prefs = const {}}) async {
+  Future<void> mount(WidgetTester t, {Map<String, String> prefs = const {}, bool aurora = false}) async {
     for (final e in prefs.entries) {
       await state.set(e.key, e.value);
     }
     t.view.physicalSize = const Size(780, 1688);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(home: HybridApp(state: state, server: server)));
+    await t.pumpWidget(MaterialApp(
+      theme: aurora ? applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora) : null,
+      home: HybridApp(state: state, server: server),
+    ));
     await settle(t, () => find.byType(NativeTabBar).evaluate().isNotEmpty);
   }
 
@@ -385,6 +390,23 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
     await t.pump(const Duration(milliseconds: 400));
     expect(find.byType(FeedbackScreen), findsNothing);
+  });
+
+  testWidgets('Aurora Games: no floating overlays; Help can still report a bug', (t) async {
+    await mount(t, aurora: true, prefs: {uiTemplateKey: UiTemplate.aurora.id});
+    await toGames(t);
+    expect(find.byKey(const ValueKey('feedback-fab')), findsNothing);
+    expect(find.byType(WalkingPet), findsNothing);
+    await t.tap(find.byKey(const ValueKey('catalog-settings')));
+    final help = find.byKey(const Key('settings-open-help'));
+    await settle(t, () => help.evaluate().isNotEmpty);
+    await t.ensureVisible(help);
+    await t.tap(help);
+    final report = find.byKey(const Key('settings-report'));
+    await settle(t, () => report.evaluate().isNotEmpty);
+    await t.tap(report);
+    await settle(t, () => page().js.any((s) => s.contains('["#feedback"].open(')));
+    expect(page().js.any((s) => s.contains('["#feedback"].open("/settings"')), isTrue);
   });
 
   testWidgets('🔴 форму открыла страница (кнопка веб-экрана, окно правил) — лист; «закрыть» — действие и лист убран', (t) async {

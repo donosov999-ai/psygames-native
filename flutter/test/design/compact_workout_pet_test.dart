@@ -94,8 +94,8 @@ void main() {
             final size = t.getSize(key('warmup-card-$id'));
             expect(
               size.height,
-              72,
-              reason: 'height must not derive from width',
+              inInclusiveRange(72, 80),
+              reason: 'height only grows to fit a wrapped caption, not a square tile',
             );
             expect(size.width, lessThanOrEqualTo(130));
           }

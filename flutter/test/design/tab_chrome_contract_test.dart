@@ -70,7 +70,7 @@ void main() {
                   (element.renderObject as RenderBox).size.height,
               };
               expect(heights.length, 1);
-              expect(heights.single, greaterThanOrEqualTo(104));
+              expect(heights.single, greaterThanOrEqualTo(68));
               expect(t.takeException(), isNull);
             },
           );
@@ -78,6 +78,42 @@ void main() {
       }
     }
   }
+
+  testWidgets(
+    'empty Aurora subtitle reserves no extra row; actions remain 48 dp',
+    (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: applyUiTemplate(
+            classicShellTheme(Brightness.light),
+            UiTemplate.aurora,
+          ),
+          home: Column(
+            children: [
+              AuroraTabHeader(
+                route: '/',
+                title: 'PsyGames',
+                petKey: const Key('test-pet'),
+                onOpen: (_) {},
+              ),
+              const AuroraTabHeader(
+                route: '/games',
+                title: 'Games',
+                subtitle: '131',
+              ),
+            ],
+          ),
+        ),
+      );
+      final headers = find.byType(AuroraTabHeader);
+      expect(
+        t.getSize(headers.first).height,
+        lessThan(t.getSize(headers.last).height),
+      );
+      expect(t.getSize(find.byKey(const Key('test-pet'))), const Size(48, 48));
+      expect(t.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'entry glint routes, fixed layout and finite end; no replay on rebuild',

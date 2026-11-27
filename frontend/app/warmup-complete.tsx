@@ -370,6 +370,26 @@ export default function WarmupComplete() {
         </GradientSurface>
         )}
 
+        {/* Total — у «Не спится» счёта нет вовсе */}
+        {!безСчёта && (
+        <View style={[styles.totalCard, { backgroundColor: colors.surface }]}>
+          <Text style={[styles.totalLabel, { color: colors.textSecondary }]}>{t('totalScoreLabel')}</Text>
+          <Text style={[styles.totalValue, { color: '#fbbf24' }]}>{totalScore}</Text>
+          {sameKindBest > 0 && (
+            <Text style={[styles.totalCompare, { color: colors.textSecondary }]}>
+              {isPersonalBest ? t('bestInCategory') : t('bestScoreN').replace('{n}', String(sameKindBest))}
+            </Text>
+          )}
+          {combo && combo.bonus > 0 && (
+            <View style={styles.comboBadge}>
+              <Text style={styles.comboText}>
+                {t('comboLine').replace('{n}', String(combo.streakLen)).replace('{b}', String(combo.bonus))}
+              </Text>
+            </View>
+          )}
+        </View>
+        )}
+
         {/* Per-game breakdown */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('resultsTitle')}</Text>
@@ -464,26 +484,6 @@ export default function WarmupComplete() {
               </View>
             )}
           </View>
-        )}
-
-        {/* Total — у «Не спится» счёта нет вовсе */}
-        {!безСчёта && (
-        <View style={[styles.totalCard, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.totalLabel, { color: colors.textSecondary }]}>{t('totalScoreLabel')}</Text>
-          <Text style={[styles.totalValue, { color: '#fbbf24' }]}>{totalScore}</Text>
-          {sameKindBest > 0 && (
-            <Text style={[styles.totalCompare, { color: colors.textSecondary }]}>
-              {isPersonalBest ? t('bestInCategory') : t('bestScoreN').replace('{n}', String(sameKindBest))}
-            </Text>
-          )}
-          {combo && combo.bonus > 0 && (
-            <View style={styles.comboBadge}>
-              <Text style={styles.comboText}>
-                {t('comboLine').replace('{n}', String(combo.streakLen)).replace('{b}', String(combo.bonus))}
-              </Text>
-            </View>
-          )}
-        </View>
         )}
 
         {/* Streak */}

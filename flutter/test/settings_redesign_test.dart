@@ -26,6 +26,7 @@ import 'cloud_pilot_test.dart' show PilotFake;
 
 void main() {
   const capture = bool.fromEnvironment('CAPTURE_SETTINGS');
+  const readableCapture = String.fromEnvironment('AURORA_CAPTURE_DIR');
   late SharedState state;
   final boundary = GlobalKey();
   var feedback = 0;
@@ -172,7 +173,7 @@ void main() {
   );
 
   Future<void> snap(WidgetTester t, String name) async {
-    if (!capture) return;
+    if (!capture && readableCapture.isEmpty) return;
     // Asset decoding and shader images complete in real async time, not the
     // widget test clock. Never capture a half-loaded material as evidence.
     for (var i = 0; i < 8; i++) {
@@ -187,7 +188,9 @@ void main() {
           boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await render.toImage(pixelRatio: 2);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final file = File('test/design/preview/settings-$name.png');
+      final file = File(readableCapture.isEmpty
+          ? 'test/design/preview/settings-$name.png'
+          : '$readableCapture/$name.png');
       await file.parent.create(recursive: true);
       await file.writeAsBytes(bytes!.buffer.asUint8List());
       image.dispose();
@@ -197,6 +200,34 @@ void main() {
   tearDown(() {
     TestWidgetsFlutterBinding.instance.platformDispatcher.clearAllTestValues();
   });
+
+  testWidgets(
+    'Profiles puts the current choice first and keeps the full catalog available',
+    (t) async {
+      await open(t);
+      await tap(t, 'settings-open-profiles');
+      final current = find.byKey(Key('profile-${state.activeProfile}'));
+      expect(current, findsOneWidget);
+      final tiles = find.byWidgetPredicate((w) =>
+          w is ListTile && w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('profile-'));
+      expect(tiles, findsNWidgets(13));
+      expect(t.widget<ListTile>(tiles.first).key, t.widget<ListTile>(current).key);
+      expect(find.text(L.t('auroraProfilesLibrary').replaceAll('{n}', '131')), findsOneWidget);
+      expect(find.byKey(const Key('feedback-fab')), findsNothing);
+      expect(t.takeException(), isNull);
+      t.view.reset();
+    },
+  );
+
+  if (readableCapture.isNotEmpty)
+    for (final mode in ['light', 'dark'])
+      testWidgets('real profiles $mode: 390.0 ru x1.0', (t) async {
+        await open(t, locale: 'ru', mode: mode);
+        await tap(t, 'settings-open-profiles');
+        await snap(t, 'profiles-$mode');
+        expect(t.takeException(), isNull);
+      });
 
   testWidgets(
     'hub is compact; all seven sections are explicit and inactive controls are not dumped on root',

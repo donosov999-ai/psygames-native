@@ -104,7 +104,7 @@ class CatalogKit {
   }
 
   /// Плитка веба (`GameCard`) для записи каталога.
-  Widget tile(SharedState state, CatalogEntry g, {required Map<String, int> hubCount, required VoidCallback onTap}) =>
+  Widget tile(SharedState state, CatalogEntry g, {required Map<String, int> hubCount, required VoidCallback onTap, bool readableTitle = false}) =>
       // Под «Авророй» развилка с нарисованной картинкой — новая плитка; всё остальное прежнее.
       Builder(builder: (context) {
         final theme = Theme.of(context);
@@ -115,7 +115,7 @@ class CatalogKit {
         if (aurora) {
           return AuroraHubTile(asset: asset, title: g.name, hubCount: g.hub ? hubCount[g.route] : null, onTap: onTap,
             iconFile: iconFile(g), glyph: hubIcon(g.icon), starsCompleted: g.id == null ? 0 : starsCompleted(state, g.id!),
-            showStars: g.id != null, description: g.desc, skill: g.skillKey == null ? '' : L.t(g.skillKey!));
+            showStars: g.id != null, description: g.desc, skill: g.skillKey == null ? '' : L.t(g.skillKey!), readableTitle: readableTitle);
         }
         return _classicTile(state, g, hubCount: hubCount, onTap: onTap);
       });
@@ -137,7 +137,7 @@ class CatalogKit {
       );
 
   /// Сетка веба: `repeat(auto-fill, minmax(150px | 170px, 1fr))`, зазор 10, высота = ширина × 1,06.
-  static Widget grid(BuildContext context, List<Widget Function(double w)> tiles, {List<Key>? keys}) =>
+  static Widget grid(BuildContext context, List<Widget Function(double w)> tiles, {List<Key>? keys, bool compactAurora = false}) =>
       LayoutBuilder(builder: (context, box) {
         const gap = 10.0;
         final minTile = MediaQuery.sizeOf(context).width < 480 ? 150.0 : 170.0;
@@ -148,7 +148,7 @@ class CatalogKit {
         final w = (box.maxWidth - gap * (cols - 1)) / cols;
         return Wrap(spacing: gap, runSpacing: gap, children: [
           for (var i = 0; i < tiles.length; i++)
-            SizedBox(key: keys?[i], width: w, height: w * (aurora ? 1 : 1.06), child: tiles[i](w)),
+            SizedBox(key: keys?[i], width: w, height: w * (aurora ? (compactAurora ? .84 : 1) : 1.06), child: tiles[i](w)),
         ]);
       });
 

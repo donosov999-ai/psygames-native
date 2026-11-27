@@ -212,7 +212,7 @@ void main() {
             ],
             'hints': ['Подтяните память'],
           },
-          'total': {'label': 'totalScoreLabel', 'value': '19', 'compare': null, 'combo': null},
+          'total': {'label': 'totalScoreLabel', 'value': '19', 'compare': 'Лучший: 100', 'combo': null},
           'streak': {'value': '3 дня подряд', 'label': 'dontBreakStreak'},
           'verdict': {'title': 'brainTodayTitle', 'msg': 'Сегодня лучше обычного', 'tone': 'up'},
           'reminder': {'kind': 'ask', 'title': 'Напомнить завтра?', 'body': 'body', 'enable': 'Включить', 'later': 'Не сейчас'},
@@ -227,13 +227,20 @@ void main() {
       expect(find.text('warmupDoneTitle'), findsOneWidget);
       expect(find.text('Объём цифр'), findsOneWidget);
       expect(find.byIcon(Icons.close), findsOneWidget, reason: 'ошибки — значком, не знаком «✗»');
-      expect(find.byKey(const Key('warmup-complete-total')), findsOneWidget);
-      expect(find.text('3 дня подряд'), findsOneWidget);
-      expect(find.text('Сегодня лучше обычного'), findsOneWidget);
+      final total = find.byKey(const Key('warmup-complete-total'));
+      expect(total, findsOneWidget);
+      expect(tester.getTopLeft(total).dy,
+          greaterThan(tester.getBottomLeft(find.byKey(const Key('warmup-complete-hero'))).dy));
+      expect(tester.getBottomLeft(find.text('Лучший: 100')).dy,
+          lessThan(tester.getTopLeft(find.text('resultsTitle')).dy));
       expect(find.text('Подтяните память'), findsNothing, reason: 'разбор свёрнут по умолчанию');
-      await tester.tap(find.byKey(const Key('warmup-complete-breakdown')));
+      final breakdown = find.byKey(const Key('warmup-complete-breakdown'));
+      await tester.scrollUntilVisible(breakdown, 160);
+      await tester.tap(breakdown);
       await tester.pump();
       expect(find.text('Подтяните память'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Сегодня лучше обычного'), 160);
+      expect(find.text('3 дня подряд'), findsOneWidget);
       expect(find.byKey(const Key('warmup-complete-actions')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -246,9 +253,12 @@ void main() {
       await tester.tap(find.byKey(const Key('warmup-complete-home')));
       expect(called('complete', 'home'), isTrue);
       // Список итога ленивый: напоминание ниже края экрана — докручиваем.
-      await tester.scrollUntilVisible(find.byKey(const Key('warmup-complete-remind')), 200,
+      await tester.scrollUntilVisible(find.text('Не сейчас'), 200,
           scrollable: find.byType(Scrollable).first);
-      await tester.tap(find.byKey(const Key('warmup-complete-remind')));
+      final remind = find.byKey(const Key('warmup-complete-remind'));
+      await tester.ensureVisible(remind);
+      await tester.pumpAndSettle();
+      await tester.tap(remind);
       expect(called('complete', 'remindEnable'), isTrue);
     });
 

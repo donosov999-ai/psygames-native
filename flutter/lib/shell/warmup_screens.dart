@@ -461,7 +461,10 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                                     line,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
                                   ),
                               ],
                             ),
@@ -559,18 +562,7 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                 if (c['ownLens'] is List) _chips(c, 'ownLens', 'ownLen'),
                 if (steps.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  for (final line in steps)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 5),
-                      child: Text(
-                        line,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.35,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
+                  for (final line in steps) _routineStep(line, scheme),
                 ],
               ],
             ),
@@ -580,14 +572,57 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
     );
   }
 
+  Widget _routineStep(String line, ColorScheme scheme) {
+    // The supplied model exposes a localized display string, not a duration.
+    // Unknown formats remain readable as one line rather than losing content.
+    final separator = line.lastIndexOf(' · ');
+    final title = separator < 0 ? line : line.substring(0, separator);
+    final time = separator < 0 ? '' : line.substring(separator + 3);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(fontSize: 14, color: scheme.onSurface),
+            ),
+          ),
+          if (time.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 112),
+              child: Text(
+                time,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _slotChoices(List<Map<String, Object?>> slots) {
     final selected = slots.indexWhere((c) => c['on'] == true);
+    String label(Map<String, Object?> c) => switch (c['key']) {
+      'morning' => L.t('slotMorning'),
+      'day' => L.t('slotDay'),
+      'evening' => L.t('slotEvening'),
+      'night' => L.t('slotNight'),
+      _ => _s(c['title']),
+    };
     final tabs = [
       for (final c in slots)
         WorkoutTimeGem(
           key: Key('warmup-card-${c['key']}'),
           id: _s(c['key']),
-          label: _s(c['title']),
+          label: label(c),
           selected: c['on'] == true,
           enabled: c['off'] != true,
           onTap: () => WarmupUi.act('picker', 'pick', [c['key']]),
@@ -605,7 +640,7 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
     return ConnectedWorkoutProgram(
       tabs: tabs,
       selected: selected,
-      labels: [for (final c in slots) _s(c['title'])],
+      labels: [for (final c in slots) label(c)],
       id: _s(slots[selected]['key']),
       child: _card(slots[selected], detail: true),
     );
@@ -641,6 +676,8 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                     AuroraTabHeader.height(
                       context,
                       MediaQuery.sizeOf(context).width,
+                      compact: true,
+                      hasSubtitle: _s(m['hint']).isNotEmpty,
                     ),
                   ),
                   child: SafeArea(
@@ -902,20 +939,33 @@ class _Tone {
   }
 
   /// Главная кнопка: в «Авроре» — общая оранжевая [AuroraButton], в Classic — янтарная.
-  Widget primary({required Key key, required String label, required IconData icon, required VoidCallback onTap}) =>
-      aurora
-          ? AuroraButton(key: key, label: label, icon: icon, onTap: onTap, primary: true)
-          : FilledButton.icon(
-              key: key,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(double.infinity, 52),
-                backgroundColor: amber,
-                foregroundColor: onAmber,
-              ),
-              onPressed: onTap,
-              icon: Icon(icon),
-              label: Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
-            );
+  Widget primary({
+    required Key key,
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) => aurora
+      ? AuroraButton(
+          key: key,
+          label: label,
+          icon: icon,
+          onTap: onTap,
+          primary: true,
+        )
+      : FilledButton.icon(
+          key: key,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(double.infinity, 52),
+            backgroundColor: amber,
+            foregroundColor: onAmber,
+          ),
+          onPressed: onTap,
+          icon: Icon(icon),
+          label: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w900),
+          ),
+        );
 }
 
 class WarmupCompleteScreen extends StatefulWidget {
@@ -958,11 +1008,14 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
         ? Map<String, Object?>.from(m['hero'] as Map)
         : const <String, Object?>{};
     final done = m['completed'] == true;
+    final total = m['total'];
     final heroColors = done
         ? const [Color(0xFFFBBF24), Color(0xFFF59E0B)]
         : const [Color(0xFF94A3B8), Color(0xFF64748B)];
     // «Аврора»: плашка темы, значок — цветом награды; текст — цветом текста темы.
-    final onHero = tone.aurora ? tone.text : (done ? Colors.black : Colors.white);
+    final onHero = tone.aurora
+        ? tone.text
+        : (done ? Colors.black : Colors.white);
     final out = <Widget>[
       Container(
         key: const Key('warmup-complete-hero'),
@@ -1009,7 +1062,11 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.emoji_events, size: 16, color: tone.aurora ? roles.reward : onHero),
+                    Icon(
+                      Icons.emoji_events,
+                      size: 16,
+                      color: tone.aurora ? roles.reward : onHero,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       _s(hero['personalBest']),
@@ -1024,6 +1081,7 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
           ],
         ),
       ),
+      if (total is Map) _scoreCard(total, scheme, tone),
       Padding(
         padding: const EdgeInsets.only(left: 4, top: 6),
         child: Text(
@@ -1068,7 +1126,9 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
                             _s(r['score']),
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: r['negative'] == true ? tone.red : tone.green,
+                              color: r['negative'] == true
+                                  ? tone.red
+                                  : tone.green,
                             ),
                           ),
                         Text(
@@ -1086,7 +1146,10 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
                               Icon(Icons.close, size: 14, color: tone.red),
                               Text(
                                 '${r['errors']}',
-                                style: TextStyle(fontWeight: FontWeight.w700, color: tone.red),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: tone.red,
+                                ),
                               ),
                             ],
                           ),
@@ -1180,61 +1243,6 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
         ),
       );
     }
-    final t = m['total'];
-    if (t is Map) {
-      out.add(
-        _box(
-          Column(
-            children: [
-              Text(
-                _s(t['label']),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              Text(
-                _s(t['value']),
-                key: const Key('warmup-complete-total'),
-                style: TextStyle(
-                  fontSize: 42,
-                  fontWeight: FontWeight.w900,
-                  color: tone.amber,
-                ),
-              ),
-              if (t['compare'] is String)
-                Text(
-                  _s(t['compare']),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              if (t['combo'] is String)
-                Container(
-                  margin: const EdgeInsets.only(top: 10),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: tone.amber,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _s(t['combo']),
-                    style: TextStyle(
-                      color: tone.onAmber,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
     final s = m['streak'];
     if (s is Map) {
       out.add(
@@ -1273,7 +1281,9 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
                       _s(s['label']),
                       style: TextStyle(
                         fontSize: 12,
-                        color: tone.aurora ? scheme.onSurfaceVariant : Colors.white70,
+                        color: tone.aurora
+                            ? scheme.onSurfaceVariant
+                            : Colors.white70,
                       ),
                     ),
                   ],
@@ -1369,6 +1379,55 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
     return out;
   }
 
+  Widget _scoreCard(Map<dynamic, dynamic> t, ColorScheme scheme, _Tone tone) =>
+      _box(
+        Column(
+          children: [
+            Text(
+              _s(t['label']),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            Text(
+              _s(t['value']),
+              key: const Key('warmup-complete-total'),
+              style: TextStyle(
+                fontSize: 42,
+                fontWeight: FontWeight.w900,
+                color: tone.amber,
+              ),
+            ),
+            if (t['compare'] is String)
+              Text(
+                _s(t['compare']),
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+            if (t['combo'] is String)
+              Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: tone.amber,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  _s(t['combo']),
+                  style: TextStyle(
+                    color: tone.onAmber,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) =>
       ValueListenableBuilder<Map<String, Object?>?>(
@@ -1429,14 +1488,16 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
                                     key: const Key('warmup-complete-home'),
                                     label: _s(m['home']),
                                     icon: Icons.home_outlined,
-                                    onTap: () => WarmupUi.act('complete', 'home'),
+                                    onTap: () =>
+                                        WarmupUi.act('complete', 'home'),
                                   )
                                 : OutlinedButton(
                                     key: const Key('warmup-complete-home'),
                                     style: OutlinedButton.styleFrom(
                                       minimumSize: const Size(0, 48),
                                     ),
-                                    onPressed: () => WarmupUi.act('complete', 'home'),
+                                    onPressed: () =>
+                                        WarmupUi.act('complete', 'home'),
                                     child: Text(
                                       _s(m['home']),
                                       style: const TextStyle(
@@ -1572,7 +1633,10 @@ class _WarmupBridgeScreenState extends State<WarmupBridgeScreen> {
                     Icon(Icons.close, size: 14, color: tone.red),
                     Text(
                       '${d['errors']}',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: tone.red),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: tone.red,
+                      ),
                     ),
                   ],
                 ),
@@ -1656,9 +1720,7 @@ class _WarmupBridgeScreenState extends State<WarmupBridgeScreen> {
       final scheme = Theme.of(context).colorScheme;
       final evening = m['evening'] == true;
       final tone = _Tone.of(context);
-      final accent = evening
-          ? const Color(0xFF818CF8)
-          : tone.amber;
+      final accent = evening ? const Color(0xFF818CF8) : tone.amber;
       final progress = m['progress'] is num
           ? (m['progress'] as num).toDouble().clamp(0.0, 1.0)
           : 0.0;

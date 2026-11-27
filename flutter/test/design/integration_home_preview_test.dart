@@ -19,12 +19,13 @@ class _RealHttp extends HttpOverrides {}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const capture = bool.fromEnvironment('CAPTURE_PREVIEW');
+  const readableCapture = String.fromEnvironment('AURORA_CAPTURE_DIR');
   final clients = <HttpClient>[];
   HttpServer? server;
   Map<String, Object?> json(String p) => (jsonDecode(File(p).readAsStringSync()) as Map).cast<String, Object?>();
   setUpAll(() async {
     NativeTabs.use(json('assets/tabs.json').cast<String, dynamic>());
-    if (capture && Platform.isMacOS) {
+    if ((capture || readableCapture != '') && Platform.isMacOS) {
       final font = FontLoader('PreviewArial')..addFont(Future.value(File('/System/Library/Fonts/Supplemental/Arial.ttf').readAsBytesSync().buffer.asByteData()));
       await font.load();
       final material = FontLoader('MaterialIcons')..addFont(Future.value(File('/opt/homebrew/share/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf').readAsBytesSync().buffer.asByteData()));
@@ -40,7 +41,12 @@ void main() {
     ScreenUi.reset();
   });
   for (final b in Brightness.values) {
-    for (final config in [(width: 390.0, locale: 'en', scale: 1.0), (width: 320.0, locale: 'de', scale: 2.0), (width: 320.0, locale: 'ar', scale: 1.0)]) {
+    for (final config in [
+      (width: 390.0, locale: 'en', scale: 1.0),
+      (width: 320.0, locale: 'de', scale: 2.0),
+      (width: 320.0, locale: 'ar', scale: 1.0),
+      if (readableCapture != '') (width: 390.0, locale: 'ru', scale: 1.0),
+    ]) {
       testWidgets('real home ${b.name} ${config.width} ${config.locale} x${config.scale}', (t) async {
         SharedPreferences.setMockInitialValues({});
         final state = await SharedState.open();
@@ -72,11 +78,11 @@ void main() {
         ScreenUi.model(HomeScreen.route).value = model;
         final base = applyUiTemplate(classicShellTheme(b), UiTemplate.aurora);
         await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false,
-          theme: capture ? base.copyWith(textTheme: base.textTheme.apply(fontFamily: 'PreviewArial')) : base,
+          theme: (capture || readableCapture != '') ? base.copyWith(textTheme: base.textTheme.apply(fontFamily: 'PreviewArial')) : base,
           builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(config.scale), disableAnimations: true),
             child: Directionality(textDirection: config.locale == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: child!)),
           home: Scaffold(
-            bottomNavigationBar: NativeTabBar(active: '/', onTap: (_) {}, accent: Colors.amber),
+            bottomNavigationBar: NativeTabBar(active: '/', onTap: (_) {}, accent: Colors.amber, readable: true),
             body: HomeScreen(state: state, origin: 'http://127.0.0.1:${server!.port}', kit: kit, ownModel: false,
               onOpen: (_) {}, onTab: (_) {}, onSwitcher: () {}),
           ),
@@ -84,9 +90,14 @@ void main() {
         await t.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds: 250)); });
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
-        expect(t.getSize(find.byKey(const ValueKey('aurora-home-top'))).height, greaterThanOrEqualTo(104));
+        expect(t.getSize(find.byKey(const ValueKey('aurora-home-top'))).height, greaterThanOrEqualTo(68));
         final cta = find.byKey(const ValueKey('aurora-home-hero-start'));
         expect(t.getSize(cta).width, lessThan(config.width - 36));
+        if (readableCapture.isNotEmpty && config.locale == 'ru') {
+          await expectLater(find.byType(MaterialApp), matchesGoldenFile(
+            Uri.file('$readableCapture/home-${b.name}.png'),
+          ));
+        }
         if (capture && config.locale == 'en') {
           await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview/home-${b.name}-top.png'));
         }

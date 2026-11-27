@@ -1,5 +1,6 @@
 import 'app_look.dart';
 import 'aurora_scope.dart';
+import 'aurora_readability.dart';
 import 'level_ladder.dart';
 import 'settings_screen.dart';
 import 'dart:async';
@@ -1531,10 +1532,14 @@ class _HybridAppState extends State<HybridApp> {
     // 🔴 ОДИН ЖУК bugFX НА ЭКРАН (канон §bugFX, решение Дениса 04.11). Экраны оболочки поверх
     // страницы (вкладка «Зарядка», развилки разделов) входа не имели вовсе: плавающая кнопка
     // стоит на корневом Scaffold и закрыта маршрутом. Игре — не нужно: у неё жук в шапке каркаса.
-    Widget withFeedbackFab(Widget child) => Stack(fit: StackFit.expand, children: [
-          child,
-          FeedbackFab(state: widget.state, onOpen: () => unawaited(_openFeedback(route))),
-        ]);
+    Widget withFeedbackFab(Widget child) => Builder(
+      builder: (context) => AuroraReadability.tab(context, route)
+          ? child
+          : Stack(fit: StackFit.expand, children: [
+              child,
+              FeedbackFab(state: widget.state, onOpen: () => unawaited(_openFeedback(route))),
+            ]),
+    );
     late final MaterialPageRoute<dynamic> page;
     page = MaterialPageRoute<dynamic>(
         // «Заново» в паузе любой игры — пересоздание экрана в RestartScope (restart_scope.dart).
@@ -1547,6 +1552,7 @@ class _HybridAppState extends State<HybridApp> {
                     body: withFeedbackFab(RestartScope(builder: (_) => build(widget.state))),
                     bottomNavigationBar: NativeTabBar(
                       active: route,
+                      readable: AuroraReadability.routes.contains(route),
                       accent: WebTheme.accent(widget.state),
                       onTap: (target) {
                         _closeNativeBecausePageMoved();
@@ -1702,6 +1708,7 @@ class _HybridAppState extends State<HybridApp> {
   @override
   Widget build(BuildContext context) {
     final path = _nativeTab ?? _pagePath;
+    final readableTab = AuroraReadability.tab(context, path);
     final bar = _tabsReady && NativeTabs.barVisible(path);
     final shown = _shownIndex();
     final waiting = shown != 0 && _needsModel(_nativeTab);
@@ -1810,6 +1817,7 @@ class _HybridAppState extends State<HybridApp> {
       bottomNavigationBar: bar
           ? NativeTabBar(
               active: NativeTabs.activeTab(path),
+              readable: readableTab,
               onTap: _selectTab,
               accent: WebTheme.accent(widget.state),
             )
@@ -1841,7 +1849,7 @@ class _HybridAppState extends State<HybridApp> {
       // Питомец страницы скрыт вместе с ней — на нативной вкладке гуляет питомец оболочки
       // (облик и реплики — у веба, мостом `__psyPet`). Ниже кнопки отзыва, как `zIndex` веба.
       // На вкладке «Питомец» гуляки нет — питомец и так на экране (как `routeAllowed` веба).
-      if (_nativeTab != null && _nativeTab != PetScreen.route && bar)
+      if (_nativeTab != null && _nativeTab != PetScreen.route && bar && !readableTab)
         WalkingPet(
           origin: widget.server.origin,
           lift: NativeTabs.height,
@@ -1850,7 +1858,7 @@ class _HybridAppState extends State<HybridApp> {
           onOpenRoute: _openFromCatalog,
         ),
       // Кнопка отзыва веба стоит везде, кроме формы отзыва, — с полосой и без (итог оценки).
-      if (_nativeTab != null) FeedbackFab(state: widget.state, onOpen: () => _openFeedback(_nativeTab!)),
+      if (_nativeTab != null && !readableTab) FeedbackFab(state: widget.state, onOpen: () => _openFeedback(_nativeTab!)),
     ]),
     );
   }

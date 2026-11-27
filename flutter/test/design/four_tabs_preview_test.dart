@@ -26,6 +26,7 @@ Map<String, dynamic> data(String p) =>
 
 void main() {
   const capture = bool.fromEnvironment('CAPTURE_TABS');
+  const readableCapture = String.fromEnvironment('AURORA_CAPTURE_DIR');
   const motion = bool.fromEnvironment('CAPTURE_MOTION');
   const playCapture = bool.fromEnvironment('CAPTURE_PET_PLAY');
   HttpServer? server;
@@ -33,7 +34,7 @@ void main() {
   final host = Object();
   setUpAll(() async {
     NativeTabs.use(data('assets/tabs.json'));
-    if (capture && Platform.isMacOS) {
+    if ((capture || readableCapture != '') && Platform.isMacOS) {
       for (final pair in [
         ('PreviewArial', '/System/Library/Fonts/Supplemental/Arial.ttf'),
         (
@@ -155,7 +156,7 @@ void main() {
               classicShellTheme(brightness),
               UiTemplate.aurora,
             );
-            if (capture) {
+            if (capture || readableCapture != '') {
               theme = theme.copyWith(
                 textTheme: theme.textTheme.apply(
                   fontFamily: 'PreviewArial',
@@ -184,11 +185,13 @@ void main() {
                     active: route,
                     onTap: (_) {},
                     accent: Colors.amber,
+                    readable: readableCapture != '',
                   ),
                   body: Stack(
                     children: [
                       Positioned.fill(child: page),
-                      FeedbackFab(state: state, onOpen: () {}),
+                      if (readableCapture.isEmpty)
+                        FeedbackFab(state: state, onOpen: () {}),
                     ],
                   ),
                 ),
@@ -241,6 +244,11 @@ void main() {
             }
             final save =
                 capture && config.width == 390 && config.locale == 'en';
+            if (readableCapture.isNotEmpty && config.width == 390 && config.locale == 'ru') {
+              await expectLater(find.byType(MaterialApp), matchesGoldenFile(
+                Uri.file('$readableCapture/$name-${brightness.name}.png'),
+              ));
+            }
             if (save) {
               await expectLater(
                 find.byType(MaterialApp),

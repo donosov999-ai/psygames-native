@@ -50,17 +50,29 @@ class WorkoutTimeGem extends StatelessWidget {
               ),
             ),
             PositionedDirectional(
-              start: 5,
-              end: 5,
-              bottom: 7,
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+              start: 2,
+              end: 2,
+              bottom: 5,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF252133),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 3,
+                    horizontal: 3,
+                  ),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -120,7 +132,7 @@ class ConnectedWorkoutProgram extends StatelessWidget {
         labelHeight = math.max(labelHeight, p.height);
         p.dispose();
       }
-      final height = math.max(72.0, labelHeight + 46);
+      final height = math.max(72.0, labelHeight + 52);
       final rows = (tabs.length / cols).ceil();
       final top = rows * height + (rows - 1) * 8;
       final index = selected.clamp(0, math.max(0, tabs.length - 1));

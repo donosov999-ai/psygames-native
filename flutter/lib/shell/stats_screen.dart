@@ -9,6 +9,7 @@ import 'screen_ui.dart';
 import 'section_header_surface.dart';
 import 'tab_chrome.dart';
 import 'chrome_art.dart';
+import 'aurora_readability.dart';
 import 'game_colors.dart';
 import 'l10n.dart';
 import 'shared_state.dart';
@@ -333,7 +334,11 @@ class _StatsScreenState extends State<StatsScreen> {
                           key: const ValueKey('stats-pull-refresh'),
                           onRefresh: _refresh,
                           child: _tab == 'summary'
-                              ? _Summary(m: m, primary: primary)
+                              ? _Summary(
+                                  m: m,
+                                  primary: primary,
+                                  onChooseGame: () => widget.onTab('/games'),
+                                )
                               : _History(
                                   m: m,
                                   primary: primary,
@@ -425,12 +430,20 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 }
 
-EdgeInsets _scrollPad() => EdgeInsets.fromLTRB(20, 0, 20, FabRules.clearance);
+EdgeInsets _scrollPad(BuildContext context) => EdgeInsets.fromLTRB(
+  20,
+  0,
+  20,
+  AuroraReadability.tab(context, StatsScreen.route)
+      ? AuroraReadability.bottomGap
+      : FabRules.clearance,
+);
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.m, required this.primary});
+  const _Summary({required this.m, required this.primary, this.onChooseGame});
   final _M m;
   final Color primary;
+  final VoidCallback? onChooseGame;
 
   @override
   Widget build(BuildContext context) {
@@ -459,7 +472,7 @@ class _Summary extends StatelessWidget {
     );
     return ProgressEntryList(
       key: const ValueKey('stats-summary'),
-      padding: _scrollPad(),
+      padding: _scrollPad(context),
       children: [
         Container(
           key: const ValueKey('stats-hero'),
@@ -728,12 +741,15 @@ class _Summary extends StatelessWidget {
         if (m['empty'] != null)
           Padding(
             key: const ValueKey('stats-empty'),
-            padding: const EdgeInsets.only(top: 60, bottom: 16),
+            padding: EdgeInsets.only(
+              top: onChooseGame == null ? 60 : 12,
+              bottom: 16,
+            ),
             child: Column(
               children: [
                 IonIcon(
                   'bar-chart-outline',
-                  size: 64,
+                  size: onChooseGame == null ? 64 : 30,
                   color: web.textSecondary,
                 ),
                 Text(
@@ -741,6 +757,20 @@ class _Summary extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 16, color: web.textSecondary),
                 ),
+                if (onChooseGame != null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    key: const ValueKey('stats-choose-game'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: onChooseGame,
+                    child: Text(
+                      L.t('auroraChooseGame'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -931,7 +961,7 @@ class _History extends StatelessWidget {
     if (h['kind'] != 'days') {
       return ProgressEntryList(
         key: const ValueKey('stats-history'),
-        padding: _scrollPad(),
+        padding: _scrollPad(context),
         children: [
           Padding(
             key: ValueKey('stats-history-${h['kind']}'),
@@ -987,7 +1017,7 @@ class _History extends StatelessWidget {
     }
     return ProgressEntryList(
       key: const ValueKey('stats-history'),
-      padding: _scrollPad(),
+      padding: _scrollPad(context),
       children: [
         for (final day in _list(h['days']))
           Padding(

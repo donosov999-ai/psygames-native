@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'aurora_readability.dart';
 import 'design_template.dart';
 import 'ion_icon.dart';
 import 'l10n.dart';
@@ -48,21 +49,17 @@ class AuroraHomeTop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final text = auroraToken('text', dark: dark)!;
     final pet = PetSpec.fromJson(header['pet']);
     return AuroraTabHeader(
       key: const ValueKey('aurora-home-top'),
-      route: '/', title: 'PsyGames', subtitle: L.t('trainYourBrain'), onOpen: onOpen,
+      route: '/', title: 'PsyGames', onOpen: onOpen,
       petKey: const ValueKey('home-pet'), settingsKey: const ValueKey('home-settings'),
-      subtitleKey: const ValueKey('home-subtitle'),
-      titleWidget: Stack(alignment: AlignmentDirectional.centerStart, children: [
-        const Text('PsyGames', style: TextStyle(fontSize: 28, color: Colors.transparent)),
-        ExcludeSemantics(child: Image.asset(
-          'assets/aurora_game_chrome/home_wordmark_pilot.png', fit: BoxFit.contain, width: 150, height: 34,
-          errorBuilder: (_, _, _) => Text('PsyGames', style: AuroraTabHeader.titleStyle.copyWith(color: text)))),
-      ]),
+      titleWidget: Text(
+        'PsyGames',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AuroraTabHeader.titleStyle.copyWith(color: AuroraReadability.ink),
+      ),
       pet: pet == null ? null : _framed(PetFrames(spec: pet, size: 38, origin: origin, still: true)),
     );
   }
@@ -139,7 +136,7 @@ class AuroraHomeTop extends StatelessWidget {
           key: 'home-tokens',
           emoji: '⭐',
           value: '${header['tokens'] ?? 0}',
-          label: '${_s(labels['shop'])} · ${_s(header['level'])}',
+          label: _s(labels['shop']),
           semantic: '${_s(labels['shop'])}: ${header['tokens'] ?? 0}, ${_s(header['level'])}',
           onTap: () => onOpen('/shop')),
       _quick(context,

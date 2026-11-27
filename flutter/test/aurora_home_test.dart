@@ -73,7 +73,12 @@ void main() {
     expect(find.text('PsyGames'), findsOneWidget);
     expect(key('aurora-home-stats'), findsOneWidget);
     expect(find.descendant(of: key('home-tokens'), matching: find.text('235')), findsOneWidget);
-    expect(find.descendant(of: key('home-tokens'), matching: find.textContaining('Lv 3')), findsOneWidget);
+    final tokenSemantics = t.widget<Semantics>(
+      find.ancestor(of: key('home-tokens'), matching: find.byWidgetPredicate(
+        (w) => w is Semantics && (w.properties.label?.contains('Lv 3') ?? false),
+      )).first,
+    );
+    expect(tokenSemantics.properties.label, contains('235'));
     expect(find.descendant(of: key('home-streak'), matching: find.text('4')), findsOneWidget);
     expect(find.descendant(of: key('home-achievements'), matching: find.text('5')), findsOneWidget);
     expect(key('home-profile-chip'), findsNothing);

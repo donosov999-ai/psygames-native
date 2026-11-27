@@ -19,7 +19,7 @@ void main() {
 
   const accent = Color(0xFF7F7FD5);
 
-  Future<void> show(WidgetTester t, UiTemplate template, Brightness b, {double width = 390, double scale = 1}) async {
+  Future<void> show(WidgetTester t, UiTemplate template, Brightness b, {double width = 390, double scale = 1, bool readable = false}) async {
     t.view.physicalSize = Size(width, 200) * 2;
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
@@ -31,7 +31,7 @@ void main() {
           child: child!,
         ),
         home: Scaffold(
-          bottomNavigationBar: NativeTabBar(active: '/games', onTap: (_) {}, accent: accent),
+          bottomNavigationBar: NativeTabBar(active: '/games', onTap: (_) {}, accent: accent, readable: readable),
         ),
       ),
     );
@@ -42,6 +42,17 @@ void main() {
       .color!;
 
   for (final b in Brightness.values) {
+    testWidgets('${b.name}: readable tabs wrap without shrinking at 130%', (t) async {
+      await show(t, UiTemplate.aurora, b, width: 360, scale: 1.3, readable: true);
+      for (final tab in NativeTabs.tabs) {
+        final item = find.byKey(ValueKey('native-tab-${tab.route}'));
+        final label = t.widget<Text>(find.descendant(of: item, matching: find.text(L.t(tab.labelKey))));
+        expect(t.getSize(item).height, greaterThanOrEqualTo(48));
+        expect(label.maxLines, 2);
+        expect(label.style!.fontSize, 12);
+      }
+      expect(t.takeException(), isNull);
+    });
 
     testWidgets('${b.name}: «Аврора» — фон шаблона, активная оранжевая, прочие вторичным текстом', (t) async {
       await show(t, UiTemplate.aurora, b);

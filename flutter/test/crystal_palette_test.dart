@@ -244,7 +244,7 @@ void main() {
       await assets(t);
       expect(
         t.widget<Text>(find.text('Games').first).style!.color,
-        Colors.black,
+        const Color(0xFFFFF7EB),
       );
       expect(
         t.widget<Text>(find.text('Games').last).style!.color,

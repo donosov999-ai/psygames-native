@@ -21,7 +21,7 @@ extension _SettingsRedesign on _SettingsScreenState {
 
   String get _paneTitle => switch (_pane) {
     _SettingsPane.root => L.t('settings'),
-    _SettingsPane.profiles => L.t('settingsTrainingProfile'),
+    _SettingsPane.profiles => L.t('auroraProfilesTitle'),
     _SettingsPane.appearance => L.t('theme_selection'),
     _SettingsPane.sound => L.t('settingsSoundHaptics'),
     _SettingsPane.synapse => L.t('petName'),
@@ -85,6 +85,7 @@ extension _SettingsRedesign on _SettingsScreenState {
                     : NativeTabBar(
                         active: widget.originTab,
                         allowReselect: true,
+                        readable: _pane == _SettingsPane.profiles,
                         onTap: (route) =>
                             Navigator.of(context).pop(HubCardTap(route)),
                         accent: AppLook.accentOf(_s),
@@ -97,7 +98,14 @@ extension _SettingsRedesign on _SettingsScreenState {
                       Expanded(
                         child: SingleChildScrollView(
                           key: ValueKey('settings-scroll-${_pane.name}'),
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 100),
+                          padding: EdgeInsets.fromLTRB(
+                            14,
+                            12,
+                            14,
+                            _pane == _SettingsPane.profiles
+                                ? AuroraReadability.bottomGap
+                                : 100,
+                          ),
                           child: Align(
                             alignment: Alignment.topCenter,
                             child: ConstrainedBox(
@@ -115,7 +123,7 @@ extension _SettingsRedesign on _SettingsScreenState {
                 ),
               ),
               // One drag preference, positioned against the full window.
-              if (widget.onFeedback != null)
+              if (widget.onFeedback != null && _pane != _SettingsPane.profiles)
                 FeedbackFab(state: _s, onOpen: widget.onFeedback!),
             ],
           ),
@@ -125,55 +133,133 @@ extension _SettingsRedesign on _SettingsScreenState {
   );
 
   Widget _settingsHeader(BuildContext context) {
-    final color = CrystalPalette.of(context)?.foreground ?? _ink;
+    final profiles = _pane == _SettingsPane.profiles;
+    final color = profiles
+        ? AuroraReadability.ink
+        : CrystalPalette.of(context)?.foreground ?? _ink;
+    final titleRow = Row(
+      children: [
+        _jewelIcon(
+          context,
+          key: const Key('settings-back'),
+          icon: Icons.arrow_back,
+          label: L.t('a11yBack'),
+          onTap: _settingsBack,
+          color: color,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            _paneTitle,
+            key: const Key('settings-pane-title'),
+            style: TextStyle(
+              color: color,
+              fontSize: 28,
+              height: 1.15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          key: const Key('settings-header-pet'),
+          tooltip: L.t('tabPet'),
+          onPressed: () => Navigator.of(context).pop(HubCardTap('/pet')),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          icon: PetHost.ready
+              ? GamePet(
+                  state: PetHost.state!,
+                  origin: PetHost.origin!,
+                  size: 36,
+                  errorPlaceholder: Icon(Icons.pets_outlined, color: color),
+                )
+              : Icon(Icons.pets_outlined, color: color),
+        ),
+      ],
+    );
     return Container(
       key: const Key('settings-jewel-header'),
-      constraints: const BoxConstraints(minHeight: 104),
+      constraints: BoxConstraints(minHeight: profiles ? 70 : 104),
       margin: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 18, 12, 18),
       decoration: BoxDecoration(
         image: ChromeArt.header(_dark, context: context),
       ),
-      child: Row(
-        children: [
-          _jewelIcon(
-            context,
-            key: const Key('settings-back'),
-            icon: Icons.arrow_back,
-            label: L.t('a11yBack'),
-            onTap: _settingsBack,
-            color: color,
+      child: DecoratedBox(
+        decoration: profiles ? AuroraReadability.matte : const BoxDecoration(),
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            12,
+            profiles ? 8 : 18,
+            12,
+            profiles ? 8 : 18,
           ),
-          const SizedBox(width: 12),
-          Expanded(
+          child: titleRow,
+        ),
+      ),
+    );
+  }
+
+  Widget _readableProfiles() {
+    final list = _profiles.list;
+    final ordered = [
+      ...list.where((p) => p.id == _s.activeProfile),
+      ...list.where((p) => p.id != _s.activeProfile),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_profiles.publicGameCount > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
             child: Text(
-              _paneTitle,
-              key: const Key('settings-pane-title'),
-              style: TextStyle(
-                color: color,
-                fontSize: 28,
-                height: 1.15,
-                fontWeight: FontWeight.w700,
-              ),
+              L
+                  .t('auroraProfilesLibrary')
+                  .replaceAll('{n}', '${_profiles.publicGameCount}'),
+              style: TextStyle(fontSize: 14, color: _secondary, height: 1.3),
             ),
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            key: const Key('settings-header-pet'),
-            tooltip: L.t('tabPet'),
-            onPressed: () => Navigator.of(context).pop(HubCardTap('/pet')),
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            icon: PetHost.ready
-                ? GamePet(
-                    state: PetHost.state!,
-                    origin: PetHost.origin!,
-                    size: 36,
-                    errorPlaceholder: Icon(Icons.pets_outlined, color: color),
-                  )
-                : Icon(Icons.pets_outlined, color: color),
+        for (final p in ordered)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _settingsPanel(context, [
+              Semantics(
+                selected: p.id == _s.activeProfile,
+                child: ListTile(
+                  key: Key('profile-${p.id}'),
+                  leading: ExcludeSemantics(
+                    child: Text(p.emoji, style: const TextStyle(fontSize: 26)),
+                  ),
+                  title: Text(
+                    L.t('profileName_${p.id}'),
+                    style: TextStyle(fontWeight: FontWeight.w800, color: _ink),
+                  ),
+                  subtitle: Text(
+                    [
+                      p.id == 'free' ? L.t('auroraStandardProfile') : _desc(p),
+                      if (p.sessionMinutes != null)
+                        '${p.sessionMinutes!} ${L.t('unitMin')}',
+                    ].where((s) => s.isNotEmpty).join(' · '),
+                    style: TextStyle(fontSize: 14, color: _secondary),
+                  ),
+                  trailing: p.id == _s.activeProfile
+                      ? Icon(
+                          Icons.check_circle,
+                          color: GameColors.aurora(
+                            _dark ? Brightness.dark : Brightness.light,
+                          ).correct,
+                        )
+                      : Icon(Icons.chevron_right, color: _secondary),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  onTap: () => _switch(p.id),
+                  onLongPress: () => _details(p, dark: _dark),
+                ),
+              ),
+            ]),
           ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -359,7 +445,7 @@ extension _SettingsRedesign on _SettingsScreenState {
 
   List<Widget> _settingsContents(BuildContext context) => switch (_pane) {
     _SettingsPane.root => _settingsHub(context),
-    _SettingsPane.profiles => [_profileSection(dark: _dark)],
+    _SettingsPane.profiles => [_readableProfiles()],
     _SettingsPane.appearance => _appearancePane(context),
     _SettingsPane.sound => _soundPane(context),
     _SettingsPane.synapse => _synapsePane(context),

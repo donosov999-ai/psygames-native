@@ -102,6 +102,16 @@ const кнопкаСТекстом = (tr: TestRenderer.ReactTestRenderer, тек
   tr.root.findAll((n: any) => typeof n.props?.onPress === 'function' && тексты(n).includes(текст))[0];
 
 describe('итог серии', () => {
+  it('общий счёт сразу за шапкой и до списка упражнений', async () => {
+    const meta = набор({});
+    const tr = await итог(meta, meta.steps.map((s: any) => результат(s.game_id)));
+    const labels = тексты(tr.root.findByType(ScrollView));
+    const score = labels.indexOf('totalScoreLabel');
+    expect(score).toBeGreaterThan(labels.indexOf('warmupDoneTitle'));
+    expect(labels.indexOf('resultsTitle')).toBeGreaterThan(score);
+    await act(async () => { tr.unmount(); });
+  });
+
   it('🔴 «ЕЩЁ РАЗ» и «На главную» — вне прокрутки, в закреплённой панели', async () => {
     const tr = await итог(набор({}), набор({}).steps.slice(0, 5).map((s: any) => результат(s.game_id)));
     const панель = tr.root.findAll((n: any) => n.props?.testID === 'warmup-complete-actions')[0];

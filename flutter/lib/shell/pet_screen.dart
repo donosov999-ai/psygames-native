@@ -13,6 +13,7 @@ import 'pet_gem_console.dart';
 import 'pet_play_overlay.dart';
 import 'design_template.dart';
 import 'chrome_art.dart';
+import 'aurora_readability.dart';
 import 'game_colors.dart';
 import 'tab_chrome.dart';
 import 'pilot_press_response.dart' show uiMotionPilot;
@@ -597,14 +598,20 @@ class _PetScreenState extends State<PetScreen>
           key: ValueKey('pet-care-${c['id']}'),
           onTap: c['enabled'] == true ? () => _act('${c['id']}') : null,
           child: Opacity(
-            opacity: c['enabled'] == true ? 1 : .5,
+            opacity: 1,
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
               decoration: ChromeArt.panel(context, square: true),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(_s(c['emoji']), style: const TextStyle(fontSize: 19)),
+                  Opacity(
+                    opacity: c['enabled'] == true ? 1 : .5,
+                    child: Text(
+                      _s(c['emoji']),
+                      style: const TextStyle(fontSize: 19),
+                    ),
+                  ),
                   Text(
                     _s(c['label']),
                     textAlign: TextAlign.center,
@@ -710,7 +717,9 @@ class _PetScreenState extends State<PetScreen>
                     key: ValueKey('pet-skin-${sk['id']}'),
                     onTap: () => _act('skin', [sk['id']]),
                     child: Opacity(
-                      opacity: sk['locked'] == true ? 0.5 : 1,
+                      opacity: ChromeArt.aurora(context) || sk['locked'] != true
+                          ? 1
+                          : .5,
                       child: Container(
                         constraints: const BoxConstraints(minWidth: 96),
                         padding: const EdgeInsets.symmetric(
@@ -746,11 +755,18 @@ class _PetScreenState extends State<PetScreen>
                                     case final st?)
                                   SizedBox.square(
                                     dimension: 52,
-                                    child: PetFrames(
-                                      spec: st,
-                                      size: 52,
-                                      origin: widget.origin,
-                                      still: true,
+                                    child: Opacity(
+                                      opacity:
+                                          ChromeArt.aurora(context) &&
+                                              sk['locked'] == true
+                                          ? .55
+                                          : 1,
+                                      child: PetFrames(
+                                        spec: st,
+                                        size: 52,
+                                        origin: widget.origin,
+                                        still: true,
+                                      ),
                                     ),
                                   ),
                                 Padding(
@@ -968,7 +984,7 @@ class _PetScreenState extends State<PetScreen>
         Padding(
           padding: const EdgeInsets.only(top: 14),
           child: Text(
-            _s(m['skinTitle']),
+            aurora ? L.t('auroraPetLook') : _s(m['skinTitle']),
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
@@ -1114,7 +1130,14 @@ class _PetScreenState extends State<PetScreen>
           Expanded(
             child: SingleChildScrollView(
               key: const ValueKey('pet-list'),
-              padding: EdgeInsets.fromLTRB(16, 16, 16, FabRules.clearance),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                AuroraReadability.tab(context, PetScreen.route)
+                    ? AuroraReadability.bottomGap
+                    : FabRules.clearance,
+              ),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 520),

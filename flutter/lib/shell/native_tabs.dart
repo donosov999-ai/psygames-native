@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import 'design_template.dart';
 import 'aurora_glass.dart';
+import 'aurora_readability.dart';
 import 'feedback_fab.dart';
 import 'game_colors.dart';
 import 'l10n.dart';
@@ -95,7 +97,7 @@ const _lightNavAssets = <String, String>{
 };
 
 class NativeTabBar extends StatelessWidget {
-  const NativeTabBar({super.key, required this.active, required this.onTap, required this.accent, this.allowReselect = false});
+  const NativeTabBar({super.key, required this.active, required this.onTap, required this.accent, this.allowReselect = false, this.readable = false});
 
   /// Маршрут подсвеченной вкладки; `null` — ни одной.
   final String? active;
@@ -103,6 +105,7 @@ class NativeTabBar extends StatelessWidget {
   final Color accent;
   /// A nested screen may use the active origin tab to return to that tab.
   final bool allowReselect;
+  final bool readable;
   static const auroraExtraHeight = 12.0;
 
   @override
@@ -111,18 +114,30 @@ class NativeTabBar extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final bottom = MediaQuery.paddingOf(context).bottom;
     if (theme.extension<UiTemplateTheme>()?.template == UiTemplate.aurora) {
+      final barHeight = readable
+          ? math.max(70.0, 41 + MediaQuery.textScalerOf(context).scale(12) * 2.4)
+          : NativeTabs.height + auroraExtraHeight;
       // «Аврора»: сплошная панель фона шаблона, кромка `border`, активная — оранжевым.
       return Container(
         key: const ValueKey('native-tab-bar'),
-        height: NativeTabs.height + auroraExtraHeight + bottom,
+        height: barHeight + bottom,
         padding: EdgeInsets.only(bottom: bottom),
         // The artwork already has an edge; a BoxDecoration border adds implicit
         // layout padding and clips large accessibility text in the fixed bar.
         decoration: BoxDecoration(
           image: ChromeArt.footer(dark,context:context),
         ),
-        child: PilotLiquidSurface(child: _row(CrystalPalette.of(context)?.foreground ?? GameColors.aurora(theme.brightness).highlight,
-          CrystalPalette.of(context)?.foreground.withValues(alpha:.8) ?? auroraToken('textSecondary', dark: dark)!, underline: true, dark: dark)),
+        child: DecoratedBox(
+          decoration: readable ? AuroraReadability.matte : const BoxDecoration(),
+          child: PilotLiquidSurface(child: _row(
+            readable ? AuroraReadability.ink : CrystalPalette.of(context)?.foreground ?? GameColors.aurora(theme.brightness).highlight,
+            readable ? AuroraReadability.secondaryInk : CrystalPalette.of(context)?.foreground.withValues(alpha:.8) ?? auroraToken('textSecondary', dark: dark)!,
+            underline: true,
+            dark: dark,
+            height: barHeight,
+            readableLabels: readable,
+          )),
+        ),
       );
     }
     final idle = WebTheme.of(context).textSecondary; // BottomTabBar.tsx: невыбранная — textSecondary
@@ -148,7 +163,7 @@ class NativeTabBar extends StatelessWidget {
   /// вкладки нажимается. [on] — цвет активной, [idle] — невыбранной. [underline] — полоса под
   /// активной вкладкой, как на рефе главной 30.10 («Аврора»); у остальных место под неё пустое,
   /// чтобы вкладки не прыгали.
-  Widget _row(Color on, Color idle, {bool underline = false, bool dark = false}) => Row(children: [
+  Widget _row(Color on, Color idle, {bool underline = false, bool dark = false, double? height, bool readableLabels = false}) => Row(children: [
             for (final t in NativeTabs.tabs)
               Expanded(
                 child: Semantics(
@@ -161,7 +176,7 @@ class NativeTabBar extends StatelessWidget {
                     // tap-target-audit, подпись входит в цель).
                     onTap: active == t.route && !allowReselect ? null : () => onTap(t.route),
                     child: PilotPressResponse(enabled: underline, child: SizedBox(
-                      height: NativeTabs.height + (underline ? auroraExtraHeight : 0),
+                      height: height ?? NativeTabs.height,
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                         if (underline && _lightNavAssets.containsKey(t.icon))
                           Image.asset(
@@ -182,10 +197,11 @@ class NativeTabBar extends StatelessWidget {
                               size: 22, color: active == t.route ? on : idle),
                         const SizedBox(height: 2),
                         Text(L.t(t.labelKey),
-                            maxLines: 1,
+                            maxLines: readableLabels ? 2 : 1,
+                            textAlign: TextAlign.center,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 11,
+                                fontSize: readableLabels ? 12 : 11,
                                 height: 1.2,
                                 fontWeight: FontWeight.w600,
                                 color: active == t.route ? on : idle)),

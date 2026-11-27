@@ -34,6 +34,7 @@ import 'gem_palette_presets.dart';
 import 'game_pet.dart';
 import 'native_tabs.dart';
 import 'aurora_glass.dart';
+import 'aurora_readability.dart';
 import 'game_colors.dart';
 
 part 'settings_redesign.dart';

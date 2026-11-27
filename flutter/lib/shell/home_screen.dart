@@ -9,6 +9,7 @@ import 'aurora_home_header.dart';
 import 'reward_effects.dart';
 import 'aurora_glass.dart';
 import 'aurora_hub_tile.dart';
+import 'aurora_readability.dart';
 import 'catalog_kit.dart';
 import 'design_template.dart';
 import 'collection_model.dart' show hexOf;
@@ -364,7 +365,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(
                   child: ListView(
                     key: const ValueKey('home-list'),
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, FabRules.clearance),
+                    padding: EdgeInsets.fromLTRB(
+                      16, 0, 16, aurora ? AuroraReadability.bottomGap : FabRules.clearance,
+                    ),
                     children: [
                       // «Аврора» (лист 01 Codex): строка «Режим», карточка зарядки с Синапсом и ряд
                       // счётчиков. Данные — те же `header` и карточка `warmup`; Classic — без изменений.
@@ -464,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return AuroraHomeHero(
           title: _s(c['title']),
           sub: _s(c['sub']),
-          cta: L.t('homeStartWorkout'),
+          cta: L.t('homeOpenWorkout'),
           chip: c['chip'] == null ? null : _s(c['chip']),
           onTap: () => widget.onOpen(href),
         );
@@ -999,7 +1002,7 @@ extension on _SearchState {
                     Icon(Icons.tune, size: 18, color: text),
                     const SizedBox(width: 6),
                     Flexible(
-                      child: Text(_s(widget.b['button']),
+                      child: Text(L.t('catalogFilter'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: text, fontWeight: FontWeight.w600, fontSize: 13)),
@@ -1266,12 +1269,13 @@ class _GoalCardState extends State<_GoalCard> {
     // «Аврора», компактная главная: два ответа цели — в одну строку пополам, а не столбиком
     // во всю ширину (кнопка с выравниванием растягивается и в `Wrap` встаёт отдельной строкой).
     final aurora = _isAurora(context);
+    final compactPrompt = aurora && state == 'ask' && !_open;
     Widget pair(Widget a, Widget b) => aurora
         ? Row(children: [Expanded(child: a), const SizedBox(width: 8), Expanded(child: b)])
         : Wrap(spacing: 8, runSpacing: 8, children: [a, b]);
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: EdgeInsets.symmetric(horizontal: aurora ? 20 : 12, vertical: 12),
+      margin: EdgeInsets.only(bottom: compactPrompt ? 8 : 14),
+      padding: EdgeInsets.symmetric(horizontal: aurora ? 16 : 12, vertical: compactPrompt ? 2 : 12),
       decoration: aurora ? (Theme.of(context).brightness == Brightness.dark
           ? const BoxDecoration(image: DecorationImage(image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/dark_wide_goal.png'), fit: BoxFit.fill))
           : const BoxDecoration(image: DecorationImage(image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/light_wide_goal.png'), fit: BoxFit.fill)))
@@ -1284,9 +1288,27 @@ class _GoalCardState extends State<_GoalCard> {
           else IonIcon('flag-outline', size: 18, color: _accent),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(t('dayGoalTitle'), maxLines: 1, overflow: TextOverflow.ellipsis,
+            child: Text(aurora ? L.t('auroraDayGoal') : t('dayGoalTitle'),
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: web.text)),
           ),
+          if (compactPrompt)
+            Flexible(
+              child: TextButton(
+                key: const ValueKey('goal-expand'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => setState(() => _open = true),
+                child: Text(L.t('auroraDayGoalWrite'), textAlign: TextAlign.center),
+              ),
+            ),
+          if (compactPrompt)
+            IconButton(
+              key: const ValueKey('goal-close'),
+              tooltip: t('dayGoalCloseA11y'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () => widget.act('goalDismiss'),
+              icon: IonIcon('close', size: 18, color: web.textSecondary),
+            )
+          else
           Semantics(
             button: true,
             label: t('dayGoalCloseA11y'),
@@ -1298,8 +1320,8 @@ class _GoalCardState extends State<_GoalCard> {
             ),
           ),
         ]),
-        const SizedBox(height: 6),
-        if (state == 'ask' && !_open)
+        if (!compactPrompt) const SizedBox(height: 6),
+        if (state == 'ask' && !_open && !compactPrompt)
           GestureDetector(
             key: const ValueKey('goal-expand'),
             behavior: HitTestBehavior.opaque,

@@ -26,6 +26,7 @@ class AuroraHubTile extends StatelessWidget {
     this.showStars = false,
     this.description = '',
     this.skill = '',
+    this.readableTitle = false,
   });
 
   final String? asset;
@@ -33,6 +34,7 @@ class AuroraHubTile extends StatelessWidget {
   final IconData glyph;
   final int starsCompleted;
   final bool showStars;
+  final bool readableTitle;
   final String description, skill;
   final String title;
   final VoidCallback onTap;
@@ -102,7 +104,7 @@ class AuroraHubTile extends StatelessWidget {
                   ]))),
               // Нижние ~30 % картинки нарисованы спокойными — подпись читается и без
               // затемнения, но на узкой плитке картинка уходит ниже, отсюда мягкий слой.
-              Positioned(
+              if (!readableTitle) Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
@@ -118,15 +120,20 @@ class AuroraHubTile extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: 14,
-                right: 8,
-                bottom: 10,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [Row(
+                left: readableTitle ? 0 : 14,
+                right: readableTitle ? 0 : 8,
+                bottom: readableTitle ? 0 : 10,
+                child: Container(
+                  color: readableTitle ? surface : null,
+                  padding: readableTitle
+                      ? const EdgeInsetsDirectional.fromSTEB(10, 6, 6, 7)
+                      : null,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [Row(
                   children: [
                     Expanded(
                       child: Text(
                         title,
-                        maxLines: 1,
+                        maxLines: readableTitle ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: text),
                       ),
@@ -138,11 +145,11 @@ class AuroraHubTile extends StatelessWidget {
                     Icon(Icons.chevron_right, size: 20, color: text),
                   ],
                 ),
-                  if (asset == null && description.isNotEmpty)
+                  if (!readableTitle && asset == null && description.isNotEmpty)
                     Text(description, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: secondary)),
-                  if (asset == null && skill.isNotEmpty)
+                  if (!readableTitle && asset == null && skill.isNotEmpty)
                     Text(skill, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: secondary)),
-                ]),
+                ])),
               ),
             ],
           ),
