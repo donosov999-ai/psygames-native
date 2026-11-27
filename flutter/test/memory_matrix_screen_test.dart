@@ -445,7 +445,7 @@ void main() {
         await tapAll(tester, lit.skip(1));
         expect(buzz.first, 'HapticFeedbackType.selectionClick');
         expect(buzz.last, 'HapticFeedbackType.selectionClick', reason: 'раунд собран: $buzz');
-        expect(find.byKey(const Key('answer-mark-good')), findsOneWidget);
+        expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
       }
       await tester.tap(find.byTooltip(L.t('restart')));
       await tester.pump();

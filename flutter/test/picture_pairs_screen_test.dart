@@ -179,12 +179,12 @@ void main() {
     final other = List.generate(seen.length, (i) => i).firstWhere((i) => seen[i] != seen[a]);
     await tapCard(tester, a);
     await tapCard(tester, mate);
-    expect(find.byKey(const Key('answer-mark-good')), findsOneWidget);
+    expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 450));
     final oMate = List.generate(seen.length, (i) => i).firstWhere((i) => i != other && seen[i] != seen[other] && seen[i] != seen[a]);
     await tapCard(tester, other);
     await tapCard(tester, oMate);
-    expect(find.byKey(const Key('answer-mark-bad')), findsOneWidget);
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 850));
     expect(kinds, [
       'HapticFeedbackType.selectionClick',

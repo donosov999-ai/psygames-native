@@ -70,7 +70,7 @@ void main() {
       final p = generateSprintProblem(1, rnd);
       expect(taskOnScreen(tester), p.display, reason: 'задача ${i + 1} — та, что раздал генератор');
       await type(tester, p.answer, settle: false);   // верный ответ засчитывается САМ
-      expect(find.byKey(const Key('answer-mark-good')), findsOneWidget);
+      expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 650));
       expect(find.text('${i + 1}/$sprintCorrectToPass'), findsOneWidget,
           reason: 'после ${i + 1}-го верного счётчик вырос без нажатия «Проверить»');
@@ -100,7 +100,7 @@ void main() {
     await type(tester, wrong);
     await tester.tap(find.byKey(const Key('проверить')));
     await tester.pump();
-    expect(find.byKey(const Key('answer-mark-bad')), findsOneWidget);
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsOneWidget);
     expect(find.text('${scoreAfterThree - sprintPenalty}'), findsOneWidget, reason: 'штраф пять очков');
     expect(find.text('1'), findsWidgets, reason: 'ошибка засчитана');
   });

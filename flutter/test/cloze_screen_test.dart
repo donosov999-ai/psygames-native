@@ -54,6 +54,10 @@ void main() {
 
   final reviewNext = find.byKey(const Key('cloze-next'));
   final listen = find.byKey(const Key('cloze-listen-phrase'));
+  Finder markFor(Finder option, String outcome) => find.descendant(
+    of: find.ancestor(of: option, matching: find.byType(AnswerMark)),
+    matching: find.byKey(Key('answer-mark-$outcome')),
+  );
 
   testWidgets('🔴 все верно в лимит — уровень пройден и партия ушла одним отчётом', (tester) async {
     final sent = <Map<String, dynamic>>[];
@@ -70,7 +74,7 @@ void main() {
       final option = find.byKey(Key('cloze-option-${answerOf(tester)}'));
       await tester.tap(option);
       await tester.pump();
-      expect(find.ancestor(of: option, matching: find.byKey(const Key('answer-mark-good'))), findsOneWidget);
+      expect(markFor(option, 'good'), findsOneWidget);
       await tester.pump(AnswerFeedback.hold);
       expect(reviewNext, findsOneWidget);
       now += 6000; // Reading the review or listening is not timed gameplay.
@@ -100,8 +104,8 @@ void main() {
     final correct = find.byKey(Key('cloze-option-$answer'));
     await tester.tap(picked);
     await tester.pump();
-    expect(find.ancestor(of: picked, matching: find.byKey(const Key('answer-mark-bad'))), findsOneWidget);
-    expect(find.ancestor(of: correct, matching: find.byKey(const Key('answer-mark-good'))), findsOneWidget);
+    expect(markFor(picked, 'bad'), findsOneWidget);
+    expect(markFor(correct, 'good'), findsOneWidget);
     await tester.pump(AnswerFeedback.hold);
     expect(tester.widget<Text>(find.byKey(const Key('cloze-reviewed-word'))).data, answer);
     await tester.tap(reviewNext);
@@ -123,7 +127,7 @@ void main() {
     final correct = find.byKey(Key('cloze-option-${answerOf(tester)}'));
     final right = tester.widget<FilledButton>(correct);
     expect(right.onPressed, isNull);
-    expect(find.ancestor(of: correct, matching: find.byKey(const Key('answer-mark-good'))), findsOneWidget);
+    expect(markFor(correct, 'good'), findsOneWidget);
     expect(find.byKey(const Key('answer-mark-bad')), findsNothing);
     await tester.pump(const Duration(milliseconds: 1300));
     expect(reviewNext, findsOneWidget, reason: 'разбор доступен и после таймаута');
