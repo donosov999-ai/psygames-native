@@ -101,7 +101,7 @@
      "id": "second_life",
      "icon": "heart",
      "name": "Second life (Targets, Sudoku)",
-     "desc": "Targets and Sudoku: the round does not end when you run out of lives or mistakes. One per round, and that round will not raise your level.",
+     "desc": "One extra chance per round. A solved Sudoku counts as usual; in Targets, it does not raise your level.",
      "price": "500 ⭐ · in your wallet: 0",
      "buy": {
       "label": "Need more",
