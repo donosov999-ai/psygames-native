@@ -540,7 +540,7 @@ describe('способности: нативная судоку', () => {
     }
   });
 
-  it.each(['games/sudoku/screen.dart', 'games/samurai/screen.dart'])('%s: тратит жизнь и подсказку, лестницу морозит только жизнь', (f) => {
+  it.each(['games/sudoku/screen.dart', 'games/samurai/screen.dart'])('%s: тратит жизнь и подсказку, победа засчитывается', (f) => {
     const src = dart(f);
     expect(src.includes('_wallet.spend(AbilityWallet.secondLife)')).toBe(true);
     expect(src.includes('_wallet.spend(AbilityWallet.sudokuHint)')).toBe(true);
@@ -551,8 +551,7 @@ describe('способности: нативная судоку', () => {
     // Предложение показывается: состояние где-то ВЗВОДИТСЯ, и карточка висит на нём.
     expect(/_deathOffer = true/.test(src)).toBe(true);
     expect(/_deathOffer\s*\?\s*SecondLifeOffer\(/.test(src)).toBe(true);
-    // Партия с купленной жизнью лестницу не двигает: признак стоит в КАЖДОМ вызове лестницы, а не в
-    // одном из них (у «Самурая» их два — победа и провал; первая редакция гейта видела любой).
+    // Дополнительная жизнь не меняет победу. Существующая защита при провале остаётся.
     const calls: string[] = [];
     for (const m of src.matchAll(/_ladder\.(win|fail)\(/g)) {
       let depth = 1, j = m.index! + m[0].length;
@@ -565,9 +564,8 @@ describe('способности: нативная судоку', () => {
     }
     expect(calls.length).toBeGreaterThan(0);
     for (const c of calls) {
-      // Морозит ступень ТОЛЬКО потраченная жизнь: купленная подсказка — помощь, как бесплатная
-      // (правило #355, решение Дениса 20.10). До него «Самурай» морозил и за подсказку (`_bought`).
-      expect(`${c.slice(0, 16)}… advance: ${/advance: !_lifeSpent\b/.test(c)}`).toBe(`${c.slice(0, 16)}… advance: true`);
+      const fail = c.startsWith('_ladder.fail(');
+      expect(/advance: !_lifeSpent\b/.test(c)).toBe(fail);
       expect(`${c.slice(0, 16)}… подсказка в заморозке: ${/_boughtHints|_bought\b/.test(c)}`).toBe(`${c.slice(0, 16)}… подсказка в заморозке: false`);
     }
   });
