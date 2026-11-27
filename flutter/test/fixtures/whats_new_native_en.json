@@ -7,6 +7,15 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.3",
+   "date": "2026-11-27",
+   "items": [
+    "Answer feedback no longer shifts the game board or keyboard",
+    "In workouts, skip an exercise or swap it for another of the same kind",
+    "In Sudoku, a purchased second life lets a completed puzzle count toward the next level"
+   ]
+  },
+  {
    "version": "v2.74.2",
    "date": "2026-11-21",
    "items": [
