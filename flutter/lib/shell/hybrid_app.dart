@@ -1348,8 +1348,14 @@ class _HybridAppState extends State<HybridApp> {
   /// ⏭ нативного шага — туда же, куда веб-⏭: `skipCurrent` веба.
   Future<void> _skipNativeStep(Route<dynamic> page, WarmupOwner? owner) async {
     if (!_ownsWarmupPage(page, owner)) return;
-    _closeNativeBecausePageMoved();
-    await _c.runJavaScript('window.__psyWarmupHost && window.__psyWarmupHost.skip && window.__psyWarmupHost.skip(${jsonEncode(owner!.toJson())});');
+    try {
+      final accepted = await _c.runJavaScriptReturningResult(
+        'Boolean(window.__psyWarmupHost?.skip?.(${jsonEncode(owner!.toJson())}))',
+      );
+      if ((accepted == true || accepted == 'true') && _ownsWarmupPage(page, owner)) {
+        _closeNativeBecausePageMoved();
+      }
+    } catch (_) { /* Keep the original step open so the user can retry. */ }
   }
 
   /// One issued attempt, not an index/time debounce shared between different runs.
@@ -1370,6 +1376,28 @@ class _HybridAppState extends State<HybridApp> {
       'JSON.stringify(window.__psyWarmupHost && window.__psyWarmupHost.$method($args))',
     );
     return WarmupStepInfo.fromJson(_decodeHostResult(raw));
+  }
+
+  Future<bool> _replaceNativeStep(Route<dynamic> page, WarmupOwner owner) async {
+    if (!_ownsWarmupPage(page, owner) || _stepDoneOwner == owner) return false;
+    try {
+      final info = await _hostStep('replace', owner);
+      final next = info?.owner;
+      final url = info?.url;
+      if (next == null || url == null || next == owner || next.runId != owner.runId
+          || next.stepIdx != owner.stepIdx || info?.idx != owner.stepIdx) {
+        return false;
+      }
+      final query = HybridApp.queryOf(url);
+      if (WarmupOwner.fromQuery(query) != next) return false;
+      // The host updates the underlying URL too. If it already opened the new
+      // frame, don't close it or launch the same attempt a second time.
+      if (!_ownsWarmupPage(page, owner)) return true;
+      _closeNativeBecausePageMoved();
+      final target = HybridApp.routeOf(url);
+      if (target != null) unawaited(_openNative(target, query: query, stepInfo: info));
+      return true;
+    } catch (_) { return false; }
   }
 
   Future<bool> _retryNativeStep(Route<dynamic> page, ValueNotifier<WarmupStepInfo?> step) async {
@@ -1397,13 +1425,16 @@ class _HybridAppState extends State<HybridApp> {
     if (done == null || owner?.stepIdx != done.fromIdx || !_ownsWarmupPage(page, owner) ||
         owner == _stepDoneOwner) { return; }
     _stepDoneOwner = owner;
-    if (next == null) {
-      await _c.runJavaScript('window.__psyWarmupHost && window.__psyWarmupHost.advance(${done.fromIdx},${jsonEncode(owner!.toJson())});');
-      return;
-    }
     // Игра успевает показать свой итог — как у веб-зарядки (2 с, вечером 3,5).
     await Future<void>.delayed(Duration(milliseconds: done.evening ? 3500 : 2000));
     if (!mounted || !_ownsWarmupPage(page, owner)) return;
+    if (next == null || m['viaWeb'] == true) {
+      // iOS may suspend background WebView timers. Make the bridge visible
+      // before asking it to navigate (overtime or a non-native next game).
+      _closeNativeBecausePageMoved();
+      await _c.runJavaScript('window.__psyWarmupHost && window.__psyWarmupHost.advance(${done.fromIdx},${jsonEncode(owner!.toJson())});');
+      return;
+    }
     final choice = await Navigator.of(context).push<WarmupBridgeChoice>(
       MaterialPageRoute(builder: (_) => WarmupStepBridge(done: done)),
     );
@@ -1529,6 +1560,7 @@ class _HybridAppState extends State<HybridApp> {
             : WarmupStepFrame(
                 info: step,
                 onSkip: () => _skipNativeStep(page, _openedWarmupOwner),
+                onReplace: (owner) => _replaceNativeStep(page, owner),
                 validateSkip: (info) => _ownsWarmupPage(page, info?.owner),
                 child: RestartScope(beforeRestart: () => _retryNativeStep(page, step), builder: (_) => build(widget.state)),
               ),

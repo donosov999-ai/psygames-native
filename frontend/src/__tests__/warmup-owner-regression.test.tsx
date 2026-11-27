@@ -8,12 +8,13 @@ import { saveSession, getSessions } from '@/src/services/api';
 import { installNativeSessionBridge, __test as bridge } from '@/src/services/nativeSessionBridge';
 
 const mockReplace = jest.fn();
+let mockWarmupSource: any;
 let mockEarnGate: Promise<void> | null = null;
 let mockHistoryGate: Promise<void> | null = null;
 const mockHistory = jest.fn(async (_entry: any) => { if (mockHistoryGate) await mockHistoryGate; });
 const mockEarn = jest.fn(async (_input: any) => { if (mockEarnGate) await mockEarnGate; });
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
-jest.mock('@/src/contexts/ProfileContext', () => ({ useProfile: () => ({ profile: { id: 'p' } }) }));
+jest.mock('@/src/contexts/ProfileContext', () => ({ useProfile: () => ({ profile: { id: 'p' }, warmupSource: mockWarmupSource }) }));
 jest.mock('@/src/services/feedback', () => ({ fbCorrect() {}, fbComplete() {} }));
 jest.mock('@/src/services/supabase', () => ({ getSupabase: () => null, SUPABASE_TABLE: 'unused' }));
 jest.mock('@/src/services/earn', () => ({ recordRound: (input: any) => mockEarn(input) }));
@@ -53,6 +54,7 @@ beforeEach(async () => {
   await AsyncStorage.clear(); bridge.reset();
   mockReplace.mockClear(); mockHistory.mockClear(); mockEarn.mockClear(); posted.length = 0;
   mockEarnGate = null; mockHistoryGate = null;
+  mockWarmupSource = undefined;
   g.__psygames_active_profile_id = 'p';
   delete w.__psyNativeOver;
   w.PsyBridge = { postMessage: (s: string) => posted.push(JSON.parse(s)) };
@@ -169,6 +171,32 @@ test('retry returns fresh same-step owner without route emission; stale reports/
   await report('fresh-retry', info.owner);
   expect(ctx.results).toHaveLength(1);
   expect(w.__psyWarmupHost.retry(info.owner)).toBeNull();
+});
+
+test('replacement on the last step keeps its position, uses the imported slot, and revokes the previous owner', async () => {
+  const matrix = { game_id: 'memory_matrix', game_route: '/games/memory-matrix', settings: { level: 1 }, est_duration_sec: 50 };
+  const corsi = { game_id: 'corsi', game_route: '/games/corsi', mode: 'forward', est_duration_sec: 47 };
+  const nextDay = Object.freeze([corsi]);
+  mockWarmupSource = { grid: { 2: { morning: { 5: nextDay } } } };
+  await act(async () => { ctx.startPlaylist({ ...meta, steps: [matrix], slotLength: 5 }); });
+  const old = owner();
+  let info: any;
+  await act(async () => {
+    info = w.__psyWarmupHost.replace(old);
+    expect(w.__psyWarmupHost.replace(old)).toBeNull();
+    expect(w.__psyWarmupHost.skip(old)).toBe(false);
+    jest.advanceTimersByTime(10);
+  });
+  expect(info).toMatchObject({ idx: 0, total: 1, owner: { run_id: old.run_id, step_idx: 0 } });
+  expect(info.owner.attempt_id).not.toBe(old.attempt_id);
+  expect(ctx.currentStep.game_id).toBe('corsi');
+  expect(ctx.results).toEqual([]);
+  expect(nextDay).toEqual([corsi]);
+  expect(mockReplace).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: '/games/corsi' }));
+  await report('stale-after-replacement', old);
+  expect(await getSessions()).toEqual([]);
+  await act(async () => { w.__psyWarmupHost.skip(info.owner); jest.advanceTimersByTime(10); });
+  expect(mockReplace).toHaveBeenLastCalledWith('/warmup-complete');
 });
 
 test('ownerless host report on a native warmup step receives no storage/reward credit', async () => {

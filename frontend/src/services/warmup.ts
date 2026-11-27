@@ -77,6 +77,7 @@ export interface PlaylistMeta {
   steps: PlaylistStep[];
   est_total_sec: number;
   slot?: WarmupSlot;              // время суток: утро / день / вечер / «не спится»
+  slotLength?: Длительность;      // длина кнопки слота, не округлённая сумма игр
   /**
    * ЧТО ЗАПУЩЕНО: зарядка времени суток или готовый набор (своя серия, серия развилки, тема
    * хаба). Ставит `WarmupContext` при запуске, а не сборщик набора.
@@ -515,6 +516,43 @@ export function установитьНаборыДняИНочи(день: Playl
 /** Длина зарядки. Выбор человека, а не свойство набора. */
 export type Длительность = 5 | 10 | 15;
 
+/** Only ingredients from the active profile's playlist; never invent a preset. */
+export function pickWarmupReplacement(
+  meta: PlaylistMeta,
+  index: number,
+  visited: ReadonlySet<string>,
+  candidates: (day: Weekday) => readonly PlaylistStep[],
+  allow: AllowFn,
+  random: () => number = Math.random,
+): PlaylistStep | null {
+  const original = meta.steps[index];
+  if (!original || (meta.track !== 'training' && meta.track !== 'rest') || original.is_fixed_baseline) return null;
+  const games = new Map(GAMES.map(g => [g.id, g]));
+  const game = games.get(original.game_id);
+  if (!game || !game.skillKey) return null;
+  const excluded = new Set([...visited, ...meta.steps.map(s => s.game_id)]);
+  const duration = estimateStepSec(original);
+  const tolerance = Math.max(15, duration * 0.25);
+  const day = (offset: number) => ((meta.weekday + offset) % 7) as Weekday;
+  for (const days of [[1, 2], [3, 4, 5, 6, 0]]) {
+    const pool = new Map<string, PlaylistStep>();
+    for (const offset of days) {
+      for (const candidate of candidates(day(offset))) {
+        const match = games.get(candidate.game_id);
+        if (!match || match.hub || match.sandbox || isSandboxGame(candidate.game_id)
+          || candidate.game_route.split('?')[0] !== match.route.split('?')[0]
+          || match.category !== game.category || match.skillKey !== game.skillKey
+          || candidate.is_fixed_baseline || !allow(candidate.game_id) || excluded.has(candidate.game_id)
+          || Math.abs(estimateStepSec(candidate) - duration) > tolerance) continue;
+        if (!pool.has(candidate.game_id)) pool.set(candidate.game_id, candidate);
+      }
+    }
+    const options = [...pool.values()];
+    if (options.length) return { ...options[Math.floor(random() * options.length)]! };
+  }
+  return null;
+}
+
 /**
  * 🔴 ТРИ РАСКЛАДКИ, А НЕ ОДНА УРЕЗАННАЯ.
  *
@@ -559,6 +597,13 @@ export function изСетки(weekday: Weekday, slot: WarmupSlot, duration: Д�
 
 /** One resolver for the card and its Start action; the requested grid beats a slot default. */
 export function resolveSlotPlaylist(
+  profile: Pick<ProfileDef, 'morning_playlist' | 'evening_playlist' | 'custom_playlists'>,
+  slot: WarmupSlot, weekday: Weekday, duration: Длительность, allow?: AllowFn, source?: SlotPlaylistSource,
+): PlaylistMeta {
+  return { ...resolveSlot(profile, slot, weekday, duration, allow, source), slotLength: duration };
+}
+
+function resolveSlot(
   profile: Pick<ProfileDef, 'morning_playlist' | 'evening_playlist' | 'custom_playlists'>,
   slot: WarmupSlot, weekday: Weekday, duration: Длительность, allow?: AllowFn, source?: SlotPlaylistSource,
 ): PlaylistMeta {

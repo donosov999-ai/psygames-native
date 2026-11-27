@@ -1203,6 +1203,8 @@ const t: Record<string, string> = {
   "setTimeUpBody": "تم إبراز أحد الـSET التي كانت على الطاولة. كل لوحة تحتوي على واحد على الأقل",
   "skipGameNamed": "تخطّي:",
   "skipStep": "تخطّي هذه اللعبة",
+  "warmupReplaceGame": "لعبة أخرى",
+  "warmupNoReplacement": "لا توجد لعبة أخرى متاحة من هذا النوع.",
   "stopComplex": "إيقاف",
   "skippedNamed": "تم تخطّي",
   "voiceRecord": "🎤 سجّل صوتيًا",

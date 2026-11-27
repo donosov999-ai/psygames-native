@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import {
   PlaylistMeta, PlaylistStep,
   buildFinancialBatteryPlaylist, buildAssessmentPlaylist,
-  resolveSlotPlaylist, prepareWarmup, quietWarmups, stepToParams,
+  resolveSlotPlaylist, prepareWarmup, quietWarmups, stepToParams, pickWarmupReplacement,
   getCurrentWeekday, todayDateKey,
   saveWarmupHistory, WarmupHistoryEntry, Длительность,
   партияЗаШаг,
@@ -93,7 +93,8 @@ interface WarmupCtx extends WarmupState {
   startPlaylist: (meta: PlaylistMeta) => void;
   recordResult: (r: StepResult, owner?: WarmupOwner | null) => Promise<boolean>;
   advanceToNext: (fromIdx?: number) => void;   // переход к следующей игре или на /warmup-complete
-  skipCurrent: () => void;
+  skipCurrent: (expected?: WarmupOwner | null) => void;
+  replaceCurrent: (expected: WarmupOwner | null) => boolean;
   stopWarmup: (completed?: boolean) => Promise<boolean>;
   owner: () => WarmupOwner | null;
   canNavigateAfterStop: (runId: string | null) => boolean;
@@ -157,6 +158,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
   const terminalClaimsRef = useRef(new Set<string>());
   const acceptedSessionsRef = useRef(new Map<string, WarmupOwner>());
   const recordedSessionsRef = useRef(new Set<string>());
+  const replacedGamesRef = useRef(new Set<string>());
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navigationTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   const autoAdvanceHoldsRef = useRef(0);
@@ -242,6 +244,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
     const meta = prepareWarmup(requested, profile.id);
     cancelPending(); lifecycleRef.current += 1; terminalClaimsRef.current.clear();
     acceptedSessionsRef.current.clear(); recordedSessionsRef.current.clear();
+    replacedGamesRef.current.clear();
     const warmupId = genUUID();
     const attemptOwner = meta.steps.length ? freshOwner(warmupId, 0) : null;
     install({ active: true, localSpatial, meta, currentIdx: 0, startTime: Date.now(), results: [],
@@ -405,9 +408,9 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
     advanceOwned(fromIdx, state.attemptOwner);
   }, [advanceOwned, state.attemptOwner]);
 
-  const skipCurrent = useCallback(() => {
-    advanceToNext();
-  }, [advanceToNext]);
+  const skipCurrent = useCallback((expected = state.attemptOwner) => {
+    advanceOwned(undefined, expected);
+  }, [advanceOwned, state.attemptOwner]);
 
   /**
    * Оболочка гибрида САМА открыла шаг `idx` (или открывает его после «Пропустить») —
@@ -425,6 +428,30 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
     // Native remounts the SAME page using info.url. No router/route event here.
     return currentInfo();
   }, [cancelPending, install, currentInfo]);
+
+  const replaceOwned = useCallback((expected: WarmupOwner | null): WarmupHostInfo | null => {
+    const s = stateRef.current;
+    if (!expected || !s.active || !s.meta || s.localSpatial || s.profileId !== profile.id
+      || !sameWarmupOwner(s.attemptOwner, expected)
+      || terminalClaimsRef.current.has(`${expected.run_id}:${expected.step_idx}`)) return null;
+    const slot = s.meta.slot ?? 'morning';
+    const duration = s.meta.slotLength ?? (s.meta.duration_min < 8 ? 5 : s.meta.duration_min < 13 ? 10 : 15);
+    const candidates = (day: Parameters<typeof resolveSlotPlaylist>[2]) =>
+      prepareWarmup(resolveSlotPlaylist(profile, slot, day, duration, allow, warmupSource), profile.id).steps;
+    const replacement = pickWarmupReplacement(s.meta, s.currentIdx, replacedGamesRef.current, candidates, allow);
+    if (!replacement) return null;
+    replacedGamesRef.current.add(s.meta.steps[s.currentIdx]!.game_id);
+    cancelPending(); lifecycleRef.current += 1;
+    const steps = s.meta.steps.map((step, idx) => idx === s.currentIdx ? replacement : step);
+    const meta = { ...s.meta, steps };
+    const attemptOwner = freshOwner(expected.run_id, expected.step_idx);
+    install({ ...s, meta, attemptOwner });
+    deferNavigation({ pathname: replacement.game_route,
+      params: { ...stepToParams(replacement, meta.slot, meta.track), ...ownerParams(attemptOwner) },
+    } as any);
+    return currentInfo();
+  }, [allow, cancelPending, currentInfo, deferNavigation, install, profile, warmupSource]);
+  const replaceCurrent = useCallback((expected: WarmupOwner | null) => replaceOwned(expected) !== null, [replaceOwned]);
 
   const stopOwned = useCallback(async (completed: boolean, expectedRun: string | null, expected?: WarmupOwner | null): Promise<boolean> => {
     const s = stateRef.current;
@@ -554,10 +581,11 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
        * Время зарядки вышло — спросить человека пока умеет только веб-мост: туда.
        */
       const timeUp = Date.now() - cur.startTime > cur.meta.duration_min * 60_000;
-      if (!timeUp && hostLeadsBetween(step, cur.meta.steps[idxAtSave + 1])) {
+      const next = cur.meta.steps[idxAtSave + 1];
+      if (next && hostRendersNatively(step.game_route)) {
         // Второй замок: один шаг — одно «готов». Повтор того же шага — не переход.
         const msg = stepDoneMessage(cur.meta, idxAtSave, { score: s.score, time_seconds: s.time_seconds, errors: s.errors }, expected);
-        if (msg && postToHost(msg)) return;
+        if (msg && postToHost({ ...msg, viaWeb: timeUp || !hostLeadsBetween(step, next) })) return;
       }
       /**
        * 🔴 ПОСЛЕДНИЙ ШАГ НАТИВНЫЙ — КОНЕЦ ВЕДЁТ ОБОЛОЧКА (08.10.2026, iPhone, «окно висит после 6/6»).
@@ -592,6 +620,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
       advance: (fromIdx: number, expected: unknown) => advanceOwned(fromIdx, parseWarmupOwner(expected)),
       goTo: (idx: number, expected: unknown) => goToStep(idx, parseWarmupOwner(expected)),
       retry: (expected: unknown) => retryStep(parseWarmupOwner(expected)),
+      replace: (expected: unknown) => replaceOwned(parseWarmupOwner(expected)),
       stop: (value: unknown) => {
         const expected = parseWarmupOwner(value);
         if (!sameWarmupOwner(expected, stateRef.current.attemptOwner)) return false;
@@ -606,7 +635,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
     };
     w.__psyWarmupHost = api;
     return () => { if (w.__psyWarmupHost === api) delete w.__psyWarmupHost; };
-  }, [advanceOwned, goToStep, retryStep, stopOwned, owner, currentInfo, canNavigateAfterStop, router]);
+  }, [advanceOwned, goToStep, retryStep, replaceOwned, stopOwned, owner, currentInfo, canNavigateAfterStop, router]);
   useEffect(() => () => {
     cancelPending(); lifecycleRef.current += 1; stateRef.current = emptyState;
   }, [cancelPending]);
@@ -639,7 +668,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
   const dismissOvertime = useCallback(() => setСпрошеноУ(state.warmupId), [state.warmupId]);
 
   return (
-    <Ctx.Provider value={{ ...state, owner, canNavigateAfterStop, currentStep, overtime, stepsLeft, dismissOvertime, startWarmup, startEvening, startDay, startNight, startFinancialBattery, startSpatialLab, startAssessment, startPlaylist, recordResult, advanceToNext, skipCurrent, stopWarmup, holdAutoAdvance }}>
+    <Ctx.Provider value={{ ...state, owner, canNavigateAfterStop, currentStep, overtime, stepsLeft, dismissOvertime, startWarmup, startEvening, startDay, startNight, startFinancialBattery, startSpatialLab, startAssessment, startPlaylist, recordResult, advanceToNext, skipCurrent, replaceCurrent, stopWarmup, holdAutoAdvance }}>
       {children}
     </Ctx.Provider>
   );

@@ -19,6 +19,7 @@ import 'level_map.dart';
 import 'restart_scope.dart';
 import 'game_preset.dart';
 import 'warmup_owner.dart';
+import 'warmup_step_bridge.dart';
 import 'lesson.dart';
 
 /// Present only in a manual pre-game phase. A null callback keeps it visibly
@@ -220,7 +221,7 @@ class GameShell extends StatelessWidget {
           ),
           SafeArea(child: Stack(children: [
             Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
-            Positioned(left: 16, bottom: 10, child: _fieldOnlyPause(context)),
+            Positioned(left: 16, bottom: 10, child: _fieldOnlyControls(context)),
           ])),
         ]))),
       );
@@ -236,8 +237,8 @@ class GameShell extends StatelessWidget {
               ),
             ),
             Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
-            if (fieldOnlyPauseBottom)
-              Positioned(left: 16, bottom: 10, child: _fieldOnlyPause(context))
+            if (fieldOnlyPauseBottom || WarmupSkipScope.of(context) != null)
+              Positioned(left: 16, bottom: 10, child: _fieldOnlyControls(context))
             else
               Positioned(top: 8, right: 12, child: _fieldOnlyPause(context)),
           ]),
@@ -324,6 +325,11 @@ class GameShell extends StatelessWidget {
                   child: _GameStartTile(action: action),
                 ),
               ),
+            if (WarmupSkipScope.of(context) case final skip?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                child: _classicWarmupControls(context, skip),
+              ),
           ],
         );
     // 🔴 ОДИН ЖУК bugFX НА ЭКРАН (канон §bugFX, решение Дениса 04.11): в игре — кнопкой в шапке,
@@ -334,6 +340,48 @@ class GameShell extends StatelessWidget {
         child: spot == null ? body : LevelRuleWatcher(spot: spot, child: body),
       )),
     );
+  }
+
+  Widget _fieldOnlyControls(BuildContext context) {
+    final skip = WarmupSkipScope.of(context);
+    final pause = _fieldOnlyPause(context);
+    if (skip == null) return pause;
+    final tile = _warmupSkipTile(skip);
+    final frame = auroraFrameOf(context);
+    if (frame == null) return _classicWarmupControls(context, skip);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        pause,
+        Text(L.t('teachPause'), style: const TextStyle(fontWeight: FontWeight.w700)),
+      ]),
+      const SizedBox(width: 8),
+      SizedBox(width: 78, child: Theme(data: frame, child: tile)),
+    ]);
+  }
+
+  Widget _classicWarmupControls(BuildContext context, VoidCallback skip) {
+    Widget tile(Key key, IconData icon, String label, VoidCallback action) =>
+        Semantics(
+          key: key, button: true, label: label, onTap: action,
+          child: ExcludeSemantics(child: InkWell(
+            borderRadius: BorderRadius.circular(22), onTap: action,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 44, height: 44,
+                  decoration: const BoxDecoration(color: pauseYellow, shape: BoxShape.circle),
+                  child: Icon(icon, color: const Color(0xff241608)),
+                ),
+                Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          )),
+        );
+    return Wrap(alignment: WrapAlignment.center, spacing: 12, children: [
+      tile(const Key('warmup-footer-pause'), Icons.pause_rounded, L.t('teachPause'), () => _pause(context)),
+      tile(const Key('warmup-skip-step'), Icons.skip_next_rounded, L.t('skip'), skip),
+    ]);
   }
 
   /// Круглая пауза режима [fieldOnly]: в «Авроре» — золотая сфера нижнего ряда, иначе — жёлтый круг.
@@ -473,6 +521,7 @@ class GameShell extends StatelessWidget {
             child: toolbar),
       chrome(_AuroraGameBar(
         onPause: () => _pause(context),
+        onSkip: WarmupSkipScope.of(context),
         aux: auxRow,
         jewelPause: auroraJewelPause,
         start: startAction,
@@ -1604,8 +1653,9 @@ class _AuroraHelpMenu extends StatelessWidget {
 /// жёлтая глянцевая «Пауза» и кнопки игры — ОДНИМ рядом равных колонок (пауза — первая колонка),
 /// подписи под кругами. Пятивкладочной панели оболочки поверх игры нет.
 class _AuroraGameBar extends StatelessWidget {
-  const _AuroraGameBar({required this.onPause, this.aux, this.jewelPause = false, this.start});
+  const _AuroraGameBar({required this.onPause, this.onSkip, this.aux, this.jewelPause = false, this.start});
   final VoidCallback onPause;
+  final VoidCallback? onSkip;
   final Widget? aux;
   final bool jewelPause;
   final GameStartAction? start;
@@ -1655,7 +1705,9 @@ class _AuroraGameBar extends StatelessWidget {
       ),
     );
     // Кнопки игры из её AuxBar — в те же равные колонки, что и пауза (реф: пять равных колонок).
-    final items = aux is AuxBar ? (aux! as AuxBar).auroraChildren : null;
+    final items = aux is AuxBar ? (aux! as AuxBar).auroraChildren
+        : aux == null && onSkip != null ? const <Widget>[] : null;
+    final skip = onSkip == null ? null : _warmupSkipTile(onSkip!);
     final play = start == null ? null : _GameStartTile(action: start!, aurora: true);
     return Container(
       key: const Key('game-bar-aurora'),
@@ -1665,17 +1717,26 @@ class _AuroraGameBar extends StatelessWidget {
       child: items != null
           ? Row(key: const Key('aux-bar-aurora'), crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Center(child: pause)),
+              if (skip != null) Expanded(child: Center(child: skip)),
               for (final c in items) Expanded(child: Center(child: c)),
               if (play != null) Expanded(child: Center(child: play)),
             ])
           : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(width: 72, child: pause),
+              if (skip != null) SizedBox(width: 72, child: skip),
               Expanded(child: aux ?? const SizedBox.shrink()),
               if (play != null) SizedBox(width: 72, child: play),
             ]),
     );
   }
 }
+
+Widget _warmupSkipTile(VoidCallback skip) => AuxAction(
+  key: const Key('warmup-skip-step'),
+  icon: Icons.skip_next_rounded,
+  label: L.t('skip'),
+  onPressed: skip,
+);
 
 /// A fixed-size play jewel, visually distinct from the yellow Pause jewel.
 /// Keep the caption off the glossy surface in both themes.

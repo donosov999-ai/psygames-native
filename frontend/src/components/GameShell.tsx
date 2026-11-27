@@ -534,16 +534,12 @@ export interface GameShellProps {
  *
  * ⚠️ Отступ безусловный: слот пустым не бывает — питомец в нём есть всегда.
  */
-export function HeaderRightSlot({ rtl, mood, headerRight, wuStep, wuSkip, skipLabel, iconColor, wuПозиция, wuПодпись }: {
+export function HeaderRightSlot({ rtl, headerRight, iconColor, wuПозиция, wuПодпись }: {
   rtl: boolean;
-  mood: PetMood;
   headerRight?: React.ReactNode;
-  wuStep?: boolean;
-  wuSkip?: () => void;
   /** «3/12» — какой это шаг серии. null, когда зарядка не идёт. */
   wuПозиция?: string | null;
   wuПодпись?: string;
-  skipLabel: string;
   iconColor: string;
 }) {
   return (
@@ -559,8 +555,7 @@ export function HeaderRightSlot({ rtl, mood, headerRight, wuStep, wuSkip, skipLa
         мосту между играми (`warmup-bridge.tsx:115`), но внутри самой партии
         места в серии не видно нигде — а партия и есть то, где человек проводит
         время. Значит механизм был, до игрока он не доехал.
-        Стоит рядом с «пропустить»: это одна и та же мысль — «я в серии, и вот
-        где именно», и обе появляются ровно тогда, когда зарядка идёт.
+        Пропуск находится в нижнем ряду рядом с паузой.
       */}
       {wuПозиция ? (
         <View
@@ -571,17 +566,6 @@ export function HeaderRightSlot({ rtl, mood, headerRight, wuStep, wuSkip, skipLa
         >
           <Text style={[styles.wuPosText, { color: iconColor }]}>{wuПозиция}</Text>
         </View>
-      ) : null}
-      {wuStep ? (
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={skipLabel}
-          testID="warmup-skip-step"
-          onPress={wuSkip}
-          style={styles.wuSkipBtn}
-        >
-          <Ionicons name="play-skip-forward" size={18} color={iconColor} />
-        </TouchableOpacity>
       ) : null}
       {/* Питомец ПОСЛЕДНИЙ — значит правее всех, у самого отступа под «?». */}
       {/* ⚠️ ПИТОМЦА ЗДЕСЬ БОЛЬШЕ НЕТ — он переехал в сквозной слой справки
@@ -648,7 +632,7 @@ export default function GameShell({
    * З5 (29.08.2026): страховка от застревания в зарядке. Переход к следующему
    * шагу живёт на слушателе saveSession — игра, упавшая ДО записи сессии,
    * подвешивала комплекс без пути вперёд (только выход домой с потерей серии).
-   * Кнопка в шапке видна ровно во время зарядки и пропускает шаг с ПОДТВЕРЖДЕНИЕМ
+   * Кнопка в нижнем ряду видна ровно во время зарядки и открывает выбор
    * и именем игры — класс Валиного «что значит 1 игра была пропущена» (v1.166):
    * безымянный skip читается как «пропустить ожидание».
    */
@@ -668,6 +652,8 @@ export default function GameShell({
    * рисуется в дереве и работает на всех трёх платформах.
    */
   const [askSkip, setAskSkip] = React.useState(false);
+  const [wuUnavailable, setWuUnavailable] = React.useState(false);
+  const wuMenuOwner = React.useRef<ReturnType<NonNullable<typeof wu>['owner']>>(null);
   /**
    * Место в серии: показываем только когда шагов больше одного — «1/1» это не
    * серия, а одиночная игра, и подпись там была бы шумом.
@@ -676,8 +662,17 @@ export default function GameShell({
   const wuПозиция = wuВсего > 1 ? `${Math.min(wu!.currentIdx + 1, wuВсего)}/${wuВсего}` : null;
   const wuПодпись = wuПозиция ? `${t('unitGames')}: ${wuПозиция}` : undefined;
 
-  const wuSkip = () => { if (wu && wuStep) setAskSkip(true); };
-  const wuSkipConfirm = () => { setAskSkip(false); wu?.skipCurrent(); };
+  const wuSkip = () => {
+    if (!wu || !wuStep) return;
+    wuMenuOwner.current = wu.owner();
+    setWuUnavailable(false);
+    setAskSkip(true);
+  };
+  const wuSkipConfirm = () => { setAskSkip(false); wu?.skipCurrent(wuMenuOwner.current); };
+  const wuReplace = () => {
+    if (wu?.replaceCurrent(wuMenuOwner.current)) setAskSkip(false);
+    else setWuUnavailable(true);
+  };
 
   /**
    * Наша собственная задержка паузы. Пауза в проекте — счётчик (`holdGame`
@@ -1401,13 +1396,9 @@ export default function GameShell({
             его надо НАРИСОВАННЫМ, а для этого он должен быть отдельной единицей. */}
         <HeaderRightSlot
           rtl={rtl}
-          mood={pet ?? autoMood}
           headerRight={headerRight}
-          wuStep={!!wuStep}
-          wuSkip={wuSkip}
           wuПозиция={wuПозиция}
           wuПодпись={wuПодпись}
-          skipLabel={t('skipStep')}
           iconColor={colors.textSecondary}
         />
       </View>
@@ -1594,6 +1585,29 @@ export default function GameShell({
         </View>
       ) : null}
 
+      {wuStep ? (
+        <View testID="warmup-footer-actions" style={{
+          flexDirection: 'row', justifyContent: 'center', gap: 18, paddingTop: 4,
+          paddingBottom: Math.max(insets.bottom, 6), zIndex: 81, backgroundColor: colors.background,
+        }}>
+          {([
+            ['warmup-footer-pause', 'pause', t('teachPause'), () => {
+              if (!pauseHoldRef.current) pauseHoldRef.current = holdGame();
+            }],
+            ['warmup-skip-step', 'play-skip-forward', t('skip'), wuSkip],
+          ] as const).map(([id, icon, label, onPress]) => (
+            <TouchableOpacity key={id} testID={id} accessibilityRole="button"
+              accessibilityLabel={label} onPress={onPress} style={{ alignItems: 'center', minWidth: 64 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary,
+                alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={icon} size={22} color="#fff" />
+              </View>
+              <Text style={{ color: colors.text, fontWeight: '700' }}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
+
       {/* Итог уровня — поверх доски, но ПОД паузой: если человек открыл отзыв,
           пауза должна перекрывать всё, включая карточку. */}
       {overlay ? <View style={styles.overlay}>{overlay}</View> : null}
@@ -1650,7 +1664,7 @@ export default function GameShell({
               {t('skipStep')}
             </Text>
             <Text testID="skip-step-body" style={[styles.exitBody, { color: colors.textSecondary }]}>
-              {`${t('skipGameNamed')} ${wuStep ? имяШага(wuStep, t) : ''}?`}
+              {wuUnavailable ? t('warmupNoReplacement') : wuStep ? имяШага(wuStep, t) : ''}
             </Text>
             {/* Безопасный ответ первым и залитым — как в вопросе о выходе. */}
             <View style={styles.exitButtons}>
@@ -1668,9 +1682,17 @@ export default function GameShell({
                 onPress={wuSkipConfirm}
                 style={[styles.exitBtn, styles.exitBtnGhost, { borderColor: colors.border }]}
               >
-                <Text style={[styles.exitBtnText, { color: colors.text }]}>{t('skipStep')}</Text>
+                <Text style={[styles.exitBtnText, { color: colors.text }]}>
+                  {t(wu && wu.currentIdx + 1 === wuВсего ? 'warmupFinish' : 'warmupNextGame')}
+                </Text>
               </TouchableOpacity>
             </View>
+            {!wuUnavailable && (
+              <TouchableOpacity testID="skip-step-replace" accessibilityRole="button" onPress={wuReplace}
+                style={[styles.exitBtn, styles.exitBtnGhost, { borderColor: colors.border, marginTop: 8 }]}>
+                <Text style={[styles.exitBtnText, { color: colors.text }]}>{t('warmupReplaceGame')}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       )}
@@ -1916,7 +1938,6 @@ export const ВЫСОТА_РЯДА_СЛУЖЕБНЫХ = 8 + 48 + PAD_V;
 const styles = StyleSheet.create({
   wuPos: { minHeight: 32, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
   wuPosText: { fontSize: 13, fontWeight: '700' },
-  wuSkipBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   root: { flex: 1 },
   // Слой итога. Своего фона нет: затемнение рисует сама карточка — так она решает,
   // насколько глушить доску, а каркас не навязывает.

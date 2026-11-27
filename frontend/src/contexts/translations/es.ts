@@ -1026,6 +1026,8 @@ const t: Record<string, string> = {
   "setTimeUpBody": "Se resalta uno de los SET que había. Todos los tableros tienen al menos uno — el juego nunca reparte una mesa sin solución",
   "skipGameNamed": "Saltar:",
   "skipStep": "Saltar el juego",
+  "warmupReplaceGame": "Otro juego",
+  "warmupNoReplacement": "No hay otro juego de este tipo disponible.",
   "stopComplex": "Detener",
   "skippedNamed": "Saltadas",
   "voiceRecord": "🎤 Grabar con voz",

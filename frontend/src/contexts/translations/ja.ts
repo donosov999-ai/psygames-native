@@ -1611,6 +1611,8 @@ const t: Record<string, string> = {
   "streakCurrent": "現在の連続",
   "streakPreviousMonth": "前の月",
   "skipStep": "このゲームを飛ばす",
+  "warmupReplaceGame": "別のゲーム",
+  "warmupNoReplacement": "同じ種類の別のゲームがありません。",
   "warmupFinish": "セットを終える",
   "skillLogic": "きたえる力：論理",
   "srsNewPerSession": "1回あたりの新規",

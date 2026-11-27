@@ -1026,6 +1026,8 @@ const t: Record<string, string> = {
   "setTimeUpBody": "已高亮其中一组。每个牌面至少有一组 — 游戏不会发出无解的牌面",
   "skipGameNamed": "跳过:",
   "skipStep": "跳过这个游戏",
+  "warmupReplaceGame": "换个游戏",
+  "warmupNoReplacement": "没有其他同类游戏可选。",
   "stopComplex": "中止",
   "skippedNamed": "已跳过",
   "voiceRecord": "🎤 语音录制",

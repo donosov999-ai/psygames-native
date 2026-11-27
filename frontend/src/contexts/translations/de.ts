@@ -1026,6 +1026,8 @@ const t: Record<string, string> = {
   "setTimeUpBody": "Ein SET, das auf dem Tisch lag, ist markiert. Jedes Feld hat mindestens eins — unlösbare Tische werden nie ausgeteilt",
   "skipGameNamed": "Überspringen:",
   "skipStep": "Spiel überspringen",
+  "warmupReplaceGame": "Anderes Spiel",
+  "warmupNoReplacement": "Kein anderes Spiel dieser Art verfügbar.",
   "stopComplex": "Beenden",
   "skippedNamed": "Übersprungen",
   "voiceRecord": "🎤 Sprachnotiz aufnehmen",

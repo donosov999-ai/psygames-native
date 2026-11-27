@@ -12,7 +12,7 @@
  *   · оба шага нативные → веб шлёт `warmupStepDone` с адресом и именем следующего шага
  *     и НЕ уходит на свой мост;
  *   · оболочка ответила `goTo(1)` → учёт на шаге 1, адрес страницы — на нём же;
- *   · следующий шаг — веб-игра → прежний путь через мост, оболочке ничего;
+ *   · следующий шаг — веб-игра → оболочка сначала открывает видимый WebView;
  *   · оболочки нет → прежний путь;
  *   · время зарядки вышло → прежний путь: спросить человека умеет пока только веб-мост.
  *
@@ -134,10 +134,12 @@ it('оболочка не взялась — advance ведёт прежним �
   expect(наМост()).toBe(true);
 });
 
-it('следующий шаг — веб-игра: прежний путь через мост, оболочке ничего', async () => {
+it('следующий шаг — веб-игра: оболочка передаёт переход видимому веб-мосту', async () => {
   оболочка(['/games/digit-span']);
   await партия([ЦИФРЫ, ВЕБ]);
-  expect(posted).toHaveLength(0);
+  expect(posted).toEqual([expect.objectContaining({ op: 'warmupStepDone', viaWeb: true, fromIdx: 0 })]);
+  expect(наМост()).toBe(false);
+  await act(async () => { w.__psyWarmupHost.advance(0, ctx.owner()); jest.advanceTimersByTime(10); });
   expect(наМост()).toBe(true);
 });
 
@@ -162,7 +164,9 @@ it('время зарядки вышло — прежний путь: спрос
   await act(async () => { jest.advanceTimersByTime(4000); });
   await act(async () => { jest.advanceTimersByTime(10); });
   spy.mockRestore();
-  expect(posted).toHaveLength(0);
+  expect(posted).toEqual([expect.objectContaining({ op: 'warmupStepDone', viaWeb: true, fromIdx: 0 })]);
+  expect(наМост()).toBe(false);
+  await act(async () => { w.__psyWarmupHost.advance(0, ctx.owner()); jest.advanceTimersByTime(10); });
   expect(наМост()).toBe(true);
 });
 
@@ -253,6 +257,7 @@ it('последний шаг, оболочки нет — прежний пут
 it('последний шаг — веб-игра: оболочке ничего, страница сама уходит на итог', async () => {
   оболочка(['/games/digit-span']);
   await партия([ЦИФРЫ, ВЕБ]);                            // шаг 0 нативный, дальше веб — мост веба
+  await act(async () => { w.__psyWarmupHost.advance(0, ctx.owner()); jest.advanceTimersByTime(10); });
   mockReplace.mockClear();
   posted.length = 0;
   await act(async () => { await mockListener!({ id: 'web-last', game_type: 'tetris', score: 3, time_seconds: 30, errors: 0, details: { warmup_owner: ctx.owner() } }); });

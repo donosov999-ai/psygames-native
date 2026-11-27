@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +43,38 @@ void main() {
     trace = Trace();
   });
   tearDown(() async => server.stop());
+
+  testWidgets('replacement mounts one new game on the same step and rejects the old completion', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const newUrl = '/games/switching-task?wu=1&wuRun=run&wuStep=2&wuAttempt=new';
+    web.reply = (js) async => js.contains('.replace(') ? jsonEncode({
+      'active': true, 'idx': 2, 'total': 4, 'title': 'Replacement', 'url': newUrl,
+      'owner': {'run_id': 'run', 'step_idx': 2, 'attempt_id': 'new'},
+    }) : 'null';
+    await tester.pumpWidget(MaterialApp(navigatorObservers: [trace], home: HybridApp(state: state, server: server)));
+    await tester.pump(const Duration(milliseconds: 400));
+    final page = web.controllers.first;
+    page.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}/games/sdmt?wu=1&wuRun=run&wuStep=2&wuAttempt=old'});
+    for (var i = 0; i < 20; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    await tester.tap(find.byKey(const Key('warmup-skip-step')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('skip-step-replace')));
+    await tester.pump(const Duration(milliseconds: 300));
+    page.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}$newUrl'});
+    page.emit(SharedState.channel, {
+      'op': 'warmupStepDone', 'fromIdx': 2, 'total': 4, 'evening': false,
+      'owner': {'run_id': 'run', 'step_idx': 2, 'attempt_id': 'old'},
+      'next': {'url': '/games/sdmt?wu=1', 'title': 'Old'},
+    });
+    for (var i = 0; i < 25; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(find.byType(SwitchingTaskScreen), findsOneWidget);
+    expect(find.byType(SdmtScreen), findsNothing);
+    expect(find.byType(WarmupStepBridge), findsNothing);
+    expect(find.textContaining('3/4'), findsOneWidget);
+    expect(page.js.where((j) => j.contains('__psyWarmupHost.replace(')), hasLength(1));
+  });
 
   testWidgets('два «готов» после SDMT — один мост, дальше «Переключение задач», зарядка не остановлена', (tester) async {
     tester.view.physicalSize = const Size(390, 844);

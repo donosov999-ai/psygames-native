@@ -1203,6 +1203,8 @@ const t: Record<string, string> = {
   "setTimeUpBody": "Un des SET présents est surligné. Chaque table en contient au moins un — le jeu ne distribue jamais de table sans solution",
   "skipGameNamed": "Passer :",
   "skipStep": "Passer ce jeu",
+  "warmupReplaceGame": "Autre jeu",
+  "warmupNoReplacement": "Aucun autre jeu de ce type n’est disponible.",
   "stopComplex": "Arrêter",
   "skippedNamed": "Passées",
   "voiceRecord": "🎤 Enregistrer un vocal",

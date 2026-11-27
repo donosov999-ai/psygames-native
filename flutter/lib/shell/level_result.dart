@@ -28,6 +28,8 @@ import 'level_ladder.dart';
 import 'level_map.dart';
 import 'reward_effects.dart';
 import 'ui_kit/game_result.dart';
+import 'warmup_owner.dart';
+import 'warmup_step_bridge.dart';
 
 export 'game_outcome_adapter.dart';
 
@@ -207,6 +209,10 @@ class _LevelResultState extends State<LevelResult>
       !GamePreset.isWarmup;
 
   bool get _auto => !_manualAfterMap && _allowsAuto(widget);
+  bool get _warmup =>
+      GamePreset.isWarmup &&
+      WarmupOwner.fromQuery(GamePreset.params) != null &&
+      WarmupSkipScope.of(context) != null;
 
   @override
   void initState() {
@@ -433,7 +439,7 @@ class _LevelResultState extends State<LevelResult>
     return GestureDetector(
       key: const Key('level-result'),
       behavior: HitTestBehavior.translucent,
-      onTap: widget.onNext == null || !_winReady(widget)
+      onTap: _warmup || widget.onNext == null || !_winReady(widget)
           ? null
           : () => _go(widget.onNext),
       child: body,
@@ -518,6 +524,9 @@ class _LevelResultState extends State<LevelResult>
   }
 
   GameResultAction? _primaryAction() {
+    // A saved warmup result belongs to the series controller, not the game's
+    // next level. There is a distinct Skip action if a result was not saved.
+    if (_warmup) return null;
     if (widget.report case final report?) {
       return report.action == null ? null : _oneShot(report.action!);
     }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'game_clock.dart';
 import 'l10n.dart';
 import 'warmup_owner.dart';
 
@@ -290,38 +291,89 @@ class WarmupStepInfo {
 /// игрока 08.09: «Я 7 таблиц решил, сколько ещё?». Оболочка оборачивает экран шага
 /// этой рамкой сама: каркас игры (`GameShell`) не трогается, и рамка одна на все
 /// нативные игры. Пропуск ведёт туда же, куда веб-⏭ (`skipCurrent`).
-class WarmupStepFrame extends StatelessWidget {
-  const WarmupStepFrame({super.key, required this.info, required this.onSkip, required this.child, this.validateSkip});
+class WarmupSkipScope extends InheritedWidget {
+  const WarmupSkipScope({super.key, required this.onSkip, required super.child});
+
+  final VoidCallback onSkip;
+
+  static VoidCallback? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WarmupSkipScope>()?.onSkip;
+
+  @override
+  bool updateShouldNotify(WarmupSkipScope oldWidget) => oldWidget.onSkip != onSkip;
+}
+
+class WarmupStepFrame extends StatefulWidget {
+  const WarmupStepFrame({
+    super.key, required this.info, required this.onSkip, required this.child,
+    this.validateSkip, this.onReplace,
+  });
 
   /// Пусто, пока веб не ответил: полоска уже стоит, номер приходит следом —
   /// чтобы экран игры не прыгал вниз через мгновение после открытия.
   final ValueListenable<WarmupStepInfo?> info;
   final VoidCallback onSkip;
   final bool Function(WarmupStepInfo?)? validateSkip;
+  final Future<bool> Function(WarmupOwner)? onReplace;
   final Widget child;
 
-  Future<void> _askSkip(BuildContext context, WarmupStepInfo? i) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(L.t('skipStep'), key: const Key('skip-step-title')),
-        content: Text('${L.t('skipGameNamed')} ${i?.title ?? ''}?', key: const Key('skip-step-body')),
-        actions: [
-          // Безопасный ответ первым и залитым — как в веб-каркасе.
-          FilledButton(
-            key: const Key('skip-step-stay'),
-            onPressed: () => Navigator.of(c).pop(false),
-            child: Text(L.t('btn_cancel')),
+  @override
+  State<WarmupStepFrame> createState() => _WarmupStepFrameState();
+}
+
+enum _StepAction { skip, replace }
+
+class _WarmupStepFrameState extends State<WarmupStepFrame> {
+  bool _asking = false;
+
+  Future<void> _askSkip() async {
+    if (_asking) return;
+    _asking = true;
+    final i = widget.info.value;
+    final pause = holdGame();
+    bool unavailable = false;
+    try {
+      while (mounted) {
+        final choice = await showDialog<_StepAction>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(L.t('skipStep'), key: const Key('skip-step-title')),
+            content: unavailable
+                ? Text(L.t('warmupNoReplacement'), key: const Key('skip-step-no-replacement'))
+                : i != null && i.title.isNotEmpty
+                    ? Text(i.title, key: const Key('skip-step-body'))
+                    : null,
+            actions: [
+              TextButton(
+                key: const Key('skip-step-stay'),
+                onPressed: () => Navigator.of(c).pop(),
+                child: Text(L.t('btn_cancel')),
+              ),
+              if (!unavailable && i?.owner != null && widget.onReplace != null)
+                TextButton(
+                  key: const Key('skip-step-replace'),
+                  onPressed: () => Navigator.of(c).pop(_StepAction.replace),
+                  child: Text(L.t('warmupReplaceGame')),
+                ),
+              FilledButton(
+                key: const Key('skip-step-confirm'),
+                onPressed: () => Navigator.of(c).pop(_StepAction.skip),
+                child: Text(i != null && i.total > 0 && i.idx + 1 == i.total
+                    ? L.t('warmupFinish') : L.t('warmupNextGame')),
+              ),
+            ],
           ),
-          TextButton(
-            key: const Key('skip-step-confirm'),
-            onPressed: () => Navigator.of(c).pop(true),
-            child: Text(L.t('skipStep')),
-          ),
-        ],
-      ),
-    );
-    if (yes == true && (validateSkip?.call(i) ?? true)) onSkip();
+        );
+        if (!mounted || choice == null || !(widget.validateSkip?.call(i) ?? true)) return;
+        if (choice == _StepAction.skip) { widget.onSkip(); return; }
+        if (await widget.onReplace!(i!.owner!)) return;
+        if (!mounted || !(widget.validateSkip?.call(i) ?? true)) return;
+        unavailable = true;
+      }
+    } finally {
+      pause();
+      _asking = false;
+    }
   }
 
   @override
@@ -333,7 +385,7 @@ class WarmupStepFrame extends StatelessWidget {
         SafeArea(
           bottom: false,
           child: ValueListenableBuilder<WarmupStepInfo?>(
-            valueListenable: info,
+            valueListenable: widget.info,
             builder: (context, i, _) {
               final accent = i?.evening == true ? const Color(0xFF7C3AED) : const Color(0xFFF59E0B);
               final pos = i == null || i.total < 2 ? '' : ' · ${(i.idx + 1).clamp(1, i.total)}/${i.total}';
@@ -349,13 +401,6 @@ class WarmupStepFrame extends StatelessWidget {
                       style: TextStyle(color: accent, fontWeight: FontWeight.w800, letterSpacing: 0.5),
                     ),
                   ),
-                  IconButton(
-                    key: const Key('warmup-skip-step'),
-                    tooltip: L.t('skipStep'),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _askSkip(context, i),
-                    icon: Icon(Icons.skip_next, color: accent),
-                  ),
                   const SizedBox(width: 4),
                 ]),
               );
@@ -363,7 +408,10 @@ class WarmupStepFrame extends StatelessWidget {
           ),
         ),
         // Верхний отступ съеден полоской — экрану игры его второй раз не нужно.
-        Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
+        Expanded(child: WarmupSkipScope(
+          onSkip: _askSkip,
+          child: MediaQuery.removePadding(context: context, removeTop: true, child: widget.child),
+        )),
       ]),
     );
   }

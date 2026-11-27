@@ -2866,6 +2866,8 @@ const translations: Translations = {
   voiceDenied:     { ru: 'Микрофон недоступен — напиши текстом, это тоже работает', en: 'No microphone access — just type it, that works too' },
   skipGameNamed:     { ru: 'Пропустить:', en: 'Skip:' },
   skipStep:          { ru: 'Пропустить игру', en: 'Skip this game' },
+  warmupReplaceGame: { ru: 'Другая игра', en: 'Another game' },
+  warmupNoReplacement: { ru: 'Нет другой игры этого класса.', en: 'No other game of this type is available.' },
   stopComplex:       { ru: 'Остановить', en: 'Stop the set' },
   warmupStopAsk:     { ru: 'Остановить зарядку? Сыграно {n} из {m}', en: 'Stop the warm-up? Played {n} of {m}' },
   warmupStopKeep:    { ru: 'Продолжить зарядку', en: 'Keep going' },

@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aux_action.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/warmup_owner.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 
 /// 🔴 НАТИВНЫЙ МОСТ МЕЖДУ ДВУМЯ НАТИВНЫМИ ШАГАМИ ЗАРЯДКИ.
@@ -139,6 +144,8 @@ void main() {
   });
 
   group('🔴 полоска серии в нативном шаге (63bccf96)', () {
+    Widget game() => GameShell(title: 'Game', field: (_, _) => const Center(child: Text('ИГРА')));
+
     Future<int> frame(WidgetTester tester, WarmupStepInfo? info) async {
       var skips = 0;
       final note = ValueNotifier<WarmupStepInfo?>(info);
@@ -146,7 +153,7 @@ void main() {
         home: WarmupStepFrame(
           info: note,
           onSkip: () => skips += 1,
-          child: const Scaffold(body: Center(child: Text('ИГРА'))),
+          child: game(),
         ),
       ));
       await tester.pump();
@@ -166,6 +173,11 @@ void main() {
       expect(find.textContaining('2/5'), findsOneWidget);
       expect(find.text('ИГРА'), findsOneWidget);
       expect(find.byKey(const Key('warmup-skip-step')), findsOneWidget);
+      expect(find.byKey(const Key('warmup-footer-pause')), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(const Key('warmup-skip-step'))).dy,
+        greaterThan(tester.getBottomLeft(find.byKey(const Key('warmup-position'))).dy),
+      );
     });
 
     testWidgets('пока веб не ответил — полоска без номера, но на месте', (tester) async {
@@ -178,11 +190,11 @@ void main() {
       var skips = 0;
       final note = ValueNotifier<WarmupStepInfo?>(const WarmupStepInfo(idx: 1, total: 5, title: 'Пары слов'));
       await tester.pumpWidget(MaterialApp(
-        home: WarmupStepFrame(info: note, onSkip: () => skips += 1, child: const Scaffold(body: Text('ИГРА'))),
+        home: WarmupStepFrame(info: note, onSkip: () => skips += 1, child: game()),
       ));
       await tester.tap(find.byKey(const Key('warmup-skip-step')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Пары слов?'), findsOneWidget);
+      expect(find.byKey(const Key('skip-step-body')), findsOneWidget);
       await tester.tap(find.byKey(const Key('skip-step-stay')));
       await tester.pumpAndSettle();
       expect(skips, 0, reason: '«Отмена» не должна пропускать шаг');
@@ -191,6 +203,60 @@ void main() {
       await tester.tap(find.byKey(const Key('skip-step-confirm')));
       await tester.pumpAndSettle();
       expect(skips, 1);
+    });
+
+    testWidgets('no same-class replacement leaves the last step open and still skippable', (tester) async {
+      var skips = 0;
+      var attempts = 0;
+      const owner = WarmupOwner('run', 4, 'attempt');
+      final info = ValueNotifier<WarmupStepInfo?>(
+        const WarmupStepInfo(idx: 4, total: 5, title: 'Пары слов', owner: owner),
+      );
+      addTearDown(info.dispose);
+      await tester.pumpWidget(MaterialApp(home: WarmupStepFrame(
+        info: info, child: game(),
+        onSkip: () => skips++,
+        onReplace: (actual) async { expect(actual, owner); attempts++; return false; },
+      )));
+      await tester.tap(find.byKey(const Key('warmup-skip-step')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('skip-step-replace')));
+      await tester.pumpAndSettle();
+      expect(attempts, 1);
+      expect(skips, 0);
+      expect(find.text(L.t('warmupNoReplacement')), findsOneWidget);
+      expect(find.text(L.t('warmupFinish')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('skip-step-confirm')));
+      await tester.pumpAndSettle();
+      expect(skips, 1);
+    });
+
+    testWidgets('Aurora on a narrow phone keeps Skip alongside Pause in the game footer', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.reset);
+      final info = ValueNotifier<WarmupStepInfo?>(const WarmupStepInfo(idx: 0, total: 8, title: 'Pairs'));
+      addTearDown(info.dispose);
+      await tester.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(classicShellTheme(Brightness.dark), UiTemplate.aurora),
+        home: WarmupStepFrame(info: info, onSkip: () {}, child: GameShell(
+          title: 'Game',
+          field: (_, _) => const SizedBox.expand(),
+          auxRow: const AuxBar(children: [
+            AuxAction(icon: Icons.lightbulb_outline, label: 'Hint'),
+            AuxAction(icon: Icons.undo, label: 'Undo'),
+            AuxAction(icon: Icons.palette, label: 'Color'),
+          ]),
+        )),
+      ));
+      await tester.pumpAndSettle();
+      final footer = find.byKey(const Key('game-bar-aurora'));
+      final pause = find.byKey(const Key('game-pause'));
+      final skip = find.byKey(const Key('warmup-skip-step'));
+      expect(find.descendant(of: footer, matching: skip), findsOneWidget);
+      expect(tester.getCenter(pause).dx, lessThan(tester.getCenter(skip).dx));
+      expect(find.descendant(of: skip, matching: find.text(L.t('skip'))), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

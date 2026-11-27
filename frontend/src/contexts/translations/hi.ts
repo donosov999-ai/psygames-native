@@ -1029,6 +1029,8 @@ const t: Record<string, string> = {
   "setTimeUpBody": "मेज़ पर मौजूद एक SET दिखाया गया है। हर बोर्ड में कम से कम एक होता है",
   "skipGameNamed": "छोड़ें:",
   "skipStep": "यह गेम छोड़ें",
+  "warmupReplaceGame": "दूसरा खेल",
+  "warmupNoReplacement": "इस प्रकार का कोई और खेल उपलब्ध नहीं है।",
   "stopComplex": "रोकें",
   "skippedNamed": "छोड़े गए",
   "voiceRecord": "🎤 आवाज़ में रिकॉर्ड करें",

@@ -9,6 +9,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/reward_effects.dart';
+import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 
 /// 🔴 АВТОПЕРЕХОД ИТОГА УРОВНЯ (задача e90a53d5). Денис 13.11: «должна же во всех играх автопереход быть».
 /// Пройдено — следующая партия сама через 1,5 с, провал — «Ещё раз» сам через 2,5 с, тап — сразу;
@@ -34,8 +35,16 @@ void main() {
     required bool passed,
     bool settings = true,
     bool still = false,
+    bool ownedWarmup = false,
   }) async {
     final log = <String>[];
+    final result = LevelResult(
+      passed: passed,
+      level: 3,
+      score: '9 / 10',
+      onNext: () => log.add('next'),
+      onSettings: settings ? () => log.add('settings') : null,
+    );
     await t.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(
@@ -43,13 +52,7 @@ void main() {
           child: child!,
         ),
         home: Scaffold(
-          body: LevelResult(
-            passed: passed,
-            level: 3,
-            score: '9 / 10',
-            onNext: () => log.add('next'),
-            onSettings: settings ? () => log.add('settings') : null,
-          ),
+          body: ownedWarmup ? WarmupSkipScope(onSkip: () {}, child: result) : result,
         ),
       ),
     );
@@ -102,9 +105,11 @@ void main() {
   });
 
   testWidgets('в зарядке автоперехода нет — шаг ведёт мост зарядки', (t) async {
-    GamePreset.set({'wu': '1'});
-    final log = await pump(t, passed: true);
+    GamePreset.set({'wu': '1', 'wuRun': 'run', 'wuStep': '6', 'wuAttempt': 'attempt'});
+    final log = await pump(t, passed: true, ownedWarmup: true);
     expect(find.byKey(const Key('level-result-countdown')), findsNothing);
+    expect(find.byKey(const Key('level-result-next')), findsNothing);
+    await t.tap(find.byKey(const Key('level-result')));
     await t.pump(const Duration(seconds: 4));
     expect(log, isEmpty);
   });
