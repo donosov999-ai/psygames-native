@@ -371,7 +371,7 @@ class GameShell extends StatelessWidget {
                 Container(
                   width: 44, height: 44,
                   decoration: const BoxDecoration(color: pauseYellow, shape: BoxShape.circle),
-                  child: Icon(icon, color: const Color(0xff241608)),
+                  child: Icon(icon, color: onPauseYellow),
                 ),
                 Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
               ]),
