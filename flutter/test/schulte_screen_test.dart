@@ -151,11 +151,22 @@ void main() {
     final before = target(tester);
     // Жмём клетку, на которой НЕ то, что велено искать.
     final other = before == '7' ? '8' : '7';
+    final cell = cellWith(tester, before);
+    final bounds = tester.getRect(cell);
     await tester.tap(cellWith(tester, other));
     await tester.pump();
 
     expect(target(tester), before, reason: 'ошибка не двигает цель');
     expect(find.text('1'), findsWidgets, reason: 'счётчик ошибок вырос до 1');
+    final wrong = find.byKey(const Key('answer-feedback-hud-bad'));
+    expect(tester.getSize(wrong), const Size.square(34));
+    expect(tester.getBottomRight(wrong).dy, lessThan(bounds.top));
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsNothing);
+    expect(tester.getRect(cell), bounds);
+    await tester.tap(cell); // no 600ms wait before the next real answer
+    await tester.pump();
+    expect(target(tester), isNot(before));
+    expect(find.byKey(const Key('answer-feedback-hud-good')), findsOneWidget);
   });
 
   testWidgets('🔴 пока правило не объявлено, нажатия не считаются', (

@@ -45,6 +45,7 @@ class GameShell extends StatelessWidget {
     required this.title,
     required this.field,
     this.hud = const [],
+    this.hudTrailing,
     this.auxRow,
     this.suiteSwitch,
     this.toolbar,
@@ -74,6 +75,9 @@ class GameShell extends StatelessWidget {
 
   /// Счётчики: уровень, ошибки, время.
   final List<HudItem> hud;
+
+  /// Fixed HUD slot for game-specific presentation of shared answer feedback.
+  final Widget? hudTrailing;
 
   /// Ряд служебных значков ПОД полем (AuxBar).
   final Widget? auxRow;
@@ -371,7 +375,9 @@ class GameShell extends StatelessWidget {
           icon: Icons.school_outlined,
         ),
       ];
-      return items.isEmpty ? const SizedBox.shrink() : _HudRow(items: items);
+      return items.isEmpty && hudTrailing == null
+          ? const SizedBox.shrink()
+          : _HudRow(items: items, trailing: fieldOnly ? null : hudTrailing);
     },
   );
 
@@ -451,7 +457,8 @@ class GameShell extends StatelessWidget {
     Widget chrome(Widget w) => Theme(data: frame, child: w);
     return Column(children: [
       chrome(header),
-      if (hud.isNotEmpty) chrome(_HudRow(items: hud, aurora: true)),
+      if (hud.isNotEmpty || hudTrailing != null)
+        chrome(_HudRow(items: hud, aurora: true, trailing: hudTrailing)),
       Expanded(
         key: const Key('game-field'),
         child: ColoredBox(
@@ -1339,10 +1346,12 @@ class _Header extends StatelessWidget {
 class _HudRow extends StatelessWidget {
   const _HudRow({
     required this.items,
+    this.trailing,
     this.aurora = false,
     this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
   });
   final List<HudItem> items;
+  final Widget? trailing;
 
   /// «Аврора»: фишки на поверхности рамки с обводкой, текст — токены рамки.
   final bool aurora;
@@ -1357,6 +1366,7 @@ class _HudRow extends StatelessWidget {
       padding: padding,
       child: Wrap(
         alignment: aurora ? WrapAlignment.center : WrapAlignment.start,
+        crossAxisAlignment: trailing == null ? WrapCrossAlignment.start : WrapCrossAlignment.center,
         spacing: aurora ? 12 : 8,
         runSpacing: 4,
         children: [
@@ -1375,6 +1385,7 @@ class _HudRow extends StatelessWidget {
                 ]),
               ),
             ),
+          ?trailing,
         ],
       ),
     );

@@ -97,6 +97,7 @@ void main() {
             children: [
               for (final v in [3, 4, 5])
                 AnswerMark(
+                  key: Key('choice$v'),
                   feedback: f,
                   value: v,
                   child: SizedBox(width: 60, height: 60, child: Text('$v', key: Key('v$v'))),
@@ -110,7 +111,7 @@ void main() {
   }
 
   Finder markOn(int v, String kind) =>
-      find.ancestor(of: find.byKey(Key('v$v')), matching: find.byKey(Key('answer-mark-$kind')));
+      find.descendant(of: find.byKey(Key('choice$v')), matching: find.byKey(Key('answer-mark-$kind')));
 
   testWidgets('🔴 верно: выбранное — зелёный ✓, щелчок hit, звук «верно»; через 600 мс снято, show вернулся', (
     t,
@@ -167,6 +168,44 @@ void main() {
     await t.pump(AnswerFeedback.hold);
     expect(sound.played, isEmpty);
     expect(haptics, isEmpty);
+  });
+
+  testWidgets('a whole-board signal does not tint or remount the board or keyboard', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final feedback = AnswerFeedback(await SharedState.open(), backend: _Sound());
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    final board = find.byKey(const Key('probe-board'));
+    final keyboard = find.byKey(const Key('probe-keypad'));
+    await t.pumpWidget(MaterialApp(home: GameShell(
+      title: 'Geometry',
+      field: (_, _) => AnswerMark(
+        feedback: feedback, value: 'board',
+        child: const SizedBox.expand(key: Key('probe-board')),
+      ),
+      toolbar: TextField(key: const Key('probe-keypad'), focusNode: focus),
+    )));
+    await t.tap(keyboard);
+    await t.pump();
+    final before = [t.getRect(board), t.getRect(keyboard)];
+    final boardElement = t.element(board);
+    final keyboardElement = t.element(keyboard);
+    for (final right in [true, false]) {
+      final finished = feedback.show('board', right ? 'board' : null, right: right);
+      await t.pump();
+      expect(find.byKey(Key('answer-feedback-center-${right ? 'good' : 'bad'}')), findsOneWidget);
+      expect(find.byKey(const Key('answer-mark-good')), findsNothing);
+      expect(find.byKey(const Key('answer-mark-bad')), findsNothing);
+      expect([t.getRect(board), t.getRect(keyboard)], before);
+      expect(t.element(board), same(boardElement));
+      expect(t.element(keyboard), same(keyboardElement));
+      expect(focus.hasFocus, isTrue);
+      await t.pump(AnswerFeedback.hold);
+      await finished;
+      expect([t.getRect(board), t.getRect(keyboard)], before);
+    }
+    await t.pumpWidget(const SizedBox());
+    await feedback.dispose();
   });
 
   testWidgets('центральный знак сохраняет поле, его семантику и жесты', (t) async {

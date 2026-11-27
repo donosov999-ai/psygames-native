@@ -110,7 +110,10 @@ class SchulteFreeConfig {
 enum _Phase { ready, playing, done }
 
 class _SchulteScreenState extends State<SchulteScreen> {
-  late final _answerFeedback = AnswerFeedback(widget.state);
+  late final _answerFeedback = AnswerFeedback(
+    widget.state,
+    adapter: const ContinuousAnswerFeedbackAdapter(),
+  );
   static const _levelErrorsAllowed = 2;   // ровно как в вебе: errsArg <= 2 — уровень взят
   static const _ruleRevealDelay = Duration(milliseconds: 1500);
 
@@ -542,6 +545,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
           : LevelRuleSpot(
               gameId: 'schulte_table', level: _ladder.level, state: widget.state, calm: _phase != _Phase.playing),
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+      hudTrailing: AnswerFeedbackHudCue(feedback: _answerFeedback),
       hud: [
         if (!_isFree) HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         if (!_isFree) HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
