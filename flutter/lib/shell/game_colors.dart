@@ -430,6 +430,13 @@ class ChromePilot {
   static const materializationGlowDark = Color(0xFF75DFFF);
   static const materializationGlowLight = Color(0xFF3075B5);
 
+  /// Fixed high-contrast ink and backplates for text over Aurora artwork.
+  static const readableInk = Color(0xFFFFF7EB);
+  static const readableSecondaryInk = Color(0xFFF5E7D6);
+  static const readableMatteEdge = Color(0x00150E10);
+  static const readableMatteCenter = Color(0xBF150E10);
+  static const workoutCaptionBackplate = Color(0xFF252133);
+
   /// Подложка шапки и нижнего ряда (поверх картинки `*_chrome_glass`).
   static const chromeDark = [Color(0xF04A7482), Color(0xF01A4157), Color(0xF0082135), Color(0xF0193C4C)];
   static const chromeLight = [Color(0xFFFDF9F0), Color(0xFFF4E9D7), Color(0xFFE9DCC8), Color(0xFFFBF5E9)];

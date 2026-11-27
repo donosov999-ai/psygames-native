@@ -55,7 +55,7 @@ class WorkoutTimeGem extends StatelessWidget {
               bottom: 5,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF252133),
+                  color: ChromePilot.workoutCaptionBackplate,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Padding(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'chrome_art.dart';
+import 'game_colors.dart';
 
 /// The readable shell is deliberately limited to the five main Aurora tabs
 /// and the profile picker. Game chrome and other templates keep their own UI.
@@ -12,8 +13,8 @@ abstract final class AuroraReadability {
     '/statistics',
     '/pet',
   };
-  static const ink = Color(0xFFFFF7EB);
-  static const secondaryInk = Color(0xFFF5E7D6);
+  static const ink = ChromePilot.readableInk;
+  static const secondaryInk = ChromePilot.readableSecondaryInk;
   static const bottomGap = 20.0;
 
   static bool tab(BuildContext context, String? route) =>
@@ -26,10 +27,10 @@ abstract final class AuroraReadability {
     borderRadius: BorderRadius.all(Radius.circular(24)),
     gradient: LinearGradient(
       colors: [
-        Color(0x00150E10),
-        Color(0xBF150E10),
-        Color(0xBF150E10),
-        Color(0x00150E10),
+        ChromePilot.readableMatteEdge,
+        ChromePilot.readableMatteCenter,
+        ChromePilot.readableMatteCenter,
+        ChromePilot.readableMatteEdge,
       ],
       stops: [0, .04, .96, 1],
     ),
