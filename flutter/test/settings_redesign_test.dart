@@ -220,14 +220,16 @@ void main() {
     },
   );
 
-  if (readableCapture.isNotEmpty)
-    for (final mode in ['light', 'dark'])
+  if (readableCapture.isNotEmpty) {
+    for (final mode in ['light', 'dark']) {
       testWidgets('real profiles $mode: 390.0 ru x1.0', (t) async {
         await open(t, locale: 'ru', mode: mode);
         await tap(t, 'settings-open-profiles');
         await snap(t, 'profiles-$mode');
         expect(t.takeException(), isNull);
       });
+    }
+  }
 
   testWidgets(
     'hub is compact; all seven sections are explicit and inactive controls are not dumped on root',

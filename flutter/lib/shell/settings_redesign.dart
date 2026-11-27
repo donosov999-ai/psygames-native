@@ -145,7 +145,7 @@ extension _SettingsRedesign on _SettingsScreenState {
           icon: Icons.arrow_back,
           label: L.t('a11yBack'),
           onTap: _settingsBack,
-          color: color,
+          color: profiles && !_dark ? ChromePalette.light.text : color,
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -201,6 +201,21 @@ extension _SettingsRedesign on _SettingsScreenState {
 
   Widget _readableProfiles() {
     final list = _profiles.list;
+    const icons = {
+      'odv999': Icons.build_outlined,
+      'whatsnew': Icons.auto_awesome_outlined,
+      'women': Icons.spa_outlined,
+      'free': Icons.grid_view_rounded,
+      'kids': Icons.child_care_outlined,
+      'seniors': Icons.self_improvement,
+      'chess': Icons.extension_outlined,
+      'drivers': Icons.bolt_rounded,
+      'execs': Icons.work_outline,
+      'students': Icons.school_outlined,
+      'nzt48': Icons.psychology_outlined,
+      'vasilyeva': Icons.menu_book_outlined,
+      'polyglot': Icons.translate_rounded,
+    };
     final ordered = [
       ...list.where((p) => p.id == _s.activeProfile),
       ...list.where((p) => p.id != _s.activeProfile),
@@ -226,8 +241,10 @@ extension _SettingsRedesign on _SettingsScreenState {
                 selected: p.id == _s.activeProfile,
                 child: ListTile(
                   key: Key('profile-${p.id}'),
-                  leading: ExcludeSemantics(
-                    child: Text(p.emoji, style: const TextStyle(fontSize: 26)),
+                  leading: Icon(
+                    icons[p.id] ?? Icons.person_outline,
+                    color: _ink,
+                    size: 26,
                   ),
                   title: Text(
                     L.t('profileName_${p.id}'),
