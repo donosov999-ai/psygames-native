@@ -596,10 +596,7 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
               child: Text(
                 time,
                 textAlign: TextAlign.end,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -944,6 +941,7 @@ class _Tone {
     required String label,
     required IconData icon,
     required VoidCallback onTap,
+    bool wrapLabel = false,
   }) => aurora
       ? AuroraButton(
           key: key,
@@ -951,6 +949,7 @@ class _Tone {
           icon: icon,
           onTap: onTap,
           primary: true,
+          wrapLabel: wrapLabel,
         )
       : FilledButton.icon(
           key: key,
@@ -1068,11 +1067,14 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
                       color: tone.aurora ? roles.reward : onHero,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      _s(hero['personalBest']),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: onHero,
+                    Flexible(
+                      child: Text(
+                        _s(hero['personalBest']),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: onHero,
+                        ),
                       ),
                     ),
                   ],
@@ -1428,6 +1430,87 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
         ),
       );
 
+  Widget _resultActions(BuildContext context, Map<String, Object?> m) {
+    final tone = _Tone.of(context);
+    final again = switch (m['again']) {
+      String label => label,
+      _ => null,
+    };
+    final home = _s(m['home']);
+    final againButton = again == null
+        ? null
+        : tone.primary(
+            key: const Key('warmup-complete-again'),
+            label: again,
+            icon: Icons.refresh,
+            onTap: () => WarmupUi.act('complete', 'again'),
+            wrapLabel: true,
+          );
+    final homeButton = tone.aurora
+        ? AuroraButton(
+            key: const Key('warmup-complete-home'),
+            label: home,
+            icon: Icons.home_outlined,
+            onTap: () => WarmupUi.act('complete', 'home'),
+            wrapLabel: true,
+          )
+        : OutlinedButton(
+            key: const Key('warmup-complete-home'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: () => WarmupUi.act('complete', 'home'),
+            child: Text(
+              home,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 10.0;
+        const sideContent =
+            24.0 + 22 + 10; // horizontal padding, icon, and its gap
+        final slotWidth = (constraints.maxWidth - gap) / 2;
+        bool fits(String label) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: label,
+              style: DefaultTextStyle.of(context).style
+                  .merge(AuroraButton.regularLabelStyle),
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          final fits =
+              !painter.didExceedMaxLines &&
+              painter.width + sideContent <= slotWidth;
+          painter.dispose();
+          return fits;
+        }
+
+        if (againButton != null && fits(again!) && fits(home)) {
+          return Row(
+            children: [
+              Expanded(child: againButton),
+              const SizedBox(width: gap),
+              Expanded(child: homeButton),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (againButton != null) ...[
+              againButton,
+              const SizedBox(height: gap),
+            ],
+            homeButton,
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) =>
       ValueListenableBuilder<Map<String, Object?>?>(
@@ -1469,45 +1552,7 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
                           top: BorderSide(color: scheme.outlineVariant),
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          if (m['again'] is String) ...[
-                            Expanded(
-                              child: _Tone.of(context).primary(
-                                key: const Key('warmup-complete-again'),
-                                label: _s(m['again']),
-                                icon: Icons.refresh,
-                                onTap: () => WarmupUi.act('complete', 'again'),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                          ],
-                          Expanded(
-                            child: _Tone.of(context).aurora
-                                ? AuroraButton(
-                                    key: const Key('warmup-complete-home'),
-                                    label: _s(m['home']),
-                                    icon: Icons.home_outlined,
-                                    onTap: () =>
-                                        WarmupUi.act('complete', 'home'),
-                                  )
-                                : OutlinedButton(
-                                    key: const Key('warmup-complete-home'),
-                                    style: OutlinedButton.styleFrom(
-                                      minimumSize: const Size(0, 48),
-                                    ),
-                                    onPressed: () =>
-                                        WarmupUi.act('complete', 'home'),
-                                    child: Text(
-                                      _s(m['home']),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                          ),
-                        ],
-                      ),
+                      child: _resultActions(context, m),
                     ),
                   ],
                 ),

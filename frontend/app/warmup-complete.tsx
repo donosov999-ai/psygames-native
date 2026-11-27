@@ -626,5 +626,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 10, alignItems: 'stretch', maxWidth: 540, alignSelf: 'center', width: '100%' },
   btn: { minHeight: 48, justifyContent: 'center', borderRadius: 16, overflow: 'hidden' },
   btnGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14 },
-  btnText: { fontSize: 15, fontWeight: '800', letterSpacing: 1, paddingVertical: 14, textAlign: 'center' },
+  btnText: { flexShrink: 1, fontSize: 15, fontWeight: '800', letterSpacing: 1, paddingVertical: 14, textAlign: 'center' },
 });

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
@@ -242,6 +243,35 @@ void main() {
       await tester.scrollUntilVisible(find.text('Сегодня лучше обычного'), 160);
       expect(find.text('3 дня подряд'), findsOneWidget);
       expect(find.byKey(const Key('warmup-complete-actions')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('узкий итог с большим шрифтом: обе подписи целиком и обе кнопки доступны', (tester) async {
+      WarmupUi.complete.value = complete();
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: const WarmupCompleteScreen(),
+      ));
+      final again = find.byKey(const Key('warmup-complete-again'));
+      final home = find.byKey(const Key('warmup-complete-home'));
+      expect(tester.getRect(again).bottom, lessThan(tester.getRect(home).top));
+      for (final (button, label) in [(again, 'Ещё раз'), (home, 'На главную')]) {
+        final text = find.descendant(of: button, matching: find.text(label));
+        expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse);
+        expect(tester.getRect(button).contains(tester.getRect(text).bottomRight - const Offset(1, 1)), isTrue);
+        expect(button.hitTestable(), findsOneWidget);
+      }
+      await tester.tap(again);
+      await tester.tap(home);
+      expect(called('complete', 'again'), isTrue);
+      expect(called('complete', 'home'), isTrue);
       expect(tester.takeException(), isNull);
     });
 
