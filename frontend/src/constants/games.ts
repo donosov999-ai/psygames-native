@@ -29,6 +29,8 @@ export interface GameConfig {
   nameKey: string;
   descKey: string;
   skillKey: string;
+  /** Equivalent exercise format for a warmup swap when the skill labels differ. */
+  warmupClass?: string;
   gradient: string[];
   icon: string;
   route: string;
@@ -224,6 +226,7 @@ export const GAMES: GameConfig[] = [
     nameKey: 'wordPairs',
     descKey: 'wordPairsDesc',
     skillKey: 'skillMemory',
+    warmupClass: 'paired-associations',
     gradient: ['#f093fb', '#f5576c'],
     icon: 'link',
     route: '/games/word-pairs',
@@ -461,6 +464,7 @@ export const GAMES: GameConfig[] = [
     nameKey: 'picturePairs',
     descKey: 'picturePairsDesc',
     skillKey: 'skillVisualMemory',
+    warmupClass: 'paired-associations',
     gradient: ['#f857a6', '#ff5858'],
     icon: 'heart',
     route: '/games/picture-pairs',

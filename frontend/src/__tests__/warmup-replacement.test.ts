@@ -39,3 +39,13 @@ test('never substitutes a fixed or measurement step', () => {
   expect(pickWarmupReplacement({ ...plan, steps: [{ ...matrix, is_fixed_baseline: true }] },
     0, new Set(), entries, () => true)).toBeNull();
 });
+
+test('the catalogue treats words and pictures as the same paired-associations format', () => {
+  const picture: PlaylistStep = {
+    game_id: 'picture_pairs', game_route: '/games/picture-pairs',
+    settings: { level: 4 }, est_duration_sec: 50,
+  };
+  const current: PlaylistMeta = { ...plan, steps: [{ ...words, settings: { pairCount: 4 } }] };
+  expect(pickWarmupReplacement(current, 0, new Set(), from({ 0: [matrix, picture] }), () => true))
+    .toEqual(picture);
+});

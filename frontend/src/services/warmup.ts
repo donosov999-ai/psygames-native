@@ -539,9 +539,11 @@ export function pickWarmupReplacement(
     for (const offset of days) {
       for (const candidate of candidates(day(offset))) {
         const match = games.get(candidate.game_id);
+        const sameClass = match && (match.skillKey === game.skillKey ||
+          (game.warmupClass !== undefined && match.warmupClass === game.warmupClass));
         if (!match || match.hub || match.sandbox || isSandboxGame(candidate.game_id)
           || candidate.game_route.split('?')[0] !== match.route.split('?')[0]
-          || match.category !== game.category || match.skillKey !== game.skillKey
+          || match.category !== game.category || !sameClass
           || candidate.is_fixed_baseline || !allow(candidate.game_id) || excluded.has(candidate.game_id)
           || Math.abs(estimateStepSec(candidate) - duration) > tolerance) continue;
         if (!pool.has(candidate.game_id)) pool.set(candidate.game_id, candidate);
