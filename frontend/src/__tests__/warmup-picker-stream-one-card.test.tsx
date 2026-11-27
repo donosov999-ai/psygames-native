@@ -77,14 +77,14 @@ describe('экран «Зарядка»: поток одной карточко�
     await act(async () => { tr.unmount(); });
   });
 
-  it('🔴 «10 мин» на карточке потока — «Начать» запускает набор на десять минут', async () => {
+  it('🔴 «10 мин» на карточке потока — «Играть» запускает набор на десять минут', async () => {
     const tr = await экран();
     await нажать(карточки(tr, 'Проба. ')[0]);
     const карточка = карточки(tr, 'Проба. ')[0];
     const чипы = чипыВ(карточка);
     expect(чипы.map((ч: any) => ч.props.accessibilityLabel)).toEqual(['5 unitMin', '10 unitMin', '15 unitMin']);
     await нажать(чипы[1]);
-    const старт = кнопки(tr.root).filter((n: any) => n.props?.accessibilityLabel === 'start')[0];
+    const старт = кнопки(tr.root).find((n: any) => n.props?.accessibilityLabel === 'warmupPlayAction');
     await нажать(старт);
     expect(mockStartPlaylist.mock.calls.length).toBe(1);
     const набор = mockStartPlaylist.mock.calls[0][0];

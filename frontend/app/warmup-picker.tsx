@@ -4,8 +4,8 @@
  * ЗАЧЕМ (замысел Дениса 02.08). Раньше на главной жили «Утренняя зарядка» и
  * «Вечерний комплекс» рядом, и одна из них всегда была не к месту: утром никто
  * не идёт в вечерний набор. Теперь кнопка одна, подпись меняется по часам, а по
- * тапу открывается этот экран: нужный по времени набор УЖЕ выбран, но остальные
- * видны и берутся одним касанием.
+ * тапу открывается этот экран. В нативном каталоге набор сначала не выбран;
+ * веб-страница вне оболочки сохраняет предвыбор по времени.
  *
  * Почему именно так, а не переключение молча по часам: если показывать только
  * набор «по времени», человек может никогда не узнать, что существуют другие —
@@ -13,7 +13,7 @@
  * видимые альтернативы решают обе задачи разом.
  *
  * ЧТО ЗДЕСЬ ОСОБЕННОГО. «Не спится» — не тренировка: у неё нет очков, стрика и
- * итогового экрана, и на карточке это написано прямо. Обещать тренировку тому,
+ * итогового экрана. Обещать тренировку тому,
  * кто открыл приложение в три ночи, потому что не может заснуть, — обман.
  */
 import React from 'react';
@@ -30,7 +30,7 @@ import { useProfile } from '@/src/contexts/ProfileContext';
 import { isGameAllowed } from '@/src/constants/profiles';
 import { useWarmup } from '@/src/contexts/WarmupContext';
 import {
-  WarmupSlot, currentSlot, isTrainingSlot,
+  WarmupSlot, currentSlot,
   resolveSlotPlaylist, prepareWarmup, изСетки, getCurrentWeekday,
   getFinancialCooldown, длинаВлияет, buildСвояСерия, потокиНаборов, type Длительность,
 } from '@/src/services/warmup';
@@ -39,8 +39,9 @@ import { SERIES_KEYS, SeriesKey, seriesPlaylist, seriesProfileFlag, seriesKind, 
 import { a11yBtn, a11yModal } from '@/src/services/a11y';
 import { goBackOrHome } from '@/src/utils/nav';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { имяШага } from '@/src/services/stepName';
-import { postUiModel, registerUiActions } from '@/src/services/warmupUi';
+import { имяШага, ключИмениШага } from '@/src/services/stepName';
+import { estimateStepSec } from '@/src/services/gameDuration';
+import { hostDrawsScreen, postUiModel, registerUiActions } from '@/src/services/warmupUi';
 
 const ORDER: WarmupSlot[] = ['morning', 'day', 'evening', 'night'];
 
@@ -125,9 +126,10 @@ export default function WarmupPicker() {
   const { width } = useWindowDimensions();
   const warmup = useWarmup();
 
-  // Предвыбор по часам. Считаем ОДИН раз при открытии: если человек сидит на
-  // экране в 17:59, переключать выбор у него под пальцем нельзя.
-  const [picked, setPickedRaw] = React.useState<PickKey>(() => currentSlot());
+  const nativePicker = hostDrawsScreen('picker');
+  const [picked, setPickedRaw] = React.useState<PickKey | null>(
+    () => nativePicker ? null : currentSlot(),
+  );
   /**
    * З1 (29.08.2026): выбор длительности утра вернулся. Селектор 5/10/15 пропал
    * при схлопывании карточек в одну кнопку (setDuration остался без вызовов), и
@@ -251,7 +253,7 @@ export default function WarmupPicker() {
   // Пустой набор — не выбор. Среда у нас день отдыха, и утренний плейлист в этот
   // день пуст; предвыбранное по часам «Утро» показывало бы «0 игр», а «Начать»
   // уводило бы сразу на экран завершения. Пустые слоты гасим и не даём выбрать,
-  // а предвыбор при необходимости сдвигаем на ближайший непустой.
+  // а предвыбор вне оболочки при необходимости сдвигаем на ближайший непустой.
   //
   // ⚠️ У СЕРИИ «ПУСТО» ЗНАЧИТ ДРУГОЕ. Набор оценки и финансовой батареи задан
   // жёстко и пустым не бывает — недоступной серию делает ОСТЫВАНИЕ: FIN BRAIN
@@ -268,13 +270,15 @@ export default function WarmupPicker() {
   const setPicked = (slot: PickKey) => { if (!isEmpty(slot)) setPickedRaw(slot); };
 
   React.useEffect(() => {
-    if (!isEmpty(picked)) return;
+    if (picked === null || !isEmpty(picked)) return;
+    if (nativePicker) { setPickedRaw(null); return; }
     const fallback = ORDER.find((sl) => !isEmpty(sl));
     if (fallback) setPickedRaw(fallback);
-  }, [picked, isEmpty]);
+  }, [picked, isEmpty, nativePicker]);
 
+  const canLaunch = picked !== null && !isEmpty(picked);
   const launch = () => {
-    if (isEmpty(picked)) return;   // страховка: кнопка и так заблокирована
+    if (picked === null || !canLaunch) return;
     /**
      * 🔴 СЕРИИ РАЗБИРАЮТСЯ ПО РЕЕСТРУ, А НЕ СПИСКОМ `case`. Здесь стояли ровно два
      * ключа серий блоков — `schulte-blocks` и `proofreading-blocks`, — а в реестре
@@ -332,7 +336,7 @@ export default function WarmupPicker() {
     const on = picked === slot;
     const series = isSeries(slot);
     const blocks = series && seriesKind(slot as SeriesKey) === 'blocks';
-    const meta = blocks ? { steps: [], est_total_sec: 0 } as any : metaFor(slot);
+    const meta = blocks ? { steps: [], est_total_sec: 0 } : metaFor(slot);
     const off = isEmpty(slot);
     const mins = Math.max(1, Math.round(meta.est_total_sec / 60));
     const metaLine = slot === 'financial' && !finCooldown.ready
@@ -341,15 +345,10 @@ export default function WarmupPicker() {
         ? `${t('seriesBlocksCount')}: ${seriesBlockCount(slot as SeriesKey)}`
         : off
           ? t('restDay')
-          : `${t('unitGames')}: ${meta.steps.length} · ~${mins} ${t('unitMin')}`;
-    // Пишем это на самой карточке, а не мелким шрифтом внизу экрана: человек должен
-    // понимать до запуска, что стрик тут не растёт. У серии своя приписка: состав
-    // фиксирован, иначе замеры разных дней несравнимы.
-    const note = !series && !isTrainingSlot(slot as WarmupSlot)
-      ? t('slotNightNote')
-      : series
-        ? (slot === 'assessment' && assessDays !== null ? `${t('seriesFixedNote')} · ${assessDays}${t('unitDayShort')}` : t('seriesFixedNote'))
-        : null;
+          : `${t('unitGames')}: ${meta.steps.length} · ≈${mins} ${t('unitMin')}`;
+    const note = series
+      ? (slot === 'assessment' && assessDays !== null ? `${t('seriesFixedNote')} · ${assessDays}${t('unitDayShort')}` : t('seriesFixedNote'))
+      : null;
     // Длительность — чипы прямо на карточке, у ВСЕХ четырёх слотов. Там, где состав
     // назван целиком, три длины дали бы один и тот же список — чипов нет (`длинаВлияет`).
     const durs = !series && !isСвоя(slot) && on && длинаВлияет(wd, slot as WarmupSlot, слотЗафиксирован(slot as WarmupSlot), warmupSource)
@@ -362,13 +361,18 @@ export default function WarmupPicker() {
       ? п.варианты.map(({ длина }) => ({ value: длина ?? 0, label: `${длина} ${t('unitMin')}`, selected: выбранный === длина }))
       : null;
     // З6: состав набора виден ДО старта — только на выбранной карточке.
-    const steps: string[] = on && !off && !blocks && meta.steps.length > 0
-      ? meta.steps.map((st: { game_id: string; game_route?: string; mode?: string; est_duration_sec: number }, i: number) =>
-        `${i + 1}. ${имяШага(st, t)} · ~${Math.max(1, Math.round(st.est_duration_sec / 60))} ${t('unitMin')}`)
-      : [];
+    const preview = on && !off && !blocks ? meta.steps : [];
+    const steps = preview.map((st, i) =>
+      `${i + 1}. ${имяШага(st, t)} · ≈${Math.max(1, Math.round(estimateStepSec(st) / 60))} ${t('unitMin')}`);
+    const stepTiles = !series && !isСвоя(slot) ? preview.map(st => ({
+      title: имяШага(st, t),
+      nameKey: ключИмениШага(st),
+      route: st.game_route,
+      mode: st.mode,
+    })) : [];
     return {
       key: slot as string, title: titleOf(slot), desc: descOf(slot), meta: metaLine, note,
-      icon: значок(slot) as string, tint: TINT[slot], on, off, durs, ownLens, steps,
+      icon: значок(slot), tint: TINT[slot], on, off, durs, ownLens, steps, stepTiles,
     };
   };
 
@@ -462,28 +466,35 @@ export default function WarmupPicker() {
    * 🔴 ПОД ОБОЛОЧКОЙ ЭТОТ ЭКРАН РИСУЕТ FLUTTER (`services/warmupUi.ts`, задача 748c3f5f):
    * отдаём ему ровно то, что показали бы сами, и принимаем его нажатия.
    */
+  const hint = t(nativePicker ? 'warmupChooseHint' : 'warmupPickerHint');
+  const helpKeys = canLaunch && picked !== null ? [picked] : ORDER;
+  const help = {
+    label: t('btn_help'),
+    title: t('btn_help'),
+    gotIt: t('setGotIt'),
+    hint,
+    rows: helpKeys.map((k) => {
+      const card = cardModel(k);
+      return {
+        icon: card.icon,
+        tint: card.tint[0],
+        name: card.title,
+        desc: [card.desc, card.note, card.meta].filter(Boolean).join('\n'),
+      };
+    }),
+  };
+  const playTint = picked === null ? TINT[currentSlot()][0] : TINT[picked][0];
   const uiModel = {
     title: t('warmupPickerTitle'),
-    hint: t('warmupPickerHint'),
+    hint,
     back: t('a11yBack'),
     slots: ORDER.map(cardModel),
     seriesHead: seriesShown.length > 0 ? { title: t('seriesGroup'), note: t('seriesGroupNote') } : null,
     series: seriesShown.map(cardModel),
     ownHead: потоки.length > 0 ? { title: t('ownSeriesGroup'), note: t('ownSeriesGroupNote') } : null,
     own: потоки.map((п) => cardModel(`своя:${п.ключ}` as PickKey)),
-    start: { label: t('start'), disabled: metaFor(picked).steps.length === 0, tint: TINT[picked][0] },
-    help: {
-      label: t('btn_help'),
-      title: t('warmupPickerTitle'),
-      gotIt: t('setGotIt'),
-      hint: t('warmupPickerHint'),
-      rows: ORDER.map((slot) => ({
-        icon: значок(slot) as string,
-        tint: TINT[slot][0],
-        name: t(cap(slot)),
-        desc: t(cap(slot) + 'Desc') + (!isTrainingSlot(slot) ? ' — ' + t('slotNightNote') : ''),
-      })),
-    },
+    start: { label: t('warmupPlayAction'), disabled: !canLaunch },
+    help,
   };
   // Модель уходит, когда меняется её текст; действия заводятся заново на каждой
   // отрисовке — так оболочка всегда зовёт свежее замыкание, без ссылок в отрисовке.
@@ -509,7 +520,7 @@ export default function WarmupPicker() {
         <Text style={[styles.title, { color: colors.text }]}>{t('warmupPickerTitle')}</Text>
         <View style={styles.backBtn} />
       </View>
-      <Text style={[styles.hint, { color: colors.textSecondary }]}>{t('warmupPickerHint')}</Text>
+      <Text style={[styles.hint, { color: colors.textSecondary }]}>{hint}</Text>
 
       <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         {ORDER.map(renderCard)}
@@ -545,42 +556,41 @@ export default function WarmupPicker() {
           <Text style={[styles.helpText, { color: colors.text }]}>{t('btn_help')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          {...a11yBtn(t('start'))}
+          {...a11yBtn(t('warmupPlayAction'))}
           onPress={launch}
-          disabled={metaFor(picked).steps.length === 0}
+          disabled={!canLaunch}
           style={[styles.startBtn, {
-            backgroundColor: TINT[picked][0],
-            opacity: metaFor(picked).steps.length === 0 ? 0.5 : 1,
+            backgroundColor: playTint,
+            opacity: canLaunch ? 1 : 0.5,
           }]}
         >
           <Ionicons name="play" size={18} color="#fff" />
-          <Text style={styles.startText}>{t('start')}</Text>
+          <Text style={styles.startText}>{t('warmupPlayAction')}</Text>
         </TouchableOpacity>
       </View>
 
       <Modal visible={helpOpen} transparent animationType="fade" onRequestClose={() => setHelpOpen(false)}>
         <View {...a11yModal} style={styles.backdrop}>
           <View style={[styles.sheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
-            <Text style={[styles.sheetTitle, { color: colors.text }]}>{t('warmupPickerTitle')}</Text>
+            <Text style={[styles.sheetTitle, { color: colors.text }]}>{help.title}</Text>
             <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
-              {ORDER.map((slot) => (
-                <View key={slot} style={styles.sheetRow}>
-                  <Ionicons name={значок(slot)} size={18} color={TINT[slot][0]} />
+              {help.rows.map((row) => (
+                <View key={row.name} style={styles.sheetRow}>
+                  <Ionicons name={row.icon} size={18} color={row.tint} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={[styles.sheetName, { color: colors.text }]}>
-                      {t('slot' + slot.charAt(0).toUpperCase() + slot.slice(1))}
+                      {row.name}
                     </Text>
                     <Text style={[styles.sheetDesc, { color: colors.textSecondary }]}>
-                      {t('slot' + slot.charAt(0).toUpperCase() + slot.slice(1) + 'Desc')}
-                      {!isTrainingSlot(slot) ? ' — ' + t('slotNightNote') : ''}
+                      {row.desc}
                     </Text>
                   </View>
                 </View>
               ))}
-              <Text style={[styles.sheetHint, { color: colors.textSecondary }]}>{t('warmupPickerHint')}</Text>
+              <Text style={[styles.sheetHint, { color: colors.textSecondary }]}>{hint}</Text>
             </ScrollView>
             <TouchableOpacity {...a11yBtn(t('setGotIt'))} onPress={() => setHelpOpen(false)}
-              style={[styles.sheetBtn, { backgroundColor: TINT[picked][0] }]}>
+              style={[styles.sheetBtn, { backgroundColor: playTint }]}>
               <Text style={styles.startText}>{t('setGotIt')}</Text>
             </TouchableOpacity>
           </View>

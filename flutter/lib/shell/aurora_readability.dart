@@ -3,12 +3,11 @@ import 'package:flutter/material.dart';
 import 'chrome_art.dart';
 import 'game_colors.dart';
 
-/// The readable shell is deliberately limited to the five main Aurora tabs
-/// and the profile picker. Game chrome and other templates keep their own UI.
+/// The illustrated catalog and its hubs keep their original crystal chrome.
+/// Game chrome and other templates also keep their own UI.
 abstract final class AuroraReadability {
   static const routes = {
     '/',
-    '/games',
     '/warmup-picker',
     '/statistics',
     '/pet',
@@ -19,6 +18,10 @@ abstract final class AuroraReadability {
 
   static bool tab(BuildContext context, String? route) =>
       routes.contains(route) && ChromeArt.aurora(context);
+
+  /// Workout keeps compact spacing, but its header and tab bar show the
+  /// unmasked crystal chosen in the profile.
+  static bool usesMatte(String? route) => route != '/warmup-picker';
 
   /// Never tint the artwork itself: mask only the content area and preserve
   /// the illuminated left/right crystal edges. Fixed ink remains legible for

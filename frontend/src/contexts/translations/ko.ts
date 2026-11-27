@@ -3756,7 +3756,6 @@ const t: Record<string, string> = {
   "catalogSearch": "게임 찾기",
   "catalogFilter": "필터",
   "catalogBySection": "섹션",
-  "catalogCategoriesShort": "카테고리",
   "pauseNextPhase": "다음 단계",
   "auroraProfilesTitle": "프로필",
   "auroraProfilesLibrary": "모든 프로필에서 {n}개 연습을 이용할 수 있습니다",

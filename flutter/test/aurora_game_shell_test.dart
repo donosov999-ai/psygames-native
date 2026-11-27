@@ -159,7 +159,15 @@ void main() {
     ));
     await t.pump();
     // Шапка: одна кнопка вместо двух значков; пункты — только в раскрытом меню.
-    expect(key('game-help-menu'), findsOneWidget);
+    expect(find.descendant(
+      of: key('game-header-aurora'),
+      matching: key('game-help-menu'),
+    ), findsOneWidget);
+    final cap = find.descendant(
+      of: key('game-help-menu'),
+      matching: find.byIcon(Icons.school_outlined),
+    );
+    expect(t.widget<Icon>(cap).size, greaterThanOrEqualTo(32));
     expect(key('game-lesson'), findsNothing);
     await t.tap(key('game-help-menu'));
     await t.pumpAndSettle();
@@ -175,9 +183,10 @@ void main() {
     await t.pumpAndSettle();
     expect(rules, 1);
     // Отзыв — значком жука.
-    // Отзыв — красный жук bugFX (канон §bugFX), зона нажатия не меньше 44 px.
-    expect(find.descendant(of: key('game-feedback'), matching: find.byIcon(Icons.bug_report)), findsOneWidget);
-    expect(find.descendant(of: key('game-feedback'), matching: find.text('bugFX')), findsOneWidget);
+    // Отзыв — только крупный красный жук, без подписи и подложки в шапке.
+    final bugIcon = find.descendant(of: key('game-feedback'), matching: find.byIcon(Icons.bug_report));
+    expect(t.widget<Icon>(bugIcon).size, 42);
+    expect(find.descendant(of: key('game-feedback'), matching: find.text('bugFX')), findsNothing);
     final bug = t.getSize(key('game-feedback'));
     expect(bug.width, greaterThanOrEqualTo(44));
     expect(bug.height, greaterThanOrEqualTo(44));
@@ -209,7 +218,8 @@ void main() {
     ));
     await t.pump();
     expect(key('game-help-menu'), findsNothing);
-    expect(find.byIcon(Icons.help_outline), findsOneWidget);
+    expect(find.byIcon(Icons.school_outlined), findsOneWidget);
+    expect(find.byTooltip(L.t('btn_rules')), findsOneWidget);
   });
 
   testWidgets('Стандарт 30.10: выбор «один из нескольких» в паузе — одним рядом сегментов, выбранный отмечен', (t) async {

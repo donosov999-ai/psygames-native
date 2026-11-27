@@ -12,15 +12,16 @@ import 'package:psygames_flutter/shell/catalog_kit.dart';
 
 void main() {
   final host = Object();
-  const routes = ['/', '/games', '/warmup-picker', '/statistics', '/pet'];
-  const keys = ['home', 'tabGames', 'warmupPickerTitle', 'progress', 'tabPet'];
+  // Games keeps the original crystal header; the redesigned tabs share slots.
+  const routes = ['/', '/warmup-picker', '/statistics', '/pet'];
+  const keys = ['home', 'warmupPickerTitle', 'progress', 'tabPet'];
   tearDown(() => TabChromeHost.unbind(host));
   for (final b in Brightness.values) {
     for (final locale in ['en', 'de', 'ar']) {
       for (final width in [320.0, 390.0]) {
         for (final scale in [1.0, 2.0]) {
           testWidgets(
-            'same five header slots $locale ${b.name} $width x$scale',
+            'same four redesigned header slots $locale ${b.name} $width x$scale',
             (t) async {
               t.view.physicalSize = Size(width, 2000);
               t.view.devicePixelRatio = 1;
@@ -50,7 +51,7 @@ void main() {
                       child: Material(
                         child: Column(
                           children: [
-                            for (var i = 0; i < 5; i++)
+                            for (var i = 0; i < routes.length; i++)
                               AuroraTabHeader(
                                 route: routes[i],
                                 title: L.t(keys[i]),
@@ -97,8 +98,8 @@ void main() {
                 onOpen: (_) {},
               ),
               const AuroraTabHeader(
-                route: '/games',
-                title: 'Games',
+                route: '/statistics',
+                title: 'Progress',
                 subtitle: '131',
               ),
             ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'aurora_readability.dart';
 import 'design_template.dart';
+import 'game_pet.dart';
 import 'ion_icon.dart';
 import 'l10n.dart';
 import 'screen_ui.dart' show cssColor;
@@ -60,21 +61,29 @@ class AuroraHomeTop extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: AuroraTabHeader.titleStyle.copyWith(color: AuroraReadability.ink),
       ),
-      pet: pet == null ? null : _framed(PetFrames(spec: pet, size: 38, origin: origin, still: true)),
+      pet: pet == null ? null : _portrait(pet),
     );
   }
 
-  /// Купленная рамка (магазин, тип frame) — кольцом вокруг Синапса (89517ae3). Не купили — как было.
-  Widget _framed(Widget pet) {
+  /// Без стандартного кольца у кота; купленную рамку сохраняем.
+  Widget _portrait(PetSpec spec) {
     final frame = frameColor;
-    if (frame == null || frame.isEmpty) return pet;
+    final custom = frame != null && frame.isNotEmpty;
+    final uri = spec.uris.firstOrNull ?? '';
+    final bareCat = !custom && HeaderPetFace.isCat(uri);
+    final pet = HeaderPetFace(
+      frame: uri,
+      frameless: bareCat,
+      child: PetFrames(spec: spec, size: GamePet.headerSize, origin: origin, still: true),
+    );
+    if (bareCat) return pet;
+    final color = custom ? cssColor(frame) : GamePet.idleRing;
     return Container(
-      key: const ValueKey('home-pet-frame'),
-      padding: const EdgeInsets.all(2),
+      key: custom ? const ValueKey('home-pet-frame') : null,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: cssColor(frame), width: 2.5),
-        boxShadow: [BoxShadow(color: cssColor(frame).withValues(alpha: .5), blurRadius: 8)],
+        border: Border.all(color: color, width: 2.5),
+        boxShadow: custom ? [BoxShadow(color: color.withValues(alpha: .5), blurRadius: 8)] : null,
       ),
       child: pet,
     );

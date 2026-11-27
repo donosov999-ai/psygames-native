@@ -392,11 +392,12 @@ void main() {
     expect(find.byType(FeedbackScreen), findsNothing);
   });
 
-  testWidgets('Aurora Games: no floating overlays; Help can still report a bug', (t) async {
+  testWidgets('Aurora Games: original chrome and overlays; Help can still report a bug', (t) async {
     await mount(t, aurora: true, prefs: {uiTemplateKey: UiTemplate.aurora.id});
     await toGames(t);
-    expect(find.byKey(const ValueKey('feedback-fab')), findsNothing);
-    expect(find.byType(WalkingPet), findsNothing);
+    expect(find.byKey(const ValueKey('feedback-fab')), findsOneWidget);
+    expect(find.byType(WalkingPet), findsOneWidget);
+    expect(t.widget<NativeTabBar>(find.byType(NativeTabBar)).readable, isFalse);
     await t.tap(find.byKey(const ValueKey('catalog-settings')));
     final help = find.byKey(const Key('settings-open-help'));
     await settle(t, () => help.evaluate().isNotEmpty);
@@ -500,11 +501,15 @@ void main() {
     expect((img.image as NetworkImage).url, '${server.origin}/assets/assets/images/pet/cat/idle0.h.webp',
         reason: 'кадр — адрес веб-сборки с хешем, а не придуманное имя');
     final r = t.getRect(pet);
-    expect(r.size, const Size(56, 56));
-    expect(r.bottom, 844 - 6 - 58, reason: 'над полосой вкладок на 6, как BOTTOM_BAR_LIFT веба');
+    final displaySize = WalkingPet.displaySize(390, 56);
+    expect(displaySize, closeTo(90, 1));
+    expect(r.width, closeTo(displaySize, 0.01));
+    expect(r.height, closeTo(displaySize, 0.01));
+    expect(r.bottom, closeTo(844 - 6 - 58, 0.01), reason: 'над полосой вкладок на 6, как BOTTOM_BAR_LIFT веба');
     // Вещь — на месте нулевого кадра, в долях размера.
-    expect(t.getRect(find.byKey(const ValueKey('pet-accessory'))).topLeft,
-        Offset(r.left + 0.27 * 56, r.top - 0.2 * 56));
+    final accessory = t.getRect(find.byKey(const ValueKey('pet-accessory'))).topLeft;
+    expect(accessory.dx, closeTo(r.left + 0.27 * displaySize, 0.01));
+    expect(accessory.dy, closeTo(r.top - 0.2 * displaySize, 0.01));
     // Нет на веб-вкладке (там гуляет питомец самой страницы). «Прогресс» с 07.10 нативный — берём «Зарядку».
     await t.tap(find.byKey(const ValueKey('native-tab-/warmup-picker')));
     await t.pump();
@@ -519,7 +524,7 @@ void main() {
     await t.pump(const Duration(seconds: 12));
     final x1 = t.getRect(find.byKey(const ValueKey('walking-pet-body'))).left;
     expect(x1, isNot(x0));
-    expect(x1 >= 390 * 0.10 - 0.5 && x1 <= 390 * 0.90 - 56 + 0.5, isTrue, reason: 'x=$x1');
+    expect(x1 >= 390 * 0.10 - 0.5 && x1 <= 390 * 0.90 - WalkingPet.displaySize(390, 56) + 0.5, isTrue, reason: 'x=$x1');
   });
 
   testWidgets('🔴 встреча от веба доходит до пузыря и не повторяется при новом заходе', (t) async {
@@ -580,7 +585,7 @@ void main() {
     // Ноль случайности: отдых 3 с — короткий, значит мелочь безделья (зевок 1,82 с) успевает.
     WalkingPet.randomForTest = _Zero();
     await petMount(t, petPage(walks: false, first: {'state': 'wave', 'text': 'Серия 4, до цели 26', 'showMs': 6000}));
-    final seat = WalkingPet.seatX(390, 56);
+    final seat = WalkingPet.seatX(390, WalkingPet.displaySize(390, 56));
     expect(t.getRect(find.byKey(const ValueKey('walking-pet'))).left, seat, reason: 'с первого кадра — на своём месте');
     var walked = false, yawned = false;
     for (var i = 0; i < 120; i++) {
@@ -873,7 +878,10 @@ void main() {
     for (var i = 0; i < 10; i++) { await t.pump(const Duration(milliseconds: 100)); }
     expect(find.byType(WarmupPickerScreen), findsOneWidget);
     page().emit(SharedState.channel, {'op': 'warmupUi', 'screen': 'picker', 'model': {
-      'title': 'Зарядка', 'hint': '', 'back': 'Назад', 'slots': <Object>[],
+      'title': 'Зарядка', 'hint': '', 'back': 'Назад',
+      'slots': [
+        {'key': 'morning', 'title': 'Утро', 'on': true, 'off': false},
+      ],
       'series': <Object>[], 'own': <Object>[],
       'start': {'label': 'Начать', 'disabled': false, 'tint': '#f7b733'},
       'help': <String, Object?>{},

@@ -114,10 +114,22 @@ class NativeTabBar extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final bottom = MediaQuery.paddingOf(context).bottom;
     if (theme.extension<UiTemplateTheme>()?.template == UiTemplate.aurora) {
+      final matte = readable && AuroraReadability.usesMatte(active);
       final barHeight = readable
           ? math.max(70.0, 41 + MediaQuery.textScalerOf(context).scale(12) * 2.4)
           : NativeTabs.height + auroraExtraHeight;
-      // «Аврора»: сплошная панель фона шаблона, кромка `border`, активная — оранжевым.
+      final workout = active == '/warmup-picker';
+      final crystalInk = CrystalPalette.of(context)?.foreground;
+      final lightInk = crystalInk == null ? dark : crystalInk.computeLuminance() > .5;
+      final row = _row(
+        matte ? AuroraReadability.ink : crystalInk ?? GameColors.aurora(theme.brightness).highlight,
+        matte ? AuroraReadability.secondaryInk : crystalInk?.withValues(alpha: .8) ?? auroraToken('textSecondary', dark: dark)!,
+        underline: true,
+        dark: dark,
+        height: barHeight,
+        readableLabels: readable,
+        highlightTab: workout,
+      );
       return Container(
         key: const ValueKey('native-tab-bar'),
         height: barHeight + bottom,
@@ -128,15 +140,22 @@ class NativeTabBar extends StatelessWidget {
           image: ChromeArt.footer(dark,context:context),
         ),
         child: DecoratedBox(
-          decoration: readable ? AuroraReadability.matte : const BoxDecoration(),
-          child: PilotLiquidSurface(child: _row(
-            readable ? AuroraReadability.ink : CrystalPalette.of(context)?.foreground ?? GameColors.aurora(theme.brightness).highlight,
-            readable ? AuroraReadability.secondaryInk : CrystalPalette.of(context)?.foreground.withValues(alpha:.8) ?? auroraToken('textSecondary', dark: dark)!,
-            underline: true,
-            dark: dark,
-            height: barHeight,
-            readableLabels: readable,
-          )),
+          decoration: matte ? AuroraReadability.matte : const BoxDecoration(),
+          child: PilotLiquidSurface(child: workout
+            ? Stack(fit: StackFit.passthrough, children: [
+                Positioned.fill(
+                  left: 10, right: 10, top: 5, bottom: 5,
+                  child: IgnorePointer(child: DecoratedBox(
+                    key: const ValueKey('workout-tab-readability-band'),
+                    decoration: BoxDecoration(
+                      color: (lightInk ? Colors.black : Colors.white).withValues(alpha: lightInk ? .42 : .47),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  )),
+                ),
+                row,
+              ])
+            : row),
         ),
       );
     }
@@ -163,7 +182,7 @@ class NativeTabBar extends StatelessWidget {
   /// вкладки нажимается. [on] — цвет активной, [idle] — невыбранной. [underline] — полоса под
   /// активной вкладкой, как на рефе главной 30.10 («Аврора»); у остальных место под неё пустое,
   /// чтобы вкладки не прыгали.
-  Widget _row(Color on, Color idle, {bool underline = false, bool dark = false, double? height, bool readableLabels = false}) => Row(children: [
+  Widget _row(Color on, Color idle, {bool underline = false, bool dark = false, double? height, bool readableLabels = false, bool highlightTab = false}) => Row(children: [
             for (final t in NativeTabs.tabs)
               Expanded(
                 child: Semantics(
@@ -177,7 +196,20 @@ class NativeTabBar extends StatelessWidget {
                     onTap: active == t.route && !allowReselect ? null : () => onTap(t.route),
                     child: PilotPressResponse(enabled: underline, child: SizedBox(
                       height: height ?? NativeTabs.height,
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      child: Stack(fit: StackFit.expand, children: [
+                        if (highlightTab && active == t.route)
+                          Positioned.fill(
+                            top: 5, bottom: 5, left: 3, right: 3,
+                            child: IgnorePointer(child: DecoratedBox(
+                              key: const ValueKey('workout-tab-active-outline'),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                color: ChromePilot.controlGold.withValues(alpha: .19),
+                                border: Border.all(color: ChromePilot.controlGold, width: 2.3),
+                              ),
+                            )),
+                          ),
+                        Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                         if (underline && _lightNavAssets.containsKey(t.icon))
                           Image.asset(
                             'assets/aurora_game_chrome/home_nav_extraction_trial/${dark ? 'dark_' : ''}${_lightNavAssets[t.icon]}.png',
@@ -203,7 +235,7 @@ class NativeTabBar extends StatelessWidget {
                             style: TextStyle(
                                 fontSize: readableLabels ? 12 : 11,
                                 height: 1.2,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: highlightTab && active == t.route ? FontWeight.w800 : FontWeight.w600,
                                 color: active == t.route ? on : idle)),
                         if (underline) ...[
                           const SizedBox(height: 1),
@@ -212,11 +244,14 @@ class NativeTabBar extends StatelessWidget {
                             width: 24,
                             height: 3,
                             decoration: BoxDecoration(
-                              color: active == t.route ? on : on.withValues(alpha: 0),
+                              color: active == t.route
+                                  ? highlightTab ? ChromePilot.controlGold : on
+                                  : on.withValues(alpha: 0),
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
                         ],
+                        ]),
                       ]),
                     )),
                   ),

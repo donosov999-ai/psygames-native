@@ -3764,7 +3764,6 @@ const t: Record<string, string> = {
   "catalogSearch": "खेल खोजें",
   "catalogFilter": "फ़िल्टर",
   "catalogBySection": "खंड",
-  "catalogCategoriesShort": "श्रेणियाँ",
   "pauseNextPhase": "अगला चरण",
   "auroraProfilesTitle": "प्रोफ़ाइल",
   "auroraProfilesLibrary": "हर प्रोफ़ाइल में सभी {n} अभ्यास उपलब्ध हैं",

@@ -183,7 +183,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       title: L.t('tabGames'),
                       subtitle: L
                           .t('catalogGamesModes')
-                          .replaceAll('{n}', '${_gamesAndModes(c)}'),
+                          .replaceAll(
+                            '{n}',
+                            '${_gamesAndModes(c)}',
+                          ),
                       subtitleKey: const ValueKey('catalog-count'),
                       settingsKey: const ValueKey('catalog-settings'),
                       onOpen: widget.onOpen,
@@ -205,124 +208,88 @@ class _CatalogScreenState extends State<CatalogScreen> {
       Theme.of(context).extension<UiTemplateTheme>()?.template ==
       UiTemplate.aurora;
 
-  /// Фильтр целиком виден: режим каталога и навыки не занимают место
-  /// поверх категорий. Узкий экран показывает кнопку полного списка.
+  /// «Аврора» (лист 01/02 Codex): фильтр — строка чипов вместо выпадающего списка. Те же
+  /// варианты: все игры, все развилки, разделы; навыки — последним чипом, открывает список.
   Widget _auroraChips(Catalog c) {
-    Widget chip(String key, String label, CatalogFilter? value) => ChoiceChip(
-      key: ValueKey(key),
-      label: Text(label),
-      selected: _filter == value,
-      showCheckmark: false,
-      onSelected: (_) => setState(() => _filter = value),
+    Widget chip(String key, String label, CatalogFilter? value) => Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        key: ValueKey(key),
+        label: Text(label),
+        selected: _filter == value,
+        showCheckmark: false,
+        onSelected: (_) => setState(() => _filter = value),
+      ),
     );
     final skillOn = _filter?.skill == true;
-    final section = _filter == null || skillOn
-        ? null
-        : _kit?.category(_filter!.value);
-    final categories = <Widget>[
-      for (final cat in c.categories)
-        chip(
-          'catalog-chip-${cat.id}',
-          cat.title,
-          CatalogFilter.section(cat.id),
-        ),
-    ];
     return Semantics(
       label: L.t('catalogFilter'),
-      child: Column(
+      child: SizedBox(
         key: const ValueKey('catalog-filter'),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              chip('catalog-chip-all', L.t('allGames'), null),
-              chip(
-                'catalog-chip-hubs',
-                L.t('catalogBySection'),
-                const CatalogFilter.hubs(),
-              ),
-              ChoiceChip(
-                key: const ValueKey('catalog-chip-skills'),
-                label: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 230),
-                  child: Text(
-                    skillOn
-                        ? skillTitle(_filter!.value)
-                        : L.t('catalogBySkill'),
-                  ),
-                ),
-                selected: skillOn,
-                showCheckmark: false,
-                avatar: const Icon(Icons.tune, size: 18),
-                onSelected: (_) async {
-                  final picked = await showModalBottomSheet<CatalogFilter>(
-                    context: context,
-                    showDragHandle: true,
-                    builder: (context) => SafeArea(
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: [
-                          for (final sk in c.skills)
-                            ListTile(
-                              key: ValueKey('catalog-skill-$sk'),
-                              title: Text(skillTitle(sk)),
-                              onTap: () =>
-                                  Navigator.of(context)
-                                      .pop(CatalogFilter.skill(sk)),
-                            ),
-                        ],
+        height: 48,
+        // Навыки — справа и всегда на виду: в конце длинной строки чипов их бы не нашли.
+        child: Row(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    chip('catalog-chip-all', L.t('allGames'), null),
+                    chip(
+                      'catalog-chip-hubs',
+                      L.t('allForks'),
+                      const CatalogFilter.hubs(),
+                    ),
+                    for (final cat in c.categories)
+                      chip(
+                        'catalog-chip-${cat.id}',
+                        cat.title,
+                        CatalogFilter.section(cat.id),
                       ),
-                    ),
-                  );
-                  if (picked != null && mounted) {
-                    setState(() => _filter = picked);
-                  }
-                },
+                  ],
+                ),
               ),
-            ],
-          ),
-          LayoutBuilder(
-            builder: (context, box) => box.maxWidth >= 580
-                ? Wrap(spacing: 8, children: categories)
-                : OutlinedButton.icon(
-                    key: const ValueKey('catalog-chip-categories'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    label: Text(
-                      section?.title ?? L.t('catalogCategoriesShort'),
-                    ),
-                    icon: const Icon(Icons.expand_more, size: 20),
-                    onPressed: () async {
-                      final picked = await showModalBottomSheet<CatalogFilter>(
-                        context: context,
-                        showDragHandle: true,
-                        builder: (context) => SafeArea(
-                          child: ListView(
-                            shrinkWrap: true,
-                            children: [
-                              for (final cat in c.categories)
-                                ListTile(
-                                  key: ValueKey('catalog-category-${cat.id}'),
-                                  title: Text(cat.title),
-                                  selected: section?.id == cat.id,
-                                  onTap: () => Navigator.pop(
-                                    context,
-                                    CatalogFilter.section(cat.id),
-                                  ),
-                                ),
-                            ],
+            ),
+            const SizedBox(width: 4),
+            ChoiceChip(
+              key: const ValueKey('catalog-chip-skills'),
+              label: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
+                child: Text(
+                  skillOn ? skillTitle(_filter!.value) : L.t('catalogBySkill'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              selected: skillOn,
+              showCheckmark: false,
+              avatar: const Icon(Icons.tune, size: 18),
+              onSelected: (_) async {
+                final picked = await showModalBottomSheet<CatalogFilter>(
+                  context: context,
+                  showDragHandle: true,
+                  builder: (context) => SafeArea(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final sk in c.skills)
+                          ListTile(
+                            key: ValueKey('catalog-skill-$sk'),
+                            title: Text(skillTitle(sk)),
+                            onTap: () =>
+                                Navigator.of(context)
+                                    .pop(CatalogFilter.skill(sk)),
                           ),
-                        ),
-                      );
-                      if (picked != null && mounted) {
-                        setState(() => _filter = picked);
-                      }
-                    },
+                      ],
+                    ),
                   ),
-          ),
-        ],
+                );
+                if (picked != null && mounted) setState(() => _filter = picked);
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -455,12 +422,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
             g,
             hubCount: hubCount,
             onTap: () => _open(g),
-            readableTitle: true,
           ),
         ),
     ],
     keys: [for (final g in games) ValueKey('catalog-tile-${g.route}')],
-    compactAurora: true,
   );
 
   Widget _sectionHeader(CatalogCategory cat, int count) =>

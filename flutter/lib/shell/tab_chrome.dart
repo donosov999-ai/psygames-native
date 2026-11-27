@@ -214,10 +214,13 @@ class AuroraTabHeader extends StatelessWidget {
       final dark = Theme.of(context).brightness == Brightness.dark;
       final crystal = CrystalPalette.of(context);
       final compact = AuroraReadability.tab(context, route) && leading == null;
-      final text = compact
+      // Keep the compact Workout layout, but let the equipped crystal supply
+      // both its surface and matching ink. The matte masks the profile color.
+      final matte = compact && AuroraReadability.usesMatte(route);
+      final text = matte
           ? AuroraReadability.ink
           : crystal?.foreground ?? Theme.of(context).colorScheme.onSurface;
-      final secondary = compact
+      final secondary = matte
           ? AuroraReadability.secondaryInk
           : crystal?.foreground.withValues(alpha: .8) ??
                 Theme.of(context).colorScheme.onSurfaceVariant;
@@ -304,7 +307,9 @@ class AuroraTabHeader extends StatelessWidget {
                       ? GamePet(
                           state: PetHost.state!,
                           origin: PetHost.origin!,
-                          size: 38,
+                          size: GamePet.headerSize,
+                          focusFace: true,
+                          framelessFace: true,
                         )
                       : Icon(Icons.pets_outlined, size: 26, color: secondary)),
               '/pet',
@@ -315,11 +320,11 @@ class AuroraTabHeader extends StatelessWidget {
               L.t('settings'),
               Image.asset(
                 'assets/aurora_game_chrome/home_icons_approved/settings.png',
-                width: 30,
-                height: 30,
+                width: GamePet.headerSize,
+                height: GamePet.headerSize,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) =>
-                    IonIcon('settings-outline', size: 24, color: text),
+                    IonIcon('settings-outline', size: GamePet.headerSize, color: text),
               ),
               '/settings',
             ),
@@ -359,7 +364,7 @@ class AuroraTabHeader extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (compact)
+                  if (matte)
                     const IgnorePointer(
                       child: DecoratedBox(decoration: AuroraReadability.matte),
                     ),

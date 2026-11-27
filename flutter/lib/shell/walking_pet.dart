@@ -192,6 +192,10 @@ class WalkingPet extends StatefulWidget {
   /// слева. Та же формула, что `petSeatX` в `WalkingPet.tsx`.
   static double seatX(double width, double size) => max(width * 0.10 + 40, width * 0.90 - size);
 
+  /// Grow the artwork and its hit target together, with a width cap for phones.
+  static double displaySize(double width, double configured) =>
+      min(configured * 1.6, max(configured, width * .26));
+
   /// Случайность для проб, когда питомца строит оболочка (`Math.random = () => 0` у веба).
   @visibleForTesting
   static Random? randomForTest;
@@ -279,7 +283,7 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
     final c = _cfg!;
     final w = MediaQuery.sizeOf(context).width;
     final lo = w * 0.10;
-    final hi = max(lo + 40, w * 0.90 - c.size);
+    final hi = WalkingPet.seatX(w, WalkingPet.displaySize(w, c.size));
     if (!c.walks) {
       // Не гуляет — сидит у правого края полосы (место ставит `build`), отдыхает на месте. Позиция
       // запоминается: включат прогулку — пойдёт отсюда, а не от левого края.
@@ -442,6 +446,8 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
       WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _start() : null);
     }
     final spec = c.specs[_sprite] ?? c.specs['idle'];
+    final width = MediaQuery.sizeOf(context).width;
+    final petSize = WalkingPet.displaySize(width, c.size);
     final web = WebTheme.of(context);
     final bottom = MediaQuery.paddingOf(context).bottom + 6 + widget.lift;
     return AnimatedBuilder(
@@ -455,7 +461,7 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
           child: CustomMultiChildLayout(
             delegate: PetPlace(
               // Не гуляет — место у правого края полосы с первого кадра (как `petSeatX` веба), без скачка.
-              left: c.walks ? _xAnim.value : WalkingPet.seatX(MediaQuery.sizeOf(context).width, c.size),
+              left: c.walks ? _xAnim.value : WalkingPet.seatX(width, petSize),
               bottom: bottom,
             ),
             children: [
@@ -479,11 +485,11 @@ class _WalkingPetState extends State<WalkingPet> with TickerProviderStateMixin {
                           alignment: Alignment.center,
                           transform: Matrix4.diagonal3Values(c.walks ? _flipAnim.value : -1, 1, 1),
                           child: spec == null
-                              ? SizedBox.square(dimension: c.size)
+                              ? SizedBox.square(dimension: petSize)
                               : PetFrames(
                                   key: ValueKey('pet-frames-$_sprite'),
                                   spec: spec,
-                                  size: c.size,
+                                  size: petSize,
                                   origin: widget.origin,
                                   still: MediaQuery.disableAnimationsOf(context),
                                 ),
@@ -556,10 +562,11 @@ class PetPlace extends MultiChildLayoutDelegate {
   void performLayout(Size size) {
     final p = layoutChild(pet, BoxConstraints.loose(size));
     final top = size.height - bottom - p.height;
-    positionChild(pet, Offset(left, top));
+    final xPet = left.clamp(0.0, max(0.0, size.width - p.width)).toDouble();
+    positionChild(pet, Offset(xPet, top));
     if (!hasChild(bubble)) return;
     final b = layoutChild(bubble, BoxConstraints.loose(Size(max(0.0, size.width - margin * 2), size.height)));
-    final x = (left + p.width / 2 - b.width / 2).clamp(margin, max(margin, size.width - b.width - margin)).toDouble();
+    final x = (xPet + p.width / 2 - b.width / 2).clamp(margin, max(margin, size.width - b.width - margin)).toDouble();
     positionChild(bubble, Offset(x, top - b.height));
   }
 

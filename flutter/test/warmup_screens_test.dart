@@ -120,6 +120,52 @@ void main() {
   });
 
   group('выбор зарядки', () {
+    testWidgets('общая панель 320 dp: при x2 подписи целиком, состояние меняется без сдвига', (t) async {
+      const helpKey = Key('warmup-picker-help-btn');
+      const playKey = Key('warmup-picker-start');
+      final model = picker();
+      (model['start'] as Map)['label'] = 'Играть';
+      (model['help'] as Map)['label'] = 'Как играть';
+      model['slots'] = [card('morning'), card('day'), card('evening'), card('night')];
+      WarmupUi.picker.value = model;
+      t.view.physicalSize = const Size(320, 720);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(classicShellTheme(Brightness.dark), UiTemplate.aurora),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: const WarmupPickerScreen(),
+      ));
+      final help = find.byKey(helpKey);
+      final play = find.byKey(playKey);
+      final before = t.getRect(play);
+      expect(t.widget<FilledButton>(play).onPressed, isNull);
+      expect(t.getRect(help).height, before.height);
+      expect(t.getRect(help).width, lessThan(before.width));
+      for (final label in ['Как играть', 'Играть']) {
+        expect(t.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines, isFalse);
+      }
+      WarmupUi.picker.value = {
+        ...model,
+        'slots': [card('morning'), card('day'), card('evening'), card('night', on: true)],
+      };
+      await t.pumpAndSettle();
+      expect(t.getRect(play), before);
+      await t.tap(help);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('warmup-picker-help')), findsOneWidget);
+      expect(called('picker', 'launch'), isFalse);
+      await t.tap(find.text('Понятно'));
+      await t.pumpAndSettle();
+      expect(t.getRect(play), before);
+      await t.tap(play);
+      expect(called('picker', 'launch'), isTrue);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('пока модели нет — ждём и просим страницу прислать её ещё раз', (tester) async {
       await pump(tester, const WarmupPickerScreen());
       expect(find.byKey(const Key('warmup-ui-waiting')), findsOneWidget);

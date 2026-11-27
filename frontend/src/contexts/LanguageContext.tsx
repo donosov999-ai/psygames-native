@@ -954,6 +954,14 @@ const translations: Translations = {
   slotMorning:      { ru: 'Утренняя', en: 'Morning' },
   slotDay:          { ru: 'Дневная', en: 'Daytime' },
   slotEvening:      { ru: 'Вечерняя', en: 'Evening' },
+  workoutSlotMorning: { ru: 'Утро', en: 'Morning', de: 'Morgen', es: 'Mañana', fr: 'Matin', it: 'Mattina', pt: 'Manhã', ja: '朝', zh: '早晨', ko: '아침', ar: 'صباح', hi: 'सुबह' },
+  workoutSlotDay: { ru: 'День', en: 'Day', de: 'Tag', es: 'Día', fr: 'Journée', it: 'Giorno', pt: 'Dia', ja: '昼', zh: '白天', ko: '낮', ar: 'نهار', hi: 'दिन' },
+  workoutSlotEvening: { ru: 'Вечер', en: 'Evening', de: 'Abend', es: 'Tarde', fr: 'Soir', it: 'Sera', pt: 'Tarde', ja: '夕方', zh: '傍晚', ko: '저녁', ar: 'مساء', hi: 'शाम' },
+  workoutSlotNight: { ru: 'Ночь', en: 'Night', de: 'Nacht', es: 'Noche', fr: 'Nuit', it: 'Notte', pt: 'Noite', ja: '夜', zh: '夜间', ko: '밤', ar: 'ليل', hi: 'रात' },
+  workoutHeroMorning: { ru: 'Утренняя зарядка', en: 'Morning workout', de: 'Morgentraining', es: 'Entreno matutino', fr: 'Séance du matin', it: 'Allenamento mattutino', pt: 'Treino matinal', ja: '朝のトレーニング', zh: '早间训练', ko: '아침 훈련', ar: 'تمرين الصباح', hi: 'सुबह का अभ्यास' },
+  workoutHeroDay: { ru: 'Дневная зарядка', en: 'Daytime workout', de: 'Tagtraining', es: 'Entreno diurno', fr: 'Séance de jour', it: 'Allenamento diurno', pt: 'Treino diurno', ja: '昼のトレーニング', zh: '日间训练', ko: '낮 훈련', ar: 'تمرين النهار', hi: 'दिन का अभ्यास' },
+  workoutHeroEvening: { ru: 'Вечерняя зарядка', en: 'Evening workout', de: 'Abendtraining', es: 'Entreno de tarde', fr: 'Séance du soir', it: 'Allenamento serale', pt: 'Treino ao entardecer', ja: '夕方のトレーニング', zh: '傍晚训练', ko: '저녁 훈련', ar: 'تمرين المساء', hi: 'शाम का अभ्यास' },
+  workoutHeroNight: { ru: 'Ночная зарядка', en: 'Night workout', de: 'Nachttraining', es: 'Entreno nocturno', fr: 'Séance de nuit', it: 'Allenamento notturno', pt: 'Treino noturno', ja: '夜のトレーニング', zh: '夜间训练', ko: '밤 훈련', ar: 'تمرين الليل', hi: 'रात का अभ्यास' },
   // 06.08: назад к «Ночной». «Не спится» читалось как отдельная сущность, а не как
   // время суток зарядки — Валя дословно: «непонятно написано не спица… в итоге когда
   // заходишь, там все зарядки». Денис: «это зарядка вечерняя, дневная или ночная».
@@ -2319,7 +2327,6 @@ const translations: Translations = {
   catalogSearch: { ru: 'Найти игру', en: 'Find a game' },
   catalogFilter: { ru: 'Фильтр', en: 'Filter' },
   catalogBySection: { ru: 'Разделы', en: 'Sections' },
-  catalogCategoriesShort: { ru: 'Категории', en: 'Categories' },
   catalogBySkill: { ru: 'Навыки', en: 'Skills' },
   catalogNothing: { ru: 'Ничего не нашлось', en: 'No games match your search' },
   tabPet: { ru: 'Питомец', en: 'Pet' },
@@ -2355,6 +2362,9 @@ const translations: Translations = {
   // как играть, справка где?»): человек ищет глазами свой вопрос, а не служебное
   // слово «справка» — кнопка должна называться его словами.
   btn_help: { ru: 'Как играть', en: 'How to play', es: 'Cómo jugar', pt: 'Como jogar', de: 'Spielanleitung', zh: '怎么玩', hi: 'कैसे खेलें' },
+  warmupPlayAction: { ru: 'Играть', en: 'Play', es: 'Jugar', pt: 'Jogar', de: 'Spielen', fr: 'Jouer', it: 'Gioca', zh: '开始', ja: 'プレイ', ko: '시작', hi: 'खेलें', ar: 'العب' },
+  warmupIncluded: { ru: 'Что входит', en: 'What’s included', es: 'Qué incluye', pt: 'O que inclui', de: 'Inhalt', fr: 'Contenu', it: 'Cosa include', zh: '包含内容', ja: '内容', ko: '구성', hi: 'इसमें क्या है', ar: 'محتوى التمرين' },
+  warmupChooseHint: { ru: 'Выберите время суток или серию', en: 'Choose a time of day or a series', es: 'Elige un momento del día o una serie', pt: 'Escolha a hora do dia ou uma série', de: 'Wähle eine Tageszeit oder eine Serie', fr: 'Choisissez un moment ou une série', it: 'Scegli un momento della giornata o una serie', zh: '选择时段或训练系列', ja: '時間帯またはシリーズを選択', ko: '시간대나 시리즈를 선택하세요', hi: 'समय या सीरीज़ चुनें', ar: 'اختر وقتًا من اليوم أو سلسلة' },
   // Подпись под глобальной «?»-кнопкой (GameHelpOverlay) — голая иконка не читалась.
   btn_rules: { ru: 'Правила', en: 'Rules', es: 'Reglas', pt: 'Regras', de: 'Regeln', zh: '规则', hi: 'नियम' },
   btn_got_it: { ru: 'Понятно', en: 'Got it', es: 'Entendido', pt: 'Entendi', de: 'Verstanden', zh: '明白了', hi: 'समझ गया' },

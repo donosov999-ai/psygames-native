@@ -114,14 +114,14 @@ void main() {
   );
 
   testWidgets(
-    'button and header show bug + exact bugFX with localized accessibility',
+    'header shows a 42 dp icon without caption; FAB keeps its localized accessibility and branding',
     (t) async {
       final semantics = t.ensureSemantics();
       for (final (fieldOnly, button) in [(false, header), (true, fab)]) {
         await mount(t, fieldOnly: fieldOnly);
         expect(
           find.descendant(of: button, matching: find.text('bugFX')),
-          findsOneWidget,
+          fieldOnly ? findsOneWidget : findsNothing,
         );
         expect(
           find.descendant(of: button, matching: find.byIcon(Icons.bug_report)),
@@ -249,10 +249,10 @@ void main() {
       for (final fieldOnly in [true, false]) {
         await mount(t, scale: scale, onLesson: () {}, fieldOnly: fieldOnly);
         final button = fieldOnly ? fab : header;
-        final label = find.descendant(of: button, matching: find.text('bugFX'));
-        expect(t.getRect(button).contains(t.getRect(label).topLeft), isTrue);
+        final glyph = find.descendant(of: button, matching: find.byIcon(Icons.bug_report));
+        expect(t.getRect(button).contains(t.getRect(glyph).topLeft), isTrue);
         expect(
-          t.getRect(button).contains(t.getRect(label).bottomRight),
+          t.getRect(glyph).bottom <= t.getRect(button).bottom,
           isTrue,
         );
       }

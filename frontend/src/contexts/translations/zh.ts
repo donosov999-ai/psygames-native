@@ -3761,7 +3761,6 @@ const t: Record<string, string> = {
   "catalogSearch": "查找游戏",
   "catalogFilter": "筛选",
   "catalogBySection": "分区",
-  "catalogCategoriesShort": "类别",
   "pauseNextPhase": "下一阶段",
   "auroraProfilesTitle": "配置档案",
   "auroraProfilesLibrary": "每个配置档案都可使用全部 {n} 项练习",

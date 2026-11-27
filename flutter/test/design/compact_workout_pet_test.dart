@@ -100,10 +100,24 @@ void main() {
             expect(size.width, lessThanOrEqualTo(130));
           }
           expect(
-            t.getSize(key('workout-connected-outline')).width,
+            t.getSize(key('warmup-details-morning')).width,
             lessThanOrEqualTo(492),
           );
           expect(find.byIcon(Icons.arrow_back), findsNothing);
+          expect(key('workout-hero-art-morning'), findsOneWidget);
+          expect(key('workout-time-selected'), findsOneWidget);
+          expect(key('workout-step-grid'), findsOneWidget);
+          expect(key('workout-step-0'), findsOneWidget);
+          expect(key('workout-step-1'), findsOneWidget);
+          expect(t.getTopLeft(key('workout-step-0')).dy, t.getTopLeft(key('workout-step-1')).dy);
+          final connected = t.getRect(key('workout-connected-program'));
+          for (final member in ['warmup-card-morning', 'warmup-details-morning', 'workout-step-grid']) {
+            final rect = t.getRect(key(member));
+            expect(rect.top, greaterThanOrEqualTo(connected.top));
+            expect(rect.bottom, lessThanOrEqualTo(connected.bottom));
+          }
+          expect(find.text('Corsi Blocks'), findsOneWidget);
+          expect(find.textContaining('~1 min'), findsNothing);
           final daySemantics = t.widget<Semantics>(
             find
                 .descendant(
@@ -229,6 +243,16 @@ void main() {
     },
   );
   for (final rtl in [false, true]) {
+    testWidgets('Workout x2: the outline joins the selected row without crossing another row; rtl=$rtl', (t) async {
+      WarmupUi.picker.value = fixture('warmup_model_from_screen_en.json');
+      await mount(t, const WarmupPickerScreen(), width: 320, scale: 2, rtl: rtl);
+      final outline = t.getRect(key('workout-connected-program'));
+      expect(t.getRect(key('warmup-card-morning')).top, outline.top);
+      expect(t.getRect(key('workout-step-grid')).bottom, lessThan(outline.bottom));
+      expect(t.getRect(key('warmup-card-evening')).top, greaterThan(outline.bottom));
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets(
       'Pet long speech stays inside; rename and expand at x2 rtl=$rtl',
       (t) async {

@@ -1326,7 +1326,7 @@ class _Header extends StatelessWidget {
             if (PetHost.ready)
               Padding(
                 padding: const EdgeInsets.only(right: 4),
-                child: GamePet(state: PetHost.state!, origin: PetHost.origin!, size: 34),
+                child: _GameHeaderPet(size: GamePet.headerSize),
               ),
             if (onLevelRule != null)
               IconButton(
@@ -1339,11 +1339,11 @@ class _Header extends StatelessWidget {
               IconButton(
                 key: const Key('game-lesson'),
                 onPressed: onLesson,
-                icon: const Icon(Icons.school_outlined),
+                icon: const Icon(Icons.school_outlined, size: 32),
                 tooltip: L.t('teachButton'),
               ),
             if (onRules != null)
-              IconButton(onPressed: onRules, icon: const Icon(Icons.help_outline), tooltip: L.t('btn_rules')),
+              IconButton(onPressed: onRules, icon: const Icon(Icons.help_outline, size: 30), tooltip: L.t('btn_rules')),
             if (onLevelMap != null)
               IconButton(
                 key: const Key('game-level-map'),
@@ -1352,45 +1352,82 @@ class _Header extends StatelessWidget {
                 tooltip: L.t('levelMap'),
               ),
             if (onFeedback != null)
-              _feedbackButton(context),
+              _GameHeaderBug(onPressed: onFeedback!),
             if (onBack != null)
               IconButton(onPressed: onBack, icon: const Icon(Icons.arrow_back), tooltip: L.t('back')),
           ],
         ),
       ));
 
-  Widget _feedbackButton(BuildContext context) {
-    Widget button() {
-      final size = FeedbackBugMark.sizeOf(context);
-      return Semantics(
-        button: true,
-        label: L.t('feedbackFabLabel'),
-        onTap: onFeedback,
-        excludeSemantics: true,
-        child: IconButton(
-        key: const Key('game-feedback'),
-        onPressed: onFeedback,
-        icon: ExcludeSemantics(child: FeedbackBugMark(color: FabRules.color)),
-        padding: EdgeInsets.zero,
-        constraints: BoxConstraints.tight(size),
-        style: IconButton.styleFrom(
-          fixedSize: size,
-          minimumSize: size,
-          visualDensity: VisualDensity.standard,
-        ),
-        tooltip: L.t('feedbackFabLabel'),
-        ),
-      );
-    }
+}
 
+class _GameHeaderPet extends StatelessWidget {
+  const _GameHeaderPet({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => GamePet(
+    state: PetHost.state!,
+    origin: PetHost.origin!,
+    size: size,
+    focusFace: true,
+    framelessFace: true,
+  );
+}
+
+/// The floating report control keeps its own look. Only the game header uses
+/// a larger red glyph without a visual caption.
+class _GameHeaderBug extends StatelessWidget {
+  const _GameHeaderBug({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
     final state = PetHost.state;
-    if (state == null) return button();
+    final button = _gameHeaderIcon(
+      key: const Key('game-feedback'),
+      icon: Icons.bug_report,
+      color: FabRules.color,
+      glyphSize: 42,
+      label: L.t('feedbackFabLabel'),
+      onPressed: onPressed,
+    );
+    if (state == null) return button;
     return ValueListenableBuilder<int>(
       valueListenable: state.writes,
-      builder: (context, _, _) => state.get(FabRules.visibleKey) == '0' ? const SizedBox.shrink() : button(),
+      child: button,
+      builder: (context, _, child) => state.get(FabRules.visibleKey) == '0'
+          ? const SizedBox.shrink()
+          : child!,
     );
   }
 }
+
+Widget _gameHeaderIcon({
+  Key? key,
+  required IconData icon,
+  required Color color,
+  required double glyphSize,
+  required String label,
+  required VoidCallback onPressed,
+}) => Semantics(
+  button: true,
+  label: label,
+  onTap: onPressed,
+  excludeSemantics: true,
+  child: IconButton(
+    key: key,
+    tooltip: label,
+    onPressed: onPressed,
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+    style: IconButton.styleFrom(
+      fixedSize: const Size.square(48),
+      visualDensity: VisualDensity.standard,
+    ),
+    icon: Icon(icon, size: glyphSize, color: color),
+  ),
+);
 
 class _HudRow extends StatelessWidget {
   const _HudRow({
@@ -1463,46 +1500,17 @@ class _AuroraHeader extends StatelessWidget {
   final String? levelRuleTitle;
   final VoidCallback? onFeedback;
 
-  /// Круглая кнопка шапки — стеклянный шар в золотом кольце (реф header-help-dropdown-v1).
-  static Widget ring(BuildContext context, {Key? key, required IconData icon, required String tooltip, required VoidCallback onTap, required double size}) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Tooltip(
-        message: tooltip,
-        child: Semantics(
-          button: true,
-          label: tooltip,
-          excludeSemantics: true,
-          onTap: onTap,
-          child: Container(
-            key: key,
-            width: size,
-            height: size,
-            decoration: AuroraGlass.ring(dark),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onTap,
-                child: Icon(icon, size: size * 0.55, color: ChromePalette.of(dark).text),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final p = ChromePalette.of(dark);
     final m = ChromeMetrics.of(context);
-    final narrow = MediaQuery.sizeOf(context).width < 380;
-    final size = narrow ? m.headerRing - 4 : m.headerRing;
-    // Реф: стеклянная полоса во всю ширину, «‹» слева в кольце, крупное название, справа Синапс
-    // в фиолетовом кольце, «Обучение и справка» и жук — в золотых кольцах.
+    Widget action(IconData icon, String label, VoidCallback onPressed,
+        {Key? key, double glyphSize = 26}) => _gameHeaderIcon(
+      key: key, icon: icon, color: p.text, glyphSize: glyphSize,
+      label: label, onPressed: onPressed,
+    );
     return Container(
       key: const Key('game-header-aurora'),
       margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
@@ -1510,8 +1518,7 @@ class _AuroraHeader extends StatelessWidget {
       height: m.headerHeight,
       decoration: AuroraGlass.chrome(dark, radius: 22),
       child: Row(children: [
-        ring(context, key: const Key('game-back'), icon: Icons.chevron_left_rounded, tooltip: L.t('back'), onTap: onBack, size: size),
-        const SizedBox(width: 8),
+        action(Icons.chevron_left_rounded, L.t('back'), onBack, key: const Key('game-back'), glyphSize: 32),
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
@@ -1524,79 +1531,37 @@ class _AuroraHeader extends StatelessWidget {
             ),
           ),
         ),
-        if (PetHost.ready)
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            width: size + 4,
-            height: size + 4,
-            padding: const EdgeInsets.all(2.5),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: p.ringFill,
-              border: Border.all(color: p.petRing, width: 2.5),
-              boxShadow: [BoxShadow(color: p.petRing.withValues(alpha: 0.5), blurRadius: 10)],
-            ),
-            child: ClipOval(child: GamePet(state: PetHost.state!, origin: PetHost.origin!, size: size - 4)),
-          ),
+        if (PetHost.ready) const _GameHeaderPet(size: 46),
         if (onLevelRule != null)
-          ring(context, key: const Key('game-level-rule'), icon: Icons.new_releases_outlined, tooltip: levelRuleTitle ?? '', onTap: onLevelRule!, size: size),
-        // Учитель и правила — ОДНОЙ кнопкой «Обучение и справка» с раздельными пунктами (реф Codex
-        // 30.10, header-help-dropdown-v1): открытие меню само ничего не включает, учебной попытку
-        // делает только «Разбор», как и раньше. Есть одно из двух — один значок, как было.
+          action(Icons.new_releases_outlined, levelRuleTitle ?? '', onLevelRule!,
+              key: const Key('game-level-rule')),
+        // The adapter still supplies the lesson, rules and level map independently.
         if (onLesson != null && onRules != null)
-          _AuroraHelpMenu(onLesson: onLesson!, onRules: onRules!, onLevelMap: onLevelMap, size: size)
+          _AuroraHelpMenu(onLesson: onLesson!, onRules: onRules!, onLevelMap: onLevelMap)
         else ...[
           if (onLesson != null)
-            ring(context, key: const Key('game-lesson'), icon: Icons.school_outlined, tooltip: L.t('teachButton'), onTap: onLesson!, size: size),
-          if (onRules != null) ring(context, icon: Icons.help_outline, tooltip: L.t('btn_rules'), onTap: onRules!, size: size),
+            action(Icons.school_outlined, L.t('teachButton'), onLesson!,
+                key: const Key('game-lesson'), glyphSize: 34),
+          if (onRules != null)
+            action(Icons.school_outlined, L.t('btn_rules'), onRules!, glyphSize: 34),
           if (onLevelMap != null)
-            ring(context, key: const Key('game-level-map'), icon: Icons.map_outlined, tooltip: L.t('levelMap'), onTap: onLevelMap!, size: size),
+            action(Icons.map_outlined, L.t('levelMap'), onLevelMap!,
+                key: const Key('game-level-map')),
         ],
-        // Отзыв — КРАСНЫМ жуком bugFX, как везде (канон §bugFX): золотое кольцо с контурным жуком
-        // не читалось как «сообщить о проблеме». Зона нажатия — не меньше 44 px, даже если кольцо
-        // на узком экране меньше.
-        if (onFeedback != null)
-          Tooltip(
-            message: L.t('feedbackFabLabel'),
-            child: Semantics(
-              button: true,
-              label: L.t('feedbackFabLabel'),
-              excludeSemantics: true,
-              onTap: onFeedback,
-              child: InkResponse(
-                key: const Key('game-feedback'),
-                onTap: onFeedback,
-                radius: 26,
-                child: SizedBox(
-                  width: math.max(44, size + 8),
-                  height: math.max(44, size),
-                  child: Center(
-                    child: Container(
-                      width: size,
-                      height: size,
-                      decoration: AuroraGlass.ring(Theme.of(context).brightness == Brightness.dark),
-                      child: Center(child: FittedBox(child: FeedbackBugMark(color: FabRules.color))),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+        if (onFeedback != null) _GameHeaderBug(onPressed: onFeedback!),
       ]),
     );
   }
 }
 
-/// «Обучение и справка» шапки «Авроры» (реф header-help-dropdown-v1): шапочка в золотом кольце
-/// с ▾; меню — стеклянная панель с заголовком и раздельными пунктами «Разбор» и «Правила».
+/// One academic-cap button for learning, rules and (when available) the map.
 class _AuroraHelpMenu extends StatelessWidget {
-  const _AuroraHelpMenu({required this.onLesson, required this.onRules, this.onLevelMap, required this.size});
+  const _AuroraHelpMenu({required this.onLesson, required this.onRules, this.onLevelMap});
   final VoidCallback onLesson;
   final VoidCallback onRules;
 
   /// «Карта уровней» — третий пункт: у игры с лестницей вход на карту есть и до старта (задача 15686620).
   final VoidCallback? onLevelMap;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -1607,8 +1572,8 @@ class _AuroraHelpMenu extends StatelessWidget {
           value: go,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: AuroraGlass.panel(dark, radius: 14, glow: false),
             child: Row(children: [
               Icon(icon, color: p.text, size: 24),
@@ -1633,17 +1598,12 @@ class _AuroraHelpMenu extends StatelessWidget {
         item('game-rules', Icons.help_outline, L.t('btn_rules'), onRules),
         if (onLevelMap != null) item('game-level-map', Icons.map_outlined, L.t('levelMap'), onLevelMap!),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Container(
-          width: size + 4,
-          height: size + 4,
-          decoration: AuroraGlass.ring(dark),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.school_outlined, size: size * 0.5, color: p.text),
-            Icon(Icons.keyboard_arrow_down_rounded, size: size * 0.32, color: p.text),
-          ]),
-        ),
+      child: SizedBox.square(
+        dimension: 48,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.school_outlined, size: 33, color: p.text),
+          Icon(Icons.keyboard_arrow_down_rounded, size: 13, color: p.text),
+        ]),
       ),
     );
   }

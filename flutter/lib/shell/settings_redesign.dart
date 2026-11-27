@@ -170,7 +170,8 @@ extension _SettingsRedesign on _SettingsScreenState {
               ? GamePet(
                   state: PetHost.state!,
                   origin: PetHost.origin!,
-                  size: 36,
+                    size: 42,
+                    focusFace: true,
                   errorPlaceholder: Icon(Icons.pets_outlined, color: color),
                 )
               : Icon(Icons.pets_outlined, color: color),

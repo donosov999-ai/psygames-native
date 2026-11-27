@@ -7,6 +7,15 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.4",
+   "date": "2026-11-27",
+   "items": [
+    "Choose an illustrated workout by time of day and see its exercises in a compact grid",
+    "The Games catalogue shows illustrated hubs in two columns again",
+    "Synapse is easier to see, and game help and the red report icon are larger"
+   ]
+  },
+  {
    "version": "v2.74.3",
    "date": "2026-11-27",
    "items": [

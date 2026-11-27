@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aurora_readability.dart';
 import 'package:psygames_flutter/shell/chrome_art.dart';
 import 'package:psygames_flutter/shell/crystal_palette.dart';
 import 'package:psygames_flutter/shell/crystal_settings_screen.dart';
@@ -119,6 +120,36 @@ void main() {
       ),
       Colors.white,
     );
+  });
+  testWidgets('Workout uses the profile crystal and ink without the dark matte', (t) async {
+    final diamond = extraGemPresets.firstWhere((p) => p.id == 'diamond');
+    final theme = applyUiTemplate(classicShellTheme(Brightness.dark), UiTemplate.aurora);
+    await t.pumpWidget(MaterialApp(
+      theme: theme.copyWith(extensions: [
+        ...theme.extensions.values,
+        CrystalPalette(enabled: true, recipe: diamond),
+      ]),
+      home: Scaffold(
+        body: const AuroraTabHeader(
+          route: '/warmup-picker',
+          title: 'Workout',
+          subtitle: 'Choose a series',
+        ),
+        bottomNavigationBar: NativeTabBar(
+          active: '/warmup-picker', accent: Colors.amber, readable: true, onTap: (_) {},
+        ),
+      ),
+    ));
+    final workout = find.descendant(of: find.byType(AuroraTabHeader), matching: find.text('Workout'));
+    expect(t.widget<Text>(workout).style?.color, Colors.black);
+    expect(find.byWidgetPredicate(
+      (w) => w is DecoratedBox && w.decoration == AuroraReadability.matte,
+    ), findsNothing);
+    final header = t.widget<DecoratedBox>(find.byKey(const ValueKey('aurora-tab-header')));
+    expect((header.decoration as BoxDecoration).image?.image, isA<GemPaletteImage>());
+    expect(find.byKey(const ValueKey('workout-tab-readability-band')), findsOneWidget);
+    final active = find.byKey(const ValueKey('native-tab-/warmup-picker'));
+    expect(find.descendant(of: active, matching: find.byKey(const ValueKey('workout-tab-active-outline'))), findsOneWidget);
   });
   testWidgets(
     'real settings save selected palette only, restart and profile switching preserve it',
@@ -244,7 +275,7 @@ void main() {
       await assets(t);
       expect(
         t.widget<Text>(find.text('Games').first).style!.color,
-        const Color(0xFFFFF7EB),
+        Colors.black,
       );
       expect(
         t.widget<Text>(find.text('Games').last).style!.color,

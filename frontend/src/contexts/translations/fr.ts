@@ -3756,7 +3756,6 @@ const t: Record<string, string> = {
   "catalogSearch": "Trouver un jeu",
   "catalogFilter": "Filtre",
   "catalogBySection": "Sections",
-  "catalogCategoriesShort": "Catégories",
   "pauseNextPhase": "Phase suivante",
   "auroraProfilesTitle": "Profils",
   "auroraProfilesLibrary": "Les {n} exercices sont disponibles dans chaque profil",

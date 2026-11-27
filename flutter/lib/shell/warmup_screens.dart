@@ -9,7 +9,9 @@ import 'section_header_surface.dart';
 import 'tab_chrome.dart';
 import 'chrome_art.dart';
 import 'compact_workout_art.dart';
+import 'crystal_palette.dart';
 import 'game_colors.dart';
+import 'game_rules.dart';
 import 'l10n.dart';
 import 'ui_kit/aurora_button.dart';
 
@@ -126,7 +128,106 @@ class WarmupPickerScreen extends StatefulWidget {
   State<WarmupPickerScreen> createState() => _WarmupPickerScreenState();
 }
 
+/// Both catalogue states keep this bar outside their scrolling content.
+class WorkoutPickerActions extends StatelessWidget {
+  const WorkoutPickerActions({
+    super.key,
+    required this.maxWidth,
+    required this.helpLabel,
+    required this.playLabel,
+    required this.onHelp,
+    required this.onPlay,
+  });
+
+  final double maxWidth;
+  final String helpLabel, playLabel;
+  final VoidCallback? onHelp, onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final labelStyle = Theme.of(context).textTheme.labelLarge;
+    const padding = EdgeInsets.symmetric(horizontal: 10, vertical: 10);
+    const shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(14)),
+    );
+    Widget label(IconData icon, String title) => Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 20),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(title, textAlign: TextAlign.center, softWrap: true),
+        ),
+      ],
+    );
+    return SafeArea(
+      top: false,
+      child: Container(
+        key: const Key('workout-picker-actions'),
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border(top: BorderSide(color: scheme.outlineVariant)),
+        ),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: 5,
+                child: OutlinedButton(
+                  key: const Key('warmup-picker-help-btn'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: padding,
+                    shape: shape,
+                    foregroundColor: scheme.onSurface,
+                    textStyle: labelStyle?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: onHelp,
+                  child: label(Icons.help_outline, helpLabel),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 6,
+                child: FilledButton(
+                  key: const Key('warmup-picker-start'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: padding,
+                    shape: shape,
+                    backgroundColor: ChromePilot.controlGold,
+                    foregroundColor: ChromePilot.onGoldAction,
+                    textStyle: labelStyle?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  onPressed: onPlay,
+                  child: label(Icons.play_arrow, playLabel),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
+  late final Future<Map<String, dynamic>> _stepAssets = _loadStepAssets();
+
+  Future<Map<String, dynamic>> _loadStepAssets() async {
+    final icons = _GameIcons.load();
+    await GameRules.load();
+    return icons;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -188,9 +289,12 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
     ),
   );
 
-  Widget _chips(Map<String, Object?> card, String field, String action) {
-    final tints = card['tint'] is List ? card['tint'] as List : const [];
-    final tint = _hex(tints.isNotEmpty ? tints.first : null);
+  Widget _chips(
+    Map<String, Object?> card,
+    String field,
+    String action, {
+    bool compact = false,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: 7),
@@ -210,15 +314,17 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                 // По ширине надписи: `alignment` растянул бы чип на всю строку (кадр 01.10).
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 44),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 10 : 14,
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: d['selected'] == true ? tint : Colors.transparent,
+                    color: d['selected'] == true
+                        ? ChromePilot.controlGold
+                        : Colors.transparent,
                     border: Border.all(
                       color: d['selected'] == true
-                          ? tint
+                          ? ChromePilot.controlGold
                           : scheme.outlineVariant,
                       width: 1.5,
                     ),
@@ -230,9 +336,7 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
                       color: d['selected'] == true
-                          ? ChromeArt.aurora(context)
-                                ? ChromePilot.onGoldAction
-                                : Colors.white
+                          ? ChromePilot.onGoldAction
                           : scheme.onSurface,
                     ),
                   ),
@@ -244,8 +348,8 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
     );
   }
 
-  Widget _card(Map<String, Object?> c, {bool detail = false}) {
-    if (ChromeArt.aurora(context)) return _auroraRoutine(c, detail: detail);
+  Widget _card(Map<String, Object?> c) {
+    if (ChromeArt.aurora(context)) return _auroraRoutine(c);
     final scheme = Theme.of(context).colorScheme;
     final tints = c['tint'] is List ? (c['tint'] as List) : const [];
     final tint = _hex(tints.isNotEmpty ? tints[0] : null);
@@ -261,7 +365,7 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
         selected: on,
         button: true,
         child: InkWell(
-          key: Key('warmup-${detail ? 'details' : 'card'}-${c['key']}'),
+          key: Key('warmup-card-${c['key']}'),
           borderRadius: BorderRadius.circular(16),
           onTap: off ? null : () => WarmupUi.act('picker', 'pick', [c['key']]),
           child: Container(
@@ -300,6 +404,7 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
+                      if (c['durs'] is List) _chips(c, 'durs', 'dur'),
                       Text(
                         _s(c['desc']),
                         style: TextStyle(
@@ -330,7 +435,6 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                             ),
                           ),
                         ),
-                      if (c['durs'] is List) _chips(c, 'durs', 'dur'),
                       if (c['ownLens'] is List) _chips(c, 'ownLens', 'ownLen'),
                       if (steps.isNotEmpty)
                         Padding(
@@ -338,11 +442,10 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              _includedHeading(scheme),
                               for (final line in steps)
                                 Text(
                                   line,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     color: scheme.onSurfaceVariant,
@@ -390,180 +493,88 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
     );
   }
 
-  Widget _auroraRoutine(Map<String, Object?> c, {required bool detail}) {
+  Widget _auroraRoutine(Map<String, Object?> c) {
     final scheme = Theme.of(context).colorScheme;
     final selected = c['on'] == true;
     final off = c['off'] == true;
     final steps = [for (final s in (c['steps'] as List? ?? const [])) '$s'];
-    if (!detail) {
-      return Opacity(
-        opacity: off ? .45 : 1,
-        child: Semantics(
-          selected: selected,
-          button: true,
-          child: InkWell(
-            key: Key('warmup-card-${c['key']}'),
-            onTap: off
-                ? null
-                : () => WarmupUi.act('picker', 'pick', [c['key']]),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              decoration: ChromeArt.panel(context, selected: selected),
-              child: Row(
-                children: [
-                  Icon(_icon(c['icon']), size: 28, color: scheme.onSurface),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _s(c['title']),
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          _s(c['desc']),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        Text(
-                          _s(c['meta']),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        if (selected && c['note'] is String)
-                          Text(
-                            _s(c['note']),
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        if (c['durs'] is List) _chips(c, 'durs', 'dur'),
-                        if (c['ownLens'] is List)
-                          _chips(c, 'ownLens', 'ownLen'),
-                        // 🔴 Шаги серии и своего потока (задача 1748565f): в Classic видны всегда,
-                        // в «Авроре» их не было — человек выбирал серию, не зная, что в ней.
-                        if (steps.isNotEmpty)
-                          Padding(
-                            key: Key('warmup-steps-${c['key']}'),
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (final line in steps)
-                                  Text(
-                                    line,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    selected ? Icons.check_circle : Icons.chevron_right,
-                    size: 20,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
     return Opacity(
       opacity: off ? .45 : 1,
       child: Semantics(
-        button: true,
         selected: selected,
+        button: true,
         child: InkWell(
-          key: Key('warmup-${detail ? 'details' : 'card'}-${c['key']}'),
+          key: Key('warmup-card-${c['key']}'),
           onTap: off ? null : () => WarmupUi.act('picker', 'pick', [c['key']]),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: ChromeArt.panel(context, selected: selected),
+            child: Row(
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      _icon(c['icon']),
-                      color: scheme.onSurfaceVariant,
-                      size: 28,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _s(c['title']),
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            _s(c['desc']),
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (selected)
-                      const Padding(
-                        padding: EdgeInsetsDirectional.only(start: 6),
-                        child: Icon(
-                          Icons.check_circle,
-                          size: 20,
-                          color: ChromePilot.controlGold,
+                Icon(_icon(c['icon']), size: 28, color: scheme.onSurface),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _s(c['title']),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _s(c['meta']),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
+                      if (c['durs'] is List) _chips(c, 'durs', 'dur'),
+                      Text(
+                        _s(c['desc']),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        _s(c['meta']),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (selected && c['note'] is String)
+                        Text(
+                          _s(c['note']),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      if (c['ownLens'] is List) _chips(c, 'ownLens', 'ownLen'),
+                      // 🔴 Шаги серии и своего потока (задача 1748565f): в Classic видны всегда,
+                      // в «Авроре» их не было — человек выбирал серию, не зная, что в ней.
+                      if (steps.isNotEmpty)
+                        Padding(
+                          key: Key('warmup-steps-${c['key']}'),
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _includedHeading(scheme),
+                              for (final line in steps)
+                                Text(
+                                  line,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (c['note'] is String) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    _s(c['note']),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-                if (c['durs'] is List) _chips(c, 'durs', 'dur'),
-                if (c['ownLens'] is List) _chips(c, 'ownLens', 'ownLen'),
-                if (steps.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  for (final line in steps) _routineStep(line, scheme),
-                ],
+                Icon(
+                  selected ? Icons.check_circle : Icons.chevron_right,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
               ],
             ),
           ),
@@ -572,34 +583,187 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
     );
   }
 
-  Widget _routineStep(String line, ColorScheme scheme) {
-    // The supplied model exposes a localized display string, not a duration.
-    // Unknown formats remain readable as one line rather than losing content.
-    final separator = line.lastIndexOf(' · ');
-    final title = separator < 0 ? line : line.substring(0, separator);
-    final time = separator < 0 ? '' : line.substring(separator + 3);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+  Widget _includedHeading(ColorScheme scheme) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      L.t('warmupIncluded'),
+      style: TextStyle(
+        color: scheme.onSurface,
+        fontSize: 14,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+
+  Widget _slotPreview(Map<String, Object?> card) {
+    final id = _s(card['key']);
+    final title = switch (id) {
+      'morning' => L.t('workoutHeroMorning'),
+      'day' => L.t('workoutHeroDay'),
+      'evening' => L.t('workoutHeroEvening'),
+      'night' => L.t('workoutHeroNight'),
+      _ => _s(card['title']),
+    };
+    final art = const ['morning', 'day', 'evening', 'night'].contains(id);
+    final theme = Theme.of(context);
+    final ink =
+        CrystalPalette.of(context)?.foreground ?? theme.colorScheme.onSurface;
+    final steps = card['stepTiles'] is List
+        ? _list(card['stepTiles'])
+        : [
+            for (final line in (card['steps'] as List? ?? const []))
+              {
+                'title': '$line'
+                    .replaceFirst(RegExp(r'^\d+\.\s*'), '')
+                    .split(RegExp(r' · [≈~]'))
+                    .first,
+              },
+          ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DecoratedBox(
+          key: Key('warmup-details-$id'),
+          decoration: BoxDecoration(
+            image: ChromeArt.header(
+              theme.brightness == Brightness.dark,
+              context: context,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final wide =
+                    box.maxWidth >= 310 &&
+                    MediaQuery.textScalerOf(context).scale(1) < 1.35;
+                final durations = _chips(card, 'durs', 'dur', compact: true);
+                final heading = Text(
+                  title,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 22,
+                    height: 1.12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                );
+                final illustration = art
+                    ? Image.asset(
+                        'assets/workout_gems/$id-hero.webp',
+                        key: ValueKey('workout-hero-art-$id'),
+                        width: wide ? 106 : 82,
+                        height: wide ? 106 : 82,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true,
+                      )
+                    : null;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [heading, if (wide) durations],
+                          ),
+                        ),
+                        ?illustration,
+                      ],
+                    ),
+                    if (!wide) durations,
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+        if (steps.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _includedHeading(theme.colorScheme),
+          _stepGrid(steps),
+        ],
+      ],
+    );
+  }
+
+  Widget _stepGrid(List<Map<String, Object?>> steps) =>
+      FutureBuilder<Map<String, dynamic>>(
+        future: _stepAssets,
+        builder: (context, assets) => LayoutBuilder(
+          builder: (context, box) {
+            final cols =
+                box.maxWidth >= 270 &&
+                    MediaQuery.textScalerOf(context).scale(1) < 1.55
+                ? 2
+                : 1;
+            const gap = 8.0;
+            final width = (box.maxWidth - (cols - 1) * gap) / cols;
+            return Wrap(
+              key: const ValueKey('workout-step-grid'),
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (var i = 0; i < steps.length; i++)
+                  SizedBox(
+                    width: width,
+                    child: _stepTile(steps[i], i, assets.data ?? const {}),
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+
+  Widget _stepTile(
+    Map<String, Object?> step,
+    int index,
+    Map<String, dynamic> assets,
+  ) {
+    final route = _s(step['route']);
+    final mode = _s(step['mode']);
+    final path = mode.isEmpty || route.isEmpty
+        ? route
+        : Uri(path: route, queryParameters: {'mode': mode}).toString();
+    final ruleKey = path.isEmpty ? null : GameRules.fullKeyFor(path);
+    final file = _GameIcons.file(assets, step['nameKey'], route);
+    final theme = Theme.of(context);
+    final title = _s(step['title']);
+    final icon = file == null
+        ? const SizedBox.square(
+            dimension: 32,
+            child: Icon(Icons.sports_esports_outlined, size: 22),
+          )
+        : Image.asset(
+            'assets/game_icons/$file',
+            width: 32,
+            height: 32,
+            excludeFromSemantics: true,
+          );
+    return OutlinedButton(
+      key: ValueKey('workout-step-$index'),
+      style: OutlinedButton.styleFrom(
+        backgroundColor: theme.colorScheme.surfaceContainerLow,
+        foregroundColor: theme.colorScheme.onSurface,
+        minimumSize: const Size(0, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      ),
+      onPressed: ruleKey == null
+          ? null
+          : () => showGameRules(context, title: title, ruleKey: ruleKey),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          icon,
+          const SizedBox(width: 7),
           Expanded(
             child: Text(
               title,
-              style: TextStyle(fontSize: 14, color: scheme.onSurface),
-            ),
-          ),
-          if (time.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 112),
-              child: Text(
-                time,
-                textAlign: TextAlign.end,
-                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -608,10 +772,10 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
   Widget _slotChoices(List<Map<String, Object?>> slots) {
     final selected = slots.indexWhere((c) => c['on'] == true);
     String label(Map<String, Object?> c) => switch (c['key']) {
-      'morning' => L.t('slotMorning'),
-      'day' => L.t('slotDay'),
-      'evening' => L.t('slotEvening'),
-      'night' => L.t('slotNight'),
+      'morning' => L.t('workoutSlotMorning'),
+      'day' => L.t('workoutSlotDay'),
+      'evening' => L.t('workoutSlotEvening'),
+      'night' => L.t('workoutSlotNight'),
       _ => _s(c['title']),
     };
     final tabs = [
@@ -625,269 +789,166 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
           onTap: () => WarmupUi.act('picker', 'pick', [c['key']]),
         ),
     ];
-    if (selected < 0) {
-      return Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final tab in tabs) SizedBox(width: 72, height: 72, child: tab),
-        ],
-      );
-    }
-    return ConnectedWorkoutProgram(
+    return WorkoutTimeStrip(
       tabs: tabs,
-      selected: selected,
       labels: [for (final c in slots) label(c)],
-      id: _s(slots[selected]['key']),
-      child: _card(slots[selected], detail: true),
+      activeIndex: selected,
+      program: selected < 0
+          ? null
+          : ConfirmedProgramReveal(
+              id: _s(slots[selected]['key']),
+              child: _slotPreview(slots[selected]),
+            ),
     );
   }
 
   @override
-  Widget build(
-    BuildContext context,
-  ) => ValueListenableBuilder<Map<String, Object?>?>(
-    valueListenable: WarmupUi.picker,
-    builder: (context, m, _) {
-      if (m == null) return const _Waiting();
-      final scheme = Theme.of(context).colorScheme;
-      final start = m['start'] is Map
-          ? Map<String, Object?>.from(m['start'] as Map)
-          : const <String, Object?>{};
-      final help = m['help'] is Map
-          ? Map<String, Object?>.from(m['help'] as Map)
-          : const <String, Object?>{};
-      final disabled = start['disabled'] == true;
-      final aurora = ChromeArt.aurora(context);
-      return PopScope(
-        canPop: false,
-        // «Назад» — как у страницы (`goBackOrHome`): страница уйдёт, экран снимет оболочка.
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) unawaited(WarmupUi.act('picker', 'back'));
-        },
-        child: Scaffold(
-          key: const Key('warmup-picker'),
-          appBar: aurora
-              ? PreferredSize(
-                  preferredSize: Size.fromHeight(
-                    AuroraTabHeader.height(
-                      context,
-                      MediaQuery.sizeOf(context).width,
-                      compact: true,
-                      hasSubtitle: _s(m['hint']).isNotEmpty,
-                    ),
-                  ),
-                  child: SafeArea(
-                    bottom: false,
-                    child: AuroraTabHeader(
-                      route: '/warmup-picker',
-                      title: L.t('warmupPickerTitle'),
-                      subtitle: _s(m['hint']),
-                    ),
-                  ),
-                )
-              : AppBar(
-                  toolbarHeight:
-                      Theme.of(context)
-                              .extension<UiTemplateTheme>()
-                              ?.template ==
-                          UiTemplate.aurora
-                      ? auroraSectionHeaderMinHeight *
-                            MediaQuery.textScalerOf(context)
-                                .scale(1)
-                                .clamp(1.0, 2.0)
-                      : null,
-                  backgroundColor:
-                      Theme.of(context)
-                              .extension<UiTemplateTheme>()
-                              ?.template ==
-                          UiTemplate.aurora
-                      ? Colors.transparent
-                      : null,
-                  flexibleSpace: const SectionHeaderSurface(
-                    child: SizedBox.expand(),
-                  ),
-                  leading: IconButton(
-                    tooltip: _s(m['back']),
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: () => WarmupUi.act('picker', 'back'),
-                  ),
-                  title: Text(
-                    _s(m['title']),
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  centerTitle: true,
-                ),
-          body: Column(
-            children: [
-              if (!aurora)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
-                  child: Text(
-                    _s(m['hint']),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: aurora ? 520 : double.infinity,
-                    ),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-                      children: [
-                        if (aurora) ...[
-                          _slotChoices(_list(m['slots'])),
-                        ] else
-                          for (final c in _list(m['slots']))
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: _card(c),
-                            ),
-                        _head(m['seriesHead']),
-                        for (final c in _list(m['series']))
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _card(c),
-                          ),
-                        _head(m['ownHead']),
-                        for (final c in _list(m['own']))
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _card(c),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              // Нижняя панель — как у страницы: слева справка, справа запуск.
-              SafeArea(
-                top: false,
-                child: Container(
-                  constraints: BoxConstraints(
-                    maxWidth: aurora ? 520 : double.infinity,
-                  ),
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: scheme.outlineVariant),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: OutlinedButton.icon(
-                          key: const Key('warmup-picker-help-btn'),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 48),
-                          ),
-                          onPressed: () => _help(help),
-                          icon: const Icon(Icons.help_outline, size: 18),
-                          label: Text(_s(help['label'])),
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<Map<String, Object?>?>(
+        valueListenable: WarmupUi.picker,
+        builder: (context, m, _) {
+          if (m == null) return const _Waiting();
+          final scheme = Theme.of(context).colorScheme;
+          final start = m['start'] is Map
+              ? Map<String, Object?>.from(m['start'] as Map)
+              : const <String, Object?>{};
+          final help = m['help'] is Map
+              ? Map<String, Object?>.from(m['help'] as Map)
+              : const <String, Object?>{};
+          final hasSelection = ['slots', 'series', 'own'].any(
+            (section) =>
+                _list(m[section])
+                    .any((c) => c['on'] == true && c['off'] != true),
+          );
+          final disabled = !hasSelection || start['disabled'] != false;
+          final aurora = ChromeArt.aurora(context);
+          return PopScope(
+            canPop: false,
+            // «Назад» — как у страницы (`goBackOrHome`): страница уйдёт, экран снимет оболочка.
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) unawaited(WarmupUi.act('picker', 'back'));
+            },
+            child: Scaffold(
+              key: const Key('warmup-picker'),
+              appBar: aurora
+                  ? PreferredSize(
+                      preferredSize: Size.fromHeight(
+                        AuroraTabHeader.height(
+                          context,
+                          MediaQuery.sizeOf(context).width,
+                          compact: true,
+                          hasSubtitle: _s(m['hint']).isNotEmpty,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: aurora
-                            ? Semantics(
-                                button: true,
-                                enabled: !disabled,
-                                label: _s(start['label']),
-                                excludeSemantics: true,
-                                onTap: disabled
-                                    ? null
-                                    : () => WarmupUi.act('picker', 'launch'),
-                                child: InkWell(
-                                  key: const Key('warmup-picker-start'),
-                                  onTap: disabled
-                                      ? null
-                                      : () => WarmupUi.act('picker', 'launch'),
-                                  borderRadius: BorderRadius.circular(24),
-                                  child: Opacity(
-                                    opacity: disabled ? .45 : 1,
-                                    child: Container(
-                                      constraints: const BoxConstraints(
-                                        minHeight: 48,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 18,
-                                        vertical: 12,
-                                      ),
-                                      decoration: const BoxDecoration(
-                                        image: ChromeArt.action,
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const Icon(
-                                            Icons.play_arrow,
-                                            color: ChromePilot.onGoldAction,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Flexible(
-                                            child: Text(
-                                              _s(start['label']),
-                                              textAlign: TextAlign.center,
-                                              style: const TextStyle(
-                                                color: ChromePilot.onGoldAction,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : DecoratedBox(
-                                decoration: aurora
-                                    ? const BoxDecoration(
-                                        image: ChromeArt.action,
-                                      )
-                                    : const BoxDecoration(),
-                                child: FilledButton.icon(
-                                  key: const Key('warmup-picker-start'),
-                                  style: FilledButton.styleFrom(
-                                    minimumSize: const Size(0, 48),
-                                    backgroundColor: aurora
-                                        ? Colors.transparent
-                                        : _hex(start['tint']),
-                                    foregroundColor: aurora
-                                        ? ChromePilot.onGoldAction
-                                        : Colors.white,
-                                  ),
-                                  onPressed: disabled
-                                      ? null
-                                      : () => WarmupUi.act('picker', 'launch'),
-                                  icon: const Icon(Icons.play_arrow),
-                                  label: Text(
-                                    _s(start['label']),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                      child: SafeArea(
+                        bottom: false,
+                        child: AuroraTabHeader(
+                          route: '/warmup-picker',
+                          title: L.t('warmupPickerTitle'),
+                          subtitle: _s(m['hint']),
+                        ),
                       ),
-                    ],
+                    )
+                  : AppBar(
+                      toolbarHeight:
+                          Theme.of(context)
+                                  .extension<UiTemplateTheme>()
+                                  ?.template ==
+                              UiTemplate.aurora
+                          ? auroraSectionHeaderMinHeight *
+                                MediaQuery.textScalerOf(context)
+                                    .scale(1)
+                                    .clamp(1.0, 2.0)
+                          : null,
+                      backgroundColor:
+                          Theme.of(context)
+                                  .extension<UiTemplateTheme>()
+                                  ?.template ==
+                              UiTemplate.aurora
+                          ? Colors.transparent
+                          : null,
+                      flexibleSpace: const SectionHeaderSurface(
+                        child: SizedBox.expand(),
+                      ),
+                      leading: IconButton(
+                        tooltip: _s(m['back']),
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => WarmupUi.act('picker', 'back'),
+                      ),
+                      title: Text(
+                        _s(m['title']),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      centerTitle: true,
+                    ),
+              body: Column(
+                children: [
+                  if (!aurora)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+                      child: Text(
+                        _s(m['hint']),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: aurora ? 520 : double.infinity,
+                        ),
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                          children: [
+                            if (aurora) ...[
+                              _slotChoices(_list(m['slots'])),
+                            ] else
+                              for (final c in _list(m['slots']))
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: _card(c),
+                                ),
+                            _head(m['seriesHead']),
+                            for (final c in _list(m['series']))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: _card(c),
+                              ),
+                            _head(m['ownHead']),
+                            for (final c in _list(m['own']))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: _card(c),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  WorkoutPickerActions(
+                    maxWidth: aurora ? 520 : double.infinity,
+                    helpLabel: _s(help['label']).isEmpty
+                        ? L.t('btn_help')
+                        : _s(help['label']),
+                    playLabel: _s(start['label']).isEmpty
+                        ? L.t('warmupPlayAction')
+                        : _s(start['label']),
+                    onHelp: help.isEmpty ? null : () => _help(help),
+                    onPlay: disabled
+                        ? null
+                        : () => WarmupUi.act('picker', 'launch'),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       );
-    },
-  );
 }
 
 /// Итог зарядки (`/warmup-complete`) — рисунок по модели страницы.

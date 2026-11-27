@@ -3,8 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aurora_hub_tile.dart';
 import 'package:psygames_flutter/shell/catalog.dart';
 import 'package:psygames_flutter/shell/catalog_screen.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_tile.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -34,18 +37,23 @@ Catalog _catalog() {
   return Catalog(categories: base.categories, games: base.games, entries: base.entries, names: names);
 }
 
-Future<void> _open(WidgetTester t, Widget screen, {Size size = const Size(390, 844)}) async {
+Future<void> _open(WidgetTester t, Widget screen, {Size size = const Size(390, 844), ThemeData? theme}) async {
   t.view.physicalSize = size * 2;
   t.view.devicePixelRatio = 2;
   addTearDown(t.view.reset);
   await t.runAsync(() async {
     await t.pumpWidget(MaterialApp(
+      theme: theme,
       home: Navigator(onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => screen)),
     ));
     for (var i = 0; i < 60; i++) {
       await t.pump(const Duration(milliseconds: 50));
       await Future<void>.delayed(const Duration(milliseconds: 50));
-      if (find.byType(ListTile).evaluate().isNotEmpty || find.byType(GameTile).evaluate().isNotEmpty) break;
+      if (find.byType(ListTile).evaluate().isNotEmpty ||
+          find.byType(GameTile).evaluate().isNotEmpty ||
+          find.byType(AuroraHubTile).evaluate().isNotEmpty) {
+        break;
+      }
     }
   });
   await t.pump();
@@ -150,6 +158,27 @@ void main() {
   });
 
   group('экран «Игры»', () {
+    testWidgets('Аврора: старые квадратные иллюстрированные хабы в двух колонках', (t) async {
+      L.useForTest('ru', _dict('ru'));
+      await _open(
+        t,
+        CatalogScreen(state: state, catalog: _catalog()),
+        size: const Size(430, 932),
+        theme: applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora),
+      );
+      final tiles = find.byWidgetPredicate((w) => w is AuroraHubTile && w.asset != null);
+      final first = t.getRect(tiles.at(0));
+      final second = t.getRect(tiles.at(1));
+      final third = t.getRect(tiles.at(2));
+      expect(first.width, closeTo(first.height, 0.5));
+      expect(second.top, closeTo(first.top, 0.5));
+      expect(second.left, greaterThan(first.right));
+      expect(third.top, greaterThan(first.bottom));
+      expect(find.text('Все развилки'), findsOneWidget);
+      expect(find.byKey(const Key('catalog-chip-categories')), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
     for (final size in const [Size(390, 844), Size(360, 640)]) {
       testWidgets('🔴 ${size.width.toInt()}×${size.height.toInt()}: разделы → поиск → плоский список → нажатие отдаёт маршрут',
           (t) async {

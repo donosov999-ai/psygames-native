@@ -16,6 +16,20 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.4',
+    date: '2026-11-27',
+    en: [
+      'Choose an illustrated workout by time of day and see its exercises in a compact grid',
+      'The Games catalogue shows illustrated hubs in two columns again',
+      'Synapse is easier to see, and game help and the red report icon are larger',
+    ],
+    ru: [
+      'У зарядок по времени суток появились иллюстрации и компактная сетка упражнений',
+      'В каталоге «Игры» снова видны иллюстрированные хабы в две колонки',
+      'Синапса лучше видно, а справка и красный жук в играх стали крупнее',
+    ],
+  },
+  {
     version: '2.74.3',
     date: '2026-11-27',
     en: [
