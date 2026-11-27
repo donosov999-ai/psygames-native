@@ -16,6 +16,20 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.3',
+    date: '2026-11-27',
+    en: [
+      'Answer feedback no longer shifts the game board or keyboard',
+      'In workouts, skip an exercise or swap it for another of the same kind',
+      'In Sudoku, a purchased second life lets a completed puzzle count toward the next level',
+    ],
+    ru: [
+      'Галочка и крестик больше не сдвигают игровое поле и клавиатуру',
+      'В зарядке можно пропустить упражнение или заменить его другим того же типа',
+      'В судоку купленная вторая жизнь позволяет завершить головоломку и перейти на следующий уровень',
+    ],
+  },
+  {
     version: '2.74.2',
     date: '2026-11-21',
     en: [
