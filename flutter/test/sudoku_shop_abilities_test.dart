@@ -18,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// Покупает магазин веба, тратит нативный экран — из одного кошелька (`psygames_abilities_v1`).
 /// Пробы играют нажатиями: ошибки кончились → партия замирает и спрашивает; «Потратить одну» →
-/// штука ушла, партия идёт дальше, и победа ступень НЕ поднимает (а без покупки — поднимает);
+/// штука ушла, партия идёт дальше, и решённая доска поднимает ступень как обычно;
 /// «Закончить» → проигрыш, штука цела; нет штуки — предложения нет. Подсказка сверх бесплатных
 /// тратит штуку и открывает клетку; на клетке задания штуку не тратит. «Самурай» — то же.
 void main() {
@@ -175,7 +175,7 @@ void main() {
   });
 
   group('классика', () {
-    testWidgets('🔴 ошибки кончились → предложение → «Потратить одну» → победа ступень не поднимает', (tester) async {
+    testWidgets('дополнительная жизнь списывается один раз и решённая доска поднимает уровень', (tester) async {
       await openSudoku(tester, wallet: {'second_life': 1});
       expect(await missUntilOut(tester), greaterThan(0));
       expect(find.byKey(const Key('life-offer')), findsOneWidget, reason: 'партия замерла и спрашивает');
@@ -198,7 +198,7 @@ void main() {
       sent.clear();
       await solve(tester);
       expect(find.byKey(const Key('next')), findsOneWidget, reason: 'партия доиграна');
-      expect(state.get(levelKey), '5', reason: 'купленная жизнь ступень не поднимает');
+      expect(state.get(levelKey), '6', reason: 'решённая доска засчитывается и с купленной жизнью');
       final win = sent.firstWhere((m) => (m['details'] as Map?)?['completed'] == true);
       expect((win['details'] as Map)['second_life'], isTrue, reason: 'в партии видно, что жизнь куплена');
       await leave(tester);
@@ -258,6 +258,17 @@ void main() {
       await tester.tap(find.byTooltip(L.t('btn_hint')), warnIfMissed: false);
       await settle(tester);
       expect(find.descendant(of: find.byKey(const Key('cell_0_3')), matching: find.text('6')), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('показ решения после второй жизни оставляет партию учебной', (tester) async {
+      await openSudoku(tester, patch: {'secondLife': true, 'answersRevealed': true});
+      await solve(tester);
+      expect(state.get(levelKey), '5');
+      expect(sent.any((m) {
+        final details = m['details'] as Map?;
+        return details?['practice_completed'] == true && details?['completed'] == false;
+      }), isTrue);
       await leave(tester);
     });
 
@@ -351,6 +362,32 @@ void main() {
       await settle(tester);
       expect(have('sudoku_hint'), 0);
       expect(find.descendant(of: find.byKey(Key('cell_${b.r}_${b.c}')), matching: find.text('${b.v}')), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('Самурай: восстановленная покупка даёт обычную победу', (tester) async {
+      const samuraiLevelKey = 'psygames_sudoku_samurai_level_nzt48';
+      await open(tester, {'second_life': 1});
+      final b = firstBlank();
+      final env = (jsonDecode(state.get(samuraiKey)!) as Map).cast<String, Object?>();
+      final s = env['state'] as Map;
+      final solution = s['solution'] as List;
+      s['grid'] = [
+        for (var r = 0; r < samuraiSize; r++)
+          [for (var c = 0; c < samuraiSize; c++) r == b.r && c == b.c ? 0 : (solution[r] as List)[c]],
+      ];
+      s['secondLife'] = true;
+      await leave(tester);
+      await tester.runAsync(() => state.set(samuraiKey, jsonEncode(env)));
+      await boot(tester);
+      await tapCell(tester, b.r, b.c);
+      await tapCell(tester, b.r, b.c);
+      await tapKey(tester, 'digit${b.v}');
+      await settle(tester);
+      expect(state.get(samuraiLevelKey), '2');
+      expect(have('second_life'), 1, reason: 'покупка учтена в снимке, старую жизнь не списываем повторно');
+      expect(sent.any((m) => (m['details'] as Map?)?['second_life'] == true &&
+          (m['details'] as Map?)?['completed'] == true), isTrue);
       await leave(tester);
     });
 

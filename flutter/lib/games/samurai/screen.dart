@@ -299,6 +299,7 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
         'samurai': true,
         'level': level,
         'hint_uses': _hintsUsed,
+        if (_lifeSpent) 'second_life': true,
         if (!completed) 'failed_out': true,
       };
 
@@ -460,8 +461,7 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
       // Веха классической лестницы: «пришёл мегабоссом с уровня N», а не сам — как в вебе,
       // только у победы (sudoku-samurai.tsx, details.megaboss_from).
       details: {..._details(level, completed: true), 'megaboss_from': ?_megaboss},
-      advance: !_lifeSpent,
-      // Звёзды пишет лестница — только засчитанной ступени (с потраченной жизнью не пройдена).
+      // Жизнь даёт продолжить игру; звёзды по-прежнему учитывают ошибки и подсказки.
       stars: samuraiStars(_errors, _hintsUsed),
     ));
   }
@@ -616,11 +616,11 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
               : _Toolbar(
                   won: _won,
                   lost: _lost,
-                  playedLevel: _won && !_lifeSpent ? _endLevel : null,
+                  playedLevel: _won ? _endLevel : null,
                   onDigit: _place,
                   onErase: _erase,
                   onNext: _deal,
-                  note: _lifeSpent ? L.t('abilityLifeSpentNote') : null,
+                  note: _lifeSpent ? L.t('sudokuSecondLifeUsed') : null,
                 ),
       pauseActions: [
         PauseAction(label: L.t('sdkStartOver'), icon: Icons.refresh, onPressed: () => restartGuarded(context, live: _live, deal: _deal)),
@@ -825,7 +825,7 @@ class _Toolbar extends StatelessWidget {
   final VoidCallback onErase;
   final VoidCallback onNext;
 
-  /// «Вторая жизнь потрачена — уровень за эту партию не растёт»; `null` — строки нет.
+  /// Отметка о потраченной жизни; `null` — строки нет.
   final String? note;
   final int? playedLevel;
 

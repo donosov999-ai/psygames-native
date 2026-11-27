@@ -367,8 +367,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
   ///
   /// Ошибки кончились, а в кошельке есть штука — партия не обрывается, а ЗАМИРАЕТ и
   /// спрашивает ([_deathOffer]), как в «Мишенях». Потраченная жизнь даёт ровно одну ошибку
-  /// сверх ступени ([_errorCap]); сами ошибки остаются в записи. Одна на партию, и такая
-  /// партия лестницу не двигает (`advance: false`): иначе за штуку покупалась бы ступень.
+  /// сверх ступени ([_errorCap]); сами ошибки остаются в записи. Одна на партию.
+  /// Это дополнительная жизнь, а не показ решения: решённая доска засчитывается.
   /// Купленная подсказка — помощь, как бесплатная: ступень засчитывается (правило #355, 20.10).
   late final _wallet = AbilityWallet(widget.state);
   bool _deathOffer = false;
@@ -736,7 +736,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         if (_lifeSpent) 'second_life': true,
       },
     ));
-    if (!_lifeSpent) junior.win();   // купленная жизнь ступень малышей тоже не двигает
+    junior.win();
   }
 
   void _deal() {
@@ -1492,9 +1492,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
     }
     if (widget.mode != null) {
       _reportModeWin(_side?.step ?? 1);   // шаг — ДО прибавки, как в вебе
-      // Ступень режима — свой счётчик, основная лестница не трогается. Купленная жизнь
-      // замораживает и его.
-      if (!_lifeSpent) _side?.win();
+      // Ступень режима — свой счётчик, основная лестница не трогается.
+      _side?.win();
       return;
     }
     if (widget.junior) {
@@ -1502,8 +1501,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
       return;
     }
     // Подсказками доигранная партия рейтинг не повышает — это правило движка, не экрана.
-    // Купленная жизнь — тоже помощь: рейтинг пилота и тени такую победу не засчитывают.
-    final helped = _hintsUsed > 0 || _lifeSpent;
+    // Дополнительная жизнь не подставляет ответ и не меняет тип победы.
+    final helped = _hintsUsed > 0;
     if (_pilot) {
       _pilotFinish(helped ? Outcome.assisted : Outcome.passed);
       return;
@@ -1532,8 +1531,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         if (_skinShown != null) 'skin': _skinShown,
         if (_lifeSpent) 'second_life': true,
       },
-      advance: !_lifeSpent,
-      // Звёзды карты пишет лестница (общий слой); ступень с купленной жизнью не засчитана — без звёзд.
+      // Звёзды карты считаются по реальному числу ошибок, включая потраченную жизнь.
       stars: sudokuStars(_errors),
     )));
   }
@@ -2035,7 +2033,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
               zero: _isSchro,
               won: _won,
               lost: _lost,
-              playedLevel: _won && !_assisted && !_lifeSpent ? _endLevel : null,
+              playedLevel: _won && !_assisted ? _endLevel : null,
               offer: _deathOffer
                   ? SecondLifeOffer(
                       left: _wallet.count(AbilityWallet.secondLife),
@@ -2043,7 +2041,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
                       onDecline: _declineLife,
                     )
                   : null,
-              lifeNote: _lifeSpent ? L.t('abilityLifeSpentNote') : null,
+              lifeNote: _lifeSpent ? L.t('sudokuSecondLifeUsed') : null,
               onDigit: _onKey,
               onErase: _erase,
               onNext: _newIndependentBoard,
@@ -2709,7 +2707,7 @@ class _Toolbar extends StatelessWidget {
   /// Карточка второй жизни ([SecondLifeOffer]) — стоит вместо клавиш, пока человек решает.
   final Widget? offer;
 
-  /// «Вторая жизнь потрачена — уровень за эту партию не растёт» — над клавишами и в итоге.
+  /// Отметка о потраченной жизни над клавишами и в итоге.
   final String? lifeNote;
   final void Function(int) onDigit;
   final VoidCallback onErase;
