@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
-import 'package:psygames_flutter/shell/aurora_readability.dart';
 import 'package:psygames_flutter/shell/catalog_screen.dart';
 import 'package:psygames_flutter/shell/crystal_palette.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
@@ -195,7 +194,7 @@ void main() {
                 ),
               );
             }
-            if (reviewHubs || reviewWorkout) {
+            if (readableCapture.isNotEmpty || reviewWorkout) {
               final stone = brightness == Brightness.dark ? 'black-diamond' : 'diamond';
               theme = theme.copyWith(extensions: [
                 ...theme.extensions.values,
@@ -223,8 +222,6 @@ void main() {
                     active: route,
                     onTap: (_) {},
                     accent: Colors.amber,
-                    readable: (readableCapture != '' || reviewWorkout) &&
-                        AuroraReadability.routes.contains(route),
                   ),
                   body: Stack(
                     children: [

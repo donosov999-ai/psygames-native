@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'aurora_readability.dart';
 import 'design_template.dart';
 import 'game_pet.dart';
 import 'ion_icon.dart';
@@ -55,12 +54,6 @@ class AuroraHomeTop extends StatelessWidget {
       key: const ValueKey('aurora-home-top'),
       route: '/', title: 'PsyGames', onOpen: onOpen,
       petKey: const ValueKey('home-pet'), settingsKey: const ValueKey('home-settings'),
-      titleWidget: Text(
-        'PsyGames',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AuroraTabHeader.titleStyle.copyWith(color: AuroraReadability.ink),
-      ),
       pet: pet == null ? null : _portrait(pet),
     );
   }

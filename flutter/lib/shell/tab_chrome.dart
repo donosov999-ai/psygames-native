@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'aurora_readability.dart';
 import 'chrome_art.dart';
 import 'crystal_palette.dart';
 import 'game_pet.dart';
@@ -133,7 +132,6 @@ class AuroraTabHeader extends StatelessWidget {
     required this.route,
     required this.title,
     this.subtitle = '',
-    this.titleWidget,
     this.pet,
     this.onOpen,
     this.petKey,
@@ -144,7 +142,6 @@ class AuroraTabHeader extends StatelessWidget {
   final String route;
   final String title;
   final String subtitle;
-  final Widget? titleWidget;
 
   /// Nested hubs share the root chrome, but retain their ordinary Back action.
   final Widget? leading;
@@ -213,17 +210,12 @@ class AuroraTabHeader extends StatelessWidget {
     builder: (context, box) {
       final dark = Theme.of(context).brightness == Brightness.dark;
       final crystal = CrystalPalette.of(context);
-      final compact = AuroraReadability.tab(context, route) && leading == null;
-      // Keep the compact Workout layout, but let the equipped crystal supply
-      // both its surface and matching ink. The matte masks the profile color.
-      final matte = compact && AuroraReadability.usesMatte(route);
-      final text = matte
-          ? AuroraReadability.ink
-          : crystal?.foreground ?? Theme.of(context).colorScheme.onSurface;
-      final secondary = matte
-          ? AuroraReadability.secondaryInk
-          : crystal?.foreground.withValues(alpha: .8) ??
-                Theme.of(context).colorScheme.onSurfaceVariant;
+      // The route drives entry motion, not the chrome style. Nested hubs
+      // retain room for their Back action.
+      final compact = leading == null;
+      final colors = AuroraChromeColors.of(context);
+      final text = colors.ink;
+      final secondary = colors.secondaryInk;
       final open = onOpen ?? TabChromeHost.open;
       var titleSlot = titleHeight(context, box.maxWidth, compact: compact);
       if (leading != null) {
@@ -268,14 +260,12 @@ class AuroraTabHeader extends StatelessWidget {
                     height: titleSlot,
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child:
-                          titleWidget ??
-                          Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: titleStyle.copyWith(color: text),
-                          ),
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle.copyWith(color: text),
+                      ),
                     ),
                   ),
                   if (!compact || subtitle.isNotEmpty) ...[
@@ -364,10 +354,6 @@ class AuroraTabHeader extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (matte)
-                    const IgnorePointer(
-                      child: DecoratedBox(decoration: AuroraReadability.matte),
-                    ),
                   child!,
                   if (value < 1)
                     Positioned.fill(

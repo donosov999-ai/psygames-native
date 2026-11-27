@@ -85,7 +85,6 @@ extension _SettingsRedesign on _SettingsScreenState {
                     : NativeTabBar(
                         active: widget.originTab,
                         allowReselect: true,
-                        readable: _pane == _SettingsPane.profiles,
                         onTap: (route) =>
                             Navigator.of(context).pop(HubCardTap(route)),
                         accent: AppLook.accentOf(_s),

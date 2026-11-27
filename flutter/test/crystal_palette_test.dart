@@ -121,35 +121,43 @@ void main() {
       Colors.white,
     );
   });
-  testWidgets('Workout uses the profile crystal and ink without the dark matte', (t) async {
+  testWidgets('Aurora tabs all use the profile crystal and ink without the dark matte', (t) async {
     final diamond = extraGemPresets.firstWhere((p) => p.id == 'diamond');
-    final theme = applyUiTemplate(classicShellTheme(Brightness.dark), UiTemplate.aurora);
-    await t.pumpWidget(MaterialApp(
-      theme: theme.copyWith(extensions: [
-        ...theme.extensions.values,
-        CrystalPalette(enabled: true, recipe: diamond),
-      ]),
-      home: Scaffold(
-        body: const AuroraTabHeader(
-          route: '/warmup-picker',
-          title: 'Workout',
-          subtitle: 'Choose a series',
-        ),
-        bottomNavigationBar: NativeTabBar(
-          active: '/warmup-picker', accent: Colors.amber, readable: true, onTap: (_) {},
-        ),
-      ),
-    ));
-    final workout = find.descendant(of: find.byType(AuroraTabHeader), matching: find.text('Workout'));
-    expect(t.widget<Text>(workout).style?.color, Colors.black);
-    expect(find.byWidgetPredicate(
-      (w) => w is DecoratedBox && w.decoration == AuroraReadability.matte,
-    ), findsNothing);
-    final header = t.widget<DecoratedBox>(find.byKey(const ValueKey('aurora-tab-header')));
-    expect((header.decoration as BoxDecoration).image?.image, isA<GemPaletteImage>());
-    expect(find.byKey(const ValueKey('workout-tab-readability-band')), findsOneWidget);
-    final active = find.byKey(const ValueKey('native-tab-/warmup-picker'));
-    expect(find.descendant(of: active, matching: find.byKey(const ValueKey('workout-tab-active-outline'))), findsOneWidget);
+    for (final brightness in Brightness.values) {
+      final theme = applyUiTemplate(classicShellTheme(brightness), UiTemplate.aurora);
+      final equipped = theme.copyWith(extensions: [
+          ...theme.extensions.values,
+          CrystalPalette(enabled: true, recipe: diamond),
+      ]);
+      for (final tab in NativeTabs.tabs) {
+        await t.pumpWidget(MaterialApp(
+          theme: equipped,
+          home: Scaffold(
+            body: AuroraTabHeader(route: tab.route, title: 'Test header'),
+            bottomNavigationBar: NativeTabBar(
+              active: tab.route, accent: Colors.amber, onTap: (_) {},
+            ),
+          ),
+        ));
+        expect(t.widget<Text>(find.text('Test header')).style?.color, Colors.black);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is DecoratedBox && w.decoration == AuroraReadability.matte,
+          ),
+          findsNothing,
+        );
+        final header = t.widget<DecoratedBox>(find.byKey(const ValueKey('aurora-tab-header')));
+        expect((header.decoration as BoxDecoration).image?.image, isA<GemPaletteImage>());
+        final footer = t.widget<Container>(find.byKey(const ValueKey('native-tab-bar')));
+        expect((footer.decoration as BoxDecoration).image?.image, isA<GemPaletteImage>());
+        expect(find.byKey(const ValueKey('aurora-tab-readability-band')), findsOneWidget);
+        final active = find.byKey(ValueKey('native-tab-${tab.route}'));
+        expect(find.descendant(
+          of: active, matching: find.byKey(const ValueKey('aurora-tab-active-outline')),
+        ), findsOneWidget);
+        expect(t.takeException(), isNull);
+      }
+    }
   });
   testWidgets(
     'real settings save selected palette only, restart and profile switching preserve it',

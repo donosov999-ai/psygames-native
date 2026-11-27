@@ -1552,7 +1552,6 @@ class _HybridAppState extends State<HybridApp> {
                     body: withFeedbackFab(RestartScope(builder: (_) => build(widget.state))),
                     bottomNavigationBar: NativeTabBar(
                       active: route,
-                      readable: AuroraReadability.routes.contains(route),
                       accent: WebTheme.accent(widget.state),
                       onTap: (target) {
                         _closeNativeBecausePageMoved();
@@ -1817,7 +1816,6 @@ class _HybridAppState extends State<HybridApp> {
       bottomNavigationBar: bar
           ? NativeTabBar(
               active: NativeTabs.activeTab(path),
-              readable: readableTab,
               onTap: _selectTab,
               accent: WebTheme.accent(widget.state),
             )

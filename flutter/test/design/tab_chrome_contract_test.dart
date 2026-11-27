@@ -12,16 +12,15 @@ import 'package:psygames_flutter/shell/catalog_kit.dart';
 
 void main() {
   final host = Object();
-  // Games keeps the original crystal header; the redesigned tabs share slots.
-  const routes = ['/', '/warmup-picker', '/statistics', '/pet'];
-  const keys = ['home', 'warmupPickerTitle', 'progress', 'tabPet'];
+  const routes = ['/', '/games', '/warmup-picker', '/statistics', '/pet'];
+  const keys = ['home', 'tabGames', 'warmupPickerTitle', 'progress', 'tabPet'];
   tearDown(() => TabChromeHost.unbind(host));
   for (final b in Brightness.values) {
-    for (final locale in ['en', 'de', 'ar']) {
+    for (final locale in ['ru', 'en', 'de', 'ar']) {
       for (final width in [320.0, 390.0]) {
         for (final scale in [1.0, 2.0]) {
           testWidgets(
-            'same four redesigned header slots $locale ${b.name} $width x$scale',
+            'same five header slots $locale ${b.name} $width x$scale',
             (t) async {
               t.view.physicalSize = Size(width, 2000);
               t.view.devicePixelRatio = 1;

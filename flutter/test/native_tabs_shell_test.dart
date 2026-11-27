@@ -392,12 +392,13 @@ void main() {
     expect(find.byType(FeedbackScreen), findsNothing);
   });
 
-  testWidgets('Aurora Games: original chrome and overlays; Help can still report a bug', (t) async {
+  testWidgets('Aurora Games keeps its overlays with shared chrome; Help can report a bug', (t) async {
     await mount(t, aurora: true, prefs: {uiTemplateKey: UiTemplate.aurora.id});
     await toGames(t);
     expect(find.byKey(const ValueKey('feedback-fab')), findsOneWidget);
     expect(find.byType(WalkingPet), findsOneWidget);
-    expect(t.widget<NativeTabBar>(find.byType(NativeTabBar)).readable, isFalse);
+    expect(find.byKey(const ValueKey('aurora-tab-readability-band')), findsOneWidget);
+    expect(find.byKey(const ValueKey('aurora-tab-active-outline')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('catalog-settings')));
     final help = find.byKey(const Key('settings-open-help'));
     await settle(t, () => help.evaluate().isNotEmpty);

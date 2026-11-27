@@ -93,3 +93,25 @@ class ChromeArt {
     );
   }
 }
+
+/// One ink and backing policy for the Aurora header and bottom navigation.
+/// The selected profile remains the source of the crystal artwork.
+class AuroraChromeColors {
+  const AuroraChromeColors._(this.ink, this.secondaryInk, this.navBacking);
+
+  final Color ink;
+  final Color secondaryInk;
+  final Color navBacking;
+
+  factory AuroraChromeColors.of(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = CrystalPalette.of(context)?.foreground ??
+        (dark ? const Color(0xFFFFF7EC) : const Color(0xFF141927));
+    final lightInk = ink.computeLuminance() > .5;
+    return AuroraChromeColors._(
+      ink,
+      ink.withValues(alpha: .86),
+      lightInk ? const Color(0x73000000) : const Color(0x78FFFFFF),
+    );
+  }
+}
