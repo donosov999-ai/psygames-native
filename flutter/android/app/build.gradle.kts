@@ -46,7 +46,12 @@ android {
             val major = parts[0].toInt()
             val minor = parts[1].toInt()
             val patch = parts[2].split("+", "-")[0].toInt()
-            major * 1_000_000 + minor * 1_000 + patch
+            val canonical = major * 1_000_000 + minor * 1_000 + patch
+            // RuStore export branch only: Play already allocated 2074003.
+            // Keep 2.74.3 and the tested code; this new code is for signing one
+            // isolated export artifact. Do not promote this branch to Play.
+            require(canonical == 2_074_003) { "RuStore export must stay on 2.74.3" }
+            2_074_004
         }
     }
 
