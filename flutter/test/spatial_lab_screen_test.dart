@@ -119,6 +119,44 @@ void main() {
     expect(find.text(L.t('spatialLabSolved')), findsOneWidget);
   });
 
+  for (final mode in [LabMode.sixteen, LabMode.netslide]) {
+    testWidgets('${mode.name}: отключение кнопок включает свайп и сохраняет партию', (tester) async {
+      await boot(tester, size: const Size(360, 640));
+      await tester.tap(find.byKey(Key('упражнение-${mode.name}')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('начать-ступень')));
+      await tester.pump();
+      final upward = find.byKey(const Key('shift-col-up'));
+      final leftward = find.byKey(const Key('shift-row-left'));
+      expect(tester.getCenter(upward).dy, lessThan(tester.getCenter(leftward).dy));
+      await tester.tap(find.byTooltip(L.t('teachPause')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pause-game-settings')));
+      await tester.pumpAndSettle();
+      final option = find.byKey(const Key('game-direction-controls'));
+      await tester.ensureVisible(option);
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pause-resume')));
+      await tester.pumpAndSettle();
+      expect(upward, findsNothing);
+      expect(state.get('psygames_direction_controls_spatial_lab_${mode.name}'), '0');
+
+      final deal = createDeal(mode, 42, level: 1, banks: banks);
+      final n = deal.state.initial.width;
+      for (final command in deal.task!.solution) {
+        final horizontal = command.kind == CommandKind.row;
+        final cell = horizontal ? command.index * n + 1 : n + command.index;
+        final from = find.byKey(Key('клетка$cell'));
+        final distance = command.amount.sign * 70.0;
+        await tester.drag(from, horizontal ? Offset(distance, 0) : Offset(0, distance));
+        await tester.pump();
+      }
+      expect(find.text(L.t('spatialLabSolved')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('🔴 отмена возвращает поле, а свободная игра не двигает лестницу', (tester) async {
     await boot(tester);
     await tester.tap(find.byKey(const Key('свободная-игра')));

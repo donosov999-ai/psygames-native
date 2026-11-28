@@ -64,6 +64,13 @@ class PuzzleMode {
   /// делается только ими, у остальных — курсор как запасной ввод к касанию.
   final bool arrows;
 
+  /// Direct touch stays primary unless precise directional moves need buttons.
+  bool get directionControlsDefault => engineName == 'Sokoban' || engineName == 'Inertia';
+
+  /// Rectangles used to expose Erase only under the cursor. The native engine
+  /// also accepts a secondary tap/drag, like the other direct touch commands.
+  String? get touchSecondKey => secondKey ?? (engineName == 'Rectangles' ? secondPickKey : null);
+
   /// Восемь направлений вместо четырёх — диагонали тоже (у «Инерции»).
   final bool eightWays;
 

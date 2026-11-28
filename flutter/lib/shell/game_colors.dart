@@ -42,9 +42,8 @@ class GameColors extends ThemeExtension<GameColors> {
   static const startRim = Color(0xFF1F8C76);
   static const startShadow = Color(0x46043126);
 
-  /// Судоку в «Авроре» (пилот Codex 31.10): поле прозрачное на фоне рамки — свои клетки и золотые
-  /// толстые линии; роли других игр не меняет.
-  static GameColors sudokuGlass(GameColors base, Brightness brightness) => brightness == Brightness.dark
+  /// Shared crystal board surfaces. Individual games still own stimulus colors.
+  static GameColors crystalBoard(GameColors base, Brightness brightness) => brightness == Brightness.dark
       ? base.copyWith(
           cell: const Color(0xFF061E32),
           cellAlt: const Color(0xFF0A2C42),
@@ -57,6 +56,9 @@ class GameColors extends ThemeExtension<GameColors> {
           boardLine: const Color(0xFFC0B6A5),
           boardLineStrong: const Color(0xFF9A6200),
         );
+
+  static GameColors sudokuGlass(GameColors base, Brightness brightness) =>
+      crystalBoard(base, brightness);
 
   const GameColors({
     required this.correct,

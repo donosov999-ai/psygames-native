@@ -6,6 +6,7 @@ import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,8 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// 📍 ЗАМЕР 01.10.2026: в `assets/puzzles/modes.json` признаки лежали (arrows — 16 режимов,
 /// eightWays — «Инерция», pick — 12, pickSecond — 6), а нативный экран их не читал, и в
-/// Dart не было привязки `psy_cursor`. У «Куба» и «Инерции» автор принимает ТОЛЬКО стрелки —
-/// на Flutter эти два режима не играли вовсе. Ход проба видит по КАДРУ движка.
+/// Dart не было привязки `psy_cursor`. Движок принимает и касания, и стрелки;
+/// проба отдельно проверяет, что стрелки при включении доходят до движка.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -64,10 +65,25 @@ void main() {
           OpRect r => 'R${r.x},${r.y},${r.w},${r.h}:${r.colour}',
           OpCircle c => 'C${c.cx},${c.cy}:${c.fill}',
           OpPoly p => 'P${p.points.join(',')}:${p.fill}',
-          OpText t => 'T${t.x},${t.y}:${t.text}',
+          OpText t when t.text.isNotEmpty => 'T${t.x},${t.y}:${t.text}',
           OpLine l => 'L${l.x1},${l.y1},${l.x2},${l.y2}:${l.colour}',
           _ => '',
-        }).join('|');
+        }).where((op) => op.isNotEmpty).join('|');
+  }
+
+  Future<void> toggleCursor(WidgetTester tester, {required bool shown}) async {
+    await tester.tap(find.byTooltip(L.t('teachPause')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pause-game-settings')));
+    await tester.pumpAndSettle();
+    final option = find.byKey(const Key('game-direction-controls'));
+    expect(tester.widget<CheckboxListTile>(option).value, shown);
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(option).value, !shown);
+    await tester.tap(find.byKey(const Key('pause-resume')));
+    await tester.pumpAndSettle();
   }
 
   /// Нажимать стрелки по кругу, пока движок не запишет ХОД: у стены одна сторона может не сдвинуть.
@@ -97,22 +113,44 @@ void main() {
     return false;
   }
 
-  testWidgets('🔴 «Куб»: стрелки катят куб — режим, где касание не делает ничего', (tester) async {
+  testWidgets('«Куб»: скрытая по умолчанию крестовина включается и двигает куб', (tester) async {
     await boot(tester, 'Cube');
     expect(PuzzleModes.all['Cube']!.arrows, isTrue, reason: 'премиса: у «Куба» в вебе крестовина');
+    expect(find.byKey(const Key('cursor-up')), findsNothing);
+    final before = PuzzlesScreen.debugEngine!.statePos;
+    await toggleCursor(tester, shown: false);
+    expect(PuzzlesScreen.debugEngine!.statePos, before, reason: 'настройка не начинает новую партию');
     expect(find.byKey(const Key('cursor-up')), findsOneWidget);
+    Offset center(String d) => tester.getCenter(find.byKey(Key('cursor-$d')));
+    expect(center('up').dx, center('down').dx);
+    expect(center('left').dy, center('right').dy);
+    expect(center('down').dy, center('right').dy);
+    expect(center('up').dy, lessThan(center('left').dy));
+    expect(center('down').dy - center('up').dy, 46);
     expect(await anyArrowMoves(tester, ['cursor-right', 'cursor-down', 'cursor-left', 'cursor-up']), isTrue,
         reason: 'ни одна стрелка не сделала ход — psy_cursor до движка не доходит');
+    final moved = PuzzlesScreen.debugEngine!.statePos;
+    await toggleCursor(tester, shown: true);
+    expect(find.byKey(const Key('cursor-up')), findsNothing);
+    expect(PuzzlesScreen.debugEngine!.statePos, moved);
   });
 
   testWidgets('🔴 «Инерция»: восемь направлений, диагональ двигает шар', (tester) async {
     await boot(tester, 'Inertia');
     expect(find.byKey(const Key('cursor-up-left')), findsOneWidget, reason: 'у «Инерции» диагонали');
+    Offset center(String d) => tester.getCenter(find.byKey(Key('cursor-$d')));
+    expect(center('up-left').dy, center('up').dy);
+    expect(center('down-left').dy, center('down').dy);
+    expect(center('left').dy, center('down').dy);
+    expect(center('down-left').dx, lessThan(center('left').dx));
+    expect(center('down-right').dx, greaterThan(center('right').dx));
+    expect(center('down').dy - center('up').dy, 46);
     expect(await anyDiagonalMoves(tester), isTrue,
         reason: 'ни одна диагональ не сделала ход — цифровой блок не доходит до движка');
   });
 
   testWidgets('🔴 «Сеть»: «Взять» под курсором поворачивает плитку — CURSOR_SELECT доходит', (tester) async {
+    await state.set('psygames_direction_controls_puzzles_net', '1');
     await boot(tester, 'Net');
     expect(find.byKey(const Key('cursor-select')), findsOneWidget);
     // Курсор у автора появляется после первой стрелки; «Взять» крутит плитку под ним.
@@ -125,11 +163,42 @@ void main() {
   });
 
   testWidgets('«Раскраска карты»: есть и «Взять», и второй выбор с подписью режима', (tester) async {
+    await state.set('psygames_direction_controls_puzzles_map', '1');
     await boot(tester, 'Map');
     expect(find.byKey(const Key('cursor-select')), findsOneWidget);
     expect(find.byKey(const Key('cursor-select-second')), findsOneWidget);
     expect(find.text(L.t(PuzzleModes.all['Map']!.secondKey!)), findsWidgets,
         reason: 'второй выбор подписан тем, что делает в этой игре (карандаш)');
+  });
+
+  testWidgets('«Прямоугольники»: стирание касанием работает с выключенной крестовиной', (tester) async {
+    await boot(tester, 'Rectangles');
+    expect(find.byKey(const Key('cursor-up')), findsNothing);
+    final erase = find.byKey(const Key('puzzle-second-action'));
+    expect(tester.widget<AuxAction>(erase).label, L.t('puzzleSecondErase'));
+    final box = tester.getRect(find.byKey(const Key('board')));
+    final e = PuzzlesScreen.debugEngine!;
+    final start = e.statePos;
+    final from = box.topLeft + Offset(box.width * .2, box.height * .2);
+    final delta = Offset(box.width * .26, box.height * .26);
+    final blank = digest(tester);
+    await tester.dragFrom(from, delta);
+    await tester.pump();
+    final drawn = digest(tester);
+    final afterMark = e.statePos;
+    expect(afterMark, greaterThan(start));
+    expect(drawn, isNot(blank));
+    await tester.tap(erase);
+    await tester.pump();
+    expect(tester.widget<AuxAction>(erase).active, isTrue);
+    // The engine erases edges inside the drag rectangle, not its perimeter.
+    await tester.dragFrom(
+      box.topLeft + Offset(box.width * .11, box.height * .11),
+      Offset(box.width * .55, box.height * .55),
+    );
+    await tester.pump();
+    expect(e.statePos, greaterThan(afterMark));
+    expect(digest(tester), blank);
   });
 
   testWidgets('режим без стрелок и выбора — панели нет («Судоку» Solo)', (tester) async {

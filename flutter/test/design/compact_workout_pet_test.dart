@@ -143,7 +143,7 @@ void main() {
         },
       );
       testWidgets(
-        'Pet square console contains name speech Feed-first care shop ${b.name} $width',
+        'Pet console keeps care and arrows together; speech below scene ${b.name} $width',
         (t) async {
           ScreenUi.model('/pet').value = pet();
           await mount(
@@ -154,12 +154,11 @@ void main() {
           );
           final stage = key('pet-gem-stage'), rect = t.getRect(stage);
           expect(rect.width, lessThanOrEqualTo(390));
-          expect(rect.height, rect.width);
-          expect(t.getRect(key('pet-bubble')).width, lessThanOrEqualTo(260));
+          expect(rect.height, inInclusiveRange(rect.width, rect.width + 60));
+          expect(t.getRect(key('pet-bubble')).width, lessThanOrEqualTo(340));
           expect(
-            t.getRect(key('pet-speech-scroll')).height,
-            lessThanOrEqualTo(40),
-            reason: 'Collapsed speech must hug the text instead of reserving a large white panel',
+            t.getRect(key('pet-bubble')).top,
+            greaterThanOrEqualTo(rect.bottom),
           );
           final buttons = [
             'pet-feed',
@@ -167,7 +166,7 @@ void main() {
             'pet-care-stroke',
             'pet-care-play',
           ];
-          for (final id in ['pet-name', 'pet-bubble', 'pet-shop', ...buttons]) {
+          for (final id in ['pet-name', 'pet-skin-prev', 'pet-skin-next', 'pet-shop', ...buttons]) {
             expect(
               find.descendant(of: stage, matching: key(id)),
               findsOneWidget,
@@ -254,7 +253,7 @@ void main() {
     });
 
     testWidgets(
-      'Pet long speech stays inside; rename and expand at x2 rtl=$rtl',
+      'Pet long speech stays clear of the portrait at x2; rename rtl=$rtl',
       (t) async {
         final m = pet()
           ..['bubble'] = List.filled(
@@ -274,12 +273,13 @@ void main() {
             of: key('pet-gem-stage'),
             matching: key('pet-bubble'),
           ),
-          findsOneWidget,
+          findsNothing,
         );
         final before = t.getSize(key('pet-gem-stage')).height;
-        await t.tap(key('pet-speech-expand'));
-        await t.pump();
-        expect(t.getSize(key('pet-gem-stage')).height, greaterThan(before));
+        expect(t.getRect(key('pet-bubble')).top, greaterThanOrEqualTo(t.getRect(key('pet-portrait')).bottom));
+        await t.pump(const Duration(seconds: 13));
+        expect(key('pet-bubble'), findsNothing);
+        expect(t.getSize(key('pet-gem-stage')).height, before);
         await t.tap(key('pet-name'));
         await t.pump();
         await t.enterText(key('pet-name-field'), 'My companion');
@@ -322,7 +322,7 @@ void main() {
     },
   );
 
-  testWidgets('AI Next and Close remain inside console, not outside picture', (
+  testWidgets('Next phrase remains in console; factual bubble auto-hides below it', (
     t,
   ) async {
     SharedPreferences.setMockInitialValues({
@@ -352,16 +352,13 @@ void main() {
       ),
       findsOneWidget,
     );
-    await t.tap(key('pet-speech-expand'));
-    await t.pump();
     await t.ensureVisible(key('pet-synapse-next'));
     await t.tap(key('pet-synapse-next'));
     await t.pump();
     expect(find.text('Second factual line'), findsOneWidget);
-    await t.ensureVisible(key('pet-synapse-close'));
-    await t.tap(key('pet-synapse-close'));
-    await t.pump();
-    expect(SynapseFeed.linesFor(s), isEmpty);
+    expect(t.getRect(key('pet-bubble')).top, greaterThanOrEqualTo(t.getRect(key('pet-gem-stage')).bottom));
+    await t.pump(const Duration(seconds: 13));
+    expect(key('pet-bubble'), findsNothing);
     expect(t.takeException(), isNull);
   });
   testWidgets(

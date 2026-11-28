@@ -271,6 +271,15 @@ const translations: Translations = {
   home: { ru: 'Главная', en: 'Home' },
   statistics: { ru: 'Статистика', en: 'Statistics' },
   settings: { ru: 'Настройки', en: 'Settings' },
+  directionPadShow: { ru: "Показывать кнопки направлений", en: "Show direction buttons" },
+  directionPadRequired: { ru: "Здесь кнопки нужны для ответа", en: "These buttons are needed to answer" },
+  directionPadSwipeLine: { ru: "Смахните по строке или столбцу, чтобы сдвинуть их", en: "Swipe on a row or column to slide it" },
+  directionPadUp: { ru: "Вверх", en: "Up" },
+  directionPadDown: { ru: "Вниз", en: "Down" },
+  directionPadUpLeft: { ru: "Вверх-влево", en: "Up-left" },
+  directionPadUpRight: { ru: "Вверх-вправо", en: "Up-right" },
+  directionPadDownLeft: { ru: "Вниз-влево", en: "Down-left" },
+  directionPadDownRight: { ru: "Вниз-вправо", en: "Down-right" },
   
   // Games - новые описательные названия
   schulteTable: { ru: 'Шульте: внимание', en: 'Schulte: Attention' },
@@ -695,6 +704,7 @@ const translations: Translations = {
   ladderHint: { ru: 'Подсказка в играх', en: 'In-game hints' },
   ladderUndo: { ru: 'Отмена хода', en: 'Undo a move' },
   ladderRoundStats: { ru: 'Разбор партии', en: 'Round breakdown' },
+  hudPanelTitle: { ru: 'Показатели партии', en: 'Game stats' },
   ladderPetSkins: { ru: 'Наряды питомца', en: 'Pet outfits' },
   ladderEvening: { ru: 'Вечерний режим', en: 'Evening mode' },
   ladderRecords: { ru: 'Экран рекордов', en: 'Records screen' },

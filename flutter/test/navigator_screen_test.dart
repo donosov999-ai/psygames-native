@@ -219,7 +219,7 @@ void main() {
     expect(round.mode, NavigatorMode.homeDirection);
     for (final h in HomeSector.values) {
       expect(shown('nav-choice-${h.wire}'), isTrue, reason: 'кнопка ${h.wire}');
-      expect(find.text(nav.home(h)), findsOneWidget, reason: 'подпись ${h.wire} — из словаря модуля');
+      expect(find.byTooltip(nav.home(h)), findsOneWidget, reason: 'подпись ${h.wire} — из словаря модуля');
     }
     await press(tester, 'nav-choice-${rotateHomeSector(round.correctHomeSector, round.mapRotation).wire}');
     expect(reports, hasLength(1));
@@ -333,6 +333,21 @@ void main() {
     final field = tester.getRect(find.byKey(const Key('game-field')));
     final last = tester.getRect(find.byKey(const Key('nav-choice-west')));
     expect(last.bottom, lessThanOrEqualTo(field.bottom + 0.5), reason: 'кнопки ответа не уходят под край поля');
+  });
+
+  testWidgets('без крестовины маршрут можно ответить свайпом прямо по карте', (tester) async {
+    await state.set('psygames_direction_controls_navigator', '0');
+    await open(tester, window: const Size(360, 640));
+    await toRecall(tester);
+    expect(shown('nav-choice-north'), isFalse);
+    final map = find.byKey(const Key('nav-map-swipe'));
+    expect(map.hitTestable(), findsOneWidget);
+    final round = roundFor(1);
+    for (final d in round.routeDirections) {
+      await tester.drag(map, swipeFor(rotateCardinal(d, round.mapRotation)));
+      await tester.pump();
+    }
+    expect(reports.single['errors'], 0);
   });
 
   testWidgets('🔴 время паузы не входит в длительность партии', (tester) async {

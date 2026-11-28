@@ -21,7 +21,7 @@ import 'profiles.dart';
 import 'screen_ui.dart';
 import 'section_header_surface.dart';
 import 'shared_state.dart';
-import 'training_history.dart' show Wall, deviceWall;
+import 'training_history.dart' show Wall, deviceWall, levelTitleKeys;
 import 'walking_pet.dart' show PetFrames, PetSpec;
 import 'web_theme.dart';
 import '../synapse/synapse_feed.dart';
@@ -34,9 +34,8 @@ import '../synapse/synapse_feed.dart';
 /// точка рта от веба, полёт — кривой `PetTreat` (0,9 с, к концу тает). Нажатия — действия веба.
 /// Размеры — из `styles` веб-экрана.
 ///
-/// 🗨 СИНАПС (задача 852e4b4a, решение Дениса 04.10): после партии в ТОМ ЖЕ пузыре — реплики ядра по
-/// фактам партии (`synapse/synapse_feed.dart`), «Следующая фраза» листает вторую и третью, «Закрыть»
-/// возвращает приветствие веба. Нет реплик, выключен питомец или нет общей памяти — пузырь как был.
+/// Синапс: одна короткая реплика ниже сцены. Если есть фактическая реплика
+/// после партии, показываем её первой; следующая — только по кнопке речи.
 /// 🔴 ВАРИАНТ Б (задача d6a60b02): есть [state] — модель «Питомца» считается на Dart (`pet_model.dart`)
 /// из общей памяти и пересчитывается по каждой записи (кормление, мытьё, облик — их пишет страница);
 /// что сделало нажатие (действие на портрете, лакомство, реплика, подпись запертого облика), ложится
@@ -79,19 +78,216 @@ String _s(Object? v) => v == null ? '' : '$v';
 
 const _violet = Color(0xFF8A68F5);
 
+class _PetStages extends StatelessWidget {
+  const _PetStages({required this.total});
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final stages = [L.t('petStage1'), L.t('petStage2'), L.t('petStage3')];
+    final current = petStageThresholds.lastIndexWhere((at) => total >= at);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        key: const ValueKey('pet-growth-stages'),
+        alignment: WrapAlignment.center,
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (var i = 0; i < stages.length; i++)
+            Semantics(
+              selected: current == i,
+              child: Chip(
+                key: ValueKey('pet-growth-stage-${i + 1}'),
+                avatar: Icon(
+                  current == i
+                      ? Icons.auto_awesome
+                      : (i < current ? Icons.check : Icons.lock_outline),
+                  size: 15,
+                ),
+                backgroundColor: current == i
+                    ? colors.secondaryContainer
+                    : null,
+                label: Text('${stages[i]} · ${petStageThresholds[i]}'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PetRankCard extends StatelessWidget {
+  const _PetRankCard({required this.rank});
+  final _M rank;
+
+  @override
+  Widget build(BuildContext context) {
+    final level = (rank['level'] as num?)?.toInt() ?? 0;
+    final thresholds = (rank['thresholds'] as List? ?? const [])
+        .whereType<num>()
+        .toList();
+    return OutlinedButton(
+      key: const ValueKey('pet-level'),
+      onPressed: thresholds.isEmpty
+          ? null
+          : () => showModalBottomSheet<void>(
+              context: context,
+              useSafeArea: true,
+              isScrollControlled: true,
+              builder: (context) => SizedBox(
+                height: min(560, MediaQuery.sizeOf(context).height * .76),
+                child: ListView(
+                  key: const ValueKey('pet-rank-ladder'),
+                  children: [
+                    for (
+                      var i = 0;
+                      i < thresholds.length && i < levelTitleKeys.length;
+                      i++
+                    )
+                      ListTile(
+                        selected: i == level,
+                        leading: Icon(
+                          i <= level ? Icons.star : Icons.lock_outline,
+                        ),
+                        title: Text(L.t(levelTitleKeys[i])),
+                        subtitle: Text('${L.t('level')} $i'),
+                        trailing: Text('${thresholds[i]} ⭐'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 112, maxWidth: 194),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _s(rank['title']),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                '${L.t('level')} $level · ${rank['balance']} ⭐',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 5),
+              LinearProgressIndicator(
+                value: (rank['progress'] as num?)?.toDouble(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The speech is in normal layout below the portrait. Unrelated rebuilds must
+/// neither restart its timer nor resurrect a phrase that has already expired.
+class _PetSpeech extends StatefulWidget {
+  const _PetSpeech({
+    required this.active,
+    required this.text,
+    required this.revision,
+    required this.factual,
+  });
+  final bool active, factual;
+  final String text;
+  final int revision;
+
+  @override
+  State<_PetSpeech> createState() => _PetSpeechState();
+}
+
+class _PetSpeechState extends State<_PetSpeech> {
+  Timer? _timer;
+  bool _visible = false;
+
+  void _start() {
+    _timer?.cancel();
+    _visible = widget.active && widget.text.trim().isNotEmpty;
+    if (!_visible) return;
+    final seconds = (3 + widget.text.runes.length / 15).clamp(5, 12).ceil();
+    _timer = Timer(Duration(seconds: seconds), () {
+      if (mounted) setState(() => _visible = false);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PetSpeech oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active != oldWidget.active ||
+        widget.text != oldWidget.text ||
+        widget.revision != oldWidget.revision) {
+      _start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_visible) return const SizedBox.shrink();
+    final web = WebTheme.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const ValueKey('pet-bubble'),
+        constraints: const BoxConstraints(maxWidth: 340),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+        decoration: BoxDecoration(
+          color: web.surface,
+          border: Border.all(color: web.border),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          widget.text,
+          key: widget.factual ? const ValueKey('pet-synapse-line') : null,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, height: 1.3, color: web.text),
+        ),
+      ),
+    );
+  }
+}
+
 class _PetScreenState extends State<PetScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   bool _editing = false;
-  bool _speechExpanded = false;
   bool _playing = false;
   int _playHits = 0;
+  bool _foreground = true;
+  int _speechRevision = 0;
+  String? _manualLine, _lastGreeting, _lookCursor;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && mounted && _playing) {
+    final foreground = state == AppLifecycleState.resumed;
+    if (mounted && _foreground != foreground) {
       setState(() {
-        _playing = false;
-        _playHits = 0;
+        _foreground = foreground;
+        if (!foreground) {
+          _playing = false;
+          _playHits = 0;
+        }
       });
     }
   }
@@ -102,6 +298,16 @@ class _PetScreenState extends State<PetScreen>
     if (!widget.active) {
       _playing = false;
       _playHits = 0;
+      _lookCursor = null;
+    } else if (!oldWidget.active) {
+      _manualLine = null;
+      _line = 0;
+      _bubble = null;
+      if (_ownOn) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && widget.active) unawaited(_refresh());
+        });
+      }
     }
   }
 
@@ -166,7 +372,11 @@ class _PetScreenState extends State<PetScreen>
       final ps = Profiles.current.list.isEmpty
           ? await Profiles.load()
           : Profiles.current;
-      _bubble ??= pickPetBubble(d, s.language);
+      _bubble ??= _lastGreeting = pickPetBubble(
+        d,
+        s.language,
+        last: _lastGreeting,
+      );
       final own = petModelFrom(
         s,
         d,
@@ -176,7 +386,16 @@ class _PetScreenState extends State<PetScreen>
         language: s.language,
         bubble: _bubble!,
       );
-      if (mounted) _own.value = withPetPageEvents(own, page);
+      if (mounted) {
+        final merged = withPetPageEvents(own, page);
+        // The page's greeting is static; use it only for a live care reaction.
+        if (_s(_map(page?['portrait'])['state'])
+            case 'eat' || 'groom' || 'wiggle') {
+          _own.value = merged;
+        } else {
+          _own.value = {...merged, 'bubble': _bubble};
+        }
+      }
     } catch (e) {
       debugPrint('PetScreen: own model failed, using the page model ($e)');
       _failed = true;
@@ -697,115 +916,61 @@ class _PetScreenState extends State<PetScreen>
         ),
       );
 
-      // ── Облики ──
-      final skins = SingleChildScrollView(
-        key: const ValueKey('pet-skins'),
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: min(win.width, 520) - 40),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 10,
-            children: [
-              for (final sk in _list(m['skins']))
-                Semantics(
-                  button: true,
-                  selected: sk['on'] == true,
-                  label: _s(sk['a11y']),
-                  excludeSemantics: true,
-                  child: GestureDetector(
-                    key: ValueKey('pet-skin-${sk['id']}'),
-                    onTap: () => _act('skin', [sk['id']]),
-                    child: Opacity(
-                      opacity: ChromeArt.aurora(context) || sk['locked'] != true
-                          ? 1
-                          : .5,
-                      child: Container(
-                        constraints: const BoxConstraints(minWidth: 96),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 8,
-                          horizontal: 14,
-                        ),
-                        decoration: ChromeArt.aurora(context)
-                            ? ChromeArt.panel(context, square: true).copyWith(
-                                border: Border.all(
-                                  color: sk['on'] == true
-                                      ? ChromePilot.selectedSkin
-                                      : Colors.transparent,
-                                  width: sk['on'] == true ? 2 : 1,
-                                ),
-                              )
-                            : BoxDecoration(
-                                color: web.surface,
-                                border: Border.all(
-                                  color: sk['on'] == true
-                                      ? _violet
-                                      : web.border,
-                                  width: sk['on'] == true ? 2 : 1,
-                                ),
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (PetSpec.fromJson(sk['still'])
-                                    case final st?)
-                                  SizedBox.square(
-                                    dimension: 52,
-                                    child: Opacity(
-                                      opacity:
-                                          ChromeArt.aurora(context) &&
-                                              sk['locked'] == true
-                                          ? .55
-                                          : 1,
-                                      child: PetFrames(
-                                        spec: st,
-                                        size: 52,
-                                        origin: widget.origin,
-                                        still: true,
-                                      ),
-                                    ),
-                                  ),
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 3),
-                                  child: Text(
-                                    _s(sk['label']),
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: sk['on'] == true
-                                          ? _violet
-                                          : web.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (sk['locked'] == true)
-                              Positioned(
-                                top: -2,
-                                right: -6,
-                                child: IonIcon(
-                                  'lock-closed',
-                                  key: ValueKey('pet-skin-lock-${sk['id']}'),
-                                  size: 13,
-                                  color: web.textSecondary,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+      // Locked looks can be previewed, but cannot change the saved companion.
+      final skins = _list(m['skins']);
+      final index = skins.indexWhere((sk) => sk['id'] == _lookCursor);
+      final current = skins.indexWhere((sk) => sk['on'] == true);
+      final showing = index >= 0 ? index : max(0, current);
+      final shownSkin = skins.isEmpty ? null : skins[showing];
+      final previewSpec = showing != current && shownSkin != null
+          ? PetSpec.fromJson(shownSkin['still'])
+          : null;
+      final picture = previewSpec == null
+          ? portraitBox
+          : SizedBox.square(
+              key: const ValueKey('pet-portrait'),
+              dimension: portrait,
+              child: PetFrames(
+                key: ValueKey('pet-preview-${shownSkin!['id']}'),
+                spec: previewSpec,
+                size: portrait,
+                origin: widget.origin,
+                still: true,
+              ),
+            );
+      Widget arrow(int delta) {
+        final target = skins[(showing + delta) % skins.length];
+        return IconButton.filledTonal(
+          key: ValueKey(delta < 0 ? 'pet-skin-prev' : 'pet-skin-next'),
+          tooltip: _s(target['a11y']),
+          icon: Icon(delta < 0 ? Icons.chevron_left : Icons.chevron_right),
+          onPressed: () {
+            setState(() {
+              _lookCursor = _s(target['id']);
+              _playing = false;
+              _playHits = 0;
+            });
+            if (target['locked'] != true) _act('skin', [target['id']]);
+          },
+        );
+      }
+
+      final selector = Row(
+        key: const ValueKey('pet-look-selector'),
+        textDirection: TextDirection.ltr,
+        children: [
+          if (skins.length > 1) arrow(-1),
+          Expanded(
+            child: ClipRect(
+              child: FittedBox(
+                fit: BoxFit.contain,
+                alignment: Alignment.bottomCenter,
+                child: picture,
+              ),
+            ),
           ),
-        ),
+          if (skins.length > 1) arrow(1),
+        ],
       );
 
       // ── Уровень, совет, шкалы ──
@@ -840,107 +1005,70 @@ class _PetScreenState extends State<PetScreen>
           ],
         ),
       );
-      // Реплики Синапса после партии — вместо приветствия, пока не закрыты (852e4b4a).
       final synapse = widget.state == null
           ? const <String>[]
           : SynapseFeed.linesFor(widget.state!);
-      if (_line >= synapse.length) _line = 0;
-      Widget synapseLink(String key, String text, VoidCallback onTap) =>
-          Semantics(
-            button: true,
-            label: text,
-            excludeSemantics: true,
-            child: GestureDetector(
-              key: ValueKey(key),
-              behavior: HitTestBehavior.opaque,
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 2),
-                child: Text(
-                  text,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: _violet,
-                  ),
-                ),
-              ),
+      final factual = _manualLine == null && _line < synapse.length;
+      final phrase =
+          _manualLine ?? (factual ? synapse[_line] : _s(m['bubble']));
+      final speechBox = _PetSpeech(
+        active: widget.active && _foreground,
+        text: phrase,
+        factual: factual,
+        revision: _speechRevision,
+      );
+      void sayNext() {
+        setState(() {
+          _speechRevision++;
+          if (factual && _line + 1 < synapse.length) {
+            _line++;
+          } else {
+            final data = _data;
+            _manualLine = data == null
+                ? _s(m['bubble'])
+                : pickPetBubble(
+                    data,
+                    widget.state?.language ?? L.locale,
+                    last: phrase,
+                  );
+          }
+        });
+      }
+
+      final lookRow = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (shownSkin?['locked'] == true)
+            const Icon(Icons.lock_outline, size: 16),
+          Flexible(
+            child: Text(
+              _s(shownSkin?[shownSkin['locked'] == true ? 'a11y' : 'label']),
+              key: const ValueKey('pet-current-look'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.w700, color: web.text),
             ),
-          );
+          ),
+          IconButton(
+            key: const ValueKey('pet-synapse-next'),
+            tooltip: L.t('synapseNextLine'),
+            onPressed: sayNext,
+            icon: const Icon(Icons.chat_bubble_outline, size: 19),
+          ),
+        ],
+      );
       final advice = m['advice'] is Map ? _map(m['advice']) : null;
       final adviceColor = advice == null
           ? _violet
           : cssColor(advice['color'], _violet);
-
-      final speechBox = Container(
-        key: const ValueKey('pet-bubble'),
-        constraints: const BoxConstraints(maxWidth: 260),
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-        decoration: BoxDecoration(
-          color: web.surface,
-          border: Border.all(color: web.border),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(15),
-            topRight: Radius.circular(15),
-            bottomRight: Radius.circular(15),
-            bottomLeft: Radius.circular(4),
-          ),
-        ),
-        child: synapse.isEmpty
-            ? Text(
-                _s(m['bubble']),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  height: 18 / 13,
-                  color: web.text,
-                ),
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    synapse[_line],
-                    key: const ValueKey('pet-synapse-line'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      height: 18 / 13,
-                      color: web.text,
-                    ),
-                  ),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 16,
-                    children: [
-                      if (_line < synapse.length - 1)
-                        synapseLink(
-                          'pet-synapse-next',
-                          '${L.t('synapseNextLine')} ›',
-                          () => setState(() => _line += 1),
-                        ),
-                      synapseLink('pet-synapse-close', L.t('close'), () async {
-                        await SynapseFeed.dismiss(widget.state!);
-                        if (mounted) setState(() => _line = 0);
-                      }),
-                    ],
-                  ),
-                ],
-              ),
-      );
       final aurora = ChromeArt.aurora(context);
       final body = <Widget>[
         if (aurora)
           PetGemConsole(
             name: headerControls,
-            stage: _s(m['stageName']),
-            portrait: portraitBox,
-            speech: speechBox,
-            expandedSpeech: _speechExpanded,
-            onExpand: () => setState(() => _speechExpanded = !_speechExpanded),
+            stage:
+                '${petStageThresholds.where((n) => (int.tryParse(_s(m['total'])) ?? 0) >= n).length}/${petStageThresholds.length}',
+            portrait: selector,
+            look: lookRow,
             playOverlay: _playing ? _toy : null,
             controls: [
               feedBtn,
@@ -952,9 +1080,10 @@ class _PetScreenState extends State<PetScreen>
             ],
           )
         else ...[
-          speechBox,
-          portraitBox,
+          SizedBox(height: portrait, child: selector),
+          lookRow,
         ],
+        speechBox,
         if (!aurora) ...[
           Padding(
             padding: const EdgeInsets.only(top: 2),
@@ -982,28 +1111,18 @@ class _PetScreenState extends State<PetScreen>
         ],
         if (m['lookReason'] != null)
           hint(m['lookReason'], key: const ValueKey('pet-look-reason')),
+        _PetStages(total: int.tryParse(_s(m['total'])) ?? 0),
         Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: Text(
-            aurora ? L.t('auroraPetLook') : _s(m['skinTitle']),
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: web.textSecondary,
-            ),
-          ),
-        ),
-        Padding(padding: const EdgeInsets.only(top: 6), child: skins),
-        Padding(
-          padding: const EdgeInsets.only(top: 14, bottom: 6),
-          // Перенос, а не ряд: на 320×568 с крупным шрифтом две плашки вылезали на 44 px (замер 07.10,
-          // `synapse_test`); помещаются — вид тот же, что у веба.
+          padding: const EdgeInsets.only(top: 12, bottom: 6),
           child: Wrap(
             alignment: WrapAlignment.center,
             spacing: 10,
             runSpacing: 10,
             children: [
-              statusBox(m['level'], m['levelLabel'], 'pet-level'),
+              if (m['profileRank'] is Map)
+                _PetRankCard(rank: _map(m['profileRank']))
+              else
+                statusBox(m['level'], m['levelLabel'], 'pet-level'),
               statusBox(m['total'], m['totalLabel'], 'pet-total'),
             ],
           ),

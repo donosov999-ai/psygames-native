@@ -74,6 +74,29 @@ void main() {
     expect(en, contains(pickPetBubble(data, 'xx', random: Random(2))));
   });
 
+  test('банк питомца: 70 уникальных реплик в каждой из 12 локалей', () {
+    final bank = data.j['simpleLines']! as Map;
+    expect(bank.keys.toSet(), L.locales.toSet());
+    for (final locale in L.locales) {
+      final lines = (bank[locale] as List).cast<String>();
+      expect(lines.length, 70, reason: locale);
+      expect(lines.toSet().length, 70, reason: locale);
+      expect(lines, contains(pickPetBubble(data, '$locale-XX', random: Random(1))));
+    }
+  });
+
+  test('Кибермозг начинается с канонического порога; рост за тренировки отдельно', () {
+    lang('ru');
+    final rules = StatsRules.fromJson(obj('assets/stats_rules.json'));
+    expect(petRank(6999, rules)['level'], 9);
+    expect(petRank(7000, rules)['level'], 10);
+    expect(petRank(7000, rules)['title'], 'Кибермозг');
+    expect(petRank(7000, rules)['progress'], 1);
+    expect(petGrowth(9).left, 1);
+    expect(petGrowth(10).nextStageAt, 30);
+    expect(petGrowth(30).nextStageAt, isNull);
+  });
+
   test('нажатия страницы поверх своей модели: действие, лакомство, реплика, подпись запертого облика', () {
     final own = <String, Object?>{
       'bubble': 'своя',

@@ -8,6 +8,7 @@ import '../../shell/boss_round.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
@@ -16,6 +17,7 @@ import '../../shell/shared_state.dart';
 import '../../shell/suite_switch.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
+import '../../shell/direction_pad.dart';
 
 /// «Выбор-реакция» на Flutter.
 ///
@@ -197,13 +199,17 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return GameShell(
+      profilePlaySurface: true,
+      directionControls: DirectionControlsPreference(
+        widget.state, 'choice_rt', defaultVisible: true, requiredForPlay: true,
+      ),
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
       title: L.t('choiceRt'),
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
-        HudItem(label: L.t('round'), value: '${g.round}/${g.trialsTotal}', icon: Icons.numbers),
-        HudItem(label: L.t('hud_correct'), value: '${g.hits}', icon: Icons.check),
-        HudItem(label: L.t('reaction'), value: '${g.meanRtMs ?? 0}', icon: Icons.bolt),
+        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined, widthSample: '88'),
+        HudItem(label: L.t('round'), value: '${g.round}/${g.trialsTotal}', icon: Icons.numbers, widthSample: '88/88'),
+        HudItem(label: L.t('hud_correct'), value: '${g.hits}', icon: Icons.check, widthSample: '88'),
+        HudItem(label: L.t('reaction'), value: '${g.meanRtMs ?? 0}', icon: Icons.bolt, widthSample: '8888'),
       ],
       onLesson: _game == null
           ? null
@@ -350,10 +356,11 @@ class _Field extends StatelessWidget {
           ),
         );
       case ChoiceRtPhase.playing:
+        final board = GamePlaySurface.boardOf(context);
         final border = switch (flash) {
           ChoiceOutcome.hit => _good,
           ChoiceOutcome.heldOnNeutral => _good,
-          null => Theme.of(context).dividerColor,
+          null => board.boardLine,
           _ => _bad,
         };
         final stim = game.stimulus;
@@ -362,10 +369,13 @@ class _Field extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 180,
-                height: 180,
+              // Keep the response positions fixed. On short phones the
+              // stimulus box, not the buttons, gives back the space.
+              Flexible(child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 180, maxHeight: 180),
+                child: AspectRatio(aspectRatio: 1, child: Container(
                 decoration: BoxDecoration(
+                  color: board.cell,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: border, width: flash == null ? 1 : 3),
                 ),
@@ -385,7 +395,7 @@ class _Field extends StatelessWidget {
                               size: 72,
                               color: Theme.of(context).colorScheme.onSurface),
                 ),
-              ),
+              )))),
               const SizedBox(height: 12),
               Text(L.t('choiceRtHint'), textAlign: TextAlign.center),
               const SizedBox(height: 12),
@@ -441,48 +451,23 @@ class _Pad extends StatelessWidget {
 
   static const double _cell = 64;
 
-  Widget _slot(BuildContext context, ChoiceDirection d) {
-    final live = game.activeDirs.contains(d);
-    if (!live) {
-      return const SizedBox(key: Key('choicert-empty'), width: _cell, height: _cell);
-    }
-    return TapLatency(
-      where: 'Flutter/ChoiceRt',
-      child: SizedBox(
-        width: _cell,
-        height: _cell,
-        child: FilledButton(
-          key: Key('choicert-answer-${d.name}'),
-          onPressed: () => onPick(d),
-          style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-          child: Icon(choiceGlyphIcon(game.params.glyph, d), size: 28),
-        ),
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.ltr,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _slot(context, ChoiceDirection.up),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _slot(context, ChoiceDirection.left),
-                  const SizedBox(width: 8),
-                  _slot(context, ChoiceDirection.down),
-                  const SizedBox(width: 8),
-                  _slot(context, ChoiceDirection.right),
-                ],
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: DirectionPad(
+          cell: _cell,
+          gap: 8,
+          rowGap: 8,
+          emptyKey: const Key('choicert-empty'),
+          latencyTag: 'Flutter/ChoiceRt',
+          slots: {
+            for (final d in game.activeDirs)
+              PadDirection.values.byName(d.name): DirectionPadAction(
+                key: Key('choicert-answer-${d.name}'),
+                onPressed: () => onPick(d),
+                icon: choiceGlyphIcon(game.params.glyph, d),
               ),
-            ],
-          ),
+          },
         ),
       );
 }

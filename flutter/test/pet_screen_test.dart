@@ -74,7 +74,7 @@ void main() {
     expect(t.takeException(), isNull);
   }, skip: !uiMotionPilot);
 
-  testWidgets('🔴 портрет — кадры действия веба; реплика, стадия, рост, облики, уровень, совет, шкалы', (t) async {
+  testWidgets('портрет, рост, стрелки обликов и реплика без перекрытия', (t) async {
     final m = load('pet_model.json');
     await mount(t, m);
     expect(key('pet-frames-idle'), findsOneWidget);
@@ -83,12 +83,13 @@ void main() {
     expect(find.text(m['bubble'] as String), findsOneWidget);
     expect(find.text(m['stageName'] as String), findsOneWidget);
     expect(find.text(part(m, 'growth')['text'] as String), findsOneWidget);
-    for (final s in list(m['skins'])) {
-      final card = t.widget<Container>(find.descendant(of: key('pet-skin-${s['id']}'), matching: find.byType(Container)).first);
-      final b = ((card.decoration! as BoxDecoration).border! as Border).top;
-      expect(b.width, s['on'] == true ? 2 : 1, reason: '${s['id']}');
-      expect(key('pet-skin-lock-${s['id']}'), s['locked'] == true ? findsOneWidget : findsNothing);
-    }
+    expect(t.getRect(key('pet-bubble')).top, greaterThanOrEqualTo(t.getRect(key('pet-portrait')).bottom));
+    expect(key('pet-skins'), findsNothing);
+    expect(key('pet-skin-prev'), findsOneWidget);
+    expect(key('pet-skin-next'), findsOneWidget);
+    expect(key('pet-growth-stage-1'), findsOneWidget);
+    expect(key('pet-growth-stage-2'), findsOneWidget);
+    expect(key('pet-growth-stage-3'), findsOneWidget);
     expect(find.descendant(of: key('pet-total'), matching: find.text(m['total'] as String)), findsOneWidget);
     expect(find.text(part(m, 'advice')['body'] as String), findsOneWidget);
     for (final k in list(m['skills'])) {
@@ -117,12 +118,13 @@ void main() {
 
   testWidgets('🔴 забота, облик, совет, «назад» — действия веба; накормленный «Угостить» молчит', (t) async {
     final m = load('pet_model.json');
+    m['skins'] = [for (final sk in list(m['skins'])) {...sk, 'locked': false}];
     await mount(t, m);
     await t.tap(key('pet-feed'));
     for (final c in list(m['care'])) {
       if (c['enabled'] == true) await t.tap(key('pet-care-${c['id']}'));
     }
-    await t.tap(key('pet-skin-robot'));
+    await t.tap(key('pet-skin-next'));
     await t.tap(key('pet-advice'));
     await t.tap(key('pet-back'));
     expect(js, [
@@ -143,6 +145,57 @@ void main() {
     await t.tap(key('pet-feed'));
     await t.tap(key('pet-care-wash'));
     expect(js, isEmpty, reason: 'накормлен и помыт сегодня — кнопки молчат');
+  });
+
+  testWidgets('запертый облик видно, но он не сохраняется', (t) async {
+    final m = load('pet_model.json');
+    m['skins'] = [
+      for (final skin in list(m['skins']))
+        if (skin['id'] == 'robot') {...skin, 'locked': true} else skin,
+    ];
+    await mount(t, m);
+    await t.tap(key('pet-skin-next'));
+    await t.pump();
+    expect(key('pet-preview-robot'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_outline), findsWidgets);
+    expect(js, isEmpty);
+    await t.tap(key('pet-skin-prev'));
+    await t.pump();
+    expect(key('pet-frames-idle'), findsOneWidget);
+    expect(js.single, contains('.skin("cat")'));
+  });
+
+  testWidgets('реплика исчезает и обычное обновление её не возвращает', (t) async {
+    final m = {...load('pet_model.json'), 'bubble': 'Привет!'};
+    await mount(t, m);
+    final portrait = t.getRect(key('pet-portrait'));
+    await t.pump(const Duration(seconds: 4));
+    expect(key('pet-bubble'), findsOneWidget);
+    ScreenUi.model(route).value = {...m, 'level': '7'};
+    await t.pump(const Duration(seconds: 1));
+    expect(key('pet-bubble'), findsNothing);
+    expect(t.getRect(key('pet-portrait')), portrait);
+    await t.tap(key('pet-synapse-next'));
+    await t.pump();
+    expect(key('pet-bubble'), findsOneWidget);
+  });
+
+  testWidgets('ранг Кибермозг открывает лестницу с порогами', (t) async {
+    final m = load('pet_model.json');
+    m['profileRank'] = {
+      'level': 10,
+      'title': 'Кибермозг',
+      'balance': 7000,
+      'progress': 1.0,
+      'thresholds': [0, 80, 200, 400, 700, 1100, 1700, 2500, 3600, 5000, 7000],
+    };
+    await mount(t, m);
+    expect(find.descendant(of: key('pet-level'), matching: find.text('Кибермозг')), findsOneWidget);
+    await t.tap(key('pet-level'));
+    await t.pumpAndSettle();
+    expect(key('pet-rank-ladder'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('7000 ⭐'), 300, scrollable: find.descendant(of: key('pet-rank-ladder'), matching: find.byType(Scrollable)));
+    expect(find.text('7000 ⭐'), findsOneWidget);
   });
 
   testWidgets('🔴 имя: тап — правка на месте с текущим именем; «✓» — saveName(текст)', (t) async {

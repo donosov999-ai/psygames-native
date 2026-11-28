@@ -126,7 +126,7 @@ void main() {
       await t.pump();
     }
 
-    testWidgets('🔴 первая реплика вместо приветствия; «Следующая фраза» листает; «Закрыть» — приветствие', (t) async {
+    testWidgets('одна фактическая реплика за раз, до следующей — только по нажатию', (t) async {
       final s = await stateWith({});
       final lines = await t.runAsync(() => winSchulte(s)) ?? const <String>[];
       expect(lines.length, greaterThan(1), reason: 'есть что листать: $lines');
@@ -139,12 +139,11 @@ void main() {
         await t.pump();
         expect(find.text(lines[i]), findsOneWidget);
       }
-      expect(find.byKey(const ValueKey('pet-synapse-next')), findsNothing, reason: 'последняя — листать некуда');
-      await t.tap(find.byKey(const ValueKey('pet-synapse-close')));
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(seconds: 13));
+      expect(find.byKey(const ValueKey('pet-bubble')), findsNothing);
+      await t.tap(find.byKey(const ValueKey('pet-synapse-next')));
       await t.pump();
       expect(find.text(greeting), findsOneWidget);
-      expect(s.get(SynapseFeed.linesKey('nzt48')), isNull);
     });
 
     testWidgets('320×568 и крупный шрифт: пузырь с кнопками помещается', (t) async {
@@ -152,8 +151,10 @@ void main() {
       await t.runAsync(() => winSchulte(s));
       await mount(t, s, size: const Size(320, 568), text: 1.3);
       expect(t.takeException(), isNull);
-      final close = t.getRect(find.byKey(const ValueKey('pet-synapse-close')));
-      expect(close.right <= 320 && close.left >= 0, isTrue, reason: '$close');
+      final bubble = t.getRect(find.byKey(const ValueKey('pet-bubble')));
+      final pet = t.getRect(find.byKey(const ValueKey('pet-portrait')));
+      expect(bubble.right <= 320 && bubble.left >= 0, isTrue, reason: '$bubble');
+      expect(bubble.top, greaterThanOrEqualTo(pet.bottom));
     });
 
     testWidgets('без общей памяти — пузырь как был', (t) async {

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../../shell/direction_pad.dart';
+import '../../shell/game_play_surface.dart';
 import 'geometry.dart';
 import 'session.dart';
 import 'strings.dart';
@@ -105,7 +107,7 @@ class NavigatorMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final board = GamePlaySurface.boardOf(context);
     final round = session.round;
     final n = round.gridSize;
     final cell = side / n;
@@ -140,8 +142,8 @@ class NavigatorMap extends StatelessWidget {
             : onRoute
             ? navigatorGradient[0]
             : branches.contains(key)
-            ? scheme.surfaceContainerHighest
-            : scheme.surface;
+            ? board.cellAlt
+            : board.cell;
         final ink = navigatorOn(background);
         cells.add(
           Positioned(
@@ -153,7 +155,7 @@ class NavigatorMap extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: background,
-                border: Border.all(color: scheme.outlineVariant, width: 0.5),
+                border: Border.all(color: board.boardLine, width: 0.5),
               ),
               child: Stack(
                 alignment: Alignment.center,
@@ -233,9 +235,9 @@ class NavigatorMap extends StatelessWidget {
         height: side,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: scheme.surface,
+          color: board.cell,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: scheme.outlineVariant),
+          border: Border.all(color: board.boardLine),
         ),
         child: Stack(children: cells),
       ),
@@ -252,11 +254,15 @@ class NavigatorSwipeSurface extends StatefulWidget {
     required this.hint,
     required this.onSwipe,
     this.compact = false,
+    this.child,
+    this.surfaceKey = const Key('nav-swipe'),
   });
 
   final String label;
   final String hint;
   final void Function(double dx, double dy) onSwipe;
+  final Widget? child;
+  final Key surfaceKey;
 
   /// Низкое поле (360×640): ниже и мельче — иначе ответ уходит за край.
   final bool compact;
@@ -271,6 +277,7 @@ class _NavigatorSwipeSurfaceState extends State<NavigatorSwipeSurface> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final board = GamePlaySurface.boardOf(context);
     // 🔴 ЖЕСТ БЕРЁТСЯ С 12 ТОЧЕК, КАК У ВЕБА (`onMoveShouldSetPanResponder: hypot >= 12`). У Flutter
     // протяжка по умолчанию начинается с 36 точек, а засчитывает ядро с 24: свайп в 24–36 точек в
     // вебе — ответ, здесь пропал бы молча. И вертикальный свайп перехватила бы прокрутка поля — её
@@ -281,7 +288,7 @@ class _NavigatorSwipeSurfaceState extends State<NavigatorSwipeSurface> {
       child: Semantics(
         label: '${widget.label}. ${widget.hint}',
         child: GestureDetector(
-          key: const Key('nav-swipe'),
+          key: widget.surfaceKey,
           behavior: HitTestBehavior.opaque,
           // Сдвиг — от точки КАСАНИЯ, как `gesture.dx` у `PanResponder` веба. По умолчанию жест
           // отсчитывается от места, где он выиграл спор жестов, и первые 18 точек пропадают:
@@ -291,13 +298,13 @@ class _NavigatorSwipeSurfaceState extends State<NavigatorSwipeSurface> {
           onPanUpdate: (d) => _travel += d.delta,
           onPanEnd: (_) => widget.onSwipe(_travel.dx, _travel.dy),
           onPanCancel: () => _travel = Offset.zero,
-          child: Container(
+          child: widget.child ?? Container(
             constraints: BoxConstraints(minHeight: widget.compact ? 64 : 96),
             padding: EdgeInsets.all(widget.compact ? 8 : 14),
             decoration: BoxDecoration(
-              color: scheme.surface,
+              color: board.cell,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: scheme.outlineVariant),
+              border: Border.all(color: board.boardLine),
             ),
             child: ExcludeSemantics(
               child: Column(
@@ -332,9 +339,7 @@ class _NavigatorSwipeSurfaceState extends State<NavigatorSwipeSurface> {
   }
 }
 
-/// Кнопки ответа. Раскладка — как `flexWrap` веба: основа 21 % ширины, но не уже 82, и строка
-/// растягивает свои кнопки на всю ширину. Поэтому на 344 точках в ряд входят три кнопки, а не
-/// четыре, — ровно как в вебе на телефоне шириной 360.
+/// The compass/route uses the shared physical pad; relative turns keep a row.
 class NavigatorChoices extends StatelessWidget {
   const NavigatorChoices({
     super.key,
@@ -355,6 +360,16 @@ class NavigatorChoices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final round = session.round;
+    const positions = {
+      'north': PadDirection.up,
+      'south': PadDirection.down,
+      'west': PadDirection.left,
+      'east': PadDirection.right,
+      'north-west': PadDirection.upLeft,
+      'north-east': PadDirection.upRight,
+      'south-west': PadDirection.downLeft,
+      'south-east': PadDirection.downRight,
+    };
     final items = <({String id, String glyph, String label, Object value})>[
       if (round.mode == NavigatorMode.routeRecall)
         for (final d in Cardinal.values)
@@ -381,6 +396,16 @@ class NavigatorChoices extends StatelessWidget {
             value: h,
           ),
     ];
+    if (round.mode != NavigatorMode.turnSequence) {
+      return DirectionPad(slots: {
+        for (final item in items)
+          positions[item.id]!: DirectionPadAction(
+            key: Key('nav-choice-${item.id}'),
+            label: item.label,
+            onPressed: () => onAnswer(item.value),
+          ),
+      });
+    }
     return LayoutBuilder(
       builder: (context, c) {
         const gap = 8.0;

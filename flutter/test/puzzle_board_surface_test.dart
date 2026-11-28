@@ -1,0 +1,40 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/puzzles/board_surface.dart';
+import 'package:psygames_flutter/games/puzzles/ladder.dart';
+
+double contrast(Color a, Color b) {
+  final x = a.computeLuminance() + .05;
+  final y = b.computeLuminance() + .05;
+  return x > y ? x / y : y / x;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('every Tatham mode opts into a themed board surface', () async {
+    await PuzzleModes.load();
+    expect(PuzzleModes.all, hasLength(42));
+    for (final mode in PuzzleModes.all.keys) {
+      for (final brightness in Brightness.values) {
+        final colours = puzzleBoardSurface(mode, Colors.white, brightness);
+        expect(colours[0], isNotNull, reason: mode);
+      }
+    }
+  });
+
+  test('Rail clues and laid tracks stay distinct on both cell backgrounds', () {
+    for (final brightness in Brightness.values) {
+      final colours = puzzleBoardSurface(
+        'Train Tracks',
+        Colors.white,
+        brightness,
+      );
+      expect(colours.keys, unorderedEquals([0, 1, 2, 5]));
+      expect(colours[0], isNot(colours[1]));
+      expect(contrast(colours[5]!, colours[0]!), greaterThan(3));
+      expect(contrast(colours[5]!, colours[1]!), greaterThan(3));
+      expect(contrast(colours[5]!, Colors.black), greaterThan(3));
+    }
+  });
+}

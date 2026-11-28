@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import '../../shell/direction_pad.dart';
+import '../../shell/game_play_surface.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
@@ -217,6 +220,15 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     _move(Command.line(kind, index, amount: amount));
   }
 
+  void _swipeShift(int cell, PadDirection direction) {
+    final deal = _deal;
+    if (deal == null || _won || deal.task?.locked.contains(cell) == true) return;
+    setState(() => _selection = cell);
+    final horizontal = direction == PadDirection.left || direction == PadDirection.right;
+    final backwards = direction == PadDirection.left || direction == PadDirection.up;
+    _shift(horizontal ? CommandKind.row : CommandKind.column, backwards ? -1 : 1);
+  }
+
   /// Тычок по клетке: у сети и сдвигов выбирается сама клетка, у поворота чисел — блок 2×2,
   /// поэтому выбор прижимается к полю: блок не может начаться в последней строке или столбце.
   ///
@@ -281,9 +293,24 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     final deal = _deal;
     final playing = _phase == LabPhase.playing && deal != null;
     final level = deal?.task?.level ?? 0;
+    final directions = isShift(_mode)
+        ? DirectionControlsPreference(widget.state, 'spatial_lab_${_mode.name}', defaultVisible: true)
+        : null;
+
+    Widget playField(double height, {required bool showDirections}) => _PlayField(
+          mode: _mode,
+          deal: deal!,
+          selection: _selection,
+          won: _won,
+          height: height,
+          onPick: _pick,
+          onSwipe: showDirections ? null : _swipeShift,
+        );
 
     return GameShell(
       title: _title,
+      directionControls: directions,
+      profilePlaySurface: true,
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
       onRules: () => _showRules(context),
       hud: [
@@ -296,7 +323,10 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
             icon: Icons.swap_horiz,
           ),
         if (playing && level == 0)
-          HudItem(label: L.t('mode'), value: L.t('spatialFreePlay'), icon: Icons.all_inclusive),
+          HudItem(
+            label: L.t('mode'), value: L.t('spatialFreePlay'), widthSample: L.t('spatialFreePlay'),
+            icon: Icons.all_inclusive, priority: HudPriority.essential,
+          ),
       ],
       field: (context, h) => playing && _won
           ? SizedBox(height: h, child: _result(level))
@@ -304,16 +334,10 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
           ? AnswerMark(
               feedback: _feedback,
               value: 'board',
-              child: _PlayField(
-                mode: _mode,
-                deal: deal,
-                selection: _selection,
-                won: _won,
-                height: h,
-                onPick: _pick,
-              ),
+              child: directions?.watch((shown) => playField(h, showDirections: shown))
+                  ?? playField(h, showDirections: true),
             )
-          : _config(context),
+          : _config(context, directions),
       auxRow: playing
           ? AuxBar(
               children: [
@@ -351,10 +375,15 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
             )
           : null,
       // Решено — итог на поле ([_result]), полоса пустая.
-      toolbar: playing ? (_won ? null : _controls(context, deal)) : _configToolbar(context),
+      toolbar: playing
+          ? _won
+              ? null
+              : directions?.watch((shown) => shown ? _controls(context, deal) : const SizedBox.shrink())
+                  ?? _controls(context, deal)
+          : _configToolbar(context),
       pauseActions: [
         PauseAction(
-          label: L.t('settings'),
+          label: L.t(directions == null ? 'settings' : 'mode'),
           icon: Icons.tune,
           onPressed: () => setState(() => _phase = LabPhase.config),
         ),
@@ -380,7 +409,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
 
   // ─── настройка ──────────────────────────────────────────────────────────
 
-  Widget _config(BuildContext context) {
+  Widget _config(BuildContext context, DirectionControlsPreference? directions) {
     final scheme = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -435,6 +464,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
           key: const Key('про-ступень'),
           style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
         ),
+        if (directions != null) directions.checkbox(),
       ],
     );
   }
@@ -557,25 +587,21 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
       child: isShift(_mode)
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+          ? Center(
+              heightFactor: 1,
+              child: DirectionPad(slots: {
                 for (final a in [
-                  (CommandKind.row, -1, '←', L.t('spatialLabShiftRowLeft'), 'shift-row-left'),
-                  (CommandKind.row, 1, '→', L.t('spatialLabShiftRowRight'), 'shift-row-right'),
-                  (CommandKind.column, -1, '↑', L.t('spatialLabShiftColUp'), 'shift-col-up'),
-                  (CommandKind.column, 1, '↓', L.t('spatialLabShiftColDown'), 'shift-col-down'),
-                ]) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: FilledButton(
-                      key: Key(a.$5),
-                      onPressed: () => _shift(a.$1, a.$2),
-                      child: Semantics(label: a.$4, child: Text(a.$3, style: const TextStyle(fontSize: 20))),
-                    ),
+                  (PadDirection.left, CommandKind.row, -1, L.t('spatialLabShiftRowLeft'), 'shift-row-left'),
+                  (PadDirection.right, CommandKind.row, 1, L.t('spatialLabShiftRowRight'), 'shift-row-right'),
+                  (PadDirection.up, CommandKind.column, -1, L.t('spatialLabShiftColUp'), 'shift-col-up'),
+                  (PadDirection.down, CommandKind.column, 1, L.t('spatialLabShiftColDown'), 'shift-col-down'),
+                ])
+                  a.$1: DirectionPadAction(
+                    key: Key(a.$5),
+                    label: a.$4,
+                    onPressed: () => _shift(a.$2, a.$3),
                   ),
-                ],
-              ],
+              }),
             )
           : Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -606,6 +632,7 @@ class _PlayField extends StatelessWidget {
     required this.won,
     required this.height,
     required this.onPick,
+    this.onSwipe,
   });
 
   final LabMode mode;
@@ -614,6 +641,7 @@ class _PlayField extends StatelessWidget {
   final bool won;
   final double height;
   final void Function(int) onPick;
+  final void Function(int cell, PadDirection direction)? onSwipe;
 
   @override
   Widget build(BuildContext context) {
@@ -626,8 +654,38 @@ class _PlayField extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, c) {
-        final side = math.min(c.maxWidth - 24, height - 56).clamp(120.0, 520.0).toDouble();
+        final side = math.min(c.maxWidth - 24, height - (onSwipe == null ? 56 : 100)).clamp(120.0, 520.0).toDouble();
         final cell = (side - (n - 1) * 4) / n;
+        Offset? swipeFrom;
+        final grid = SizedBox(
+          width: side,
+          height: side,
+          child: Column(
+            children: [
+              for (var r = 0; r < n; r++) ...[
+                if (r > 0) const SizedBox(height: 4),
+                Row(
+                  children: [
+                    for (var col = 0; col < n; col++) ...[
+                      if (col > 0) const SizedBox(width: 4),
+                      _CellView(
+                        index: r * n + col,
+                        cell: b.cells[r * n + col],
+                        mode: mode,
+                        size: cell,
+                        selected: _isSelected(r, col, n),
+                        locked: deal.task?.locked.contains(r * n + col) ?? false,
+                        highlighted: deal.task?.highlighted.contains(r * n + col) ?? false,
+                        connected: info?.connected.contains(r * n + col) ?? false,
+                        onTap: onPick,
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          ),
+        );
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -647,35 +705,28 @@ class _PlayField extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              width: side,
-              height: side,
-              child: Column(
-                children: [
-                  for (var r = 0; r < n; r++) ...[
-                    if (r > 0) const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        for (var col = 0; col < n; col++) ...[
-                          if (col > 0) const SizedBox(width: 4),
-                          _CellView(
-                            index: r * n + col,
-                            cell: b.cells[r * n + col],
-                            mode: mode,
-                            size: cell,
-                            selected: _isSelected(r, col, n),
-                            locked: deal.task?.locked.contains(r * n + col) ?? false,
-                            highlighted: deal.task?.highlighted.contains(r * n + col) ?? false,
-                            connected: info?.connected.contains(r * n + col) ?? false,
-                            onTap: onPick,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ],
+            if (onSwipe == null)
+              grid
+            else ...[
+              GestureDetector(
+                key: const Key('spatial-line-swipe'),
+                behavior: HitTestBehavior.opaque,
+                dragStartBehavior: DragStartBehavior.down,
+                onPanStart: (d) => swipeFrom = d.localPosition,
+                onPanEnd: (d) {
+                  final from = swipeFrom;
+                  if (from == null) return;
+                  final direction = lineSwipeDirection(d.localPosition - from);
+                  if (direction == null) return;
+                  final row = (from.dy / (cell + 4)).floor().clamp(0, n - 1);
+                  final col = (from.dx / (cell + 4)).floor().clamp(0, n - 1);
+                  onSwipe!(row * n + col, direction);
+                },
+                child: grid,
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(L.t('directionPadSwipeLine'), textAlign: TextAlign.center),
+            ],
           ],
         );
       },
@@ -715,24 +766,25 @@ class _CellView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final pipes = isNetwork(mode);
+    final board = GamePlaySurface.boardOf(context);
+    Color tinted(Color accent) => Color.alphaBlend(accent.withValues(alpha: .20), board.cell);
     return SizedBox(
       width: size,
       height: size,
       child: Material(
         key: Key('клетка$index'),
         color: locked
-            ? scheme.surfaceContainerHigh
+            ? board.cellAlt
             : highlighted
-            ? scheme.tertiaryContainer
+            ? tinted(board.highlight)
             : selected
-            ? scheme.secondaryContainer
-            : scheme.surfaceContainerHighest,
+            ? tinted(board.selected)
+            : board.cell,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
+            color: selected ? board.selected : board.boardLine,
             width: selected ? 2.5 : 1,
           ),
         ),
@@ -745,7 +797,7 @@ class _CellView extends StatelessWidget {
                     maskAt(cell),
                     source: cell.id == 0,
                     connected: connected,
-                    colour: connected ? scheme.primary : scheme.onSurfaceVariant,
+                    colour: connected ? board.link : board.onCell,
                   ),
                 )
               : Center(
@@ -753,6 +805,7 @@ class _CellView extends StatelessWidget {
                     '${cell.id + 1}',
                     style: TextStyle(
                       fontSize: math.max(12, size * 0.4),
+                      color: board.onCell,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

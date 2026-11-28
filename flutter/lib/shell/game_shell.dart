@@ -5,10 +5,13 @@ import 'aurora_glass.dart';
 import 'aux_action.dart';
 import 'aurora_scope.dart';
 import 'design_template.dart';
+import 'direction_pad.dart';
+import 'crystal_palette.dart';
 import 'game_clock.dart';
 import 'game_colors.dart';
 import 'feedback_fab.dart';
 import 'game_about.dart';
+import 'game_hud.dart';
 import 'game_pet.dart';
 import 'game_rules.dart';
 import 'l10n.dart';
@@ -21,6 +24,8 @@ import 'game_preset.dart';
 import 'warmup_owner.dart';
 import 'warmup_step_bridge.dart';
 import 'lesson.dart';
+
+export 'game_hud.dart' show HudItem, HudPriority;
 
 /// Present only in a manual pre-game phase. A null callback keeps it visibly
 /// disabled while preparing; an absent action does not reserve space.
@@ -55,6 +60,8 @@ class GameShell extends StatelessWidget {
     this.onRules,
     this.onLesson,
     this.pauseActions = const [],
+    this.directionControls,
+    this.profilePlaySurface = false,
     this.levelMap = true,
     this.playLevel,
     this.levelRule,
@@ -114,6 +121,13 @@ class GameShell extends StatelessWidget {
 
   /// Пункты меню паузы: те же служебные действия плюс выход.
   final List<PauseAction> pauseActions;
+
+  /// Optional settings for games with on-screen directional input.
+  final DirectionControlsPreference? directionControls;
+
+  /// Use the profile surface behind the board. Independent of input: a game
+  /// played entirely by touch can share the same backdrop.
+  final bool profilePlaySurface;
 
   /// Карта уровней каркаса в паузе (общая для всех игр с лестницей). `false` — у партии сейчас нет
   /// лестницы (режим «Свободно», малыши, пилот), хотя объект лестницы у экрана есть.
@@ -265,11 +279,17 @@ class GameShell extends StatelessWidget {
           onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
         ),
       );
+      final dark = frame.brightness == Brightness.dark;
+      final profileColor = profilePlaySurface
+          ? frame.extension<CrystalPalette>()?.tabBackground(dark)
+          : null;
       return Scaffold(
-        backgroundColor: auroraToken('background', dark: frame.brightness == Brightness.dark),
+        backgroundColor: profileColor ?? auroraToken('background', dark: dark),
         // Тот же фон, что у паузы (стандарт: стекло и золото на глубоком синем).
         body: _withAnswerFeedback(DecoratedBox(
-          decoration: AuroraGlass.backdrop(frame.brightness == Brightness.dark, lightPilot: auroraTransparentField),
+          decoration: profileColor == null
+              ? AuroraGlass.backdrop(dark, lightPilot: auroraTransparentField || profilePlaySurface)
+              : BoxDecoration(color: profileColor),
           child: SafeArea(child: spot == null ? body : LevelRuleWatcher(spot: spot, child: body)),
         )),
       );
@@ -425,7 +445,7 @@ class GameShell extends StatelessWidget {
       ];
       return items.isEmpty && hudTrailing == null
           ? const SizedBox.shrink()
-          : _HudRow(items: items, trailing: fieldOnly ? null : hudTrailing);
+          : GameHud(items: items, trailing: fieldOnly ? null : hudTrailing);
     },
   );
 
@@ -503,21 +523,22 @@ class GameShell extends StatelessWidget {
    */
   Widget _auroraBody(BuildContext context, ThemeData frame, Widget header) {
     Widget chrome(Widget w) => Theme(data: frame, child: w);
+    final transparent = auroraTransparentField || profilePlaySurface;
     return Column(children: [
       chrome(header),
       if (hud.isNotEmpty || hudTrailing != null)
-        chrome(_HudRow(items: hud, aurora: true, trailing: hudTrailing)),
+        chrome(GameHud(items: hud, aurora: true, trailing: hudTrailing)),
       Expanded(
         key: const Key('game-field'),
         child: ColoredBox(
-          color: auroraTransparentField ? Colors.transparent : Theme.of(context).scaffoldBackgroundColor,
+          color: transparent ? Colors.transparent : Theme.of(context).scaffoldBackgroundColor,
           child: _fieldArea(),
         ),
       ),
       if (toolbar != null)
         Container(
             width: double.infinity,
-            color: auroraTransparentField ? Colors.transparent : Theme.of(context).colorScheme.surface,
+            color: transparent ? Colors.transparent : Theme.of(context).colorScheme.surface,
             child: toolbar),
       chrome(_AuroraGameBar(
         onPause: () => _pause(context),
@@ -683,6 +704,7 @@ class GameShell extends StatelessWidget {
           about: GameAboutData.of(LevelLadder.current?.gameId),
           hud: hud,
           actions: actions,
+          directionControls: directionControls,
           onLeave: () => _leave(context),
           frame: auroraFrameOf(context),
         ),
@@ -716,6 +738,7 @@ class _PauseScreen extends StatelessWidget {
     this.about,
     required this.hud,
     required this.actions,
+    this.directionControls,
     required this.onLeave,
     this.frame,
   });
@@ -728,7 +751,15 @@ class _PauseScreen extends StatelessWidget {
 
   final List<HudItem> hud;
   final List<PauseAction> actions;
+  final DirectionControlsPreference? directionControls;
   final VoidCallback onLeave;
+
+  Widget _gameSettings() => ExpansionTile(
+        key: const Key('pause-game-settings'),
+        leading: const Icon(Icons.settings_outlined),
+        title: Text(L.t('settings')),
+        children: [directionControls!.checkbox()],
+      );
 
   /// Тема «Авроры» — пауза по листу 15; null — Classic.
   final ThemeData? frame;
@@ -814,6 +845,7 @@ class _PauseScreen extends StatelessWidget {
                       button(L.t('exitConfirmStay'), Icons.play_arrow,
                           () => Navigator.of(context).pop(),
                           primary: true, key: const Key('pause-resume')),
+                      if (directionControls != null) _gameSettings(),
                       if (GameExit.feedback != null)
                         button(L.t('feedbackFabLabel'), Icons.bug_report_outlined,
                             GameExit.feedback!, key: const Key('pause-feedback')),
@@ -1073,6 +1105,14 @@ extension on _PauseScreen {
                   ),
                 ),
               ]),
+              if (directionControls != null)
+                Padding(
+                  padding: EdgeInsets.only(top: gap),
+                  child: DecoratedBox(
+                    decoration: AuroraGlass.panel(dark, radius: 18),
+                    child: _gameSettings(),
+                  ),
+                ),
               // «Уровни · Сложность» — пункты игры с `group: 'levels'` одной раскрытой панелью (реф
               // pause-grouped-levels-v4, пилот Codex 31.10): уровни, генератор, дорога сложности рядом,
               // но режимы не сливаются — каждый пункт остаётся своим действием игры.
@@ -1259,13 +1299,6 @@ class _AuroraPauseRulesState extends State<_AuroraPauseRules> {
   }
 }
 
-class HudItem {
-  const HudItem({required this.label, required this.value, this.icon});
-  final String label;
-  final String value;
-  final IconData? icon;
-}
-
 class PauseAction {
   const PauseAction({required this.label, required this.icon, required this.onPressed, this.group});
   final String label;
@@ -1432,12 +1465,10 @@ Widget _gameHeaderIcon({
 class _HudRow extends StatelessWidget {
   const _HudRow({
     required this.items,
-    this.trailing,
     this.aurora = false,
     this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
   });
   final List<HudItem> items;
-  final Widget? trailing;
 
   /// «Аврора»: фишки на поверхности рамки с обводкой, текст — токены рамки.
   final bool aurora;
@@ -1452,7 +1483,6 @@ class _HudRow extends StatelessWidget {
       padding: padding,
       child: Wrap(
         alignment: aurora ? WrapAlignment.center : WrapAlignment.start,
-        crossAxisAlignment: trailing == null ? WrapCrossAlignment.start : WrapCrossAlignment.center,
         spacing: aurora ? 12 : 8,
         runSpacing: 4,
         children: [
@@ -1471,7 +1501,6 @@ class _HudRow extends StatelessWidget {
                 ]),
               ),
             ),
-          ?trailing,
         ],
       ),
     );

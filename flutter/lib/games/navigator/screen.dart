@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
+import '../../shell/direction_pad.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/js_compat.dart';
@@ -177,18 +178,21 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     final session = _session;
     if (s == null || session == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final done = session.phase == NavigatorPhase.result;
+    final directions = DirectionControlsPreference(widget.state, 'navigator', defaultVisible: true);
     return Focus(
       focusNode: _keys,
       autofocus: true,
       onKeyEvent: _onKey,
       child: GameShell(
         title: L.t('navigator'),
+        directionControls: directions,
+        profilePlaySurface: true,
         onLesson: () => openDemoLesson(context, title: L.t('navigator'), trials: navigatorLessonTrials(s)),
         hud: [HudItem(label: L.t('level'), value: '$_level', icon: Icons.flag_outlined)],
         field: (context, h) => AnswerMark(
           feedback: _answerFeedback,
           value: 'answer',
-          child: _field(context, h, s, session),
+          child: directions.watch((shown) => _field(context, h, s, session, shown)),
         ),
         auxRow: AuxBar(children: [
           AuxAction(inPause: true, icon: Icons.refresh, label: s.t('restart'), onPressed: done ? null : _restart),
@@ -200,7 +204,7 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     );
   }
 
-  Widget _field(BuildContext context, double h, NavigatorStrings s, NavigatorSession session) {
+  Widget _field(BuildContext context, double h, NavigatorStrings s, NavigatorSession session, bool showDirections) {
     switch (session.phase) {
       case NavigatorPhase.rules:
         return _RulesView(
@@ -256,11 +260,11 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
         return const SizedBox.shrink();
       case NavigatorPhase.study:
       case NavigatorPhase.recall:
-        return _play(context, h, s, session);
+        return _play(context, h, s, session, showDirections);
     }
   }
 
-  Widget _play(BuildContext context, double h, NavigatorStrings s, NavigatorSession session) {
+  Widget _play(BuildContext context, double h, NavigatorStrings s, NavigatorSession session, bool showDirections) {
     final scheme = Theme.of(context).colorScheme;
     final round = session.round;
     final isStudy = session.phase == NavigatorPhase.study;
@@ -278,6 +282,7 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
       NavigatorMode.homeDirection => s.t('homePrompt'),
     };
     final turnMode = round.mode == NavigatorMode.turnSequence;
+    final homePad = round.mode == NavigatorMode.homeDirection && showDirections;
     final squareMap = !turnMode && (isStudy || !round.hideMapDuringRecall);
 
     // Невидимое, но с размером: шапка держит место под более длинный из двух заголовков, строка
@@ -331,21 +336,29 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
       style: TextStyle(fontSize: 14, height: 1.43, fontWeight: FontWeight.w800, color: scheme.onSurfaceVariant),
     );
 
-    final answers = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        NavigatorSwipeSurface(
-          label: prompt,
-          hint: s.t('swipeHint'),
-          compact: compact,
-          onSwipe: (dx, dy) => _update((x) => handleNavigatorSwipe(x, dx, dy, _now())),
-        ),
-        SizedBox(height: compact ? 6 : 10),
-        NavigatorChoices(session: session, strings: s, onAnswer: _answer, compact: compact),
-      ],
+    void swipe(double dx, double dy) => _update((x) => handleNavigatorSwipe(x, dx, dy, _now()));
+    final swipeSurface = NavigatorSwipeSurface(
+      label: prompt,
+      hint: s.t('swipeHint'),
+      compact: compact,
+      onSwipe: swipe,
     );
+    final choices = NavigatorChoices(session: session, strings: s, onAnswer: _answer, compact: compact);
+    final answers = switch ((showDirections, homePad, turnMode)) {
+      (false, _, _) => swipeSurface,
+      (true, true, _) => Center(heightFactor: 1, child: choices),
+      (true, false, true) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [swipeSurface, SizedBox(height: compact ? 6 : 10), choices],
+      ),
+      _ => Row(children: [
+        Expanded(child: swipeSurface),
+        const SizedBox(width: 8),
+        choices,
+      ]),
+    };
 
-    final Widget map;
+    Widget map;
     if (turnMode) {
       map = isStudy ? NavigatorTurnStudy(session: session, strings: s, compact: compact) : const SizedBox.shrink();
     } else if (squareMap) {
@@ -360,6 +373,15 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
       );
     } else {
       map = NavigatorHiddenMap(strings: s);
+    }
+    if (!isStudy && (homePad || (!showDirections && !turnMode))) {
+      map = NavigatorSwipeSurface(
+        surfaceKey: homePad ? const Key('nav-swipe') : const Key('nav-map-swipe'),
+        label: prompt,
+        hint: s.t('swipeHint'),
+        onSwipe: swipe,
+        child: map,
+      );
     }
 
     // 🔴 ЗАПАС ПОД ОРГАНЫ ОТВЕТА ПРИ ИЗУЧЕНИИ — ТОЛЬКО ТАМ, ГДЕ КАРТА ВИДНА И В ОТВЕТЕ (ступени 1–5):
@@ -388,8 +410,8 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
           squareMap: squareMap,
           gap: compact ? 6 : 10,
           header: header,
-          // У «Домой» строка хода — дословно вопрос с поля свайпа; на низком поле второй раз его не пишем.
-          progress: compact && round.mode == NavigatorMode.homeDirection
+          // Без кнопок у «Домой» вопрос уже написан в полосе свайпа.
+          progress: compact && round.mode == NavigatorMode.homeDirection && !homePad
               ? const SizedBox.shrink()
               : !isStudy
                   ? progressLine

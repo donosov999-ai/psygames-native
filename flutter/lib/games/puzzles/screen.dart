@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import '../../shell/direction_pad.dart';
+import '../../shell/game_play_surface.dart';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
@@ -29,6 +31,7 @@ import 'ladder.dart';
 import 'step_title.dart';
 import 'undead_glyph.dart';
 import 'zoom.dart';
+import 'board_surface.dart';
 
 /// ГОЛОВОЛОМКИ ТЭТХЭМА на общем каркасе: один экран на все режимы.
 ///
@@ -92,6 +95,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   List<PuzzleStep> _steps = const [];
 
   PuzzleFrame _frame = const PuzzleFrame([], []);
+  Rect? _viewport;
   List<List<int>> _palette = const [];
   ({int w, int h}) _size = (w: 0, h: 0);
   String _status = '';
@@ -213,6 +217,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (steps.isEmpty) return;
     LessonUsed.mark();
     final base = engine.draw();
+    final surface = _surfaceColours(context);
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: _mode.title,
@@ -231,6 +236,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
             painter: PuzzlePainter(
               frame: PuzzleFrame.parse(lines),
               palette: _palette,
+              surfaceColours: surface,
               engineSize: _size,
               background: Theme.of(context).colorScheme.surface,
             ),
@@ -270,6 +276,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       if (ok) {
         _palette = engine.colours;
         _size = engine.size;
+        _viewport = null;
         _zoom.reset();   // новая доска — другого размера: вид с начала
       }
     });
@@ -312,6 +319,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     final finished = status != 0 && !_resultRecorded;
     setState(() {
       _frame = frame;
+      if (_mode.engineName == 'Undead' || _mode.engineName == 'Dominosa') {
+        _viewport ??= puzzleInkBounds(frame, _size);
+      }
       _status = engine.statusText;
       _won = status == 1;
       // Some Tatham games intentionally keep status 0 after a dead end, to
@@ -482,7 +492,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   }
 
   /// Точка касания в коробке → точка холста движка, через масштаб вида.
-  ({int x, int y}) _at(Offset local, Size box) => toEngine(_zoom.toBoard(local), box, _size);
+  ({int x, int y}) _at(Offset local, Size box) =>
+      toEngine(_zoom.toBoard(local), box, _size, viewport: _viewport);
 
   void _press(int pointer, Offset at, Size widgetSize, {int mouseButtons = 0}) {
     final engine = _engine;
@@ -575,6 +586,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     return _boardBox.width > 0 && _boardBox.width / cols < smallCellPt;
   }
 
+  Map<int, Color> _surfaceColours(BuildContext context) =>
+      GamePlaySurface.usesCrystal(context)
+          ? puzzleBoardSurface(_mode.engineName, GamePlaySurface.paperOf(context), Theme.of(context).brightness)
+          : const {};
+
   @override
   Widget build(BuildContext context) {
     if (_failure != null) {
@@ -586,9 +602,30 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     // Ступень РАЗДАЧИ, а не лестницы: победа поднимает лестницу сразу, и шапка с выбором масштаба
     // брали бы следующую доску над решённой (тот же дефект, что [_endLevel] у соседей, 21.10).
     final step = _steps[(_dealLevel - 1).clamp(0, _steps.length - 1)];
+    final directions = _mode.arrows
+        ? DirectionControlsPreference(widget.state, _mode.levelKey, defaultVisible: _mode.directionControlsDefault)
+        : null;
+    final secondKey = _mode.touchSecondKey;
+    final surface = _surfaceColours(context);
+
+    Widget toolbar(bool shown) => _Toolbar(
+          mode: _mode,
+          params: step.params,
+          reviewAfterLoss: _reviewAfterLoss,
+          status: _status,
+          moved: (_engine?.statePos ?? 0) > _dealPos,
+          palette: _palette,
+          onDigit: _digit,
+          onArrow: _arrow,
+          onDiagonal: _diagonal,
+          onPick: _pick,
+          showDirections: shown,
+        );
 
     return GameShell(
       title: _mode.title,
+      directionControls: directions,
+      profilePlaySurface: true,
       /*
        * 🔴 КНОПКА ЕСТЬ ТОЛЬКО ТАМ, ГДЕ РАЗБОР ДЕЙСТВИТЕЛЬНО ПОЛУЧИЛСЯ.
        *
@@ -605,8 +642,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
           ? null
           : () => showGameRules(context, title: _mode.title, ruleKey: _mode.rulesKey!),
       hud: [
-        HudItem(label: L.t('puzzleHudLevel'), value: '$_dealLevel/${_steps.length}', icon: Icons.trending_up),
-        HudItem(label: L.t('puzzleHudBoard'), value: stepTitle(step), icon: Icons.grid_on),
+        HudItem(label: L.t('puzzleHudLevel'), value: '$_dealLevel/${_steps.length}', widthSample: '88/88', icon: Icons.trending_up),
+        HudItem(label: L.t('puzzleHudBoard'), value: stepTitle(step), widthSample: stepTitle(step), icon: Icons.grid_on),
       ],
       field: (context, height) {
         if (_failure != null) return Center(child: Text(_failure!));
@@ -639,6 +676,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
             final boxW = c.maxWidth - 8;
             final boxH = height - 8;
             final ew = _size.w, eh = _size.h;
+            final compactClues = _mode.engineName == 'Pattern';
+            final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
+            if (compactClues) {
+              _viewport ??= puzzleInkBounds(
+                _frame, _size, compactRowClues: true, fontFamily: fontFamily,
+              );
+            }
             final Size size;
             if (boxW <= 0 || boxH <= 0) {
               size = Size.zero;
@@ -647,8 +691,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
               final side = boxW < boxH ? boxW : boxH;
               size = Size(side, side);
             } else {
-              final k = (boxW / ew) < (boxH / eh) ? boxW / ew : boxH / eh;
-              size = Size(ew * k, eh * k);
+              size = PuzzleViewport.fit(Size(boxW, boxH), _size, _viewport).visibleSize;
             }
             if (size != _boardBox) {
               _boardBox = size;
@@ -684,8 +727,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                           painter: PuzzlePainter(
                             frame: _frame,
                             palette: _palette,
+                            surfaceColours: surface,
                             engineSize: _size,
+                            viewport: _viewport,
+                            compactRowClues: compactClues,
                             background: Theme.of(context).colorScheme.surface,
+                            fontFamily: fontFamily,
                           ),
                         ),
                       ),
@@ -711,11 +758,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
           ),
         // Второе действие — у 30 режимов из 42 (флажок, крестик, карандаш…). Подпись —
         // что кнопка делает В ЭТОЙ игре, ключ из карточки режима (как в вебе).
-        if (_mode.secondKey != null)
+        if (secondKey != null)
           AuxAction(
             key: const Key('puzzle-second-action'),
             icon: Icons.swap_horiz,
-            label: L.t(_mode.secondKey!),
+            label: L.t(secondKey),
             active: _second,
             onPressed: _won ? null : () => setState(() => _second = !_second),
           ),
@@ -726,18 +773,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
           onPressed: _won || _lost ? null : _solve,
         ),
       ]),
-      toolbar: _won || _lost ? _outcomeBar() : _Toolbar(
-        mode: _mode,
-        params: step.params,
-        reviewAfterLoss: _reviewAfterLoss,
-        status: _status,
-        moved: (_engine?.statePos ?? 0) > _dealPos,
-        palette: _palette,
-        onDigit: _digit,
-        onArrow: _arrow,
-        onDiagonal: _diagonal,
-        onPick: _pick,
-      ),
+      toolbar: _won || _lost ? _outcomeBar() : (directions?.watch(toolbar) ?? toolbar(false)),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _deal),
       ],
@@ -832,6 +868,7 @@ class _Toolbar extends StatelessWidget {
     required this.onArrow,
     required this.onDiagonal,
     required this.onPick,
+    required this.showDirections,
   });
 
   final PuzzleMode mode;
@@ -850,15 +887,12 @@ class _Toolbar extends StatelessWidget {
   final void Function(int side) onArrow;
   final void Function(String digit) onDiagonal;
   final void Function({bool second}) onPick;
+  final bool showDirections;
 
   int get _keys => puzzleKeyCount(mode, params);
 
-  /*
-   * 🔴 СТРЕЛКИ И «ВЗЯТЬ» — НАД РЯДОМ КЛАВИШ, КАК В ВЕБЕ (puzzles.tsx: крестовина и команды выбора).
-   * Замер 01.10.2026: в modes.json признаки лежали (arrows 16 режимов, eightWays 1, pick 12,
-   * pickSecond 6), а нативный экран их не читал — «Куб» и «Инерция», где автор принимает
-   * ТОЛЬКО стрелки, не играли вовсе; у «Распутай», «Колышек», «Карты» не было «Взять».
-   */
+  // Cursor actions are an alternate way to play. Hiding the pad hides its
+  // cursor-only commands, not the direct-touch actions in the game toolbar.
   @override
   Widget build(BuildContext context) {
     final panel = _main(context);
@@ -869,7 +903,7 @@ class _Toolbar extends StatelessWidget {
             panel,
           ])
         : panel;
-    if (!mode.arrows && !mode.pick) return main;
+    if (!showDirections && (mode.arrows || !mode.pick)) return main;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -969,42 +1003,27 @@ class _CursorPad extends StatelessWidget {
   final void Function(String digit) onDiagonal;
   final void Function({bool second}) onPick;
 
-  static const _size = 44.0;
-
-  Widget _btn(String key, IconData icon, VoidCallback onTap) => SizedBox(
-        width: _size,
-        height: _size,
-        child: IconButton.filledTonal(
-          key: Key(key),
-          padding: EdgeInsets.zero,
-          onPressed: onTap,
-          icon: Icon(icon),
-        ),
+  DirectionPadAction _btn(String key, VoidCallback onTap) => DirectionPadAction(
+        key: Key(key),
+        onPressed: onTap,
       );
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(width: 6, height: 6);
-    final up = _btn('cursor-up', Icons.arrow_upward, () => onArrow(0));
-    final down = _btn('cursor-down', Icons.arrow_downward, () => onArrow(1));
-    final left = _btn('cursor-left', Icons.arrow_back, () => onArrow(2));
-    final right = _btn('cursor-right', Icons.arrow_forward, () => onArrow(3));
-    Widget? cross;
-    if (mode.arrows && mode.eightWays) {
-      // Восемь направлений сеткой 3×3: диагонали — по своим углам, середина пустая.
-      Widget row(List<Widget> c) => Row(mainAxisSize: MainAxisSize.min, children: c);
-      cross = Column(mainAxisSize: MainAxisSize.min, children: [
-        row([_btn('cursor-up-left', Icons.north_west, () => onDiagonal('7')), gap, up, gap,
-            _btn('cursor-up-right', Icons.north_east, () => onDiagonal('9'))]),
-        gap,
-        row([left, gap, const SizedBox(width: _size, height: _size), gap, right]),
-        gap,
-        row([_btn('cursor-down-left', Icons.south_west, () => onDiagonal('1')), gap, down, gap,
-            _btn('cursor-down-right', Icons.south_east, () => onDiagonal('3'))]),
-      ]);
-    } else if (mode.arrows) {
-      cross = Row(mainAxisSize: MainAxisSize.min, children: [left, gap, up, gap, down, gap, right]);
-    }
+    final cross = mode.arrows ? DirectionPad(slots: {
+      PadDirection.up: _btn('cursor-up', () => onArrow(0)),
+      PadDirection.down: _btn('cursor-down', () => onArrow(1)),
+      PadDirection.left: _btn('cursor-left', () => onArrow(2)),
+      PadDirection.right: _btn('cursor-right', () => onArrow(3)),
+      if (mode.eightWays)
+        for (final (direction, id, digit) in const [
+          (PadDirection.upLeft, 'up-left', '7'),
+          (PadDirection.upRight, 'up-right', '9'),
+          (PadDirection.downLeft, 'down-left', '1'),
+          (PadDirection.downRight, 'down-right', '3'),
+        ])
+          direction: _btn('cursor-$id', () => onDiagonal(digit)),
+    }) : null;
     final secondLabel = mode.secondPickKey ?? mode.secondKey ?? 'puzzleSecondAction';
     return Padding(
       padding: const EdgeInsets.only(top: 6),
