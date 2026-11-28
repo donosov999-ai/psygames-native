@@ -78,7 +78,7 @@ const translations: Translations = {
   settingsOwnerTools: { ru: "Инструменты владельца", en: "Owner tools" },
   gemPaletteTitle: { ru: "Палитра кристаллов", en: "Crystal palette" },
   gemPaletteEnabled: { ru: "Использовать цвета кристаллов", en: "Use crystal colours" },
-  gemPaletteHint: { ru: "Только шапки и навигация «Авроры». У каждого профиля свой пресет; цвета заданий и выбор светлой/тёмной темы не меняются.", en: "Aurora headers and navigation only. Each profile has its own preset; game colours and the light/dark setting stay unchanged." },
+  gemPaletteHint: { ru: "Меняет шапки, навигацию и фон вкладок «Авроры». Цвета заданий и светлая или тёмная тема не меняются.", en: "Changes Aurora headers, navigation, and tab backgrounds. Game colours and the light or dark theme stay unchanged." },
   gemPaletteHue: { ru: "Оттенок", en: "Hue" },
   gemPaletteLightness: { ru: "Светлота", en: "Lightness" },
   gemPaletteSaturation: { ru: "Насыщенность", en: "Saturation" },

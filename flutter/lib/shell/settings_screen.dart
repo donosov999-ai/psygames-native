@@ -52,7 +52,7 @@ part 'settings_redesign.dart';
 /// здесь `'1'` вместо `'true'` — веб прочтёт «выключено», и человек увидит, что тумблер
 /// не держится. Сторож — `test/settings_screen_test.dart`.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.state, this.cloudPilot, this.originTab, this.onFeedback});
+  const SettingsScreen({super.key, required this.state, this.cloudPilot, this.originTab, this.origin, this.onFeedback});
 
   final SharedState state;
   /// No default backend or fake user data in released settings. Test host injects
@@ -60,6 +60,7 @@ class SettingsScreen extends StatefulWidget {
   final CloudPilot? cloudPilot;
   /// Retain the real originating tab; Settings is not a sixth tab.
   final String? originTab;
+  final String? origin;
   final VoidCallback? onFeedback;
 
   static const sound = '${SharedState.prefix}sound_enabled';
@@ -762,7 +763,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _themeChoice(dark: dark),
               _templateChoice(dark: dark),
               action('crystal-palette', Icons.diamond_outlined, accent, L.t('gemPaletteTitle'), () async {
-                await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => CrystalSettingsScreen(state:_s)));
+                await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => CrystalSettingsScreen(state:_s, origin: widget.origin)));
                 if(mounted) setState(() {});
               }),
               if (widget.cloudPilot != null)

@@ -18,8 +18,11 @@ ThemeData classicShellTheme(Brightness brightness) => ThemeData(
 ThemeData appShellTheme(
   SharedState state, {
   Brightness brightness = Brightness.light,
+  UiTemplate? templateOverride,
+  CrystalPalette? crystalOverride,
 }) {
-  final template = parseUiTemplate(state.get(uiTemplateKey));
+  final template =
+      templateOverride ?? parseUiTemplate(state.get(uiTemplateKey));
   var base = classicShellTheme(brightness);
   if (template == UiTemplate.aurora) {
     base = base.copyWith(
@@ -28,11 +31,11 @@ ThemeData appShellTheme(
   }
   final themed = applyUiTemplate(base, template);
   if (template != UiTemplate.aurora) return themed;
-  final crystal = CrystalPalette.read(state);
+  final crystal = crystalOverride ?? CrystalPalette.read(state);
   return themed.copyWith(
-    scaffoldBackgroundColor: crystal.effective
-        ? crystal.background(brightness == Brightness.dark)
-        : themed.scaffoldBackgroundColor,
+    scaffoldBackgroundColor:
+        crystal.tabBackground(brightness == Brightness.dark) ??
+        themed.scaffoldBackgroundColor,
     extensions: [...themed.extensions.values, crystal],
   );
 }

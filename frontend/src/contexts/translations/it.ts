@@ -21,7 +21,7 @@ const t: Record<string, string> = {
   settingsOwnerTools: "Strumenti del proprietario",
   gemPaletteTitle: "Tavolozza di cristalli",
   gemPaletteEnabled: "Usa i colori dei cristalli",
-  gemPaletteHint: "Solo intestazioni e navigazione Aurora. Ogni profilo ha un preset; colori dei giochi e tema chiaro/scuro non cambiano.",
+  gemPaletteHint: "Cambia intestazioni, navigazione e sfondo delle schede di Aurora. I colori dei giochi e il tema chiaro o scuro non cambiano.",
   gemPaletteHue: "Tonalità",
   gemPaletteLightness: "Luminosità",
   gemPaletteSaturation: "Saturazione",

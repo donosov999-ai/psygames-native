@@ -12,12 +12,12 @@ class MainTabBackdrop extends StatefulWidget {
   const MainTabBackdrop({
     super.key,
     required this.state,
-    required this.origin,
+    this.origin,
     required this.child,
   });
 
   final SharedState state;
-  final String origin;
+  final String? origin;
   final Widget child;
 
   static Color surfaceOf(BuildContext context, {Color? fallback}) =>
@@ -56,32 +56,37 @@ class _MainTabBackdropState extends State<MainTabBackdrop> {
             snapshot.data ?? _cachedInputs ?? const {},
           );
           final photo = cosmetics.background;
+          final origin = widget.origin;
           return ColoredBox(
             key: const ValueKey('main-tab-backdrop'),
             color: base,
             child: Stack(
-              fit: StackFit.expand,
+              fit: StackFit.passthrough,
               children: [
-                if (aurora && photo != null) ...[
-                  Image.network(
-                    Uri.parse(widget.origin).resolve(photo).toString(),
-                    key: const ValueKey('main-tab-purchased-bg'),
-                    fit: BoxFit.cover,
-                    excludeFromSemantics: true,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                if (aurora && photo != null && origin != null) ...[
+                  Positioned.fill(
+                    child: Image.network(
+                      Uri.parse(origin).resolve(photo).toString(),
+                      key: const ValueKey('main-tab-purchased-bg'),
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
-                  IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: const [0, .45, 1],
-                          colors: [
-                            base.withValues(alpha: .35),
-                            base.withValues(alpha: .6),
-                            base.withValues(alpha: .85),
-                          ],
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0, .45, 1],
+                            colors: [
+                              base.withValues(alpha: .35),
+                              base.withValues(alpha: .6),
+                              base.withValues(alpha: .85),
+                            ],
+                          ),
                         ),
                       ),
                     ),

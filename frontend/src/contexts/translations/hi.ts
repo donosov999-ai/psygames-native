@@ -25,7 +25,7 @@ const t: Record<string, string> = {
   settingsOwnerTools: "मालिक के उपकरण",
   gemPaletteTitle: "क्रिस्टल पैलेट",
   gemPaletteEnabled: "क्रिस्टल रंग इस्तेमाल करें",
-  gemPaletteHint: "केवल Aurora शीर्षक और नेविगेशन के लिए। हर प्रोफ़ाइल का अपना प्रीसेट है; खेल के रंग और हल्की/गहरी थीम नहीं बदलते।",
+  gemPaletteHint: "Aurora के शीर्षक, नेविगेशन और टैब की पृष्ठभूमि बदलती है। खेल के रंग और हल्की/गहरी थीम नहीं बदलते।",
   gemPaletteHue: "रंगत",
   gemPaletteLightness: "प्रकाशमानता",
   gemPaletteSaturation: "संतृप्ति",

@@ -21,7 +21,7 @@ const t: Record<string, string> = {
   settingsOwnerTools: "所有者用ツール",
   gemPaletteTitle: "クリスタル配色",
   gemPaletteEnabled: "クリスタルの色を使う",
-  gemPaletteHint: "Aurora のヘッダーとナビゲーション専用です。プロフィールごとにプリセットがあり、ゲームの色とライト／ダーク設定は変わりません。",
+  gemPaletteHint: "Aurora のヘッダー、ナビゲーション、タブの背景を変更します。ゲームの色とライト／ダーク設定は変わりません。",
   gemPaletteHue: "色相",
   gemPaletteLightness: "明るさ",
   gemPaletteSaturation: "彩度",

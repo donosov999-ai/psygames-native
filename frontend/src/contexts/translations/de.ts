@@ -22,7 +22,7 @@ const t: Record<string, string> = {
   settingsOwnerTools: "Inhaberwerkzeuge",
   gemPaletteTitle: "Kristallpalette",
   gemPaletteEnabled: "Kristallfarben verwenden",
-  gemPaletteHint: "Nur Aurora-Kopfzeilen und Navigation. Jedes Profil hat eine Vorgabe; Spielfarben und Hell/Dunkel bleiben unverändert.",
+  gemPaletteHint: "Ändert Kopfzeilen, Navigation und Tab-Hintergrund in Aurora. Spielfarben und Hell-/Dunkelmodus bleiben unverändert.",
   gemPaletteHue: "Farbton",
   gemPaletteLightness: "Helligkeit",
   gemPaletteSaturation: "Sättigung",

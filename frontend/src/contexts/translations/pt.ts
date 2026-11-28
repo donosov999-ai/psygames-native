@@ -22,7 +22,7 @@ const t: Record<string, string> = {
   settingsOwnerTools: "Ferramentas do proprietário",
   gemPaletteTitle: "Paleta de cristais",
   gemPaletteEnabled: "Usar cores de cristal",
-  gemPaletteHint: "Apenas cabeçalhos e navegação Aurora. Cada perfil tem uma predefinição; as cores dos jogos e o tema claro/escuro não mudam.",
+  gemPaletteHint: "Altera os cabeçalhos, a navegação e o fundo dos separadores de Aurora. As cores dos jogos e o tema claro/escuro não mudam.",
   gemPaletteHue: "Matiz",
   gemPaletteLightness: "Luminosidade",
   gemPaletteSaturation: "Saturação",

@@ -21,7 +21,7 @@ const t: Record<string, string> = {
   settingsOwnerTools: "Outils du propriétaire",
   gemPaletteTitle: "Palette de cristaux",
   gemPaletteEnabled: "Utiliser les couleurs des cristaux",
-  gemPaletteHint: "Uniquement les en-têtes et la navigation Aurora. Chaque profil a son préréglage ; les couleurs des jeux et le thème clair/sombre restent inchangés.",
+  gemPaletteHint: "Modifie les en-têtes, la navigation et le fond des onglets d’Aurora. Les couleurs des jeux et le thème clair/sombre restent inchangés.",
   gemPaletteHue: "Teinte",
   gemPaletteLightness: "Luminosité",
   gemPaletteSaturation: "Saturation",

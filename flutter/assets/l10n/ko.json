@@ -914,7 +914,7 @@
 "gemPaletteCustom":"사용자 지정",
 "gemPaletteEnabled":"크리스털 색상 사용",
 "gemPaletteGlow":"발광",
-"gemPaletteHint":"Aurora 헤더와 탐색에만 적용됩니다. 프로필마다 프리셋이 있으며 게임 색상과 밝은/어두운 테마 설정은 바뀌지 않습니다.",
+"gemPaletteHint":"Aurora의 헤더, 내비게이션, 탭 배경을 바꿉니다. 게임 색상과 밝은/어두운 테마는 바뀌지 않습니다.",
 "gemPaletteHue":"색조",
 "gemPaletteLightness":"명도",
 "gemPaletteSaturation":"채도",

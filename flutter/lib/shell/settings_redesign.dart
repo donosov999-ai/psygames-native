@@ -169,8 +169,8 @@ extension _SettingsRedesign on _SettingsScreenState {
               ? GamePet(
                   state: PetHost.state!,
                   origin: PetHost.origin!,
-                    size: 42,
-                    focusFace: true,
+                  size: 42,
+                  focusFace: true,
                   errorPlaceholder: Icon(Icons.pets_outlined, color: color),
                 )
               : Icon(Icons.pets_outlined, color: color),
@@ -655,7 +655,7 @@ extension _SettingsRedesign on _SettingsScreenState {
             context,
             key: 'settings-template-${item.$1.name}',
             text: item.$2,
-            selected: item.$1 == UiTemplate.aurora,
+            selected: item.$1 == parseUiTemplate(_s.get(uiTemplateKey)),
             icon: Icons.dashboard_customize_outlined,
             onTap: () async {
               await _s.set(uiTemplateKey, item.$1.id);
@@ -719,6 +719,18 @@ extension _SettingsRedesign on _SettingsScreenState {
               '${L.t('gemPaletteHue')} · ${L.t('gemPaletteLightness')} · ${L.t('gemPaletteGlow')}',
           onTap: _openCrystal,
         ),
+        _settingsRow(
+          context,
+          key: 'settings-customize-background',
+          icon: Icons.wallpaper_outlined,
+          title: L.t('gemPaletteBackground'),
+          subtitle: L.t(
+            palette.tabBackgroundHue == null
+                ? 'theme_profile'
+                : 'gemPaletteCustom',
+          ),
+          onTap: () => _openCrystal(backgroundOnly: true),
+        ),
       ]),
       ExpansionTile(
         key: const Key('settings-appearance-details'),
@@ -737,9 +749,15 @@ extension _SettingsRedesign on _SettingsScreenState {
     ];
   }
 
-  Future<void> _openCrystal() async {
+  Future<void> _openCrystal({bool backgroundOnly = false}) async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => CrystalSettingsScreen(state: _s)),
+      MaterialPageRoute(
+        builder: (_) => CrystalSettingsScreen(
+          state: _s,
+          origin: widget.origin,
+          backgroundOnly: backgroundOnly,
+        ),
+      ),
     );
     _redraw();
   }
@@ -820,8 +838,7 @@ extension _SettingsRedesign on _SettingsScreenState {
     _paletteSaving = true;
     _redraw();
     try {
-      await _s.set('$crystalKeyPrefix${_s.activeProfile}', palette.encode());
-      await _s.set(crystalEnabledKey, palette.enabled ? '1' : '0');
+      await palette.save(_s);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)

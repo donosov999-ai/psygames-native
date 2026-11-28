@@ -21,7 +21,7 @@ const t: Record<string, string> = {
   settingsOwnerTools: "أدوات المالك",
   gemPaletteTitle: "لوحة ألوان الكريستال",
   gemPaletteEnabled: "استخدام ألوان الكريستال",
-  gemPaletteHint: "لرؤوس الصفحات والتنقل في Aurora فقط. لكل ملف إعداد مسبق؛ لا تتغير ألوان الألعاب أو إعدادات الوضع الفاتح والداكن.",
+  gemPaletteHint: "يغيّر رؤوس الصفحات والتنقل وخلفية التبويبات في Aurora. لا تتغير ألوان الألعاب أو إعدادات الوضع الفاتح والداكن.",
   gemPaletteHue: "درجة اللون",
   gemPaletteLightness: "الإضاءة",
   gemPaletteSaturation: "التشبع",

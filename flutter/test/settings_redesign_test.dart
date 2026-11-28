@@ -20,6 +20,7 @@ import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/profiles.dart';
 import 'package:psygames_flutter/shell/settings_screen.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/tab_chrome.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud_pilot_test.dart' show PilotFake;
@@ -188,9 +189,11 @@ void main() {
           boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await render.toImage(pixelRatio: 2);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final file = File(readableCapture.isEmpty
-          ? 'test/design/preview/settings-$name.png'
-          : '$readableCapture/$name.png');
+      final file = File(
+        readableCapture.isEmpty
+            ? 'test/design/preview/settings-$name.png'
+            : '$readableCapture/$name.png',
+      );
       await file.parent.create(recursive: true);
       await file.writeAsBytes(bytes!.buffer.asUint8List());
       image.dispose();
@@ -208,12 +211,21 @@ void main() {
       await tap(t, 'settings-open-profiles');
       final current = find.byKey(Key('profile-${state.activeProfile}'));
       expect(current, findsOneWidget);
-      final tiles = find.byWidgetPredicate((w) =>
-          w is ListTile && w.key is ValueKey<String> &&
-          (w.key! as ValueKey<String>).value.startsWith('profile-'));
+      final tiles = find.byWidgetPredicate(
+        (w) =>
+            w is ListTile &&
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('profile-'),
+      );
       expect(tiles, findsNWidgets(13));
-      expect(t.widget<ListTile>(tiles.first).key, t.widget<ListTile>(current).key);
-      expect(find.text(L.t('auroraProfilesLibrary').replaceAll('{n}', '131')), findsOneWidget);
+      expect(
+        t.widget<ListTile>(tiles.first).key,
+        t.widget<ListTile>(current).key,
+      );
+      expect(
+        find.text(L.t('auroraProfilesLibrary').replaceAll('{n}', '131')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('feedback-fab')), findsNothing);
       expect(t.takeException(), isNull);
       t.view.reset();
@@ -412,6 +424,87 @@ void main() {
         ..removeWhere((k, _) => k.startsWith(crystalKeyPrefix));
       expect(after, untouched);
       t.view.reset();
+    },
+  );
+
+  testWidgets(
+    'tab background preview uses the shell, save and cancel are independent of stone',
+    (t) async {
+      await open(t, width: 320, scale: 2, locale: 'ru');
+      addTearDown(t.view.reset);
+      await tap(t, 'settings-open-appearance');
+      final before = state.snapshot();
+      final preview = find.byKey(const ValueKey('crystal-shell-preview'));
+      final backdrop = find.descendant(
+        of: preview,
+        matching: find.byKey(const ValueKey('main-tab-backdrop')),
+      );
+      Color previewColor() => t.widget<ColoredBox>(backdrop).color;
+      Future<void> edit(double hue) async {
+        await tap(t, 'settings-customize-background');
+        expect(
+          find.descendant(of: preview, matching: find.byType(AuroraTabHeader)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: preview, matching: find.byType(NativeTabBar)),
+          findsOneWidget,
+        );
+        final old = previewColor();
+        t
+            .widget<Slider>(find.byKey(const ValueKey('gemPaletteBackground')))
+            .onChanged!(hue);
+        await t.pumpAndSettle();
+        expect(previewColor(), isNot(old));
+        expect(
+          state.snapshot(),
+          before,
+          reason: 'the draft must not write settings',
+        );
+      }
+
+      await edit(121);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(state.snapshot(), before);
+
+      await edit(146);
+      final expected = previewColor();
+      await tap(t, 'crystal-save');
+      final persisted = CrystalPalette.read(await SharedState.open());
+      expect(persisted.tabBackgroundHue, 146);
+      expect(persisted.enabled, isFalse);
+      expect(
+        appShellTheme(
+          state,
+          brightness: Brightness.dark,
+        ).scaffoldBackgroundColor,
+        expected,
+      );
+
+      await tap(t, 'settings-preset-diamond');
+      expect(CrystalPalette.read(state).recipe.id, 'diamond');
+      expect(CrystalPalette.read(state).tabBackgroundHue, 146);
+      expect(
+        appShellTheme(
+          state,
+          brightness: Brightness.dark,
+        ).scaffoldBackgroundColor,
+        expected,
+      );
+
+      await state.set('psygames_active_profile', 'chess');
+      expect(CrystalPalette.read(state).tabBackgroundHue, isNull);
+      await state.set('psygames_active_profile', 'free');
+      await t.pumpAndSettle();
+      await tap(t, 'settings-customize-background');
+      expect(previewColor(), expected);
+      await tap(t, 'crystal-background-profile');
+      await tap(t, 'crystal-save');
+      expect(CrystalPalette.read(state).tabBackgroundHue, isNull);
+      expect(CrystalPalette.read(state).recipe.id, 'diamond');
+      expect(state.get('psygames_sudoku_level_free'), '80');
+      expect(t.takeException(), isNull);
     },
   );
 

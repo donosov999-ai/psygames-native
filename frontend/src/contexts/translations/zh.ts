@@ -22,7 +22,7 @@ const t: Record<string, string> = {
   settingsOwnerTools: "所有者工具",
   gemPaletteTitle: "水晶配色",
   gemPaletteEnabled: "使用水晶颜色",
-  gemPaletteHint: "仅用于 Aurora 页眉和导航。每个模式有独立预设；游戏颜色和明暗主题设置保持不变。",
+  gemPaletteHint: "更改 Aurora 的页眉、导航和标签页背景。游戏颜色与明暗主题设置保持不变。",
   gemPaletteHue: "色相",
   gemPaletteLightness: "明度",
   gemPaletteSaturation: "饱和度",
