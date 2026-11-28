@@ -64,7 +64,7 @@ Future<int?> chooseLearningStart({
   final bands = course.bands[lang];
   final extra = words(bands == null ? ranked.skip(20) : bands[1]);
   final advanced = words(bands == null ? const [] : bands[2]);
-  final hasWikiVocab = wikiVocabUrl(lang) != null;
+  final hasWordRecognition = wordRecognitionAsset(lang) != null;
   final hasOpenVltExercise = lang == 'en' && bands != null;
   final check = PlacementCheck.build(
     course: course,
@@ -121,14 +121,14 @@ Future<int?> chooseLearningStart({
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.pop(context, index),
               ),
-          if (hasWikiVocab || hasOpenVltExercise) ...[
+          if (hasWordRecognition || hasOpenVltExercise) ...[
             const Divider(),
             OutlinedButton(
               onPressed: () async {
                 final next = await _otherTests(
                   context,
                   lang: lang,
-                  hasWikiVocab: hasWikiVocab,
+                  hasWordRecognition: hasWordRecognition,
                   hasLocalCheck: check != null,
                   hasOpenVltExercise: hasOpenVltExercise,
                 );
@@ -138,8 +138,8 @@ Future<int?> chooseLearningStart({
               },
               child: Text(
                 learningText(
-                  'WikiVocab и другие тесты',
-                  'WikiVocab and other tests',
+                  'Другие словарные тесты',
+                  'Other vocabulary tests',
                 ),
               ),
             ),
@@ -193,7 +193,7 @@ Future<int?> chooseLearningStart({
 Future<int?> _otherTests(
   BuildContext context, {
   required String lang,
-  required bool hasWikiVocab,
+  required bool hasWordRecognition,
   required bool hasLocalCheck,
   required bool hasOpenVltExercise,
 }) => showDialog<int>(
@@ -203,7 +203,7 @@ Future<int?> _otherTests(
       learningText('Другие словарные тесты', 'Other vocabulary tests'),
     ),
     children: [
-      if (hasWikiVocab)
+      if (hasWordRecognition)
         SimpleDialogOption(
           onPressed: () async {
             final findSet = await showWikiVocabCheck(
@@ -217,7 +217,7 @@ Future<int?> _otherTests(
           },
           child: _testDescription(
             context,
-            'WikiVocab',
+            learningText('Распознавание слов', 'Word recognition'),
             learningText(
               '60 заданий: отличить реальные слова от вымышленных.',
               '60 items: distinguish real words from invented ones.',

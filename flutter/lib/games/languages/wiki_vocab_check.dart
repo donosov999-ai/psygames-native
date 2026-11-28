@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
 import '../../shell/l10n.dart';
 import 'placement_sources.dart';
@@ -72,7 +71,6 @@ class _WikiVocabDialog extends StatefulWidget {
 }
 
 class _WikiVocabDialogState extends State<_WikiVocabDialog> {
-  http.Client? _client;
   List<WikiVocabItem>? _items;
   Timer? _timer;
   var _index = 0;
@@ -86,55 +84,34 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
 
   Future<void> _start() async {
     if (_loading) return;
-    final id = wikiVocabLanguageIds[widget.language];
-    if (id == null) return;
+    final asset = wordRecognitionAsset(widget.language);
+    if (asset == null) return;
     setState(() {
       _loading = true;
       _failed = false;
     });
-    final client = http.Client();
-    _client = client;
     try {
-      final items = await _fetch(
-        client,
-        id,
-      ).timeout(const Duration(seconds: 10));
+      final csv = await DefaultAssetBundle.of(context).loadString(asset);
+      final items = sampleWikiVocab(csv, Random());
       if (!mounted) return;
       setState(() {
         _items = items;
         _loading = false;
         _reveal();
       });
-    } on Exception {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _failed = true;
-      });
-    } finally {
-      if (identical(_client, client)) {
-        _client = null;
-        client.close();
-      }
+    } on FlutterError {
+      _showLoadError();
+    } on FormatException {
+      _showLoadError();
     }
   }
 
-  Future<List<WikiVocabItem>> _fetch(http.Client client, String id) async {
-    final url = Uri.https('vocabtest.org', '/data/tests/wikivocab/$id.csv');
-    final request = http.Request('GET', url)..followRedirects = false;
-    final response = await client.send(request);
-    if (response.statusCode != 200) {
-      throw const FormatException('Unexpected WikiVocab status');
-    }
-    const byteLimit = 256 * 1024;
-    final bytes = <int>[];
-    await for (final chunk in response.stream) {
-      if (bytes.length + chunk.length > byteLimit) {
-        throw const FormatException('Unexpected WikiVocab response');
-      }
-      bytes.addAll(chunk);
-    }
-    return sampleWikiVocab(utf8.decode(bytes), Random());
+  void _showLoadError() {
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _failed = true;
+    });
   }
 
   void _reveal() {
@@ -168,8 +145,6 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
   @override
   void dispose() {
     _timer?.cancel();
-    _client?.close();
-    _client = null;
     super.dispose();
   }
 
@@ -179,7 +154,7 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
     final finished = items != null && _index == items.length;
     return AlertDialog(
       scrollable: true,
-      title: const Text('WikiVocab'),
+      title: Text(_text('Распознавание слов', 'Word recognition')),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -187,8 +162,8 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
           if (items == null) ...[
             Text(
               _text(
-                '60 заданий: отличите реальные слова от вымышленных. Написание видно 2 секунды, ответить можно после этого. Для загрузки заданий нужен интернет.',
-                '60 trials: distinguish real words from invented ones. Each word is visible for 2 seconds. You can answer after it disappears. Internet is required to load the items.',
+                '60 заданий: отличите реальные слова от вымышленных. Написание видно 2 секунды, ответить можно после этого. Тест работает без интернета.',
+                '60 trials: distinguish real words from invented ones. Each word is visible for 2 seconds. You can answer after it disappears. Works offline.',
               ),
             ),
             if (_loading)
@@ -209,7 +184,7 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
               child: Text(
                 _text(
                   _failed ? 'Повторить загрузку' : 'Начать тест',
-                  _failed ? 'Retry download' : 'Start test',
+                  _failed ? 'Retry loading' : 'Start test',
                 ),
               ),
             ),
@@ -252,11 +227,11 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () => _answer(true),
+              onPressed: _visible ? null : () => _answer(true),
               child: Text(_text('Реальное слово', 'Real word')),
             ),
             OutlinedButton(
-              onPressed: () => _answer(false),
+              onPressed: _visible ? null : () => _answer(false),
               child: Text(_text('Вымышленное слово', 'Invented word')),
             ),
           ],

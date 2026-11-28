@@ -87,38 +87,44 @@ the player confirms a group. Only the catalog check recommends a group.
 The English exercise reports correct answers by band and leaves the group
 choice to the player. It contains 135 distinct
 source rows. It uses no OpenVLT Rasch or CEFR scoring. The original English
-OpenVLT is available via the authors' sign-in page.
+OpenVLT is available via the authors' sign-in page outside PsyGames.
 
-The in-app WikiVocab exercise fetches the author-hosted CSV for the selected
-language on demand. On 2026-11-28 each of the 12 banks had 1,000 rows with
-the two-column format `stimulus,correct_answer`. The exercise selects
-30 distinct real words and 30 distinct pseudowords. It shows a word for
-two seconds and accepts the answer after the word disappears, as in the
-authors' website. It reports overall accuracy and separate counts for the
-two item types. Its result does not set a course group or mark words as
-learned. Players can continue to the catalog check or return to choose
-manually. The catalog download sends only the target language in the URL;
-the exercise does not bundle the banks, store them on disk, or transmit
-responses. The original author-hosted test is available from the exercise.
+The in-app **Word recognition** exercise ships a PsyGames bank of 120 real
+forms and 120 invented forms for each of the 12 languages. It loads a CSV
+from the Flutter asset bundle and draws 30 of each per session. The
+exercise shows each form for two seconds, then enables the answer
+buttons. It reports overall accuracy and separate counts for the two
+item types. Players can continue to the catalog check or choose a group
+manually. The score measures performance on these items only.
+
+The published WikiVocab task informed the format. No author-hosted bank
+is packaged. Real forms come from the existing PsyGames vocabulary
+packs. The generator replaces a same-script letter or syllable, rejects
+collisions with the catalog and the pinned wordfreq corpus used for the
+learning bands, and writes the 12 assets. The corpus is an exclusion
+check and cannot cover every rare form or name. The items have not been
+validated as a standardized proficiency assessment. Rebuild at
+development time from the Flutter directory with
+`uv run --with msgpack==1.1.2 python tools/build-word-recognition-bank.py`.
+The corpus is only retrieved by that development command.
 
 ## Additional assessment references
 
 - [ITT Leipzig vocabulary tests](https://itt-leipzig.de/about-the-vocabulary-tests-2-2/?lang=en)
   has author-hosted receptive and productive vocabulary tests for 11 of the
   pilot languages (all except Hindi). Each language has a version history.
-  The pilot opens the institute's language selector in a browser and does not
-  import items or scores.
+  PsyGames does not open the institute's site or import its items or scores.
 
 - [LexTALE on GitHub](https://github.com/gasparl/lextale) includes a
   [browser implementation](https://gasparl.github.io/lextale/) for German,
-  English, and Mandarin (also Dutch). The pilot links to that implementation.
+  English, and Mandarin (also Dutch). It is a documentation reference.
   It tests recognition of real forms or characters, so a LexTALE score stays
   separate from the PsyGames starting group.
 - [Lextale-Esp, Izura et al.](https://biblio.ugent.be/publication/5774107) and
   [LexRus, HSE Centre for Language and Brain](https://neuroling.hse.ru/en/lextale/)
   are language-specific research references. Neither bank is shipped by
   PsyGames. The Spanish and Russian in-app start options use the teaching
-  catalog and the available WikiVocab bank.
+  catalog and the bundled PsyGames recognition bank.
 - [McLean and Kramer's New Vocabulary Levels Test](https://teval.jalt.org/sites/default/files/19-02-1_McLean_Kramer.pdf)
   is a receptive assessment by frequency band. It is a design reference for
   the meaning-recognition format, while PsyGames samples its own teaching
@@ -169,7 +175,7 @@ responses. The original author-hosted test is available from the exercise.
 - Lexical decision uses the shared word pool in its standard practice mode
   for all 12 languages. It runs with equal numbers of catalog words and
   generated distractors. The distractors are checked against the PsyGames
-  catalog and are separate from the author-hosted WikiVocab assessment.
+  catalog and are separate from the bundled word-recognition exercise.
   The form result does not change the review date or record meaning recall.
   The separate spelling norm mode uses its authored examples as before.
 - Classic anagrams choose their targets from the shared set in all 12

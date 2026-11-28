@@ -17,7 +17,6 @@ import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/games/phonemic_fluency/learning_fluency.dart';
 import 'package:psygames_flutter/games/story_recall/learning_story.dart';
-import 'package:psygames_flutter/games/languages/placement_sources.dart';
 
 import 'package:psygames_flutter/games/lexical_decision/learning_trials.dart';
 
@@ -31,20 +30,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('external providers cover the actual supported languages', () {
-    expect(wikiVocabLanguageIds.keys, unorderedEquals(L.locales));
-    for (final lang in L.locales) {
-      final url = wikiVocabUrl(lang)!;
-      expect(url.host, 'vocabtest.org');
-      expect(url.queryParameters['test'], 'wikivocab');
-      expect(url.queryParameters['id'], wikiVocabLanguageIds[lang]);
-      expect(
-        openVltUrl(lang)?.host,
-        lang == 'en' ? 'www.englishcentral.com' : null,
-      );
-    }
-  });
-
   test(
     'every app language assigns every stable ID to exactly one band',
     () async {

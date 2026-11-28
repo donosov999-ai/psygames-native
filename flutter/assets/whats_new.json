@@ -6,11 +6,13 @@
    "en": [
     "Choose a starting set in 12 languages and carry vocabulary progress across language games and SRS",
     "Vocabulary SRS keeps bilingual settings and existing review schedules",
+    "The word recognition test works without an internet connection",
     "Listening games let you retry audio before answering when a prompt does not play"
    ],
    "ru": [
     "Выбирайте стартовый набор на 12 языках: прогресс по словам общий для языковых игр и SRS",
     "Словарь SRS сохраняет настройки билингво и прежнее расписание повторов",
+    "Тест на распознавание слов работает без интернета",
     "Если задание в слуховой игре не прозвучало, звук можно повторить до ответа"
    ]
   },

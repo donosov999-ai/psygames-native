@@ -269,12 +269,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('vocab-choose-start')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('WikiVocab и другие тесты'));
+    await tester.tap(find.text('Другие словарные тесты'));
     await tester.pumpAndSettle();
     expect(find.text('OpenVLT на сайте авторов'), findsNothing);
     expect(find.text('ITT Leipzig'), findsNothing);
     expect(find.text('LexTALE · GitHub Pages'), findsNothing);
-    expect(find.text('WikiVocab'), findsOneWidget);
+    expect(find.text('Распознавание слов'), findsOneWidget);
     final start = find.text('Вписать слова по материалам OpenVLT');
     await tester.ensureVisible(start);
     await tester.tap(start);
