@@ -172,6 +172,9 @@ typedef VocabEntry = Map<String, String>;
 String deckKeyFor(String baseLang, String targetLang) =>
     'psygames_vocab_srs_${baseLang}_$targetLang';
 
+List<CustomWord> savedCustomWords(String? deck) =>
+    List.unmodifiable(_Deck.parse(deck).custom);
+
 class _Deck {
   _Deck(this.states, this.custom);
   final Map<String, CardState> states;
@@ -256,7 +259,18 @@ class VocabSrs {
     return out;
   }
 
-  Future<SrsQueue> buildQueue(int newLimit, {int reviewLimit = 60}) async {
+  /// Catalog and custom cards are unchanged so legacy pair schedules remain
+  /// readable with or without the shared learning pilot.
+  Future<List<CardRef>> learningCards() async {
+    final deck = await _load();
+    return _allCards(deck.custom);
+  }
+
+  Future<SrsQueue> buildQueue(
+    int newLimit, {
+    int reviewLimit = 60,
+    bool includeAllNew = false,
+  }) async {
     final deck = await _load();
     final cards = _allCards(deck.custom);
     final now = _now();
@@ -271,7 +285,7 @@ class VocabSrs {
             CardRef(id: c.id, base: c.base, target: c.target, isNew: false),
           );
         }
-      } else if (fresh.length < newLimit) {
+      } else if (includeAllNew || fresh.length < newLimit) {
         fresh.add(
           CardRef(id: c.id, base: c.base, target: c.target, isNew: true),
         );

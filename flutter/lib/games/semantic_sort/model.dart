@@ -26,7 +26,8 @@ const String semanticSeenPool = 'semantic_sort_words';
     );
 
 class SemanticRound {
-  const SemanticRound({required this.word, required this.correctCat, required this.cats, required this.lang});
+  const SemanticRound({required this.word, required this.correctCat, required this.cats, required this.lang, this.wordId});
+  final String? wordId;
   final String word;
   final String correctCat;
   final List<String> cats;
@@ -99,7 +100,7 @@ List<SemanticRound> buildSemanticRounds({
       roundCats[i] = roundCats[j];
       roundCats[j] = t;
     }
-    out.add(SemanticRound(word: word, correctCat: correctCat, cats: roundCats, lang: lang));
+    out.add(SemanticRound(word: word, correctCat: correctCat, cats: roundCats, lang: lang, wordId: entry['en'] == null ? null : 'v:${entry['en']}'));
   }
   return out;
 }

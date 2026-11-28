@@ -23,6 +23,7 @@ class CrosswordBoard extends StatelessWidget {
     required this.fieldHeight,
     required this.onPick,
     this.wrong = false,
+    this.textDirection,
   });
 
   final Crossword crossword;
@@ -37,6 +38,7 @@ class CrosswordBoard extends StatelessWidget {
   final double fieldHeight;
   final ValueChanged<int> onPick;
   final bool wrong;
+  final TextDirection? textDirection;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +67,7 @@ class CrosswordBoard extends StatelessWidget {
                   children: [
                     for (var r = 0; r < crossword.rows; r++)
                       Row(
+                        textDirection: textDirection,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           for (var col = 0; col < crossword.cols; col++)
@@ -82,6 +85,7 @@ class CrosswordBoard extends StatelessWidget {
             child: Text(
               [for (final i in picked) letters[i]].join(),
               key: const ValueKey('crossword-draft'),
+              textDirection: textDirection,
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,

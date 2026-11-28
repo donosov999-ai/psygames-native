@@ -142,7 +142,9 @@ List<String> _makeOptions(String word, String lang, LdLetters letters, double Fu
 }
 
 class EchoRound {
-  const EchoRound(this.word, this.options);
+  const EchoRound(this.word, this.options, {this.speechByOption = const {}});
+  final Map<String, String> speechByOption;
+  String get speech => speechByOption[word] ?? word;
   final String word;
   final List<String> options;
 }

@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/lexical_decision/model.dart';
 import 'package:psygames_flutter/games/lexical_decision/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -33,6 +34,11 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_active_profile': 'nzt48'});
     state = await SharedState.open();
+    if (languageLearningPilot) {
+      final store = LearningStore(state, now: DateTime.now);
+      await store.setStart('en', 0);
+      await store.setStart('ru', 0);
+    }
     await L.load('ru');
   });
   tearDown(() {
@@ -79,7 +85,7 @@ void main() {
     await boot(tester, () => now);
     await tester.tap(find.byKey(const Key('ld-start')));
     await tester.pump();
-    final total = ldLevelParams(1).trials;
+    final total = languageLearningPilot ? dailyWordLimit * 2 : ldLevelParams(1).trials;
     expect(find.text('1/$total'), findsOneWidget);
     var words = 0;
     for (var i = 0; i < total; i += 1) {
@@ -115,8 +121,9 @@ void main() {
     await tester.tap(find.byKey(const Key('ld-start')));
     await tester.pump();
     final p = ldLevelParams(1);
+    final total = languageLearningPilot ? dailyWordLimit * 2 : p.trials;
     var words = 0;
-    for (var i = 0; i < p.trials; i += 1) {
+    for (var i = 0; i < total; i += 1) {
       if (isReal(shown(tester))) words += 1;
       now += p.windowMs + 10;
       await tester.pump(Duration(milliseconds: p.windowMs + 10));
@@ -130,11 +137,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(sent, hasLength(1));
     final d = sent.single['details'] as Map;
-    expect(d['timeouts'], p.trials);
+    expect(d['timeouts'], total);
     expect(d['misses'], words, reason: 'просрочка на слове — пропуск');
     expect(d['hits'], 0);
     expect(d['mean_rt_ms'], 0, reason: 'просрочка не пишет время реакции');
-    expect(sent.single['errors'], p.trials);
+    expect(sent.single['errors'], total);
     expect(state.get(SharedState.levelKey('lexical_decision', 'nzt48')), isNot('2'));
   });
 
@@ -173,7 +180,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 650));
     expect(find.byKey(const Key('ld-lang-en')), findsWidgets);
     expect(find.byKey(const Key('ld-lang-es')), findsWidgets);
-    expect(find.byKey(const Key('ld-lang-fr')), findsNothing, reason: 'у французского генератора нет');
+    expect(find.byKey(const Key('ld-lang-fr')), languageLearningPilot ? findsWidgets : findsNothing);
     expect(find.byKey(const Key('ld-lang-ru')), findsWidgets, reason: 'родной язык — тоже язык задания (d0ad03d9)');
     expect(find.byKey(const Key('ld-level-params')), findsOneWidget);
   });
@@ -186,11 +193,13 @@ void main() {
     await tester.tap(find.byKey(const Key('ld-lang')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 650));
-    await tester.tap(find.byKey(const Key('ld-lang-ru')).last);
+    final russian = find.byKey(const Key('ld-lang-ru')).last;
+    await tester.ensureVisible(russian);
+    await tester.tap(russian);
     await tester.pump(const Duration(milliseconds: 650));
     await tester.tap(find.byKey(const Key('ld-start')));
     await tester.pump();
-    final total = ldLevelParams(1).trials;
+    final total = languageLearningPilot ? dailyWordLimit * 2 : ldLevelParams(1).trials;
     final cyrillic = RegExp('^[а-яё]+\$');
     for (var i = 0; i < total; i += 1) {
       now += 700;

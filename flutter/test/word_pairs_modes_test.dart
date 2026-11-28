@@ -10,10 +10,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/learning_course.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
+import 'package:psygames_flutter/games/word_pairs/learning_pairs.dart';
 import 'package:psygames_flutter/games/word_pairs/model.dart';
 import 'package:psygames_flutter/games/word_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,6 +52,106 @@ void main() {
   /// Каждая пара — одна запись словаря: слева на языке интерфейса, справа на языке перевода.
   bool isTranslation(WordPair p, String from, String to) =>
       content.vocab.any((e) => e[from] == p.left && e[to] == p.right);
+
+  test('shared translation pairs are unique for every anchor and target set', () async {
+    final store = LearningStore(state, now: DateTime.now);
+    await store.loadCourse();
+    final vocabulary = await loadLearningVocabulary();
+    final byId = {for (final row in vocabulary) vocabularyId(row): row};
+    for (final target in L.locales) {
+      for (final (group, groupIds) in store.course.bands[target]!.indexed) {
+        await store.setStart(target, group);
+        for (final anchor in L.locales.where((lang) => lang != target)) {
+          final reason = '$anchor / $target / $group';
+          final pairs = selectLearningWordPairs(
+            vocabulary: vocabulary,
+            store: store,
+            anchor: anchor,
+            target: target,
+            count: 8,
+          );
+          expect(pairs, hasLength(dailyWordLimit), reason: reason);
+          expect(pairs.map((pair) => pair.left.toLowerCase()).toSet(),
+              hasLength(pairs.length), reason: reason);
+          expect(pairs.map((pair) => pair.right.toLowerCase()).toSet(),
+              hasLength(pairs.length), reason: reason);
+          expect(pairs.any((pair) => groupIds.contains(pair.id)), isTrue, reason: reason);
+          for (final pair in pairs) {
+            expect(pair.left, byId[pair.id]![anchor], reason: reason);
+            expect(pair.right, byId[pair.id]![target], reason: reason);
+          }
+        }
+        expect(store.read(target).words, isEmpty);
+      }
+    }
+  });
+
+  testWidgets('Russian target uses English reference and records only recognition', (
+    tester,
+  ) async {
+    final store = LearningStore(state, now: DateTime.now);
+    await store.setStart('ru', 0);
+    await state.set(learningAnchorKey(state), 'en');
+    for (final id in ['v:water', 'v:book', 'own:1', 'own:2', 'own:3']) {
+      expect(await store.show((lang: 'ru', id: id)), isTrue);
+    }
+    final reports = <String>[];
+    SessionReport.sink = (report) async => reports.add(report);
+    addTearDown(() => SessionReport.sink = null);
+    GamePreset.set({'mode': 'translation', 'targetLang': 'ru'});
+    await tester.pumpWidget(MaterialApp(home: WordPairsScreen(state: state)));
+    await tester.pumpAndSettle();
+    expect(find.text('Язык перевода: English'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('wp-start')));
+    await tester.pumpAndSettle();
+
+    final round = session(tester)!;
+    expect(round.pairs.map((pair) => pair.left), unorderedEquals(['water', 'book']));
+    expect(round.pairs.map((pair) => pair.right), unorderedEquals(['вода', 'книга']));
+    await tester.tap(find.byKey(const ValueKey('wp-check')));
+    await tester.pumpAndSettle();
+    final water = round.pairs.singleWhere((pair) => pair.wordId == 'v:water');
+    await tester.tap(find.byKey(ValueKey('wp-left-${water.id}')));
+    await tester.tap(find.byKey(const ValueKey('wp-right-книга')));
+    await tester.pumpAndSettle();
+    expect(store.read('ru').words['v:water']!.recognized, isFalse);
+
+    for (final pair in round.pairs) {
+      await tester.tap(find.byKey(ValueKey('wp-left-${pair.id}')));
+      await tester.tap(find.byKey(ValueKey('wp-right-${pair.right}')));
+      await tester.pumpAndSettle();
+    }
+    final words = store.read('ru').words;
+    expect(words.length, dailyWordLimit);
+    expect(store.read('en').words, isEmpty);
+    for (final id in ['v:water', 'v:book']) {
+      expect(words[id]!.recognized, isTrue);
+      expect(words[id]!.heard, isFalse);
+      expect(words[id]!.recallDays, isEmpty);
+      expect(words[id]!.mastered, isFalse);
+    }
+    expect(reports, hasLength(1));
+    expect(reports.single, contains('"practice":true'));
+    expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsNothing);
+    expect(state.get(SharedState.levelKey('word_pairs', state.activeProfile)), isNull);
+  }, skip: !languageLearningPilot);
+
+  testWidgets('a shared translation warmup automatically uses its study language', (
+    tester,
+  ) async {
+    GamePreset.set({'wu': '1', 'mode': 'translation', 'targetLang': 'es', 'pairCount': '15'});
+    await tester.pumpWidget(MaterialApp(home: WordPairsScreen(state: state)));
+    await tester.pumpAndSettle();
+    final store = LearningStore(state, now: DateTime.now);
+    await store.loadCourse();
+    final round = session(tester)!;
+    final spanish = store.read('es');
+    expect(round.pairs, hasLength(5));
+    expect(spanish.startGroup, isNull);
+    expect(spanish.words.keys, unorderedEquals(round.pairs.map((pair) => pair.wordId)));
+    expect(spanish.words.keys, everyElement(isIn(store.course.bands['es']!.first)));
+    expect(find.byKey(const ValueKey('wp-check')), findsOneWidget);
+  }, skip: !languageLearningPilot);
 
   test('языки перевода приехали данными: все со словарём, названия на своём языке', () {
     expect(content.targetLanguages.length, greaterThanOrEqualTo(2));

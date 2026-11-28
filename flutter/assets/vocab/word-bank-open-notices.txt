@@ -49,3 +49,8 @@ Modern concept labels: Wikidata structured data (CC0 1.0).
 https://www.wikidata.org/wiki/Wikidata:Licensing
 
 Pronunciations: ipa-dict (see srs-ipa-notices.txt), with selected manual IPA; multiword entries combine broad forms.
+
+The second batch (word-bank-open-v2.json) uses the same sources. Its ledger
+(word-bank-open-v2-ledger.json) records each CLDR annotation or Wikidata QID
+and the upstream revision for audit. Labels were selected for the app and
+may be adapted for clarity; the original source files are not bundled.

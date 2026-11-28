@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/anagrams/all_words_board.dart';
 import 'package:psygames_flutter/games/anagrams/all_words_screen.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
@@ -25,7 +26,7 @@ Future<void> _boot(WidgetTester tester, SharedState state) async {
   });
   await tester.pump();
   await tester.tap(find.text(L.t('start')));
-  await tester.pump();
+  await tester.pumpAndSettle();
 }
 
 AllWordsBoard _board(WidgetTester t) => t.widget<AllWordsBoard>(find.byType(AllWordsBoard));
@@ -55,6 +56,9 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     state = await SharedState.open();
+    if (languageLearningPilot) {
+      await LearningStore(state, now: DateTime.now).setStart('ru', 0);
+    }
     // Подписи — из ТОГО ЖЕ словаря, что и в сборке: проба заодно проверяет, что
     // `assets/l10n/ru.json` собран и читается, а не сверяется с переписанной строкой.
     await L.load('ru');

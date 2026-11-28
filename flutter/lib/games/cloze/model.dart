@@ -28,7 +28,8 @@ class ClozePhrase {
 }
 
 class ClozeRound {
-  const ClozeRound({required this.text, required this.answer, required this.options, required this.lang});
+  const ClozeRound({required this.text, required this.answer, required this.options, required this.lang, this.wordId});
+  final String? wordId;
   final String text;
   final String answer;
   final List<String> options;
@@ -114,7 +115,7 @@ List<ClozeRound> buildClozeRounds({
       options[i] = options[j];
       options[j] = t;
     }
-    out.add(ClozeRound(text: ph.p.text, answer: answer, options: options, lang: lang));
+    out.add(ClozeRound(text: ph.p.text, answer: answer, options: options, lang: lang, wordId: 'v:${ph.p.answerEn}'));
   }
   return out;
 }

@@ -15,9 +15,10 @@ import 'dart:math';
 import '../cloze/model.dart';
 
 class DictationPhrase {
-  const DictationPhrase(this.text, this.answer, this.length);
+  const DictationPhrase(this.text, this.answer, this.length, {this.answerEn});
   final String text;
   final String answer;
+  final String? answerEn;
 
   /// Длина в ЗНАКАХ (кодовых точках), как `[...текст].length` в вебе.
   final int length;
@@ -36,7 +37,7 @@ List<DictationPhrase> buildDictationPhrases(
     if (answer == null || answer.isEmpty) continue;
     final text = f.text.replaceFirst('___', answer);
     if (text.contains('___')) continue;
-    out.add(DictationPhrase(text, answer, text.runes.length));
+    out.add(DictationPhrase(text, answer, text.runes.length, answerEn: f.answerEn));
   }
   return out;
 }

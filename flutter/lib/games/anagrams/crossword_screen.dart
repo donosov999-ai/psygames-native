@@ -14,6 +14,9 @@ import 'crossword.dart';
 import 'crossword_board.dart';
 import 'model.dart';
 import 'setup.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import 'puzzle_learning.dart';
 import 'teach.dart';
 import 'mode_switch.dart';
 import 'word_lang.dart';
@@ -40,9 +43,15 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
   late LevelLadder _ladder;
   late final String _lang = widget.locale ?? anagramWordLang(widget.state, AnagramMode.cross);
   WordBank? _bank;
+  bool _ready = false;
+  bool get _generated => languageLearningPilot && const {'ar', 'zh', 'hi'}.contains(_lang);
+  TextDirection? get _gridDirection => _generated && _lang == 'ar' ? TextDirection.rtl : null;
   Crossword? _cw;
+  WordPack? _lastPack;
   List<String> _letters = const [];
-  bool _started = GamePreset.autostart;
+  bool _started = !languageLearningPilot && GamePreset.autostart;
+  bool _starting = false;
+  PuzzleLearning? _learning;
 
   final List<int> _picked = [];
   final List<String> _found = [];
@@ -59,27 +68,73 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
-    final bank = await WordBank.load(_lang);
+    final bank = _generated ? null : await WordBank.load(_lang);
+    if (languageLearningPilot && (_generated || bank?.locale == _lang)) {
+      final learning = PuzzleLearning(widget.state, _lang);
+      await learning.load();
+      _learning = learning;
+    }
     if (!mounted) return;
     setState(() {
       _bank = bank;
-      _deal(bank);
+      _ready = true;
+      _deal(personalize: false);
     });
+    if (languageLearningPilot && GamePreset.autostart) await _start();
+  }
+
+  Future<void> _start() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      final learning = _learning;
+      if (learning != null && !await learning.prepare(context)) return;
+      if (!mounted) return;
+      setState(() {
+        if (learning != null) _deal();
+        _started = _cw != null;
+      });
+      if (!_started && _generated) showLearningEmpty(context);
+    } finally {
+      _starting = false;
+    }
   }
 
   /// Раздача уровня: сетка детерминирована уровнем — тем же, что служит зерном.
-  void _deal(WordBank bank) {
-    final pack = bank.packForLevel(_ladder.level);
-    if (pack == null) return;
-    _cw = buildCrossword(crossWordsOfLevel(pack, _ladder.level), _ladder.level);
-    _letters = allWordsLetters(pack, _ladder.level);
+  void _deal({bool personalize = true}) {
+    final previous = _lastPack;
+    final level = _ladder.level;
+    final bank = _bank;
+    final original = bank?.packForLevel(level);
+    if (_generated) {
+      final result = _learning?.dealSharedCrossword(level, previous: _started ? previous : null);
+      _lastPack = result?.pack;
+      _cw = result?.grid;
+    } else if (original != null) {
+      final grids = <WordPack, Crossword>{};
+      Crossword grid(WordPack pack) => grids.putIfAbsent(
+        pack,
+        () => buildCrossword(crossWordsOfLevel(pack, level), level),
+      );
+      final pack = (personalize ? _learning : null)?.deal(
+        bank!.ladder(),
+        level,
+        (pack) => crossWordsOfLevel(pack, level),
+        previous: _started ? previous : null,
+        confirmedSolutions: (pack) => grid(pack).words.map((word) => word.word),
+      ) ?? original;
+      _lastPack = pack;
+      _cw = grid(pack);
+    }
+    final pack = _lastPack;
+    _letters = pack == null ? const [] : allWordsLetters(pack, level);
     _picked.clear();
     _found.clear();
     _opened.clear();
     _hintsUsed = 0;
     _wrong = false;
     // Новая сетка — отметка разбора снимается: следующая партия зачётная.
-    LessonUsed.reset();
+    if (_started || !identical(previous, pack)) LessonUsed.reset();
   }
 
   int get _hintsLeft => crossHintsAtLevel(_ladder.level) - _hintsUsed;
@@ -108,11 +163,22 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
         _found.add(word);
         _picked.clear();
       });
-      crosswordSolved(cw, _found) ? _haptics.win() : _haptics.hit();
-      if (crosswordSolved(cw, _found)) {
+      final complete = crosswordSolved(cw, _found);
+      complete ? _haptics.win() : _haptics.hit();
+      final learning = _learning;
+      if (learning != null &&
+          !LessonUsed.inRound &&
+          !_opened.containsKey(word)) {
+        await learning.record(word);
+        if (!mounted) return;
+      }
+      if (complete) {
         await _ladder.win();
         if (!mounted) return;
-        setState(() => _deal(_bank!));
+        setState(() {
+          _deal();
+          if (_cw == null) _started = false;
+        });
       }
     } else {
       _haptics.miss();
@@ -175,6 +241,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
           final last = shown > 0 && shown <= steps.length ? steps[shown - 1].place : const <int>[];
           return CrosswordBoard(
             crossword: cw,
+            textDirection: _gridDirection,
             letters: letters,
             picked: last,
             revealed: crosswordRevealed(cw, found),
@@ -189,10 +256,10 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
   @override
   Widget build(BuildContext context) {
     final cw = _cw;
-    if (cw == null) {
+    if (!_ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (!_started) {
+    if (!_started || cw == null) {
       return GameShell(
         title: L.t('anagramCrossword'),
         onLesson: _ladder.level <= 3 && _lessonSteps.length > 1 ? _openLesson : null,
@@ -203,8 +270,9 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
           level: _ladder.level,
           lang: _lang,
           height: h,
-          packCount: _bank!.packCount,
-          onStart: () => setState(() => _started = true),
+          packCount: _bank?.packCount,
+          learning: _generated,
+          onStart: _start,
         ),
       );
     }
@@ -221,6 +289,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
       ],
       field: (context, h) => CrosswordBoard(
         crossword: cw,
+        textDirection: _gridDirection,
         letters: _letters,
         picked: _picked,
         revealed: crosswordRevealed(cw, _found, _opened),

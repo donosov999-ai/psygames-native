@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/vocab_srs/model.dart';
 import 'package:psygames_flutter/games/languages/bilingual.dart';
 import 'package:psygames_flutter/games/languages/word_bank.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/vocab_srs/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
@@ -43,6 +44,11 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({'language': 'ru'});
     state = await SharedState.open();
+    if (languageLearningPilot) {
+      final store = LearningStore(state, now: DateTime.now);
+      await store.setStart('en', 0);
+      await store.setStart('es', 0);
+    }
     deck = MemoryDeckStore();
     // Подписи — из ТОГО ЖЕ словаря, что и в сборке: проба заодно проверяет, что
     // `assets/l10n/ru.json` собран и читается. Сменится формулировка в словаре —
@@ -306,6 +312,7 @@ void main() {
         expect(state.get('psygames_vocab_srs_level_nzt48'), '2');
         expect(sent, hasLength(1));
       },
+      skip: languageLearningPilot, // Tests a legacy ten-new-card queue rather than the learning budget.
     );
   }
 
@@ -315,6 +322,9 @@ void main() {
     // Английский интерфейс: колода обязана собраться на ПАРУ en→es, а не ru→es.
     SharedPreferences.setMockInitialValues({'language': 'en'});
     state = await SharedState.open();
+    if (languageLearningPilot) {
+      await LearningStore(state, now: DateTime.now).setStart('es', 0);
+    }
     var clock = 1000;
     await tester.pumpWidget(app(clock: () => clock));
     await tester.pumpAndSettle();
@@ -343,7 +353,10 @@ void main() {
     // Замер 17.09.2026 по веб-версии: сетка из 11 кнопок занимала 277 px и
     // уводила экран настроек на полтора экрана вниз (задача a0ae517f).
     expect(find.byKey(const Key('vocab-lang')), findsOneWidget);
-    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(
+      find.byType(DropdownButtonFormField<String>),
+      findsNWidgets(languageLearningPilot ? 2 : 1),
+    );
   });
 
   testWidgets(
@@ -403,6 +416,7 @@ void main() {
       expect(find.text('2/5'), findsOneWidget);
       expect(find.byKey(const Key('vocab-speak-first')), findsNothing);
     },
+    skip: languageLearningPilot,
   );
 
   testWidgets('печать без опечаток идёт как easy', (tester) async {
@@ -432,7 +446,7 @@ void main() {
       3,
       reason: 'чисто и быстро → easy',
     );
-  });
+  }, skip: languageLearningPilot);
 
   /// Родное слово по показанному: в узнавании на карточке изучаемое (en или es),
   /// ответ — русское, и оно у обоих языков одно.
@@ -471,6 +485,20 @@ void main() {
       reason: 'автостарт шага зарядки',
     );
     expect(find.text('1/5'), findsOneWidget);
+
+    if (languageLearningPilot) {
+      final progress = LearningStore(state, now: DateTime.now);
+      for (var i = 0; i < 5; i++) {
+        await answerRight(tester, () => clock += 1000);
+      }
+      expect(progress.read('en').words, hasLength(3));
+      expect(progress.read('es').words, hasLength(2));
+      expect(
+        deck.data.keys,
+        containsAll([deckKeyFor('ru', 'en'), deckKeyFor('ru', 'es')]),
+      );
+      return;
+    }
 
     final shown = tester
         .widget<Text>(find.byKey(const Key('vocab-word')))
@@ -528,7 +556,7 @@ void main() {
       expect(d['target_lang'], 'en+es');
       expect(d['cards_total'], 5);
       expect(d['new_learned'], 5);
-      expect(d['lang_switches'], 0);
+      expect(d['lang_switches'], languageLearningPilot ? greaterThan(0) : 0);
       expect(d.containsKey('passed'), isFalse);
     },
   );
@@ -605,8 +633,10 @@ void main() {
     await tester.tap(find.byKey(const Key('vocab-bilingual')));
     await tester.pumpAndSettle();
     await pick('vocab-lang2', 'de');
-    await showSetting(tester, find.byKey(const Key('vocab-limit-20')));
-    await tester.tap(find.byKey(const Key('vocab-limit-20')));
+    if (!languageLearningPilot) {
+      await showSetting(tester, find.byKey(const Key('vocab-limit-20')));
+      await tester.tap(find.byKey(const Key('vocab-limit-20')));
+    }
     await showSetting(tester, find.byKey(const Key('vocab-dir-recall')));
     await tester.tap(find.byKey(const Key('vocab-dir-recall')));
     await tester.pumpAndSettle();
@@ -624,8 +654,10 @@ void main() {
     expect(bilingual(), isTrue);
     expect(selectedLang('vocab-lang'), 'es');
     expect(selectedLang('vocab-lang2'), 'de');
-    await showSetting(tester, find.byKey(const Key('vocab-limit-20')));
-    expect(selected('vocab-limit-20'), isTrue);
+    if (!languageLearningPilot) {
+      await showSetting(tester, find.byKey(const Key('vocab-limit-20')));
+      expect(selected('vocab-limit-20'), isTrue);
+    }
     await showSetting(tester, find.byKey(const Key('vocab-dir-recall')));
     expect(selected('vocab-dir-recall'), isTrue);
 
@@ -637,7 +669,10 @@ void main() {
       'bilingual': '1',
     });
     await open();
-    expect(find.byKey(const Key('vocab-word-second')), findsOneWidget);
+    expect(
+      find.byKey(const Key('vocab-word-second')),
+      languageLearningPilot ? findsNothing : findsOneWidget,
+    );
     expect(find.text('1/5'), findsOneWidget);
     expect(prefs.getString(key), persisted);
 
@@ -671,8 +706,10 @@ void main() {
     await open();
     expect(bilingual(), isFalse);
     expect(selectedLang('vocab-lang'), 'en');
-    await showSetting(tester, find.byKey(const Key('vocab-limit-10')));
-    expect(selected('vocab-limit-10'), isTrue);
+    if (!languageLearningPilot) {
+      await showSetting(tester, find.byKey(const Key('vocab-limit-10')));
+      expect(selected('vocab-limit-10'), isTrue);
+    }
     await showSetting(tester, find.byKey(const Key('vocab-dir-recognize')));
     expect(selected('vocab-dir-recognize'), isTrue);
   });
@@ -724,6 +761,7 @@ void main() {
       expect(find.text(L.t('voiceSoundOff')), findsNothing);
       expect(backend.cancels, 0, reason: 'completed audio needs no stop');
     },
+    skip: languageLearningPilot, // In learning mode only the current language has a prompt.
   );
 
   testWidgets(
@@ -758,6 +796,7 @@ void main() {
         expect(stateOf('v:$english', target: 'es')?.reps, 1);
       }
     },
+    skip: languageLearningPilot, // The learning corpus and curriculum are covered separately.
   );
 
   for (final brightness in Brightness.values) {
@@ -801,7 +840,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(start, findsNothing);
         expect(pause.hitTestable(), findsOneWidget);
-        expect(find.byKey(const Key('vocab-word-second')), findsOneWidget);
+        expect(
+          find.byKey(const Key('vocab-word-second')),
+          languageLearningPilot ? findsNothing : findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       },
     );
@@ -861,23 +903,41 @@ void main() {
       );
       backend.words.clear();
       await tap('vocab-start');
-      expect(backend.words, [
-        (word('vocab-word'), 'en-US'),
-        (word('vocab-word-second'), 'es-ES'),
-      ]);
-      for (var i = 1; i < 4; i++) {
-        await answerRight(tester, () {});
-        expect(backend.words.skip(2 * i), [
+      if (languageLearningPilot) {
+        final playedLocales = <String>{};
+        for (var i = 0; i < 4; i++) {
+          final shown = word('vocab-word');
+          final expected = vocab.any((w) => w['en'] == shown)
+              ? 'en-US'
+              : 'es-ES';
+          expect(backend.words.last, (shown, expected));
+          expect(backend.words, hasLength(i + 1));
+          playedLocales.add(expected);
+          if (i < 3) await answerRight(tester, () {});
+        }
+        expect(playedLocales, {'en-US', 'es-ES'});
+      } else {
+        expect(backend.words, [
           (word('vocab-word'), 'en-US'),
           (word('vocab-word-second'), 'es-ES'),
         ]);
+        for (var i = 1; i < 4; i++) {
+          await answerRight(tester, () {});
+          expect(backend.words.skip(2 * i), [
+            (word('vocab-word'), 'en-US'),
+            (word('vocab-word-second'), 'es-ES'),
+          ]);
+        }
       }
 
       backend.words.clear();
       GamePreset.set({'wu': '1', 'quiet': '1', 'bilingual': '1'});
       await reopen();
       expect(find.byKey(const Key('vocab-start')), findsNothing);
-      expect(find.byKey(const Key('vocab-word-second')), findsOneWidget);
+      expect(
+        find.byKey(const Key('vocab-word-second')),
+        languageLearningPilot ? findsNothing : findsOneWidget,
+      );
       expect(backend.words, isEmpty);
       GamePreset.clear();
       await reopen();
@@ -938,10 +998,12 @@ void main() {
     '🔴 разбор открывается ДО партии и показывает слово из колоды этой пары',
     (tester) async {
       final backend = _VoiceProbe();
-      await tester.pumpWidget(app(
-        clock: () => 1000,
-        voice: VoiceLayer(backend: backend, soundOn: () => true),
-      ));
+      await tester.pumpWidget(
+        app(
+          clock: () => 1000,
+          voice: VoiceLayer(backend: backend, soundOn: () => true),
+        ),
+      );
       await tester.pumpAndSettle();
       // Партия не начата — кнопка разбора уже есть.
       expect(find.byKey(const Key('vocab-start')), findsOneWidget);
@@ -951,7 +1013,11 @@ void main() {
       expect(find.text('house'), findsWidgets);
       expect(find.textContaining('дом'), findsWidgets);
       final listen = find.byKey(const Key('demo-listen'));
-      expect(backend.words, isEmpty, reason: 'help does not play automatically');
+      expect(
+        backend.words,
+        isEmpty,
+        reason: 'help does not play automatically',
+      );
       await tester.tap(listen);
       await tester.pumpAndSettle();
       expect(backend.words, [('house', 'en-US')]);

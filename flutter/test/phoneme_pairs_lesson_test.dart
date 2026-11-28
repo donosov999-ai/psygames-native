@@ -14,6 +14,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/lesson.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -125,6 +126,12 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_active_profile': 'nzt48'});
       state = await SharedState.open();
+      if (languageLearningPilot) {
+        final store = LearningStore(state, now: DateTime.now);
+        for (final lang in const ['en', 'zh']) {
+          await store.setStart(lang, 0);
+        }
+      }
       await L.load('ru');
     });
     tearDown(LessonUsed.reset);

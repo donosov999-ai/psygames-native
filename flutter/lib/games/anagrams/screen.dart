@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -14,6 +15,11 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../languages/bilingual.dart';
+import '../languages/lang_names.dart';
+import '../languages/learning_course.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import 'learning_rounds.dart';
 import 'bilingual_game.dart';
 import 'board.dart';
 import 'model.dart';
@@ -47,11 +53,26 @@ class AnagramsScreen extends StatefulWidget {
 class _AnagramsScreenState extends State<AnagramsScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
-  late final String _lang = widget.locale ?? anagramWordLang(widget.state, AnagramMode.classic);
+  late final String _lang =
+      widget.locale ?? anagramWordLang(widget.state, AnagramMode.classic);
   WordBank? _bank;
   ClassicGame? _game;
   AnagramRound? _round;
-  bool _started = GamePreset.autostart;
+  bool _started = !languageLearningPilot && GamePreset.autostart;
+  late final _learning = LearningStore(widget.state, now: DateTime.now);
+  final _learningRandom = Random();
+  List<Map<String, String>> _catalog = const [];
+  LangNames _languageNames = LangNames.empty;
+  List<LearningAnagram> _learningQueue = [];
+  String? _learningRun;
+  String? _learningReference;
+  bool _learningBusy = false;
+  bool _learningMultilingual = false;
+
+  LearningAnagram? get _learningStep =>
+      _trial < _learningQueue.length ? _learningQueue[_trial] : null;
+  TextDirection? get _roundDirection =>
+      _learningStep?.lang == 'ar' ? TextDirection.rtl : null;
   bool _bilingual = false;
   String _secondLang = 'es';
   bool _hintsOn = true;
@@ -75,7 +96,10 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'anagrams', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(
+      gameId: 'anagrams',
+      store: SharedLevelStore(widget.state),
+    );
     _boot();
   }
 
@@ -90,13 +114,27 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     await _ladder.load();
     final bank = await WordBank.load(_lang);
     final themes = await AnagramWordThemes.load(_lang);
+    if (languageLearningPilot) {
+      _catalog = await loadLearningVocabulary();
+      _languageNames = await LangNames.load();
+      await _learning.loadCourse();
+    }
     if (!mounted) return;
     setState(() {
       _bank = bank;
       _themeMap = themes;
-      _game = _classicGame();
+      if (languageLearningPilot) {
+        _bilingual = GamePreset.flag(bilingualKey);
+        _secondLang = GamePreset.str('lang2', 'es');
+      } else {
+        _game = _classicGame();
+      }
     });
-    _nextWord();
+    if (languageLearningPilot) {
+      if (GamePreset.autostart) await _startLearning();
+    } else {
+      _nextWord();
+    }
   }
 
   AnagramLevel get _level => AnagramLevel.of(_ladder.level);
@@ -104,22 +142,159 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   List<String> _classicWords() {
     final all = _bank!.classicBank(_level.length);
     if (_theme == 'all' || _themeMap.isEmpty) return all;
-    final filtered = [for (final word in all) if (_themeMap[word.toLowerCase()] == _theme) word];
+    final filtered = [
+      for (final word in all)
+        if (_themeMap[word.toLowerCase()] == _theme) word,
+    ];
     return filtered.length >= 4 ? filtered : all;
   }
 
-  ClassicGame _classicGame() => ClassicGame(bank: _bank!, level: _level, words: _classicWords());
+  ClassicGame _classicGame() =>
+      ClassicGame(bank: _bank!, level: _level, words: _classicWords());
 
-  bool get _bilingualActive => _bilingualSteps.isNotEmpty;
-  int get _trialsTotal => _bilingualActive ? _bilingualSteps.length : _level.trials;
+  bool get _bilingualActive => languageLearningPilot
+      ? _learningMultilingual
+      : _bilingualSteps.isNotEmpty;
+  int get _trialsTotal => languageLearningPilot
+      ? _learningQueue.length
+      : (_bilingualActive ? _bilingualSteps.length : _level.trials);
 
   Future<void> _start() async {
+    if (languageLearningPilot) {
+      await _startLearning();
+      return;
+    }
     if (_bilingual) {
       await _startBilingual();
       return;
     }
     setState(() => _started = true);
     _startTimer();
+  }
+
+  Future<void> _startLearning() async {
+    if (_learningBusy) return;
+    _learningBusy = true;
+    final anchor = learningAnchor(widget.state);
+    final first = _bilingual && _lang == anchor ? pairFor(anchor).first : _lang;
+    final second = secondNotFirst(anchor, first, _secondLang);
+    final languages = _bilingual ? [anchor, first, second] : [first];
+    try {
+      final ready = await prepareLearning(
+        context: context,
+        store: _learning,
+        languages: _bilingual ? [first, second] : [first],
+        anchor: anchor,
+        vocabulary: _catalog,
+        names: _languageNames,
+        auto: GamePreset.autostart,
+      );
+      if (!ready || !mounted) return;
+      _learningMultilingual = languages.length > 1;
+      _learningReference = _bilingual ? anchor : null;
+      _learningRun = learningWorkoutId(_learningMultilingual);
+      _learningQueue = learningAnagrams(
+        store: _learning,
+        vocabulary: _catalog,
+        languages: languages,
+        primary: first,
+        reference: _learningReference,
+        level: _level,
+        theme: _theme,
+        wordThemes: _themeMap,
+        runId: _learningRun,
+      );
+      _trial = 0;
+      _solved = 0;
+      _hintsLeft = _hintsPerGame;
+      await _presentLearning();
+    } finally {
+      _learningBusy = false;
+    }
+  }
+
+  Future<void> _presentLearning() async {
+    while (mounted) {
+      final step = _learningStep;
+      if (step == null) break;
+      final admitted =
+          step.lang == _learningReference ||
+          await _learning.show((
+            lang: step.lang,
+            id: step.id,
+          ), runId: _learningRun);
+      if (!mounted) return;
+      if (!admitted) {
+        _learningQueue.removeAt(_trial);
+        continue;
+      }
+      final target = step.word.toUpperCase();
+      setState(() {
+        _round = AnagramRound(
+          target: target,
+          letters: shuffleLearningAnagram(target, _learningRandom),
+        );
+        _started = true;
+        _picked.clear();
+        _revealed = 0;
+        _wrong = false;
+        _secLeft = _level.wordSec;
+      });
+      _startTimer();
+      return;
+    }
+    if (!mounted) return;
+    if (_trial > 0) {
+      await _finishLearning();
+    } else {
+      setState(() {
+        _started = false;
+        _round = null;
+      });
+      showLearningEmpty(context);
+    }
+  }
+
+  Future<void> _advanceLearning({required bool solved}) async {
+    final step = _learningStep;
+    if (_learningBusy || step == null) return;
+    _learningBusy = true;
+    _tick?.cancel();
+    try {
+      if (solved) _solved++;
+      if (step.lang != _learningReference &&
+          !LessonUsed.inRound &&
+          _revealed == 0 &&
+          (!solved || _assembled.toUpperCase() == _round!.target)) {
+        await _learning.answerForm((lang: step.lang, id: step.id), solved);
+      }
+      if (!mounted) return;
+      if (_trial + 1 >= _learningQueue.length) {
+        await _finishLearning();
+      } else {
+        _trial++;
+        await _presentLearning();
+      }
+    } finally {
+      _learningBusy = false;
+    }
+  }
+
+  Future<void> _finishLearning() async {
+    final total = _learningQueue.length;
+    final played = _ladder.level;
+    final passed = _solved * 2 >= total;
+    setState(() => _finishing = true);
+    if (passed) {
+      await _ladder.win();
+    } else {
+      await _ladder.fail();
+    }
+    if (!mounted) return;
+    setState(() {
+      _finishing = false;
+      _roundOutcome = (played: played, total: total, passed: passed);
+    });
   }
 
   Future<void> _startBilingual() async {
@@ -157,7 +332,10 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     final step = _bilingualSteps[_trial];
     final target = step.word.toUpperCase();
     setState(() {
-      _round = AnagramRound(target: target, letters: ClassicGame.shuffleLetters(target, _game!.rnd));
+      _round = AnagramRound(
+        target: target,
+        letters: ClassicGame.shuffleLetters(target, _game!.rnd),
+      );
       _picked.clear();
       _revealed = 0;
       _wrong = false;
@@ -190,12 +368,17 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   }
 
   void _pick(int i) {
-    if (_finishing || _roundOutcome != null || _picked.contains(i)) return;
+    if (_finishing ||
+        _roundOutcome != null ||
+        _learningBusy ||
+        _picked.contains(i)) {
+      return;
+    }
     setState(() {
       _picked.add(i);
       _wrong = false;
     });
-    if (_picked.length == _round!.target.runes.length) _check();
+    if (_picked.length == _round!.letters.length) _check();
   }
 
   String get _assembled => [for (final i in _picked) _round!.letters[i]].join();
@@ -204,11 +387,41 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   /// загаданное: из тех же букв часто складывается другое верное слово.
   void _check() {
     if (_finishing || _roundOutcome != null) return;
+    if (languageLearningPilot) {
+      if (_learningBusy) return;
+      final step = _learningStep!;
+      final word = _assembled.toUpperCase();
+      final complete = _picked.length == _round!.letters.length;
+      final knownAlternative =
+          complete &&
+          !_bilingualActive &&
+          ((_bank!.locale == step.lang &&
+                  _bank!
+                      .wordsOfLength(_assembled.runes.length)
+                      .any((entry) => entry.toUpperCase() == word)) ||
+              _catalog.any((row) => row[step.lang]?.toUpperCase() == word));
+      final correct = complete && (word == _round!.target || knownAlternative);
+      unawaited(
+        _answerFeedback.show(
+          'answer',
+          correct ? 'answer' : null,
+          right: correct,
+        ),
+      );
+      if (correct) {
+        unawaited(_advanceLearning(solved: true));
+      } else {
+        setState(() => _wrong = true);
+      }
+      return;
+    }
     final g = _game!;
     final correct = _bilingualActive
         ? _assembled.toUpperCase() == _round!.target.toUpperCase()
         : g.accepts(_assembled);
-    unawaited(_answerFeedback.show('answer', correct ? 'answer' : null, right: correct));
+    unawaited(
+      _answerFeedback.show('answer', correct ? 'answer' : null, right: correct),
+    );
     if (correct) {
       _solved++;
       _advance();
@@ -217,7 +430,13 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     }
   }
 
-  void _giveUp() => _advance();
+  void _giveUp() {
+    if (languageLearningPilot) {
+      unawaited(_advanceLearning(solved: false));
+    } else {
+      unawaited(_advance());
+    }
+  }
 
   Future<void> _advance() async {
     if (_finishing || _roundOutcome != null) return;
@@ -251,6 +470,15 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   Future<void> _continueAfterOutcome() async {
     if (_finishing || _roundOutcome == null) return;
     LessonUsed.reset();
+    if (languageLearningPilot) {
+      setState(() {
+        _roundOutcome = null;
+        _started = false;
+        _round = null;
+      });
+      await _start();
+      return;
+    }
     if (_bilingualActive) {
       setState(() => _finishing = true);
       try {
@@ -282,28 +510,34 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     }
     final score = '${L.t('hud_correct')}: $_solved/${result.total}';
     if (GamePreset.isWarmup) {
-      return LevelResult.adapt(ReportOutcomeAdapter(title: L.t('done'), score: score));
+      return LevelResult.adapt(
+        ReportOutcomeAdapter(title: L.t('done'), score: score),
+      );
     }
     final advanced = result.passed && _ladder.level > result.played;
-    return LevelResult.adapt(LevelOutcomeAdapter(
-      passed: result.passed,
-      playedLevel: result.played,
-      score: score,
-      playNext: _continueAfterOutcome,
-      nextLabel: advanced ? L.f('nextLevelBtn', {'n': '${_ladder.level}'}) : L.t('retry'),
-      auto: advanced || !result.passed,
-    ));
+    return LevelResult.adapt(
+      LevelOutcomeAdapter(
+        passed: result.passed,
+        playedLevel: result.played,
+        score: score,
+        playNext: _continueAfterOutcome,
+        nextLabel: advanced
+            ? L.f('nextLevelBtn', {'n': '${_ladder.level}'})
+            : L.t('retry'),
+        auto: advanced || !result.passed,
+      ),
+    );
   }
 
   void _reset() => setState(() {
-        _picked.clear();
-        _wrong = false;
-      });
+    _picked.clear();
+    _wrong = false;
+  });
 
   /// Подсказка открывает следующую букву цели и снимает набранное после неё.
   void _hint() {
-    if (_hintsLeft <= 0) return;
-    final target = _round!.target.runes.map(String.fromCharCode).toList();
+    if (_learningBusy || _hintsLeft <= 0) return;
+    final target = _round!.target.characters.toList();
     if (_revealed >= target.length) return;
     setState(() {
       _hintsLeft--;
@@ -312,13 +546,19 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     });
   }
 
-  void _shuffle() => setState(() {
-        _round = AnagramRound(
-          target: _round!.target,
-          letters: ClassicGame.shuffleLetters(_round!.target, _game!.rnd),
-        );
-        _picked.clear();
-      });
+  void _shuffle() {
+    if (_learningBusy) return;
+    final target = _round!.target;
+    setState(() {
+      _round = AnagramRound(
+        target: target,
+        letters: languageLearningPilot
+            ? shuffleLearningAnagram(target, _learningRandom)
+            : ClassicGame.shuffleLetters(target, _game!.rnd),
+      );
+      _picked.clear();
+    });
+  }
 
   /* ═══════════ РАЗБОР ПО ШАГАМ ═══════════
    *
@@ -335,6 +575,19 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     final round = _round;
     final bank = _bank;
     if (_bilingualActive || round == null || bank == null) return const [];
+    if (languageLearningPilot) {
+      if (round.target.runes.length != round.letters.length) return const [];
+      return anagramLesson(
+        round.target,
+        round.letters,
+        (length) => [
+          if (bank.locale == _lang) ...bank.wordsOfLength(length),
+          for (final row in _catalog)
+            if (row[_lang] case final word?)
+              if (word.runes.length == length) word,
+        ],
+      );
+    }
     return anagramLesson(round.target, round.letters, bank.classicBank);
   }
 
@@ -345,53 +598,65 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     // Партия с показанным решением лестницу не двигает — правило живёт в каркасе
     // (`LevelLadder.win/fail` смотрят на эту отметку).
     LessonUsed.mark();
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => LessonPlayerScreen(
-        title: L.t('anagrams'),
-        steps: [
-          for (final s in steps)
-            // Текст СОБИРАЕТСЯ из словаря теми же ключами, что зовёт экран: в нём
-            // три подстановки ({piece}, {n}, {total}), ключом их не передать.
-            LessonStep(text: teachStepText(s, L.t), payload: s),
-        ],
-        board: (context, side, shown) {
-          // Показываем ровно то, что собрано к этому шагу: индексы плиток берём из
-          // шагов, а не заново — подсветка обязана совпасть с объяснением.
-          final placed = <int>[];
-          for (var i = 0; i < shown && i < steps.length; i++) {
-            placed.addAll(steps[i].place);
-          }
-          return AnagramBoard(
-            target: round.target,
-            letters: round.letters,
-            picked: placed,
-            fieldHeight: side,
-            revealed: 0,
-            wrong: false,
-            onPick: (_) {},
-          );
-        },
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LessonPlayerScreen(
+          title: L.t('anagrams'),
+          steps: [
+            for (final s in steps)
+              // Текст СОБИРАЕТСЯ из словаря теми же ключами, что зовёт экран: в нём
+              // три подстановки ({piece}, {n}, {total}), ключом их не передать.
+              LessonStep(text: teachStepText(s, L.t), payload: s),
+          ],
+          board: (context, side, shown) {
+            // Показываем ровно то, что собрано к этому шагу: индексы плиток берём из
+            // шагов, а не заново — подсветка обязана совпасть с объяснением.
+            final placed = <int>[];
+            for (var i = 0; i < shown && i < steps.length; i++) {
+              placed.addAll(steps[i].place);
+            }
+            return AnagramBoard(
+              target: round.target,
+              letters: round.letters,
+              textDirection: _roundDirection,
+              picked: placed,
+              fieldHeight: side,
+              revealed: 0,
+              wrong: false,
+              onPick: (_) {},
+            );
+          },
+        ),
       ),
-    ));
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final round = _round;
-    if (round == null) {
+    if (_bank == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (!_started) {
       return GameShell(
         title: L.t('anagrams'),
-        onLesson: _ladder.level <= 3 && _lessonSteps.length > 1 ? _openLesson : null,
-        hud: [HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined)],
+        onLesson: _ladder.level <= 3 && _lessonSteps.length > 1
+            ? _openLesson
+            : null,
+        hud: [
+          HudItem(
+            label: L.t('level'),
+            value: '${_ladder.level}',
+            icon: Icons.flag_outlined,
+          ),
+        ],
         field: (context, h) => AnagramSetup(
           state: widget.state,
           mode: AnagramMode.classic,
           level: _ladder.level,
           lang: _lang,
           height: h,
+          learning: languageLearningPilot,
           bilingual: _bilingual,
           secondLang: _secondLang,
           hintsOn: _hintsOn,
@@ -401,8 +666,10 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
           onHints: (value) => setState(() => _hintsOn = value),
           onTheme: (value) => setState(() {
             _theme = value;
-            _game = _classicGame();
-            _round = _game!.next();
+            if (!languageLearningPilot) {
+              _game = _classicGame();
+              _round = _game!.next();
+            }
           }),
           onStart: _start,
         ),
@@ -411,24 +678,50 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     if (_roundOutcome != null || _finishing) {
       return GameShell(title: L.t('anagrams'), field: (_, _) => _outcomeView());
     }
+    final playing = round!;
     return GameShell(
       title: L.t('anagrams'),
       // Кнопка разбора — только там, где он есть: первые уровни и слово, которое
       // разбирается. Нет шагов — нет и кнопки (каркас скрывает её сам при null).
-      onLesson: _ladder.level <= 3 && _lessonSteps.length > 1 ? _openLesson : null,
+      onLesson: _ladder.level <= 3 && _lessonSteps.length > 1
+          ? _openLesson
+          : null,
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
-        HudItem(label: L.t('round'), value: '${_trial + 1}/$_trialsTotal', icon: Icons.tag),
-        HudItem(label: L.t('hud_correct'), value: '$_solved', icon: Icons.check_circle_outline),
+        HudItem(
+          label: L.t('level'),
+          value: '${_ladder.level}',
+          icon: Icons.flag_outlined,
+        ),
+        HudItem(
+          label: L.t('round'),
+          value: '${_trial + 1}/$_trialsTotal',
+          icon: Icons.tag,
+        ),
+        HudItem(
+          label: L.t('hud_correct'),
+          value: '$_solved',
+          icon: Icons.check_circle_outline,
+        ),
+        if (_learningStep case final step?)
+          HudItem(
+            label: L.t('language'),
+            value: _languageNames.name(step.lang),
+            icon: Icons.translate,
+          ),
         if (_level.wordSec > 0 && !_bilingualActive)
-          HudItem(label: L.t('timeLeftLabel'), value: '$_secLeft${L.t('secShort')}', icon: Icons.timer_outlined),
+          HudItem(
+            label: L.t('timeLeftLabel'),
+            value: '$_secLeft${L.t('secShort')}',
+            icon: Icons.timer_outlined,
+          ),
       ],
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
         child: AnagramBoard(
-          target: round.target,
-          letters: round.letters,
+          target: playing.target,
+          letters: playing.letters,
+          textDirection: _roundDirection,
           picked: _picked,
           fieldHeight: h,
           revealed: _revealed,
@@ -438,24 +731,31 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
       ),
       // Служебное — значками под полем: подсказка тратит ресурс, перемешивание
       // трогает игру. Ответ игрока живёт ниже, в липком низу.
-      auxRow: AuxBar(children: [
-        if (_hintsOn)
+      auxRow: AuxBar(
+        children: [
+          if (_hintsOn)
+            AuxAction(
+              icon: Icons.lightbulb_outline,
+              label: L.t('btn_hint'),
+              tint: const Color(0xFFB45309),
+              count: _hintsLeft,
+              onPressed: _hintsLeft > 0 ? _hint : null,
+            ),
           AuxAction(
-          icon: Icons.lightbulb_outline,
-          label: L.t('btn_hint'),
-          tint: const Color(0xFFB45309),
-          count: _hintsLeft,
-          onPressed: _hintsLeft > 0 ? _hint : null,
-        ),
-        AuxAction(icon: Icons.shuffle, label: L.t('shuffleBtn'), onPressed: _shuffle),
-        AuxAction(
-          icon: Icons.skip_next_outlined,
-          label: L.t('skip'),
-          onPressed: _giveUp,
-        ),
-        // Выбор режима — иначе остальные три игры анаграмм недостижимы (см. mode_switch.dart).
-        if (anagramModeSwitchShown) anagramModeAction(context, widget.state, AnagramMode.classic),
-      ]),
+            icon: Icons.shuffle,
+            label: L.t('shuffleBtn'),
+            onPressed: _shuffle,
+          ),
+          AuxAction(
+            icon: Icons.skip_next_outlined,
+            label: L.t('skip'),
+            onPressed: _giveUp,
+          ),
+          // Выбор режима — иначе остальные три игры анаграмм недостижимы (см. mode_switch.dart).
+          if (anagramModeSwitchShown)
+            anagramModeAction(context, widget.state, AnagramMode.classic),
+        ],
+      ),
       toolbar: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Row(
@@ -481,9 +781,23 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
         ),
       ),
       pauseActions: [
-        PauseAction(label: L.t('shuffleBtn'), icon: Icons.shuffle, onPressed: _shuffle),
-        PauseAction(label: L.t('skip'), icon: Icons.skip_next_outlined, onPressed: _giveUp),
-        if (!anagramWordLangFromStep()) anagramWordLangAction(context, widget.state, AnagramMode.classic, _lang),
+        PauseAction(
+          label: L.t('shuffleBtn'),
+          icon: Icons.shuffle,
+          onPressed: _shuffle,
+        ),
+        PauseAction(
+          label: L.t('skip'),
+          icon: Icons.skip_next_outlined,
+          onPressed: _giveUp,
+        ),
+        if (!anagramWordLangFromStep())
+          anagramWordLangAction(
+            context,
+            widget.state,
+            AnagramMode.classic,
+            _lang,
+          ),
       ],
     );
   }

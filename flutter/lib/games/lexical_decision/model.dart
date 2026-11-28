@@ -31,12 +31,13 @@ LdLevelParams ldLevelParams(int level) => LdLevelParams(
 const double ldPassAccuracy = 0.8;
 
 class LdTrial {
-  const LdTrial(this.text, this.isWord, this.lang, {this.ns});
+  const LdTrial(this.text, this.isWord, this.lang, {this.ns, this.wordId});
   final String text;
 
   /// В режиме «По норме?» — «показана норма».
   final bool isWord;
   final String lang;
+  final String? wordId;
 
   /// «По норме?»: пара «форма → норма», из которой взята проба (для разбора на ошибке).
   final NsForm? ns;
@@ -132,11 +133,13 @@ String _swapHanzi(String word, List<String> pool, double Function() rng) {
 /// хинди — замена согласной (огласовка остаётся при ней), китайский — замена
 /// одного иероглифа в слове из двух и больше.
 List<String> ldPseudowords(
-    List<Map<String, String>> vocab, LdLetters letters, String lang, int count, double Function() rng) {
+    List<Map<String, String>> vocab, LdLetters letters, String lang, int count,
+    double Function() rng, {Iterable<String>? seeds}) {
   final words = ldRealWords(vocab, lang);
   final realSet = {for (final w in words) w.toLowerCase()};
   final hanziPool = lang == 'zh' ? <String>{for (final w in words) ..._codePoints(w)}.toList() : const <String>[];
-  final sourcePool = lang == 'zh' ? [for (final w in words) if (_codePoints(w).length >= 2) w] : words;
+  final source = seeds ?? words;
+  final sourcePool = source.where((word) => lang != 'zh' || _codePoints(word).length >= 2).toList();
   final out = <String>{};
   var guard = 0;
   while (out.length < count && guard < count * 40) {

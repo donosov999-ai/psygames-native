@@ -53,6 +53,16 @@ void main() {
     expect(checked, greaterThan(1200), reason: 'сверено шагов: $checked');
   });
 
+  test('a three-letter lesson uses all three tiles exactly once', () {
+    final steps = anagramLesson(
+      'day',
+      ['Y', 'D', 'A'],
+      (_) => ['day', 'lay', 'dog', 'dip'],
+    );
+    expect(steps.last.built, 'DAY');
+    expect(steps.expand((step) => step.place), [1, 2, 0]);
+  });
+
   test('🔴 первый шаг НИЧЕГО не ставит: осмотр — это приём, а не украшение', () async {
     final bank = await WordBank.load('ru');
     final steps = anagramLesson('СПАСИБО', 'СПАСИБО'.split(''), bank.classicBank);

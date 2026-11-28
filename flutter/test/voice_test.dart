@@ -170,8 +170,8 @@ void main() {
 
   test('неизвестный язык уходит в систему как есть, а не подменяется английским', () async {
     final b = FakeBackend();
-    await layer(b).speak('bonjour', 'fr');
-    expect(b.steps.single, 'синтез bonjour/fr @0.9');
+    await layer(b).speak('hallo', 'nl');
+    expect(b.steps.single, 'синтез hallo/nl @0.9');
   });
 
   test('🔴 скорость пересчитывается под платформу: iOS вдвое медленнее шкалой', () {

@@ -1,0 +1,737 @@
+{
+  "cldrRevision": "7d2b9cb11cec08f4d333ad73209deb3df0711c3b",
+  "ipaRevision": "972cd67dd5f96bc5660e28070cde26e3928abcd7",
+  "ledger": [
+    {
+      "id": "🫙",
+      "source": "cldr",
+      "en": "jar"
+    },
+    {
+      "id": "🥄",
+      "source": "cldr",
+      "en": "spoon"
+    },
+    {
+      "id": "🥢",
+      "source": "cldr",
+      "en": "chopsticks"
+    },
+    {
+      "id": "🍼",
+      "source": "cldr",
+      "en": "baby bottle"
+    },
+    {
+      "id": "🪒",
+      "source": "cldr",
+      "en": "razor"
+    },
+    {
+      "id": "🪴",
+      "source": "cldr",
+      "en": "potted plant"
+    },
+    {
+      "id": "🪷",
+      "source": "cldr",
+      "en": "lotus"
+    },
+    {
+      "id": "🪸",
+      "source": "cldr",
+      "en": "coral"
+    },
+    {
+      "id": "🪶",
+      "source": "cldr",
+      "en": "feather"
+    },
+    {
+      "id": "⏰",
+      "source": "cldr",
+      "en": "alarm clock"
+    },
+    {
+      "id": "⏱️",
+      "source": "cldr",
+      "en": "stopwatch"
+    },
+    {
+      "id": "⏲️",
+      "source": "cldr",
+      "en": "timer clock"
+    },
+    {
+      "id": "🏺",
+      "source": "cldr",
+      "en": "amphora"
+    },
+    {
+      "id": "🕶️",
+      "source": "cldr",
+      "en": "sunglasses"
+    },
+    {
+      "id": "🩳",
+      "source": "cldr",
+      "en": "shorts"
+    },
+    {
+      "id": "🩺",
+      "source": "cldr",
+      "en": "stethoscope"
+    },
+    {
+      "id": "🩼",
+      "source": "cldr",
+      "en": "crutch"
+    },
+    {
+      "id": "🩻",
+      "source": "cldr",
+      "en": "x-ray"
+    },
+    {
+      "id": "🪓",
+      "source": "cldr",
+      "en": "axe"
+    },
+    {
+      "id": "🪛",
+      "source": "cldr",
+      "en": "screwdriver"
+    },
+    {
+      "id": "🧾",
+      "source": "cldr",
+      "en": "receipt"
+    },
+    {
+      "id": "🧮",
+      "source": "cldr",
+      "en": "abacus"
+    },
+    {
+      "id": "📜",
+      "source": "cldr",
+      "en": "scroll"
+    },
+    {
+      "id": "✉️",
+      "source": "cldr",
+      "en": "envelope"
+    },
+    {
+      "id": "🖥️",
+      "source": "cldr",
+      "en": "desktop computer"
+    },
+    {
+      "id": "🖨️",
+      "source": "cldr",
+      "en": "printer"
+    },
+    {
+      "id": "⌨️",
+      "source": "cldr",
+      "en": "keyboard"
+    },
+    {
+      "id": "🖱️",
+      "source": "cldr",
+      "en": "computer mouse"
+    },
+    {
+      "id": "💻",
+      "source": "cldr",
+      "en": "laptop"
+    },
+    {
+      "id": "💾",
+      "source": "cldr",
+      "en": "floppy disk"
+    },
+    {
+      "id": "📽️",
+      "source": "cldr",
+      "en": "film projector"
+    },
+    {
+      "id": "📺",
+      "source": "cldr",
+      "en": "television"
+    },
+    {
+      "id": "📻",
+      "source": "cldr",
+      "en": "radio"
+    },
+    {
+      "id": "📼",
+      "source": "cldr",
+      "en": "videocassette"
+    },
+    {
+      "id": "📟",
+      "source": "cldr",
+      "en": "pager"
+    },
+    {
+      "id": "📠",
+      "source": "cldr",
+      "en": "fax machine"
+    },
+    {
+      "id": "📡",
+      "source": "cldr",
+      "en": "satellite antenna"
+    },
+    {
+      "id": "🔌",
+      "source": "cldr",
+      "en": "electric plug"
+    },
+    {
+      "id": "⚙️",
+      "source": "cldr",
+      "en": "gear"
+    },
+    {
+      "id": "🛰️",
+      "source": "cldr",
+      "en": "satellite"
+    },
+    {
+      "id": "🛗",
+      "source": "cldr",
+      "en": "elevator"
+    },
+    {
+      "id": "🧱",
+      "source": "cldr",
+      "en": "brick"
+    },
+    {
+      "id": "🪵",
+      "source": "cldr",
+      "en": "wood"
+    },
+    {
+      "id": "🪤",
+      "source": "cldr",
+      "en": "mouse trap"
+    },
+    {
+      "id": "🪦",
+      "source": "cldr",
+      "en": "headstone"
+    },
+    {
+      "id": "🧨",
+      "source": "cldr",
+      "en": "firecracker"
+    },
+    {
+      "id": "🏬",
+      "source": "cldr",
+      "en": "department store"
+    },
+    {
+      "id": "🏤",
+      "source": "cldr",
+      "en": "post office"
+    },
+    {
+      "id": "🛖",
+      "source": "cldr",
+      "en": "hut"
+    },
+    {
+      "id": "🏞️",
+      "source": "cldr",
+      "en": "national park"
+    },
+    {
+      "id": "🌅",
+      "source": "cldr",
+      "en": "sunrise"
+    },
+    {
+      "id": "🌇",
+      "source": "cldr",
+      "en": "sunset"
+    },
+    {
+      "id": "☄️",
+      "source": "cldr",
+      "en": "comet"
+    },
+    {
+      "id": "🌙",
+      "source": "cldr",
+      "en": "crescent moon"
+    },
+    {
+      "id": "🌕",
+      "source": "cldr",
+      "en": "full moon"
+    },
+    {
+      "id": "🌠",
+      "source": "cldr",
+      "en": "shooting star"
+    },
+    {
+      "id": "🍁",
+      "source": "cldr",
+      "en": "maple leaf"
+    },
+    {
+      "id": "🌴",
+      "source": "cldr",
+      "en": "palm tree"
+    },
+    {
+      "id": "🌱",
+      "source": "cldr",
+      "en": "seedling"
+    },
+    {
+      "id": "🌻",
+      "source": "cldr",
+      "en": "sunflower"
+    },
+    {
+      "id": "🌹",
+      "source": "cldr",
+      "en": "rose"
+    },
+    {
+      "id": "🌷",
+      "source": "cldr",
+      "en": "tulip"
+    },
+    {
+      "id": "🌸",
+      "source": "cldr",
+      "en": "cherry blossom"
+    },
+    {
+      "id": "🫘",
+      "source": "cldr",
+      "en": "beans"
+    },
+    {
+      "id": "🫑",
+      "source": "cldr",
+      "en": "bell pepper"
+    },
+    {
+      "id": "🥞",
+      "source": "cldr",
+      "en": "pancakes"
+    },
+    {
+      "id": "🥫",
+      "source": "cldr",
+      "en": "canned food"
+    },
+    {
+      "id": "🍘",
+      "source": "cldr",
+      "en": "rice cracker"
+    },
+    {
+      "id": "🍙",
+      "source": "cldr",
+      "en": "rice ball"
+    },
+    {
+      "id": "🍤",
+      "source": "cldr",
+      "en": "fried shrimp"
+    },
+    {
+      "id": "🥠",
+      "source": "cldr",
+      "en": "fortune cookie"
+    },
+    {
+      "id": "🍨",
+      "source": "cldr",
+      "en": "ice cream"
+    },
+    {
+      "id": "🎂",
+      "source": "cldr",
+      "en": "birthday cake"
+    },
+    {
+      "id": "🍬",
+      "source": "cldr",
+      "en": "candy"
+    },
+    {
+      "id": "🍋‍🟩",
+      "source": "cldr",
+      "en": "lime"
+    },
+    {
+      "id": "🫐",
+      "source": "cldr",
+      "en": "blueberries"
+    },
+    {
+      "id": "🥥",
+      "source": "cldr",
+      "en": "coconut"
+    },
+    {
+      "id": "🪿",
+      "source": "cldr",
+      "en": "goose"
+    },
+    {
+      "id": "🦫",
+      "source": "cldr",
+      "en": "beaver"
+    },
+    {
+      "id": "🦮",
+      "source": "cldr",
+      "en": "guide dog"
+    },
+    {
+      "id": "🐕‍🦺",
+      "source": "cldr",
+      "en": "service dog"
+    },
+    {
+      "id": "🐃",
+      "source": "cldr",
+      "en": "water buffalo"
+    },
+    {
+      "id": "🐒",
+      "source": "cldr",
+      "en": "monkey"
+    },
+    {
+      "id": "🦍",
+      "source": "cldr",
+      "en": "gorilla"
+    },
+    {
+      "id": "🦧",
+      "source": "cldr",
+      "en": "orangutan"
+    },
+    {
+      "id": "🪼",
+      "source": "cldr",
+      "en": "jellyfish"
+    },
+    {
+      "id": "🦑",
+      "source": "cldr",
+      "en": "squid"
+    },
+    {
+      "id": "🦐",
+      "source": "cldr",
+      "en": "shrimp"
+    },
+    {
+      "id": "🦞",
+      "source": "cldr",
+      "en": "lobster"
+    },
+    {
+      "id": "🦀",
+      "source": "cldr",
+      "en": "crab"
+    },
+    {
+      "id": "🦪",
+      "source": "cldr",
+      "en": "oyster"
+    },
+    {
+      "id": "🪳",
+      "source": "cldr",
+      "en": "cockroach"
+    },
+    {
+      "id": "🪲",
+      "source": "cldr",
+      "en": "beetle"
+    },
+    {
+      "id": "🦠",
+      "source": "cldr",
+      "en": "microbe"
+    },
+    {
+      "id": "🦗",
+      "source": "cldr",
+      "en": "cricket"
+    },
+    {
+      "id": "🐜",
+      "source": "cldr",
+      "en": "ant"
+    },
+    {
+      "id": "🎙️",
+      "source": "cldr",
+      "en": "studio microphone"
+    },
+    {
+      "id": "🎶",
+      "source": "cldr",
+      "en": "musical notes"
+    },
+    {
+      "id": "🪗",
+      "source": "cldr",
+      "en": "accordion"
+    },
+    {
+      "id": "🪄",
+      "source": "cldr",
+      "en": "magic wand"
+    },
+    {
+      "id": "🖌️",
+      "source": "cldr",
+      "en": "paintbrush"
+    },
+    {
+      "id": "🖍️",
+      "source": "cldr",
+      "en": "crayon"
+    },
+    {
+      "id": "🕹️",
+      "source": "cldr",
+      "en": "joystick"
+    },
+    {
+      "id": "♟️",
+      "source": "cldr",
+      "en": "chess pawn"
+    },
+    {
+      "id": "🪢",
+      "source": "cldr",
+      "en": "knot"
+    },
+    {
+      "id": "🛼",
+      "source": "cldr",
+      "en": "roller skate"
+    },
+    {
+      "id": "⚾",
+      "source": "cldr",
+      "en": "baseball"
+    },
+    {
+      "id": "🤿",
+      "source": "cldr",
+      "en": "diving mask"
+    },
+    {
+      "id": "🛥️",
+      "source": "cldr",
+      "en": "motor boat"
+    },
+    {
+      "id": "🛤️",
+      "source": "cldr",
+      "en": "railway track"
+    },
+    {
+      "id": "🚂",
+      "source": "cldr",
+      "en": "locomotive"
+    },
+    {
+      "id": "🚋",
+      "source": "cldr",
+      "en": "tram car"
+    },
+    {
+      "id": "🚄",
+      "source": "cldr",
+      "en": "high-speed train"
+    },
+    {
+      "id": "🛻",
+      "source": "cldr",
+      "en": "pickup truck"
+    },
+    {
+      "id": "🏎️",
+      "source": "cldr",
+      "en": "racing car"
+    },
+    {
+      "id": "Q128093",
+      "source": "wikidata",
+      "revision": 2565459463,
+      "en": "e-book"
+    },
+    {
+      "id": "Q726235",
+      "source": "wikidata",
+      "revision": 2549143127,
+      "en": "e-book reader"
+    },
+    {
+      "id": "Q106833",
+      "source": "wikidata",
+      "revision": 2566574296,
+      "en": "audiobook"
+    },
+    {
+      "id": "Q3027665",
+      "source": "wikidata",
+      "revision": 2565414646,
+      "en": "live streaming"
+    },
+    {
+      "id": "Q208594",
+      "source": "wikidata",
+      "revision": 2563526757,
+      "en": "screenshot"
+    },
+    {
+      "id": "Q4182287",
+      "source": "wikidata",
+      "revision": 2567793801,
+      "en": "search engine"
+    },
+    {
+      "id": "Q6368",
+      "source": "wikidata",
+      "revision": 2567507401,
+      "en": "web browser"
+    },
+    {
+      "id": "Q7889",
+      "source": "wikidata",
+      "revision": 2573111098,
+      "en": "video game"
+    },
+    {
+      "id": "Q620615",
+      "source": "wikidata",
+      "revision": 2571088916,
+      "en": "mobile app"
+    },
+    {
+      "id": "Q11900959",
+      "source": "wikidata",
+      "revision": 2552810971,
+      "en": "online course"
+    },
+    {
+      "id": "Q1147226",
+      "source": "wikidata",
+      "revision": 2556151667,
+      "en": "digital wallet"
+    },
+    {
+      "id": "Q2208745",
+      "source": "wikidata",
+      "revision": 2540004011,
+      "en": "power bank"
+    },
+    {
+      "id": "Q204028",
+      "source": "wikidata",
+      "revision": 2564643963,
+      "en": "subtitles"
+    },
+    {
+      "id": "Q924724",
+      "source": "wikidata",
+      "revision": 2568225680,
+      "en": "electric bicycle"
+    },
+    {
+      "id": "Q217941",
+      "source": "wikidata",
+      "revision": 2547136496,
+      "en": "solar panel"
+    },
+    {
+      "id": "Q7939524",
+      "source": "wikidata",
+      "revision": 2563703595,
+      "en": "voice message"
+    },
+    {
+      "id": "Q28130149",
+      "source": "wikidata",
+      "revision": 2553243967,
+      "en": "screen time"
+    },
+    {
+      "id": "Q28455953",
+      "source": "wikidata",
+      "revision": 2412135563,
+      "en": "push notification"
+    },
+    {
+      "id": "Q6545942",
+      "source": "wikidata",
+      "revision": 2561642924,
+      "en": "dark mode"
+    },
+    {
+      "id": "Q854954",
+      "source": "wikidata",
+      "revision": 2497795034,
+      "en": "video calling"
+    },
+    {
+      "id": "Q1243833",
+      "source": "wikidata",
+      "revision": 2465028345,
+      "en": "airplane mode"
+    },
+    {
+      "id": "Q2611270",
+      "source": "wikidata",
+      "revision": 2536221585,
+      "en": "inductive charging"
+    },
+    {
+      "id": "Q723685",
+      "source": "wikidata",
+      "revision": 2557869281,
+      "en": "video on demand"
+    },
+    {
+      "id": "Q848436",
+      "source": "wikidata",
+      "revision": 2548325520,
+      "en": "home automation"
+    },
+    {
+      "id": "Q194274",
+      "source": "wikidata",
+      "revision": 2561030470,
+      "en": "backup copy"
+    },
+    {
+      "id": "Q1647694",
+      "source": "wikidata",
+      "revision": 2563301617,
+      "en": "USB flash drive"
+    }
+  ]
+}

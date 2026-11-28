@@ -13,6 +13,9 @@ import '../../shell/shared_state.dart';
 import 'all_words_board.dart';
 import 'model.dart';
 import 'setup.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import 'puzzle_learning.dart';
 import 'teach.dart';
 import 'mode_switch.dart';
 import 'word_lang.dart';
@@ -40,9 +43,13 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
   late LevelLadder _ladder;
   late final String _lang = widget.locale ?? anagramWordLang(widget.state, AnagramMode.all);
   WordBank? _bank;
+  bool _ready = false;
+  bool get _generated => languageLearningPilot && const {'zh', 'hi'}.contains(_lang);
   WordPack? _pack;
   List<String> _letters = const [];
-  bool _started = GamePreset.autostart;
+  bool _started = !languageLearningPilot && GamePreset.autostart;
+  bool _starting = false;
+  PuzzleLearning? _learning;
 
   final List<int> _picked = [];
   final List<String> _found = [];
@@ -62,17 +69,51 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
-    final bank = await WordBank.load(_lang);
+    final bank = _generated ? null : await WordBank.load(_lang);
+    if (languageLearningPilot && (_generated || bank?.locale == _lang)) {
+      final learning = PuzzleLearning(widget.state, _lang);
+      await learning.load();
+      _learning = learning;
+    }
     if (!mounted) return;
     setState(() {
       _bank = bank;
-      _deal(bank);
+      _ready = true;
+      _deal(personalize: false);
     });
+    if (languageLearningPilot && GamePreset.autostart) await _start();
+  }
+
+  Future<void> _start() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      final learning = _learning;
+      if (learning != null && !await learning.prepare(context)) return;
+      if (!mounted) return;
+      setState(() {
+        if (learning != null) _deal();
+        _started = _pack != null;
+      });
+      if (!_started && _generated) showLearningEmpty(context);
+    } finally {
+      _starting = false;
+    }
   }
 
   /// Раздача уровня. Раскладка детерминирована уровнем, порядок букв — зерном.
-  void _deal(WordBank bank) {
-    final pack = bank.packForLevel(_ladder.level);
+  void _deal({bool personalize = true}) {
+    final previous = _pack;
+    final level = _ladder.level;
+    final bank = _bank;
+    final learning = personalize ? _learning : null;
+    final original = bank?.packForLevel(level);
+    final pack = _generated
+        ? _learning?.dealSharedWords(level, previous: _started ? previous : null)
+        : learning == null || original == null
+        ? original
+        : learning.deal(bank!.ladder(), level, (pack) => pack.words,
+            previous: _started ? previous : null);
     _pack = pack;
     _letters = pack == null ? const [] : allWordsLetters(pack, _ladder.level);
     _picked.clear();
@@ -82,7 +123,7 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
     _hintsUsed = 0;
     _wrong = false;
     // Новая раскладка — отметка разбора снимается: следующая партия зачётная.
-    LessonUsed.reset();
+    if (_started || !identical(previous, pack)) LessonUsed.reset();
   }
 
   String get _draft => [for (final i in _picked) _letters[i]].join();
@@ -100,7 +141,15 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
     final pack = _pack;
     if (pack == null || _draft.isEmpty) return;
     final word = _draft.toLowerCase();
-    final outcome = submitWord(pack, word, _found, vocabulary: _bank?.vocabulary());
+    final learning = _learning;
+    final vocabulary = _bank?.vocabulary();
+    final relevant = learning?.isCatalogWord(word) == true;
+    final outcome = submitWord(
+      pack,
+      word,
+      _found,
+      vocabulary: relevant ? {word} : vocabulary,
+    );
     outcome == WordOutcome.target || outcome == WordOutcome.bonus ? _haptics.hit() : _haptics.miss();
     setState(() {
       switch (outcome) {
@@ -115,11 +164,22 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
           _wrong = true;
       }
     });
-    if (allFound(pack, _found)) {
+    final complete = allFound(pack, _found);
+    if (learning != null &&
+        (outcome == WordOutcome.target || outcome == WordOutcome.bonus) &&
+        !LessonUsed.inRound &&
+        !_opened.containsKey(word)) {
+      await learning.record(word);
+      if (!mounted) return;
+    }
+    if (complete) {
       _haptics.win();
       await _ladder.win();
       if (!mounted) return;
-      setState(() => _deal(_bank!));
+      setState(() {
+        _deal();
+        if (_pack == null) _started = false;
+      });
     }
   }
 
@@ -154,7 +214,12 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
   List<AllWordsTeachStep> get _lessonSteps {
     final pack = _pack;
     if (pack == null) return const [];
-    return allWordsLesson(pack.words, _letters);
+    return allWordsLesson(
+      pack.words,
+      _letters,
+      graphemes: pack.tiles != null,
+      allowIndependent: languageLearningPilot,
+    );
   }
 
   Future<void> _openLesson() async {
@@ -167,7 +232,16 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
       builder: (_) => LessonPlayerScreen(
         title: L.t('anagramAllWords'),
         steps: [
-          for (final s in steps) LessonStep(text: teachAllWordsText(s, L.t), payload: s),
+          for (final s in steps)
+            LessonStep(
+              text: s.word.isEmpty && s.n == 0
+                  ? learningText(
+                      'У этих слов нет общих начал или окончаний. Начнём с самых коротких и соберём каждое отдельно.',
+                      'These words have no shared beginnings or endings. Start with the shortest and build each one separately.',
+                    )
+                  : teachAllWordsText(s, L.t),
+              payload: s,
+            ),
         ],
         board: (context, side, shown) {
           // Как у остальных разборов каркаса: на шаге i видно всё, что сделали шаги
@@ -197,10 +271,10 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
   @override
   Widget build(BuildContext context) {
     final pack = _pack;
-    if (pack == null) {
+    if (!_ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (!_started) {
+    if (!_started || pack == null) {
       return GameShell(
         title: L.t('anagramAllWords'),
         onLesson: _ladder.level <= 3 && _lessonSteps.length > 1 ? _openLesson : null,
@@ -211,8 +285,9 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
           level: _ladder.level,
           lang: _lang,
           height: h,
-          packCount: _bank!.packCount,
-          onStart: () => setState(() => _started = true),
+          packCount: _bank?.packCount,
+          learning: _generated,
+          onStart: _start,
         ),
       );
     }

@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/learning_course.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/anagrams/bilingual_game.dart';
 import 'package:psygames_flutter/games/anagrams/board.dart';
 import 'package:psygames_flutter/games/anagrams/model.dart';
@@ -84,7 +86,13 @@ void main() {
 
   Future<void> start(WidgetTester tester) async {
     await tester.tap(find.text(L.t('start')));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    final basics = find.byKey(const Key('learning-start-group-0'));
+    while (basics.evaluate().isNotEmpty) {
+      await tester.ensureVisible(basics);
+      await tester.tap(basics);
+      await tester.pumpAndSettle();
+    }
     await tester.runAsync(() async {
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -121,7 +129,16 @@ void main() {
     await start(tester);
     final board = tester.widget<AnagramBoard>(find.byType(AnagramBoard));
     final themes = await AnagramWordThemes.load('ru');
-    expect(themes[board.target.toLowerCase()], 'animals');
+    final word = board.target.toLowerCase();
+    if (languageLearningPilot) {
+      final vocabulary = await loadLearningVocabulary();
+      final inCategory = vocabulary.any(
+        (row) => row['ru']?.toLowerCase() == word && row['cat'] == 'animals',
+      );
+      expect(inCategory || themes[word] == 'animals', isTrue);
+    } else {
+      expect(themes[word], 'animals');
+    }
     expect(find.byTooltip(L.t('btn_hint')), findsNothing);
   });
 

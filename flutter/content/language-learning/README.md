@@ -1,0 +1,254 @@
+# Word catalog and placement source receipts
+
+## Learning catalog
+
+The Flutter pilot reads the original translation catalog, followed by the open
+CLDR and Wikidata packs already reviewed in PsyGames commit
+`5bcf03c9ee968675e157628e98f2483f9ca1e098`. The accompanying ledgers record
+the original sources. The original rows win English identity conflicts, and
+their `v:<English headword>` storage IDs stay valid. The separate Shestov
+preview is excluded pending independent redistribution evidence.
+
+The 662 cards each have strings in all 12 app languages.
+The 17 original rows in `word-bank-everyday.json` add everyday demonstratives,
+family, study and object vocabulary. These translations use new stable
+English headword IDs. The ranking is regenerated for all 12 languages from the
+existing pinned wordfreq sources. Mandarin headwords were checked against the
+[MDBG CC-CEDICT export](https://cc-cedict.org/editor/editor.php?handler=Download)
+(SHA-256 `39185ae607d7c955cadb7f0dcb51876bbf1282d509cdab231c5f1d1a0a7d8114`).
+The Japanese entries used in the new square configurations were checked
+against [JMdict release 3.6.2+20261123231529](https://github.com/scriptin/jmdict-simplified/releases/tag/3.6.2%2B20261123231529)
+(SHA-256 `fbeabd2f9dce8d5b2c831e1ee6f859f8f200dd6c96d7a16f0f0004dd5bc9c786`).
+These lookups verified forms and senses. The app ships the original selected
+translations and no full third-party lookup tables.
+ An expanded
+card without a category or a matching phrase can appear in SRS, but it does
+not become a sorting or Cloze question just because it exists in the catalog.
+
+`flutter/tools/build-vocabulary-levels.py` pins wordfreq, records the SHA-256
+of each input and emits 3 relative frequency bands per language. It uses
+reasoned approximations for space-separated phrases and leaves unmatched IDs
+in a separate tail. These are learning groups within this bank. They are not
+CEFR levels or a claim about general vocabulary size. In particular the
+generator does not have a language-specific tokenizer and its coverage for
+Hindi, Japanese and Korean is lower than for English or Spanish.
+
+Starting groups belong to each study language. New cards from a later band
+are offered automatically after durable recall of 80% of the current band's
+cards, rounded up. This threshold is a pilot rule. For a new card, mastery
+requires unaided recall on two different dates. In the pilot SRS **Type**
+mode the full translation is entered before the answer is shown. A wrong
+or revealed answer goes back to review. Already introduced cards remain eligible for review even after
+a manual change of starting group. Unranked entries become available after
+the last band. A player can choose a later group manually without marking
+earlier words as learned. Existing daily and active-card limits still apply.
+
+The pilot keeps SRS decks by app profile and language pair. Original decks
+predate profile IDs. The first active profile to open the pilot on a device
+with legacy decks can read them and retain their dates and custom words.
+Pilot edits go to the profile deck. Other profiles use their own decks and
+the original keys remain available for rollback.
+
+## Author-hosted placement tests
+
+- OpenVLT by EnglishCentral, for English:
+  [landing page](https://www.englishcentral.com/vocab),
+  [MIT Angular client](https://github.com/englishcentral/ovlt/tree/f4487e4736d703ca9477dab0666b87754981df4a),
+  [specification](https://docs.google.com/document/d/17IYOE4Ry2F7MJJ8ZxdyR-XjEddt_sqkRME0dQl3YryM/edit),
+  [OSF record](https://osf.io/afcg2/).
+  The OSF supplied zip is the client, whose adaptive call is implemented via
+  EnglishCentral's model service. The author's specification separately links
+  [OpenVLT 1.8 item material](https://docs.google.com/spreadsheets/d/1wxez5KNW7ZC1i4RUjbj1F8gqZOY9eopW07FesHAfx4M/edit?gid=2015164192#gid=2015164192).
+  The public CSV includes targets, example sentences, definitions, and CEFR
+  columns. It has no Rasch calibration or complete multiple-choice forms.
+  The EnglishCentral link opens the author's OpenVLT sign-in page.
+- WikiVocab by van Rijn et al.:
+  [site](https://vocabtest.org/),
+  [source](https://github.com/polvanrijn/VocabTest/tree/2d7967f2202cd9ccd46a1f7dad377efed389aec3),
+  [original paper](https://arxiv.org/abs/2302.01614).
+  On 2026-11-28 the public website metadata and live stimuli endpoints
+  returned nonempty WikiVocab CSVs for all 12 app languages. The repository
+  does not declare a license in GitHub metadata. Access to the test does not
+  by itself establish permission to bundle its bank or validation of levels
+  for each target-language learner population.
+
+The first card in the hub is **С чего начать? / Where to start?**.
+Its **Выбрать язык / Choose a language** button opens the target-language
+selector with a translation-language setting. SRS also has a starting-set
+button for the active language. This
+makes all 12 languages available as targets, including Russian with an
+English translation language and a Russian interface. In the next dialog,
+players can choose from three groups with sample words or take the
+PsyGames catalog check in any available target/anchor pair. The other tests
+open from their own button and do not need to be passed to choose a set.
+The catalog check and the English recall exercise built from OpenVLT materials
+use eight questions per teaching group and advance at six correct. Afterward
+the player confirms a group. Only the catalog check recommends a group.
+The English exercise reports correct answers by band and leaves the group
+choice to the player. It contains 135 distinct
+source rows. It uses no OpenVLT Rasch or CEFR scoring. The original English
+OpenVLT is available via the authors' sign-in page.
+
+The in-app WikiVocab exercise fetches the author-hosted CSV for the selected
+language on demand. On 2026-11-28 each of the 12 banks had 1,000 rows with
+the two-column format `stimulus,correct_answer`. The exercise selects
+30 distinct real words and 30 distinct pseudowords. It shows a word for
+two seconds and accepts the answer after the word disappears, as in the
+authors' website. It reports overall accuracy and separate counts for the
+two item types. Its result does not set a course group or mark words as
+learned. Players can continue to the catalog check or return to choose
+manually. The catalog download sends only the target language in the URL;
+the exercise does not bundle the banks, store them on disk, or transmit
+responses. The original author-hosted test is available from the exercise.
+
+## Additional assessment references
+
+- [ITT Leipzig vocabulary tests](https://itt-leipzig.de/about-the-vocabulary-tests-2-2/?lang=en)
+  has author-hosted receptive and productive vocabulary tests for 11 of the
+  pilot languages (all except Hindi). Each language has a version history.
+  The pilot opens the institute's language selector in a browser and does not
+  import items or scores.
+
+- [LexTALE on GitHub](https://github.com/gasparl/lextale) includes a
+  [browser implementation](https://gasparl.github.io/lextale/) for German,
+  English, and Mandarin (also Dutch). The pilot links to that implementation.
+  It tests recognition of real forms or characters, so a LexTALE score stays
+  separate from the PsyGames starting group.
+- [Lextale-Esp, Izura et al.](https://biblio.ugent.be/publication/5774107) and
+  [LexRus, HSE Centre for Language and Brain](https://neuroling.hse.ru/en/lextale/)
+  are language-specific research references. Neither bank is shipped by
+  PsyGames. The Spanish and Russian in-app start options use the teaching
+  catalog and the available WikiVocab bank.
+- [McLean and Kramer's New Vocabulary Levels Test](https://teval.jalt.org/sites/default/files/19-02-1_McLean_Kramer.pdf)
+  is a receptive assessment by frequency band. It is a design reference for
+  the meaning-recognition format, while PsyGames samples its own teaching
+  words. The 6-of-8 threshold is a product heuristic.
+
+## Game integration in the Flutter pilot
+
+- The native Languages hub opens the same starting-set dialog as SRS for any
+  target other than the current anchor. Choosing a set writes only that
+  language's starting group in the active profile.
+  **My vocabulary** shows the words currently being learned, words recalled
+  confidently and words whose scheduled review is due. The language picker
+  changes only the view. The screen reads saved personal cards and shows
+  the recorded unaided recall count once there are responses seven or more
+  days after introduction.
+- Word Pairs uses the shared profile in Translation mode. It chooses due
+  cards first and uses the translation language from the hub, with a
+  different reference language when the chosen target matches it. It omits
+  ambiguous labels on either side of the board. Displayed pairs count toward
+  the target language's daily and workout limits, and correct matches record
+  recognition in that language. Short practice rounds are reported with the
+  actual number of pairs and keep the game level. Random pairs use the
+  original memory exercise.
+- Listening Span uses the shared vocabulary across all 12 study languages.
+  Due cards are selected before new ones. Spoken words use an installed
+  voice or an indexed recording, and the answer grid opens after the whole
+  sequence plays. A failed playback can retry the same sequence.
+  Words are introduced after they are played, within the shared daily
+  and workout limits. A correct selection in order records listening
+  evidence. A mistake in the order has no effect on vocabulary mastery.
+  When fewer cards are available than the current game level asks for,
+  the player can complete a shorter practice round at the current level.
+- SRS, semantic sorting, Cloze and dictation share the per-language word state.
+  Dictation uses the English headword ID carried by its existing authored
+  phrase, prioritizes reviews, and admits a word immediately before its phrase.
+  A clean transcription after successful audio playback records listening,
+  without setting cross-day recall. The input opens only after the prompt
+  plays. The game offers the same phrase again if playback fails.
+- Cloze and dictation use the existing 420 phrases for English, Russian,
+  Spanish, Portuguese, German, Chinese and Hindi. The pilot adds 300 original
+  phrases in `learning-cloze-phrases.json` (60 each for French, Italian,
+  Japanese, Korean and Arabic), keyed to the shared catalog across all three
+  frequency bands. Every additional phrase has exactly one blank and one
+  target ID. The expanded bank is shared by both games. Dictation relies on an
+  installed system voice for phrases without recordings. Native-speaker
+  review of the new phrases and device checks for system voices and IMEs
+  remain open.
+- Lexical decision uses the shared word pool in its standard practice mode
+  for all 12 languages. It runs with equal numbers of catalog words and
+  generated distractors. The distractors are checked against the PsyGames
+  catalog and are separate from the author-hosted WikiVocab assessment.
+  The form result does not change the review date or record meaning recall.
+  The separate spelling norm mode uses its authored examples as before.
+- Classic anagrams choose their targets from the shared set in all 12
+  languages. They use grapheme tiles and right-to-left Arabic slots.
+  Bilingual play preserves sets of three translations of the same concept
+  across the reference and two study languages. The reference round counts
+  toward the puzzle score and leaves the reference vocabulary quota and
+  mastery untouched. Monolingual play accepts
+  permitted alternate answers from the puzzle lexicon. An unassisted exact
+  solution records form evidence.
+- All Words, Crossword and Word Square use the same starting group and
+  review priorities to choose compatible authored puzzles near the current
+  difficulty. Their authored targets and full answer rules still apply.
+  A shared term records form evidence when solved without help. The
+  authored packs cover 10, 9 and 8 languages respectively. In All Words,
+  Mandarin and Hindi now generate their wheels from unambiguous shared
+  dictionary forms in the selected course. The wheel uses up to eight whole
+  graphemes. Each target can be solved entirely from its tiles, and the
+  puzzle needs at least two eligible words. Crossword generates compact
+  connected grids for Arabic, Mandarin and Hindi using the same vocabulary
+  and complete grapheme tiles. Arabic horizontal words run right to left.
+  All four anagram modes cover 12 pilot languages. Word Square generates
+  Arabic, Hindi, Mandarin and Japanese boards from four different shared words
+  whose corners meet. Each of the three starting groups has a playable square
+  containing vocabulary from that group. Squares use the remaining daily
+  allowance and can reuse reviewed words. Arrows show each side's reading
+  direction. Generated Japanese squares preserve kana and kanji as written in
+  the catalog. A supplied authored pack without a shared match remains
+  playable. The authored kana and jamo packs use the corresponding normalized
+  catalog forms when the match is unambiguous.
+- Story Recall offers four original short stories for each of the 12 study
+  languages, with five catalog-linked details per story. Shared review
+  priority and the starting group guide the choice. Remembering an admitted
+  term after the delay records form evidence without upgrading vocabulary
+  mastery. Other details still count toward the story result. The original
+  two-language memory corpus remains in regular builds. The new text and
+  accepted inflections still need native-speaker review.
+- Fluency offers vocabulary practice by topic in all 12 languages. Six
+  topics combine the core semantic labels with selected entries from the
+  expanded catalog. The prompt follows the highest-priority eligible card.
+  A correct word from the topic counts once, and only admitted shared
+  cards add form evidence. Topic practice uses a distinct ladder and report
+  mode. The original Russian and English letter exercise is also available
+  in the pilot.
+- Phoneme pairs covers all 12 languages in the pilot. The six legacy banks
+  stay available and 53 original contrast pairs add French, Italian, Japanese,
+  Korean, Hindi and Arabic. The game prioritizes catalog-linked sounds when
+  they fit the current contrast bank. Listening evidence requires successful
+  playback and an answer. Missing playback keeps the answers disabled and
+  offers replay. Pronunciation spot checks used the [IPA Dict source at
+  972cd67](https://github.com/open-dict-data/ipa-dict/tree/972cd67dd5f96bc5660e28070cde26e3928abcd7)
+  for French, Japanese, Korean and Arabic. No IPA tables are distributed
+  with these pairs. Device voice and native-speaker review remain open.
+- Chinese tones uses 90 catalog-linked single characters when a Mandarin
+  system voice is available. The original audio bank contributed 57 verified
+  links. Another 33 were selected from the shared vocabulary by requiring a
+  unique catalog ID and exactly one tone-marked reading in
+  [pinyin-data at fe29ad3](https://github.com/mozillazg/pinyin-data/blob/fe29ad32bdf352b31a02b9936e537f575432e9a6/pinyin.txt)
+  ([MIT, copyright 2016 mozillazg](https://github.com/mozillazg/pinyin-data/blob/fe29ad32bdf352b31a02b9936e537f575432e9a6/LICENSE)).
+  The resulting first, second and third groups have 43, 44 and 3 characters
+  respectively. The third group includes 鹅, 蒜 and 鸽. The selections and
+  source checksum are in `learning-tone-hanzi.json`.
+  On a device without a system voice, only prompts with an indexed recording
+  are eligible. An answer after confirmed playback updates tone evidence.
+  Device voice quality remains a separate check.
+- Pseudoword Echo runs in all 12 languages in the pilot. The current
+  language and the learner's starting group and available review cards
+  guide source-word selection. Echo generates distractors locally and
+  rejects matches with the shared dictionary. Mandarin uses verified
+  single-reading hanzi shared with Chinese Tones. The learner's current set
+  and earlier vocabulary supply both the prompt and distractor syllables,
+  with pinyin shown as the answer options. The exercise records its own
+  game score only.
+  Synthetic spellings still need pronunciation checks with real voices.
+- Rhythm and Pitch retains its original nonverbal exercises and adds an
+  optional Word Rhythm mode. It selects available spoken forms from the
+  same language profile, plays three words with short and long gaps, and
+  counts how often the player locates the longer gap. It offers playback
+  retry and enables answers only after three successful utterances. Its
+  five-question score is separate from the tone ladder and vocabulary
+  reviews. Playback cadence still needs testing with real device voices.
+  The legacy web implementation is separate from this pilot.

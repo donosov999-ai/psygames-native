@@ -13,6 +13,9 @@ import '../../shell/shared_state.dart';
 import 'ring.dart';
 import 'ring_board.dart';
 import 'setup.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import 'puzzle_learning.dart';
 import 'teach.dart';
 import 'mode_switch.dart';
 import 'word_lang.dart';
@@ -38,11 +41,19 @@ class _RingScreenState extends State<RingScreen> {
   /// Отклик хода — через общий выключатель «Вибрация» (образец «Матрицы памяти», задача 792432f8).
   late final AppHaptics _haptics = AppHaptics(widget.state);
   late LevelLadder _ladder;
-  late final String _lang = widget.locale ?? anagramWordLang(widget.state, AnagramMode.square);
+  late final String _lang =
+      widget.locale ?? anagramWordLang(widget.state, AnagramMode.square);
   RingPacks? _packs;
+  bool _ready = false;
+  bool get _generated =>
+      languageLearningPilot &&
+      !RingPacks.locales.contains(_lang) &&
+      L.locales.contains(_lang);
   Ring? _ring;
   List<String> _letters = const [];
-  bool _started = GamePreset.autostart;
+  bool _started = !languageLearningPilot && GamePreset.autostart;
+  bool _starting = false;
+  PuzzleLearning? _learning;
 
   final List<int> _picked = [];
   final Set<String> _solved = {};
@@ -55,31 +66,74 @@ class _RingScreenState extends State<RingScreen> {
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'anagrams_square', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(
+      gameId: 'anagrams_square',
+      store: SharedLevelStore(widget.state),
+    );
     _boot();
   }
 
   Future<void> _boot() async {
     await _ladder.load();
-    final packs = await RingPacks.load(_lang);
+    final packs = _generated ? null : await RingPacks.load(_lang);
+    if (languageLearningPilot && (_generated || packs?.locale == _lang)) {
+      final learning = PuzzleLearning(
+        widget.state,
+        _lang,
+        preserveSpelling: _generated,
+      );
+      await learning.load();
+      _learning = learning;
+    }
     if (!mounted) return;
     setState(() {
       _packs = packs;
-      _deal(packs);
+      _ready = true;
+      if (packs != null) _deal(personalize: false);
     });
+    if (languageLearningPilot && GamePreset.autostart) await _start();
   }
 
-  void _deal(RingPacks packs) {
-    final ring = packs.ringForLevel(_ladder.level);
+  Future<void> _start() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      final learning = _learning;
+      if (learning != null && !await learning.prepare(context)) return;
+      if (!mounted) return;
+      setState(() {
+        if (learning != null) _deal();
+        _started = _ring != null;
+      });
+      if (!_started && _generated) showLearningEmpty(context);
+    } finally {
+      _starting = false;
+    }
+  }
+
+  void _deal({bool personalize = true}) {
+    final previous = _ring;
+    final packs = _packs;
+    final level = _ladder.level;
+    final learning = personalize ? _learning : null;
+    final ring = _generated
+        ? learning?.dealSharedRing(level, previous: previous)
+        : learning?.deal(
+                packs!.ladder,
+                level,
+                (ring) => ring.words,
+                previous: _started ? previous : null,
+              ) ??
+              packs?.ringForLevel(level);
     _ring = ring;
-    _letters = [...ring.bank];
+    _letters = [...?ring?.bank];
     _picked.clear();
     _solved.clear();
     _hintsUsed = 0;
     _wrong = false;
     _finishing = false;
     // Новое кольцо — отметка разбора снимается: следующая партия зачётная.
-    LessonUsed.reset();
+    if (_started || !identical(previous, ring)) LessonUsed.reset();
   }
 
   String get _draft => [for (final i in _picked) _letters[i]].join();
@@ -102,7 +156,9 @@ class _RingScreenState extends State<RingScreen> {
       'left': _ring!.left,
     };
     for (final e in pairs.entries) {
-      if (e.value.toUpperCase() == word && !_solved.contains(e.key)) return e.key;
+      if (e.value.toUpperCase() == word && !_solved.contains(e.key)) {
+        return e.key;
+      }
     }
     return null;
   }
@@ -110,7 +166,8 @@ class _RingScreenState extends State<RingScreen> {
   Future<void> _submit() async {
     final ring = _ring;
     if (ring == null || _finishing || _draft.isEmpty) return;
-    final side = _sideOf(_draft.toUpperCase());
+    final word = _draft.toUpperCase();
+    final side = _sideOf(word);
     if (side == null) {
       _haptics.miss();
       setState(() => _wrong = true);
@@ -121,6 +178,10 @@ class _RingScreenState extends State<RingScreen> {
       _picked.clear();
     });
     _solved.length == 4 ? _haptics.win() : _haptics.hit();
+    if (_learning case final learning? when !LessonUsed.inRound) {
+      await learning.record(word);
+      if (!mounted) return;
+    }
     await _finishIfComplete();
   }
 
@@ -129,7 +190,10 @@ class _RingScreenState extends State<RingScreen> {
     _finishing = true; // claim the attempt before awaiting storage/report
     await _ladder.win();
     if (!mounted) return;
-    setState(() => _deal(_packs!));
+    setState(() {
+      _deal();
+      _started = _ring != null;
+    });
   }
 
   /// Подсказка открывает СТОРОНУ целиком: открывать по букве в квадрате, где
@@ -138,7 +202,10 @@ class _RingScreenState extends State<RingScreen> {
     final ring = _ring;
     if (ring == null || _finishing || _hintsUsed >= _hintsPerRound) return;
     const order = ['top', 'right', 'bottom', 'left'];
-    final next = order.firstWhere((s) => !_solved.contains(s), orElse: () => '');
+    final next = order.firstWhere(
+      (s) => !_solved.contains(s),
+      orElse: () => '',
+    );
     if (next.isEmpty) return;
     setState(() {
       _hintsUsed++;
@@ -148,14 +215,14 @@ class _RingScreenState extends State<RingScreen> {
   }
 
   void _shuffle() => setState(() {
-        _letters = [..._letters]..shuffle();
-        _picked.clear();
-      });
+    _letters = [..._letters]..shuffle();
+    _picked.clear();
+  });
 
   void _clear() => setState(() {
-        _picked.clear();
-        _wrong = false;
-      });
+    _picked.clear();
+    _wrong = false;
+  });
 
   /* ═══════════ РАЗБОР ПО ШАГАМ: РЕДКОЕ НАЧАЛО, ПОТОМ УГЛЫ ═══════════
    *
@@ -165,8 +232,8 @@ class _RingScreenState extends State<RingScreen> {
   List<RingTeachStep> get _lessonSteps {
     final ring = _ring;
     final packs = _packs;
-    if (ring == null || packs == null) return const [];
-    return ringLesson(ring, packs.dictionary);
+    if (ring == null) return const [];
+    return ringLesson(ring, packs?.dictionary ?? ring.words);
   }
 
   Future<void> _openLesson() async {
@@ -175,57 +242,94 @@ class _RingScreenState extends State<RingScreen> {
     if (ring == null || steps.length < 2) return;
     LessonUsed.mark();
     final letters = [..._letters];
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => LessonPlayerScreen(
-        title: L.t('anagramSquare'),
-        steps: [
-          for (final s in steps) LessonStep(text: teachRingText(s, L.t), payload: s),
-        ],
-        board: (context, side, shown) => RingBoard(
-          ring: ring,
-          letters: letters,
-          picked: const [],
-          // Как у остальных разборов каркаса: на шаге i стоят стороны шагов ДО него.
-          solved: {
-            for (var i = 0; i < shown && i < steps.length; i++)
-              if (steps[i].word.isNotEmpty) steps[i].word,
-          },
-          wrong: false,
-          fieldHeight: side,
-          onPick: (_) {},
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LessonPlayerScreen(
+          title: L.t('anagramSquare'),
+          steps: [
+            for (final s in steps)
+              LessonStep(
+                text: _generated && s.technique == RingTechnique.look
+                    ? learningText(
+                        'Четыре слова делят углы. Стрелки показывают, откуда читать каждую сторону.',
+                        'Four words share corners. The arrows show where to start reading each side.',
+                      )
+                    : teachRingText(s, L.t),
+                payload: s,
+              ),
+          ],
+          board: (context, side, shown) => RingBoard(
+            ring: ring,
+            letters: letters,
+            picked: const [],
+            // Как у остальных разборов каркаса: на шаге i стоят стороны шагов ДО него.
+            solved: {
+              for (var i = 0; i < shown && i < steps.length; i++)
+                if (steps[i].side.isNotEmpty)
+                  const {
+                    't': 'top',
+                    'r': 'right',
+                    'b': 'bottom',
+                    'l': 'left',
+                  }[steps[i].side]!,
+            },
+            wrong: false,
+            showDirections: _generated,
+            fieldHeight: side,
+            onPick: (_) {},
+          ),
         ),
       ),
-    ));
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final ring = _ring;
-    if (ring == null) {
+    if (!_ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (!_started) {
+    if (!_started || ring == null) {
       return GameShell(
         title: L.t('anagramSquare'),
-        onLesson: _ladder.level <= 3 && _lessonSteps.length > 1 ? _openLesson : null,
-        hud: [HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined)],
+        onLesson: _ladder.level <= 3 && _lessonSteps.length > 1
+            ? _openLesson
+            : null,
+        hud: [
+          HudItem(
+            label: L.t('level'),
+            value: '${_ladder.level}',
+            icon: Icons.flag_outlined,
+          ),
+        ],
         field: (context, h) => AnagramSetup(
           state: widget.state,
           mode: AnagramMode.square,
           level: _ladder.level,
           lang: _lang,
           height: h,
-          ringCount: _packs!.rings.length,
-          onStart: () => setState(() => _started = true),
+          ringCount: _packs?.rings.length,
+          learning: _generated,
+          onStart: _start,
         ),
       );
     }
     return GameShell(
       title: L.t('anagramSquare'),
-      onLesson: _ladder.level <= 3 && _lessonSteps.length > 1 ? _openLesson : null,
+      onLesson: _ladder.level <= 3 && _lessonSteps.length > 1
+          ? _openLesson
+          : null,
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
-        HudItem(label: L.t('label_found'), value: '${_solved.length}/4', icon: Icons.check_circle_outline),
+        HudItem(
+          label: L.t('level'),
+          value: '${_ladder.level}',
+          icon: Icons.flag_outlined,
+        ),
+        HudItem(
+          label: L.t('label_found'),
+          value: '${_solved.length}/4',
+          icon: Icons.check_circle_outline,
+        ),
       ],
       field: (context, h) => RingBoard(
         ring: ring,
@@ -233,21 +337,31 @@ class _RingScreenState extends State<RingScreen> {
         picked: _picked,
         solved: _solved,
         wrong: _wrong,
+        showDirections: _generated,
         fieldHeight: h,
         onPick: _pick,
       ),
-      auxRow: AuxBar(children: [
-        AuxAction(
-          icon: Icons.lightbulb_outline,
-          label: L.t('btn_hint'),
-          tint: const Color(0xFFB45309),
-          count: _hintsPerRound - _hintsUsed,
-          onPressed: !_finishing && _hintsUsed < _hintsPerRound ? _hint : null,
-        ),
-        AuxAction(icon: Icons.shuffle, label: L.t('shuffleBtn'), onPressed: _shuffle),
-        // Выбор режима — иначе остальные три игры анаграмм недостижимы (см. mode_switch.dart).
-        if (anagramModeSwitchShown) anagramModeAction(context, widget.state, AnagramMode.square),
-      ]),
+      auxRow: AuxBar(
+        children: [
+          AuxAction(
+            icon: Icons.lightbulb_outline,
+            label: L.t('btn_hint'),
+            tint: const Color(0xFFB45309),
+            count: _hintsPerRound - _hintsUsed,
+            onPressed: !_finishing && _hintsUsed < _hintsPerRound
+                ? _hint
+                : null,
+          ),
+          AuxAction(
+            icon: Icons.shuffle,
+            label: L.t('shuffleBtn'),
+            onPressed: _shuffle,
+          ),
+          // Выбор режима — иначе остальные три игры анаграмм недостижимы (см. mode_switch.dart).
+          if (anagramModeSwitchShown)
+            anagramModeAction(context, widget.state, AnagramMode.square),
+        ],
+      ),
       toolbar: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Row(
@@ -264,7 +378,11 @@ class _RingScreenState extends State<RingScreen> {
             Expanded(
               child: FilledButton.icon(
                 key: const ValueKey('ring-check'),
-                onPressed: _finishing || _picked.isEmpty ? null : () { _submit(); },
+                onPressed: _finishing || _picked.isEmpty
+                    ? null
+                    : () {
+                        _submit();
+                      },
                 icon: const Icon(Icons.done),
                 label: Text(L.t('check')),
               ),
@@ -273,8 +391,18 @@ class _RingScreenState extends State<RingScreen> {
         ),
       ),
       pauseActions: [
-        PauseAction(label: L.t('shuffleBtn'), icon: Icons.shuffle, onPressed: _shuffle),
-        if (!anagramWordLangFromStep()) anagramWordLangAction(context, widget.state, AnagramMode.square, _lang),
+        PauseAction(
+          label: L.t('shuffleBtn'),
+          icon: Icons.shuffle,
+          onPressed: _shuffle,
+        ),
+        if (!anagramWordLangFromStep())
+          anagramWordLangAction(
+            context,
+            widget.state,
+            AnagramMode.square,
+            _lang,
+          ),
       ],
     );
   }

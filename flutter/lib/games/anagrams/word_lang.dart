@@ -6,6 +6,7 @@ import '../../shell/l10n.dart';
 import '../../shell/restart_scope.dart';
 import '../../shell/shared_state.dart';
 import '../languages/lang_names.dart';
+import '../languages/learning_profile.dart';
 import 'model.dart';
 import 'ring.dart';
 
@@ -41,9 +42,12 @@ const anagramGameLangs = <String>['ru', 'en', 'de', 'es', 'fr', 'it', 'ko', 'pt'
 /// · Кроссворд — те же без арабского. Замер веба: в коробку 12×12 арабский влезает лишь
 ///   в 69,4 % уровней, слова в среднем 5,3 буквы против 4,5 у корейского.
 /// · Квадрат — языки, у которых есть кольца.
-/// · Классика — без ko, ja и ar: плитка-чамо, катакана и письмо справа налево — отдельная
-///   работа на экране, а не строчка в списке.
+/// · В обычной сборке классика использует исходные языки колеса.
+///   Пилот классики берёт слова из общего словаря и использует целые графемы.
 List<String> anagramLangsOf(AnagramMode mode) => [
+      if (languageLearningPilot)
+        ...L.locales
+      else
       for (final l in anagramGameLangs)
         if (switch (mode) {
           AnagramMode.all => WordBank.locales.contains(l),
@@ -57,7 +61,8 @@ List<String> anagramLangsOf(AnagramMode mode) => [
 /// Ключ выбора — `wordLangKey('anagrams', профиль)` веба: по игре И по профилю.
 String anagramWordLangKey(String profile) => 'psygames_anagrams_wordlang_$profile';
 
-bool _ofGame(String? l) => l != null && anagramGameLangs.contains(l);
+bool _ofGame(String? l) => l != null &&
+    (anagramGameLangs.contains(l) || (languageLearningPilot && L.locales.contains(l)));
 
 /// Язык задаёт шаг зарядки или потока (`targetLang`) — выбор в паузе тогда не нужен:
 /// шаг сильнее выбора, и пересборка вернула бы тот же язык, а человек решил бы, что

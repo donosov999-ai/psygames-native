@@ -16,6 +16,10 @@ import '../languages/bilingual.dart';
 import '../languages/json_asset.dart';
 import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
+import '../languages/learning_course.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import 'learning_trials.dart';
 import 'model.dart';
 
 /// «Слово или нет?» (лексическое решение) — экран раздела «Языки» на Flutter.
@@ -39,6 +43,12 @@ class LexicalDecisionScreen extends StatefulWidget {
 
 class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
   late LevelLadder _ladder;
+  late final _learning = LearningStore(
+    widget.state,
+    now: () => DateTime.fromMillisecondsSinceEpoch(_now),
+  );
+  bool _starting = false;
+  String? _learningRun;
   late final _feedback = AnswerFeedback(widget.state);
 
   /// «По норме?» — своя лестница (ключ `lexical_decision_norm`, как у веба), партия — тем же
@@ -86,7 +96,11 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
   /// без словаря, как `tgt` веба.
   String get _target =>
       _ldLangs.isEmpty || _ldLangs.contains(_targetLang) ? _targetLang : (_baseLang == 'en' ? 'es' : 'en');
-  String get _second => secondNotFirst(_baseLang, _target, _wantedSecond);
+  String get _second {
+    final second = secondNotFirst(_baseLang, _target, _wantedSecond);
+    if (!languageLearningPilot || _ldLangs.contains(second)) return second;
+    return _langs.where((lang) => lang != _target).firstOrNull ?? second;
+  }
 
   /// 🔴 «По норме?» (d0ad03d9) — только у языков с данными ненормативных форм и только
   /// одноязычный: норма у каждого языка своя.
@@ -118,38 +132,72 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     await _normLadder.load();
-    final vocab = widget.vocabOverride ??
-        [
-          for (final e in await loadJsonAsset('assets/vocab/translation-vocab.json') as List<dynamic>)
-            (e as Map).map((k, v) => MapEntry('$k', '$v')),
-        ];
+    if (languageLearningPilot && widget.vocabOverride == null) {
+      await _learning.loadCourse();
+    }
+    final vocab =
+        widget.vocabOverride ??
+        (languageLearningPilot
+            ? await loadLearningVocabulary()
+            : [
+                for (final e in await loadJsonAsset(
+                  'assets/vocab/translation-vocab.json',
+                ) as List<dynamic>)
+                  (e as Map).map((k, v) => MapEntry('$k', '$v')),
+              ]);
     final names = await LangNames.load();
-    final letters = LdLetters.fromJson(await loadJsonAsset('assets/vocab/pseudoword-letters.json') as Map);
-    final ns = nsFormsFromJson(await loadJsonAsset('assets/vocab/nonstandard-forms.json') as Map);
+    final letters = LdLetters.fromJson(
+      await loadJsonAsset('assets/vocab/pseudoword-letters.json') as Map,
+    );
+    final ns = nsFormsFromJson(
+      await loadJsonAsset('assets/vocab/nonstandard-forms.json') as Map,
+    );
     final langs = <String>{for (final w in vocab) ...w.keys};
     if (!mounted) return;
     setState(() {
       _vocab = vocab;
       _names = names;
-      _letters = letters;
+      _letters = languageLearningPilot ? learningLdLetters(letters) : letters;
       _ns = ns;
       _normWanted = GamePreset.str('ldMode') == 'norm';
-      _ldLangs = {for (final l in langs) if (ldProducesPseudowords(vocab, letters, l)) l};
-      _targetLang = GamePreset.str('targetLang', _baseLang == 'en' ? 'es' : 'en');
+      _ldLangs = languageLearningPilot
+          ? {
+              for (final l in names.languages.keys)
+                if (langs.contains(l)) l,
+            }
+          : {
+              for (final l in langs)
+                if (ldProducesPseudowords(vocab, letters, l)) l,
+            };
+      _targetLang = GamePreset.str(
+        'targetLang',
+        _baseLang == 'en' ? 'es' : 'en',
+      );
       _bilingual = GamePreset.str(bilingualKey) == '1';
       _wantedSecond = GamePreset.str('lang2', pairFor(_baseLang)[1]);
     });
-    if (mounted && GamePreset.autostart) _start();
+    if (mounted && GamePreset.autostart) await _start();
   }
 
   /// 🔴 Только языки, на которых псевдослова правда строятся, — в порядке `LANGUAGES`.
   /// Раньше в вебе выбор шёл из всех двенадцати, и на французском игра была пустой.
   List<String> get _langs => [
-        for (final l in (_names.languages.isEmpty ? _ldLangs : _names.languages.keys))
-          if (_ldLangs.contains(l)) l,
-      ];
+    for (final l
+        in (_names.languages.isEmpty ? _ldLangs : _names.languages.keys))
+      if (_ldLangs.contains(l)) l,
+  ];
 
-  void _start() {
+  Future<void> _start() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      await _startRound();
+    } finally {
+      _starting = false;
+    }
+  }
+
+  Future<void> _startRound() async {
     _clearTimers();
     _feedback.clear();
     final norm = _norm;
@@ -157,20 +205,64 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
     final p = ldLevelParams(ladder.level);
     // Шаг зарядки — прежний темп без дедлайна и своё число проб, как в вебе.
     final count = GamePreset.isPreset ? GamePreset.num('trials', 30) : p.trials;
-    final trials = norm
-        ? [
-            for (final x in ldBuildNormTrials(_ns, target: _target, level: ladder.level, count: count, rng: _rng))
-              LdTrial(x.text, x.isNorm, _target, ns: x.item),
-          ]
-        : buildLexicalTrials(
-            vocab: _vocab ?? const [],
-            letters: _letters,
-            target: _target,
-            second: _second,
-            bilingual: _bilingual,
-            count: count,
-            rng: _rng,
-          );
+    final List<LdTrial> trials;
+    if (norm) {
+      trials = [
+        for (final x in ldBuildNormTrials(
+          _ns,
+          target: _target,
+          level: ladder.level,
+          count: count,
+          rng: _rng,
+        ))
+          LdTrial(x.text, x.isNorm, _target, ns: x.item),
+      ];
+    } else if (languageLearningPilot) {
+      final languages = _bilingual ? [_target, _second] : [_target];
+      final vocabulary = _vocab ?? const <Map<String, String>>[];
+      final ready = await prepareLearning(
+        context: context,
+        store: _learning,
+        languages: languages,
+        anchor: learningAnchor(widget.state),
+        vocabulary: vocabulary,
+        names: _names,
+        auto: GamePreset.autostart,
+      );
+      if (!ready ||
+          !mounted ||
+          languages.first != _target ||
+          (_bilingual
+              ? languages.length != 2 || languages.last != _second
+              : languages.length != 1) ||
+          _norm) {
+        return;
+      }
+      _learningRun = learningWorkoutId(_bilingual);
+      trials = buildLearningLexicalTrials(
+        store: _learning,
+        vocabulary: vocabulary,
+        letters: _letters,
+        languages: languages,
+        count: count,
+        runId: _learningRun,
+        random: _rng,
+      );
+      final start = await _nextPlayable(trials, 0);
+      if (!mounted) return;
+      if (start > 0) trials.removeRange(0, start);
+      if (trials.isEmpty) showLearningEmpty(context);
+    } else {
+      trials = buildLexicalTrials(
+        vocab: _vocab ?? const [],
+        letters: _letters,
+        target: _target,
+        second: _second,
+        bilingual: _bilingual,
+        count: count,
+        rng: _rng,
+      );
+    }
     if (trials.isEmpty) return;
     setState(() {
       _trials = trials;
@@ -192,7 +284,9 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
   /// Показ пробы: момент показа + дедлайн уровня (0 — без дедлайна).
   void _present() {
     _shownAtMs = _now;
-    if (_windowMs > 0) _deadline = Timer(Duration(milliseconds: _windowMs), _onTimeout);
+    if (_windowMs > 0) {
+      _deadline = Timer(Duration(milliseconds: _windowMs), _onTimeout);
+    }
   }
 
   /// Не успел в окно: ошибка, а на СЛОВЕ ещё и пропуск. Время реакции не пишется.
@@ -239,8 +333,18 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
   Future<void> _respond(bool picked, bool correct, {required bool ok}) async {
     final trials = _trials;
     final index = _idx;
-    await _feedback.show(picked, correct, right: ok);
-    if (!mounted || !identical(trials, _trials) || index != _idx || _picked != picked) return;
+    final trial = trials[index];
+    final id = trial.wordId;
+    await Future.wait([
+      _feedback.show(picked, correct, right: ok),
+      if (id != null) _learning.answerForm((lang: trial.lang, id: id), ok),
+    ]);
+    if (!mounted ||
+        !identical(trials, _trials) ||
+        index != _idx ||
+        _picked != picked) {
+      return;
+    }
     // В режиме нормы оставляем время прочитать правильную форму и правило после общего отклика.
     final extra = _normPlay ? (ok ? 300 : 1800) : 0;
     if (extra == 0) {
@@ -250,15 +354,37 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
     }
   }
 
-  void _next() {
+  Future<int> _nextPlayable(List<LdTrial> trials, int start) async {
+    var next = start;
+    while (mounted && next < trials.length) {
+      final trial = trials[next];
+      final id = trial.wordId;
+      if (id == null ||
+          await _learning.show((
+            lang: trial.lang,
+            id: id,
+          ), runId: _learningRun)) {
+        return next;
+      }
+      next++;
+    }
+    return next;
+  }
+
+  Future<void> _next() async {
     if (!mounted) return;
-    final next = _idx + 1;
-    if (next >= _trials.length) {
-      _finish();
+    final trials = _trials;
+    final next = languageLearningPilot && !_normPlay
+        ? await _nextPlayable(trials, _idx + 1)
+        : _idx + 1;
+    if (!mounted || !identical(trials, _trials)) return;
+    if (next > _idx + 1) trials.removeRange(_idx + 1, next);
+    if (_idx + 1 >= trials.length) {
+      await _finish();
       return;
     }
     setState(() {
-      _idx = next;
+      _idx++;
       _picked = null;
     });
     _present();
@@ -323,7 +449,10 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
     if (words.isEmpty) return [DemoTrial(text: '', rule: L.t('lexicalDecisionIntroDesc'))];
     List<String> pseudo;
     try {
-      pseudo = ldPseudowords(vocab, _letters, _target, 1, Random(7).nextDouble);
+      final random = Random(7).nextDouble;
+      pseudo = languageLearningPilot
+          ? learningPseudowords(words, _letters, _target, 1, random)
+          : ldPseudowords(vocab, _letters, _target, 1, random);
     } on StateError {
       pseudo = const [];
     }
@@ -488,6 +617,7 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
                 child: Text(
                   t.text,
                   key: const Key('ld-word'),
+                  textDirection: t.lang == 'ar' ? TextDirection.rtl : null,
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, color: shown ? Colors.white : scheme.onSurface),
                 ),

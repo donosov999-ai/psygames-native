@@ -126,6 +126,8 @@ import '../games/mnemonics/screen.dart';
 import '../games/rmet/screen.dart';
 import '../games/word_pairs/screen.dart';
 import '../games/vocab_srs/screen.dart';
+import '../games/languages/learning_hub_button.dart';
+import '../games/languages/learning_profile.dart';
 import '../games/semantic_sort/screen.dart';
 import '../games/cloze/screen.dart';
 import '../games/lexical_decision/screen.dart';
@@ -463,7 +465,16 @@ class HybridApp extends StatefulWidget {
               hubRoute: '/games/languages-hub',
               icon: Icons.translate,
               gradient: const [Color(0xFF0891B2), Color(0xFFA855F7)],
-              header: const WarmupBridgeHeader(bridgeId: 'languages', accent: Color(0xFF0891B2)),
+              header: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (languageLearningPilot) ...[
+                    LearningHubButton(state: s),
+                    const SizedBox(height: 12),
+                  ],
+                  const WarmupBridgeHeader(bridgeId: 'languages', accent: Color(0xFF0891B2)),
+                ],
+              ),
               isNative: native.containsKey,
             ),
         /*

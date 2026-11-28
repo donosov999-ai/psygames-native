@@ -26,7 +26,13 @@ Future<void> _boot(WidgetTester tester, SharedState state) async {
   });
   await tester.pump();
   await tester.tap(find.text(L.t('start')));
-  await tester.pump();
+  await tester.pumpAndSettle();
+  final basics = find.byKey(const Key('learning-start-group-0'));
+  if (basics.evaluate().isNotEmpty) {
+    await tester.ensureVisible(basics);
+    await tester.tap(basics);
+    await tester.pumpAndSettle();
+  }
 }
 
 CrosswordBoard _board(WidgetTester t) => t.widget<CrosswordBoard>(find.byType(CrosswordBoard));

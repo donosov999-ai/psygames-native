@@ -17,10 +17,16 @@ import '../languages/bilingual.dart';
 import '../languages/json_asset.dart';
 import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
+import '../languages/learning_course.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
 import '../languages/fresh_pool.dart';
 import 'model.dart';
 import 'basket_model.dart';
 import 'basket_field.dart';
+
+const _pilot = languageLearningPilot &&
+    !bool.fromEnvironment('PSYGAMES_LANGUAGE_SKIP_SEMANTIC_SORT');
 
 /// «Сортировка слов» — второй экран раздела «Языки» на Flutter.
 ///
@@ -102,12 +108,15 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
   late SemanticPlayMode _mode = widget.initialMode ?? SemanticPlayMode.baskets;
   SemanticBasketParty? _basket;
   bool _starting = false;
+  String? _learningRun;
+  late final _learning = LearningStore(widget.state, now: () => DateTime.fromMillisecondsSinceEpoch(_now));
+  final Set<int> _basketAnswers = {};
   bool _finishing = false;
   bool _changingBatch = false;
   int _generation = 0;
 
   int get _now => (widget.clock ?? gameNow)();
-  String get _baseLang => widget.state.language;
+  String get _baseLang => _pilot ? learningAnchor(widget.state) : widget.state.language;
   String get _second => secondNotFirst(_baseLang, _targetLang, _wantedSecond);
   String get _modePreferenceKey =>
       '${SharedState.prefix}semantic_sort_mode_${widget.state.activeProfile}';
@@ -132,14 +141,15 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
+    if (_pilot && widget.vocabOverride == null) await _learning.loadCourse();
     final vocab =
-        widget.vocabOverride ??
+        widget.vocabOverride ?? (_pilot ? await loadLearningVocabulary() :
         [
           for (final e in await loadJsonAsset(
             'assets/vocab/translation-vocab.json',
           ) as List<dynamic>)
             (e as Map).map((k, v) => MapEntry('$k', '$v')),
-        ];
+        ]);
     final distractors =
         widget.distractorsOverride ??
         <String, List<String>>{
@@ -180,7 +190,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
     if (v == null || v.isEmpty) return const [];
     return [
       for (final k in v.first.keys)
-        if (k != 'cat' && k != _baseLang) k,
+        if (L.locales.contains(k) && k != _baseLang) k,
     ];
   }
 
@@ -209,6 +219,14 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
           : (catsAsked > 0 ? catsAsked : p.catsPerRound);
 
       final langs = _bilingual ? [_targetLang, _second] : [_targetLang];
+      _learningRun = _pilot ? learningWorkoutId(_bilingual) : null;
+      if (_pilot && !await prepareLearning(
+        context: context, store: _learning, languages: langs, anchor: _baseLang,
+        vocabulary: vocab, names: _names, auto: GamePreset.autostart,
+      )) {
+        return;
+      }
+      if (!mounted || generation != _generation) return;
       final legacyCategories = semanticCategories(vocab, _targetLang);
       final cw = _mode == SemanticPlayMode.single
           ? legacyCategories
@@ -227,7 +245,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
           basketCats[j] = temp;
         }
       }
-      final cats = _mode == SemanticPlayMode.baskets
+      final cats = !_pilot && _mode == SemanticPlayMode.baskets
           ? basketCats.take(effCats).toList()
           : cw.cats;
       final pool = semanticWordsPool(vocab, cats, langs);
@@ -236,10 +254,10 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
           : semanticSeenPool;
       final seen = readSeen(widget.state, seenKey);
       final fresh = pickFreshWeb(pool, rc, seen, (w) => w['en'] ?? '', _rng);
-      await writeSeen(widget.state, seenKey, fresh.seen);
+      if (!_pilot) await writeSeen(widget.state, seenKey, fresh.seen);
       if (!mounted || generation != _generation) return;
 
-      final rounds = _mode == SemanticPlayMode.baskets
+      final rounds = _pilot ? _buildLearningRounds(pool, cats, langs, rc, effCats) : _mode == SemanticPlayMode.baskets
           ? buildBasketRounds(
               picked: fresh.picked.take(rc).toList(),
               cats: cats,
@@ -260,9 +278,14 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
               distractors: _distractors,
               rng: _rng,
             );
-      if (!mounted || rounds.isEmpty) return;
+      if (!mounted) return;
+      if (rounds.isEmpty) {
+        if (_pilot) showLearningEmpty(context);
+        return;
+      }
       setState(() {
         _rounds = rounds;
+        _basketAnswers.clear();
         _basket = _mode == SemanticPlayMode.baskets
             ? SemanticBasketParty(rounds)
             : null;
@@ -279,9 +302,59 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
         _shownAtMs = _now;
         _phase = SemanticPhase.playing;
       });
+      await _showCurrentLearningWords();
     } finally {
       _starting = false;
     }
+  }
+
+  List<SemanticRound> _buildLearningRounds(
+    List<Map<String, String>> pool, List<String> cats,
+    List<String> langs, int count, int options,
+  ) {
+    final byLang = <String, List<Map<String, String>>>{};
+    final lookup = {for (final word in pool) vocabularyId(word): word};
+    final eligible = lookup.keys.whereType<String>().toSet();
+    for (final (index, lang) in langs.indexed) {
+      final ids = _learning.select(lang, pool, eligible: eligible,
+        newLimit: _learning.newWordLimit(langs.length, index, _learningRun));
+      byLang[lang] = [for (final id in ids) lookup[id]!];
+    }
+    final ordered = langs.length == 1
+      ? [for (final word in byLang[langs.first]!.take(count)) (item: word, lang: langs.first)]
+      : spreadByRow(byLang, count, langs).items;
+    if (_mode == SemanticPlayMode.baskets) {
+      final used = ordered.map((entry) => entry.item['cat']!).toSet();
+      if (used.length == 1) used.add(cats.firstWhere((cat) => !used.contains(cat)));
+      return [
+        for (final entry in ordered)
+          SemanticRound(word: entry.item[entry.lang]!, correctCat: entry.item['cat']!,
+            cats: used.toList(), lang: entry.lang, wordId: vocabularyId(entry.item)),
+      ];
+    }
+    return [
+      for (final entry in ordered)
+        ...buildSemanticRounds(
+          picked: [entry.item], rounds: 1, cats: cats,
+          effCats: options, wordCat: {}, tgt: entry.lang, langsByRound: const [],
+          bilingual: false, distractors: _distractors, rng: _rng,
+        ),
+    ];
+  }
+
+  Future<void> _showCurrentLearningWords() async {
+    if (!_pilot) return;
+    final ids = _basket?.visibleIds ?? [_idx];
+    await Future.wait([
+      for (final round in ids.map((index) => _rounds[index]))
+        if (round.wordId != null)
+          _learning.show((lang: round.lang, id: round.wordId!), runId: _learningRun),
+    ]);
+  }
+
+  Future<void> _recordLearning(SemanticRound round, bool right) async {
+    if (!_pilot || round.wordId == null) return;
+    await _learning.answer((lang: round.lang, id: round.wordId!), WordEvidence.recognition, right);
   }
 
   Future<void> _pick(String cat) async {
@@ -305,6 +378,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
       }
     });
     _next?.cancel();
+    await _recordLearning(round, ok);
     await _feedback.show(cat, round.correctCat, right: ok);
     if (!mounted || generation != _generation) return;
     final next = _idx + 1;
@@ -317,6 +391,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
       _picked = null;
       _shownAtMs = _now;
     });
+    await _showCurrentLearningWords();
   }
 
   Future<void> _placeInBasket(int generation, int id, String cat) async {
@@ -340,6 +415,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
     final batchComplete = party.batchComplete;
     if (batchComplete) setState(() => _changingBatch = true);
     _next?.cancel();
+    if (_basketAnswers.add(id)) unawaited(_recordLearning(party.rounds[id], outcome == BasketAnswer.placed));
     final feedback = _feedback.show(cat, party.rounds[id].correctCat,
         right: outcome == BasketAnswer.placed);
     if (!batchComplete) {
@@ -356,6 +432,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
       party.advance();
       _changingBatch = false;
     });
+    await _showCurrentLearningWords();
   }
 
   Future<void> _finish() async {

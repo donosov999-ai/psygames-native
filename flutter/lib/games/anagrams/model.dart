@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/material.dart' show StringCharacters;
 import 'package:flutter/services.dart';
 
 /// «Анаграммы» — правила классического режима, перенос из живого TS.
@@ -63,9 +64,13 @@ class AnagramLevel {
 
 /// Набор «Найди все слова»: база 7–8 букв и её подслова.
 class WordPack {
-  const WordPack({required this.base, required this.words});
+  const WordPack({required this.base, required this.words, this.tiles});
   final String base;
   final List<String> words;
+  final List<String>? tiles;
+
+  Iterable<String> wordTiles(String word) =>
+      tiles == null ? word.runes.map(String.fromCharCode) : word.characters;
 }
 
 /// Словари десяти языков. Переносятся ДАННЫМИ: те же файлы, что у веб-версии,
@@ -219,7 +224,7 @@ extension AllWordsLadder on WordBank {
 /// 1013904223, деление на 2^32): от него зависит, ЧТО увидит человек, и «такой же
 /// случайный» здесь означал бы другую раскладку при том же зерне.
 List<String> allWordsLetters(WordPack pack, int seed) {
-  final letters = pack.base.runes.map(String.fromCharCode).toList();
+  final letters = [...(pack.tiles ?? pack.wordTiles(pack.base))];
   var s = (seed.floor() == 0 ? 1 : seed.floor()) & 0xFFFFFFFF;
   double next() {
     s = (s * 1664525 + 1013904223) & 0xFFFFFFFF;
@@ -236,9 +241,9 @@ List<String> allWordsLetters(WordPack pack, int seed) {
 }
 
 /// Складывается ли слово из этих плиток. Каждая плитка тратится один раз.
-bool madeOfTiles(String word, List<String> tiles) {
+bool madeOfTiles(String word, List<String> tiles, {bool graphemes = false}) {
   final rest = [...tiles];
-  for (final ch in word.runes.map(String.fromCharCode)) {
+  for (final ch in graphemes ? word.characters : word.runes.map(String.fromCharCode)) {
     final i = rest.indexOf(ch);
     if (i < 0) return false;
     rest.removeAt(i);
@@ -261,7 +266,7 @@ WordOutcome submitWord(
   if (pack.words.contains(w)) return WordOutcome.target;
   if (vocabulary != null &&
       w != pack.base &&
-      madeOfTiles(w, pack.base.runes.map(String.fromCharCode).toList()) &&
+      madeOfTiles(w, pack.tiles ?? pack.wordTiles(pack.base).toList(), graphemes: pack.tiles != null) &&
       vocabulary.contains(w)) {
     return WordOutcome.bonus;
   }
@@ -286,11 +291,11 @@ bool allFound(WordPack pack, List<String> found) =>
 ]) {
   final left = [
     for (final w in pack.words)
-      if (!found.contains(w) && (opened[w] ?? 0) < w.runes.length - 1) w,
+      if (!found.contains(w) && (opened[w] ?? 0) < pack.wordTiles(w).length - 1) w,
   ];
   if (left.isEmpty) return null;
   left.sort((a, b) {
-    final byLen = a.runes.length.compareTo(b.runes.length);
+    final byLen = pack.wordTiles(a).length.compareTo(pack.wordTiles(b).length);
     return byLen != 0 ? byLen : a.compareTo(b);
   });
   final w = left.first;

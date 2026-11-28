@@ -6,6 +6,7 @@ import '../../shell/restart_scope.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
 import '../languages/lang_names.dart';
+import '../languages/learning_setup.dart';
 import 'mode_switch.dart';
 import 'model.dart';
 import 'options.dart';
@@ -20,6 +21,7 @@ class AnagramSetup extends StatefulWidget {
     required this.lang,
     required this.height,
     required this.onStart,
+    this.learning = false,
     this.packCount,
     this.ringCount,
     this.bilingual = false,
@@ -38,6 +40,7 @@ class AnagramSetup extends StatefulWidget {
   final String lang;
   final double height;
   final VoidCallback onStart;
+  final bool learning;
   final int? packCount;
   final int? ringCount;
   final bool bilingual;
@@ -65,6 +68,12 @@ class _AnagramSetupState extends State<AnagramSetup> {
   }
 
   String get _params {
+    if (widget.learning) {
+      return learningText(
+        'Слова для партии подбираются из вашего набора.',
+        'The round uses words from your starting set and reviews.',
+      );
+    }
     final p = AnagramLevel.of(widget.level);
     final args = {'n': '${p.trials}', 'l': '${p.length}', 'w': '${p.wordSec}'};
     return switch (widget.mode) {
@@ -141,7 +150,12 @@ class _AnagramSetupState extends State<AnagramSetup> {
           ),
           const SizedBox(height: 6),
           Text(
-            _names.bilingualDesc(widget.lang, widget.secondLang),
+            widget.learning && widget.bilingual
+                ? learningText(
+                    'Одно значение на опорном и двух изучаемых языках.',
+                    'One meaning in your reference language and two study languages.',
+                  )
+                : _names.bilingualDesc(widget.lang, widget.secondLang),
             textAlign: TextAlign.center,
             style: text.bodySmall,
           ),

@@ -69,6 +69,11 @@ const Map<String, String> voiceBcp47 = {
   'de': 'de-DE',
   'zh': 'zh-CN',
   'hi': 'hi-IN',
+  'fr': 'fr-FR',
+  'it': 'it-IT',
+  'ja': 'ja-JP',
+  'ko': 'ko-KR',
+  'ar': 'ar-SA',
 };
 
 /// Скорость речи: медленнее 0.6 разваливает слово на звуки, быстрее 1.6

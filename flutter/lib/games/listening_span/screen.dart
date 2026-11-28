@@ -11,6 +11,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
@@ -19,6 +20,11 @@ import '../../shell/shared_state.dart';
 import '../../shell/voice.dart';
 import '../languages/fresh_pool.dart';
 import '../languages/json_asset.dart';
+import '../languages/lang_names.dart';
+import '../languages/learning_course.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import 'learning_span.dart';
 import 'model.dart';
 
 /// «ОБЪЁМ НА СЛУХ» на общем каркасе — перенос `app/games/listening-span.tsx`.
@@ -33,7 +39,7 @@ import 'model.dart';
 ///   · паузы между словами и удержание — по игровым часам каркаса ([gameTimeout]):
 ///     пауза приложения останавливает и их, а не только экран;
 ///   · «Показать решение» и разбор до партии — их у веб-экрана не было (8d9be1b7, 45bb6f2a).
-enum LspanPhase { ready, listen, recall, done, revealed }
+enum LspanPhase { ready, listen, recall, done, revealed, audioFailed }
 
 /// Синий градиента веб-экрана (`#4776E6`): им отмечены нажатые слова.
 const _accent = Color(0xFF4776E6);
@@ -79,16 +85,29 @@ class ListeningSpanScreen extends StatefulWidget {
 }
 
 class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
-  late final _answerFeedback = AnswerFeedback(widget.state, adapter: spokenAnswerFeedback);
+  late final _answerFeedback = AnswerFeedback(
+    widget.state,
+    adapter: spokenAnswerFeedback,
+  );
 
   late LevelLadder _ladder;
   late final double Function() _rng = widget.rng ?? Random().nextDouble;
   VoiceLayer? _voice;
+  // Supplying a standalone vocabulary keeps the authored exercise available.
+  bool get _study => languageLearningPilot && widget.vocab == null;
+  late final _learning = LearningStore(widget.state, now: DateTime.now);
+  List<Map<String, String>> _catalog = const [];
+  Map<String, String> _roundCards = const {};
+  final _heardWrites = <Future<void>>[];
+  String? _workoutId;
+  int? _playedSpan;
+  bool _starting = false;
+  bool _systemVoice = false;
   List<Map<String, Object?>> _vocab = const [];
   Map<String, String> _names = const {};
   List<String> _langs = const [];
 
-  /// Язык, который учим. Не может совпасть с языком приложения.
+  /// Язык слов, который выбран для этого упражнения.
   String _target = 'en';
   VoiceBlock? _block;
   bool _playbackFailed = false;
@@ -130,14 +149,20 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     final voice = widget.voice ?? await AudioHost.voice(widget.state);
+    if (_study) {
+      _catalog = await loadLearningVocabulary();
+      await _learning.loadCourse();
+    }
     final vocab =
         widget.vocab ??
-        [
-          for (final e in await loadJsonAsset(
-            'assets/vocab/translation-vocab.json',
-          ) as List)
-            (e as Map).cast<String, Object?>(),
-        ];
+        (_study
+            ? _catalog
+            : [
+                for (final e in await loadJsonAsset(
+                  'assets/vocab/translation-vocab.json',
+                ) as List)
+                  (e as Map).cast<String, Object?>(),
+              ]);
     final names =
         widget.langNames ??
         ((await loadJsonAsset('assets/vocab/lang-names.json')
@@ -152,13 +177,14 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     // Порядок — как в выборе языка веб-экрана (LANGUAGES); язык приложения не учат.
     _langs = [
       for (final code in names.keys)
-        if (code != _appLang && have.contains(code)) code,
+        if ((_study || code != _appLang) && have.contains(code)) code,
     ];
     // Шаг зарядки задаёт язык сам; вне шага — сохранённый выбор, если на нём есть словарь.
-    final saved = GamePreset.isPreset
-        ? null
-        : widget.state.get(lspanTargetLangKey);
-    final wanted = GamePreset.isPreset
+    final fixedTarget =
+        GamePreset.isPreset ||
+        (_study && GamePreset.str('targetLang').isNotEmpty);
+    final saved = fixedTarget ? null : widget.state.get(lspanTargetLangKey);
+    final wanted = fixedTarget
         ? GamePreset.str('targetLang', _defaultTarget)
         : (saved ?? _defaultTarget);
     _target = _langs.contains(wanted)
@@ -180,7 +206,7 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     );
     if (remember) unawaited(widget.state.set(lspanTargetLangKey, code));
     final block = await _voice!.blockedReason(code);
-    if (mounted) setState(() => _block = block);
+    if (mounted && _target == code) setState(() => _block = block);
   }
 
   void _reset() {
@@ -195,21 +221,50 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     _holding = false;
     _playbackFailed = false;
     _startedAt = null;
+    _playedSpan = null;
+    _roundCards = const {};
+    _heardWrites.clear();
   }
 
   Future<void> _start() async {
-    if (_phase != LspanPhase.ready || _game == null || _voice == null) return;
-    // Нечем говорить — партии нет: упражнение, которое молчит, мерило бы не память.
-    final block = await _voice!.blockedReason(_target);
-    if (!mounted) return;
-    // И «можно» тоже записывается: иначе предупреждение прошлой попытки («включите звук»)
-    // висело на экране старта и после того, как звук включили (сверка веб → натив 02.10.2026).
-    setState(() {
-      _block = block;
-      _playbackFailed = false;
-    });
-    if (block != null) return;
-    _beginRound();
+    if (_starting ||
+        _phase != LspanPhase.ready ||
+        _game == null ||
+        _voice == null) {
+      return;
+    }
+    _starting = true;
+    final target = _target;
+    final run = _runId;
+    try {
+      final block = await _voice!.blockedReason(target);
+      final systemVoice = _study && await _voice!.hasSystemVoice(target);
+      if (!mounted || run != _runId || target != _target) return;
+      setState(() {
+        _block = block;
+        _playbackFailed = false;
+      });
+      if (block != null) return;
+      if (_study) {
+        var anchor = learningAnchor(widget.state);
+        if (anchor == target) anchor = target == 'en' ? 'ru' : 'en';
+        final ready = await prepareLearning(
+          context: context,
+          store: _learning,
+          languages: [target],
+          anchor: anchor,
+          vocabulary: _catalog,
+          names: LangNames(_names, const {}),
+          auto: GamePreset.autostart,
+        );
+        if (!ready || !_alive(run) || target != _target) return;
+        _systemVoice = systemVoice;
+        _workoutId = learningWorkoutId(GamePreset.flag('bilingual'));
+      }
+      unawaited(_beginRound());
+    } finally {
+      _starting = false;
+    }
   }
 
   /// Ждать по игровым часам: пауза приложения останавливает и паузы между словами.
@@ -226,16 +281,43 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     final run = ++_runId;
     // Ось 7 — доля похожих отвлекающих; в шаге зарядки её нет, как в вебе.
     final share = GamePreset.isPreset ? 0.0 : g.params.similarShare;
-    final deal = lspanDealRound(
-      _pool,
-      readSeen(widget.state, _seenPool),
-      g.params.span,
-      share,
-      _rng,
-    );
-    await writeSeen(widget.state, _seenPool, deal.seen);
-    if (!_alive(run)) return;
-    g.deal(deal.spoken, deal.grid);
+    if (_study) {
+      final deal = dealLearningSpan(
+        vocabulary: _catalog,
+        store: _learning,
+        language: _target,
+        canPlay: (word) => _systemVoice || _voice!.hasRecording(word, _target),
+        span: _playedSpan ?? g.params.span,
+        similarShare: share,
+        random: _rng,
+        workoutId: _workoutId,
+      );
+      if (deal == null ||
+          (GamePreset.isTransit && deal.spoken.length < g.params.span)) {
+        setState(_reset);
+        showLearningEmpty(context);
+        return;
+      }
+      _roundCards = deal.cards;
+      _playedSpan = deal.spoken.length;
+      g.deal(deal.spoken, deal.grid);
+    } else {
+      final deal = lspanDealRound(
+        _pool,
+        readSeen(widget.state, _seenPool),
+        g.params.span,
+        share,
+        _rng,
+      );
+      await writeSeen(widget.state, _seenPool, deal.seen);
+      if (!_alive(run)) return;
+      g.deal(deal.spoken, deal.grid);
+    }
+    await _playRound(run);
+  }
+
+  Future<void> _playRound(int run) async {
+    final g = _game!;
     setState(() {
       _phase = LspanPhase.listen;
       _spokenIdx = 0;
@@ -259,12 +341,20 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
       if (!_alive(run)) return;
       if (!spoken) {
         // Never ask the player to recall a word the app did not deliver.
+        if (_study && _voice!.soundOn()) {
+          setState(() => _phase = LspanPhase.audioFailed);
+          return;
+        }
         setState(() {
           _reset();
           _block = _voice!.soundOn() ? null : VoiceBlock.soundOff;
           _playbackFailed = _block == null;
         });
         return;
+      }
+      if (_roundCards[g.spoken[i]] case final id? when !LessonUsed.inRound) {
+        await _learning.show((lang: _target, id: id), runId: _workoutId);
+        if (!_alive(run)) return;
       }
       // Пауза ПОСЛЕ каждого слова, и после последнего тоже: так её ставит веб (`speakSequence`).
       await _wait(g.params.gapMs);
@@ -288,6 +378,12 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     final r = g.tap(i);
     if (r == LspanTap.ignored) return;
     final right = r != LspanTap.roundLost;
+    if (_roundCards[g.grid[i]] case final id?
+        when right && !LessonUsed.inRound) {
+      _heardWrites.add(
+        _learning.answer((lang: _target, id: id), WordEvidence.listening, true),
+      );
+    }
     unawaited(
       _answerFeedback.show('answer', right ? 'answer' : null, right: right),
     );
@@ -316,17 +412,25 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     final seconds = ((gameNow() - (_startedAt ?? gameNow())) / 1000).round();
     _runId++;
     // Метки и details — как пишет веб-экран (`saveSession` в listening-span.tsx).
+    final span = _playedSpan ?? g.params.span;
+    final practice = span < g.params.span;
     final difficulty = 'L${g.level}';
-    final mode = '${g.params.span}-span · $_target';
+    final mode = '$span-span · $_target';
+    final score = practice ? max(0, span * 250 - g.errors * 50) : g.score;
+    final completedRun = _runId;
+    if (_heardWrites.isNotEmpty) await Future.wait(_heardWrites);
+    if (!_alive(completedRun)) return;
     final details = <String, Object?>{
       'level': g.level,
-      'span': g.params.span,
+      'span': span,
+      if (practice) 'practice': true,
       'errors': g.errors,
       'target_lang': _target,
     };
     if (g.passed) {
       await _ladder.win(
-        score: g.score,
+        score: score,
+        advance: !practice,
         timeSeconds: seconds,
         errors: g.errors,
         mode: mode,
@@ -335,7 +439,8 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
       );
     } else {
       await _ladder.fail(
-        score: g.score,
+        score: score,
+        advance: !practice,
         timeSeconds: seconds,
         errors: g.errors,
         mode: mode,
@@ -361,6 +466,8 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     if (g == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final span = _playedSpan ?? g.params.span;
+    final practice = span < g.params.span;
     final calm =
         _phase == LspanPhase.ready ||
         _phase == LspanPhase.done ||
@@ -384,6 +491,12 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
           value: '${_ladder.level}',
           icon: Icons.flag_outlined,
         ),
+        if (practice)
+          HudItem(
+            label: learningText('Тренировка', 'Practice'),
+            value: '$span / ${g.params.span}',
+            icon: Icons.school_outlined,
+          ),
         HudItem(
           label: L.t('round'),
           value: '${g.round}/$lspanRounds',
@@ -406,6 +519,30 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
           spokenIdx: _spokenIdx,
           holding: _holding,
         ),
+        LspanPhase.audioFailed => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  learningText(
+                    'Одно из слов не прозвучало. Прослушайте ряд ещё раз.',
+                    'A word did not play. Listen to the sequence again.',
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  key: const Key('lspan-audio-retry'),
+                  onPressed: () => _playRound(++_runId),
+                  icon: const Icon(Icons.replay),
+                  label: Text(L.t('retry')),
+                ),
+              ],
+            ),
+          ),
+        ),
         LspanPhase.recall => AnswerMark(
           feedback: _answerFeedback,
           value: 'answer',
@@ -415,9 +552,10 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
         // (раньше кнопка уводила на экран старта); «Настройки» — экран старта с выбором языка.
         LspanPhase.done => LevelResult(
           passed: g.passed,
-          level: g.level,
+          level: practice ? null : g.level,
+          auto: !practice,
           score:
-              '${L.t('hud_span')}: ${g.params.span} · ${L.t('hud_errors')}: ${g.errors}',
+              '${L.t('hud_span')}: $span · ${L.t('hud_errors')}: ${g.errors}',
           onNext: () {
             setState(_reset);
             _start();
@@ -554,8 +692,8 @@ class _Ready extends StatelessWidget {
                       block == VoiceBlock.soundOff
                           ? L.t('voiceSoundOff')
                           : playbackFailed
-                              ? L.t('srsPronunciationUnavailable')
-                              : L.t('voiceMissing'),
+                          ? L.t('srsPronunciationUnavailable')
+                          : L.t('voiceMissing'),
                       style: text.bodySmall?.copyWith(
                         color: const Color(0xFFB45309),
                         fontWeight: FontWeight.w600,

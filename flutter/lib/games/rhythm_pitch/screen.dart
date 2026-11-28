@@ -16,11 +16,14 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
 import 'core.dart';
 import '../hearing_common/lesson_cue.dart';
 import 'lesson.dart';
 import 'strings.dart';
 import 'tones.dart';
+import 'word_rhythm.dart';
 
 /// «Ритм и высота» — перенос `frontend/app/games/rhythm-pitch.tsx` и модуля
 /// `src/games/rhythm-pitch/RhythmPitchGame.tsx`. Правила и счёт — в `core.dart`
@@ -552,6 +555,12 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
             ),
           ),
         const SizedBox(height: 12),
+        if (languageLearningPilot && !_calm && !_soundOff && !GamePreset.isWarmup)
+          OutlinedButton.icon(
+            onPressed: () => showWordRhythm(context, widget.state),
+            icon: const Icon(Icons.record_voice_over_outlined),
+            label: Text(learningText('Ритм слов', 'Word rhythm')),
+          ),
         Text(_s.t('rulesTitle'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 6),
         Text(_s.t('rulesBody'), style: theme.textTheme.bodyMedium),

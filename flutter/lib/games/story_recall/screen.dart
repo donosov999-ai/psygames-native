@@ -8,11 +8,18 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../languages/json_asset.dart';
+import '../languages/lang_names.dart';
+import '../languages/lang_picker.dart';
+import '../languages/learning_course.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import 'learning_story.dart';
 import 'model.dart';
 
 /// «Story Recall» — экран раздела «Языки» на Flutter. Правила и сверка с живым TS —
@@ -40,6 +47,18 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
   List<Story>? _stories;
+  bool get _study => languageLearningPilot && widget.storiesOverride == null;
+  late final _learning = LearningStore(
+    widget.state,
+    now: () => DateTime.fromMillisecondsSinceEpoch(_now),
+  );
+  Map<String, List<LearningStory>> _studyStories = const {};
+  List<Map<String, String>> _vocabulary = const [];
+  LangNames _names = LangNames.empty;
+  LearningStory? _studyStory;
+  String _studyLanguage = 'en';
+  List<String> _activeCards = const [];
+  bool _starting = false;
   late final double Function() _rng = widget.random ?? Random().nextDouble;
 
   StoryPhase _phase = StoryPhase.config;
@@ -57,7 +76,13 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
   int _levelPlayed = 1;
 
   int get _now => (widget.clock ?? () => DateTime.now().millisecondsSinceEpoch)();
-  String get _lang => widget.state.language;
+  String get _lang => _study ? _studyLanguage : widget.state.language;
+  String get _text => _studyStory?.text ?? _story!.textFor(_lang);
+  int get _keywordCount =>
+      _studyStory?.ids.length ?? storyKeys(_story!.keywordsFor(_lang)).length;
+  int _matches(String answer) =>
+      _studyStory?.matches(answer).length ??
+      countStoryMatches(answer, _story!.keywordsFor(_lang));
 
   @override
   void initState() {
@@ -78,14 +103,26 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
-    final stories = widget.storiesOverride ??
+    final stories =
+        widget.storiesOverride ??
         [
-          for (final s in ((await loadJsonAsset('assets/vocab/story-recall.json') as Map)['stories'] as List))
+          for (final s
+              in ((await loadJsonAsset('assets/vocab/story-recall.json')
+                      as Map)['stories']
+                  as List))
             Story.fromJson(s as Map),
         ];
+    if (_study) {
+      _vocabulary = await loadLearningVocabulary();
+      _studyStories = await LearningStory.load(_vocabulary);
+      _names = await LangNames.load();
+      await _learning.loadCourse();
+      final preferred = GamePreset.str('targetLang', widget.state.language);
+      if (_studyStories.containsKey(preferred)) _studyLanguage = preferred;
+    }
     if (!mounted) return;
     setState(() => _stories = stories);
-    if (mounted && GamePreset.autostart) _start();
+    if (GamePreset.autostart) await _start();
   }
 
   /// Фаза со счётом секунд: остаток считается от начала фазы, а не тиками —
@@ -111,20 +148,65 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
     });
   }
 
-  void _start() {
-    final stories = _stories ?? const <Story>[];
-    if (stories.isEmpty) return;
-    final story = stories[(_rng() * stories.length).floor()];
-    _recall1.clear();
-    _recall2.clear();
-    setState(() {
-      _story = story;
-      _hits1 = 0;
-      _hits2 = 0;
-      _mathScore = 0;
-      _levelPlayed = _ladder.level;
-    });
-    _runPhase(StoryPhase.reading, readSecondsFor(story.readSeconds, _ladder.level), _startDistractor1);
+  Future<void> _start() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      final int seconds;
+      if (_study) {
+        final lang = _lang;
+        final ready = await prepareLearning(
+          context: context,
+          store: _learning,
+          languages: [lang],
+          anchor: learningAnchor(widget.state),
+          vocabulary: _vocabulary,
+          names: _names,
+          auto: GamePreset.autostart,
+        );
+        if (!ready || !mounted || _lang != lang) return;
+        final runId = learningWorkoutId(GamePreset.flag('bilingual'));
+        final selection = selectLearningStory(
+          _studyStories[lang]!,
+          _learning,
+          _vocabulary,
+          _rng,
+          runId: runId,
+        );
+        final admitted = <String>[];
+        for (final card in selection.cards) {
+          if (!mounted) return;
+          if (await _learning.show((lang: lang, id: card), runId: runId)) {
+            admitted.add(card);
+          }
+        }
+        if (!mounted) return;
+        _activeCards = admitted;
+        _studyStory = selection.story;
+        seconds = selection.story.readSeconds;
+      } else {
+        final stories = _stories ?? const <Story>[];
+        if (stories.isEmpty) return;
+        final story = stories[(_rng() * stories.length).floor()];
+        _story = story;
+        seconds = story.readSeconds;
+      }
+      _recall1.clear();
+      _recall2.clear();
+      setState(() {
+        _hits1 = 0;
+        _hits2 = 0;
+        _mathScore = 0;
+        _levelPlayed = _ladder.level;
+      });
+      _runPhase(
+        StoryPhase.reading,
+        readSecondsFor(seconds, _ladder.level),
+        _startDistractor1,
+      );
+    } finally {
+      _starting = false;
+    }
   }
 
   /// 🔴 Чтение можно закончить раньше — подписанной кнопкой. Отчёт 3c7b98c5
@@ -165,16 +247,28 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
   }
 
   void _submitRecall1() {
-    _hits1 = countStoryMatches(_recall1.text, _story!.keywordsFor(_lang));
+    _hits1 = _matches(_recall1.text);
     unawaited(_answerFeedback.show('answer', _hits1 > 0 ? 'answer' : null, right: _hits1 > 0));
     _startDistractor2();
   }
 
   Future<void> _submitRecall2() async {
-    final kws = _story!.keywordsFor(_lang);
-    final hits = countStoryMatches(_recall2.text, kws);
-    unawaited(_answerFeedback.show('answer', hits > 0 ? 'answer' : null, right: hits > 0));
-    final total = storyKeys(kws).length;
+    if (_phase != StoryPhase.recall2) return;
+    final answer = _recall2.text;
+    final lang = _lang;
+    final hits = _matches(answer);
+    final remembered = _studyStory?.matches(answer) ?? const <String>{};
+    final recalledCards = LessonUsed.inRound
+        ? const <String>[]
+        : _activeCards.where(remembered.contains).toList();
+    unawaited(
+      _answerFeedback.show(
+        'answer',
+        hits > 0 ? 'answer' : null,
+        right: hits > 0,
+      ),
+    );
+    final total = _keywordCount;
     final immediate = total > 0 ? _hits1 / total : 0.0;
     final delayed = total > 0 ? hits / total : 0.0;
     final retention = immediate > 0 ? delayed / immediate : 0.0;
@@ -199,24 +293,37 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
         'delayed_recall_pct': r3(delayed),
         'retention_rate': r3(retention),
         'distractor_score': _mathScore,
+        if (_study) 'target_lang': lang,
       },
     );
+    for (final card in recalledCards) {
+      await _learning.answerForm((lang: lang, id: card), true);
+    }
     if (mounted) setState(() {});
   }
 
   /// Разбор до партии: рассказ целиком и то, что засчитывается, — ключевые детали.
   List<DemoTrial> _demoTrials() {
-    final s = (_stories ?? const <Story>[]).firstOrNull;
-    if (s == null) return [DemoTrial(text: '', rule: L.t('storyIntroDesc'))];
-    final text = s.textFor(_lang);
+    final legacy = (_stories ?? const <Story>[]).firstOrNull;
+    final study = _study ? _studyStories[_lang]?.firstOrNull : null;
+    final text = study?.text ?? legacy?.textFor(_lang);
+    if (text == null) return [DemoTrial(text: '', rule: L.t('storyIntroDesc'))];
+    final keywords = study?.examples ?? storyKeys(legacy!.keywordsFor(_lang));
     return [
       DemoTrial(
         text: text,
         // ⚠️ Стимул — целый рассказ: текстом карточки он шёл бы крупным шрифтом и
         // вылезал снизу. Виджетом `art` карточка ужимает его целиком.
-        art: SizedBox(width: 300, child: Text(text, style: const TextStyle(fontSize: 15, height: 1.35))),
+        art: SizedBox(
+          width: 300,
+          child: Text(
+            text,
+            textDirection: _lang == 'ar' ? TextDirection.rtl : null,
+            style: const TextStyle(fontSize: 15, height: 1.35),
+          ),
+        ),
         sub: L.t('storyReadHint'),
-        answer: storyKeys(s.keywordsFor(_lang)).take(6).join(', '),
+        answer: keywords.take(6).join(', '),
         rule: L.t('storyIntroDesc'),
       ),
     ];
@@ -309,9 +416,34 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
           Text(L.t('storyInfo'), style: theme.textTheme.titleSmall),
           Text(L.t('storyInfoBody'), style: theme.textTheme.bodySmall),
           const SizedBox(height: 12),
-          Text('${L.t('level')} ${_ladder.level}', style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+          if (_study) ...[
+            Text(L.t('langToTrain'), style: theme.textTheme.titleSmall),
+            const SizedBox(height: 6),
+            LangDropdown(
+              key: const Key('story-learning-language'),
+              keyPrefix: 'story-language',
+              langs: _names.languages.keys
+                  .where(_studyStories.containsKey)
+                  .toList(),
+              value: _studyLanguage,
+              label: _names.name,
+              onChanged: (lang) {
+                if (!_starting) setState(() => _studyLanguage = lang);
+              },
+            ),
+            const SizedBox(height: 12),
+          ],
+          Text(
+            '${L.t('level')} ${_ladder.level}',
+            style: theme.textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 16),
-          FilledButton(key: const Key('story-start'), onPressed: _start, child: Text(L.t('start'))),
+          FilledButton(
+            key: const Key('story-start'),
+            onPressed: _start,
+            child: Text(L.t('start')),
+          ),
         ],
       ),
     );
@@ -323,21 +455,36 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
       height: h,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        child: Column(children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(14),
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                _text,
+                key: const Key('story-text'),
+                textDirection: _lang == 'ar' ? TextDirection.rtl : null,
+                style: const TextStyle(fontSize: 17, height: 1.45),
+              ),
             ),
-            child: Text(_story!.textFor(_lang), key: const Key('story-text'), style: const TextStyle(fontSize: 17, height: 1.45)),
-          ),
-          const SizedBox(height: 14),
-          Text(L.t('storyReadHint'), textAlign: TextAlign.center, style: hint),
-          Text(L.t('storyReadAuto').replaceAll('{n}', '$_remaining'), key: const Key('story-read-auto'),
-              textAlign: TextAlign.center, style: hint),
-        ]),
+            const SizedBox(height: 14),
+            Text(
+              L.t('storyReadHint'),
+              textAlign: TextAlign.center,
+              style: hint,
+            ),
+            Text(
+              L.t('storyReadAuto').replaceAll('{n}', '$_remaining'),
+              key: const Key('story-read-auto'),
+              textAlign: TextAlign.center,
+              style: hint,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -382,6 +529,7 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
           const SizedBox(height: 12),
           TextField(
             key: Key(first ? 'story-recall1' : 'story-recall2'),
+            textDirection: _lang == 'ar' ? TextDirection.rtl : null,
             controller: first ? _recall1 : _recall2,
             autofocus: true,
             autocorrect: false,
@@ -399,7 +547,7 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
   /// Проигрыша нет — партия всегда засчитана. Счёт двух припоминаний — своими строками в подробностях.
   // 🔴 Денис 12.11: «Дальше» после уровня — сразу следующая партия, не настройки.
   Widget _result(BuildContext context, double h) {
-    final total = storyKeys(_story!.keywordsFor(_lang)).length;
+    final total = _keywordCount;
     return SizedBox(
       height: h,
       child: LevelResult(

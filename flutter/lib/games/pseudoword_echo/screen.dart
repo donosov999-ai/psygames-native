@@ -21,6 +21,13 @@ import '../../shell/voice.dart';
 import '../languages/json_asset.dart';
 import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
+import '../languages/learning_course.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import '../lexical_decision/learning_trials.dart';
+import '../chinese_tones/learning_tones.dart';
+import '../chinese_tones/model.dart';
+import 'learning_echo.dart';
 import '../lexical_decision/model.dart';
 import '../hearing_common/lesson_cue.dart';
 import 'lesson.dart';
@@ -64,6 +71,15 @@ class PseudowordEchoScreen extends StatefulWidget {
 class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
+  bool get _study => languageLearningPilot && widget.vocabOverride == null;
+  late final _learning = LearningStore(
+    widget.state,
+    now: () => DateTime.fromMillisecondsSinceEpoch(_now),
+  );
+  List<ZhSyllable> _mandarin = const [];
+  bool _starting = false;
+  bool _checkingVoice = false;
+  List<String> get _languages => _study ? L.locales : echoLangs;
   List<Map<String, String>>? _vocab;
   LdLetters _letters = LdLetters.empty;
   LangNames _names = LangNames.empty;
@@ -86,15 +102,20 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   Timer? _advance;
   late final _sound = ListeningPromptController(
     isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
-    onChange: () { if (mounted) setState(() {}); },
+    onChange: () {
+      if (mounted) setState(() {});
+    },
   );
 
-  int get _now => (widget.clock ?? () => DateTime.now().millisecondsSinceEpoch)();
+  int get _now =>
+      (widget.clock ?? () => DateTime.now().millisecondsSinceEpoch)();
   String get _base => widget.state.language;
 
   /// 🔴 Родной язык — тоже язык задания (решение Дениса 01.10.2026, d0ad03d9). Откат — только
   /// для языка вне списка, как `tgt` веба.
-  String get _target => echoLangs.contains(_targetLang) ? _targetLang : (_base == 'en' ? 'es' : 'en');
+  String get _target => _languages.contains(_targetLang)
+      ? _targetLang
+      : (_base == 'en' ? 'es' : 'en');
 
   /// Выбор языка — тот же ключ, что у веба (`psygames_pseudoword_echo_targetlang`).
   static const String _langKey = 'psygames_pseudoword_echo_targetlang';
@@ -102,7 +123,10 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'pseudoword_echo', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(
+      gameId: 'pseudoword_echo',
+      store: SharedLevelStore(widget.state),
+    );
     _boot();
   }
 
@@ -118,58 +142,136 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
-    final vocab = widget.vocabOverride ??
-        [
-          for (final e in await loadJsonAsset('assets/vocab/translation-vocab.json') as List<dynamic>)
-            (e as Map).map((k, v) => MapEntry('$k', '$v')),
-        ];
-    final letters = LdLetters.fromJson(await loadJsonAsset('assets/vocab/pseudoword-letters.json') as Map);
+    final vocab =
+        widget.vocabOverride ??
+        (_study
+            ? await loadLearningVocabulary()
+            : [
+                for (final e in await loadJsonAsset(
+                  'assets/vocab/translation-vocab.json',
+                ) as List<dynamic>)
+                  (e as Map).map((k, v) => MapEntry('$k', '$v')),
+              ]);
+    if (_study) {
+      await _learning.loadCourse();
+      final (:eligibleHanzi, :courseSyllables) = await loadLearningToneBank();
+      final tones = zhBankFromJson(
+        await loadJsonAsset('assets/vocab/zh-tone-bank.json') as Map,
+      );
+      _mandarin = [
+        for (final syllable in tones.values.expand((group) => group))
+          if (eligibleHanzi.contains(syllable.zh)) syllable,
+        ...courseSyllables,
+      ];
+    }
+    final letters = LdLetters.fromJson(
+      await loadJsonAsset('assets/vocab/pseudoword-letters.json') as Map,
+    );
     final names = await LangNames.load();
     final voice = widget.voice ?? await AudioHost.voice(widget.state);
     final noise = widget.noise ?? AudioHost.noise(widget.state);
     var lang = GamePreset.str('targetLang', _base == 'en' ? 'es' : 'en');
-    if (!GamePreset.isPreset) {
+    if (!GamePreset.isPreset &&
+        (!_study || !_languages.contains(GamePreset.str('targetLang', '')))) {
       final saved = widget.state.get(_langKey);
-      if (saved != null && echoLangs.contains(saved)) lang = saved;
+      if (saved != null && _languages.contains(saved)) lang = saved;
     }
     if (!mounted) return;
     setState(() {
       _vocab = vocab;
-      _letters = letters;
+      _letters = _study ? learningLdLetters(letters) : letters;
       _names = names;
       _voice = voice;
       _noise = noise;
       _targetLang = lang;
     });
     await _checkVoice();
-    if (mounted && GamePreset.autostart) _start();
+    if (mounted && GamePreset.autostart) await _start();
   }
 
   Future<void> _checkVoice() async {
-    final b = await _voice?.blockedReason(_target);
-    if (mounted) setState(() => _block = b);
+    final target = _target;
+    if (_study) setState(() => _checkingVoice = true);
+    var blocked = await _voice?.blockedReason(target);
+    if (_study &&
+        blocked == null &&
+        await _voice?.hasSystemVoice(target) != true) {
+      blocked = VoiceBlock.noVoice;
+    }
+    if (mounted && target == _target) {
+      setState(() {
+        _block = blocked;
+        _checkingVoice = false;
+      });
+    }
   }
 
   Future<void> _pickLang(String code) async {
+    if (_starting) return;
     setState(() => _targetLang = code);
     await widget.state.set(_langKey, code);
     await _checkVoice();
   }
 
-  void _start() {
-    _advance?.cancel();
-    final p = echoLevelParams(_ladder.level);
-    final rounds = buildEchoRounds(
+  Future<void> _start() async {
+    if (_starting || (_study && (_block != null || _checkingVoice))) return;
+    _starting = true;
+    try {
+      if (_study) {
+        final ready = await prepareLearning(
+          context: context,
+          store: _learning,
+          languages: [_target],
+          anchor: learningAnchor(widget.state),
+          vocabulary: _vocab!,
+          names: _names,
+          auto: GamePreset.autostart,
+        );
+        if (!ready || !mounted) return;
+      }
+      _beginRound();
+    } finally {
+      _starting = false;
+    }
+  }
+
+  List<EchoRound> _makeRounds(
+    EchoLevelParams p,
+    double Function() random, {
+    int? count,
+  }) {
+    if (_study) {
+      final rounds = buildLearningEchoRounds(
+        vocabulary: _vocab!,
+        store: _learning,
+        letters: _letters,
+        params: p,
+        language: _target,
+        random: random,
+        mandarin: _mandarin,
+      );
+      return count == null ? rounds : rounds.take(count).toList();
+    }
+    return buildEchoRounds(
       vocab: _vocab ?? const [],
       letters: _letters,
       lang: _target,
-      count: p.trials,
+      count: count ?? p.trials,
       lenMin: p.lenMin,
       lenMax: p.lenMax,
       hardShare: p.hardShare,
-      rng: _rng,
+      rng: random,
     );
-    if (rounds.isEmpty) return;
+  }
+
+  void _beginRound() {
+    _advance?.cancel();
+    final p = echoLevelParams(_ladder.level);
+    final rounds = _makeRounds(p, _rng);
+    if (rounds.isEmpty) {
+      if (_study) showLearningEmpty(context);
+      return;
+    }
     setState(() {
       _params = p;
       _rounds = rounds;
@@ -187,10 +289,16 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   /// Сказать слово раунда — с шумом уровня, который гаснет, когда слово прозвучало.
   /// Повтор не штрафуется: это подача задания, а не подсказка.
   void _present() {
-    _sound.present(ListeningPrompt.speech(
-      voice: _voice, text: _rounds[_idx].word, lang: _target, rate: _params.rate,
-      noise: _noise, snrDb: _params.snrDb,
-    ));
+    _sound.present(
+      ListeningPrompt.speech(
+        voice: _voice,
+        text: _rounds[_idx].speech,
+        lang: _target,
+        rate: _params.rate,
+        noise: _noise,
+        snrDb: _params.snrDb,
+      ),
+    );
   }
 
   void _replay() {
@@ -198,7 +306,9 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   }
 
   void _pick(String option) {
-    if (_answered != null || _phase != EchoPhase.playing || !_sound.canAnswer) return;
+    if (_answered != null || _phase != EchoPhase.playing || !_sound.canAnswer) {
+      return;
+    }
     final ok = option == _rounds[_idx].word;
     unawaited(_answerFeedback.show('answer', ok ? 'answer' : null, right: ok));
     setState(() {
@@ -239,12 +349,22 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
     // Шаг зарядки уровень не трогает: лестница сама не двигается на пресете.
     if (passed) {
       await _ladder.win(
-          score: echoScore(_hits, _errors), timeSeconds: secs, errors: _errors, mode: _target,
-          difficulty: '$_target · L$_levelPlayed', details: details);
+        score: echoScore(_hits, _errors),
+        timeSeconds: secs,
+        errors: _errors,
+        mode: _target,
+        difficulty: '$_target · L$_levelPlayed',
+        details: details,
+      );
     } else {
       await _ladder.fail(
-          score: echoScore(_hits, _errors), timeSeconds: secs, errors: _errors, mode: _target,
-          difficulty: '$_target · L$_levelPlayed', details: details);
+        score: echoScore(_hits, _errors),
+        timeSeconds: secs,
+        errors: _errors,
+        mode: _target,
+        difficulty: '$_target · L$_levelPlayed',
+        details: details,
+      );
     }
     if (mounted) {
       setState(() {
@@ -257,10 +377,16 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   /// Правило уровня — объявляется до партии, как у соседних перенесённых экранов.
   /// Ключи целиком: `embed-l10n` вырезает из словаря только те, что видит в исходнике.
   (String, String)? _rule(int level) => level >= 9
-      ? (L.t('lr_pseudoword_echo_longer8_title'), L.t('lr_pseudoword_echo_longer8_rule'))
+      ? (
+          L.t('lr_pseudoword_echo_longer8_title'),
+          L.t('lr_pseudoword_echo_longer8_rule'),
+        )
       : level >= 5
-          ? (L.t('lr_pseudoword_echo_longer6_title'), L.t('lr_pseudoword_echo_longer6_rule'))
-          : null;
+      ? (
+          L.t('lr_pseudoword_echo_longer6_title'),
+          L.t('lr_pseudoword_echo_longer6_rule'),
+        )
+      : null;
 
   /// Тексты разбора — из словаря, теми же ключами, что зовёт веб-учитель.
   String _teach(String key, Map<String, String> args) {
@@ -288,18 +414,16 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
     final playing = _phase == EchoPhase.playing && _idx < _rounds.length;
     final p = playing ? _params : echoLevelParams(_ladder.level);
     final current = playing ? _rounds[_idx].word : null;
+    Map<String, String> speechByOption = const {};
     final example = echoLessonExample(() {
-      final r = buildEchoRounds(
-        vocab: _vocab ?? const [],
-        letters: _letters,
-        lang: _target,
+      final sample = _makeRounds(
+        p,
+        _lessonRandom.nextDouble,
         count: 1,
-        lenMin: p.lenMin,
-        lenMax: p.lenMax,
-        hardShare: p.hardShare,
-        rng: _lessonRandom.nextDouble,
-      );
-      return r.isEmpty ? null : (word: r.first.word, options: r.first.options);
+      ).firstOrNull;
+      if (sample == null) return null;
+      speechByOption = sample.speechByOption;
+      return (word: sample.word, options: sample.options);
     }, current);
     if (example == null) return;
     if (playing) LessonUsed.mark();
@@ -307,31 +431,53 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
     await _voice?.cancel();
     await _noise?.stop();
     final vowels = _letters.vowels[_target] ?? _letters.vowels['en'] ?? '';
-    final r = echoLessonCards(word: example.word, options: example.options, vowels: vowels);
+    final r = echoLessonCards(
+      word: example.word,
+      options: example.options,
+      vowels: vowels,
+    );
     final steps = echoLessonSteps(r.cards, _teach);
     if (!mounted) return;
     final ex = example;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => LessonPlayerScreen(
-        title: L.t('pseudowordEcho'),
-        steps: steps,
-        board: (context, side, i) {
-          final card = steps[i.clamp(0, steps.length - 1)].payload as EchoCard;
-          return KeyedSubtree(
-            key: ValueKey('echo-lesson-$i'),
-            child: _EchoLessonBoard(card: card, options: ex.options, answer: ex.word, lang: _target, voice: _voice, side: side),
-          );
-        },
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LessonPlayerScreen(
+          title: L.t('pseudowordEcho'),
+          steps: steps,
+          board: (context, side, i) {
+            final card =
+                steps[i.clamp(0, steps.length - 1)].payload as EchoCard;
+            return KeyedSubtree(
+              key: ValueKey('echo-lesson-$i'),
+              child: _EchoLessonBoard(
+                card: card,
+                options: ex.options,
+                speechByOption: speechByOption,
+                answer: ex.word,
+                lang: _target,
+                voice: _voice,
+                side: side,
+              ),
+            );
+          },
+        ),
       ),
-    ));
+    );
     await _voice?.cancel();
-    if (mounted) _sound.resume(needsPrompt: _phase == EchoPhase.playing && _answered == null);
+    if (mounted) {
+      _sound.resume(
+        needsPrompt: _phase == EchoPhase.playing && _answered == null,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_vocab == null) {
-      return GameShell(title: L.t('pseudowordEcho'), field: (c, h) => const Center(child: CircularProgressIndicator()));
+      return GameShell(
+        title: L.t('pseudowordEcho'),
+        field: (c, h) => const Center(child: CircularProgressIndicator()),
+      );
     }
     final r = _phase == EchoPhase.playing ? _rounds[_idx] : null;
     return GameShell(
@@ -341,9 +487,21 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
       hud: r == null
           ? const []
           : [
-              HudItem(label: L.t('round'), value: '${_idx + 1}/${_rounds.length}', icon: Icons.numbers),
-              HudItem(label: L.t('hud_correct'), value: '$_hits', icon: Icons.check),
-              HudItem(label: L.t('label_level_short'), value: '$_levelPlayed', icon: Icons.flag),
+              HudItem(
+                label: L.t('round'),
+                value: '${_idx + 1}/${_rounds.length}',
+                icon: Icons.numbers,
+              ),
+              HudItem(
+                label: L.t('hud_correct'),
+                value: '$_hits',
+                icon: Icons.check,
+              ),
+              HudItem(
+                label: L.t('label_level_short'),
+                value: '$_levelPlayed',
+                icon: Icons.flag,
+              ),
             ],
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
@@ -358,9 +516,18 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
       // если тулбар позволяет, идёт в него: тянуться в низ экрана проще, чем в центр» (CHATS_RULES.md §1в).
       auxRow: r == null
           ? null
-          : AuxBar(children: [
-              AuxAction(key: const Key('echo-replay'), icon: Icons.volume_up, label: L.t('replaySound'), onPressed: _answered == null && !_sound.playing ? _replay : null),
-            ]),
+          : AuxBar(
+              children: [
+                AuxAction(
+                  key: const Key('echo-replay'),
+                  icon: Icons.volume_up,
+                  label: L.t('replaySound'),
+                  onPressed: _answered == null && !_sound.playing
+                      ? _replay
+                      : null,
+                ),
+              ],
+            ),
       toolbar: r == null ? null : _options(context, r),
     );
   }
@@ -382,88 +549,145 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
           LangDropdown(
             key: const Key('echo-lang'),
             keyPrefix: 'echo-lang',
-            langs: echoLangs,
+            langs: _languages,
             value: _target,
             label: _names.name,
             onChanged: _pickLang,
           ),
           const SizedBox(height: 4),
-          Text(L.t('pwEchoUnsupportedNote'), style: theme.textTheme.bodySmall),
+          if (!_study)
+            Text(
+              L.t('pwEchoUnsupportedNote'),
+              style: theme.textTheme.bodySmall,
+            ),
           const SizedBox(height: 12),
-          Text(L.t('pwEchoLvlAuto').replaceAll('{n}', '${_ladder.level}'), style: theme.textTheme.titleSmall),
+          Text(
+            L.t('pwEchoLvlAuto').replaceAll('{n}', '${_ladder.level}'),
+            style: theme.textTheme.titleSmall,
+          ),
           if (rule != null) ...[
             const SizedBox(height: 8),
-            Text(rule.$1, key: const Key('echo-rule'), style: theme.textTheme.titleSmall),
+            Text(
+              rule.$1,
+              key: const Key('echo-rule'),
+              style: theme.textTheme.titleSmall,
+            ),
             Text(rule.$2, style: theme.textTheme.bodySmall),
           ],
           if (_block != null) ...[
             const SizedBox(height: 12),
-            Row(key: const Key('echo-voice-warning'), children: [
-              const Icon(Icons.warning_amber, color: Color(0xFFF59E0B)),
-              const SizedBox(width: 8),
-              Expanded(child: Text(_block == VoiceBlock.soundOff ? L.t('voiceSoundOff') : L.t('voiceMissing'))),
-            ]),
+            Row(
+              key: const Key('echo-voice-warning'),
+              children: [
+                const Icon(Icons.warning_amber, color: Color(0xFFF59E0B)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _block == VoiceBlock.soundOff
+                        ? L.t('voiceSoundOff')
+                        : L.t('voiceMissing'),
+                  ),
+                ),
+              ],
+            ),
           ],
           const SizedBox(height: 16),
-          FilledButton(key: const Key('echo-start'), onPressed: _start, child: Text(L.t('start'))),
+          FilledButton(
+            key: const Key('echo-start'),
+            onPressed: _study && (_block != null || _checkingVoice)
+                ? null
+                : _start,
+            child: Text(L.t('start')),
+          ),
         ],
       ),
     );
   }
 
   Widget _playing(BuildContext context, double h) => SizedBox(
-        height: h,
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(L.t('pwEchoPickSpelling'), textAlign: TextAlign.center),
-            ListeningPromptStatus(
-              controller: _sound, soundOn: _voice?.soundOn() ?? false,
+    height: h,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(L.t('pwEchoPickSpelling'), textAlign: TextAlign.center),
+          if (_study && _target == 'zh')
+            Text(
+              learningText(
+                'Ответы даны в пиньине.',
+                'Options are shown in pinyin.',
+              ),
             ),
-          ]),
-        ),
-      );
+          ListeningPromptStatus(
+            controller: _sound,
+            soundOn: _voice?.soundOn() ?? false,
+          ),
+        ],
+      ),
+    ),
+  );
 
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
   Widget _result(BuildContext context, double h) => SizedBox(
-        height: h,
-        child: LevelResult(
-          passed: _passed,
-          level: _levelPlayed,
-          score: '${L.t('hud_correct')}: $_hits / ${_rounds.length} · ${L.t('hud_errors')}: $_errors',
-          onNext: _start,
-          onSettings: () => setState(() => _phase = EchoPhase.config),
-        ),
-      );
+    height: h,
+    child: LevelResult(
+      passed: _passed,
+      level: _levelPlayed,
+      score:
+          '${L.t('hud_correct')}: $_hits / ${_rounds.length} · ${L.t('hud_errors')}: $_errors',
+      onNext: _start,
+      onSettings: () => setState(() => _phase = EchoPhase.config),
+    ),
+  );
 
   Widget _options(BuildContext context, EchoRound r) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: LayoutBuilder(
-        builder: (context, c) => Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final o in r.options)
-            SizedBox(
-              width: (c.maxWidth - 8) / 2,
-              height: 56,
-              child: FilledButton(
-                key: Key('echo-option-$o'),
-                onPressed: _answered == null && _sound.canAnswer ? () => _pick(o) : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _answered == null
-                      ? scheme.surfaceContainerHighest
-                      : o == r.word
-                          ? _good
-                          : o == _answered
-                              ? _bad
-                              : scheme.surfaceContainerHighest,
-                  foregroundColor: _answered != null && (o == r.word || o == _answered) ? Colors.white : scheme.onSurface,
-                  disabledBackgroundColor: _answered == null ? null : (o == r.word ? _good : (o == _answered ? _bad : null)),
-                  disabledForegroundColor: _answered != null && (o == r.word || o == _answered) ? Colors.white : null,
+        builder: (context, c) => Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final o in r.options)
+              SizedBox(
+                width: (c.maxWidth - 8) / 2,
+                height: 56,
+                child: FilledButton(
+                  key: Key('echo-option-$o'),
+                  onPressed: _answered == null && _sound.canAnswer
+                      ? () => _pick(o)
+                      : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _answered == null
+                        ? scheme.surfaceContainerHighest
+                        : o == r.word
+                        ? _good
+                        : o == _answered
+                        ? _bad
+                        : scheme.surfaceContainerHighest,
+                    foregroundColor:
+                        _answered != null && (o == r.word || o == _answered)
+                        ? Colors.white
+                        : scheme.onSurface,
+                    disabledBackgroundColor: _answered == null
+                        ? null
+                        : (o == r.word
+                              ? _good
+                              : (o == _answered ? _bad : null)),
+                    disabledForegroundColor:
+                        _answered != null && (o == r.word || o == _answered)
+                        ? Colors.white
+                        : null,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(o, style: const TextStyle(fontSize: 18)),
+                  ),
                 ),
-                child: FittedBox(fit: BoxFit.scaleDown, child: Text(o, style: const TextStyle(fontSize: 18))),
               ),
-            ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -475,6 +699,7 @@ class _EchoLessonBoard extends StatefulWidget {
   const _EchoLessonBoard({
     required this.card,
     required this.options,
+    required this.speechByOption,
     required this.answer,
     required this.lang,
     required this.voice,
@@ -483,6 +708,7 @@ class _EchoLessonBoard extends StatefulWidget {
 
   final EchoCard card;
   final List<String> options;
+  final Map<String, String> speechByOption;
   final String answer;
   final String lang;
   final VoiceLayer? voice;
@@ -492,7 +718,8 @@ class _EchoLessonBoard extends StatefulWidget {
   State<_EchoLessonBoard> createState() => _EchoLessonBoardState();
 }
 
-class _EchoLessonBoardState extends State<_EchoLessonBoard> with SingleTickerProviderStateMixin {
+class _EchoLessonBoardState extends State<_EchoLessonBoard>
+    with SingleTickerProviderStateMixin {
   late final LessonCue _cue = LessonCue(this);
 
   @override
@@ -500,7 +727,14 @@ class _EchoLessonBoardState extends State<_EchoLessonBoard> with SingleTickerPro
     super.initState();
     // Как в вебе: через 350 мс, темп 0,85.
     final words = widget.card.speak;
-    _cue.run(words.length, (i) => widget.voice?.speak(words[i], widget.lang, rate: 0.85));
+    _cue.run(
+      words.length,
+      (i) => widget.voice?.speak(
+        widget.speechByOption[words[i]] ?? words[i],
+        widget.lang,
+        rate: 0.85,
+      ),
+    );
   }
 
   @override
@@ -517,57 +751,74 @@ class _EchoLessonBoardState extends State<_EchoLessonBoard> with SingleTickerPro
       fit: BoxFit.scaleDown,
       child: SizedBox(
         width: widget.side,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (var k = 0; k < widget.options.length; k += 1)
-            () {
-              final o = widget.options[k];
-              final current = c.kind == 'drop' && c.variant == o;
-              final dropped = c.dropped.contains(o) && !current;
-              final answer = (c.kind == 'answer' || c.kind == 'done') && o == widget.answer;
-              final r = o.runes.toList();
-              final (from, to) = current && c.at != null ? c.at! : (0, 0);
-              String part(int a, int b) => String.fromCharCodes(r.sublist(a.clamp(0, r.length), b.clamp(0, r.length)));
-              final base = TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
-                decoration: dropped ? TextDecoration.lineThrough : null,
-              );
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Opacity(
-                  opacity: dropped ? 0.45 : 1,
-                  child: Container(
-                    key: ValueKey('echo-lesson-option-$k'),
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: scheme.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: answer
-                          ? Border.all(color: _good, width: 3)
-                          : current
-                              ? Border.all(color: _accent, width: 3)
-                              : Border.all(color: scheme.outlineVariant),
-                    ),
-                    child: Text.rich(
-                      TextSpan(style: base, children: [
-                        TextSpan(text: part(0, from)),
-                        if (to > from)
-                          TextSpan(
-                            text: part(from, to),
-                            style: const TextStyle(color: _accent, decoration: TextDecoration.underline, decorationColor: _accent),
-                          ),
-                        TextSpan(text: part(to, r.length)),
-                      ]),
-                      key: ValueKey('echo-lesson-text-$k'),
-                      textAlign: TextAlign.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var k = 0; k < widget.options.length; k += 1)
+              () {
+                final o = widget.options[k];
+                final current = c.kind == 'drop' && c.variant == o;
+                final dropped = c.dropped.contains(o) && !current;
+                final answer =
+                    (c.kind == 'answer' || c.kind == 'done') &&
+                    o == widget.answer;
+                final r = o.runes.toList();
+                final (from, to) = current && c.at != null ? c.at! : (0, 0);
+                String part(int a, int b) => String.fromCharCodes(
+                  r.sublist(a.clamp(0, r.length), b.clamp(0, r.length)),
+                );
+                final base = TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                  decoration: dropped ? TextDecoration.lineThrough : null,
+                );
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Opacity(
+                    opacity: dropped ? 0.45 : 1,
+                    child: Container(
+                      key: ValueKey('echo-lesson-option-$k'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: answer
+                            ? Border.all(color: _good, width: 3)
+                            : current
+                            ? Border.all(color: _accent, width: 3)
+                            : Border.all(color: scheme.outlineVariant),
+                      ),
+                      child: Text.rich(
+                        TextSpan(
+                          style: base,
+                          children: [
+                            TextSpan(text: part(0, from)),
+                            if (to > from)
+                              TextSpan(
+                                text: part(from, to),
+                                style: const TextStyle(
+                                  color: _accent,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: _accent,
+                                ),
+                              ),
+                            TextSpan(text: part(to, r.length)),
+                          ],
+                        ),
+                        key: ValueKey('echo-lesson-text-$k'),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
-                ),
-              );
-            }(),
-        ]),
+                );
+              }(),
+          ],
+        ),
       ),
     );
   }

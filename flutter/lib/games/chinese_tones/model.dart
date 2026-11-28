@@ -128,7 +128,8 @@ Map<int, List<ZhSyllable>> ctPlayableBank(
 }
 
 class CtTrial {
-  const CtTrial(this.syll, this.tone, this.options, this.correctIdx);
+  const CtTrial(this.syll, this.tone, this.options, this.correctIdx, {this.wordId});
+  final String? wordId;
   final ZhSyllable syll;
   final int tone;
   final List<String> options;
@@ -154,14 +155,23 @@ List<CtTrial> buildCtTrials(Map<int, List<ZhSyllable>> bank, int count, bool pin
     final tone = 1 + (rng() * 4).floor();
     final list = bank[tone]!;
     final syll = list[(rng() * list.length).floor()];
-    if (pinyinMode) {
-      final all = _shuffle(allTones(syll.pinyin), rng);
-      out.add(CtTrial(syll, tone, all, all.indexOf(syll.pinyin)));
-    } else {
-      out.add(CtTrial(syll, tone, toneSigns, tone - 1));
-    }
+    out.add(ctTrialForSyllable(syll, tone, pinyinMode, rng));
   }
   return out;
+}
+
+CtTrial ctTrialForSyllable(
+  ZhSyllable syllable,
+  int tone,
+  bool pinyinMode,
+  double Function() random, {
+  String? wordId,
+}) {
+  if (!pinyinMode) {
+    return CtTrial(syllable, tone, toneSigns, tone - 1, wordId: wordId);
+  }
+  final all = _shuffle(allTones(syllable.pinyin), random);
+  return CtTrial(syllable, tone, all, all.indexOf(syllable.pinyin), wordId: wordId);
 }
 
 int ctScore(int hits, int errors) => max(0, hits * 100 - errors * 30);

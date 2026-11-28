@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/languages/fresh_pool.dart';
 import 'package:psygames_flutter/games/semantic_sort/model.dart';
 import 'package:psygames_flutter/games/semantic_sort/basket_model.dart';
@@ -43,6 +44,10 @@ void main() {
       'psygames_active_profile': 'nzt48',
     });
     state = await SharedState.open();
+    if (languageLearningPilot) {
+      final store = LearningStore(state, now: DateTime.now);
+      await store.setStart('en', 0);
+    }
     await L.load('ru');
   });
 
@@ -62,6 +67,8 @@ void main() {
       distractorsOverride: const {},
     ),
   );
+
+  final partyLength = languageLearningPilot ? dailyWordLimit : vocab.length;
 
   String catOf(String word) =>
       vocab.firstWhere((w) => w.values.contains(word))['cat']!;
@@ -106,7 +113,7 @@ void main() {
       findsNWidgets(2),
       reason: 'две кнопки категорий на первом уровне',
     );
-    for (var i = 0; i < vocab.length; i += 1) {
+    for (var i = 0; i < partyLength; i += 1) {
       await answer(tester, right: true);
     }
     expect(find.byKey(const Key('level-result-score')), findsOneWidget);
@@ -119,7 +126,7 @@ void main() {
     expect(sent, hasLength(1), reason: 'одна партия — один отчёт');
     final r = sent.single;
     expect(r['game_type'], 'semantic_sort');
-    expect(r['score'], vocab.length);
+    expect(r['score'], partyLength);
     expect(r['errors'], 0);
     final d = r['details'] as Map<String, dynamic>;
     expect(d['accuracy'], 1.0);
@@ -135,7 +142,7 @@ void main() {
       await tester.tap(find.byKey(const Key('semantic-start')));
       await tester.pumpAndSettle();
       // Из 9 раундов 2 ошибки = 77,8 % — ниже порога 80 %.
-      for (var i = 0; i < vocab.length; i += 1) {
+      for (var i = 0; i < partyLength; i += 1) {
         await answer(tester, right: i >= 2);
       }
       expect(
@@ -152,6 +159,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('semantic-start')));
       await tester.pumpAndSettle();
+      if (languageLearningPilot) {
+        final first = tester.widget<Text>(find.byKey(const Key('semantic-word'))).data!;
+        final word = vocab.firstWhere((row) => row['en'] == first);
+        final progress = LearningStore(state, now: DateTime.now).read('en');
+        expect(progress.words.keys, [vocabularyId(word)]);
+        expect(readSeen(state, semanticSeenPool), isEmpty);
+        return;
+      }
       final seen = readSeen(state, semanticSeenPool);
       expect(
         seen,

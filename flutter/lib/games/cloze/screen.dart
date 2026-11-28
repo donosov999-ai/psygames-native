@@ -20,8 +20,15 @@ import '../languages/json_asset.dart';
 import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
 import '../languages/pronunciation.dart';
-import 'bank.dart';
+import '../languages/learning_course.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
 import 'model.dart';
+import 'bank.dart';
+
+const _pilot =
+    languageLearningPilot &&
+    !bool.fromEnvironment('PSYGAMES_LANGUAGE_SKIP_CLOZE');
 
 /// «Cloze: фразы» — экран раздела «Языки» на Flutter. Правила и сверка с живым
 /// TS — в `model.dart` и `test/cloze_test.dart`.
@@ -32,7 +39,15 @@ enum ClozePhase { config, playing, result }
 const String clozeTimeoutPick = '⏰';
 
 class ClozeScreen extends StatefulWidget {
-  const ClozeScreen({super.key, required this.state, this.clock, this.random, this.vocabOverride, this.phrasesOverride, this.voice});
+  const ClozeScreen({
+    super.key,
+    required this.state,
+    this.clock,
+    this.random,
+    this.vocabOverride,
+    this.phrasesOverride,
+    this.voice,
+  });
   final SharedState state;
   final int Function()? clock;
   final double Function()? random;
@@ -46,11 +61,22 @@ class ClozeScreen extends StatefulWidget {
 
 class _ClozeScreenState extends State<ClozeScreen> {
   late LevelLadder _ladder;
+  bool _starting = false;
+  String? _learningRun;
+  bool _recall = false;
+  final _typed = TextEditingController();
+  late final _learning = LearningStore(
+    widget.state,
+    now: () => DateTime.fromMillisecondsSinceEpoch(_now),
+  );
   List<Map<String, String>>? _vocab;
   Map<String, List<ClozePhrase>> _phrases = const {};
   LangNames _names = LangNames.empty;
   late final double Function() _rng = widget.random ?? Random().nextDouble;
-  late final _feedback = AnswerFeedback(widget.state, adapter: spokenAnswerFeedback);
+  late final _feedback = AnswerFeedback(
+    widget.state,
+    adapter: spokenAnswerFeedback,
+  );
 
   ClozePhase _phase = ClozePhase.config;
   String _targetLang = 'en';
@@ -82,14 +108,23 @@ class _ClozeScreenState extends State<ClozeScreen> {
   bool _listening = false;
   String? _voiceMessage;
 
-  int get _now => (widget.clock ?? () => DateTime.now().millisecondsSinceEpoch)();
-  String get _baseLang => widget.state.language;
-  String get _second => secondNotFirst(_baseLang, _targetLang, _wantedSecond);
+  int get _now =>
+      (widget.clock ?? () => DateTime.now().millisecondsSinceEpoch)();
+  String get _baseLang =>
+      _pilot ? learningAnchor(widget.state) : widget.state.language;
+  String get _second {
+    final second = secondNotFirst(_baseLang, _targetLang, _wantedSecond);
+    if (!_pilot || _langs.contains(second)) return second;
+    return _langs.where((lang) => lang != _targetLang).firstOrNull ?? second;
+  }
 
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'cloze', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(
+      gameId: 'cloze',
+      store: SharedLevelStore(widget.state),
+    );
     _boot();
   }
 
@@ -98,6 +133,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
     _clearTimers();
     _stopVoice();
     unawaited(_feedback.dispose());
+    _typed.dispose();
     super.dispose();
   }
 
@@ -108,12 +144,19 @@ class _ClozeScreenState extends State<ClozeScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
-    final vocab = widget.vocabOverride ??
-        [
-          for (final e in await loadJsonAsset('assets/vocab/translation-vocab.json') as List<dynamic>)
-            (e as Map).map((k, v) => MapEntry('$k', '$v')),
-        ];
-    final phrases = widget.phrasesOverride ?? await loadClozeBank();
+    if (_pilot && widget.vocabOverride == null) await _learning.loadCourse();
+    final vocab =
+        widget.vocabOverride ??
+        (_pilot
+            ? await loadLearningVocabulary()
+            : [
+                for (final e in await loadJsonAsset(
+                  'assets/vocab/translation-vocab.json',
+                ) as List<dynamic>)
+                  (e as Map).map((k, v) => MapEntry('$k', '$v')),
+              ]);
+    final phrases =
+        widget.phrasesOverride ?? await loadClozeBank(includeLearning: _pilot);
     final names = await LangNames.load();
     final ipa = await loadWordPronunciations();
     if (!mounted) return;
@@ -122,7 +165,13 @@ class _ClozeScreenState extends State<ClozeScreen> {
       _phrases = phrases;
       _names = names;
       _ipa = ipa;
-      _targetLang = GamePreset.str('targetLang', _baseLang == 'en' ? 'es' : 'en');
+      _targetLang = GamePreset.str(
+        'targetLang',
+        _baseLang == 'en' ? 'es' : 'en',
+      );
+      if (_pilot && !_langs.contains(_targetLang) && _langs.isNotEmpty) {
+        _targetLang = _langs.first;
+      }
       _bilingual = GamePreset.str(bilingualKey) == '1';
       _wantedSecond = GamePreset.str('lang2', pairFor(_baseLang)[1]);
     });
@@ -130,21 +179,72 @@ class _ClozeScreenState extends State<ClozeScreen> {
   }
 
   /// Языки, на которых у cloze вообще есть фразы (корпус есть не у всех двенадцати).
-  List<String> get _langs => [for (final l in _phrases.keys) if (l != _baseLang) l];
+  List<String> get _langs => [
+    for (final l in _phrases.keys)
+      if (l != _baseLang) l,
+  ];
 
   Future<void> _start() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      await _startRound();
+    } finally {
+      _starting = false;
+    }
+  }
+
+  Future<void> _startRound() async {
     _run += 1;
     _feedback.clear();
     final p = clozeLevelParams(_ladder.level);
     // Шаг зарядки играет своим числом раундов и БЕЗ лимита времени — как веб.
-    final rounds = GamePreset.isPreset ? GamePreset.num('rounds', 10) : p.rounds;
+    final rounds = GamePreset.isPreset
+        ? GamePreset.num('rounds', 10)
+        : p.rounds;
     final pair = [_targetLang, _second];
     final byLang = <String, List<ClozePhrase>>{};
-    for (final l in _bilingual ? pair : [_targetLang]) {
+    final langs = _bilingual ? pair : [_targetLang];
+    _learningRun = _pilot ? learningWorkoutId(_bilingual) : null;
+    if (GamePreset.autostart) _recall = false;
+    final vocabulary = _vocab ?? const <Map<String, String>>[];
+    if (_pilot &&
+        !await prepareLearning(
+          context: context,
+          store: _learning,
+          languages: langs,
+          anchor: _baseLang,
+          vocabulary: vocabulary,
+          names: _names,
+          auto: GamePreset.autostart,
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    for (final (index, l) in langs.indexed) {
       final seen = readSeen(widget.state, clozeSeenPool(l));
-      final order = clozeOrderPhrases(_phrases[l] ?? const [], seen, rounds, _rng);
-      await writeSeen(widget.state, clozeSeenPool(l), order.seen);
-      byLang[l] = order.ordered;
+      final order = clozeOrderPhrases(
+        _phrases[l] ?? const [],
+        seen,
+        rounds,
+        _rng,
+      );
+      if (_pilot) {
+        final firstByWord = <String, ClozePhrase>{};
+        for (final phrase in order.ordered) {
+          firstByWord.putIfAbsent('v:${phrase.answerEn}', () => phrase);
+        }
+        final candidates = _learning.select(
+          l,
+          vocabulary,
+          eligible: firstByWord.keys.toSet(),
+          newLimit: _learning.newWordLimit(langs.length, index, _learningRun),
+        );
+        byLang[l] = [for (final id in candidates) firstByWord[id]!];
+      } else {
+        await writeSeen(widget.state, clozeSeenPool(l), order.seen);
+        byLang[l] = order.ordered;
+      }
     }
     final built = buildClozeRounds(
       byLang: byLang,
@@ -154,7 +254,13 @@ class _ClozeScreenState extends State<ClozeScreen> {
       vocab: _vocab ?? const [],
       rng: _rng,
     );
-    if (!mounted || built.isEmpty) return;
+    final start = _pilot ? await _nextPlayable(built, 0) : 0;
+    if (!mounted) return;
+    if (start > 0) built.removeRange(0, start);
+    if (built.isEmpty) {
+      if (_pilot) showLearningEmpty(context);
+      return;
+    }
     setState(() {
       _rounds = built;
       _idx = 0;
@@ -166,7 +272,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
       _errors = 0;
       _rtSum = 0;
       _levelPlayed = _ladder.level;
-      _timeLimitMs = GamePreset.isPreset ? 0 : p.timeLimitMs;
+      _timeLimitMs = GamePreset.isPreset || _recall ? 0 : p.timeLimitMs;
       _startMs = _now;
       _phase = ClozePhase.playing;
     });
@@ -177,6 +283,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
   void _arm() {
     _clearTimers();
     _shownAtMs = _now;
+    _typed.clear();
     if (_timeLimitMs <= 0) return;
     setState(() => _secondsLeft = (_timeLimitMs / 1000).ceil());
     _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
@@ -197,6 +304,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
       _errors += 1;
       _picked = clozeTimeoutPick;
     });
+    await _recordLearning(_rounds[idx], false);
     await _feedback.show(clozeTimeoutPick, _rounds[idx].answer, right: false);
     if (mounted && run == _run && idx == _idx && _picked == clozeTimeoutPick) {
       _afterAnswer();
@@ -211,7 +319,8 @@ class _ClozeScreenState extends State<ClozeScreen> {
     _tick?.cancel();
     final run = _run, idx = _idx;
     _rtSum += _now - _shownAtMs;
-    final ok = option == _rounds[idx].answer;
+    final ok =
+        option.trim().toLowerCase() == _rounds[idx].answer.trim().toLowerCase();
     setState(() {
       _picked = option;
       if (ok) {
@@ -220,6 +329,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
         _errors += 1;
       }
     });
+    await _recordLearning(_rounds[idx], ok);
     await _feedback.show(option, _rounds[idx].answer, right: ok);
     if (mounted && run == _run && idx == _idx && _picked == option) {
       _afterAnswer();
@@ -247,7 +357,8 @@ class _ClozeScreenState extends State<ClozeScreen> {
       _voiceMessage = null;
     });
     try {
-      final voice = _voice ??= widget.voice ?? await AudioHost.voice(widget.state);
+      final voice = _voice ??=
+          widget.voice ?? await AudioHost.voice(widget.state);
       await _voiceStop;
       if (!canSpeak()) return;
       final played = await voice.speak(
@@ -294,11 +405,41 @@ class _ClozeScreenState extends State<ClozeScreen> {
     _next();
   }
 
-  void _next() {
+  Future<void> _recordLearning(ClozeRound round, bool correct) async {
+    if (!_pilot || round.wordId == null) return;
+    await _learning.answer(
+      (lang: round.lang, id: round.wordId!),
+      _recall ? WordEvidence.recall : WordEvidence.recognition,
+      correct,
+    );
+  }
+
+  Future<int> _nextPlayable(List<ClozeRound> rounds, int start) async {
+    var index = start;
+    while (mounted && index < rounds.length) {
+      final round = rounds[index];
+      final id = round.wordId;
+      if (id == null ||
+          await _learning.show((
+            lang: round.lang,
+            id: id,
+          ), runId: _learningRun)) {
+        return index;
+      }
+      index++;
+    }
+    return index;
+  }
+
+  Future<void> _next() async {
     if (!mounted) return;
+    final rounds = _rounds;
     final next = _idx + 1;
-    if (next >= _rounds.length) {
-      _finish();
+    final playable = _pilot ? await _nextPlayable(rounds, next) : next;
+    if (!mounted || !identical(rounds, _rounds)) return;
+    if (playable > next) rounds.removeRange(next, playable);
+    if (next >= rounds.length) {
+      await _finish();
       return;
     }
     setState(() {
@@ -330,9 +471,23 @@ class _ClozeScreenState extends State<ClozeScreen> {
     final mode = GamePreset.isPreset ? 'preset' : 'lvl$_levelPlayed';
     final diff = '$_targetLang · $total';
     if (passed) {
-      await _ladder.win(score: score, timeSeconds: secs, errors: errors, mode: mode, difficulty: diff, details: details);
+      await _ladder.win(
+        score: score,
+        timeSeconds: secs,
+        errors: errors,
+        mode: mode,
+        difficulty: diff,
+        details: details,
+      );
     } else {
-      await _ladder.fail(score: score, timeSeconds: secs, errors: errors, mode: mode, difficulty: diff, details: details);
+      await _ladder.fail(
+        score: score,
+        timeSeconds: secs,
+        errors: errors,
+        mode: mode,
+        difficulty: diff,
+        details: details,
+      );
     }
     if (mounted) {
       setState(() {
@@ -358,8 +513,14 @@ class _ClozeScreenState extends State<ClozeScreen> {
               text: f.text,
               art: SizedBox(
                 width: 300,
-                child: Text(f.text, textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+                child: Text(
+                  f.text,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
               sub: L.t('clozeHint'),
               answer: w[_targetLang],
@@ -375,7 +536,10 @@ class _ClozeScreenState extends State<ClozeScreen> {
   @override
   Widget build(BuildContext context) {
     if (_vocab == null) {
-      return GameShell(title: L.t('cloze'), field: (c, h) => const Center(child: CircularProgressIndicator()));
+      return GameShell(
+        title: L.t('cloze'),
+        field: (c, h) => const Center(child: CircularProgressIndicator()),
+      );
     }
     final r = _phase == ClozePhase.playing ? _rounds[_idx] : null;
     final reviewing = r != null && _reviewOpenedAtMs != null;
@@ -385,21 +549,43 @@ class _ClozeScreenState extends State<ClozeScreen> {
         _stopVoice();
         Navigator.of(context).maybePop();
       },
-      onLesson: () => openDemoLesson(context, title: L.t('cloze'), trials: _demoTrials()),
+      onLesson: () =>
+          openDemoLesson(context, title: L.t('cloze'), trials: _demoTrials()),
       hud: r == null
           ? const []
           : [
               if (_bilingual)
-                HudItem(label: L.t('bilingualMode'), value: pairPill(r.lang, [_targetLang, _second]), icon: Icons.translate),
-              HudItem(label: L.t('round'), value: '${_idx + 1}/${_rounds.length}', icon: Icons.numbers),
-              HudItem(label: L.t('hud_correct'), value: '$_correct', icon: Icons.check),
-              HudItem(label: L.t('hud_errors'), value: '$_errors', icon: Icons.close),
+                HudItem(
+                  label: L.t('bilingualMode'),
+                  value: pairPill(r.lang, [_targetLang, _second]),
+                  icon: Icons.translate,
+                ),
+              HudItem(
+                label: L.t('round'),
+                value: '${_idx + 1}/${_rounds.length}',
+                icon: Icons.numbers,
+              ),
+              HudItem(
+                label: L.t('hud_correct'),
+                value: '$_correct',
+                icon: Icons.check,
+              ),
+              HudItem(
+                label: L.t('hud_errors'),
+                value: '$_errors',
+                icon: Icons.close,
+              ),
               if (_timeLimitMs > 0 && !reviewing)
-                HudItem(label: L.t('timeLeftLabel'), value: '$_secondsLeft ${L.t('secShort')}', icon: Icons.timer_outlined),
+                HudItem(
+                  label: L.t('timeLeftLabel'),
+                  value: '$_secondsLeft ${L.t('secShort')}',
+                  icon: Icons.timer_outlined,
+                ),
             ],
       field: (context, h) => switch (_phase) {
         ClozePhase.config => _config(context, h),
-        ClozePhase.playing => reviewing ? _review(context, h, r) : _phrase(context, h, r!),
+        ClozePhase.playing =>
+          reviewing ? _review(context, h, r) : _phrase(context, h, r!),
         ClozePhase.result => _result(context, h),
       },
       toolbar: r == null
@@ -420,7 +606,10 @@ class _ClozeScreenState extends State<ClozeScreen> {
   Widget _config(BuildContext context, double h) {
     final p = clozeLevelParams(_ladder.level);
     final langs = _langs;
-    final seconds = [for (final l in langs) if (l != _targetLang) l];
+    final seconds = [
+      for (final l in langs)
+        if (l != _targetLang) l,
+    ];
     return SizedBox(
       height: h,
       child: ListView(
@@ -430,9 +619,20 @@ class _ClozeScreenState extends State<ClozeScreen> {
           const SizedBox(height: 4),
           Text(L.t('clozeDesc'), style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 12),
-          Text('${L.t('level')} ${_ladder.level}', style: Theme.of(context).textTheme.titleMedium),
           Text(
-            L.t('clozeLvlParams').replaceAll('{n}', '${p.rounds}').replaceAll('{w}', (p.timeLimitMs / 1000).toStringAsFixed(p.timeLimitMs % 1000 == 0 ? 0 : 1)),
+            '${L.t('level')} ${_ladder.level}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          Text(
+            L
+                .t('clozeLvlParams')
+                .replaceAll('{n}', '${p.rounds}')
+                .replaceAll(
+                  '{w}',
+                  (p.timeLimitMs / 1000).toStringAsFixed(
+                    p.timeLimitMs % 1000 == 0 ? 0 : 1,
+                  ),
+                ),
             key: const Key('cloze-level-params'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -452,7 +652,10 @@ class _ClozeScreenState extends State<ClozeScreen> {
             key: const Key('cloze-bilingual'),
             contentPadding: EdgeInsets.zero,
             title: Text(L.t('bilingualMode')),
-            subtitle: Text(_names.bilingualDesc(_targetLang, _second), style: Theme.of(context).textTheme.bodySmall),
+            subtitle: Text(
+              _names.bilingualDesc(_targetLang, _second),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             value: _bilingual,
             onChanged: (v) => setState(() => _bilingual = v),
           ),
@@ -466,26 +669,58 @@ class _ClozeScreenState extends State<ClozeScreen> {
               onChanged: (v) => setState(() => _wantedSecond = v),
             ),
           const SizedBox(height: 24),
-          FilledButton(key: const Key('cloze-start'), onPressed: _start, child: Text(L.t('start'))),
+          if (_pilot)
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                key: const Key('cloze-recall'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(learningText('Вписывать ответ', 'Type the answer')),
+                value: _recall,
+                onChanged: (value) => setState(() => _recall = value),
+              ),
+            ),
+          FilledButton(
+            key: const Key('cloze-start'),
+            onPressed: _start,
+            child: Text(L.t('start')),
+          ),
         ],
       ),
     );
   }
 
   Widget _phrase(BuildContext context, double h, ClozeRound r) => SizedBox(
-        height: h,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(r.text, key: const Key('cloze-text'), textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 12),
-              Text(L.t('clozeHint'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-            ]),
-          ),
+    height: h,
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              r.text,
+              key: const Key('cloze-text'),
+              textAlign: TextAlign.center,
+              textDirection: r.lang == 'ar' ? TextDirection.rtl : null,
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _recall
+                  ? learningText(
+                      'Впишите пропущенное слово',
+                      'Type the missing word',
+                    )
+                  : L.t('clozeHint'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 
   Widget _review(BuildContext context, double h, ClozeRound round) {
     final theme = Theme.of(context);
@@ -509,19 +744,33 @@ class _ClozeScreenState extends State<ClozeScreen> {
                 round.answer,
                 key: const Key('cloze-reviewed-word'),
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               if (ipa != null)
-                Text(ipa, key: const Key('cloze-ipa'), style: theme.textTheme.bodyLarge),
+                Text(
+                  ipa,
+                  key: const Key('cloze-ipa'),
+                  style: theme.textTheme.bodyLarge,
+                ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 key: const Key('cloze-listen-phrase'),
-                onPressed: _listening || _finishing ? null : () => _listen(round),
+                onPressed: _listening || _finishing
+                    ? null
+                    : () => _listen(round),
                 icon: const Icon(Icons.volume_up_rounded),
-                label: Text(L.t('clozeListenPhrase'), textAlign: TextAlign.center),
+                label: Text(
+                  L.t('clozeListenPhrase'),
+                  textAlign: TextAlign.center,
+                ),
               ),
               if (_voiceMessage case final message?)
-                Semantics(liveRegion: true, child: Text(message, textAlign: TextAlign.center)),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(message, textAlign: TextAlign.center),
+                ),
             ],
           ),
         ),
@@ -532,17 +781,51 @@ class _ClozeScreenState extends State<ClozeScreen> {
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
   /// 🔴 Денис 12.11: «Дальше» после уровня — сразу следующая партия, не настройки.
   Widget _result(BuildContext context, double h) => SizedBox(
-        height: h,
-        child: LevelResult(
-          passed: _passed,
-          level: _levelPlayed,
-          score: '${L.t('hud_correct')}: $_correct / ${_rounds.length} · ${L.t('hud_errors')}: $_errors',
-          onNext: _start,
-          onSettings: () => setState(() => _phase = ClozePhase.config),
-        ),
-      );
+    height: h,
+    child: LevelResult(
+      passed: _passed,
+      level: _levelPlayed,
+      score:
+          '${L.t('hud_correct')}: $_correct / ${_rounds.length} · ${L.t('hud_errors')}: $_errors',
+      onNext: _start,
+      onSettings: () => setState(() => _phase = ClozePhase.config),
+    ),
+  );
 
   Widget _options(BuildContext context, ClozeRound r) {
+    if (_recall) {
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: _picked != null
+            ? Text(r.answer, textAlign: TextAlign.center)
+            : Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('cloze-recall-input'),
+                      controller: _typed,
+                      textDirection: r.lang == 'ar' ? TextDirection.rtl : null,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (value) {
+                        if (value.trim().isNotEmpty) _pick(value);
+                      },
+                      decoration: InputDecoration(
+                        labelText: learningText('Ваш ответ', 'Your answer'),
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      if (_typed.text.trim().isNotEmpty) _pick(_typed.text);
+                    },
+                    child: Text(learningText('Проверить', 'Check')),
+                  ),
+                ],
+              ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: LayoutBuilder(
@@ -560,8 +843,13 @@ class _ClozeScreenState extends State<ClozeScreen> {
                   child: FilledButton(
                     key: Key('cloze-option-$o'),
                     onPressed: _picked == null ? () => _pick(o) : null,
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(o, maxLines: 2)),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(o, maxLines: 2),
+                    ),
                   ),
                 ),
               ),

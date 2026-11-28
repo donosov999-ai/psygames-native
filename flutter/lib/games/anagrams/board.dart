@@ -19,6 +19,7 @@ class AnagramBoard extends StatelessWidget {
     required this.onPick,
     this.revealed = 0,
     this.wrong = false,
+    this.textDirection,
   });
 
   /// Загаданное слово — нужно только для числа клеток и подсказанных букв.
@@ -40,11 +41,12 @@ class AnagramBoard extends StatelessWidget {
 
   /// Слово сдано и не принято — клетки краснеют.
   final bool wrong;
+  final TextDirection? textDirection;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final runes = target.runes.map(String.fromCharCode).toList();
+    final tiles = target.characters.toList();
 
     // Делёж высоты: клетки ответа сверху, колесо — остальное, но не больше ширины.
     final slotH = min(64.0, fieldHeight * 0.18);
@@ -58,12 +60,13 @@ class AnagramBoard extends StatelessWidget {
           SizedBox(
             height: slotH,
             child: Row(
+              textDirection: textDirection,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var i = 0; i < runes.length; i++)
+                for (var i = 0; i < tiles.length; i++)
                   Container(
                     key: ValueKey('slot-$i'),
-                    width: min(44.0, (c.maxWidth - 16) / runes.length - 6),
+                    width: min(44.0, (c.maxWidth - 16) / tiles.length - 6),
                     height: slotH * 0.9,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     alignment: Alignment.center,
@@ -79,7 +82,7 @@ class AnagramBoard extends StatelessWidget {
                     child: Text(
                       i < picked.length
                           ? letters[picked[i]]
-                          : (i < revealed ? runes[i] : ''),
+                          : (i < revealed ? tiles[i] : ''),
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,

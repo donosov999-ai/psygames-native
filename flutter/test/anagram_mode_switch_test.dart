@@ -54,7 +54,17 @@ void main() {
       for (var i = 0; i < 200; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        if (find.byType(SetupScroll).evaluate().isNotEmpty) {
+        final basics = find.byKey(const Key('learning-start-group-0'));
+        if (basics.evaluate().isNotEmpty) {
+          await tester.ensureVisible(basics);
+          if (basics.hitTestable().evaluate().isNotEmpty) {
+            await tester.tap(basics);
+            await tester.pump();
+          }
+        } else if (find.descendant(
+          of: find.byType(SetupScroll),
+          matching: find.text(L.t('start')).hitTestable(),
+        ).evaluate().isNotEmpty) {
           await tester.tap(find.text(L.t('start')));
           await tester.pump();
         }

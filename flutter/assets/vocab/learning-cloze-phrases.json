@@ -1,0 +1,1212 @@
+{
+  "fr": [
+    {
+      "text": "Sans ___, la plante se dessèche.",
+      "answerEn": "water"
+    },
+    {
+      "text": "La fumée montait d’un ___ allumé dans la cheminée.",
+      "answerEn": "fire"
+    },
+    {
+      "text": "Ce ___ compte deux cents pages et porte le nom de son auteur sur la couverture.",
+      "answerEn": "book"
+    },
+    {
+      "text": "Le silence a fait place à la ___ quand l’orchestre a commencé à jouer.",
+      "answerEn": "music"
+    },
+    {
+      "text": "J’ai mis la ___ dans l’enveloppe avant de coller le timbre.",
+      "answerEn": "letter"
+    },
+    {
+      "text": "Le boulanger sort un ___ tout chaud du four.",
+      "answerEn": "bread"
+    },
+    {
+      "text": "Ce veau boit encore le ___ de sa mère.",
+      "answerEn": "milk"
+    },
+    {
+      "text": "Il y avait un ver dans la ___ que j’ai cueillie au pommier.",
+      "answerEn": "apple"
+    },
+    {
+      "text": "Elle moud les grains torréfiés pour préparer son ___ du matin.",
+      "answerEn": "coffee"
+    },
+    {
+      "text": "Le ___ a aboyé en voyant le facteur.",
+      "answerEn": "dog"
+    },
+    {
+      "text": "Le cavalier est monté sur son ___ et est parti au galop.",
+      "answerEn": "horse"
+    },
+    {
+      "text": "Le fermier trait sa ___ pour obtenir du lait.",
+      "answerEn": "cow"
+    },
+    {
+      "text": "Une ___ a rongé le fromage et s’est faufilée dans un trou minuscule.",
+      "answerEn": "mouse"
+    },
+    {
+      "text": "On voit la pleine ___ cette nuit, ronde et brillante.",
+      "answerEn": "moon"
+    },
+    {
+      "text": "Les premières gouttes de ___ ont mouillé la chaussée.",
+      "answerEn": "rain"
+    },
+    {
+      "text": "Les flocons de ___ ont recouvert les toits de blanc.",
+      "answerEn": "snow"
+    },
+    {
+      "text": "La ___ est si dense qu’on ne voit presque pas le ciel entre les arbres.",
+      "answerEn": "forest"
+    },
+    {
+      "text": "La ___ prend sa source dans la montagne et se jette dans la mer.",
+      "answerEn": "river"
+    },
+    {
+      "text": "En sortant, ferme la ___ à clé.",
+      "answerEn": "door"
+    },
+    {
+      "text": "Il aiguise le ___ avant de découper la viande.",
+      "answerEn": "knife"
+    },
+    {
+      "text": "Quand le soleil se couche, j’allume la ___ pour lire.",
+      "answerEn": "lamp"
+    },
+    {
+      "text": "L’ambulance a emmené le blessé à l’___ pour qu’il soit opéré.",
+      "answerEn": "hospital"
+    },
+    {
+      "text": "On attend le train sur le quai de la ___.",
+      "answerEn": "station"
+    },
+    {
+      "text": "Le ___ permet de traverser la rivière sans se mouiller les pieds.",
+      "answerEn": "bridge"
+    },
+    {
+      "text": "Du lundi au dimanche, il y a sept jours dans une ___.",
+      "answerEn": "week"
+    },
+    {
+      "text": "Pour nettoyer ses dents, il met du dentifrice sur sa ___.",
+      "answerEn": "toothbrush"
+    },
+    {
+      "text": "Pour éteindre le début d’incendie, prends l’___ accroché au mur.",
+      "answerEn": "fire extinguisher"
+    },
+    {
+      "text": "Elle retient le tissu avec une ___ dont la pointe reste enfermée.",
+      "answerEn": "safety pin"
+    },
+    {
+      "text": "J’ai découpé la forme dans le papier avec des ___.",
+      "answerEn": "scissors"
+    },
+    {
+      "text": "Pour voir les cellules de près, regarde la lame au ___.",
+      "answerEn": "microscope"
+    },
+    {
+      "text": "Pour observer de loin les anneaux de Saturne, nous utilisons un ___.",
+      "answerEn": "telescope"
+    },
+    {
+      "text": "Le musicien de jazz souffle dans son ___, un instrument à anche dont le tube est en métal.",
+      "answerEn": "saxophone"
+    },
+    {
+      "text": "Avant d’atterrir, la personne qui saute de l’avion ouvre son ___.",
+      "answerEn": "parachute"
+    },
+    {
+      "text": "Parmi les animaux d’Afrique, le ___ se reconnaît à ses rayures noires et blanches.",
+      "answerEn": "zebra"
+    },
+    {
+      "text": "Le ___ se roule en boule et dresse ses piquants lorsqu’il est menacé.",
+      "answerEn": "hedgehog"
+    },
+    {
+      "text": "La femelle du ___ porte son petit dans sa poche et se déplace en sautant.",
+      "answerEn": "kangaroo"
+    },
+    {
+      "text": "Ce ___ a appris à imiter la voix de son propriétaire.",
+      "answerEn": "parrot"
+    },
+    {
+      "text": "La ___ rentre la tête dans sa carapace pour se protéger.",
+      "answerEn": "turtle"
+    },
+    {
+      "text": "Le ___ relève sa queue au bout de laquelle se trouve un aiguillon venimeux.",
+      "answerEn": "scorpion"
+    },
+    {
+      "text": "Sous son écorce verte, la ___ a une chair rouge et des pépins noirs.",
+      "answerEn": "watermelon"
+    },
+    {
+      "text": "L’___ est un fruit tropical à peau rugueuse, surmonté d’une couronne de feuilles rigides.",
+      "answerEn": "pineapple"
+    },
+    {
+      "text": "Pour obtenir le document sur papier, envoie-le à l’___.",
+      "answerEn": "printer"
+    },
+    {
+      "text": "Au printemps, chaque bulbe de ___ donne une fleur en forme de coupe.",
+      "answerEn": "tulip"
+    },
+    {
+      "text": "Pour jouer de l’___, il ouvre et ferme le soufflet tout en pressant les touches.",
+      "answerEn": "accordion"
+    },
+    {
+      "text": "Le ___ qui se trouve entre onze et treize s’écrit 12.",
+      "answerEn": "number"
+    },
+    {
+      "text": "Le professeur a posé une question et attend la ___ d’un élève.",
+      "answerEn": "answer"
+    },
+    {
+      "text": "Mon ___ habite juste à côté et nous partageons une clôture.",
+      "answerEn": "neighbour"
+    },
+    {
+      "text": "Elle a rapproché le téléphone de son ___ pour mieux entendre.",
+      "answerEn": "ear"
+    },
+    {
+      "text": "Le coiffeur lui a coupé les ___ avec des ciseaux.",
+      "answerEn": "hair"
+    },
+    {
+      "text": "Elle porte une bague au ___ de la main gauche.",
+      "answerEn": "finger"
+    },
+    {
+      "text": "Il a cassé un ___ et a séparé le jaune du blanc.",
+      "answerEn": "egg"
+    },
+    {
+      "text": "J’ai ajouté du ___ pour rendre le café plus sucré.",
+      "answerEn": "sugar"
+    },
+    {
+      "text": "En chauffant la poêle, j’y ai fait fondre une noix de ___.",
+      "answerEn": "butter"
+    },
+    {
+      "text": "Les abeilles produisent le ___ à partir du nectar des fleurs.",
+      "answerEn": "honey"
+    },
+    {
+      "text": "L’___ prend de l’eau avec sa trompe et s’en asperge.",
+      "answerEn": "elephant"
+    },
+    {
+      "text": "Le ___ n’a pas de pattes et se déplace en rampant.",
+      "answerEn": "snake"
+    },
+    {
+      "text": "Il a mis la ___ dans la serrure pour ouvrir la porte.",
+      "answerEn": "key"
+    },
+    {
+      "text": "Elle regarde son reflet dans le ___ avant de sortir.",
+      "answerEn": "mirror"
+    },
+    {
+      "text": "À la ___, j’ai emprunté un roman que je rendrai dans deux semaines.",
+      "answerEn": "library"
+    },
+    {
+      "text": "En ___, les feuilles jaunissent avant de tomber des arbres.",
+      "answerEn": "autumn"
+    }
+  ],
+  "it": [
+    {
+      "text": "Senza ___, la pianta si secca.",
+      "answerEn": "water"
+    },
+    {
+      "text": "Il fumo saliva dal ___ acceso nel camino.",
+      "answerEn": "fire"
+    },
+    {
+      "text": "Questo ___ ha duecento pagine e il nome dell’autore in copertina.",
+      "answerEn": "book"
+    },
+    {
+      "text": "Quando l’orchestra ha cominciato a suonare, il silenzio ha lasciato spazio alla ___.",
+      "answerEn": "music"
+    },
+    {
+      "text": "Ho messo la ___ nella busta prima di attaccare il francobollo.",
+      "answerEn": "letter"
+    },
+    {
+      "text": "Il fornaio tira fuori dal forno il ___ appena cotto.",
+      "answerEn": "bread"
+    },
+    {
+      "text": "Il vitello beve ancora il ___ della madre.",
+      "answerEn": "milk"
+    },
+    {
+      "text": "Nella ___ che ho raccolto dal melo c’era un verme.",
+      "answerEn": "apple"
+    },
+    {
+      "text": "Macina i chicchi tostati per preparare il ___ del mattino.",
+      "answerEn": "coffee"
+    },
+    {
+      "text": "Il ___ ha abbaiato quando ha visto il postino.",
+      "answerEn": "dog"
+    },
+    {
+      "text": "Il cavaliere è salito sul ___ ed è partito al galoppo.",
+      "answerEn": "horse"
+    },
+    {
+      "text": "Il contadino munge la ___ per ottenere il latte.",
+      "answerEn": "cow"
+    },
+    {
+      "text": "Un ___ ha rosicchiato il formaggio ed è sparito in un buco piccolissimo.",
+      "answerEn": "mouse"
+    },
+    {
+      "text": "Stanotte si vede la ___ piena, tonda e luminosa.",
+      "answerEn": "moon"
+    },
+    {
+      "text": "Le prime gocce di ___ hanno bagnato la strada.",
+      "answerEn": "rain"
+    },
+    {
+      "text": "I fiocchi di ___ hanno ricoperto i tetti di bianco.",
+      "answerEn": "snow"
+    },
+    {
+      "text": "Nella ___ gli alberi sono così fitti che quasi non si vede il cielo.",
+      "answerEn": "forest"
+    },
+    {
+      "text": "Il ___ nasce in montagna e sfocia nel mare.",
+      "answerEn": "river"
+    },
+    {
+      "text": "Quando esci, chiudi a chiave la ___.",
+      "answerEn": "door"
+    },
+    {
+      "text": "Affila il ___ prima di tagliare la carne.",
+      "answerEn": "knife"
+    },
+    {
+      "text": "Quando fa buio, accendo la ___ per leggere.",
+      "answerEn": "lamp"
+    },
+    {
+      "text": "L’ambulanza ha portato il ferito in ___ per un’operazione.",
+      "answerEn": "hospital"
+    },
+    {
+      "text": "Aspettiamo il treno sul binario della ___.",
+      "answerEn": "station"
+    },
+    {
+      "text": "Il ___ permette di passare da una riva all’altra del fiume.",
+      "answerEn": "bridge"
+    },
+    {
+      "text": "Da lunedì a domenica ci sono sette giorni in una ___.",
+      "answerEn": "week"
+    },
+    {
+      "text": "Per lavarsi i denti mette il dentifricio sullo ___.",
+      "answerEn": "toothbrush"
+    },
+    {
+      "text": "Per spegnere il principio d’incendio, prendi l’___ appeso al muro.",
+      "answerEn": "fire extinguisher"
+    },
+    {
+      "text": "Tiene ferma la stoffa con una ___ che copre la punta quando si chiude.",
+      "answerEn": "safety pin"
+    },
+    {
+      "text": "Ho ritagliato la sagoma nella carta con le ___.",
+      "answerEn": "scissors"
+    },
+    {
+      "text": "Per vedere le cellule, guarda il vetrino al ___.",
+      "answerEn": "microscope"
+    },
+    {
+      "text": "Per osservare gli anelli di Saturno usiamo un ___.",
+      "answerEn": "telescope"
+    },
+    {
+      "text": "Il musicista jazz soffia nel suo ___, uno strumento ad ancia con il corpo di metallo.",
+      "answerEn": "saxophone"
+    },
+    {
+      "text": "Prima di atterrare, chi salta dall’aereo apre il ___.",
+      "answerEn": "parachute"
+    },
+    {
+      "text": "Tra gli animali africani la ___ si riconosce dalle strisce bianche e nere.",
+      "answerEn": "zebra"
+    },
+    {
+      "text": "Quando si sente in pericolo, il ___ si appallottola e mostra gli aculei.",
+      "answerEn": "hedgehog"
+    },
+    {
+      "text": "La femmina del ___ porta il piccolo nel marsupio e si sposta saltando.",
+      "answerEn": "kangaroo"
+    },
+    {
+      "text": "Questo ___ ha imparato a imitare la voce del suo padrone.",
+      "answerEn": "parrot"
+    },
+    {
+      "text": "La ___ ritira la testa dentro il guscio per proteggersi.",
+      "answerEn": "turtle"
+    },
+    {
+      "text": "Lo ___ alza la coda, che termina con un pungiglione velenoso.",
+      "answerEn": "scorpion"
+    },
+    {
+      "text": "Sotto la buccia verde, l’___ ha polpa rossa e semi neri.",
+      "answerEn": "watermelon"
+    },
+    {
+      "text": "L’___ ha la buccia ruvida e una corona di foglie rigide.",
+      "answerEn": "pineapple"
+    },
+    {
+      "text": "Per avere il documento su carta, invialo alla ___.",
+      "answerEn": "printer"
+    },
+    {
+      "text": "In primavera il bulbo di ___ produce un fiore a forma di coppa.",
+      "answerEn": "tulip"
+    },
+    {
+      "text": "Per suonare la ___, apre e chiude il mantice mentre preme i tasti.",
+      "answerEn": "accordion"
+    },
+    {
+      "text": "Il ___ compreso tra undici e tredici si scrive 12.",
+      "answerEn": "number"
+    },
+    {
+      "text": "L’insegnante ha fatto una domanda e aspetta la ___ di un alunno.",
+      "answerEn": "answer"
+    },
+    {
+      "text": "Il mio ___ abita proprio accanto e abbiamo una recinzione in comune.",
+      "answerEn": "neighbour"
+    },
+    {
+      "text": "Ha avvicinato il telefono all’___ per sentire meglio.",
+      "answerEn": "ear"
+    },
+    {
+      "text": "Il parrucchiere le ha tagliato i ___ con le forbici.",
+      "answerEn": "hair"
+    },
+    {
+      "text": "Porta un anello al ___ della mano sinistra.",
+      "answerEn": "finger"
+    },
+    {
+      "text": "Ha rotto un ___ e ha separato il tuorlo dall’albume.",
+      "answerEn": "egg"
+    },
+    {
+      "text": "Ho aggiunto dello ___ per rendere il caffè più dolce.",
+      "answerEn": "sugar"
+    },
+    {
+      "text": "Nella padella calda ho sciolto una noce di ___.",
+      "answerEn": "butter"
+    },
+    {
+      "text": "Le api producono il ___ a partire dal nettare dei fiori.",
+      "answerEn": "honey"
+    },
+    {
+      "text": "L’___ aspira l’acqua con la proboscide e se la spruzza addosso.",
+      "answerEn": "elephant"
+    },
+    {
+      "text": "Il ___ non ha zampe e si sposta strisciando.",
+      "answerEn": "snake"
+    },
+    {
+      "text": "Ha infilato la ___ nella serratura per aprire la porta.",
+      "answerEn": "key"
+    },
+    {
+      "text": "Prima di uscire guarda il suo riflesso nello ___.",
+      "answerEn": "mirror"
+    },
+    {
+      "text": "In ___ ho preso in prestito un romanzo che restituirò fra due settimane.",
+      "answerEn": "library"
+    },
+    {
+      "text": "In ___ le foglie ingialliscono prima di cadere dagli alberi.",
+      "answerEn": "autumn"
+    }
+  ],
+  "ja": [
+    {
+      "text": "植物は___がないと枯れます。",
+      "answerEn": "water"
+    },
+    {
+      "text": "たきぎに___をつけました。",
+      "answerEn": "fire"
+    },
+    {
+      "text": "この___は二百ページあり、表紙に著者の名前が書いてあります。",
+      "answerEn": "book"
+    },
+    {
+      "text": "オーケストラが演奏を始めると、___が聞こえてきました。",
+      "answerEn": "music"
+    },
+    {
+      "text": "___を封筒に入れて、切手を貼りました。",
+      "answerEn": "letter"
+    },
+    {
+      "text": "小麦粉で作った___を切って、バターを塗りました。",
+      "answerEn": "bread"
+    },
+    {
+      "text": "牛からしぼった___を温めました。",
+      "answerEn": "milk"
+    },
+    {
+      "text": "庭の木から赤い___を一つ取って、芯を取り除きました。",
+      "answerEn": "apple"
+    },
+    {
+      "text": "焙煎した豆をひいて___をいれました。",
+      "answerEn": "coffee"
+    },
+    {
+      "text": "郵便配達の人を見ると、___がほえました。",
+      "answerEn": "dog"
+    },
+    {
+      "text": "騎手は___に乗って走り出しました。",
+      "answerEn": "horse"
+    },
+    {
+      "text": "農家の人は___の乳をしぼりました。",
+      "answerEn": "cow"
+    },
+    {
+      "text": "小さな___がチーズをかじって穴に逃げ込みました。",
+      "answerEn": "mouse"
+    },
+    {
+      "text": "今夜は___が丸く、明るく輝いています。",
+      "answerEn": "moon"
+    },
+    {
+      "text": "___が降り始めたので傘をさしました。",
+      "answerEn": "rain"
+    },
+    {
+      "text": "___が降って、屋根が真っ白になりました。",
+      "answerEn": "snow"
+    },
+    {
+      "text": "この___は木が茂っていて、空がほとんど見えません。",
+      "answerEn": "forest"
+    },
+    {
+      "text": "この___は山から海へと流れています。",
+      "answerEn": "river"
+    },
+    {
+      "text": "出るときは___に鍵をかけてください。",
+      "answerEn": "door"
+    },
+    {
+      "text": "肉を切る前に___を研ぎました。",
+      "answerEn": "knife"
+    },
+    {
+      "text": "暗くなったので、読書用の___をつけました。",
+      "answerEn": "lamp"
+    },
+    {
+      "text": "救急車はけが人を手術のできる___に運びました。",
+      "answerEn": "hospital"
+    },
+    {
+      "text": "___のホームで電車を待っています。",
+      "answerEn": "station"
+    },
+    {
+      "text": "川に架かる___を渡って向こう岸へ行きました。",
+      "answerEn": "bridge"
+    },
+    {
+      "text": "月曜日から日曜日までの一___は七日間です。",
+      "answerEn": "week"
+    },
+    {
+      "text": "___に歯みがき粉をつけて歯をみがきます。",
+      "answerEn": "toothbrush"
+    },
+    {
+      "text": "小さな火を消すために、壁にあった___を使いました。",
+      "answerEn": "fire extinguisher"
+    },
+    {
+      "text": "針先を留め具で隠せる___で布をとめました。",
+      "answerEn": "safety pin"
+    },
+    {
+      "text": "紙を___で切って、丸い形にしました。",
+      "answerEn": "scissors"
+    },
+    {
+      "text": "細胞を観察するために、標本を___で見ました。",
+      "answerEn": "microscope"
+    },
+    {
+      "text": "土星の輪を見るために___を使いました。",
+      "answerEn": "telescope"
+    },
+    {
+      "text": "ジャズ奏者は金属製の管にリードをつけた___でソロを吹きました。",
+      "answerEn": "saxophone"
+    },
+    {
+      "text": "飛行機から飛び降りた人は、着地する前に___を開きました。",
+      "answerEn": "parachute"
+    },
+    {
+      "text": "白と黒のしま模様があるアフリカの動物は___です。",
+      "answerEn": "zebra"
+    },
+    {
+      "text": "危険を感じた___は針のある体を丸めます。",
+      "answerEn": "hedgehog"
+    },
+    {
+      "text": "___は跳びはねて移動し、メスは袋の中で子を育てます。",
+      "answerEn": "kangaroo"
+    },
+    {
+      "text": "この___は飼い主の声をまねるようになりました。",
+      "answerEn": "parrot"
+    },
+    {
+      "text": "___は身を守るために頭を甲羅の中に引っこめます。",
+      "answerEn": "turtle"
+    },
+    {
+      "text": "___は毒針のついた尾を持ち上げます。",
+      "answerEn": "scorpion"
+    },
+    {
+      "text": "___は皮が緑色で、中の赤い部分に黒い種があります。",
+      "answerEn": "watermelon"
+    },
+    {
+      "text": "___は表面がごつごつした果物で、上に固い葉が集まっています。",
+      "answerEn": "pineapple"
+    },
+    {
+      "text": "書類を紙に出すために___にデータを送りました。",
+      "answerEn": "printer"
+    },
+    {
+      "text": "春になると___の球根からカップ形の花が咲きます。",
+      "answerEn": "tulip"
+    },
+    {
+      "text": "___を演奏するときは、鍵盤を押しながら蛇腹を伸ばしたり縮めたりします。",
+      "answerEn": "accordion"
+    },
+    {
+      "text": "十一と十三の間にある___は十二です。",
+      "answerEn": "number"
+    },
+    {
+      "text": "先生の質問に対する___を書いてください。",
+      "answerEn": "answer"
+    },
+    {
+      "text": "家のすぐ隣に住む___にあいさつしました。",
+      "answerEn": "neighbour"
+    },
+    {
+      "text": "電話の声をよく聞くため、受話器を___に当てました。",
+      "answerEn": "ear"
+    },
+    {
+      "text": "美容師がはさみで___を切りました。",
+      "answerEn": "hair"
+    },
+    {
+      "text": "左手の___に指輪をしています。",
+      "answerEn": "finger"
+    },
+    {
+      "text": "___を割って、黄身と白身を分けました。",
+      "answerEn": "egg"
+    },
+    {
+      "text": "コーヒーを甘くするために___を入れました。",
+      "answerEn": "sugar"
+    },
+    {
+      "text": "温めたフライパンに___を入れて溶かしました。",
+      "answerEn": "butter"
+    },
+    {
+      "text": "ミツバチは花の蜜から___を作ります。",
+      "answerEn": "honey"
+    },
+    {
+      "text": "___は長い鼻で水を吸って、体にかけます。",
+      "answerEn": "elephant"
+    },
+    {
+      "text": "___は足がなく、おなかを地面につけて進みます。",
+      "answerEn": "snake"
+    },
+    {
+      "text": "ドアを開けるために鍵穴に___を差し込みました。",
+      "answerEn": "key"
+    },
+    {
+      "text": "出かける前に___で自分の顔を見ました。",
+      "answerEn": "mirror"
+    },
+    {
+      "text": "___で小説を借りて、二週間後に返しました。",
+      "answerEn": "library"
+    },
+    {
+      "text": "___になると、木の葉は色づいてから落ちます。",
+      "answerEn": "autumn"
+    }
+  ],
+  "ko": [
+    {
+      "text": "식물에 ___을 주지 않으면 시들어요.",
+      "answerEn": "water"
+    },
+    {
+      "text": "장작에 ___을 붙였어요.",
+      "answerEn": "fire"
+    },
+    {
+      "text": "이 ___은 이백 쪽이고 표지에 저자 이름이 있어요.",
+      "answerEn": "book"
+    },
+    {
+      "text": "오케스트라가 연주를 시작하자 ___이 들렸어요.",
+      "answerEn": "music"
+    },
+    {
+      "text": "___를 봉투에 넣고 우표를 붙였어요.",
+      "answerEn": "letter"
+    },
+    {
+      "text": "밀가루 반죽을 구워 만든 ___에 버터를 발랐어요.",
+      "answerEn": "bread"
+    },
+    {
+      "text": "젖소에게서 짠 ___를 데웠어요.",
+      "answerEn": "milk"
+    },
+    {
+      "text": "나무에서 따 온 ___를 깎아 씨를 뺐어요.",
+      "answerEn": "apple"
+    },
+    {
+      "text": "볶은 원두를 갈아 ___를 내렸어요.",
+      "answerEn": "coffee"
+    },
+    {
+      "text": "우체부를 보자 ___가 짖었어요.",
+      "answerEn": "dog"
+    },
+    {
+      "text": "기수가 ___을 타고 달려 나갔어요.",
+      "answerEn": "horse"
+    },
+    {
+      "text": "농부가 ___의 젖을 짰어요.",
+      "answerEn": "cow"
+    },
+    {
+      "text": "작은 ___가 치즈를 갉아 먹고 구멍으로 달아났어요.",
+      "answerEn": "mouse"
+    },
+    {
+      "text": "오늘 밤 하늘에 둥근 ___이 환하게 떠 있어요.",
+      "answerEn": "moon"
+    },
+    {
+      "text": "___가 내리기 시작해서 우산을 폈어요.",
+      "answerEn": "rain"
+    },
+    {
+      "text": "밤새 ___이 내려 지붕이 하얗게 덮였어요.",
+      "answerEn": "snow"
+    },
+    {
+      "text": "이 ___은 나무가 빽빽해서 하늘이 거의 보이지 않아요.",
+      "answerEn": "forest"
+    },
+    {
+      "text": "이 ___은 산에서 시작해 바다로 흘러요.",
+      "answerEn": "river"
+    },
+    {
+      "text": "나갈 때 현관 ___을 잠가 주세요.",
+      "answerEn": "door"
+    },
+    {
+      "text": "고기를 자르기 전에 ___을 갈았어요.",
+      "answerEn": "knife"
+    },
+    {
+      "text": "어두워져서 책을 읽으려고 ___를 켰어요.",
+      "answerEn": "lamp"
+    },
+    {
+      "text": "구급차가 부상자를 수술할 수 있는 ___으로 옮겼어요.",
+      "answerEn": "hospital"
+    },
+    {
+      "text": "기차 ___의 승강장에서 열차를 기다려요.",
+      "answerEn": "station"
+    },
+    {
+      "text": "강 위에 놓인 ___를 건너 반대편으로 갔어요.",
+      "answerEn": "bridge"
+    },
+    {
+      "text": "월요일부터 일요일까지는 일곱 날, 곧 한 ___예요.",
+      "answerEn": "week"
+    },
+    {
+      "text": "이를 닦을 때 ___에 치약을 묻혀요.",
+      "answerEn": "toothbrush"
+    },
+    {
+      "text": "작게 번진 불을 끄려고 벽에 걸린 ___를 썼어요.",
+      "answerEn": "fire extinguisher"
+    },
+    {
+      "text": "끝부분을 덮어 닫을 수 있는 ___으로 천을 고정했어요.",
+      "answerEn": "safety pin"
+    },
+    {
+      "text": "___로 종이를 동그랗게 잘랐어요.",
+      "answerEn": "scissors"
+    },
+    {
+      "text": "세포를 관찰하려고 표본을 ___으로 들여다봤어요.",
+      "answerEn": "microscope"
+    },
+    {
+      "text": "토성의 고리를 보려고 ___을 사용했어요.",
+      "answerEn": "telescope"
+    },
+    {
+      "text": "재즈 연주자가 금속 관에 리드를 끼운 ___으로 솔로를 연주했어요.",
+      "answerEn": "saxophone"
+    },
+    {
+      "text": "비행기에서 뛰어내린 사람은 착지 전에 ___을 펼쳤어요.",
+      "answerEn": "parachute"
+    },
+    {
+      "text": "아프리카에 사는 동물 중 검은색과 흰색 줄무늬가 있는 것은 ___이에요.",
+      "answerEn": "zebra"
+    },
+    {
+      "text": "___은 위험을 느끼면 가시가 있는 몸을 동그랗게 말아요.",
+      "answerEn": "hedgehog"
+    },
+    {
+      "text": "___는 뛰어서 이동하고 암컷은 배의 주머니에서 새끼를 길러요.",
+      "answerEn": "kangaroo"
+    },
+    {
+      "text": "이 ___는 주인의 말소리를 따라 할 수 있어요.",
+      "answerEn": "parrot"
+    },
+    {
+      "text": "___는 위험하면 머리를 등딱지 안으로 넣어요.",
+      "answerEn": "turtle"
+    },
+    {
+      "text": "___은 독침이 달린 꼬리를 들어 올려요.",
+      "answerEn": "scorpion"
+    },
+    {
+      "text": "___은 껍질이 초록색이고 속은 붉고 씨는 검어요.",
+      "answerEn": "watermelon"
+    },
+    {
+      "text": "___은 껍질이 거칠고 위쪽에 뻣뻣한 잎이 모여 있어요.",
+      "answerEn": "pineapple"
+    },
+    {
+      "text": "문서를 종이로 출력하려고 ___로 보냈어요.",
+      "answerEn": "printer"
+    },
+    {
+      "text": "봄이 되면 ___ 구근에서 컵 모양의 꽃이 피어요.",
+      "answerEn": "tulip"
+    },
+    {
+      "text": "___을 연주할 때 건반을 누르면서 주름통을 펴고 접어요.",
+      "answerEn": "accordion"
+    },
+    {
+      "text": "십일과 십삼 사이의 ___는 십이예요.",
+      "answerEn": "number"
+    },
+    {
+      "text": "선생님의 질문에 대한 ___을 써 주세요.",
+      "answerEn": "answer"
+    },
+    {
+      "text": "옆집에 사는 ___에게 인사했어요.",
+      "answerEn": "neighbour"
+    },
+    {
+      "text": "잘 들으려고 전화기를 ___에 댔어요.",
+      "answerEn": "ear"
+    },
+    {
+      "text": "미용사가 가위로 ___을 잘랐어요.",
+      "answerEn": "hair"
+    },
+    {
+      "text": "왼손 ___에 반지를 끼고 있어요.",
+      "answerEn": "finger"
+    },
+    {
+      "text": "___을 깨서 노른자와 흰자를 분리했어요.",
+      "answerEn": "egg"
+    },
+    {
+      "text": "커피를 달게 하려고 ___을 넣었어요.",
+      "answerEn": "sugar"
+    },
+    {
+      "text": "뜨거운 팬에 ___를 넣어 녹였어요.",
+      "answerEn": "butter"
+    },
+    {
+      "text": "벌은 꽃에서 모은 꿀물로 ___을 만들어요.",
+      "answerEn": "honey"
+    },
+    {
+      "text": "___는 긴 코로 물을 빨아들여 몸에 뿌려요.",
+      "answerEn": "elephant"
+    },
+    {
+      "text": "___은 다리가 없어서 배를 땅에 대고 기어가요.",
+      "answerEn": "snake"
+    },
+    {
+      "text": "문을 열려고 열쇠 구멍에 ___를 넣었어요.",
+      "answerEn": "key"
+    },
+    {
+      "text": "외출하기 전에 ___에 비친 얼굴을 봤어요.",
+      "answerEn": "mirror"
+    },
+    {
+      "text": "___에서 소설을 빌려서 이 주 뒤에 반납했어요.",
+      "answerEn": "library"
+    },
+    {
+      "text": "___이 되면 나뭇잎이 물들고 떨어져요.",
+      "answerEn": "autumn"
+    }
+  ],
+  "ar": [
+    {
+      "text": "عندما ينقطع المطر تحتاج النباتات إلى ___.",
+      "answerEn": "water"
+    },
+    {
+      "text": "تصاعد الدخان من ___ مشتعلة في المدفأة.",
+      "answerEn": "fire"
+    },
+    {
+      "text": "على غلاف كل ___ اسم مؤلفه.",
+      "answerEn": "book"
+    },
+    {
+      "text": "أمسك العازفون بآلاتهم وبدأت ___.",
+      "answerEn": "music"
+    },
+    {
+      "text": "كتبت ___ لصديقي ثم وضعتها في ظرف.",
+      "answerEn": "letter"
+    },
+    {
+      "text": "انتشرت رائحة ___ طازج حين فتح الخباز الفرن.",
+      "answerEn": "bread"
+    },
+    {
+      "text": "يشرب العجل الصغير ___ أمه.",
+      "answerEn": "milk"
+    },
+    {
+      "text": "قطفت ___ من شجرة التفاح.",
+      "answerEn": "apple"
+    },
+    {
+      "text": "تنتشر رائحة ___ حين نطحن حبوب البن المحمصة.",
+      "answerEn": "coffee"
+    },
+    {
+      "text": "سمعت نباح ___ عند الباب.",
+      "answerEn": "dog"
+    },
+    {
+      "text": "انطلق الفارس مسرعا على ظهر ___.",
+      "answerEn": "horse"
+    },
+    {
+      "text": "حصل المزارع على الحليب من ___ في حظيرته.",
+      "answerEn": "cow"
+    },
+    {
+      "text": "قرض ___ قطعة جبن ثم اختبأ في جحره.",
+      "answerEn": "mouse"
+    },
+    {
+      "text": "ظهر ___ مكتملا في السماء الليلة.",
+      "answerEn": "moon"
+    },
+    {
+      "text": "بعد أن انقطع ___ خرج الناس من تحت المظلات.",
+      "answerEn": "rain"
+    },
+    {
+      "text": "تساقط ___ فغطى الأسطح باللون الأبيض.",
+      "answerEn": "snow"
+    },
+    {
+      "text": "تجولنا في ___ كثيفة تكاد أشجارها تحجب السماء.",
+      "answerEn": "forest"
+    },
+    {
+      "text": "ينبع ___ من الجبال ويصب في البحر.",
+      "answerEn": "river"
+    },
+    {
+      "text": "وجدت مفتاح البيت على الأرض أمام ___.",
+      "answerEn": "door"
+    },
+    {
+      "text": "شحذ الطباخ نصل ___ قبل تقطيع اللحم.",
+      "answerEn": "knife"
+    },
+    {
+      "text": "قرأ الكتاب على ضوء ___.",
+      "answerEn": "lamp"
+    },
+    {
+      "text": "نقلت سيارة الإسعاف المصاب إلى ___ لإجراء عملية.",
+      "answerEn": "hospital"
+    },
+    {
+      "text": "ينتظر الركاب القطار على رصيف ___.",
+      "answerEn": "station"
+    },
+    {
+      "text": "عبرنا النهر على ___ خشبي.",
+      "answerEn": "bridge"
+    },
+    {
+      "text": "الأيام السبعة من الاثنين إلى الأحد جزء من ___ واحد.",
+      "answerEn": "week"
+    },
+    {
+      "text": "وضع معجون الأسنان على ___ قبل تنظيف أسنانه.",
+      "answerEn": "toothbrush"
+    },
+    {
+      "text": "أخمد الحريق الصغير باستخدام ___.",
+      "answerEn": "fire extinguisher"
+    },
+    {
+      "text": "ثبت القماش باستعمال ___ يخفي رأسه الحاد عند الإغلاق.",
+      "answerEn": "safety pin"
+    },
+    {
+      "text": "قصصت الورقة على شكل دائرة باستخدام ___.",
+      "answerEn": "scissors"
+    },
+    {
+      "text": "فحصنا خلايا العينة باستخدام ___.",
+      "answerEn": "microscope"
+    },
+    {
+      "text": "شاهدنا حلقات زحل عبر ___.",
+      "answerEn": "telescope"
+    },
+    {
+      "text": "في فرقة الجاز عازف ___ ينفخ في أنبوب معدني له قصبة واحدة.",
+      "answerEn": "saxophone"
+    },
+    {
+      "text": "هبط القافز بأمان بفضل ___ يبطئ سقوطه.",
+      "answerEn": "parachute"
+    },
+    {
+      "text": "يمكن تمييز ___ من خطوطه السوداء والبيضاء.",
+      "answerEn": "zebra"
+    },
+    {
+      "text": "يتكور ___ عند الخطر وتحيط به أشواكه.",
+      "answerEn": "hedgehog"
+    },
+    {
+      "text": "يقفز ___ وتحمل الأنثى صغيرها في جراب.",
+      "answerEn": "kangaroo"
+    },
+    {
+      "text": "تعلم ___ تقليد كلام صاحبه.",
+      "answerEn": "parrot"
+    },
+    {
+      "text": "تسحب ___ رأسها إلى داخل صدفتها لتحمي نفسها.",
+      "answerEn": "turtle"
+    },
+    {
+      "text": "تشبه إبرة ___ السامة شوكة في طرف ذيله.",
+      "answerEn": "scorpion"
+    },
+    {
+      "text": "تحت قشرة ___ الخضراء لب أحمر وبذور سوداء.",
+      "answerEn": "watermelon"
+    },
+    {
+      "text": "ثمرة ___ ذات قشرة خشنة وتعلوها أوراق صلبة.",
+      "answerEn": "pineapple"
+    },
+    {
+      "text": "أرسل الملف إلى ___ للحصول على نسخة ورقية.",
+      "answerEn": "printer"
+    },
+    {
+      "text": "في الربيع ينمو من بصلة ___ نبات ذو زهرة تشبه الكأس.",
+      "answerEn": "tulip"
+    },
+    {
+      "text": "يعزف على ___ بالضغط على المفاتيح أثناء فتح المنفاخ وإغلاقه.",
+      "answerEn": "accordion"
+    },
+    {
+      "text": "اثنا عشر هو ___ يقع بين أحد عشر وثلاثة عشر.",
+      "answerEn": "number"
+    },
+    {
+      "text": "طرح المعلم سؤالا وهو ينتظر ___ التلميذ.",
+      "answerEn": "answer"
+    },
+    {
+      "text": "تحدثت إلى ___ يسكن في البيت المجاور.",
+      "answerEn": "neighbour"
+    },
+    {
+      "text": "قرب سماعة الهاتف من ___ ليسمع الصوت بوضوح.",
+      "answerEn": "ear"
+    },
+    {
+      "text": "قص الحلاق ___ رأسه بالمقص.",
+      "answerEn": "hair"
+    },
+    {
+      "text": "تضع خاتما في ___ من يدها اليسرى.",
+      "answerEn": "finger"
+    },
+    {
+      "text": "بعد كسر ___، فصل الطاهي الصفار عن البياض.",
+      "answerEn": "egg"
+    },
+    {
+      "text": "أضفت قليلا من ___ لتحلية القهوة.",
+      "answerEn": "sugar"
+    },
+    {
+      "text": "ذابت قطعة من ___ في المقلاة الساخنة.",
+      "answerEn": "butter"
+    },
+    {
+      "text": "يستخرج النحال ___ من أقراص الشمع في الخلية.",
+      "answerEn": "honey"
+    },
+    {
+      "text": "يرش ___ الماء على جسمه بخرطومه الطويل.",
+      "answerEn": "elephant"
+    },
+    {
+      "text": "يزحف ___ على بطنه لأنه بلا أرجل.",
+      "answerEn": "snake"
+    },
+    {
+      "text": "فتح الباب بإدارة ___ في القفل.",
+      "answerEn": "key"
+    },
+    {
+      "text": "رأيت انعكاس وجهي في ___ معلقة على الحائط.",
+      "answerEn": "mirror"
+    },
+    {
+      "text": "استعرت رواية من ___ الحي وسأعيدها بعد أسبوعين.",
+      "answerEn": "library"
+    },
+    {
+      "text": "في ___ تتغير ألوان أوراق الشجر ثم تتساقط.",
+      "answerEn": "autumn"
+    }
+  ]
+}

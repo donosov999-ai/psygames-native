@@ -76,6 +76,16 @@ class ListeningPromptController {
     _schedule();
   }
 
+  /// Retire the previous round before awaiting the next prompt's data.
+  /// Unlike suspend(), this does not change the pause state.
+  void clear() {
+    _invalidate();
+    _prompt = null;
+    _unlocked = false;
+    _failed = false;
+    onChange();
+  }
+
   bool replay() {
     if (_prompt == null || _disposed || _suspended || playing || !isVisible()) {
       return false;

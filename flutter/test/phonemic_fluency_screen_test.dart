@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/phonemic_fluency/screen.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -43,6 +44,7 @@ void main() {
     final sent = <Map<String, dynamic>>[];
     SessionReport.sink = (j) async => sent.add(jsonDecode(j) as Map<String, dynamic>);
     var now = 1000;
+    if (languageLearningPilot) GamePreset.set({'pfMode': 'letter'});
     await boot(tester, () => now);
     await tester.tap(find.byKey(const Key('pf-start')));
     await tester.pump();
@@ -74,6 +76,7 @@ void main() {
   });
 
   testWidgets('🔴 выбор языка слов ложится в тот же ключ, что у веба, и меняет букву', (tester) async {
+    if (languageLearningPilot) GamePreset.set({'pfMode': 'letter'});
     await boot(tester, () => 1000);
     // Язык выбирается выпадающей строкой (общий LangDropdown): открыть, выбрать пункт.
     await tester.tap(find.byKey(const Key('pf-lang')));
@@ -89,7 +92,7 @@ void main() {
   });
 
   testWidgets('шаг зарядки: сам стартует, язык и длительность из адреса', (tester) async {
-    GamePreset.set({'wu': '1', 'targetLang': 'en', 'duration': '90'});
+    GamePreset.set({'wu': '1', 'targetLang': 'en', 'duration': '90', 'pfMode': 'letter'});
     await boot(tester, () => 1000);
     expect(find.byKey(const Key('pf-start')), findsNothing);
     expect(tester.widget<Text>(find.byKey(const Key('pf-letter'))).data, 'F');
@@ -97,9 +100,61 @@ void main() {
   });
 
   testWidgets('разбор до партии — буква задания', (tester) async {
+    if (languageLearningPilot) GamePreset.set({'pfMode': 'letter'});
     await boot(tester, () => 1000);
     await tester.tap(find.byKey(const Key('game-lesson')));
     await tester.pumpAndSettle();
     expect(find.text('К'), findsWidgets);
   });
+  testWidgets('pilot topic fluency recalls a Japanese review and reports separately', (
+    tester,
+  ) async {
+    final sent = <Map<String, dynamic>>[];
+    SessionReport.sink = (value) async => sent.add(jsonDecode(value) as Map<String, dynamic>);
+    var now = DateTime(2026, 11, 28, 12).millisecondsSinceEpoch;
+    final profile = LearningStore(
+      state,
+      now: () => DateTime.fromMillisecondsSinceEpoch(now),
+    );
+    await profile.setStart('ja', 0);
+    for (final id in ['v:printer', 'own:1', 'own:2', 'own:3', 'own:4']) {
+      expect(await profile.show((lang: 'ja', id: id)), isTrue);
+    }
+    GamePreset.set({'targetLang': 'ja', 'auto': '1'});
+    await boot(tester, () => now);
+    expect(tester.widget<Text>(find.byKey(const Key('pf-topic'))).data, 'Технологии');
+    await say(tester, 'プリンタ');
+    await say(tester, 'プリンタ');
+    await say(tester, 'キーボード');
+    await say(tester, '学校');
+    now += 61000;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    final words = profile.read('ja').words;
+    expect(words, hasLength(5));
+    expect(words['v:printer']!.formRecognized, isTrue);
+    expect(words['v:printer']!.recognized, isFalse);
+    expect(words['v:printer']!.reviews, 0);
+    expect(sent.single['mode'], 'vocabulary-60s');
+    expect(sent.single['score'], 20);
+    expect(sent.single['errors'], 2);
+    expect(state.get(SharedState.levelKey('phonemic_fluency_vocabulary', 'nzt48')), '2');
+    expect(state.get(SharedState.levelKey('phonemic_fluency', 'nzt48')), isNull);
+  }, skip: !languageLearningPilot);
+
+  testWidgets('pilot keeps the original letter exercise available', (
+    tester,
+  ) async {
+    await boot(tester, () => 1000);
+    await tester.tap(find.byKey(const Key('pf-letter-mode')));
+    await tester.pumpAndSettle();
+    final start = find.byKey(const Key('pf-start'));
+    await tester.ensureVisible(start);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('pf-letter'))).data, 'К');
+    expect(find.byKey(const Key('pf-topic')), findsNothing);
+  }, skip: !languageLearningPilot);
+
 }

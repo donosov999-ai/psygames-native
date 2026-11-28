@@ -13,7 +13,6 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
@@ -28,11 +27,22 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
+import '../languages/json_asset.dart';
+import '../languages/lang_names.dart';
+import '../languages/learning_course.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import 'learning_pairs.dart';
 import 'lesson.dart';
 import 'model.dart';
 
 class WordPairsScreen extends StatefulWidget {
-  const WordPairsScreen({super.key, required this.state, this.content, this.mode = 'random'});
+  const WordPairsScreen({
+    super.key,
+    required this.state,
+    this.content,
+    this.mode = 'random',
+  });
 
   final SharedState state;
 
@@ -55,6 +65,19 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   bool _booting = true;
   int _leftMs = 0;
   Timer? _timer;
+  bool _starting = false;
+  bool _practice = false;
+  final _recognitionWrites = <Future<void>>[];
+  bool get _shared => languageLearningPilot && widget.content == null;
+  bool get _study => _shared && _mode == 'translation';
+  late final _learning = LearningStore(widget.state, now: DateTime.now);
+  List<Map<String, String>> _catalog = const [];
+  LangNames _names = LangNames.empty;
+
+  String get _anchor {
+    final anchor = learningAnchor(widget.state);
+    return anchor != _target ? anchor : (_target == 'en' ? 'ru' : 'en');
+  }
 
   /// Режим и язык перевода. 🔴 До 30.09.2026 режим приходил только параметром, а перехват строит
   /// экран без него — «Перевод» в приложении был НЕДОСТИЖИМ, шаг зарядки с mode=translation
@@ -70,13 +93,20 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   String get _poolKey => 'word_pairs_${_mode}_${L.locale}';
 
   /// Языки перевода: со словарём и не язык интерфейса.
-  List<({String code, String name})> get _targets =>
-      [for (final l in _content?.targetLanguages ?? const <({String code, String name})>[]) if (l.code != L.locale) l];
+  List<({String code, String name})> get _targets => [
+    for (final l
+        in _content?.targetLanguages ?? const <({String code, String name})>[])
+      if (_shared || l.code != L.locale) l,
+  ];
 
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'word_pairs', store: SharedLevelStore(widget.state), maxLevel: 15);
+    _ladder = LevelLadder(
+      gameId: 'word_pairs',
+      store: SharedLevelStore(widget.state),
+      maxLevel: 15,
+    );
     _boot();
   }
 
@@ -88,11 +118,20 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   }
 
   Future<void> _boot() async {
-    final content = widget.content ??
-        WordPairsContent.fromJsonStrings(
-          await rootBundle.loadString('assets/word-pairs.json'),
-          await rootBundle.loadString('assets/vocab/translation-vocab.json'),
+    final content =
+        widget.content ??
+        WordPairsContent.fromJson(
+          await loadJsonAsset('assets/word-pairs.json') as Map,
+          _shared
+              ? const []
+              : await loadJsonAsset('assets/vocab/translation-vocab.json')
+                    as List,
         );
+    if (_shared) {
+      _catalog = await loadLearningVocabulary();
+      _names = await LangNames.load();
+      await _learning.loadCourse();
+    }
     await _ladder.load();
     if (!mounted) return;
     setState(() {
@@ -103,7 +142,11 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       final fallback = L.locale == 'en' ? 'es' : 'en';
       final t = GamePreset.str('targetLang', fallback);
       final codes = _targets.map((l) => l.code).toList();
-      _target = codes.contains(t) ? t : (codes.contains(fallback) ? fallback : (codes.isEmpty ? fallback : codes.first));
+      _target = codes.contains(t)
+          ? t
+          : (codes.contains(fallback)
+                ? fallback
+                : (codes.isEmpty ? fallback : codes.first));
     });
     // Шаг зарядки стартует сам (как в вебе: useAutostartWhenReady).
     if (mounted && GamePreset.autostart) await _start();
@@ -111,41 +154,121 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
 
   /// Запас лежит в общем хранилище каркаса — там же, где его видит веб-половина.
   List<String> _readSeen() =>
-      widget.state.get(_poolKey)?.split('\u0001').where((x) => x.isNotEmpty).toList() ?? const [];
+      widget.state
+          .get(_poolKey)
+          ?.split('\u0001')
+          .where((x) => x.isNotEmpty)
+          .toList() ??
+      const [];
 
-  Future<void> _writeSeen(List<String> seen) => widget.state.set(_poolKey, seen.join('\u0001'));
+  Future<void> _writeSeen(List<String> seen) =>
+      widget.state.set(_poolKey, seen.join('\u0001'));
+
+  List<LearningWordPair> _choosePairs(int count, {String? workoutId}) =>
+      selectLearningWordPairs(
+        vocabulary: _catalog,
+        store: _learning,
+        anchor: _anchor,
+        target: _target,
+        count: count,
+        workoutId: workoutId,
+      );
+
+  List<WordPair> _wordPairs(List<LearningWordPair> chosen) => [
+    for (final (index, pair) in chosen.indexed)
+      WordPair(id: index, left: pair.left, right: pair.right, wordId: pair.id),
+  ];
 
   Future<void> _start() async {
-    final c = _content;
-    if (c == null) return;
-    _answerFeedback.clear();
+    if (_starting || _content == null) return;
+    _starting = true;
+    try {
+      await _startRound();
+    } finally {
+      _starting = false;
+    }
+  }
+
+  bool _matchesStudy(String target) =>
+      _study &&
+      _target == target &&
+      _learning.profile == widget.state.activeProfile;
+
+  Future<void> _startRound() async {
     final level = _ladder.level;
     final preset = GamePreset.isPreset;
-    final built = WordPairsSession.build(
-      content: c,
-      locale: L.locale,
-      targetLocale: _target,
-      mode: _mode,
-      level: level,
-      seen: _readSeen(),
-      // Шаг зарядки: число пар из шага, но не выше уровня + 1 (веб: capPresetByLevel).
-      pairCount: preset
-          ? capPresetByLevel(
-              want: GamePreset.num('pairCount', 10),
-              atLevel: wordPairsLevelParams(level).pairCount,
-              atTop: level >= 15,
-            )
-          : null,
-    );
-    await _writeSeen(built.seen);
-    if (!mounted) return;
+    final params = wordPairsLevelParams(level);
+    final count = preset
+        ? capPresetByLevel(
+            want: GamePreset.num('pairCount', 10),
+            atLevel: params.pairCount,
+            atTop: level >= 15,
+          )
+        : params.pairCount;
+    final target = _target;
+    final bool study = _study;
+    final WordPairsSession session;
+    if (study) {
+      final ready = await prepareLearning(
+        context: context,
+        store: _learning,
+        languages: [target],
+        anchor: _anchor,
+        vocabulary: _catalog,
+        names: _names,
+        auto: GamePreset.autostart,
+      );
+      if (!mounted || !ready || !_matchesStudy(target)) return;
+      final workoutId = learningWorkoutId(GamePreset.flag('bilingual'));
+      final chosen = _choosePairs(count, workoutId: workoutId);
+      if (chosen.isEmpty || GamePreset.isTransit && chosen.length < count) {
+        showLearningEmpty(context);
+        return;
+      }
+      final admitted = <LearningWordPair>[];
+      for (final pair in chosen) {
+        if (!mounted || !_matchesStudy(target)) return;
+        if (await _learning.show((
+          lang: target,
+          id: pair.id,
+        ), runId: workoutId)) {
+          admitted.add(pair);
+        }
+      }
+      if (!mounted || !_matchesStudy(target)) return;
+      if (admitted.isEmpty || GamePreset.isTransit && admitted.length < count) {
+        showLearningEmpty(context);
+        return;
+      }
+      session = WordPairsSession(
+        pairs: _wordPairs(admitted),
+        level: level,
+        memorizeMs: params.perPairMs * admitted.length,
+      );
+    } else {
+      final built = WordPairsSession.build(
+        content: _content!,
+        locale: L.locale,
+        targetLocale: target,
+        mode: _mode,
+        level: level,
+        seen: _readSeen(),
+        pairCount: count,
+      );
+      await _writeSeen(built.seen);
+      if (!mounted) return;
+      session = built.session;
+    }
+    _answerFeedback.clear();
     setState(() {
-      _session = built.session;
-      _leftMs = built.session.memorizeMs;
+      _session = session;
+      _leftMs = session.memorizeMs;
       _unlimited = preset;
+      _practice = study && session.pairs.length < count;
+      _recognitionWrites.clear();
     });
     _timer?.cancel();
-    if (preset) return;   // без лимита: показ кончается кнопкой «Проверить»
+    if (preset) return; // без лимита: показ кончается кнопкой «Проверить»
     _timer = Timer.periodic(const Duration(milliseconds: 200), (t) {
       final s = _session;
       if (!mounted || s == null || s.phase != WordPairsPhase.memorize) {
@@ -165,23 +288,60 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   }
 
   Future<void> _finish(WordPairsSession s) async {
+    final practice = _practice;
+    final mode = _mode;
+    final details = _study
+        ? <String, Object?>{
+            'target_lang': _target,
+            'pair_count': s.pairs.length,
+            if (practice) 'practice': true,
+          }
+        : null;
+    if (_recognitionWrites.isNotEmpty) await Future.wait(_recognitionWrites);
+    if (!mounted || !identical(_session, s)) return;
     if (s.passed) {
-      await _ladder.win(score: s.score, errors: s.errors, mode: _mode);
+      await _ladder.win(
+        score: s.score,
+        errors: s.errors,
+        mode: mode,
+        advance: !practice,
+        details: details,
+      );
     } else {
-      await _ladder.fail(score: s.score, errors: s.errors, mode: _mode);
+      await _ladder.fail(
+        score: s.score,
+        errors: s.errors,
+        mode: mode,
+        advance: !practice,
+        details: details,
+      );
     }
     if (mounted) setState(() {});
   }
 
   void _tap(void Function(WordPairsSession s) action) {
     final s = _session;
-    if (s == null) return;
+    if (s == null || s.phase != WordPairsPhase.match) return;
     final matched = s.matched.length;
     final errors = s.errors;
     setState(() => action(s));
     if (s.matched.length > matched || s.errors > errors) {
       final right = s.matched.length > matched;
-      unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+      if (right && !LessonUsed.inRound) {
+        final id = s.pairs[s.matched.last].wordId;
+        if (id != null) {
+          _recognitionWrites.add(
+            _learning.answer(
+              (lang: _target, id: id),
+              WordEvidence.recognition,
+              true,
+            ),
+          );
+        }
+      }
+      unawaited(
+        _answerFeedback.show('answer', right ? 'answer' : null, right: right),
+      );
     }
     if (s.phase == WordPairsPhase.result) _finish(s);
   }
@@ -209,6 +369,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   List<WordPair> _lessonPairs() {
     final s = _session;
     if (s != null) return s.pairs;
+    if (_study) return _wordPairs(_choosePairs(showPairs));
     final c = _content;
     if (c == null) return const [];
     return WordPairsSession.build(
@@ -287,6 +448,12 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       onLesson: _openLesson,
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+        if (_practice && s != null)
+          HudItem(
+            label: learningText('Тренировка', 'Practice'),
+            value: '${s.pairs.length}',
+            icon: Icons.school_outlined,
+          ),
         HudItem(
           label: L.t('label_found'),
           value: s == null ? '0' : '${s.matched.length}/${s.pairs.length}',
@@ -334,15 +501,19 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
                 key: const ValueKey('wp-mode-random'),
                 label: Text(L.t('label_random_pairs')),
                 selected: _mode == 'random',
-                onSelected: (_) => setState(() => _mode = 'random'),
+                onSelected: (_) {
+                  if (!_starting) setState(() => _mode = 'random');
+                },
               ),
               // Перевод — только если словарь есть хоть на одном языке, кроме языка интерфейса.
-              if (targets.isNotEmpty && (_content?.vocab.isNotEmpty ?? false))
+              if (targets.isNotEmpty && (_shared || (_content?.vocab.isNotEmpty ?? false)))
                 ChoiceChip(
                   key: const ValueKey('wp-mode-translation'),
                   label: Text(L.t('label_translation')),
                   selected: _mode == 'translation',
-                  onSelected: (_) => setState(() => _mode = 'translation'),
+                  onSelected: (_) {
+                    if (!_starting) setState(() => _mode = 'translation');
+                  },
                 ),
             ]),
             if (_mode == 'translation' && targets.isNotEmpty) ...[
@@ -358,9 +529,19 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
                     for (final l in targets)
                       DropdownMenuItem(value: l.code, key: ValueKey('wp-target-${l.code}'), child: Text(l.name)),
                   ],
-                  onChanged: (v) => setState(() => _target = v ?? _target),
+                  onChanged: (v) {
+                    if (!_starting && v != null) setState(() => _target = v);
+                  },
                 ),
               ]),
+              if (_study)
+                Text(
+                  learningText(
+                    'Язык перевода: ${_names.name(_anchor)}',
+                    'Reference language: ${_names.name(_anchor)}',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
             ],
           ]),
         ),
@@ -399,7 +580,8 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         height: h,
         child: LevelResult(
           passed: s.passed,
-          level: s.level,
+          level: _practice ? null : s.level,
+          auto: !_practice,
           score: '${L.t('errors')}: ${s.errors} · ${L.t('score')}: ${s.score}',
           onNext: _start,
           onSettings: () {

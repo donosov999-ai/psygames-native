@@ -1,0 +1,554 @@
+{
+  "en": [
+    {
+      "text": "Mia put bread and water in her bag for lunch. Her brother lent her a book, which she slid into the bag before leaving for school. At the gate she met a friend.",
+      "items": {
+        "bread": "bread",
+        "water": "water",
+        "book": "book",
+        "bag": "bag",
+        "school": "school"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "Leo left the station at noon and crossed a bridge over the river. He sat in the park for a few minutes. Then he met his cousin in front of the museum.",
+      "items": {
+        "station": "station",
+        "bridge": "bridge",
+        "river": "river",
+        "park": "park",
+        "museum": "museum"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "Eva wrote a letter and put it in an envelope. With scissors she cut a piece of ribbon to tie around it. A safety pin lay beside the lamp on the worktable.",
+      "items": {
+        "letter": "letter",
+        "envelope": "envelope",
+        "scissors": "scissors",
+        "safety pin": "safety pin",
+        "lamp": "lamp"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "At the science fair, Ruth adjusted a microscope until she could see the cells. Near the window, a telescope pointed at the Moon. A printer produced the timetable. Beside the door, a thermometer hung above a fire extinguisher.",
+      "items": {
+        "microscope": "microscope",
+        "telescope": "telescope",
+        "printer": "printer",
+        "thermometer": "thermometer",
+        "fire extinguisher": "fire extinguisher"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "ru": [
+    {
+      "text": "Маша взяла на обед хлеб и бутылку воды. Брат дал ей книгу. Она положила всё в сумку и пошла в школу. У ворот Маша встретила подругу.",
+      "items": {
+        "bread": "хлеб",
+        "water": "воды",
+        "book": "книгу",
+        "bag": "сумку",
+        "school": "школу"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "Лёва вышел с вокзала в полдень и перешёл мост через реку. Он несколько минут посидел в парке. Потом Лёва встретился с двоюродным братом у входа в музей.",
+      "items": {
+        "station": "вокзала",
+        "bridge": "мост",
+        "river": "реку",
+        "park": "парке",
+        "museum": "музей"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "Ева написала письмо и положила его в конверт. Ножницами она отрезала ленточку, чтобы перевязать его. На столе рядом с лампой лежала английская булавка.",
+      "items": {
+        "letter": "письмо",
+        "envelope": "конверт",
+        "scissors": "Ножницами",
+        "safety pin": "английская булавка",
+        "lamp": "лампой"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "На выставке Рита настроила микроскоп и увидела клетки. У окна стоял телескоп, направленный на Луну. Принтер напечатал расписание. У двери термометр висел над огнетушителем.",
+      "items": {
+        "microscope": "микроскоп",
+        "telescope": "телескоп",
+        "printer": "Принтер",
+        "thermometer": "термометр",
+        "fire extinguisher": "огнетушителем"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "es": [
+    {
+      "text": "Mía llevó pan y agua para el almuerzo. Su hermano le prestó un libro; lo guardó en la bolsa y salió hacia la escuela. En la entrada se encontró con una amiga.",
+      "items": {
+        "bread": "pan",
+        "water": "agua",
+        "book": "libro",
+        "bag": "bolsa",
+        "school": "escuela"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "Leo salió de la estación al mediodía y cruzó un puente sobre el río. Se sentó unos minutos en el parque. Después se reunió con su primo frente al museo.",
+      "items": {
+        "station": "estación",
+        "bridge": "puente",
+        "river": "río",
+        "park": "parque",
+        "museum": "museo"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "Eva escribió una carta y la guardó en un sobre. Con unas tijeras cortó una cinta para atarla. Sobre la mesa había un imperdible al lado de la lámpara.",
+      "items": {
+        "letter": "carta",
+        "envelope": "sobre",
+        "scissors": "tijeras",
+        "safety pin": "imperdible",
+        "lamp": "lámpara"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "En la feria de ciencias, Rita ajustó el microscopio hasta ver las células. Junto a la ventana, un telescopio apuntaba a la Luna. Una impresora imprimió el horario. Un termómetro colgaba encima del extintor.",
+      "items": {
+        "microscope": "microscopio",
+        "telescope": "telescopio",
+        "printer": "impresora",
+        "thermometer": "termómetro",
+        "fire extinguisher": "extintor"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "pt": [
+    {
+      "text": "Mia levou pão e água para o almoço. O irmão emprestou-lhe um livro. Ela guardou tudo na bolsa e foi para a escola, onde encontrou uma amiga na entrada.",
+      "items": {
+        "bread": "pão",
+        "water": "água",
+        "book": "livro",
+        "bag": "bolsa",
+        "school": "escola"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "Leo saiu da estação ao meio-dia e atravessou uma ponte sobre o rio. Parou uns minutos no parque. Depois encontrou o primo em frente ao museu.",
+      "items": {
+        "station": "estação",
+        "bridge": "ponte",
+        "river": "rio",
+        "park": "parque",
+        "museum": "museu"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "Eva escreveu uma carta e colocou-a num envelope. Cortou uma fita com a tesoura para o embrulhar. Na mesa, ao lado da lâmpada, estava um alfinete de segurança.",
+      "items": {
+        "letter": "carta",
+        "envelope": "envelope",
+        "scissors": "tesoura",
+        "safety pin": "alfinete de segurança",
+        "lamp": "lâmpada"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "Na feira de ciências, Rita ajustou o microscópio até ver as células. Perto da janela, um telescópio apontava para a Lua. A impressora imprimiu o horário. Junto à porta, um termômetro ficava acima do extintor de incêndio.",
+      "items": {
+        "microscope": "microscópio",
+        "telescope": "telescópio",
+        "printer": "impressora",
+        "thermometer": "termômetro",
+        "fire extinguisher": "extintor de incêndio"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "de": [
+    {
+      "text": "Mia nahm Brot und Wasser für die Pause mit. Ihr Bruder lieh ihr ein Buch. Sie steckte alles in ihre Tasche und ging zur Schule. Am Tor traf sie eine Freundin.",
+      "items": {
+        "bread": "Brot",
+        "water": "Wasser",
+        "book": "Buch",
+        "bag": "Tasche",
+        "school": "Schule"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "Leo verließ um zwölf den Bahnhof und ging über eine Brücke, die über den Fluss führte. Er setzte sich kurz in den Park. Danach traf er seinen Cousin vor dem Museum.",
+      "items": {
+        "station": "Bahnhof",
+        "bridge": "Brücke",
+        "river": "Fluss",
+        "park": "Park",
+        "museum": "Museum"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "Eva schrieb einen Brief und steckte ihn in einen Briefumschlag. Mit der Schere schnitt sie ein Stück Band ab, um es darum zu binden. Neben der Lampe lag eine Sicherheitsnadel.",
+      "items": {
+        "letter": "Brief",
+        "envelope": "Briefumschlag",
+        "scissors": "Schere",
+        "safety pin": "Sicherheitsnadel",
+        "lamp": "Lampe"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "Auf der Wissenschaftsmesse stellte Rita das Mikroskop scharf, bis sie die Zellen sah. Am Fenster stand ein Teleskop, das auf den Mond gerichtet war. Ein Drucker gab den Zeitplan aus. Neben der Tür hing über einem Feuerlöscher ein Thermometer.",
+      "items": {
+        "microscope": "Mikroskop",
+        "telescope": "Teleskop",
+        "printer": "Drucker",
+        "fire extinguisher": "Feuerlöscher",
+        "thermometer": "Thermometer"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "zh": [
+    {
+      "text": "小米带了面包和水当午饭。哥哥借给她一本书。她把东西放进包里，出发去学校，在门口碰到了一位朋友。",
+      "items": {
+        "bread": "面包",
+        "water": "水",
+        "book": "书",
+        "bag": "包",
+        "school": "学校"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "小李中午离开车站，走过河上的桥。他在公园坐了一会儿，然后到博物馆门口和表弟会合。",
+      "items": {
+        "station": "车站",
+        "river": "河",
+        "bridge": "桥",
+        "park": "公园",
+        "museum": "博物馆"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "小夏写了一封信，塞进信封里。她用剪刀剪下一截丝带，准备系在外面。桌上的灯旁边放着一枚安全别针。",
+      "items": {
+        "letter": "信",
+        "envelope": "信封",
+        "scissors": "剪刀",
+        "safety pin": "安全别针",
+        "lamp": "灯"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "在科学展上，小丽调好显微镜，看清了细胞。窗边的望远镜对着月亮。打印机打出了活动时间表。门旁的温度计挂在灭火器上方。",
+      "items": {
+        "microscope": "显微镜",
+        "telescope": "望远镜",
+        "printer": "打印机",
+        "thermometer": "温度计",
+        "fire extinguisher": "灭火器"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "hi": [
+    {
+      "text": "मीरा ने दोपहर के खाने के लिए रोटी और पानी रखा। भाई ने उसे एक किताब दी। उसने सब कुछ अपने थैले में रखा और स्कूल चली गई। फाटक पर उसकी सहेली मिली।",
+      "items": {
+        "bread": "रोटी",
+        "water": "पानी",
+        "book": "किताब",
+        "bag": "थैले",
+        "school": "स्कूल"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "लियो दोपहर में स्टेशन से निकला और नदी पर बना पुल पार किया। वह थोड़ी देर पार्क में बैठा। फिर वह अपने चचेरे भाई से संग्रहालय के सामने मिला।",
+      "items": {
+        "station": "स्टेशन",
+        "river": "नदी",
+        "bridge": "पुल",
+        "park": "पार्क",
+        "museum": "संग्रहालय"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "ईवा ने एक चिट्ठी लिखकर उसे लिफ़ाफ़े में रखा। उसने कैंची से फीता काटा ताकि वह उसे लिफ़ाफ़े पर बाँध सके। मेज़ पर दीपक के पास एक सेफ़्टी पिन रखी थी।",
+      "items": {
+        "letter": "चिट्ठी",
+        "envelope": "लिफ़ाफ़े",
+        "scissors": "कैंची",
+        "safety pin": "सेफ़्टी पिन",
+        "lamp": "दीपक"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "विज्ञान प्रदर्शनी में रीता ने माइक्रोस्कोप ठीक किया और कोशिकाएँ देखीं। खिड़की के पास दूरबीन चाँद की ओर थी। प्रिंटर से कार्यक्रम की सूची निकली। दरवाज़े के पास अग्निशामक के ऊपर थर्मामीटर टँगा था।",
+      "items": {
+        "microscope": "माइक्रोस्कोप",
+        "telescope": "दूरबीन",
+        "printer": "प्रिंटर",
+        "fire extinguisher": "अग्निशामक",
+        "thermometer": "थर्मामीटर"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "fr": [
+    {
+      "text": "Mia a pris du pain et de l’eau pour le déjeuner. Son frère lui a prêté un livre. Elle a rangé le tout dans son sac avant de partir à l’école. À l’entrée, elle a retrouvé une amie.",
+      "items": {
+        "bread": "pain",
+        "water": "eau",
+        "book": "livre",
+        "bag": "sac",
+        "school": "école"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "Léo est sorti de la gare à midi et a traversé un pont au-dessus de la rivière. Il s’est assis quelques minutes dans le parc. Ensuite, il a retrouvé son cousin devant le musée.",
+      "items": {
+        "station": "gare",
+        "bridge": "pont",
+        "river": "rivière",
+        "park": "parc",
+        "museum": "musée"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "Éva a écrit une lettre et l’a glissée dans une enveloppe. Avec les ciseaux, elle a coupé un morceau de ruban pour le nouer autour. Une épingle de sûreté était posée près de la lampe.",
+      "items": {
+        "letter": "lettre",
+        "envelope": "enveloppe",
+        "scissors": "ciseaux",
+        "safety pin": "épingle de sûreté",
+        "lamp": "lampe"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "À la fête des sciences, Rita a réglé le microscope jusqu’à voir les cellules. Un télescope près de la fenêtre pointait vers la Lune. Une imprimante a imprimé le programme. Près de la porte, un thermomètre était fixé au-dessus de l’extincteur.",
+      "items": {
+        "microscope": "microscope",
+        "telescope": "télescope",
+        "printer": "imprimante",
+        "thermometer": "thermomètre",
+        "fire extinguisher": "extincteur"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "it": [
+    {
+      "text": "Mia ha preso del pane e dell’acqua per il pranzo. Suo fratello le ha prestato un libro. Ha messo tutto nella borsa ed è andata a scuola, dove ha incontrato un’amica all’ingresso.",
+      "items": {
+        "bread": "pane",
+        "water": "acqua",
+        "book": "libro",
+        "bag": "borsa",
+        "school": "scuola"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "Leo è uscito dalla stazione a mezzogiorno e ha attraversato un ponte sul fiume. Si è seduto per qualche minuto nel parco, poi ha incontrato suo cugino davanti al museo.",
+      "items": {
+        "station": "stazione",
+        "bridge": "ponte",
+        "river": "fiume",
+        "park": "parco",
+        "museum": "museo"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "Eva ha scritto una lettera e l’ha infilata in una busta. Con le forbici ha tagliato un nastro da legarci intorno. Sul tavolo, accanto alla lampada, c’era una spilla da balia.",
+      "items": {
+        "letter": "lettera",
+        "envelope": "busta",
+        "scissors": "forbici",
+        "safety pin": "spilla da balia",
+        "lamp": "lampada"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "Alla mostra di scienze, Rita ha regolato il microscopio finché ha visto le cellule. Vicino alla finestra un telescopio puntava verso la Luna. La stampante ha stampato il programma. Accanto alla porta c’era un termometro sopra l’estintore.",
+      "items": {
+        "microscope": "microscopio",
+        "telescope": "telescopio",
+        "printer": "stampante",
+        "thermometer": "termometro",
+        "fire extinguisher": "estintore"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "ja": [
+    {
+      "text": "ミアは昼食用のパンと水を用意しました。兄から借りた本と一緒にかばんに入れて、学校へ向かいました。門の前で友達に会いました。",
+      "items": {
+        "bread": "パン",
+        "water": "水",
+        "book": "本",
+        "bag": "かばん",
+        "school": "学校"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "レオは正午に駅を出て、川にかかる橋を渡りました。公園で少し休んでから、博物館の前でいとこと会いました。",
+      "items": {
+        "station": "駅",
+        "river": "川",
+        "bridge": "橋",
+        "park": "公園",
+        "museum": "博物館"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "エヴァは手紙を書いて封筒に入れました。はさみでリボンを切り、封筒に結びました。机の上のランプのそばに安全ピンがありました。",
+      "items": {
+        "letter": "手紙",
+        "envelope": "封筒",
+        "scissors": "はさみ",
+        "safety pin": "安全ピン",
+        "lamp": "ランプ"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "科学展でリタは顕微鏡のピントを合わせて細胞を観察しました。窓のそばの望遠鏡は月に向いていました。プリンタから予定表が出てきました。入口の消火器の上に温度計がありました。",
+      "items": {
+        "microscope": "顕微鏡",
+        "telescope": "望遠鏡",
+        "printer": "プリンタ",
+        "fire extinguisher": "消火器",
+        "thermometer": "温度計"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "ko": [
+    {
+      "text": "미아는 점심으로 빵과 물을 챙겼어요. 오빠가 빌려준 책도 가방에 넣고 학교로 갔어요. 교문 앞에서 친구를 만났어요.",
+      "items": {
+        "bread": "빵",
+        "water": "물",
+        "book": "책",
+        "bag": "가방",
+        "school": "학교"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "레오는 정오에 역을 나와 강 위의 교량을 건넜어요. 공원에서 잠시 앉아 쉬고 나서 박물관 앞에서 사촌을 만났어요.",
+      "items": {
+        "station": "역",
+        "river": "강",
+        "bridge": "교량",
+        "park": "공원",
+        "museum": "박물관"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "에바는 편지를 써서 봉투에 넣었어요. 가위로 리본을 잘라 봉투에 묶었어요. 책상 위 램프 옆에 옷핀이 놓여 있었어요.",
+      "items": {
+        "letter": "편지",
+        "envelope": "봉투",
+        "scissors": "가위",
+        "safety pin": "옷핀",
+        "lamp": "램프"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "과학 전시회에서 리타는 현미경의 초점을 맞추고 세포를 봤어요. 창가의 망원경은 달을 향했어요. 프린터에서 일정표가 나왔어요. 출입문 옆 소화기 위에는 온도계가 걸려 있었어요.",
+      "items": {
+        "microscope": "현미경",
+        "telescope": "망원경",
+        "printer": "프린터",
+        "fire extinguisher": "소화기",
+        "thermometer": "온도계"
+      },
+      "readSeconds": 45
+    }
+  ],
+  "ar": [
+    {
+      "text": "أخذت ميا معها خبزا وماء للغداء. أعارها أخوها كتابا، فوضعته في الحقيبة وخرجت إلى المدرسة. عند الباب التقت بصديقتها.",
+      "items": {
+        "bread": "خبزا",
+        "water": "ماء",
+        "book": "كتابا",
+        "bag": "الحقيبة",
+        "school": "المدرسة"
+      },
+      "readSeconds": 30
+    },
+    {
+      "text": "خرج ليو من المحطة ظهرا وعبر الجسر فوق النهر. جلس بضع دقائق في الحديقة ثم التقى بابن عمه أمام المتحف.",
+      "items": {
+        "station": "المحطة",
+        "bridge": "الجسر",
+        "river": "النهر",
+        "park": "الحديقة",
+        "museum": "المتحف"
+      },
+      "readSeconds": 35
+    },
+    {
+      "text": "كتبت إيفا رسالة ووضعتها في ظرف. قطعت شريطا باستخدام مقص لتربطه حوله. كان هناك دبوس أمان بجوار مصباح على الطاولة.",
+      "items": {
+        "letter": "رسالة",
+        "envelope": "ظرف",
+        "scissors": "مقص",
+        "safety pin": "دبوس أمان",
+        "lamp": "مصباح"
+      },
+      "readSeconds": 38
+    },
+    {
+      "text": "في المعرض العلمي ضبطت ريتا ميكروسكوبا حتى رأت الخلايا. عند النافذة كان هناك تليسكوب موجه نحو القمر. طبعت الطابعة جدول المعرض. بجوار الباب علق ترمومتر فوق مطفأة حريق.",
+      "items": {
+        "microscope": "ميكروسكوبا",
+        "telescope": "تليسكوب",
+        "printer": "الطابعة",
+        "thermometer": "ترمومتر",
+        "fire extinguisher": "مطفأة حريق"
+      },
+      "readSeconds": 45
+    }
+  ]
+}
