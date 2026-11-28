@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'main_tab_backdrop.dart';
 
 import 'catalog.dart';
 import 'design_template.dart';
@@ -170,7 +171,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     // Вкладка без своего Scaffold — поле ввода всё равно обязано стоять на Material.
     if (widget.embedded) {
       return Material(
-        color: web.background,
+        color: MainTabBackdrop.surfaceOf(context),
         child: WebTheme.textDefaults(
           context,
           _aurora && c != null

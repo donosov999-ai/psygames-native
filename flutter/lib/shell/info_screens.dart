@@ -6,6 +6,7 @@ import 'feedback_fab.dart' show FabRules;
 import 'achievements_model.dart';
 import 'collection_model.dart';
 import 'ion_icon.dart';
+import 'main_tab_backdrop.dart';
 import 'progression.dart';
 import 'screen_ui.dart';
 import 'shared_state.dart';
@@ -34,12 +35,14 @@ class ModelPage extends StatefulWidget {
     required this.screenKey,
     required this.builder,
     this.safeTop = true,
+    this.mainTab = false,
     this.compute,
     this.own,
   });
   final String route;
   final String screenKey;
   final bool safeTop;
+  final bool mainTab;
   final Widget Function(BuildContext context, Map<String, Object?> m) builder;
 
   /// 🔴 МОДЕЛЬ НА DART (задача d6a60b02, вариант Б): экран считает её сам и страницу не ждёт. Нет —
@@ -64,7 +67,9 @@ class _ModelPageState extends State<ModelPage> {
 
   Widget _page(BuildContext context, _M? m) => Material(
     key: ValueKey(widget.screenKey),
-    color: WebTheme.of(context).background,
+    color: widget.mainTab
+        ? MainTabBackdrop.surfaceOf(context)
+        : WebTheme.of(context).background,
     child: m == null
         ? Center(child: CircularProgressIndicator(key: ValueKey('${widget.screenKey}-loading')))
         : WebTheme.textDefaults(context, SafeArea(top: widget.safeTop, bottom: false, child: widget.builder(context, m))),

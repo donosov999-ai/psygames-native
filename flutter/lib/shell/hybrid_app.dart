@@ -1,6 +1,7 @@
 import 'app_look.dart';
 import 'aurora_scope.dart';
 import 'aurora_readability.dart';
+import 'main_tab_backdrop.dart';
 import 'level_ladder.dart';
 import 'settings_screen.dart';
 import 'dart:async';
@@ -1549,7 +1550,11 @@ class _HybridAppState extends State<HybridApp> {
         builder: (_) => step == null
             ? _tabsReady && NativeTabs.tabs.any((t) => t.route == route)
                 ? Scaffold(
-                    body: withFeedbackFab(RestartScope(builder: (_) => build(widget.state))),
+                    body: MainTabBackdrop(
+                      state: widget.state,
+                      origin: widget.server.origin,
+                      child: withFeedbackFab(RestartScope(builder: (_) => build(widget.state))),
+                    ),
                     bottomNavigationBar: NativeTabBar(
                       active: route,
                       accent: WebTheme.accent(widget.state),
@@ -1741,8 +1746,9 @@ class _HybridAppState extends State<HybridApp> {
             child: Listener(
               key: const ValueKey('native-cover'),
               behavior: HitTestBehavior.opaque,
-              child: ColoredBox(
-                color: WebTheme.of(context).background,
+              child: MainTabBackdrop(
+                state: widget.state,
+                origin: widget.server.origin,
                 child: ExcludeSemantics(
                   excluding: waiting,
                   child: IgnorePointer(

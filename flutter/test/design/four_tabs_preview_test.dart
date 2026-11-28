@@ -13,6 +13,7 @@ import 'package:psygames_flutter/shell/gem_palette_material.dart';
 import 'package:psygames_flutter/shell/gem_palette_presets.dart';
 import 'package:psygames_flutter/shell/feedback_fab.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/main_tab_backdrop.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/pet_screen.dart';
 import 'package:psygames_flutter/shell/screen_ui.dart';
@@ -225,7 +226,9 @@ void main() {
                   ),
                   body: Stack(
                     children: [
-                      Positioned.fill(child: page),
+                      Positioned.fill(
+                        child: MainTabBackdrop(state: state, origin: origin, child: page),
+                      ),
                       if (reviewHubs)
                         WalkingPet(
                           origin: origin,
@@ -249,6 +252,15 @@ void main() {
               await t.pump(const Duration(milliseconds: 50));
             }
             expect(find.byType(AuroraTabHeader), findsOneWidget);
+            if (route == '/warmup-picker') {
+              expect(t.widget<Scaffold>(find.byKey(const Key('warmup-picker'))).backgroundColor, Colors.transparent);
+            } else if (route == '/games') {
+              final body = find.descendant(of: find.byType(CatalogScreen), matching: find.byType(Material)).first;
+              expect(t.widget<Material>(body).color, Colors.transparent);
+            } else {
+              final key = route == '/pet' ? 'pet-screen' : 'stats-screen';
+              expect(t.widget<Material>(find.byKey(ValueKey(key))).color, Colors.transparent);
+            }
             expect(t.takeException(), isNull);
             final name = route.substring(1).replaceAll('-', '_');
             if (motion &&

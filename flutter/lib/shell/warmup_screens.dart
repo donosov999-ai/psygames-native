@@ -13,6 +13,7 @@ import 'crystal_palette.dart';
 import 'game_colors.dart';
 import 'game_rules.dart';
 import 'l10n.dart';
+import 'main_tab_backdrop.dart';
 import 'ui_kit/aurora_button.dart';
 
 /// 🔴 ВЫБОР ЗАРЯДКИ И ИТОГ — НАТИВНЫЕ ЭКРАНЫ (задача 748c3f5f).
@@ -113,8 +114,12 @@ class _Waiting extends StatelessWidget {
   const _Waiting();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-    body: Center(
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: MainTabBackdrop.surfaceOf(
+      context,
+      fallback: Theme.of(context).scaffoldBackgroundColor,
+    ),
+    body: const Center(
       child: CircularProgressIndicator(key: Key('warmup-ui-waiting')),
     ),
   );
@@ -830,6 +835,10 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
             },
             child: Scaffold(
               key: const Key('warmup-picker'),
+              backgroundColor: MainTabBackdrop.surfaceOf(
+                context,
+                fallback: Theme.of(context).scaffoldBackgroundColor,
+              ),
               appBar: aurora
                   ? PreferredSize(
                       preferredSize: Size.fromHeight(

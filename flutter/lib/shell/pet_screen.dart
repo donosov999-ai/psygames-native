@@ -241,6 +241,7 @@ class _PetScreenState extends State<PetScreen>
   Widget build(BuildContext context) => ModelPage(
     route: PetScreen.route,
     screenKey: 'pet-screen',
+    mainTab: true,
     own: _ownOn ? _own : null,
     builder: (context, m) {
       final web = WebTheme.of(context);

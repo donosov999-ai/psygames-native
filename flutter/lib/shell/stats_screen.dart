@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'main_tab_backdrop.dart';
 import 'package:flutter/semantics.dart';
 
 import 'feedback_fab.dart' show FabRules;
@@ -164,7 +165,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final accent = Theme.of(context).colorScheme.primary;
     if (m == null) {
       return ColoredBox(
-        color: web.background,
+        color: MainTabBackdrop.surfaceOf(context),
         child: const Center(
           child: CircularProgressIndicator(key: ValueKey('stats-loading')),
         ),
@@ -175,7 +176,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final primary = cssColor(m['primary'], accent);
     return Material(
       key: const ValueKey('stats-screen'),
-      color: web.background,
+      color: MainTabBackdrop.surfaceOf(context),
       child: WebTheme.textDefaults(
         context,
         SafeArea(

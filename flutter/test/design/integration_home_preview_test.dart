@@ -12,6 +12,7 @@ import 'package:psygames_flutter/shell/gem_palette_presets.dart';
 import 'package:psygames_flutter/shell/home_model.dart';
 import 'package:psygames_flutter/shell/home_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/main_tab_backdrop.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/screen_ui.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -97,13 +98,18 @@ void main() {
             child: Directionality(textDirection: config.locale == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: child!)),
           home: Scaffold(
             bottomNavigationBar: NativeTabBar(active: '/', onTap: (_) {}, accent: Colors.amber),
-            body: HomeScreen(state: state, origin: 'http://127.0.0.1:${server!.port}', kit: kit, ownModel: false,
-              onOpen: (_) {}, onTab: (_) {}, onSwitcher: () {}),
+            body: MainTabBackdrop(
+              state: state,
+              origin: 'http://127.0.0.1:${server!.port}',
+              child: HomeScreen(state: state, origin: 'http://127.0.0.1:${server!.port}', kit: kit, ownModel: false,
+                onOpen: (_) {}, onTab: (_) {}, onSwitcher: () {}),
+            ),
           ),
         ));
         await t.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds: 250)); });
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
+        expect(t.widget<Material>(find.byKey(const ValueKey('home-screen'))).color, Colors.transparent);
         expect(t.getSize(find.byKey(const ValueKey('aurora-home-top'))).height, greaterThanOrEqualTo(68));
         final cta = find.byKey(const ValueKey('aurora-home-hero-start'));
         expect(t.getSize(cta).width, lessThan(config.width - 36));
