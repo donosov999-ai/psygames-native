@@ -437,6 +437,13 @@ class ChromePilot {
   static const readableMatteCenter = Color(0xBF150E10);
   static const workoutCaptionBackplate = Color(0xFF252133);
 
+  /// Fallback ink and translucent backing for the shared five-tab chrome.
+  /// Profile crystal ink takes precedence when an explicit palette is active.
+  static const navLightInk = Color(0xFFFFF7EC);
+  static const navDarkInk = Color(0xFF141927);
+  static const navDarkBacking = Color(0x73000000);
+  static const navLightBacking = Color(0x78FFFFFF);
+
   /// Подложка шапки и нижнего ряда (поверх картинки `*_chrome_glass`).
   static const chromeDark = [Color(0xF04A7482), Color(0xF01A4157), Color(0xF0082135), Color(0xF0193C4C)];
   static const chromeLight = [Color(0xFFFDF9F0), Color(0xFFF4E9D7), Color(0xFFE9DCC8), Color(0xFFFBF5E9)];

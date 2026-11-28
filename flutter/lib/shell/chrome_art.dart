@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'design_template.dart';
 import 'crystal_palette.dart';
+import 'design_template.dart';
+import 'game_colors.dart';
 
 /// Slice coordinates are LOGICAL image coordinates (raw pixels / asset scale),
 /// as required by Flutter paintImage; never combine centerSlice with cover.
@@ -106,12 +107,12 @@ class AuroraChromeColors {
   factory AuroraChromeColors.of(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final ink = CrystalPalette.of(context)?.foreground ??
-        (dark ? const Color(0xFFFFF7EC) : const Color(0xFF141927));
+        (dark ? ChromePilot.navLightInk : ChromePilot.navDarkInk);
     final lightInk = ink.computeLuminance() > .5;
     return AuroraChromeColors._(
       ink,
       ink.withValues(alpha: .86),
-      lightInk ? const Color(0x73000000) : const Color(0x78FFFFFF),
+      lightInk ? ChromePilot.navDarkBacking : ChromePilot.navLightBacking,
     );
   }
 }
