@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../shell/l10n.dart';
 import 'lang_names.dart';
@@ -65,10 +64,8 @@ Future<int?> chooseLearningStart({
   final bands = course.bands[lang];
   final extra = words(bands == null ? ranked.skip(20) : bands[1]);
   final advanced = words(bands == null ? const [] : bands[2]);
-  final wiki = wikiVocabUrl(lang);
-  final openVlt = openVltUrl(lang);
-  final lexTale = lexTaleUrl(lang);
-  final itt = ittVocabularyUrl(lang);
+  final hasWikiVocab = wikiVocabUrl(lang) != null;
+  final hasOpenVltExercise = lang == 'en' && bands != null;
   final check = PlacementCheck.build(
     course: course,
     vocabulary: vocabulary,
@@ -124,22 +121,16 @@ Future<int?> chooseLearningStart({
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.pop(context, index),
               ),
-          if (wiki != null ||
-              openVlt != null ||
-              lexTale != null ||
-              itt != null) ...[
+          if (hasWikiVocab || hasOpenVltExercise) ...[
             const Divider(),
             OutlinedButton(
               onPressed: () async {
                 final next = await _otherTests(
                   context,
                   lang: lang,
-                  wiki: wiki,
-                  openVlt: openVlt,
-                  lexTale: lexTale,
-                  itt: itt,
+                  hasWikiVocab: hasWikiVocab,
                   hasLocalCheck: check != null,
-                  hasOpenVltExercise: bands != null,
+                  hasOpenVltExercise: hasOpenVltExercise,
                 );
                 if (next != null && context.mounted) {
                   Navigator.pop(context, next);
@@ -202,10 +193,7 @@ Future<int?> chooseLearningStart({
 Future<int?> _otherTests(
   BuildContext context, {
   required String lang,
-  required Uri? wiki,
-  required Uri? openVlt,
-  required Uri? lexTale,
-  required Uri? itt,
+  required bool hasWikiVocab,
   required bool hasLocalCheck,
   required bool hasOpenVltExercise,
 }) => showDialog<int>(
@@ -215,14 +203,13 @@ Future<int?> _otherTests(
       learningText('Другие словарные тесты', 'Other vocabulary tests'),
     ),
     children: [
-      if (wiki != null)
+      if (hasWikiVocab)
         SimpleDialogOption(
           onPressed: () async {
             final findSet = await showWikiVocabCheck(
               context,
               language: lang,
               canFindStartingSet: hasLocalCheck,
-              openOriginal: () => _openTest(context, wiki),
             );
             if (context.mounted && findSet == true) {
               Navigator.pop(context, -1);
@@ -237,7 +224,7 @@ Future<int?> _otherTests(
             ),
           ),
         ),
-      if (openVlt != null && hasOpenVltExercise)
+      if (hasOpenVltExercise)
         SimpleDialogOption(
           onPressed: () => Navigator.pop(context, -2),
           child: _testDescription(
@@ -249,45 +236,6 @@ Future<int?> _otherTests(
             learningText(
               'Восстановить пропущенное английское слово.',
               'PsyGames exercise: recall English words in sentences.',
-            ),
-          ),
-        ),
-      if (openVlt != null)
-        SimpleDialogOption(
-          onPressed: () => _openTest(context, openVlt),
-          child: _testDescription(
-            context,
-            learningText(
-              'OpenVLT на сайте авторов',
-              'OpenVLT on the original site',
-            ),
-            learningText(
-              'Адаптивный тест по английскому. Нужен вход на сайте EnglishCentral.',
-              'Adaptive English test. Sign in on EnglishCentral.',
-            ),
-          ),
-        ),
-      if (itt != null)
-        SimpleDialogOption(
-          onPressed: () => _openTest(context, itt),
-          child: _testDescription(
-            context,
-            'ITT Leipzig',
-            learningText(
-              'Тесты на понимание и подбор слов. Выберите язык на сайте.',
-              'Tests of receptive and productive vocabulary. Choose a language on the site.',
-            ),
-          ),
-        ),
-      if (lexTale != null)
-        SimpleDialogOption(
-          onPressed: () => _openTest(context, lexTale),
-          child: _testDescription(
-            context,
-            'LexTALE · GitHub Pages',
-            learningText(
-              'Узнавание слов. Выберите язык в браузере.',
-              'Word recognition in your browser. Choose your language on the site.',
             ),
           ),
         ),
@@ -417,25 +365,6 @@ Future<int?> _placement(
           ),
         );
       },
-    ),
-  );
-}
-
-Future<void> _openTest(BuildContext context, Uri url) async {
-  try {
-    if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
-  } catch (_) {
-    // Platforms without an external browser show the same fallback.
-  }
-  if (!context.mounted) return;
-  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-    SnackBar(
-      content: Text(
-        learningText(
-          'Не удалось открыть сайт теста',
-          'Could not open the test site',
-        ),
-      ),
     ),
   );
 }

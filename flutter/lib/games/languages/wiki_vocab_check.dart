@@ -50,13 +50,11 @@ Future<bool?> showWikiVocabCheck(
   BuildContext context, {
   required String language,
   required bool canFindStartingSet,
-  required VoidCallback openOriginal,
 }) => showDialog<bool>(
   context: context,
   builder: (_) => _WikiVocabDialog(
     language: language,
     canFindStartingSet: canFindStartingSet,
-    openOriginal: openOriginal,
   ),
 );
 
@@ -64,12 +62,10 @@ class _WikiVocabDialog extends StatefulWidget {
   const _WikiVocabDialog({
     required this.language,
     required this.canFindStartingSet,
-    required this.openOriginal,
   });
 
   final String language;
   final bool canFindStartingSet;
-  final VoidCallback openOriginal;
 
   @override
   State<_WikiVocabDialog> createState() => _WikiVocabDialogState();
@@ -203,8 +199,8 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
             if (_failed)
               Text(
                 _text(
-                  'Не удалось загрузить задания. Попробуйте ещё раз или откройте тест авторов.',
-                  'Could not load the items. Try again or open the original test.',
+                  'Не удалось загрузить задания. Попробуйте ещё раз.',
+                  'Could not load the items. Try again.',
                 ),
               ),
             const SizedBox(height: 12),
@@ -216,10 +212,6 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
                   _failed ? 'Retry download' : 'Start test',
                 ),
               ),
-            ),
-            TextButton(
-              onPressed: widget.openOriginal,
-              child: Text(_text('Открыть тест авторов', 'Open original test')),
             ),
           ] else if (finished) ...[
             Text(

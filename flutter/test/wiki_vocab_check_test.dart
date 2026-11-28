@@ -51,7 +51,6 @@ void main() {
                     context,
                     language: 'es',
                     canFindStartingSet: true,
-                    openOriginal: () {},
                   );
                 },
                 child: const Text('Open'),
@@ -62,6 +61,7 @@ void main() {
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
         expect(calls, 0);
+        expect(find.text('Открыть тест авторов'), findsNothing);
         await tester.tap(find.text('Начать тест'));
         await tester.pumpAndSettle();
         expect(find.text('Повторить загрузку'), findsOneWidget);
