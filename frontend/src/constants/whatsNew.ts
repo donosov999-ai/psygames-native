@@ -16,6 +16,18 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.5',
+    date: '2026-11-28',
+    en: [
+      'All five main tabs now use the same header, bottom navigation, and profile background',
+      'Choose the crystal color and background together in Appearance settings',
+    ],
+    ru: [
+      'У всех пяти главных вкладок теперь общие шапка, нижняя панель и фон профиля',
+      'Цвет кристаллов и фон можно настроить в одном разделе оформления',
+    ],
+  },
+  {
     version: '2.74.4',
     date: '2026-11-27',
     en: [

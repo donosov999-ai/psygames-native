@@ -7,6 +7,14 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.5",
+   "date": "2026-11-28",
+   "items": [
+    "All five main tabs now use the same header, bottom navigation, and profile background",
+    "Choose the crystal color and background together in Appearance settings"
+   ]
+  },
+  {
    "version": "v2.74.4",
    "date": "2026-11-27",
    "items": [
