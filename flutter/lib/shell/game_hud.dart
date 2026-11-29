@@ -181,10 +181,23 @@ class _GameHudState extends State<GameHud> {
           final compact = rowWidth(standardPadding, standardGap, 8) > available;
           final overflow = rowWidth(compactPadding, compactGap, 4) > available;
           final gap = compact ? compactGap : standardGap;
-          final padding = compact ? compactPadding : standardPadding;
+          // Once More takes its own slot, trim chip padding before dropping
+          // another visible statistic. Chip/icon heights do not change.
+          final padding = overflow
+              ? 4.0
+              : compact
+              ? compactPadding
+              : standardPadding;
           final innerGap = compact ? 4.0 : 8.0;
           final shown = <int, double>{};
-          final moreWidth = math.min(44.0, available / 3);
+          const moreTarget = 48.0;
+          final moreWidth = math.min(moreTarget, available);
+          final trailingSlot = overflow
+              ? math.min(
+                  trailingWidth,
+                  math.max(0.0, available - moreWidth - gap),
+                )
+              : trailingWidth;
           if (!overflow) {
             for (var i = 0; i < items.length; i++) {
               shown[i] = chipWidth(i, padding, innerGap);
@@ -199,7 +212,7 @@ class _GameHudState extends State<GameHud> {
             var remaining =
                 available -
                 moreWidth -
-                (trailing == null ? 0 : trailingWidth + gap);
+                (trailingSlot > 0 ? trailingSlot + gap : 0);
             for (final i in byPriority) {
               final width = chipWidth(i, padding, innerGap);
               if (width + gap > remaining) continue;
@@ -261,16 +274,16 @@ class _GameHudState extends State<GameHud> {
                     ),
                   ),
                 ),
-            if (trailing != null)
+            if (trailing != null && trailingSlot > 0)
               SizedBox(
-                width: trailingWidth,
+                width: trailingSlot,
                 height: height,
                 child: Center(child: trailing),
               ),
             if (hidden.isNotEmpty)
               SizedBox(
                 width: moreWidth,
-                height: height,
+                height: moreTarget,
                 child: IconButton(
                   key: const Key('game-hud-more'),
                   tooltip: L.f('andMore', {'n': '${hidden.length}'}),
@@ -288,7 +301,7 @@ class _GameHudState extends State<GameHud> {
                   ? 'game-hud-compact'
                   : 'game-hud-standard',
             ),
-            height: height,
+            height: hidden.isEmpty ? height : math.max(height, moreTarget),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

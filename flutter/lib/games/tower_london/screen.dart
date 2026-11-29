@@ -270,11 +270,29 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
       hud: [
         // Счётчик уровня при шаге зарядки скрыт: шаг лестницу не двигает.
         if (!GamePreset.isPreset)
-          HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
-        HudItem(label: L.t('hud_puzzle'), value: '$_round/$rounds', icon: Icons.repeat),
+          HudItem(
+            label: L.t('level'),
+            value: '${_ladder.level}',
+            icon: Icons.flag_outlined,
+            priority: HudPriority.essential,
+            widthSample: '${_ladder.maxLevel}',
+          ),
+        HudItem(
+          label: L.t('hud_puzzle'),
+          value: '$_round/$rounds',
+          icon: Icons.repeat,
+          priority: HudPriority.essential,
+          widthSample: '$rounds/$rounds',
+        ),
         // Ходы ПРОТИВ МИНИМУМА: игра именно про план, и без минимума человек не
         // знает, хорошо ли он спланировал.
-        HudItem(label: L.t('hud_moves'), value: '$_moves/${puzzle.minMoves}', icon: Icons.swap_horiz),
+        HudItem(
+          label: L.t('hud_moves'),
+          value: '$_moves/${puzzle.minMoves}',
+          icon: Icons.swap_horiz,
+          priority: HudPriority.essential,
+          widthSample: '888/${puzzle.minMoves}',
+        ),
         HudItem(label: L.t('mtExtra'), value: '$_extra', icon: Icons.trending_up),
         // Ошибка здесь — попытка положить шар на ПОЛНЫЙ стержень. Она не
         // отнимает ход, но показывается: молчащий отказ читается как поломка.

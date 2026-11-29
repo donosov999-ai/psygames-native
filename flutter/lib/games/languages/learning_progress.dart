@@ -1,5 +1,8 @@
+import '../../shell/l10n.dart';
+
 import 'package:flutter/material.dart';
 
+import '../../shell/game_shell.dart';
 import '../vocab_srs/model.dart' show savedCustomWords;
 import 'lang_names.dart';
 import 'lang_picker.dart';
@@ -12,9 +15,9 @@ enum _Section {
   due;
 
   String get title => switch (this) {
-    learning => learningText('Знакомлюсь', 'Learning'),
-    recalled => learningText('Уверенно вспоминаю', 'Remembered'),
-    due => learningText('Пора повторить', 'Due for review'),
+    learning => L.t('pgStudyLearning'),
+    recalled => L.t('pgStudyRemembered'),
+    due => L.t('pgStudyDueForReview'),
   };
 
   IconData get icon => switch (this) {
@@ -123,9 +126,9 @@ class _LearningProgressScreenState extends State<LearningProgressScreen> {
     final today = profile.introducedToday(now);
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(learningText('Мой словарь', 'My vocabulary'))),
-      body: SafeArea(
+    return GameShell(
+      title: L.t('pgStudyMyVocabulary'),
+      field: (_, _) => SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
@@ -159,17 +162,17 @@ class _LearningProgressScreenState extends State<LearningProgressScreen> {
                             ),
                           ),
                         Text(
-                          learningText(
-                            'Новых сегодня: $today/$dailyWordLimit',
-                            'New today: $today/$dailyWordLimit',
-                          ),
+                          L.f('pgStudyNewToday', {
+                            'value1': '$today',
+                            'value2': '$dailyWordLimit',
+                          }),
                         ),
                         if (week.tested > 0)
                           Text(
-                            learningText(
-                              'Через неделю и позже вспомнили ${week.recalled} из ${week.tested} проверенных слов.',
-                              'After at least a week, you recalled ${week.recalled} of ${week.tested} tested words.',
-                            ),
+                            L.f('pgStudyAfterAtLeastAWeek', {
+                              'value1': '${week.recalled}',
+                              'value2': '${week.tested}',
+                            }),
                           ),
                         const SizedBox(height: 16),
                         for (final section in _Section.values)

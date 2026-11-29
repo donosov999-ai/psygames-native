@@ -7,6 +7,16 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.6",
+   "date": "2026-11-29",
+   "items": [
+    "Choose a starting set in 12 languages and carry vocabulary progress across language games and SRS",
+    "Vocabulary SRS keeps bilingual settings and existing review schedules",
+    "The word recognition test works without an internet connection",
+    "Listening games let you retry audio before answering when a prompt does not play"
+   ]
+  },
+  {
    "version": "v2.74.5",
    "date": "2026-11-28",
    "items": [

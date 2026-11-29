@@ -87,10 +87,17 @@ void main() {
       expect(find.text('5/20'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
       expect(find.text('101'), findsNothing);
+      final more = find.byKey(const Key('game-hud-more'));
+      expect(t.getSize(more), const Size(48, 48));
+      expect(
+        t.widget<IconButton>(more).icon,
+        isA<Icon>().having((icon) => icon.size, 'visible size', 22),
+      );
       final before = t.getRect(find.byKey(const Key('field-probe')));
       await show(t, width: 260, value: 801);
       expect(t.getRect(find.byKey(const Key('field-probe'))), before);
-      await t.tap(find.byKey(const Key('game-hud-more')));
+      // Tap outside the painted glyph, inside the 48 × 48 touch target.
+      await t.tapAt(t.getRect(more).topLeft + const Offset(3, 3));
       await t.pumpAndSettle();
       expect(find.text(L.t('hudPanelTitle')), findsOneWidget);
       expect(find.byKey(const Key('aurora-game-panel')), findsOneWidget);

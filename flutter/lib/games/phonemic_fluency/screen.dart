@@ -317,13 +317,10 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
     'nature' => L.t('catVocab_nature'),
     'home' => L.t('catVocab_home'),
     'places' => L.t('catVocab_places'),
-    _ => learningText('Технологии', 'Technology'),
+    _ => L.t('pgStudyTechnology'),
   };
 
-  String get _practiceHint => learningText(
-    'За отведённое время вспомните слова этой темы из словаря PsyGames.',
-    'Recall PsyGames dictionary words on this topic before time runs out.',
-  );
+  String get _practiceHint => L.t('pgStudyRecallPsygamesDictionaryWordsOn');
 
   /// Разбор до партии: буква задания и слово, которое засчитается.
   List<DemoTrial> _demoTrials() {
@@ -401,13 +398,13 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
               children: [
                 _choice(
                   const Key('pf-vocabulary-mode'),
-                  learningText('По теме', 'By topic'),
+                  L.t('pgStudyByTopic'),
                   _study,
                   () => _chooseMode(true),
                 ),
                 _choice(
                   const Key('pf-letter-mode'),
-                  learningText('На букву', 'By letter'),
+                  L.t('pgStudyByLetter'),
                   !_study,
                   () => _chooseMode(false),
                 ),
@@ -502,7 +499,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
                 Text(
                   topic == null
                       ? L.t('hud_letter')
-                      : learningText('Тема', 'Topic'),
+                      : L.t('pgStudyTopic'),
                   style: TextStyle(fontSize: 12, color: muted),
                 ),
                 Text(
@@ -590,7 +587,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
                   ? L
                         .t('phonemicPlaceholder')
                         .replaceAll('{L}', _letter.toLowerCase())
-                  : learningText('Введите слово', 'Type a word'),
+                  : L.t('pgStudyTypeAWord'),
             ),
             onSubmitted: (_) => _submit(),
           ),

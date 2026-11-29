@@ -8,9 +8,6 @@ import 'placement_sources.dart';
 import 'placement_check.dart';
 import 'wiki_vocab_check.dart';
 
-String learningText(String russian, String english) =>
-    L.locale == 'ru' ? russian : english;
-
 /// A short placement chooses which words to offer first. It never writes
 /// review grades or marks untested vocabulary as known.
 Future<bool> prepareLearning({
@@ -76,7 +73,7 @@ Future<int?> chooseLearningStart({
     context: context,
     builder: (context) => AlertDialog(
       scrollable: true,
-      title: Text(learningText('С чего начать?', 'Where to start?')),
+      title: Text(L.t('pgStudyWhereToStart')),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -91,24 +88,16 @@ Future<int?> chooseLearningStart({
               style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
               onPressed: () => Navigator.pop(context, -1),
               icon: const Icon(Icons.fact_check_outlined),
-              label: Text(
-                learningText(
-                  'Проверить словарный запас',
-                  'Check my vocabulary',
-                ),
-              ),
+              label: Text(L.t('pgStudyCheckMyVocabulary')),
             ),
             Text(
-              learningText(
-                '8–24 вопроса на понимание слов из игр.',
-                '8–24 questions about the meaning of words used in games.',
-              ),
+              L.t('pgStudyQuestionsAboutTheMeaningOf'),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
           ],
           Text(
-            learningText('Выбрать набор вручную', 'Choose a set manually'),
+            L.t('pgStudyChooseASetManually'),
             style: Theme.of(context).textTheme.titleSmall,
           ),
           for (final (index, samples) in [base, extra, advanced].indexed)
@@ -136,12 +125,7 @@ Future<int?> chooseLearningStart({
                   Navigator.pop(context, next);
                 }
               },
-              child: Text(
-                learningText(
-                  'Другие словарные тесты',
-                  'Other vocabulary tests',
-                ),
-              ),
+              child: Text(L.t('pgStudyOtherVocabularyTests')),
             ),
           ],
         ],
@@ -163,17 +147,16 @@ Future<int?> chooseLearningStart({
   return showDialog<int>(
     context: context,
     builder: (context) => SimpleDialog(
-      title: Text(
-        learningText('Выберите стартовый набор', 'Choose a starting set'),
-      ),
+      title: Text(L.t('pgStudyChooseAStartingSet')),
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Text(
-            learningText(
-              'Верных ответов по группам: ${selectedCheck.rightPerBand.map((n) => '$n/$placementItemsPerBand').join(' · ')}',
-              'Correct by group: ${selectedCheck.rightPerBand.map((n) => '$n/$placementItemsPerBand').join(' · ')}',
-            ),
+            L.f('pgStudyCorrectByGroup', {
+              'value1': selectedCheck.rightPerBand
+                  .map((n) => '$n/$placementItemsPerBand')
+                  .join(' · '),
+            }),
           ),
         ),
         for (var index = 0; index < selectedCheck.bandCount; index++)
@@ -181,7 +164,7 @@ Future<int?> chooseLearningStart({
             onPressed: () => Navigator.pop(context, index),
             child: Text(
               selection == -1 && index == suggested
-                  ? '${learningBandName(index)} · ${learningText('рекомендовано', 'recommended')}'
+                  ? '${learningBandName(index)} · ${L.t('pgStudyRecommended')}'
                   : learningBandName(index),
             ),
           ),
@@ -199,9 +182,7 @@ Future<int?> _otherTests(
 }) => showDialog<int>(
   context: context,
   builder: (context) => SimpleDialog(
-    title: Text(
-      learningText('Другие словарные тесты', 'Other vocabulary tests'),
-    ),
+    title: Text(L.t('pgStudyOtherVocabularyTests')),
     children: [
       if (hasWordRecognition)
         SimpleDialogOption(
@@ -217,11 +198,8 @@ Future<int?> _otherTests(
           },
           child: _testDescription(
             context,
-            learningText('Распознавание слов', 'Word recognition'),
-            learningText(
-              '60 заданий: отличить реальные слова от вымышленных.',
-              '60 items: distinguish real words from invented ones.',
-            ),
+            L.t('pgStudyWordRecognition'),
+            L.t('pgStudyItemsDistinguishRealWordsFrom'),
           ),
         ),
       if (hasOpenVltExercise)
@@ -229,14 +207,8 @@ Future<int?> _otherTests(
           onPressed: () => Navigator.pop(context, -2),
           child: _testDescription(
             context,
-            learningText(
-              'Вписать слова по материалам OpenVLT',
-              'Type words from OpenVLT materials',
-            ),
-            learningText(
-              'Восстановить пропущенное английское слово.',
-              'PsyGames exercise: recall English words in sentences.',
-            ),
+            L.t('pgStudyTypeWordsFromOpenvltMaterials'),
+            L.t('pgStudyPsygamesExerciseRecallEnglishWords'),
           ),
         ),
     ],
@@ -256,9 +228,9 @@ Widget _testDescription(
 );
 
 String learningBandName(int band) => switch (band) {
-  0 => learningText('Базовые слова', 'Basic words'),
-  1 => learningText('База уже знакома', 'I know the basics'),
-  _ => learningText('Менее частотные слова', 'Less common words'),
+  0 => L.t('pgStudyBasicWords'),
+  1 => L.t('pgStudyIKnowTheBasics'),
+  _ => L.t('pgStudyLessCommonWords'),
 };
 
 String? learningBandStatus(
@@ -269,12 +241,13 @@ String? learningBandStatus(
   final progress = store.progress(language, learning);
   if (learning.startGroup == null || progress == null) return null;
   if (progress.complete) {
-    return learningText('Все наборы открыты', 'All sets unlocked');
+    return L.t('pgStudyAllSetsUnlocked');
   }
-  return learningText(
-    '${learningBandName(progress.group)} · До перехода: ${progress.mastered}/${progress.needed}',
-    '${learningBandName(progress.group)} · Next set: ${progress.mastered}/${progress.needed}',
-  );
+  return L.f('pgStudyNextSet', {
+    'value1': learningBandName(progress.group),
+    'value2': '${progress.mastered}',
+    'value3': '${progress.needed}',
+  });
 }
 
 Future<int?> _placement(
@@ -301,14 +274,8 @@ Future<int?> _placement(
           scrollable: true,
           title: Text(
             openVlt
-                ? learningText(
-                    'По материалам OpenVLT',
-                    'From OpenVLT materials',
-                  )
-                : learningText(
-                    'Проверка слов PsyGames',
-                    'PsyGames vocabulary check',
-                  ),
+                ? L.t('pgStudyFromOpenvltMaterials')
+                : L.t('pgStudyPsygamesVocabularyCheck'),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -336,7 +303,7 @@ Future<int?> _placement(
                     if (value.trim().isNotEmpty) answer(value);
                   },
                   decoration: InputDecoration(
-                    labelText: learningText('Введите слово', 'Type the word'),
+                    labelText: L.t('pgStudyTypeTheWord'),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -344,7 +311,7 @@ Future<int?> _placement(
                   onPressed: () {
                     if (entered.trim().isNotEmpty) answer(entered);
                   },
-                  child: Text(learningText('Ответить', 'Answer')),
+                  child: Text(L.t('pgStudyAnswer')),
                 ),
               ],
               for (final option in question.options) ...[
@@ -359,7 +326,7 @@ Future<int?> _placement(
               ],
               TextButton(
                 onPressed: () => answer(null),
-                child: Text(learningText('Не знаю', 'I don’t know')),
+                child: Text(L.t('pgStudyIDonTKnow')),
               ),
             ],
           ),
@@ -370,14 +337,7 @@ Future<int?> _placement(
 }
 
 void showLearningEmpty(BuildContext context) {
-  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-    SnackBar(
-      content: Text(
-        learningText(
-          'Нет подходящих слов для этой партии. Попробуйте другую игру или вернитесь к повтору позже.',
-          'No words fit this round. Try another game or come back for reviews later.',
-        ),
-      ),
-    ),
-  );
+  ScaffoldMessenger.maybeOf(
+    context,
+  )?.showSnackBar(SnackBar(content: Text(L.t('pgStudyNoWordsFitThisRound'))));
 }

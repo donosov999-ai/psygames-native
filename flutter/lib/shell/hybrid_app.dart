@@ -465,13 +465,13 @@ class HybridApp extends StatefulWidget {
               hubRoute: '/games/languages-hub',
               icon: Icons.translate,
               gradient: const [Color(0xFF0891B2), Color(0xFFA855F7)],
-              header: Column(
+              header: !languageLearningPilot
+                  ? const WarmupBridgeHeader(bridgeId: 'languages', accent: Color(0xFF0891B2))
+                  : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (languageLearningPilot) ...[
-                    LearningHubButton(state: s),
-                    const SizedBox(height: 12),
-                  ],
+                  LearningHubButton(state: s),
+                  const SizedBox(height: 12),
                   const WarmupBridgeHeader(bridgeId: 'languages', accent: Color(0xFF0891B2)),
                 ],
               ),

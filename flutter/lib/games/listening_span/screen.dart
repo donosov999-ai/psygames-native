@@ -493,7 +493,7 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
         ),
         if (practice)
           HudItem(
-            label: learningText('Тренировка', 'Practice'),
+            label: L.t('pgStudyPractice'),
             value: '$span / ${g.params.span}',
             icon: Icons.school_outlined,
           ),
@@ -526,10 +526,7 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  learningText(
-                    'Одно из слов не прозвучало. Прослушайте ряд ещё раз.',
-                    'A word did not play. Listen to the sequence again.',
-                  ),
+                  L.t('pgStudyAWordDidNotPlay'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),

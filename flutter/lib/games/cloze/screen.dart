@@ -675,7 +675,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
               child: SwitchListTile(
                 key: const Key('cloze-recall'),
                 contentPadding: EdgeInsets.zero,
-                title: Text(learningText('Вписывать ответ', 'Type the answer')),
+                title: Text(L.t('pgStudyTypeTheAnswer')),
                 value: _recall,
                 onChanged: (value) => setState(() => _recall = value),
               ),
@@ -708,10 +708,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
             const SizedBox(height: 12),
             Text(
               _recall
-                  ? learningText(
-                      'Впишите пропущенное слово',
-                      'Type the missing word',
-                    )
+                  ? L.t('pgStudyTypeTheMissingWord')
                   : L.t('clozeHint'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
@@ -812,7 +809,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
                         if (value.trim().isNotEmpty) _pick(value);
                       },
                       decoration: InputDecoration(
-                        labelText: learningText('Ваш ответ', 'Your answer'),
+                        labelText: L.t('pgStudyYourAnswer'),
                       ),
                     ),
                   ),
@@ -820,7 +817,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
                     onPressed: () {
                       if (_typed.text.trim().isNotEmpty) _pick(_typed.text);
                     },
-                    child: Text(learningText('Проверить', 'Check')),
+                    child: Text(L.t('pgStudyCheck')),
                   ),
                 ],
               ),

@@ -235,10 +235,7 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
           for (final s in steps)
             LessonStep(
               text: s.word.isEmpty && s.n == 0
-                  ? learningText(
-                      'У этих слов нет общих начал или окончаний. Начнём с самых коротких и соберём каждое отдельно.',
-                      'These words have no shared beginnings or endings. Start with the shortest and build each one separately.',
-                    )
+                  ? L.t('pgStudyTheseWordsHaveNoShared')
                   : teachAllWordsText(s, L.t),
               payload: s,
             ),

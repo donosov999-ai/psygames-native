@@ -450,7 +450,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         if (_practice && s != null)
           HudItem(
-            label: learningText('Тренировка', 'Practice'),
+            label: L.t('pgStudyPractice'),
             value: '${s.pairs.length}',
             icon: Icons.school_outlined,
           ),
@@ -536,10 +536,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
               ]),
               if (_study)
                 Text(
-                  learningText(
-                    'Язык перевода: ${_names.name(_anchor)}',
-                    'Reference language: ${_names.name(_anchor)}',
-                  ),
+                  L.f('pgStudyReferenceLanguage', {'value1': _names.name(_anchor)}),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
             ],

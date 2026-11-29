@@ -478,10 +478,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     final due = profile.pilotSummary(now).due;
     return [
       ?learningBandStatus(_learning, _targetLang, profile),
-      learningText(
-        'В изучении: $active · К повтору: $due · Новых сегодня: $fresh/$dailyWordLimit',
-        'Learning: $active · Due: $due · New today: $fresh/$dailyWordLimit',
-      ),
+      L.f('pgStudyLearningDueNewToday', {'value1': '$active', 'value2': '$due', 'value3': '$fresh', 'value4': '$dailyWordLimit'}),
     ].join('\n');
   }
 
@@ -1363,7 +1360,7 @@ class _Config extends StatelessWidget {
               child: TextButton(
                 key: const Key('vocab-choose-start'),
                 onPressed: onChooseStart,
-                child: Text(learningText('С чего начать?', 'Where to start?')),
+                child: Text(L.t('pgStudyWhereToStart')),
               ),
             ),
 
@@ -1429,7 +1426,7 @@ class _Config extends StatelessWidget {
           const SizedBox(height: 16),
 
           if (anchorPicker != null) ...[
-            Text(learningText('Язык перевода', 'Translation language')),
+            Text(L.t('pgStudyTranslationLanguage')),
             anchorPicker!,
             const SizedBox(height: 12),
           ],
@@ -1477,10 +1474,7 @@ class _Config extends StatelessWidget {
           ),
           if (learningStatus != null)
             Text(
-              learningText(
-                'Чтобы освоить слово, напечатайте перевод правильно в два разных дня.',
-                'To master a word, type its translation correctly on two different days.',
-              ),
+              L.t('pgStudyToMasterAWordType'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
         ],
@@ -1694,7 +1688,7 @@ class _RecallInputState extends State<_RecallInput> {
             textInputAction: TextInputAction.done,
             onSubmitted: widget.onSubmit,
             decoration: InputDecoration(
-              labelText: learningText('Ваш перевод', 'Your translation'),
+              labelText: L.t('pgStudyYourTranslation'),
             ),
           ),
           Wrap(
@@ -1703,11 +1697,11 @@ class _RecallInputState extends State<_RecallInput> {
             children: [
               TextButton(
                 onPressed: () => widget.onSubmit(null),
-                child: Text(learningText('Не помню', 'I don’t remember')),
+                child: Text(L.t('pgStudyIDonTRemember')),
               ),
               FilledButton(
                 onPressed: () => widget.onSubmit(_controller.text),
-                child: Text(learningText('Проверить', 'Check')),
+                child: Text(L.t('pgStudyCheck')),
               ),
             ],
           ),

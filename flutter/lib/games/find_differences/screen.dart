@@ -247,7 +247,13 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(label: L.t('round'), value: '$_round/$_rounds', icon: Icons.repeat),
-        HudItem(label: L.t('label_found'), value: '${_found.length}/${_diffIdx.length}', icon: Icons.search),
+        HudItem(
+          label: L.t('label_found'),
+          value: '${_found.length}/${_diffIdx.length}',
+          icon: Icons.search,
+          priority: HudPriority.essential,
+          widthSample: '${_diffIdx.length}/${_diffIdx.length}',
+        ),
         // В тихом шаге показателя времени нет: считать нечего, и цифра торопила бы.
         if (!GamePreset.isCalm)
           HudItem(label: L.t('time'), value: '${_left_.ceil()}', icon: Icons.timer_outlined),

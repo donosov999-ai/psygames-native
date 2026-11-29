@@ -250,10 +250,7 @@ class _RingScreenState extends State<RingScreen> {
             for (final s in steps)
               LessonStep(
                 text: _generated && s.technique == RingTechnique.look
-                    ? learningText(
-                        'Четыре слова делят углы. Стрелки показывают, откуда читать каждую сторону.',
-                        'Four words share corners. The arrows show where to start reading each side.',
-                      )
+                    ? L.t('pgStudyFourWordsShareCornersThe')
                     : teachRingText(s, L.t),
                 payload: s,
               ),

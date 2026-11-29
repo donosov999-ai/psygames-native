@@ -105,24 +105,15 @@ class _WordRhythmState extends State<_WordRhythm> {
       }.toList();
       if (words.length < 3) {
         _message = systemVoice || words.isNotEmpty
-            ? learningText(
-                'Для упражнения нужны три доступных слова.',
-                'This exercise needs three available words.',
-              )
-            : learningText(
-                'Нет озвучки на этом языке. Выберите другой язык или включите голос в системе.',
-                'No voice for this language. Choose another language or enable a system voice.',
-              );
+            ? L.t('pgStudyThisExerciseNeedsThreeAvailable')
+            : L.t('pgStudyNoVoiceForThisLanguage');
         return;
       }
       _voice = voice;
       _words = words;
       _longGap = _random.nextInt(2);
     } on Exception {
-      _message = learningText(
-        'Не удалось подготовить озвучку. Попробуйте ещё раз.',
-        'Could not prepare audio. Try again.',
-      );
+      _message = L.t('pgStudyCouldNotPrepareAudioTry');
     } finally {
       if (mounted) setState(() => _starting = false);
     }
@@ -191,16 +182,13 @@ class _WordRhythmState extends State<_WordRhythm> {
     },
     child: AlertDialog(
       scrollable: true,
-      title: Text(learningText('Ритм слов', 'Word rhythm')),
+      title: Text(L.t('pgStudyWordRhythm')),
       content: FutureBuilder(
         future: _data,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Text(
-              learningText(
-                'Словарь не загрузился.',
-                'Could not load the vocabulary.',
-              ),
+              L.t('pgStudyCouldNotLoadTheVocabulary'),
             );
           }
           final data = snapshot.data;
@@ -216,17 +204,11 @@ class _WordRhythmState extends State<_WordRhythm> {
             children: [
               if (done)
                 Text(
-                  learningText(
-                    'Точно: $_right из $_rounds',
-                    'Correct: $_right of $_rounds',
-                  ),
+                  L.f('pgStudyCorrectOf', {'value1': '$_right', 'value2': '$_rounds'}),
                 )
               else if (_words.isEmpty) ...[
                 Text(
-                  learningText(
-                    'Послушайте три слова и определите, где пауза длиннее.',
-                    'Listen to three words and identify the longer pause.',
-                  ),
+                  L.t('pgStudyListenToThreeWordsAnd'),
                 ),
                 DropdownButton<String>(
                   isExpanded: true,
@@ -253,32 +235,23 @@ class _WordRhythmState extends State<_WordRhythm> {
                 if (_starting) const LinearProgressIndicator(),
               ] else ...[
                 Text(
-                  learningText(
-                    'Вопрос ${_round + 1}/$_rounds',
-                    'Round ${_round + 1}/$_rounds',
-                  ),
+                  L.f('pgStudyRound', {'value1': '${_round + 1}', 'value2': '$_rounds'}),
                 ),
                 Text(
-                  learningText(
-                    'Где пауза длиннее?',
-                    'Where is the longer pause?',
-                  ),
+                  L.t('pgStudyWhereIsTheLongerPause'),
                 ),
                 FilledButton.icon(
                   onPressed: _playback.playing ? null : _listen,
                   icon: const Icon(Icons.volume_up_outlined),
-                  label: Text(learningText('Послушать', 'Listen')),
+                  label: Text(L.t('pgStudyListen')),
                 ),
                 if (_playback.failed)
                   Text(
-                    learningText(
-                      'Не удалось озвучить все слова. Послушайте ещё раз.',
-                      'Audio was incomplete. Listen again.',
-                    ),
+                    L.t('pgStudyAudioWasIncompleteListenAgain'),
                   ),
                 for (final (index, label) in [
-                  learningText('После первого слова', 'After the first word'),
-                  learningText('После второго слова', 'After the second word'),
+                  L.t('pgStudyAfterTheFirstWord'),
+                  L.t('pgStudyAfterTheSecondWord'),
                 ].indexed)
                   OutlinedButton(
                     onPressed: _playback.ready && !_playback.playing
@@ -294,7 +267,7 @@ class _WordRhythmState extends State<_WordRhythm> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(learningText('Закрыть', 'Close')),
+          child: Text(L.t('pgStudyClose')),
         ),
       ],
     ),

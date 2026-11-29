@@ -17,7 +17,6 @@ import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../languages/learning_profile.dart';
-import '../languages/learning_setup.dart';
 import 'core.dart';
 import '../hearing_common/lesson_cue.dart';
 import 'lesson.dart';
@@ -443,6 +442,13 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
     }
     if (_phase != RpScreenPhase.playing || s == null) return null;
     if (s.phase == 'calibration') {
+      if (_canSkipCalibration(s)) {
+        return _bar(OutlinedButton(
+          key: const Key('rp-skip-calibration'),
+          onPressed: () => _apply((c) => c.skipCalibration()),
+          child: Text(_s.t('calibrationSkip')),
+        ));
+      }
       return _bar(_pad(_s.t('calibrationTap'), s.calibrationPlaying, const Key('rp-calibration-tap')));
     }
     if (s.phase == 'response' && s.round is RhythmEchoRound) {
@@ -559,7 +565,7 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
           OutlinedButton.icon(
             onPressed: () => showWordRhythm(context, widget.state),
             icon: const Icon(Icons.record_voice_over_outlined),
-            label: Text(learningText('Ритм слов', 'Word rhythm')),
+            label: Text(L.t('pgStudyWordRhythm')),
           ),
         Text(_s.t('rulesTitle'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 6),
@@ -674,9 +680,14 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
     }
   }
 
+  bool _canSkipCalibration(RpSession s) =>
+      !s.calibrationPlaying &&
+      s.calibrationExpectedTimes.isNotEmpty &&
+      !s.calibrationComplete;
+
   Widget _calibration(BuildContext context, RpSession s) {
     final theme = Theme.of(context);
-    final needTaps = !s.calibrationPlaying && s.calibrationExpectedTimes.isNotEmpty && !s.calibrationComplete;
+    final needTaps = _canSkipCalibration(s);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -732,12 +743,6 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
               _s.t('calibrationNeedTaps'),
               key: const Key('rp-need-taps'),
               style: const TextStyle(color: Color(0xFFF59E0B)),
-            ),
-            // Выход из круга: без замера упражнение работает, поправка просто ноль.
-            OutlinedButton(
-              key: const Key('rp-skip-calibration'),
-              onPressed: () => _apply((c) => c.skipCalibration()),
-              child: Text(_s.t('calibrationSkip')),
             ),
           ],
         ]),

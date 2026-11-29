@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/learning_hub_button.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -33,8 +35,15 @@ void main() {
       final w = HybridApp.native[route]!(state);
       expect(w, isA<HubScreen>(), reason: route);
       final header = (w as HubScreen).header;
-      expect(header, isA<WarmupBridgeHeader>(), reason: 'у $route над списком должна стоять зарядка');
-      expect((header as WarmupBridgeHeader).bridgeId, bridge);
+      if (bridge == 'languages' && languageLearningPilot) {
+        expect(header, isA<Column>());
+        final children = (header as Column).children;
+        expect(children.whereType<LearningHubButton>(), hasLength(1));
+        expect(children.whereType<WarmupBridgeHeader>().single.bridgeId, bridge);
+      } else {
+        expect(header, isA<WarmupBridgeHeader>(), reason: 'у $route над списком должна стоять зарядка');
+        expect((header as WarmupBridgeHeader).bridgeId, bridge);
+      }
     }
   });
 

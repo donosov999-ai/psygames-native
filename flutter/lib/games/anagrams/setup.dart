@@ -6,7 +6,6 @@ import '../../shell/restart_scope.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
 import '../languages/lang_names.dart';
-import '../languages/learning_setup.dart';
 import 'mode_switch.dart';
 import 'model.dart';
 import 'options.dart';
@@ -69,10 +68,7 @@ class _AnagramSetupState extends State<AnagramSetup> {
 
   String get _params {
     if (widget.learning) {
-      return learningText(
-        'Слова для партии подбираются из вашего набора.',
-        'The round uses words from your starting set and reviews.',
-      );
+      return L.t('pgStudyTheRoundUsesWordsFrom');
     }
     final p = AnagramLevel.of(widget.level);
     final args = {'n': '${p.trials}', 'l': '${p.length}', 'w': '${p.wordSec}'};
@@ -151,10 +147,7 @@ class _AnagramSetupState extends State<AnagramSetup> {
           const SizedBox(height: 6),
           Text(
             widget.learning && widget.bilingual
-                ? learningText(
-                    'Одно значение на опорном и двух изучаемых языках.',
-                    'One meaning in your reference language and two study languages.',
-                  )
+                ? L.t('pgStudyOneMeaningInYourReference')
                 : _names.bilingualDesc(widget.lang, widget.secondLang),
             textAlign: TextAlign.center,
             style: text.bodySmall,

@@ -1,9 +1,9 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../shell/game_clock.dart';
 import '../../shell/l10n.dart';
 import 'placement_sources.dart';
 
@@ -72,15 +72,13 @@ class _WikiVocabDialog extends StatefulWidget {
 
 class _WikiVocabDialogState extends State<_WikiVocabDialog> {
   List<WikiVocabItem>? _items;
-  Timer? _timer;
+  GameTimer? _timer;
   var _index = 0;
   var _realCorrect = 0;
   var _fakeCorrect = 0;
   var _loading = false;
   var _failed = false;
   var _visible = false;
-
-  String _text(String ru, String en) => L.locale == 'ru' ? ru : en;
 
   Future<void> _start() async {
     if (_loading) return;
@@ -117,7 +115,7 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
   void _reveal() {
     _timer?.cancel();
     _visible = true;
-    _timer = Timer(_displayTime, () {
+    _timer = gameTimeout(_displayTime, () {
       setState(() => _visible = false);
     });
   }
@@ -154,68 +152,48 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
     final finished = items != null && _index == items.length;
     return AlertDialog(
       scrollable: true,
-      title: Text(_text('Распознавание слов', 'Word recognition')),
+      title: Text(L.t('pgStudyWordRecognition')),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
           if (items == null) ...[
-            Text(
-              _text(
-                '60 заданий: отличите реальные слова от вымышленных. Написание видно 2 секунды, ответить можно после этого. Тест работает без интернета.',
-                '60 trials: distinguish real words from invented ones. Each word is visible for 2 seconds. You can answer after it disappears. Works offline.',
-              ),
-            ),
+            Text(L.t('pgStudyTrialsDistinguishRealWordsFrom')),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.only(top: 16),
                 child: LinearProgressIndicator(),
               ),
-            if (_failed)
-              Text(
-                _text(
-                  'Не удалось загрузить задания. Попробуйте ещё раз.',
-                  'Could not load the items. Try again.',
-                ),
-              ),
+            if (_failed) Text(L.t('pgStudyCouldNotLoadTheItems')),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: _loading ? null : _start,
               child: Text(
-                _text(
-                  _failed ? 'Повторить загрузку' : 'Начать тест',
-                  _failed ? 'Retry loading' : 'Start test',
-                ),
+                _failed ? L.t('pgStudyRetryLoading') : L.t('pgStudyStartTest'),
               ),
             ),
           ] else if (finished) ...[
             Text(
-              _text(
-                'Верно: ${_realCorrect + _fakeCorrect} из ${items.length}',
-                'Correct: ${_realCorrect + _fakeCorrect} of ${items.length}',
-              ),
+              L.f('pgStudyCorrectOf2', {
+                'value1': '${_realCorrect + _fakeCorrect}',
+                'value2': '${items.length}',
+              }),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
             Text(
-              _text(
-                'Реальные слова: $_realCorrect/$_perKind\nВымышленные слова: $_fakeCorrect/$_perKind',
-                'Real words: $_realCorrect/$_perKind\nInvented words: $_fakeCorrect/$_perKind',
-              ),
+              L.f('pgStudyRealWordsInventedWords', {
+                'value1': '$_realCorrect',
+                'value2': '$_perKind',
+                'value3': '$_fakeCorrect',
+              }),
             ),
             const SizedBox(height: 12),
-            Text(
-              _text(
-                'Результат показывает точность распознавания слов. Стартовый набор можно выбрать вручную или подобрать по словарю PsyGames.',
-                'The result shows word recognition accuracy. Choose a starting set manually or find one using the PsyGames dictionary.',
-              ),
-            ),
+            Text(L.t('pgStudyTheResultShowsWordRecognition')),
             if (widget.canFindStartingSet)
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: Text(
-                  _text('Подобрать набор PsyGames', 'Find a PsyGames set'),
-                ),
+                child: Text(L.t('pgStudyFindAPsygamesSet')),
               ),
           ] else ...[
             Text('${_index + 1}/${items.length}', textAlign: TextAlign.center),
@@ -228,11 +206,11 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _visible ? null : () => _answer(true),
-              child: Text(_text('Реальное слово', 'Real word')),
+              child: Text(L.t('pgStudyRealWord')),
             ),
             OutlinedButton(
               onPressed: _visible ? null : () => _answer(false),
-              child: Text(_text('Вымышленное слово', 'Invented word')),
+              child: Text(L.t('pgStudyInventedWord')),
             ),
           ],
         ],
@@ -241,10 +219,7 @@ class _WikiVocabDialogState extends State<_WikiVocabDialog> {
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(
-            _text(
-              finished ? 'К выбору набора' : 'Назад',
-              finished ? 'Back to starting sets' : 'Back',
-            ),
+            finished ? L.t('pgStudyBackToStartingSets') : L.t('a11yBack'),
           ),
         ),
       ],

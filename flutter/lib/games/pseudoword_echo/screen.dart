@@ -613,10 +613,7 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
           Text(L.t('pwEchoPickSpelling'), textAlign: TextAlign.center),
           if (_study && _target == 'zh')
             Text(
-              learningText(
-                'Ответы даны в пиньине.',
-                'Options are shown in pinyin.',
-              ),
+              L.t('pgStudyOptionsAreShownInPinyin'),
             ),
           ListeningPromptStatus(
             controller: _sound,

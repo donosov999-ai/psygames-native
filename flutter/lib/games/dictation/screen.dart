@@ -646,10 +646,7 @@ class _DictationScreenState extends State<DictationScreen> {
           const SizedBox(height: 16),
           if (_noWords)
             Text(
-              learningText(
-                'Пока нет фраз с доступными словами для этого языка.',
-                'There are no phrases with available words for this language yet.',
-              ),
+              L.t('pgStudyThereAreNoPhrasesWith'),
             ),
           FilledButton(
             key: const Key('dict-start'),

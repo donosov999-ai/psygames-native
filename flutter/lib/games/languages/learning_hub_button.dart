@@ -58,7 +58,7 @@ class _LearningHubButtonState extends State<LearningHubButton> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(learningText('Язык перевода', 'Translation language')),
+                    Text(L.t('pgStudyTranslationLanguage')),
                     const SizedBox(height: 6),
                     LangDropdown(
                       key: const Key('hub-translation-language'),
@@ -106,14 +106,7 @@ class _LearningHubButtonState extends State<LearningHubButton> {
     } on Exception {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            learningText(
-              'Не удалось открыть словарь. Попробуйте ещё раз.',
-              'Could not open the vocabulary. Try again.',
-            ),
-          ),
-        ),
+        SnackBar(content: Text(L.t('pgStudyCouldNotOpenTheVocabulary'))),
       );
     } finally {
       if (mounted) setState(() => _open = false);
@@ -154,15 +147,12 @@ class _LearningHubButtonState extends State<LearningHubButton> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              learningText('С чего начать?', 'Where to start?'),
+              L.t('pgStudyWhereToStart'),
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
             Text(
-              learningText(
-                'Проверьте словарный запас или выберите стартовый набор.',
-                'Check your vocabulary or choose a starting set.',
-              ),
+              L.t('pgStudyCheckYourVocabularyOrChoose'),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
@@ -170,13 +160,13 @@ class _LearningHubButtonState extends State<LearningHubButton> {
               key: const Key('languages-choose-start'),
               onPressed: _open ? null : _choose,
               icon: const Icon(Icons.translate),
-              label: Text(learningText('Выбрать язык', 'Choose a language')),
+              label: Text(L.t('pgStudyChooseALanguage')),
             ),
             TextButton.icon(
               key: const Key('languages-progress'),
               onPressed: _open ? null : () => _choose(progress: true),
               icon: const Icon(Icons.book_outlined),
-              label: Text(learningText('Мой словарь', 'My vocabulary')),
+              label: Text(L.t('pgStudyMyVocabulary')),
             ),
           ],
         ),
