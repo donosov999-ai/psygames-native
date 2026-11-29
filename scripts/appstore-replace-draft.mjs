@@ -34,9 +34,8 @@ async function mediaSnapshot(call, id) {
   }));
 }
 
-// Reuses the version record so that approved media and metadata stay attached.
-export async function replaceReviewedDraft({
-  call, appId, previous, versionId, submissionId, versionString, buildId, pause = setTimeout,
+export async function inspectReviewedDraft({
+  call, appId, previous, versionId, submissionId,
 }) {
   assert.equal(previous?.id, versionId, 'Different draft; no change made');
   assert.equal(previous.attributes.platform, 'IOS');
@@ -60,7 +59,14 @@ export async function replaceReviewedDraft({
   const item = queue.included?.find(row => row.id === items[0].id && row.type === 'reviewSubmissionItems');
   const relation = item?.relationships?.appStoreVersion?.data;
   assert.ok(!relation || relation.id === versionId, 'Review item differs from expected draft');
+  return before;
+}
 
+// Reuses the version record so that approved media and metadata stay attached.
+export async function replaceReviewedDraft({
+  call, appId, previous, versionId, submissionId, versionString, buildId, pause = setTimeout,
+}) {
+  const before = await inspectReviewedDraft({ call, appId, previous, versionId, submissionId });
   await call('PATCH', `/reviewSubmissions/${submissionId}`, { data: {
     type: 'reviewSubmissions', id: submissionId, attributes: { canceled: true },
   } });
