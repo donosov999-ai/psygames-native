@@ -16,7 +16,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'frame.dart' show engineColour;
-import 'sprite_atlas.dart';
 
 /// Номер чудовища движка по клавише: 1 — призрак, 2 — вампир, 3 — зомби (`undead.c:1931`;
 /// у движка зомби — 4, это битовая маска).

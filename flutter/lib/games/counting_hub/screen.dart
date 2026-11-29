@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
 import '../../shell/shared_state.dart';
+import 'groups.dart';
 
 /// РАЗВИЛКА «СЧЁТ» — тонкий маршрут поверх общего хаба, как в вебе.
 ///
@@ -25,5 +26,6 @@ class CountingHubScreen extends StatelessWidget {
         icon: Icons.calculate_outlined,
         gradient: const [Color(0xFFFA709A), Color(0xFFFEE140)],
         isNative: isNative,
+        modeGroups: countingModeGroups,
       );
 }

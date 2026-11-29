@@ -2665,6 +2665,8 @@ const t: Record<string, string> = {
   "srsTypingHint": "Ein Tippfehler hält an — korrigieren Sie ihn",
   "srsTypingTask": "Tippen Sie die Übersetzung vollständig",
   "srsTypingNeedsKeyboard": "„Tippen“ braucht eine echte Tastatur: Es trainiert das Abrufen zusammen mit dem Zehnfingersystem — auf einer Bildschirmtastatur wäre das eine andere Übung.",
+  "countingGroupShade": "Nach Hinweisen ausmalen",
+  "countingGroupPartition": "Teile das Spielfeld",
   "countingGroup": "Rechnen",
   "countingGroupDesc": "Zahlen im Kopf: zählen, schätzen, Tempo",
   "countingGroupFootnote": "Verschiedene Zugänge zu einer Fähigkeit: Zahl halten, schätzen, schnell rechnen, zerlegen, eine Reihe fortsetzen.",

@@ -1,4 +1,6 @@
 {
+"countingGroupShade":"按提示涂色",
+"countingGroupPartition":"划分棋盘",
 "spatialGroupNumbers":"棋盘上的数字",
 "spatialGroupLoops":"闭环",
 "spatialGroupExit":"清出出口",

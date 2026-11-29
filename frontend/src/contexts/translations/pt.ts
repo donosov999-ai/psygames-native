@@ -2665,6 +2665,8 @@ const t: Record<string, string> = {
   "srsTypingHint": "Um erro de digitação trava — corrija-o",
   "srsTypingTask": "Digite a tradução inteira",
   "srsTypingNeedsKeyboard": "«Digitar» precisa de um teclado de verdade: treina a evocação junto com a digitação, e num teclado de tela seria outro exercício.",
+  "countingGroupShade": "Pinte pelas pistas",
+  "countingGroupPartition": "Divida a grade",
   "countingGroup": "Cálculo",
   "countingGroupDesc": "Números na cabeça: contar, estimar, velocidade",
   "countingGroupFootnote": "Abordagens diferentes de uma mesma habilidade: segurar um número, estimar, contar rápido, decompor, continuar uma série.",

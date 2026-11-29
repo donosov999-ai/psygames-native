@@ -1,4 +1,6 @@
 {
+"countingGroupShade":"힌트대로 칸 칠하기",
+"countingGroupPartition":"격자 나누기",
 "spatialGroupNumbers":"보드 위의 숫자",
 "spatialGroupLoops":"고리",
 "spatialGroupExit":"출구 열기",

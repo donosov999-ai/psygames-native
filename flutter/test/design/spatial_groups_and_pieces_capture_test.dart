@@ -6,8 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/counting_hub/groups.dart';
+import 'package:psygames_flutter/games/counting_hub/screen.dart';
 import 'package:psygames_flutter/games/counter/screen.dart';
 import 'package:psygames_flutter/games/number_bonds/screen.dart';
+import 'package:psygames_flutter/games/number_run/screen.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
@@ -15,6 +18,8 @@ import 'package:psygames_flutter/games/puzzles/sprite_atlas.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart';
 import 'package:psygames_flutter/games/spatial_lab/screen.dart';
+import 'package:psygames_flutter/games/sum_mixed/route.dart';
+import 'package:psygames_flutter/games/sum_mixed/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
@@ -221,6 +226,88 @@ void main() {
         }
       }
       await frame(tester, key, mode.toLowerCase());
+    }
+    await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
+  testWidgets('capture nested counting modes', (tester) async {
+    final composition = await mount(
+      tester,
+      '/games/number-bonds',
+      (s) => NumberBondsScreen(state: s, rnd: Random(12).nextDouble),
+    );
+    expect(find.byType(BondsField), findsOneWidget);
+    await frame(tester, composition, 'number-bonds');
+
+    final mixed = await mount(
+      tester,
+      sumMixedRoute,
+      (s) => SumMixedScreen(state: s, rnd: Random(12).nextDouble),
+    );
+    final field = find.byWidgetPredicate(
+      (w) => w is CounterField || w is BondsField,
+    );
+    await tester.runAsync(() async {
+      for (var i = 0; i < 25 && field.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 75));
+        await tester.pump(const Duration(milliseconds: 75));
+      }
+    });
+    expect(field, findsOneWidget);
+    await frame(tester, mixed, 'sum-mixed');
+
+    final run = await mount(
+      tester,
+      '/games/number-run',
+      (s) => NumberRunScreen(state: s, seed: 20261129),
+    );
+    final modes = find.byKey(const Key('nr-mode'));
+    expect(modes, findsOneWidget);
+    await frame(tester, run, 'number-run-settings');
+    await tester.tap(
+      find.descendant(of: modes, matching: find.text(L.t('sudokuModeFree'))),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('nr-start')));
+    await tester.pump(const Duration(milliseconds: 320));
+    expect(find.byKey(const Key('nr-start')), findsNothing);
+    await frame(tester, run, 'number-run-free');
+    await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
+  testWidgets('capture approved counting mode pickers', (tester) async {
+    final hub = await mount(
+      tester,
+      '/games/counting-hub',
+      (s) => CountingHubScreen(state: s),
+    );
+    for (final (index, group) in countingModeGroups.indexed) {
+      final card = find.byKey(Key('hub-card-${group.routes.first}'));
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.runAsync(() async {
+        for (var i = 0; i < 8; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 18));
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+      });
+      await tester.pumpAndSettle();
+      for (final route in group.routes) {
+        expect(find.byKey(Key('hub-mode-$route')), findsOneWidget);
+      }
+      expect(find.byKey(const Key('native-tab-bar')), findsOneWidget);
+      expect(find.byType(GamePet), findsWidgets);
+      expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+      await frame(
+        tester,
+        hub,
+        index == 0 ? 'picker-shade' : 'picker-partition',
+      );
+      await tester.tap(find.byTooltip(L.t('back')).hitTestable().first);
+      await tester.pumpAndSettle();
     }
     await tester.pumpWidget(const SizedBox());
     closeCaptureHost();

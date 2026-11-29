@@ -1,4 +1,6 @@
 {
+"countingGroupShade":"Colorie selon les indices",
+"countingGroupPartition":"Divise la grille",
 "spatialGroupNumbers":"Nombres sur la grille",
 "spatialGroupLoops":"Boucles",
 "spatialGroupExit":"Dégager la sortie",

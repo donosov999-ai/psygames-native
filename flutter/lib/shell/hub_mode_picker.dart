@@ -212,7 +212,7 @@ class _HubModePickerState extends State<HubModePicker> {
                         )
                       : const Icon(Icons.pets_outlined),
                 ),
-                if (bug != null) bug,
+                ?bug,
               ],
             ),
       bottomNavigationBar: showTabs

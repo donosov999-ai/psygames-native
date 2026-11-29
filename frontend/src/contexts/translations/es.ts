@@ -2665,6 +2665,8 @@ const t: Record<string, string> = {
   "srsTypingHint": "Una errata no deja avanzar: corrígela",
   "srsTypingTask": "Escribe la traducción completa",
   "srsTypingNeedsKeyboard": "«Escribir» necesita un teclado real: entrena la evocación junto con la mecanografía, y en un teclado en pantalla sería otro ejercicio.",
+  "countingGroupShade": "Colorea según las pistas",
+  "countingGroupPartition": "Divide la cuadrícula",
   "countingGroup": "Cálculo",
   "countingGroupDesc": "Números en la cabeza: contar, estimar, velocidad",
   "countingGroupFootnote": "Distintos enfoques de una misma destreza: retener un número, estimar, contar rápido, descomponer, continuar una serie.",

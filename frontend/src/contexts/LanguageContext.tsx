@@ -2827,6 +2827,8 @@ const translations: Translations = {
     en: 'Four techniques of one trick: the new gets hooked to the known. Mnemonics turn a list into images; the Memory Palace lays them along a familiar route; Faces and Names ties a name to a feature; Word Pairs link two words so one pulls the other.\n\nMemory holds isolated things badly and connected things well. So you remember not by effort but by hook: a place, a face, a word, an image. All four train exactly that.',
   },
   countingGroup: { ru: 'Счёт', en: 'Counting' },
+  countingGroupShade: { ru: 'Закрась по подсказкам', en: 'Shade by Clues' },
+  countingGroupPartition: { ru: 'Раздели поле', en: 'Divide the Grid' },
   countingGroupDesc: { ru: 'Числа в уме: пересчёт, прикидка, скорость', en: 'Numbers in the head: counting, estimating, speed' },
   countingGroupFootnote: { ru: 'Разные подходы к одному навыку: удержать число, прикинуть, посчитать быстро, разложить на слагаемые, продолжить ряд.', en: 'Different takes on one skill: hold a number, estimate, count fast, split into parts, continue a series.' },
   // 07.10.2026 — развилка «Релаксация» (b271f702).

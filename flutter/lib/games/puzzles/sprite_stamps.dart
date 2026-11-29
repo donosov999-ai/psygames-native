@@ -35,16 +35,21 @@ Map<int, PuzzleSpriteStamp> puzzleSpriteStamps(PuzzleFrame frame, String mode) {
 PuzzleSpriteStamp? _tentStamp(List<PuzzleOp> ops, int i, OpClip? cell) {
   // tents.c draw_tile: two background rectangles, then the tree (trunk and
   // five circles) or the tent (one centered, filled triangle).
-  if (cell == null || cell.w != cell.h || i < 3 || !identical(ops[i - 3], cell))
+  if (cell == null ||
+      cell.w != cell.h ||
+      i < 3 ||
+      !identical(ops[i - 3], cell)) {
     return null;
+  }
   final t = cell.w;
   final x = cell.x + t ~/ 2, y = cell.y + t ~/ 2;
   final grid = ops[i - 2], grass = ops[i - 1];
   if (grid is! OpRect ||
       grid.colour != 1 ||
       grass is! OpRect ||
-      grass.colour != 2)
+      grass.colour != 2) {
     return null;
+  }
   final box = Rect.fromCenter(
     center: Offset(x.toDouble(), y.toDouble()),
     width: t * .93,
@@ -68,8 +73,9 @@ PuzzleSpriteStamp? _tentStamp(List<PuzzleOp> ops, int i, OpClip? cell) {
       (op.colour != 3 && op.colour != 8) ||
       op.x != x - t ~/ 15 ||
       op.y != cell.y + t * 3 ~/ 10 ||
-      i + 5 >= ops.length)
+      i + 5 >= ops.length) {
     return null;
+  }
   final fill = op.colour == 8 ? 6 : 4;
   final crown = ops[i + 1];
   if (crown is! OpCircle ||
@@ -78,8 +84,9 @@ PuzzleSpriteStamp? _tentStamp(List<PuzzleOp> ops, int i, OpClip? cell) {
       ops
           .skip(i + 1)
           .take(5)
-          .any((v) => v is! OpCircle || v.fill != fill || v.outline != fill))
+          .any((v) => v is! OpCircle || v.fill != fill || v.outline != fill)) {
     return null;
+  }
   return (piece: PuzzlePiece.tree, box: box, ops: 6, error: fill == 6);
 }
 
@@ -96,8 +103,9 @@ PuzzleSpriteStamp? _undeadStamp(List<PuzzleOp> ops, int i) {
     final t = op.w + 3;
     if (circle.r != 2 * t ~/ 5 ||
         circle.cx != op.x + t ~/ 2 - 2 ||
-        circle.cy != op.y + t ~/ 2 - 2)
+        circle.cy != op.y + t ~/ 2 - 2) {
       return null;
+    }
     if (circle.fill == 6) {
       signature = 'kcukpuccdd';
       piece = PuzzlePiece.ghost;

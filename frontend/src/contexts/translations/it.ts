@@ -2660,6 +2660,8 @@ const t: Record<string, string> = {
   "srsTypingHint": "Un refuso blocca: correggilo",
   "srsTypingTask": "Digita la traduzione per intero",
   "srsTypingNeedsKeyboard": "«Digitare» richiede una tastiera vera: allena il richiamo insieme alla dattilografia, e su una tastiera a schermo sarebbe un altro esercizio.",
+  "countingGroupShade": "Colora con gli indizi",
+  "countingGroupPartition": "Dividi la griglia",
   "countingGroup": "Calcolo",
   "countingGroupDesc": "Numeri a mente: contare, stimare, velocità",
   "countingGroupFootnote": "Approcci diversi a una stessa abilità: tenere un numero, stimare, contare veloce, scomporre, continuare una serie.",

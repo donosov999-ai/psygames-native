@@ -2660,6 +2660,8 @@ const t: Record<string, string> = {
   "srsTypingHint": "Une faute bloque — corrigez-la",
   "srsTypingTask": "Tapez la traduction en entier",
   "srsTypingNeedsKeyboard": "« Taper » demande un vrai clavier : cela entraîne le rappel en même temps que la frappe, et sur un clavier tactile ce serait un autre exercice.",
+  "countingGroupShade": "Colorie selon les indices",
+  "countingGroupPartition": "Divise la grille",
   "countingGroup": "Calcul",
   "countingGroupDesc": "Les nombres en tête : compter, estimer, vitesse",
   "countingGroupFootnote": "Plusieurs approches d’une même compétence : retenir un nombre, estimer, calculer vite, décomposer, poursuivre une suite.",

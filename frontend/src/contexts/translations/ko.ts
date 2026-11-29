@@ -2660,6 +2660,8 @@ const t: Record<string, string> = {
   "srsTypingHint": "오타가 나면 멈춥니다 — 고쳐 주세요",
   "srsTypingTask": "번역을 끝까지 입력하세요",
   "srsTypingNeedsKeyboard": "‘입력’은 실제 키보드가 필요합니다. 회상과 블라인드 타이핑을 함께 훈련하기 때문에, 화면 키보드에서는 다른 연습이 됩니다.",
+  "countingGroupShade": "힌트대로 칸 칠하기",
+  "countingGroupPartition": "격자 나누기",
   "countingGroup": "셈",
   "countingGroupDesc": "머릿속의 수: 세기, 어림, 속도",
   "countingGroupFootnote": "같은 능력에 대한 여러 접근: 수를 붙들기, 어림하기, 빨리 셈하기, 쪼개기, 수열을 이어가기.",

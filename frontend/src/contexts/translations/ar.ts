@@ -2661,6 +2661,8 @@ const t: Record<string, string> = {
   "srsTypingHint": "الخطأ المطبعي يوقفك — صحّحه",
   "srsTypingTask": "اكتب الترجمة كاملة",
   "srsTypingNeedsKeyboard": "«اكتب» يحتاج لوحة مفاتيح حقيقية: فهو يدرّب الاستدعاء مع الطباعة دون نظر، وعلى لوحة الشاشة يصبح تمرينًا آخر.",
+  "countingGroupShade": "لوّن حسب التلميحات",
+  "countingGroupPartition": "قسّم الشبكة",
   "countingGroup": "الحساب",
   "countingGroupDesc": "الأرقام في الرأس: العدّ والتقدير والسرعة",
   "countingGroupFootnote": "مقاربات مختلفة لمهارة واحدة: أمسك العدد، قدِّر، احسب بسرعة، فكّك، وواصل المتتالية.",

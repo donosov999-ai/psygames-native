@@ -2665,6 +2665,8 @@ const t: Record<string, string> = {
   "srsTypingHint": "打错就停下——先改对",
   "srsTypingTask": "完整键入译文",
   "srsTypingNeedsKeyboard": "“键入”需要真实键盘：它同时训练回忆与盲打，在屏幕键盘上就成了另一个练习。",
+  "countingGroupShade": "按提示涂色",
+  "countingGroupPartition": "划分棋盘",
   "countingGroup": "心算",
   "countingGroupDesc": "心里的数字：数、估、快",
   "countingGroupFootnote": "同一种能力的不同路子：把数记住、估一估、算得快、拆成几份、把数列接下去。",

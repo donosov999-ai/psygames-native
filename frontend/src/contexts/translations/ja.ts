@@ -2659,6 +2659,8 @@ const t: Record<string, string> = {
   "srsTypingHint": "打ち間違えると先へ進みません——直してください",
   "srsTypingTask": "訳を最後まで入力してください",
   "srsTypingNeedsKeyboard": "「入力」は実物のキーボードが要ります。想起とタッチタイピングを同時に鍛えるもので、画面キーボードでは別の練習になってしまいます。",
+  "countingGroupShade": "ヒントに従って塗る",
+  "countingGroupPartition": "盤面を分ける",
   "countingGroup": "計算",
   "countingGroupDesc": "頭の中の数：数える・見積もる・速さ",
   "countingGroupFootnote": "ひとつの力への別々の入り口：数を保つ、見積もる、速く計算する、分解する、数列を続ける。",
