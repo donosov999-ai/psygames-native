@@ -22,9 +22,12 @@ library;
 
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart';
 import '../../shell/board_tile_style.dart';
+import 'sprite_atlas.dart';
+
+part 'sprite_stamps.dart';
 
 sealed class PuzzleOp {
   const PuzzleOp();
@@ -141,6 +144,8 @@ class PuzzlePainter extends CustomPainter {
     this.compactRowClues = false,
     this.numberedTileMode,
     this.numberedTiles,
+    this.sprites = const {},
+    this.spriteStamps = const {},
   });
 
   final PuzzleFrame frame;
@@ -153,6 +158,8 @@ class PuzzlePainter extends CustomPainter {
   final bool compactRowClues;
   final NumberedTileMode? numberedTileMode;
   final BoardTileStyle? numberedTiles;
+  final Map<PuzzlePiece, ui.Image> sprites;
+  final Map<int, PuzzleSpriteStamp> spriteStamps;
 
   Color _colour(int i) => surfaceColours[i] ?? engineColour(palette, i) ?? background;
 
@@ -176,7 +183,24 @@ class PuzzlePainter extends CustomPainter {
       ..style = edge ? PaintingStyle.stroke : PaintingStyle.fill
       ..strokeWidth = (edge ? style.edge(selected: cursor).width : 1) / view.scale;
 
-    for (final op in frame.ops) {
+    for (var i = 0; i < frame.ops.length; i++) {
+      final stamp = spriteStamps[i];
+      final sprite = stamp == null ? null : sprites[stamp.piece];
+      if (stamp != null && sprite != null) {
+        paintPuzzlePiece(canvas, sprite, stamp.box);
+        if (stamp.error) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(stamp.box.deflate(1), const Radius.circular(3)),
+            Paint()
+              ..color = _colour(6)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.5,
+          );
+        }
+        i += stamp.ops - 1;
+        continue;
+      }
+      final op = frame.ops[i];
       switch (op) {
         case OpRect(:final x, :final y, :final w, :final h, :final colour):
           final rect = Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble());
@@ -297,6 +321,7 @@ class PuzzlePainter extends CustomPainter {
       old.compactRowClues != compactRowClues ||
       old.numberedTileMode != numberedTileMode ||
       old.numberedTiles?.colors != numberedTiles?.colors ||
+      old.sprites != sprites || old.spriteStamps != spriteStamps ||
       !mapEquals(old.surfaceColours, surfaceColours);
 }
 

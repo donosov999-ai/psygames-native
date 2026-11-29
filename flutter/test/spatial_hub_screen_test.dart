@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -76,7 +77,11 @@ void main() {
       await tester.ensureVisible(find.byKey(Key('hub-card-${card.route}')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('hub-card-${card.route}')));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      if (spatialModeGroups.any((group) => group.routes.first == card.route)) {
+        await tester.tap(find.byKey(const Key('hub-mode-play')));
+        await tester.pumpAndSettle();
+      }
     }
     expect(opened, spatialHubCards.map((c) => c.route).toList(),
         reason: 'маршрут уходит как написан — с запросом режима');
@@ -86,8 +91,61 @@ void main() {
       (tester) async {
     await boot(tester);
     expect(find.text('ур. 7'), findsOneWidget, reason: 'уровень «Ротации» из ключа веб-стороны');
-    expect(find.text('ур. 3'), findsOneWidget, reason: 'уровень «Сети труб»');
     expect(find.text('ур. 1'), findsWidgets);
+    final pipes = find.byKey(const Key('hub-card-/games/spatial-lab?mode=net'));
+    await tester.ensureVisible(pipes);
+    await tester.tap(pipes);
+    await tester.pumpAndSettle();
+    final network = find.byKey(const Key('hub-mode-/games/spatial-lab?mode=net'));
+    expect(find.descendant(of: network, matching: find.text('ур. 3')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('hub-mode-/games/puzzles?mode=Net')),
+        matching: find.text('ур. 1')), findsOneWidget);
+  });
+
+  testWidgets('all 13 grouped modes still open their original routes', (tester) async {
+    final opened = await boot(tester);
+    final before = state.snapshot();
+    expect(find.byWidgetPredicate((w) =>
+        w is InkWell && w.key is ValueKey<String> &&
+        (w.key as ValueKey<String>).value.startsWith('hub-card-')),
+        findsNWidgets(18));
+    final expected = <String>[];
+    for (final group in spatialModeGroups) {
+      final card = find.byKey(Key('hub-card-${group.routes.first}'));
+      for (final route in group.routes) {
+        expect(HybridApp.native.containsKey(HybridApp.routeOf(route)), isTrue,
+            reason: 'the picker must hand off a real Flutter route: $route');
+        await tester.ensureVisible(card);
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        final mode = find.byKey(Key('hub-mode-$route'));
+        await tester.ensureVisible(mode);
+        await tester.tap(mode);
+        await tester.pumpAndSettle();
+        expect(opened, expected, reason: 'selection alone must not open the game');
+        await tester.tap(find.byKey(const Key('hub-mode-play')));
+        await tester.pumpAndSettle();
+        expected.add(route);
+        expect(opened, expected);
+      }
+    }
+    expect(opened.toSet().length, 13);
+    expect(state.snapshot(), before, reason: 'choosing modes must not rewrite saves');
+  });
+
+  testWidgets('search finds a grouped mode and preselects its original route', (tester) async {
+    final opened = await boot(tester);
+    await tester.enterText(find.byKey(const Key('hub-search')), 'Пятнашки');
+    await tester.pumpAndSettle();
+    final numbers = find.byKey(const Key('hub-card-/games/spatial-lab?mode=twiddle'));
+    expect(numbers, findsOneWidget);
+    expect(find.byKey(const Key('hub-card-/games/puzzles?mode=Fifteen')), findsNothing);
+    await tester.ensureVisible(numbers);
+    await tester.tap(numbers);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hub-mode-play')));
+    await tester.pumpAndSettle();
+    expect(opened, ['/games/puzzles?mode=Fifteen']);
   });
 
   testWidgets('🔴 без хоста нажатие не роняет экран', (tester) async {

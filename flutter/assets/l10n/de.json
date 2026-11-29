@@ -1,4 +1,7 @@
 {
+"spatialGroupNumbers":"Zahlen auf dem Brett",
+"spatialGroupLoops":"Schleifen",
+"spatialGroupExit":"Weg freimachen",
 "a11yBack":"Zurück",
 "a11yCard":"Karte",
 "a11yCatAbility":"Fähigkeiten",

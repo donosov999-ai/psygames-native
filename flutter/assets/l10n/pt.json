@@ -1,4 +1,7 @@
 {
+"spatialGroupNumbers":"Números no tabuleiro",
+"spatialGroupLoops":"Circuitos",
+"spatialGroupExit":"Libere a saída",
 "a11yBack":"Voltar",
 "a11yCard":"Carta",
 "a11yCatAbility":"Habilidades",

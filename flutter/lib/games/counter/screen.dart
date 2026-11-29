@@ -17,6 +17,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/suite_switch.dart' show SuiteModeAction;
 import '../sum_mixed/route.dart' show sumMixedMode;
+import '../sum_mixed/target_display.dart';
 import '../../shell/swipe_select.dart';
 import '../counting_common/generator_shadow.dart';
 import 'model.dart';
@@ -442,12 +443,15 @@ class CounterField extends StatelessWidget {
         // сумма стоят НАД сеткой, поэтому их высота вычитается из того, что
         // досталось сетке: иначе нижний ряд уезжает под ряд значков (тот самый
         // дефект, из-за которого в вебе 16.09.2026 три клетки стали ненажимаемыми).
-        const headH = 64.0;
         // ⚠️ У СТРОКИ ОТКЛИКА («ВЕРНО!» / «Время вышло») ТОЖЕ ДОЛЖЕН БЫТЬ БЮДЖЕТ.
         // Без него строка появлялась поверх сверстанного и роняла колонку на 4 px
         // ровно в момент ответа — то есть каждый второй кадр партии. Место под неё
         // держится всегда, поэтому сетка не дёргается, когда отклик приходит.
         const footH = 22.0;
+        final minBoard = gridSize * 28.0 + (gridSize - 1) * 8;
+        final headH = (height - minBoard - footH - 8).clamp(
+          76.0, SumTargetDisplay.height,
+        );
         final place = math.max(60.0, height - headH - footH);
         final cell = counterCellSize(
           gridSize: gridSize,
@@ -459,34 +463,12 @@ class CounterField extends StatelessWidget {
         final board = cell * gridSize + (gridSize - 1) * 8;
         return Column(
           children: [
-            SizedBox(
-              height: headH,
-              // Шапка ужимается в свой бюджет: на другом языке или при крупном шрифте
-              // системы строки выше, и без этого колонка роняла кадр на несколько
-              // точек — ровно тем же переполнением, что ловила проба.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(L.t('label_find_sum'), style: text.labelSmall),
-                    Text(
-                      '$target',
-                      key: const Key('target'),
-                      style: text.headlineSmall,
-                    ),
-                    Text(
-                      '${L.t('label_your_sum')} $sum',
-                      key: const Key('sum'),
-                      style: text.bodyMedium?.copyWith(
-                        color: feedback == CounterFeedback.success
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            SumTargetDisplay(
+              value: target,
+              status: '${L.t('label_your_sum')} $sum',
+              targetKey: const Key('target'),
+              statusKey: const Key('sum'),
+              maxHeight: headH,
             ),
             Expanded(
               // ⚠️ У КЛЕТКИ ЕСТЬ ПОЛ 28 px (порог нажатия), и на тесном экране сетка
@@ -581,10 +563,8 @@ class _Cell extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(10),
         ),
-        // 🔴 ЦИФРА — ОТ РАЗМЕРА ПЛИТКИ. Раньше текст без размера лежал в FittedBox под Align
-        // контейнера: Align ослабляет ограничения, FittedBox оставался размером с текст и вверх
-        // не растил — на плитке 90 pt цифра была ~16 pt (скрин Дениса 13.11.2026). Теперь размер
-        // задан плиткой, а FittedBox только ужимает длинные числа.
+        // Плитка сохраняет размер нажатия; цифра не перерастает цель даже
+        // на большом поле с малым количеством клеток.
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Padding(
@@ -592,7 +572,7 @@ class _Cell extends StatelessWidget {
             child: Text(
               '$value',
               style: TextStyle(
-                fontSize: size * 0.48,
+                fontSize: SumTargetDisplay.tileFontSize(size),
                 fontWeight: FontWeight.w700,
                 color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
               ),

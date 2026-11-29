@@ -1704,7 +1704,10 @@ class _HybridAppState extends State<HybridApp> {
     if (nativeNext != null && (HybridApp.native.containsKey(nativeNext) || HybridApp.shell.containsKey(nativeNext))) {
       final cameBack = await _openNative(
         nativeNext,
-        query: HybridApp.queryOf(next),
+        query: {
+          ...HybridApp.queryOf(next),
+          if (result.groupedMode) 'hubModePicked': '1',
+        },
         levelSetup: route == '/games/sudoku-hub',
       );
       /*

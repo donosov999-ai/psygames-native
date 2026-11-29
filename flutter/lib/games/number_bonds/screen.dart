@@ -20,6 +20,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/suite_switch.dart' show SuiteModeAction;
 import '../sum_mixed/route.dart' show sumMixedMode;
+import '../sum_mixed/target_display.dart';
 import '../../shell/swipe_select.dart';
 import '../counting_common/generator_shadow.dart';
 import 'model.dart';
@@ -345,72 +346,71 @@ class BondsField extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: LayoutBuilder(builder: (context, c) {
-        const head = 96.0;   // цель и строка суммы
+        const head = SumTargetDisplay.height + 12;
         final size = chipSize(c.maxWidth, math.max(0, height - head), puzzle.chips.length);
         return Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              '${puzzle.target}',
-              key: const Key('цель'),
-              style: TextStyle(
-                fontSize: 40,
-                fontWeight: FontWeight.w700,
-                color: right == null
-                    ? scheme.primary
-                    : (right! ? GameColors.of(context).correct : _auroraOr(context, GameColors.of(context).wrong, const Color(0xFFF43F5E))),
-              ),
-            ),
-            Text(
-              picked.isEmpty ? L.t('nbPickChips') : L.f('nbCollected', {'sum': '$sum'}),
-              key: const Key('сумма'),
-              style: Theme.of(context).textTheme.bodyMedium,
+            SumTargetDisplay(
+              value: puzzle.target,
+              status: picked.isEmpty ? L.t('nbPickChips') : L.f('nbCollected', {'sum': '$sum'}),
+              targetKey: const Key('цель'),
+              statusKey: const Key('сумма'),
+              color: right == null
+                  ? null
+                  : (right! ? GameColors.of(context).correct : _auroraOr(context, GameColors.of(context).wrong, const Color(0xFFF43F5E))),
             ),
             const SizedBox(height: 12),
-            SwipeSelect(
-              isSelected: picked.contains,
-              onSelect: onSwipePick,
-              onUnselect: onSwipeUnpick,
-              child: Wrap(
-              key: const Key('фишки'),
-              spacing: 10,
-              runSpacing: 10,
-              alignment: WrapAlignment.center,
-              children: [
-                for (var i = 0; i < puzzle.chips.length; i += 1)
-                  SwipeTarget(
-                    index: i,
-                    child: SizedBox(
-                    width: size,
-                    height: size,
-                    child: Material(
-                      color: picked.contains(i) ? scheme.primary : scheme.surfaceContainerHighest,
-                      shape: CircleBorder(
-                        side: BorderSide(
-                          color: picked.contains(i) ? scheme.primary : scheme.outlineVariant,
-                          width: 2,
-                        ),
-                      ),
-                      child: InkWell(
-                        key: Key('фишка$i'),
-                        customBorder: const CircleBorder(),
-                        onTap: () => onTap(i),
-                        child: Center(
-                          child: Text(
-                            '${puzzle.chips[i]}',
-                            style: TextStyle(
-                              fontSize: size * 0.33,
-                              fontWeight: FontWeight.w800,
-                              color: picked.contains(i) ? scheme.onPrimary : scheme.onSurface,
+            Flexible(
+              child: SingleChildScrollView(
+                child: SwipeSelect(
+                  isSelected: picked.contains,
+                  onSelect: onSwipePick,
+                  onUnselect: onSwipeUnpick,
+                  child: Wrap(
+                    key: const Key('фишки'),
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (var i = 0; i < puzzle.chips.length; i += 1)
+                        SwipeTarget(
+                          index: i,
+                          child: SizedBox(
+                            width: size,
+                            height: size,
+                            child: Material(
+                              color: picked.contains(i) ? scheme.primary : scheme.surfaceContainerHighest,
+                              shape: CircleBorder(side: BorderSide(
+                                color: picked.contains(i) ? scheme.primary : scheme.outlineVariant,
+                                width: 2,
+                              )),
+                              child: InkWell(
+                                key: Key('фишка$i'),
+                                customBorder: const CircleBorder(),
+                                onTap: () => onTap(i),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${puzzle.chips[i]}',
+                                      style: TextStyle(
+                                        fontSize: SumTargetDisplay.tileFontSize(size),
+                                        fontWeight: FontWeight.w800,
+                                        color: picked.contains(i) ? scheme.onPrimary : scheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                    ],
                   ),
-                  ),
-              ],
+                ),
               ),
             ),
           ],

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_shell.dart' show GameExit;
 import 'package:psygames_flutter/shell/hub_screen.dart' as hub;
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
@@ -188,13 +189,16 @@ void main() {
           .data,
       '${L.t('unitLevelShort')} 7',
     );
+    final pipes = find.byKey(const ValueKey('hub-card-/games/spatial-lab?mode=net'));
+    await t.ensureVisible(pipes);
+    await t.tap(pipes);
+    await t.pumpAndSettle();
     expect(
-      t
-          .widget<Text>(
-            find.byKey(const ValueKey('hub-level-/games/spatial-lab?mode=net')),
-          )
-          .data,
-      '${L.t('unitLevelShort')} 11',
+      find.descendant(
+        of: find.byKey(const ValueKey('hub-mode-/games/spatial-lab?mode=net')),
+        matching: find.text('${L.t('unitLevelShort')} 11'),
+      ),
+      findsOneWidget,
     );
   });
 
@@ -251,6 +255,58 @@ void main() {
     await t.tap(find.byKey(const ValueKey('hub-card-/games/goods-sort')));
     expect(selected, '/games/goods-sort');
     expect(find.byKey(const ValueKey('hub-grid-scroll')), findsOneWidget);
+  });
+
+  testWidgets('group picker keeps the shared tabs below Play and routes tab taps', (
+    t,
+  ) async {
+    await boot(t, '/games/span', width: 320, scale: 1.6,
+        brightness: Brightness.dark);
+    final state = t.widget<hub.HubScreen>(find.byType(hub.HubScreen)).state;
+    final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+    final result = nav.push<hub.HubCardTap>(
+      MaterialPageRoute(builder: (_) => SpatialHubScreen(state: state)),
+    );
+    await t.runAsync(() async {
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 40));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    await t.pumpAndSettle();
+    final group = find.byKey(const Key('hub-card-/games/spatial-lab?mode=twiddle'));
+    await t.ensureVisible(group);
+    await t.tap(group);
+    await t.pumpAndSettle();
+    final tabBar = find.byType(NativeTabBar);
+    final play = find.byKey(const Key('hub-mode-play'));
+    expect(tabBar, findsOneWidget);
+    expect(t.widget<NativeTabBar>(tabBar).active, '/games');
+    expect(t.getRect(play).bottom, lessThanOrEqualTo(t.getRect(tabBar).top));
+    await t.tap(find.byKey(const ValueKey('native-tab-/pet')));
+    await t.pumpAndSettle();
+    final value = await result;
+    expect(value?.tab, isTrue);
+    expect(value?.route, '/pet');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('mode picker keeps Synapse and the actionable bug in the header', (t) async {
+    var reports = 0;
+    GameExit.feedback = () => reports++;
+    addTearDown(() => GameExit.feedback = null);
+    await boot(t, '/games/spatial-hub', spatial: true, width: 320, scale: 1.5);
+    final group = find.byKey(const Key('hub-card-/games/puzzles?mode=Slide'));
+    await t.ensureVisible(group);
+    await t.tap(group);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('hub-mode-synapse')), findsOneWidget);
+    final bug = find.byKey(const Key('game-feedback'));
+    expect(bug, findsOneWidget);
+    await t.tap(bug);
+    expect(reports, 1);
+    expect(find.byKey(const Key('hub-mode-play')), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets(

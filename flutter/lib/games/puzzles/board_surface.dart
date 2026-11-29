@@ -69,6 +69,10 @@ Map<int, Color> puzzleBoardSurface(
       5: unmarked, // user's steel-blue rail; printed track clues stay black
     },
     'Flip' => {0: paper, 1: GameColors.auroraDark.boardLine, 2: paper},
+    'Tents' => {
+      0: paper,
+      2: Color.lerp(paper, GameColors.aurora(brightness).correct, .23)!,
+    },
     'Rectangles' ||
     'Map' ||
     'Net' ||
@@ -77,7 +81,6 @@ Map<int, Color> puzzleBoardSurface(
     'Range' ||
     'Palisade' ||
     'Light Up' ||
-    'Tents' ||
     'Dominosa' ||
     'Loopy' ||
     'Galaxies' ||

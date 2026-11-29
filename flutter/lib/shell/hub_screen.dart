@@ -7,6 +7,7 @@ import 'aurora_glass.dart';
 import 'catalog.dart';
 import 'chrome_art.dart';
 import 'hub_art.dart';
+import 'hub_mode_picker.dart';
 import 'native_tabs.dart';
 import 'tab_chrome.dart';
 import 'level_ladder.dart';
@@ -45,6 +46,7 @@ class HubScreen extends StatefulWidget {
     this.header,
     this.isNative,
     this.onCardTap,
+    this.modeGroups = const [],
   });
 
   final SharedState state;
@@ -72,8 +74,19 @@ class HubScreen extends StatefulWidget {
   /// Optional legacy spatial-host receiver; normal hubs return [HubCardTap].
   final ValueChanged<String>? onCardTap;
 
+  /// Optional groups for display only; launch and save identifiers stay on
+  /// each original card. The same hub search also sees the nested modes.
+  final List<HubModeGroup> modeGroups;
+
   @override
   State<HubScreen> createState() => _HubScreenState();
+}
+
+class HubModeGroup {
+  const HubModeGroup(this.titleKey, this.routes, {this.extras = const []});
+  final String titleKey;
+  final List<String> routes;
+  final List<HubCard> extras;
 }
 
 /// Карточка развилки: куда ведёт, как называется, чем отличается.
@@ -237,6 +250,8 @@ String? hubIconFile(Map<String, dynamic> index, HubCard c) =>
 
 class _HubScreenState extends State<HubScreen> {
   List<HubCard>? _cards;
+  final _groupMembers = <String, List<HubCard>>{};
+  final _groupRepresentatives = <String, HubCard>{};
   Map<String, dynamic> _icons = const {};
   Map<String, dynamic> _hubArt = const {};
   List<GameSuite> _suites = const [];
@@ -433,6 +448,31 @@ class _HubScreenState extends State<HubScreen> {
     );
     final j = jsonDecode(raw) as Map<String, dynamic>;
     final cards = _visibleFor(_cardsFor(j), j);
+    final allModes = <String, HubCard>{
+      for (final card in cards) card.route: card,
+    };
+    for (final group in widget.modeGroups) {
+      final byRoute = {
+        for (final extra in group.extras) extra.route: extra,
+        ...allModes,
+      };
+      if (!group.routes.every(byRoute.containsKey)) continue;
+      final modes = group.routes.map((route) => byRoute[route]!).toList();
+      final primary = modes.first;
+      final representative = HubCard(
+        route: primary.route,
+        icon: primary.icon,
+        nameKey: group.titleKey,
+        descKey: '',
+        type: null,
+        levelKey: primary.levelKey,
+      );
+      _groupMembers[primary.route] = modes;
+      for (final mode in modes) {
+        _groupRepresentatives[mode.route] = representative;
+        allModes.putIfAbsent(mode.route, () => mode);
+      }
+    }
     final meta =
         (j['meta'] as Map<String, dynamic>)[widget.hubRoute]
             as Map<String, dynamic>?;
@@ -455,7 +495,7 @@ class _HubScreenState extends State<HubScreen> {
 
     // Уровень каждой игры — из ОБЩЕЙ памяти, той же, что у веб-половины: на
     // карточке видно, где человек остановился, без захода в игру.
-    for (final c in cards) {
+    for (final c in allModes.values) {
       // 🔴 КЛЮЧ УРОВНЯ БЕРЁТСЯ ИЗ ДАННЫХ, А АДРЕС — ТОЛЬКО ЗАПАСНОЙ ВАРИАНТ.
       // Вывод ключа из адреса верен для 110 карточек из 113 и ВРЁТ для трёх:
       // Шульте пишет уровень как `schulte_table`, два режима «Лаборатории» —
@@ -508,10 +548,7 @@ class _HubScreenState extends State<HubScreen> {
       if ((c.type ?? '').isNotEmpty) c.type!,
       if (c.desc.isNotEmpty) c.desc,
     ].join(' · ');
-    final suite = GameSuites.of(c.route, _suites);
-    final modes = suite == null
-        ? const <SuiteMode>[]
-        : GameSuites.openModes(widget.state, suite);
+    final modes = _modeNames(c);
     if (modes.length < 2) {
       // ⚠️ ДВЕ СТРОКИ, А НЕ СКОЛЬКО ВЫЙДЕТ. На снимке описания растягивали карточку на четыре
       // строки, и в экран помещалось три с половиной карточки из восьми — то есть развилка
@@ -524,7 +561,7 @@ class _HubScreenState extends State<HubScreen> {
         if (text.isNotEmpty)
           Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
         Text(
-          modes.map((m) => L.t(m.labelKey)).join(' · '),
+          modes.join(' · '),
           key: ValueKey('hub-modes-${c.route}'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -536,6 +573,15 @@ class _HubScreenState extends State<HubScreen> {
         ),
       ],
     );
+  }
+
+  List<String> _modeNames(HubCard card) {
+    final group = _groupMembers[card.route];
+    if (group != null) return group.map((m) => m.name).toList();
+    final suite = GameSuites.of(card.route, _suites);
+    if (suite == null) return const [];
+    return GameSuites.openModes(widget.state, suite)
+        .map((mode) => L.t(mode.labelKey)).toList();
   }
 
   CatalogEntry? _entry(HubCard c) {
@@ -557,15 +603,53 @@ class _HubScreenState extends State<HubScreen> {
     final e = _entry(c);
     if (_skill != null && e?.skillKey != _skill) return false;
     if (_query.trim().isEmpty) return true;
-    if (e != null) return _catalog!.matches(e, _query, null);
-    return c.name.toLowerCase().contains(_query.trim().toLowerCase());
+    final group = _groupRepresentatives[c.route];
+    if (e != null) {
+      final catalogMatch = _catalog!.matches(e, _query, null);
+      if (catalogMatch || group == null) return catalogMatch;
+    }
+    final query = _query.trim().toLowerCase();
+    return c.name.toLowerCase().contains(query) ||
+        (group?.name.toLowerCase().contains(query) ?? false);
   }
 
-  void _openCard(HubCard c) {
+  Future<void> _openCard(HubCard c) async {
+    var route = c.route;
+    final group = _groupMembers[route];
+    if (group != null) {
+      final scheme = Theme.of(context).colorScheme;
+      final matched = _query.trim().isEmpty ? c.route : group.firstWhere(
+        _shows, orElse: () => group.first,
+      ).route;
+      final selected = await Navigator.of(context).push<HubModeChoice>(
+        MaterialPageRoute(builder: (_) => HubModePicker(
+          title: c.name,
+          initialRoute: matched,
+          tabAccent: WebTheme.accent(widget.state),
+          options: [
+            for (final mode in group)
+              (
+                route: mode.route,
+                name: mode.name,
+                description: mode.desc,
+                art: HubArt.resolve(_hubArt, mode.route, scheme.brightness),
+                icon: hubIcon(mode.icon),
+                level: _levels[mode.route] ?? 1,
+              ),
+          ],
+        )),
+      );
+      if (selected == null || !mounted) return;
+      if (selected.tab) {
+        Navigator.of(context).pop(HubCardTap(selected.route, tab: true));
+        return;
+      }
+      route = selected.route;
+    }
     if (widget.onCardTap != null) {
-      widget.onCardTap!(c.route);
+      widget.onCardTap!(route);
     } else {
-      Navigator.of(context).pop(HubCardTap(c.route));
+      Navigator.of(context).pop(HubCardTap(route, groupedMode: group != null));
     }
   }
 
@@ -610,40 +694,46 @@ class _HubScreenState extends State<HubScreen> {
     );
   }
 
-  void _details(HubCard c) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (ctx) => SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(ctx).height * .7,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(c.name, style: Theme.of(ctx).textTheme.titleLarge),
-              const SizedBox(height: 12),
-              Text('${L.t('unitLevelShort')} ${_levels[c.route] ?? 1}'),
-              _subtitle(c, Theme.of(ctx).colorScheme),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                icon: const Icon(Icons.play_arrow),
-                label: Text(L.t('start')),
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  _openCard(c);
-                },
-              ),
-            ],
+  void _details(HubCard c) {
+    if (_groupMembers.containsKey(c.route)) {
+      _openCard(c);
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * .7,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(c.name, style: Theme.of(ctx).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                Text('${L.t('unitLevelShort')} ${_levels[c.route] ?? 1}'),
+                _subtitle(c, Theme.of(ctx).colorScheme),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(L.t('start')),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _openCard(c);
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   /// 🔴 КАРТОЧКА ИГРЫ В РАЗВИЛКЕ — КРУПНАЯ КАРТИНКА, БЕЗ РАМКИ (Денис 13.11.2026:
   /// «у него большие были — уменьшили и вогнали в рамку», «делай без рамки, стилизацию
@@ -654,16 +744,14 @@ class _HubScreenState extends State<HubScreen> {
     final scheme = theme.colorScheme;
     final file = hubIconFile(_icons, c);
     final artwork = HubArt.resolve(_hubArt, c.route, theme.brightness);
-    final suite = GameSuites.of(c.route, _suites);
-    final modes = suite == null
-        ? const <SuiteMode>[]
-        : GameSuites.openModes(widget.state, suite);
+    final modes = _modeNames(c);
+    final group = _groupMembers.containsKey(c.route);
     final level = '${L.t('unitLevelShort')} ${_levels[c.route] ?? 1}';
     Widget fallback() => file == null
         ? Icon(hubIcon(c.icon), size: 40)
         : Image.asset('assets/game_icons/$file', fit: BoxFit.contain);
     return Semantics(
-      label: '${c.name}, $level',
+      label: group ? c.name : '${c.name}, $level',
       button: true,
       child: Material(
         color: scheme.surfaceContainerLow,
@@ -711,9 +799,7 @@ class _HubScreenState extends State<HubScreen> {
                         top: 6,
                         end: 6,
                         child: Tooltip(
-                          message: modes
-                              .map((m) => L.t(m.labelKey))
-                              .join(' · '),
+                          message: modes.join(' · '),
                           child: DecoratedBox(
                             key: ValueKey('hub-modes-badge-${c.route}'),
                             decoration: BoxDecoration(
@@ -774,7 +860,7 @@ class _HubScreenState extends State<HubScreen> {
                             style: TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant),
                             child: _subtitle(c, scheme),
                           ),
-                          Text(
+                          if (!group) Text(
                             level,
                             key: ValueKey('hub-level-${c.route}'),
                             style: TextStyle(
@@ -919,7 +1005,14 @@ class _HubScreenState extends State<HubScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final all = _cards;
-    final cards = all?.where(_shows).toList();
+    final seen = <String>{};
+    final cards = all == null ? null : [
+      for (final card in all)
+        if ((_groupMembers[_groupRepresentatives[card.route]?.route]
+                ?.any(_shows) ?? _shows(card)) &&
+            seen.add(_groupRepresentatives[card.route]?.route ?? card.route))
+          _groupRepresentatives[card.route] ?? card,
+    ];
     final skills = all == null ? const <String>[] : _skills(all);
     if (ChromeArt.aurora(context)) return _aurora(cards, skills);
     return Scaffold(
@@ -1081,8 +1174,9 @@ class _HubScreenState extends State<HubScreen> {
 
 /// Что вернул хаб оболочке: человек выбрал вот этот маршрут.
 class HubCardTap {
-  const HubCardTap(this.route, {this.replace = false, this.tab = false});
+  const HubCardTap(this.route, {this.replace = false, this.tab = false, this.groupedMode = false});
   final String route;
+  final bool groupedMode;
 
   /// A tab selection closes the nested hub; it must not reopen on game return.
   final bool tab;

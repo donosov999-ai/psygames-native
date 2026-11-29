@@ -138,6 +138,8 @@ class AuroraTabHeader extends StatelessWidget {
     this.settingsKey,
     this.subtitleKey,
     this.leading,
+    this.trailingAction,
+    this.maxTitleLines = 2,
   });
   final String route;
   final String title;
@@ -145,6 +147,8 @@ class AuroraTabHeader extends StatelessWidget {
 
   /// Nested hubs share the root chrome, but retain their ordinary Back action.
   final Widget? leading;
+  final Widget? trailingAction;
+  final int maxTitleLines;
   final Widget? pet;
   final ValueChanged<String>? onOpen;
   final Key? petKey, settingsKey, subtitleKey;
@@ -226,8 +230,10 @@ class AuroraTabHeader extends StatelessWidget {
           ),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
-          maxLines: 2,
-        )..layout(maxWidth: math.max(40, box.maxWidth - 188));
+          maxLines: maxTitleLines,
+        )..layout(
+          maxWidth: math.max(40, box.maxWidth - 188),
+        );
         titleSlot = math.max(titleSlot, painter.height);
         painter.dispose();
       }
@@ -262,7 +268,7 @@ class AuroraTabHeader extends StatelessWidget {
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
                         title,
-                        maxLines: 2,
+                        maxLines: maxTitleLines,
                         overflow: TextOverflow.ellipsis,
                         style: titleStyle.copyWith(color: text),
                       ),
@@ -288,36 +294,36 @@ class AuroraTabHeader extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            action(
-              petKey,
-              L.t('tabPet'),
-              pet ??
-                  (PetHost.ready
-                      ? GamePet(
-                          state: PetHost.state!,
-                          origin: PetHost.origin!,
-                          size: GamePet.headerSize,
-                          focusFace: true,
-                          framelessFace: true,
-                        )
-                      : Icon(Icons.pets_outlined, size: 26, color: secondary)),
-              '/pet',
-            ),
-            const SizedBox(width: 8),
-            action(
-              settingsKey,
-              L.t('settings'),
-              Image.asset(
-                'assets/aurora_game_chrome/home_icons_approved/settings.png',
-                width: GamePet.headerSize,
-                height: GamePet.headerSize,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) =>
-                    IonIcon('settings-outline', size: GamePet.headerSize, color: text),
+              const SizedBox(width: 8),
+              action(
+                petKey,
+                L.t('tabPet'),
+                pet ??
+                    (PetHost.ready
+                        ? GamePet(
+                            state: PetHost.state!,
+                            origin: PetHost.origin!,
+                            size: GamePet.headerSize,
+                            focusFace: true,
+                            framelessFace: true,
+                          )
+                        : Icon(Icons.pets_outlined, size: 26, color: secondary)),
+                '/pet',
               ),
-              '/settings',
-            ),
+              const SizedBox(width: 8),
+              trailingAction ?? action(
+                settingsKey,
+                L.t('settings'),
+                Image.asset(
+                  'assets/aurora_game_chrome/home_icons_approved/settings.png',
+                  width: GamePet.headerSize,
+                  height: GamePet.headerSize,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) =>
+                      IonIcon('settings-outline', size: GamePet.headerSize, color: text),
+                ),
+                '/settings',
+              ),
           ],
         ),
       );

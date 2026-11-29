@@ -1405,7 +1405,7 @@ class _Header extends StatelessWidget {
                 tooltip: L.t('levelMap'),
               ),
             if (onFeedback != null)
-              _GameHeaderBug(onPressed: onFeedback!),
+              GameHeaderBug(onPressed: onFeedback!),
             if (onBack != null)
               IconButton(onPressed: onBack, icon: const Icon(Icons.arrow_back), tooltip: L.t('back')),
           ],
@@ -1430,8 +1430,8 @@ class _GameHeaderPet extends StatelessWidget {
 
 /// The floating report control keeps its own look. Only the game header uses
 /// a larger red glyph without a visual caption.
-class _GameHeaderBug extends StatelessWidget {
-  const _GameHeaderBug({required this.onPressed});
+class GameHeaderBug extends StatelessWidget {
+  const GameHeaderBug({super.key, required this.onPressed});
   final VoidCallback onPressed;
 
   @override
@@ -1597,7 +1597,7 @@ class _AuroraHeader extends StatelessWidget {
             action(Icons.map_outlined, L.t('levelMap'), onLevelMap!,
                 key: const Key('game-level-map')),
         ],
-        if (onFeedback != null) _GameHeaderBug(onPressed: onFeedback!),
+        if (onFeedback != null) GameHeaderBug(onPressed: onFeedback!),
       ]),
     );
   }

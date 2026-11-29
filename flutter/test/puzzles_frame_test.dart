@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
+import 'package:psygames_flutter/games/puzzles/sprite_atlas.dart';
 
 /// 🔴 РИСУНОК СВЕРЯЕТСЯ С ЖИВЫМ ДВИЖКОМ, А НЕ С ПРИДУМАННОЙ СТРОКОЙ.
 ///
@@ -28,6 +29,27 @@ void main() {
 
   late TathamEngine engine;
   setUp(() => engine = TathamEngine.open(libPath));
+
+  test('Tents and Undead stamp complete native glyphs without changing the engine frame', () {
+    expect(engine.start(engine.indexOf('Tents'), '8x8', 20261129), isTrue);
+    final tents = PuzzleFrame.parse(engine.draw());
+    final trees = puzzleSpriteStamps(tents, 'Tents').values;
+    expect(trees.where((s) => s.piece == PuzzlePiece.tree), isNotEmpty);
+    expect(trees.where((s) => s.piece == PuzzlePiece.tent), isEmpty);
+    expect(engine.solve(), isTrue);
+    final solved = puzzleSpriteStamps(PuzzleFrame.parse(engine.draw()), 'Tents').values;
+    expect(solved.where((s) => s.piece == PuzzlePiece.tent).length,
+        trees.where((s) => s.piece == PuzzlePiece.tree).length);
+    expect(puzzleSpriteStamps(tents, 'Undead'), isEmpty);
+    expect(engine.start(engine.indexOf('Undead'), '4x4de', 20261129), isTrue);
+    final undead = PuzzleFrame.parse(engine.draw());
+    final monsters = puzzleSpriteStamps(undead, 'Undead').values;
+    expect(monsters.map((s) => s.piece).toSet(),
+        {PuzzlePiece.ghost, PuzzlePiece.vampire, PuzzlePiece.zombie});
+    expect(engine.solve(), isTrue);
+    final solvedMonsters = puzzleSpriteStamps(PuzzleFrame.parse(engine.draw()), 'Undead');
+    expect(solvedMonsters.length, greaterThan(monsters.length));
+  });
 
   test('🔴 ни один примитив не теряется молча: все 42 игры разбираются целиком', () {
     final bad = <String>[];

@@ -221,7 +221,7 @@ void main() {
    * До этого проба требовала, чтобы решатель ПОДНИМАЛ ступень, — то есть закрепляла
    * дефект: веб (`frontend/app/games/puzzles.tsx`, «разбор») ступень за просмотр ответа
    * не двигает ни вверх, ни вниз, а отчёты тестировщиков 8a1b20d6 и 67561a7f были ровно
-   * про этот исход. Теперь проба держит правильное: ответ показан, «Дальше» есть,
+   * про этот исход. Теперь проба держит правильное: ответ показан, видна кнопка повтора,
    * ступень прежняя, следующая раздача — на той же ступени.
    */
   testWidgets('🔴 «Показать решение» доводит доску до ответа, но ступень не двигает', (tester) async {
@@ -231,14 +231,19 @@ void main() {
     await tester.tap(find.byTooltip('Показать решение'));
     await tester.pump();
 
-    expect(find.byKey(const Key('next')), findsOneWidget, reason: 'ответ показан — дальше идти можно');
+    final retry = find.byKey(const Key('puzzle-solution-retry'));
+    expect(retry, findsOneWidget, reason: 'после разбора доступен повтор');
+    expect(find.byKey(const Key('next')), findsNothing,
+        reason: 'просмотр не открывает следующий уровень');
+    expect(PuzzlesScreen.debugEngine!.status, 1);
     expect(state.get('psygames_puzzles_solo_level_nzt48'), '1',
         reason: 'ступень за просмотр ответа не растёт — как в вебе');
 
-    // «Дальше» раздаёт новую доску той же ступени, а не оставляет решённую.
-    await tester.tap(find.byKey(const Key('next')));
+    await tester.tap(retry);
     await tester.pump();
     expect(find.byKey(const Key('next')), findsNothing);
+    expect(retry, findsNothing);
+    expect(PuzzlesScreen.debugEngine!.status, 0);
     expect(find.text('1/5'), findsOneWidget);
   });
 

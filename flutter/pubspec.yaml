@@ -143,6 +143,7 @@ flutter:
   shaders:
     - shaders/gem_palette.frag
   assets:
+    - assets/puzzle_pieces/
     - assets/language_design/
     - assets/palette_pilot/
     # Игровая рамка «Авроры» — пилот Codex «стекло и камни» (31.10): подложки, фон, кнопки-шары;

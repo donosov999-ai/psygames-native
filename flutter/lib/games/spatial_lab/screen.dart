@@ -431,26 +431,28 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       children: [
-        Text(L.t('mode'), style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final m in LabMode.values)
-              ChoiceChip(
-                key: Key('упражнение-${m.name}'),
-                label: Text(labModeWord(m)),
-                selected: _mode == m,
-                onSelected: (_) => setState(() {
-                  _mode = m;
-                  _chosenLevel = _ladders[m]!.level;
-                  _deal = null;
-                }),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
+        if (!GamePreset.flag('hubModePicked')) ...[
+          Text(L.t('mode'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in LabMode.values)
+                ChoiceChip(
+                  key: Key('упражнение-${m.name}'),
+                  label: Text(labModeWord(m)),
+                  selected: _mode == m,
+                  onSelected: (_) => setState(() {
+                    _mode = m;
+                    _chosenLevel = _ladders[m]!.level;
+                    _deal = null;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
         Text(L.t('level'), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 6),
         Row(

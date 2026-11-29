@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import '../../shell/direction_pad.dart';
@@ -32,6 +33,7 @@ import 'recovery.dart';
 import 'lesson.dart';
 import 'ladder.dart';
 import 'step_title.dart';
+import 'sprite_atlas.dart';
 import 'undead_glyph.dart';
 import 'zoom.dart';
 import 'board_surface.dart';
@@ -98,6 +100,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   List<PuzzleStep> _steps = const [];
 
   PuzzleFrame _frame = const PuzzleFrame([], []);
+  Map<PuzzlePiece, ui.Image> _sprites = const {};
+  Map<int, PuzzleSpriteStamp> _spriteStamps = const {};
   Rect? _viewport;
   List<List<int>> _palette = const [];
   ({int w, int h}) _size = (w: 0, h: 0);
@@ -156,7 +160,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 
   Future<void> _boot() async {
     await _prepareMode();
-    if (_failure != null) return;
+    if (!mounted || _failure != null) return;
+    if (_mode.engineName == 'Tents' || _mode.engineName == 'Undead') {
+      unawaited(_loadSprites());
+    }
     try {
       final engine = TathamEngine.openPlatform(path: widget.libraryPath);
       final index = engine.indexOf(_mode.engineName);
@@ -197,6 +204,17 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     }
   }
 
+  Future<void> _loadSprites() async {
+    final images = await loadPuzzleSprites(_mode.engineName);
+    if (!mounted) {
+      for (final image in images.values) {
+        image.dispose();
+      }
+      return;
+    }
+    setState(() => _sprites = images);
+  }
+
   /// Умеет ли движок решать ЭТУ игру — флаг берётся у автора, а не из нашего списка.
   bool _canSolve = false;
 
@@ -234,10 +252,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
             for (var i = 0; i < shown && i < steps.length; i++)
               ...(steps[i].payload as List<String>),
           ];
+          final frame = PuzzleFrame.parse(lines);
           return CustomPaint(
             size: Size(side, side),
             painter: PuzzlePainter(
-              frame: PuzzleFrame.parse(lines),
+              frame: frame,
+              sprites: _sprites,
+              spriteStamps: puzzleSpriteStamps(frame, _mode.engineName),
               palette: _palette,
               surfaceColours: surface,
               numberedTileMode: _numberedTileMode,
@@ -325,6 +346,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     final finished = status != 0 && !_resultRecorded && !_solverUsed;
     setState(() {
       _frame = frame;
+      _spriteStamps = puzzleSpriteStamps(frame, _mode.engineName);
       if (_mode.engineName == 'Undead' || _mode.engineName == 'Dominosa') {
         _viewport ??= puzzleInkBounds(frame, _size);
       }
@@ -420,6 +442,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   void dispose() {
     _holdTimer?.cancel();
     unawaited(_feedback.dispose());
+    for (final image in _sprites.values) {
+      image.dispose();
+    }
     super.dispose();
   }
 
@@ -652,6 +677,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
           status: _status,
           moved: (_engine?.statePos ?? 0) > _dealPos,
           palette: _palette,
+          sprites: _sprites,
           onDigit: _digit,
           onArrow: _arrow,
           onDiagonal: _diagonal,
@@ -763,6 +789,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                           painter: PuzzlePainter(
                             frame: _frame,
                             palette: _palette,
+                            sprites: _sprites,
+                            spriteStamps: _spriteStamps,
                             surfaceColours: surface,
                             numberedTileMode: _numberedTileMode,
                             numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),
@@ -924,6 +952,7 @@ class _Toolbar extends StatelessWidget {
     required this.status,
     this.moved = true,
     this.palette = const [],
+    this.sprites = const {},
     required this.onDigit,
     required this.onArrow,
     required this.onDiagonal,
@@ -943,6 +972,7 @@ class _Toolbar extends StatelessWidget {
 
   /// Палитра движка — клавиши «Нежити» рисуют чудовищ теми же цветами, что доска.
   final List<List<int>> palette;
+  final Map<PuzzlePiece, ui.Image> sprites;
   final void Function(int) onDigit;
   final void Function(int side) onArrow;
   final void Function(String digit) onDiagonal;
@@ -1030,6 +1060,7 @@ class _Toolbar extends StatelessWidget {
                                     key: Key('undead-glyph-$v'),
                                     monster: undeadMonsterForKey(v),
                                     palette: palette,
+                                    sprite: sprites[undeadPiece(undeadMonsterForKey(v))],
                                   ),
                                 ),
                               )

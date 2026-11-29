@@ -11,9 +11,12 @@
 /// деление C заменено вещественным — на размере клавиши разница меньше точки.
 library;
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import 'frame.dart' show engineColour;
+import 'sprite_atlas.dart';
 
 /// Номер чудовища движка по клавише: 1 — призрак, 2 — вампир, 3 — зомби (`undead.c:1931`;
 /// у движка зомби — 4, это битовая маска).
@@ -21,7 +24,7 @@ int undeadMonsterForKey(int key) => switch (key) { 1 => 1, 2 => 2, 3 => 4, _ => 
 
 /// Клавиша «Нежити»: чудовище движка размером [size].
 class UndeadMonsterGlyph extends StatelessWidget {
-  const UndeadMonsterGlyph({super.key, required this.monster, required this.palette, this.size = 34});
+  const UndeadMonsterGlyph({super.key, required this.monster, required this.palette, this.size = 34, this.sprite});
 
   /// Номер чудовища движка: 1 призрак, 2 вампир, 4 зомби.
   final int monster;
@@ -29,11 +32,14 @@ class UndeadMonsterGlyph extends StatelessWidget {
   /// Палитра движка «Нежити» (`TathamEngine.colours`): RGB 0–255 по индексам `COL_*`.
   final List<List<int>> palette;
   final double size;
+  final ui.Image? sprite;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
         dimension: size,
-        child: CustomPaint(painter: _MonsterPainter(monster, palette, Theme.of(context).colorScheme.onSurface)),
+        child: sprite != null
+            ? RawImage(image: sprite, fit: BoxFit.contain, filterQuality: FilterQuality.medium)
+            : CustomPaint(painter: _MonsterPainter(monster, palette, Theme.of(context).colorScheme.onSurface)),
       );
 }
 

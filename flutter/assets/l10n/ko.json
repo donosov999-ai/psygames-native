@@ -1,4 +1,7 @@
 {
+"spatialGroupNumbers":"보드 위의 숫자",
+"spatialGroupLoops":"고리",
+"spatialGroupExit":"출구 열기",
 "a11yBack":"뒤로",
 "a11yCard":"카드",
 "a11yCatAbility":"능력",
