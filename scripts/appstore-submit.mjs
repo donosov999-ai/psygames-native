@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { createSign } from 'node:crypto';
-import { replaceReviewedDraft } from './appstore-replace-draft.mjs';
+import { inspectReviewedDraft, replaceReviewedDraft } from './appstore-replace-draft.mjs';
 
 const KEY_ID = process.env.APPLE_API_KEY_ID;
 const ISSUER = process.env.APPLE_API_ISSUER;
@@ -80,11 +80,19 @@ const versions = await call('GET', `/apps/${app.id}/appStoreVersions?limit=50`);
 let version = versions.data.find((candidate) => candidate.attributes.platform === 'IOS' && candidate.attributes.versionString === VERSION);
 console.log(`Версия App Store: ${version ? version.attributes.appStoreState : 'ещё не создана'}`);
 const editableStates = new Set(['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW']);
+const previous = REPLACE ? versions.data.find(candidate =>
+  candidate.attributes.platform === 'IOS' && candidate.attributes.versionString === REPLACE) : null;
+const draft = { call, appId: app.id, previous,
+  versionId: REPLACE_VERSION_ID, submissionId: REPLACE_SUBMISSION_ID };
 if (version && !editableStates.has(version.attributes.appStoreState)) {
   console.log(`Изменение не требуется: ${VERSION} уже ${version.attributes.appStoreState}`);
   process.exit(0);
 }
 if (CONFIRM !== `submit-${VERSION}`) {
+  if (REPLACE) {
+    await inspectReviewedDraft(draft);
+    console.log(`Проверено без отзыва: ${REPLACE}, точная заявка и медиа RU/EN`);
+  }
   console.log(`Только проверка. Для отправки нужен APPSTORE_CONFIRM=submit-${VERSION}`);
   process.exit(0);
 }
@@ -93,11 +101,8 @@ if (REPLACE) {
   if (version || REPLACE === VERSION || !REPLACE_VERSION_ID || !REPLACE_SUBMISSION_ID) {
     throw new Error('Replacement requires an exact old draft and submission ID and no existing new version');
   }
-  const previous = versions.data.find(candidate =>
-    candidate.attributes.platform === 'IOS' && candidate.attributes.versionString === REPLACE);
   version = await replaceReviewedDraft({
-    call, appId: app.id, previous, versionId: REPLACE_VERSION_ID,
-    submissionId: REPLACE_SUBMISSION_ID, versionString: VERSION, buildId: build.id,
+    ...draft, versionString: VERSION, buildId: build.id,
   });
 } else if (version?.attributes.appStoreState !== 'READY_FOR_REVIEW') {
   for (const state of ['READY_FOR_REVIEW', 'WAITING_FOR_REVIEW']) {
