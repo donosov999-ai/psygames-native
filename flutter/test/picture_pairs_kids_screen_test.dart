@@ -39,7 +39,7 @@ void main() {
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
     SharedPreferences.setMockInitialValues({
       levelKey: '$level',
-      if (profile != null) 'psygames_active_profile': profile,
+      'psygames_active_profile': ?profile,
       if (kidsStep != null) kidsKey: '$kidsStep',
     });
     state = await SharedState.open();
