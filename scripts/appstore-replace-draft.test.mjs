@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replaceReviewedDraft } from './appstore-replace-draft.mjs';
 
-function fixture({ extraItem = false, mediaLost = false, outdated = false, otherVersion = false } = {}) {
+function fixture({ extraItem = false, mediaLost = false, outdated = false, otherVersion = 'none' } = {}) {
   const previous = { id: 'old-draft', attributes: {
     platform: 'IOS', versionString: '2.74.5', releaseType: 'MANUAL',
     copyright: 'PsyGames', appStoreState: outdated ? 'PENDING_DEVELOPER_RELEASE' : 'IN_REVIEW',
@@ -30,8 +30,11 @@ function fixture({ extraItem = false, mediaLost = false, outdated = false, other
           items: { data: extraItem ? [{ id: 'item' }, { id: 'other' }] : [{ id: 'item' }] } },
       }, {
         id: 'other-review', attributes: { state: 'WAITING_FOR_REVIEW' },
-        relationships: { appStoreVersionForReview: { data: otherVersion ? { id: 'another-draft' } : null } },
+        relationships: { appStoreVersionForReview: { data: otherVersion === 'none' ? null : { id: 'another-draft' } } },
       }] };
+    }
+    if (path === '/appStoreVersions/another-draft' && method === 'GET') {
+      return { data: { attributes: { platform: 'IOS', versionString: '2.74.2', appStoreState: otherVersion } } };
     }
     if (path === '/reviewSubmissions/old-review' && method === 'PATCH') {
       assert.deepEqual(request.data.attributes, { canceled: true });
@@ -73,9 +76,16 @@ test('does not withdraw a submission with another item', async () => {
 });
 
 test('does not touch another active iOS version review', async () => {
-  const { trace, request } = fixture({ otherVersion: true });
+  const { trace, request } = fixture({ otherVersion: 'WAITING_FOR_REVIEW' });
   await assert.rejects(replaceReviewedDraft(request), /another active iOS version/);
   assert.ok(trace.every(x => x.method === 'GET'));
+});
+
+test('leaves independent review items referencing the published version alone', async () => {
+  const { trace, request } = fixture({ otherVersion: 'READY_FOR_DISTRIBUTION' });
+  await replaceReviewedDraft(request);
+  assert.ok(trace.filter(x => x.path.includes('other-review') || x.path.includes('another-draft'))
+    .every(x => x.method === 'GET'));
 });
 
 test('does not withdraw an already approved version', async () => {
