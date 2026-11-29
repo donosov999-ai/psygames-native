@@ -98,11 +98,11 @@ void main() {
     final cards = await shownInOrder(tester, {
       'psygames_active_profile': 'kids',
     }, hub: '/games/counting-hub');
-    expect(cards.take(3), [
+    expect(cards.take(2), [
       '/games/number-run',
-      '/games/counter',
-      '/games/math-slider',
+      '/games/math-sprint',
     ]);
+    expect(cards, containsAll(['/games/counter', '/games/math-slider']));
   });
 
   for (final (profile, hub, first) in [

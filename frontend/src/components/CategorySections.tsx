@@ -13,7 +13,7 @@ import { useProfile } from '@/src/contexts/ProfileContext';
 import { useAllLevelStars } from '@/src/hooks/useAllLevelStars';
 import GameCard from '@/src/components/GameCard';
 import { filterAllowedGames } from '@/src/constants/profiles';
-import { preferredHubs, putFirst } from '@/src/constants/profileOrder';
+import { preferredHubs, putFirst, rankedGames } from '@/src/constants/profileOrder';
 import { hubBadgeCount } from '@/src/constants/hubContents';
 import {
   GAMES, CATEGORY_META, sessionTypeOf, visibleInCatalog, type GameCategory, type GameConfig,
@@ -131,6 +131,7 @@ export default function CategorySections({ categories, rows, playsByGame, onlyHu
    */
   const grouped = useMemo(() => groupBySection(visibleGames, playsByGame), [visibleGames, playsByGame]);
   const pins = prioritizeProfile ? preferredHubs(profile.id) : [];
+  const exercisePins = prioritizeProfile ? rankedGames(profile.id) : [];
   const preferredCategories = pins.flatMap((route) =>
     visibleGames.filter((g) => g.hub && g.route === route).map((g) => g.category),
   );
@@ -149,7 +150,11 @@ export default function CategorySections({ categories, rows, playsByGame, onlyHu
   return (
     <>
       {putFirst(categories, preferredCategories, (cat) => cat).map((cat) => {
-        const все = putFirst(grouped[cat] ?? [], pins, (g) => g.route);
+        const entries = grouped[cat] ?? [];
+        const все = [
+          ...putFirst(entries.filter((g) => g.hub), pins, (g) => g.route),
+          ...putFirst(entries.filter((g) => !g.hub), exercisePins, (g) => g.route),
+        ];
         if (!все || !все.length) return null;
         const games = rows ? все.slice(0, rows * cols) : все;
         const спрятано = все.length - games.length;

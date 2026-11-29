@@ -418,7 +418,7 @@ class _HubScreenState extends State<HubScreen> {
     return useRecommendations
         ? ProfileOrder.first(
             resolved,
-            ProfileOrder.games(widget.state.activeProfile, widget.hubRoute),
+            ProfileOrder.rankedGames(widget.state.activeProfile),
             (card) => card.route,
           )
         : resolved;

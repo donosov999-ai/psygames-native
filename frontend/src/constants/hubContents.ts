@@ -34,7 +34,7 @@ import type React from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 import { visibleSuiteCards } from './gameSuites';
 import { ALL_PROFILES_ALL_GAMES } from './accessPolicy';
-import { preferredGames, putFirst } from './profileOrder';
+import { rankedGames, putFirst } from './profileOrder';
 
 import { NATIVE_ONLY_ROUTES } from '@/src/constants/nativeOnlyGames';
 
@@ -599,7 +599,7 @@ export function visibleHubCards(
     if (без !== c.route && открыто.has(без)) открыто.add(c.route);
   }
   const ordered = manuallyRankedHubs.has(hubRoute) ? карточки
-    : putFirst(карточки, preferredGames(priorityProfile, hubRoute), (card) => card.route);
+    : putFirst(карточки, rankedGames(priorityProfile), (card) => card.route);
   return visibleSuiteCards(ordered, открыто, t);
 }
 

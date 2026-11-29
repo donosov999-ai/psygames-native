@@ -369,6 +369,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final v = _visible();
     final shown = c.sectionGames(v.games);
     final preferredHubs = ProfileOrder.hubs(widget.state.activeProfile);
+    final preferredGames = ProfileOrder.rankedGames(widget.state.activeProfile);
     final preferredCategories = [
       for (final route in preferredHubs)
         for (final g in shown)
@@ -377,14 +378,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final categories = ProfileOrder.first(
       c.categories, preferredCategories, (cat) => cat.id,
     );
-    List<CatalogEntry> inCategory(String id) => ProfileOrder.first(
-      [
-        ...shown.where((g) => g.category == id && g.hub),
-        ...shown.where((g) => g.category == id && !g.hub),
-      ],
-      preferredHubs,
-      (card) => card.route,
-    );
+    List<CatalogEntry> inCategory(String id) => [
+      ...ProfileOrder.first(
+        shown.where((g) => g.category == id && g.hub).toList(),
+        preferredHubs,
+        (card) => card.route,
+      ),
+      ...ProfileOrder.first(
+        shown.where((g) => g.category == id && !g.hub).toList(),
+        preferredGames,
+        (card) => card.route,
+      ),
+    ];
     var entryIndex = 0;
     final entryOrder = <CatalogEntry, int>{
       for (final cat in categories)

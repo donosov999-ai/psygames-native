@@ -18,6 +18,7 @@ import { cachedLevelValue } from '@/src/services/levelCache';
 import { заводскиеЗарядки } from '@/src/services/warmupData';
 import { resolveQuietSteps } from '@/src/services/warmupPolicy';
 import type { ProfileDef } from '@/src/constants/profiles';
+import { putFirst, rankedGames } from '@/src/constants/profileOrder';
 
 export const quietWarmups = заводскиеЗарядки.политика.тихо;
 
@@ -598,31 +599,47 @@ export function изСетки(weekday: Weekday, slot: WarmupSlot, duration: Д�
 }
 
 /** One resolver for the card and its Start action; the requested grid beats a slot default. */
+type SlotProfile = Pick<ProfileDef, 'morning_playlist' | 'evening_playlist' | 'custom_playlists'>
+  & Partial<Pick<ProfileDef, 'id'>>;
+
+// Match the exact mode before falling back to the game route. Do not
+// add an exercise to a slot that did not already offer it.
+function rankTraining(steps: PlaylistStep[], priorities: readonly string[] = []): PlaylistStep[] {
+  if (!priorities.length) return steps;
+  const exact = new Set(priorities);
+  return putFirst(steps, priorities, (step) => {
+    if (exact.has(step.game_route)) return step.game_route;
+    const route = step.game_route.split('?')[0];
+    return exact.has(route) ? route : step.game_route;
+  });
+}
+
 export function resolveSlotPlaylist(
-  profile: Pick<ProfileDef, 'morning_playlist' | 'evening_playlist' | 'custom_playlists'>,
+  profile: SlotProfile,
   slot: WarmupSlot, weekday: Weekday, duration: Длительность, allow?: AllowFn, source?: SlotPlaylistSource,
 ): PlaylistMeta {
   return { ...resolveSlot(profile, slot, weekday, duration, allow, source), slotLength: duration };
 }
 
 function resolveSlot(
-  profile: Pick<ProfileDef, 'morning_playlist' | 'evening_playlist' | 'custom_playlists'>,
+  profile: SlotProfile,
   slot: WarmupSlot, weekday: Weekday, duration: Длительность, allow?: AllowFn, source?: SlotPlaylistSource,
 ): PlaylistMeta {
+  const priorities = profile.id ? rankedGames(profile.id) : [];
   switch (slot) {
-    case 'day': return buildDayPlaylist(weekday, allow, duration, source);
+    case 'day': return buildDayPlaylist(weekday, allow, duration, source, priorities);
     case 'night': return buildNightPlaylist(weekday, duration, source);
     case 'evening': {
       const morning = resolveSlotPlaylist(profile, 'morning', weekday, 15, allow, source);
       return buildEveningWarmupPlaylist({
-        weekday, duration, allow, profileEvening: profile.evening_playlist, source,
+        weekday, duration, allow, profileEvening: profile.evening_playlist, source, priorities,
         excludeGameIds: morning.steps.map(s => s.game_id),
       });
     }
     default:
       return !изСетки(weekday, slot, duration, source?.grid) && profile.morning_playlist !== undefined
         ? buildFixedPlaylist(profile.morning_playlist, slot, weekday, allow)
-        : buildMorningWarmupPlaylist({ duration, weekday, profilePlaylists: profile.custom_playlists, allow, source });
+        : buildMorningWarmupPlaylist({ duration, weekday, profilePlaylists: profile.custom_playlists, allow, source, priorities });
   }
 }
 
@@ -695,7 +712,8 @@ export function длинаВлияет(weekday: Weekday, slot: WarmupSlot, фи�
   return !фиксПрофиля;
 }
 
-export function buildDayPlaylist(weekday: Weekday, allow?: AllowFn, duration: Длительность = 5, source?: SlotPlaylistSource): PlaylistMeta {
+export function buildDayPlaylist(weekday: Weekday, allow?: AllowFn, duration: Длительность = 5,
+                                 source?: SlotPlaylistSource, priorities?: readonly string[]): PlaylistMeta {
   const готовое = изСетки(weekday, 'day', duration, source?.grid);
   if (готовое) return изГотового(готовое, weekday, 'day', 'перерыв');
   /* Набор дня из файла назначен явно — ни профильным составом не режем, ни под
@@ -711,7 +729,8 @@ export function buildDayPlaylist(weekday: Weekday, allow?: AllowFn, duration: Д
   const steps = свойДень
     ? keepAllowed(свойДень, undefined)
     : keepAllowed([
-        ...поДлине(базаДня, [...COOLDOWN_POOL, ...TRAINING_BY_WEEKDAY[weekday]], duration)
+        ...поДлине(rankTraining(базаДня, priorities),
+          rankTraining([...COOLDOWN_POOL, ...TRAINING_BY_WEEKDAY[weekday]], priorities), duration)
           .filter((s) => s.game_id !== 'eye_gym'),
         ...глаза,
       ], allow);
@@ -757,8 +776,9 @@ export function buildEveningWarmupPlaylist(opts: {
   allow?: AllowFn;                    // игры профиля; без него — весь каталог
   duration?: Длительность;            // 5 / 10 / 15 — выбор человека, как у утра
   source?: SlotPlaylistSource;
+  priorities?: readonly string[];
 }): PlaylistMeta {
-  const { weekday, excludeGameIds, profileEvening, allow, duration = 5, source } = opts;
+  const { weekday, excludeGameIds, profileEvening, allow, duration = 5, source, priorities } = opts;
   const готовое = изСетки(weekday, 'evening', duration, source?.grid);
   if (готовое) return изГотового(готовое, weekday, 'evening', 'перед сном');
   const fixed = profileEvening !== undefined;
@@ -773,7 +793,9 @@ export function buildEveningWarmupPlaylist(opts: {
   /* Фикс-вечер профиля берём как есть; ротацию набираем под запрошенную длину. */
   const подДлину = fixed
     ? base.map((s) => ({ ...s }))
-    : поДлине(base.filter((s) => !ex.has(s.game_id)), [...COOLDOWN_POOL, ...вечерниеСоседи(weekday)].filter((s) => !ex.has(s.game_id)), duration);
+    : поДлине(rankTraining(base.filter((s) => !ex.has(s.game_id)), priorities),
+      rankTraining([...COOLDOWN_POOL, ...вечерниеСоседи(weekday)].filter((s) => !ex.has(s.game_id)), priorities),
+      duration);
   let steps = keepAllowed(подДлину, allow);
 
   /**
@@ -833,8 +855,9 @@ export function buildMorningWarmupPlaylist(opts: {
   profilePlaylists?: Partial<Record<Weekday, PlaylistStep[]>>;  // E1: per-profile override
   allow?: AllowFn;                    // игры профиля; без него — весь каталог
   source?: SlotPlaylistSource;
+  priorities?: readonly string[];
 }): PlaylistMeta {
-  const { duration, weekday, profilePlaylists, allow, source } = opts;
+  const { duration, weekday, profilePlaylists, allow, source, priorities } = opts;
   /**
    * Готовая раскладка на этот день и эту длину — берётся целиком, до всех веток.
    * Замером она идёт, только если в ней есть ядро-снимок целиком (`естьЯдроСнимок`),
@@ -860,7 +883,7 @@ export function buildMorningWarmupPlaylist(opts: {
     if (duration >= 10) {
       const tail = keepAllowed(trainingSetFor(weekday).map((x) => ({ ...x })), allow)
         .filter((a) => !SNAPSHOT_CORE.some((c) => c.game_id === a.game_id));
-      steps.push(...pickSteps(tail, duration * 60 - sumDuration(steps)));
+      steps.push(...pickSteps(rankTraining(tail, priorities), duration * 60 - sumDuration(steps)));
     }
   } else {
     /**
@@ -883,7 +906,8 @@ export function buildMorningWarmupPlaylist(opts: {
     const core = coreOk ? SNAPSHOT_CORE.map((c) => ({ ...c })) : [];
     // Хвост не повторяет игры ядра: вторник нёс flanker/sdmt/rotation — с ядром
     // человек играл бы их дважды за утро. Домен ядром уже тренирован.
-    const rawSteps = (profilePlaylists && profilePlaylists[weekday]) || trainingSetFor(weekday);
+    const rawSteps = profilePlaylists?.[weekday] ??
+      rankTraining(trainingSetFor(weekday), priorities);
     /**
      * 🔴 ОТСЕВ — ДО НАБОРА, А НЕ ТОЛЬКО ПОСЛЕ (08.09.2026).
      *

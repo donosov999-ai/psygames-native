@@ -15,13 +15,14 @@ abstract final class ProfileOrder {
   static List<String> hubs(String profile) =>
       (_rules(profile)?['hubs'] as List<Object>?)?.cast<String>() ?? const [];
 
-  static List<String> games(String profile, String hub) =>
-      ((_rules(profile)?['games'] as Map<String, Object>?)?[hub]
-              as List<Object>?)
-          ?.cast<String>() ??
-      const [];
+  static List<String> rankedGames(String profile) =>
+      (_rules(profile)?['ranked'] as List<Object>?)?.cast<String>() ?? const [];
 
-  static List<T> first<T>(List<T> items, List<String> pins, String Function(T) id) {
+  static List<T> first<T>(
+    List<T> items,
+    List<String> pins,
+    String Function(T) id,
+  ) {
     if (pins.isEmpty) return items;
     final ranks = {for (final route in pins) route: <T>[]};
     final rest = <T>[];
