@@ -128,6 +128,7 @@ class _LearningProgressScreenState extends State<LearningProgressScreen> {
 
     return GameShell(
       title: L.t('pgStudyMyVocabulary'),
+      levelMap: false,
       field: (_, _) => SafeArea(
         child: Center(
           child: ConstrainedBox(

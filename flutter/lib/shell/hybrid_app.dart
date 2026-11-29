@@ -173,6 +173,12 @@ import 'warmup_screens.dart';
 /// Прогресс общий: [SharedState] вливает снимок в страницу до её кода и ловит
 /// каждую запись обратно.
 class HybridApp extends StatefulWidget {
+  static const _languagesAccent = Color(0xFF0891B2);
+  static const _languagesWarmup = WarmupBridgeHeader(
+    bridgeId: 'languages',
+    accent: _languagesAccent,
+  );
+
   /// Скрипт страницы: дождаться адреса [path] (не дольше 60 кадров), ещё два кадра — и сказать
   /// оболочке `painted`. Адрес сверяется так же, как в [_onPagePath]: без `.html` и `/index`.
   static String paintedScript(int gen, String path) =>
@@ -464,17 +470,17 @@ class HybridApp extends StatefulWidget {
               state: s,
               hubRoute: '/games/languages-hub',
               icon: Icons.translate,
-              gradient: const [Color(0xFF0891B2), Color(0xFFA855F7)],
-              header: !languageLearningPilot
-                  ? const WarmupBridgeHeader(bridgeId: 'languages', accent: Color(0xFF0891B2))
-                  : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  LearningHubButton(state: s),
-                  const SizedBox(height: 12),
-                  const WarmupBridgeHeader(bridgeId: 'languages', accent: Color(0xFF0891B2)),
-                ],
-              ),
+              gradient: const [_languagesAccent, Color(0xFFA855F7)],
+              header: languageLearningPilot
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LearningHubButton(state: s),
+                        const SizedBox(height: 12),
+                        _languagesWarmup,
+                      ],
+                    )
+                  : _languagesWarmup,
               isNative: native.containsKey,
             ),
         /*

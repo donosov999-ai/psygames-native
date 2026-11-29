@@ -22,7 +22,12 @@ void main() {
       if (isHub(name)) continue;
       final texts = [
         for (final f in dir.listSync(recursive: true).whereType<File>())
-          if (f.path.endsWith('.dart')) f.readAsStringSync(),
+          if (f.path.endsWith('.dart') &&
+              // «Мой словарь» просматривает прогресс и не запускает партии.
+              // Исключаем только этот экран, не весь раздел «Языки».
+              f.path.replaceAll(Platform.pathSeparator, '/') !=
+                  'lib/games/languages/learning_progress.dart')
+            f.readAsStringSync(),
       ];
       if (!texts.any((t) => t.contains('GameShell('))) continue; // движок без экрана (раннер, словари)
       if (!texts.any((t) => t.contains('LevelLadder('))) missing.add(name);
