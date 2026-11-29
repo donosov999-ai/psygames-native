@@ -18,6 +18,8 @@ Map<int, Color> puzzleBoardSurface(
   final ridge = Color.lerp(paper, edgeInk, .28)!;
   final tint = Color.lerp(paper, edgeInk, .09)!;
   final relief = Color.lerp(paper, edgeInk, .18)!;
+  final puzzleInk = GameColors.auroraLight;
+  final undecided = Color.lerp(paper, puzzleInk.boardLineStrong, .32)!;
   // Unknown cells and unrevealed tiles must still differ from both white and black.
   final unmarked = Color.lerp(
     GameColors.auroraDark.stimulusField,
@@ -36,7 +38,15 @@ Map<int, Color> puzzleBoardSurface(
     },
     'Sixteen' || 'Fifteen' || 'Bridges' => {0: paper, 3: ridge},
     'Mines' => {0: paper, 1: tint, 21: ridge},
-    'Pattern' => {0: paper, 4: unmarked},
+    'Pattern' => {
+      0: paper, 1: paper, 2: puzzleInk.onCell, 3: puzzleInk.onCell,
+      4: undecided, 5: ridge, 6: puzzleInk.selected,
+      7: puzzleInk.wrong, 8: puzzleInk.link,
+    },
+    'Mosaic' => {
+      0: paper, 1: undecided, 2: ridge, 3: puzzleInk.onCell,
+      4: paper, 6: puzzleInk.wrong, 7: puzzleInk.selected,
+    },
     'Guess' => {0: paper, 5: Color.lerp(paper, edgeInk, .58)!},
     'Black Box' => {
       0: paper,
@@ -64,7 +74,6 @@ Map<int, Color> puzzleBoardSurface(
     'Net' ||
     'Netslide' ||
     'Cube' ||
-    'Mosaic' ||
     'Range' ||
     'Palisade' ||
     'Light Up' ||

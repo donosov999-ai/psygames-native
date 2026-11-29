@@ -680,7 +680,7 @@
 "cptLvlParamsX":"X-CPT · 모든 X를 탭 · 90초",
 "cptPass":"통과 조건: 목표의 70% 이상 포착, 오탭은 30% 이하",
 "cptPrevLetter":"앞 글자는 {letter}",
-"cptTapBtn":"이게 목표입니다",
+"cptTapBtn":"타깃",
 "cptTapColor":"A 다음의 빨간 {letter}만. 다른 색은 건드리지 마세요",
 "ctConfigDesc":"중국어에서 성조는 곧 뜻입니다: mā “엄마”, mà “꾸짖다”. 음절이 들리면 성조를 고르세요. 이후에는 음절 전체를 고릅니다.",
 "ctPickPinyin":"어떤 음절이었나요?",

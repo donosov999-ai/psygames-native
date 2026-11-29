@@ -406,6 +406,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     final corpus = _corpus;
     if (corpus == null) {
       return GameShell(
+        profilePlaySurface: true,
         title: L.t('scholarsMate'),
         onLesson: _openLesson,
         field: (context, h) => Center(
@@ -418,6 +419,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     final run = _run;
     final playing = _phase == _Phase.playing && run != null;
     return GameShell(
+      profilePlaySurface: true,
       title: L.t('scholarsMate'),
       onLesson: _openLesson,
       hud: [
@@ -666,6 +668,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
               pieces: scholarsPieces(run.fen, whiteBottom: white),
               side: side,
               keyPrefix: 'sm',
+              whiteBottom: white,
               onTapSquare: threat
                   ? null
                   : (i) => _move(
@@ -790,6 +793,7 @@ class ScholarsLessonBoard extends StatelessWidget {
       pieces: scholarsPieces(frame.fen, whiteBottom: white),
       side: side,
       keyPrefix: 'sml',
+      whiteBottom: white,
       selected: at(frame.from),
       targets: {?at(frame.to)},
       hinted: at(frame.focus),

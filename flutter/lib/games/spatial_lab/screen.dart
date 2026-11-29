@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../shell/board_tile_style.dart';
 import 'package:flutter/gestures.dart';
 import '../../shell/direction_pad.dart';
-import '../../shell/game_play_surface.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
@@ -767,7 +767,8 @@ class _CellView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pipes = isNetwork(mode);
-    final board = GamePlaySurface.boardOf(context);
+    final tile = BoardTileStyle.of(context);
+    final board = tile.colors;
     Color tinted(Color accent) => Color.alphaBlend(accent.withValues(alpha: .20), board.cell);
     return SizedBox(
       width: size,
@@ -778,15 +779,10 @@ class _CellView extends StatelessWidget {
             ? board.cellAlt
             : highlighted
             ? tinted(board.highlight)
-            : selected
-            ? tinted(board.selected)
-            : board.cell,
+            : tile.fill(selected: selected),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(
-            color: selected ? board.selected : board.boardLine,
-            width: selected ? 2.5 : 1,
-          ),
+          borderRadius: BorderRadius.circular(BoardTileStyle.radius),
+          side: tile.edge(selected: selected),
         ),
         child: InkWell(
           onTap: locked ? null : () => onTap(index),

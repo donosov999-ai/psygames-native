@@ -68,7 +68,7 @@ class RingBoard extends StatelessWidget {
           (frameH - markers * 2) / ring.length,
           (c.maxWidth - markers * 2) / ring.length,
         ).clamp(18.0, 52.0).toDouble();
-        final side = min(wheelH, c.maxWidth);
+        final side = letterWheelSide(min(wheelH, c.maxWidth), letters.length);
         return Column(
           children: [
             SizedBox(

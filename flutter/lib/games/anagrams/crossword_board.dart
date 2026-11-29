@@ -53,7 +53,7 @@ class CrosswordBoard extends StatelessWidget {
       final cell = min(gridH / crossword.rows, c.maxWidth / crossword.cols)
           .clamp(8.0, 34.0)
           .toDouble();
-      final side = min(wheelH, c.maxWidth);
+      final side = letterWheelSide(min(wheelH, c.maxWidth), letters.length);
 
       return Column(
         children: [

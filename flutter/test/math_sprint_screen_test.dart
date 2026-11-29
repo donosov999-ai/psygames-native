@@ -80,7 +80,7 @@ void main() {
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'двенадцать верных — уровень взят');
   });
 
-  testWidgets('🔴 неверный ответ сдаётся кнопкой: ошибка, серия обнуляется, очки падают', (tester) async {
+  testWidgets('неверный ответ проверяется сам: ошибка обнуляет серию и уменьшает очки', (tester) async {
     final rnd = createRng('ошибка');
     await open(tester, seed: 'ошибка');
     await tester.tap(find.byKey(const Key('начать')));
@@ -96,13 +96,33 @@ void main() {
     expect(find.text('$scoreAfterThree'), findsOneWidget, reason: 'очки считаются по серии');
 
     final p = generateSprintProblem(1, rnd);
-    final wrong = p.answer + 1;
-    await type(tester, wrong);
-    await tester.tap(find.byKey(const Key('проверить')));
-    await tester.pump();
+    final last = p.answer.abs() % 10;
+    final wrong = p.answer + (p.answer < 0 ? -1 : 1) * (last == 9 ? -1 : 1);
+    await type(tester, wrong, settle: false);
     expect(find.byKey(const Key('answer-feedback-center-bad')), findsOneWidget);
     expect(find.text('${scoreAfterThree - sprintPenalty}'), findsOneWidget, reason: 'штраф пять очков');
     expect(find.text('1'), findsWidgets, reason: 'ошибка засчитана');
+  });
+
+  testWidgets('двузначный ответ не проверяется после первой цифры', (tester) async {
+    final seed = List.generate(64, (i) => 'две цифры $i').firstWhere((seed) {
+      final answer = generateSprintProblem(1, createRng(seed)).answer;
+      return answer >= 10 && answer <= 99;
+    });
+    final problem = generateSprintProblem(1, createRng(seed));
+    await open(tester, seed: seed);
+    await tester.tap(find.byKey(const Key('начать')));
+    await tester.pump();
+    final digits = problem.answer.toString();
+    await tester.tap(find.byKey(Key('клавиша${digits[0]}')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(taskOnScreen(tester), problem.display);
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsNothing);
+    await tester.tap(find.byKey(Key('клавиша${digits[1]}')));
+    await tester.pump();
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsNothing);
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(tester.widget<Container>(find.byKey(const Key('набрано'))).child, isA<Text>().having((t) => t.data, 'data', '—'));
   });
 
   testWidgets('🔴 время кончается само и уровень не берётся без двенадцати верных', (tester) async {
@@ -118,18 +138,20 @@ void main() {
   });
 
   testWidgets('🔴 РАСКЛАДКА: клавиши не мельче пальца и три в ряд — 360×640 и 390×844', (tester) async {
-    for (final screen in [const Size(360, 640), const Size(390, 844)]) {
+    for (final screen in [const Size(320, 568), const Size(360, 640), const Size(390, 844)]) {
       await open(tester, screen: screen, seed: 'раскладка');
       await tester.tap(find.byKey(const Key('начать')));
       await tester.pump();
 
-      final want = keypadFor(screen.width, screen.height);
+      final input = tester.getRect(find.byKey(const Key('набрано')));
+      final keypad = tester.getRect(find.byKey(const Key('клавиатура')));
+      expect(keypad.left, closeTo(input.left, 0.1));
+      expect(keypad.right, closeTo(input.right, 0.1));
       final rects = <Rect>[];
       for (final k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '−', '0', '⌫']) {
         final r = tester.getRect(find.byKey(Key('клавиша$k')));
         rects.add(r);
-        expect(r.width, closeTo(want.keyW, 0.01), reason: '$screen клавиша $k шириной как в правиле');
-        expect(r.height, closeTo(want.keyH, 0.01), reason: '$screen клавиша $k высотой как в правиле');
+        expect(r.width, closeTo((keypad.width - 12) / 3, 0.01));
         expect(r.width >= fingerSize && r.height >= fingerSize, isTrue,
             reason: '$screen клавиша $k мельче пальца: ${r.width}×${r.height}');
         expect(r.left >= 0 && r.right <= screen.width, isTrue, reason: '$screen клавиша $k за экраном: $r');
@@ -138,7 +160,8 @@ void main() {
       expect(rects[1].top, closeTo(rects[0].top, 0.5), reason: '$screen: вторая клавиша в том же ряду');
       expect(rects[2].top, closeTo(rects[0].top, 0.5), reason: '$screen: третья клавиша в том же ряду');
       expect(rects[3].top > rects[0].top, isTrue, reason: '$screen: четвёртая клавиша ушла на второй ряд');
-      expect(find.byKey(const Key('проверить')), findsOneWidget);
+      expect(find.byKey(const Key('проверить')), findsNothing);
+      expect(tester.takeException(), isNull);
     }
   });
 

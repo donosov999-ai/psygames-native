@@ -26,7 +26,8 @@ import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/suite_switch.dart';
-import '../../shell/tap_latency.dart';
+import '../../shell/reaction_answer.dart';
+import '../../shell/tap_latency.dart' show measureStimulusFrame;
 import 'model.dart';
 
 /// Поля партии для «Оценки» — как веб (`cpt.tsx`, saveSession details). Домен
@@ -488,21 +489,11 @@ class _TapButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: TapLatency(
-          where: 'Flutter/CPT',
-          child: SizedBox(
-            height: 56,
-            width: double.infinity,
-            child: FilledButton(
-              key: const Key('cpt-tap'),
-              onPressed: onTap,
-              child: FittedBox(
-                child: Text(L.t('cptTapBtn'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-              ),
-            ),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => ReactionAnswerBar(children: [
+    ReactionAnswerButton.target(
+      controlKey: const Key('cpt-tap'),
+      onPressed: onTap,
+      latencySource: 'Flutter/CPT',
+    ),
+  ]);
 }

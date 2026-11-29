@@ -11,6 +11,13 @@ import 'package:psygames_flutter/games/anagrams/board.dart';
 /// `onResponderMove`), в нативе остались только тапы. Колесо ОДНО на все четыре режима
 /// анаграмм (`LetterRing`), поэтому и проба одна.
 void main() {
+  test('short letter wheels are compact while the circuit grows with the word', () {
+    expect(letterWheelSide(390, 4), lessThan(195));
+    expect(letterWheelSide(390, 8), greaterThan(letterWheelSide(390, 4)));
+    expect(letterWheelSide(120, 8), 120);
+    expect(ringTileSize(letterWheelSide(390, 4)), greaterThanOrEqualTo(44));
+  });
+
   const side = 300.0;
   const letters = ['А', 'Б', 'В', 'Г', 'Д', 'Е'];
   const n = 6;

@@ -71,6 +71,32 @@ void main() {
         }).where((op) => op.isNotEmpty).join('|');
   }
 
+  testWidgets('Twiddle: направления под доской и не в ряду служебных кнопок', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await boot(tester, 'Twiddle');
+    final board = find.byKey(const Key('board'));
+    final rotation = find.byKey(const Key('twiddle-rotation-choice'));
+    expect(tester.getRect(rotation).top - tester.getRect(board).bottom, closeTo(6, .1));
+    expect(find.byKey(const Key('puzzle-second-action')), findsNothing);
+    expect(tester.widget<SegmentedButton<bool>>(rotation).selected, {false});
+    await tester.tap(find.descendant(of: rotation, matching: find.byIcon(Icons.rotate_right)));
+    await tester.pump();
+    expect(tester.widget<SegmentedButton<bool>>(rotation).selected, {true});
+
+    final before = digest(tester);
+    final rect = tester.getRect(board);
+    final paint = tester.widget<CustomPaint>(
+      find.descendant(of: board, matching: find.byType(CustomPaint)).first,
+    ).painter! as PuzzlePainter;
+    final view = PuzzleViewport.fit(rect.size, paint.engineSize, paint.viewport);
+    await tester.tapAt(rect.topLeft + view.origin +
+        Offset(paint.engineSize.w * .375, paint.engineSize.h * .375) * view.scale);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(digest(tester), isNot(before), reason: 'ход дошёл до движка');
+    expect(tester.takeException(), isNull);
+  });
+
   Future<void> toggleCursor(WidgetTester tester, {required bool shown}) async {
     await tester.tap(find.byTooltip(L.t('teachPause')));
     await tester.pumpAndSettle();

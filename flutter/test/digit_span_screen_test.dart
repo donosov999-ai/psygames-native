@@ -299,6 +299,15 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('зарядка визуально показывает весь ряд, даже если личный режим по одной цифре', (tester) async {
+    await boot(tester, preset: {'wu': '1', 'progress': '1', 'auto': '1'});
+    await pumpUntil(tester, () => text(tester, 'ds-digit').trim().isNotEmpty);
+    final row = text(tester, 'ds-digit').split(' ').map(int.parse).toList();
+    expect(row, hasLength(LevelParams.of(1).startLen));
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(text(tester, 'ds-digit'), row.join(' '));
+  });
+
   testWidgets('🔴 «весь ряд разом»: ряд целиком, своя лестница, рекорд не пишется', (tester) async {
     await boot(tester, level: 1, prefs: {'psygames_digit_span_all_level_nzt48': '2'});
     await tester.tap(find.byKey(const Key('ds-delivery-all')));
@@ -425,7 +434,7 @@ void main() {
 
   testWidgets('🔴 шаг зарядки: стартует сам, темп и направление из шага, метки шага, лестница стоит', (tester) async {
     await boot(tester,
-        level: 7, preset: {'wu': '1', 'diff': 'medium', 'mode': 'ascending', 'startLen': '5', 'pace': 'slow'});
+        level: 7, preset: {'wu': '1', 'diff': 'medium', 'mode': 'ascending', 'startLen': '5', 'pace': 'slow', 'delivery': 'screen'});
     expect(find.byKey(const Key('ds-start')), findsNothing, reason: 'шаг стартует сам');
     // Темп «медленно»: цифра держится 1000 мс, следующая — через 1600.
     final first = text(tester, 'ds-digit').trim();

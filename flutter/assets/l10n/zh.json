@@ -680,7 +680,7 @@
 "cptLvlParamsX":"X-CPT · 见 X 就点 · 90 秒",
 "cptPass":"过关条件：命中 ≥70% 的目标，误点非目标 ≤30%",
 "cptPrevLetter":"前一个是 {letter}",
-"cptTapBtn":"这就是目标",
+"cptTapBtn":"目标",
 "cptTapColor":"只按 A 之后的红色 {letter}。别的颜色不要碰",
 "ctConfigDesc":"在汉语里声调就是意义：mā“妈妈”，mà“骂”。播放一个音节，你来判断它的声调；之后是整个音节。",
 "ctPickPinyin":"你听到的是哪个音节？",

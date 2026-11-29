@@ -11,7 +11,6 @@ import '../../shell/session_report.dart';
 import '../../shell/shared_state.dart';
 import '../chess_common/board.dart';
 import 'bands.dart';
-import 'board_frame.dart';
 import 'positions.dart';
 import 'screen.dart' show ChessAssist;
 import 'series.dart';
@@ -378,13 +377,10 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
     }
   }
 
-  Widget _board(double side, {required bool empty}) => ChessBoardFrame(
-    side: side,
-    coords: _assist.coords,
-    board: ChessBoardView(
+  Widget _board(double side, {required bool empty}) => ChessBoardView(
       side: side,
       keyPrefix: 'cbs-sq',
-      cornerCoords: !_assist.coords,
+      showCoordinates: _assist.coords,
       pieces: empty
           ? const {}
           : {
@@ -395,13 +391,12 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
                     white: _squares[i]![0] == 'w',
                   ),
             },
-    ),
   );
 
   double _side(BoxConstraints box, double h, double reserved) => min(
     // Поля прокрутки (2 × 12) и запас: доска с подписями вылезала на 8 px
     // вправо на 390 px (проба серии, 01.10.2026).
-    box.maxWidth - 32 - (_assist.coords ? ChessBoardFrame.labels : 0),
+    box.maxWidth - 32,
     h - reserved,
   ).clamp(120.0, 520.0);
 
@@ -411,6 +406,7 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
     final asking =
         _stage == _Stage.ask && _step < _questions.length && _blockOpen;
     return GameShell(
+      profilePlaySurface: true,
       title: L.t('chessBlind'),
       hud: [
         if (t != null && _stage != _Stage.result) ...[

@@ -239,8 +239,8 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: roles.stimulusField, borderRadius: BorderRadius.circular(12)),
-          child: VsGlyph(shape: _target.shape, color: _target.color, size: 36, key: const Key('sample')),
+          decoration: BoxDecoration(color: _searchPaper(context), borderRadius: BorderRadius.circular(12)),
+          child: VsGlyph(shape: _target.shape, color: _target.color, size: 36, adaptive: true, key: const Key('sample')),
         ),
         const SizedBox(width: 12),
         Text(
@@ -261,14 +261,14 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
       DemoTrial(
         text: '',
         rule: L.t('vsFindAll'),
-        art: VsGlyph(shape: formOnly.shape, color: formOnly.color, size: 64),
+        art: VsGlyph(shape: formOnly.shape, color: formOnly.color, size: 64, adaptive: true),
       ),
       DemoTrial(
         text: '',
         // Со восьмого уровня цель задаётся ПАРОЙ признаков, и отвлекающий делит
         // с ней ровно один — про это и правило второго примера.
         rule: L.t('vsFindConj'),
-        art: VsGlyph(shape: pair.shape, color: pair.color, size: 64),
+        art: VsGlyph(shape: pair.shape, color: pair.color, size: 64, adaptive: true),
       ),
     ];
   }
@@ -347,13 +347,14 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: GameColors.of(context).stimulusField,
+                          color: _searchPaper(context),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: VsGlyph(
                           shape: _target.shape,
                           color: _target.color,
                           size: 26,
+                          adaptive: true,
                           key: const Key('sample'),
                         ),
                       ),
@@ -368,7 +369,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
                     width: side,
                     height: side,
                     decoration: BoxDecoration(
-                      color: GameColors.of(context).stimulusField,
+                      color: _searchPaper(context),
                       border: Border.all(
                         color: _phase == _Phase.wrong
                             ? _auroraOr(context, GameColors.of(context).wrong, const Color(0xFFF43F5E))
@@ -494,7 +495,7 @@ class _ItemView extends StatelessWidget {
             children: [
               Transform.rotate(
                 angle: item.rot * math.pi / 180,
-                child: VsGlyph(shape: item.shape, color: item.color, size: 26),
+                child: VsGlyph(shape: item.shape, color: item.color, size: 26, adaptive: true),
               ),
               if (item.decoy)
                 // Точка в середине — единственное отличие приманки от цели. Своя, а
@@ -503,7 +504,7 @@ class _ItemView extends StatelessWidget {
                   width: 8,
                   height: 8,
                   decoration: BoxDecoration(
-                    color: _color(item.color),
+                    color: _searchInk(context, item.color),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -518,6 +519,24 @@ class _ItemView extends StatelessWidget {
 Color _color(String hex) =>
     Color(int.parse(hex.substring(1), radix: 16) | 0xFF000000);
 
+Color _searchPaper(BuildContext context) {
+  final theme = GameShell.auroraFrameOf(context) ?? Theme.of(context);
+  return theme.brightness == Brightness.light
+      ? theme.colorScheme.surface
+      : GameColors.of(context).stimulusField;
+}
+
+Color _searchInk(BuildContext context, String token) {
+  final source = token.isEmpty ? vsNeutral : token;
+  final color = _color(source);
+  final theme = GameShell.auroraFrameOf(context) ?? Theme.of(context);
+  if (theme.brightness == Brightness.dark) return color;
+  final ink = theme.colorScheme.onSurface;
+  if (source == vsNeutral) return ink;
+  // Keep hue distinctions, including the closely spaced hard-level palette.
+  return Color.lerp(color, ink, .50)!;
+}
+
 /// Фигура рисуется теми же черточками, что в вебе: стебель плюс перекладина на
 /// своём месте. T, plus и I держат стебель по центру, L — слева.
 /// Фигура зрительного поиска. Геометрия — ДОЛЯМИ размера: на 26 точках (доска игры) это
@@ -528,15 +547,17 @@ class VsGlyph extends StatelessWidget {
     required this.shape,
     required this.color,
     required this.size,
+    this.adaptive = false,
   });
 
   final VsShape shape;
   final String color;
   final double size;
+  final bool adaptive;
 
   @override
   Widget build(BuildContext context) {
-    final paint = _color(color.isEmpty ? vsNeutral : color);
+    final paint = adaptive ? _searchInk(context, color) : _color(color.isEmpty ? vsNeutral : color);
     final u = size / 26;
     final sw = 3.0 * u;
     final centerStem =

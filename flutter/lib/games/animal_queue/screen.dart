@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../shell/centered_play_content.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
@@ -261,9 +262,10 @@ class _QueueBoard extends StatelessWidget {
       }
     }
 
-    return SingleChildScrollView(
+    return CenteredPlayContent(
       padding: const EdgeInsets.all(12),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Wrap(
             key: const ValueKey('aq-clues'),

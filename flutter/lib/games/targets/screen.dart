@@ -28,7 +28,8 @@ import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/tap_latency.dart';
+import '../../shell/reaction_answer.dart';
+import '../../shell/tap_latency.dart' show measureStimulusFrame;
 import 'model.dart';
 
 enum TargetsPhase { ready, playing, done }
@@ -494,21 +495,11 @@ class _TargetButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: TapLatency(
-          where: 'Flutter/Targets',
-          child: SizedBox(
-            height: 56,
-            width: double.infinity,
-            child: FilledButton(
-              key: const Key('targets-press'),
-              onPressed: onTap,
-              child: FittedBox(
-                child: Text(L.t('label_target_excl'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-              ),
-            ),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => ReactionAnswerBar(children: [
+    ReactionAnswerButton.target(
+      controlKey: const Key('targets-press'),
+      onPressed: onTap,
+      latencySource: 'Flutter/Targets',
+    ),
+  ]);
 }

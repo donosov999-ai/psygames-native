@@ -75,6 +75,36 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('короткий список идёт вниз, не открывая лишнюю колонку', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final screen = await boot(tester);
+    await tap(tester, 'mnemonics-start');
+    Offset at(int i) => tester.getTopLeft(find.byKey(ValueKey('mnemonics-item-$i')));
+    for (var i = 1; i < screen.items.length; i++) {
+      expect(at(i).dx, at(0).dx);
+      expect(at(i).dy, greaterThan(at(i - 1).dy));
+    }
+  });
+
+  testWidgets('длинный список заполняет первую колонку до перехода во вторую', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 630));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    GamePreset.set({'auto': '1', 'itemCount': '14'});
+    final screen = await boot(tester);
+    expect(screen.items, hasLength(14));
+    Offset at(int i) => tester.getTopLeft(find.byKey(ValueKey('mnemonics-item-$i')));
+    final nextColumn = List.generate(screen.items.length, (i) => i)
+        .firstWhere((i) => at(i).dx > at(0).dx);
+    expect(nextColumn, greaterThan(1));
+    expect(at(nextColumn).dy, at(0).dy);
+    for (var i = 1; i < nextColumn; i++) {
+      expect(at(i).dx, at(0).dx);
+      expect(at(i).dy, greaterThan(at(i - 1).dy));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('🔴 «Слова» по уровню: чистый порядок поднимает уровень, ряд растёт 5 → 6', (tester) async {
     final s = await boot(tester);
     expect(find.byKey(const ValueKey('mnemonics-level-line')), findsOneWidget);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import '../../shell/direction_pad.dart';
 import '../../shell/game_play_surface.dart';
+import '../../shell/board_tile_style.dart';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
@@ -237,6 +238,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
               frame: PuzzleFrame.parse(lines),
               palette: _palette,
               surfaceColours: surface,
+              numberedTileMode: _numberedTileMode,
+              numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),
               engineSize: _size,
               background: Theme.of(context).colorScheme.surface,
             ),
@@ -586,8 +589,16 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     return _boardBox.width > 0 && _boardBox.width / cols < smallCellPt;
   }
 
+  NumberedTileMode? get _numberedTileMode => switch (_mode.engineName) {
+    'Twiddle' => NumberedTileMode.twiddle,
+    'Fifteen' => NumberedTileMode.fifteen,
+    _ => null,
+  };
+
   Map<int, Color> _surfaceColours(BuildContext context) =>
-      GamePlaySurface.usesCrystal(context)
+      _numberedTileMode != null
+          ? {0: BoardTileStyle.of(context).colors.cellAlt}
+          : GamePlaySurface.usesCrystal(context)
           ? puzzleBoardSurface(_mode.engineName, GamePlaySurface.paperOf(context), Theme.of(context).brightness)
           : const {};
 
@@ -606,6 +617,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
         ? DirectionControlsPreference(widget.state, _mode.levelKey, defaultVisible: _mode.directionControlsDefault)
         : null;
     final secondKey = _mode.touchSecondKey;
+    final rotateUnderBoard = _mode.engineName == 'Twiddle' && secondKey != null;
+    const rotationRowHeight = 56.0;
     final surface = _surfaceColours(context);
 
     Widget toolbar(bool shown) => _Toolbar(
@@ -674,13 +687,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
              * стороны.
              */
             final boxW = c.maxWidth - 8;
-            final boxH = height - 8;
+            final boxH = height - 8 - (rotateUnderBoard ? rotationRowHeight : 0);
             final ew = _size.w, eh = _size.h;
             final compactClues = _mode.engineName == 'Pattern';
             final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
-            if (compactClues) {
+            if (compactClues || rotateUnderBoard) {
               _viewport ??= puzzleInkBounds(
-                _frame, _size, compactRowClues: true, fontFamily: fontFamily,
+                _frame, _size, compactRowClues: compactClues, fontFamily: fontFamily,
               );
             }
             final Size size;
@@ -700,8 +713,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                 if (mounted) setState(() {});
               });
             }
-            return Center(
-              child: AnswerMark(
+            final board = AnswerMark(
                 feedback: _feedback,
                 value: 'board',
                 radius: 8,
@@ -728,6 +740,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                             frame: _frame,
                             palette: _palette,
                             surfaceColours: surface,
+                            numberedTileMode: _numberedTileMode,
+                            numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),
                             engineSize: _size,
                             viewport: _viewport,
                             compactRowClues: compactClues,
@@ -739,7 +753,27 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                     ),
                   ),
                 ),
-              ),
+            );
+            return Center(
+              child: rotateUnderBoard
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [
+                      board,
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        height: rotationRowHeight - 6,
+                        child: SegmentedButton<bool>(
+                          key: const Key('twiddle-rotation-choice'),
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment(value: false, label: Text(L.t('a11yLeft')), icon: const Icon(Icons.rotate_left)),
+                            ButtonSegment(value: true, label: Text(L.t('a11yRight')), icon: const Icon(Icons.rotate_right)),
+                          ],
+                          selected: {_second},
+                          onSelectionChanged: _won || _lost ? null : (value) => setState(() => _second = value.single),
+                        ),
+                      ),
+                    ])
+                  : board,
             );
           },
         );
@@ -758,7 +792,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
           ),
         // Второе действие — у 30 режимов из 42 (флажок, крестик, карандаш…). Подпись —
         // что кнопка делает В ЭТОЙ игре, ключ из карточки режима (как в вебе).
-        if (secondKey != null)
+        if (secondKey != null && !rotateUnderBoard)
           AuxAction(
             key: const Key('puzzle-second-action'),
             icon: Icons.swap_horiz,

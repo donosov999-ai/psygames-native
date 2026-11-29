@@ -680,7 +680,7 @@
 "cptLvlParamsX":"X-CPT · すべての X をタップ · 90 秒",
 "cptPass":"クリア条件：ターゲットの70%以上に反応し、誤タップは30%以下",
 "cptPrevLetter":"直前は {letter}",
-"cptTapBtn":"これがターゲット",
+"cptTapBtn":"ターゲット",
 "cptTapColor":"A のあとの赤い {letter} だけ。ほかの色は触らない",
 "ctConfigDesc":"中国語では声調が意味そのものです（mā「母」、mà「叱る」）。音節が流れるので、その声調を答えます。あとは音節まるごと。",
 "ctPickPinyin":"どの音節でしたか？",

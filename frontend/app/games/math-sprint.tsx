@@ -219,22 +219,14 @@ export default function MathSprintGame() {
   /** Свежая `submit` для авто-приёма: эффект не должен ловить старое замыкание. */
   const submitRef = useRef<() => void>(() => {});
 
-  /**
-   * 🔴 ВЕРНЫЙ ОТВЕТ ПРИНИМАЕТСЯ САМ. Игра ждала «Проверить» даже когда набранное
-   * число УЖЕ равно ответу — спорить не о чем, а человек тянется к кнопке. На
-   * счётном упражнении со секундомером это ещё и время в замер.
-   *
-   * ⚠️ ПРИНИМАЕМ ТОЛЬКО СОВПАДЕНИЕ. Неверное число само не отвергается: человек
-   * мог не дописать (набирает 15, а по дороге показалось 1). Кнопка остаётся —
-   * она для «я закончил, проверь», а не для «подтверди очевидное».
-   *
-   * ⚠️ Ложного срабатывания на приставке не бывает: верное значение ровно одно, и
-   * пока набранное ему не равно, ничего не происходит.
-   */
+  // Last digit commits the answer, right or wrong; a minus is not a digit.
   useEffect(() => {
-    if (!problem || userAnswer === '' || feedback !== null) return;
-    if (parseInt(userAnswer, 10) === problem.answer) submitRef.current();
-  }, [userAnswer, problem, feedback]);
+    if (phase !== 'playing' || !problem || feedback !== null) return;
+    if (/^-?\d+$/.test(userAnswer) &&
+        userAnswer.replace(/^-/, '').length === String(Math.abs(problem.answer)).length) {
+      submitRef.current();
+    }
+  }, [phase, userAnswer, problem, feedback]);
 
   const submit = () => {
     if (!problem || userAnswer === '') return;
@@ -371,10 +363,6 @@ export default function MathSprintGame() {
                     : <Text style={[styles.keyText, { color: colors.text }]}>{к}</Text>}
                 </TouchableOpacity>
               ))}
-              <TouchableOpacity
-                accessibilityRole="button" onPress={submit} style={[styles.submitBtn, { backgroundColor: GRADIENT[0], alignSelf: 'stretch' }]}>
-                <Text style={[styles.submitText, { color: textOn(GRADIENT[0]), textAlign: 'center' }]}>{t('check')}</Text>
-              </TouchableOpacity>
             </View>
           }
         >
@@ -393,7 +381,6 @@ export default function MathSprintGame() {
               ref={inputRef}
               value={userAnswer}
               onChangeText={(s) => setUserAnswer(s.replace(/[^-0-9]/g, ''))}
-              onSubmitEditing={submit}
               autoFocus
               keyboardType="numeric"
               inputMode="none"      /* системную клавиатуру на телефоне не звать: клавиши свои, под полем */
@@ -488,10 +475,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12, borderWidth: 2,
     minWidth: 180, maxWidth: '100%', alignSelf: 'stretch',
   },
-  submitBtn: { minHeight: 48, paddingVertical: 14, paddingHorizontal: 48, borderRadius: 16 , justifyContent: 'center'},
   keypad: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', writingDirection: 'ltr', maxWidth: '100%' },
   key: { borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   keyText: { fontSize: 24, fontWeight: '800' },
-  submitText: { color: '#FFF', fontSize: 16, fontWeight: '700' },
   hintText: { fontSize: 12, textAlign: 'center' },
 });

@@ -63,6 +63,9 @@ class GameShell extends StatelessWidget {
     this.directionControls,
     this.profilePlaySurface = false,
     this.levelMap = true,
+    this.intermission = false,
+    this.suppressAnswerCue = false,
+    this.allowPause = true,
     this.playLevel,
     this.levelRule,
     this.fieldOnly = false,
@@ -77,6 +80,11 @@ class GameShell extends StatelessWidget {
   /// Null uses the shared scoring flag. Games with their own durable attempt
   /// state (Sudoku) supply it explicitly, including after restoration.
   final bool? practice;
+
+  /// A brief, non-interactive view between rounds has no answer cue or controls.
+  final bool intermission;
+  final bool suppressAnswerCue;
+  final bool allowPause;
 
   /// Игра получает высоту поля и рисует доску под неё.
   final Widget Function(BuildContext context, double fieldHeight) field;
@@ -313,7 +321,7 @@ class GameShell extends StatelessWidget {
               onRules: onRules ?? _rulesByRoute(context),
               onLesson: onLesson,
               onLevelMap: _levelMapEntry(context),
-              onPause: () => _pause(context),
+              onPause: allowPause ? () => _pause(context) : null,
               // Отзыв из игры — значком в шапке, а не только пунктом паузы (задача e780e5b0):
               // нативная игра закрывает плавающую веб-кнопку, и 2.56.11 не давал написать вовсе.
               onFeedback: GameExit.feedback,
@@ -398,7 +406,7 @@ class GameShell extends StatelessWidget {
             ),
           )),
         );
-    return Wrap(alignment: WrapAlignment.center, spacing: 12, children: [
+    return Wrap(textDirection: TextDirection.ltr, alignment: WrapAlignment.start, spacing: 12, children: [
       tile(const Key('warmup-footer-pause'), Icons.pause_rounded, L.t('teachPause'), () => _pause(context)),
       tile(const Key('warmup-skip-step'), Icons.skip_next_rounded, L.t('skip'), skip),
     ]);
@@ -449,7 +457,8 @@ class GameShell extends StatelessWidget {
     },
   );
 
-  Widget _withAnswerFeedback(Widget body) => AnswerFeedbackOverlay(child: body);
+  Widget _withAnswerFeedback(Widget body) =>
+      intermission || suppressAnswerCue ? body : AnswerFeedbackOverlay(child: body);
 
   Widget _withFeedback(Widget body) {
     // HybridApp уже публикует общую память здесь; отдельного хранилища нет.
@@ -540,8 +549,9 @@ class GameShell extends StatelessWidget {
             width: double.infinity,
             color: transparent ? Colors.transparent : Theme.of(context).colorScheme.surface,
             child: toolbar),
-      chrome(_AuroraGameBar(
+      if (!intermission) chrome(_AuroraGameBar(
         onPause: () => _pause(context),
+        showPause: allowPause,
         onSkip: WarmupSkipScope.of(context),
         aux: auxRow,
         jewelPause: auroraJewelPause,
@@ -1639,15 +1649,16 @@ class _AuroraHelpMenu extends StatelessWidget {
 }
 
 /// Нижний ряд игры в «Авроре» — реф sudoku-even-toolbar-v4: стеклянная панель во всю ширину,
-/// жёлтая глянцевая «Пауза» и кнопки игры — ОДНИМ рядом равных колонок (пауза — первая колонка),
+/// «Пауза» занимает фиксированный левый слот; кнопки игры делят место справа.
 /// подписи под кругами. Пятивкладочной панели оболочки поверх игры нет.
 class _AuroraGameBar extends StatelessWidget {
-  const _AuroraGameBar({required this.onPause, this.onSkip, this.aux, this.jewelPause = false, this.start});
+  const _AuroraGameBar({required this.onPause, this.onSkip, this.aux, this.jewelPause = false, this.start, this.showPause = true});
   final VoidCallback onPause;
   final VoidCallback? onSkip;
   final Widget? aux;
   final bool jewelPause;
   final GameStartAction? start;
+  final bool showPause;
 
   @override
   Widget build(BuildContext context) {
@@ -1703,19 +1714,30 @@ class _AuroraGameBar extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(8, 2, 8, 4),
       padding: m.barPadding,
       decoration: AuroraGlass.chrome(dark, radius: 24),
-      child: items != null
-          ? Row(key: const Key('aux-bar-aurora'), crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Center(child: pause)),
+      child: LayoutBuilder(builder: (context, box) {
+        // This width depends only on the screen, not on phase or action count.
+        final pauseWidth = (box.maxWidth / 6).clamp(44.0, 68.0);
+        if (!showPause && play != null && aux == null && skip == null) {
+          return Center(child: SizedBox(width: 72, child: play));
+        }
+        return Row(
+          key: items == null ? null : const Key('aux-bar-aurora'),
+          textDirection: TextDirection.ltr,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (showPause) SizedBox(width: pauseWidth, child: pause),
+            if (items != null) ...[
               if (skip != null) Expanded(child: Center(child: skip)),
               for (final c in items) Expanded(child: Center(child: c)),
               if (play != null) Expanded(child: Center(child: play)),
-            ])
-          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: 72, child: pause),
+            ] else ...[
               if (skip != null) SizedBox(width: 72, child: skip),
               Expanded(child: aux ?? const SizedBox.shrink()),
               if (play != null) SizedBox(width: 72, child: play),
-            ]),
+            ],
+          ],
+        );
+      }),
     );
   }
 }

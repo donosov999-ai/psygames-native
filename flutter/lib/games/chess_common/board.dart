@@ -18,6 +18,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import 'board_frame.dart';
+
 /// Строка авторства для экрана «О приложении».
 const String piecesNotice =
     'Chess piece images © Colin M.L. Burnett, BSD 3-Clause (via Wikimedia Commons)';
@@ -71,7 +73,8 @@ class ChessBoardView extends StatelessWidget {
     this.strong,
     this.revealed = const <int>{},
     this.sideDiscs = false,
-    this.cornerCoords = false,
+    this.showCoordinates = true,
+    this.whiteBottom = true,
     this.dim = 8,
   });
 
@@ -114,8 +117,9 @@ class ChessBoardView extends StatelessWidget {
   /// приходилось держать в памяти.
   final bool sideDiscs;
 
-  /// Мелкие подписи полей в угловых клетках (a–h снизу, 1–8 слева).
-  final bool cornerCoords;
+  /// The board extent includes the coordinate gutter when it is visible.
+  final bool showCoordinates;
+  final bool whiteBottom;
 
   /// Сторона доски в клетках. 8 — шахматная; «Шахматный пасьянс» играет на 4×4.
   /// Клетка — `ряд * dim + столбец`, ряд 0 — верхний, как и у 8×8.
@@ -126,43 +130,47 @@ class ChessBoardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final step = side / dim;
+    final boardSide = showCoordinates ? side - ChessBoardFrame.labels : side;
+    final step = boardSide / dim;
     final mark = Theme.of(context).colorScheme.primary;
-    return SizedBox(
-      width: side,
-      height: side,
-      child: Column(
-        children: [
-          for (var row = 0; row < dim; row++)
-            Row(
-              children: [
-                for (var col = 0; col < dim; col++)
-                  _Square(
-                    index: row * dim + col,
-                    step: step,
-                    light: (row + col) % 2 == 0,
-                    lightColor: _light,
-                    darkColor: _dark,
-                    mark: mark,
-                    piece: pieces[row * dim + col],
-                    selected: selected == row * dim + col,
-                    target: targets.contains(row * dim + col),
-                    masked: masked,
-                    keyPrefix: keyPrefix,
-                    onTap: onTapSquare,
-                    hinted: hinted == row * dim + col,
-                    outline: outlines[row * dim + col],
-                    strong: strong == row * dim + col,
-                    revealed: revealed.contains(row * dim + col),
-                    sideDiscs: sideDiscs,
-                    rankLabel: cornerCoords && col == 0 ? '${dim - row}' : null,
-                    fileLabel: cornerCoords && row == dim - 1
-                        ? 'abcdefgh'[col]
-                        : null,
-                  ),
-              ],
-            ),
-        ],
+    return ChessBoardFrame(
+      cellSize: step,
+      rows: dim,
+      cols: dim,
+      coords: showCoordinates,
+      whiteBottom: whiteBottom,
+      board: SizedBox(
+        width: boardSide,
+        height: boardSide,
+        child: Column(
+          children: [
+            for (var row = 0; row < dim; row++)
+              Row(
+                children: [
+                  for (var col = 0; col < dim; col++)
+                    _Square(
+                      index: row * dim + col,
+                      step: step,
+                      light: (row + col) % 2 == 0,
+                      lightColor: _light,
+                      darkColor: _dark,
+                      mark: mark,
+                      piece: pieces[row * dim + col],
+                      selected: selected == row * dim + col,
+                      target: targets.contains(row * dim + col),
+                      masked: masked,
+                      keyPrefix: keyPrefix,
+                      onTap: onTapSquare,
+                      hinted: hinted == row * dim + col,
+                      outline: outlines[row * dim + col],
+                      strong: strong == row * dim + col,
+                      revealed: revealed.contains(row * dim + col),
+                      sideDiscs: sideDiscs,
+                    ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -187,8 +195,6 @@ class _Square extends StatelessWidget {
     this.strong = false,
     this.revealed = false,
     this.sideDiscs = false,
-    this.rankLabel,
-    this.fileLabel,
   });
 
   final int index;
@@ -208,8 +214,6 @@ class _Square extends StatelessWidget {
   final bool strong;
   final bool revealed;
   final bool sideDiscs;
-  final String? rankLabel;
-  final String? fileLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -253,34 +257,6 @@ class _Square extends StatelessWidget {
             if (strong)
               Positioned.fill(
                 child: ColoredBox(color: const Color(0x5538BDF8)),
-              ),
-            if (rankLabel != null)
-              Positioned(
-                top: 1,
-                left: 2,
-                child: Text(
-                  rankLabel!,
-                  style: TextStyle(
-                    fontSize: step * 0.22,
-                    color: light
-                        ? const Color(0xFF5D4433)
-                        : const Color(0xFFC9B29A),
-                  ),
-                ),
-              ),
-            if (fileLabel != null)
-              Positioned(
-                bottom: 1,
-                right: 2,
-                child: Text(
-                  fileLabel!,
-                  style: TextStyle(
-                    fontSize: step * 0.22,
-                    color: light
-                        ? const Color(0xFF5D4433)
-                        : const Color(0xFFC9B29A),
-                  ),
-                ),
               ),
             if (p != null)
               masked && !revealed

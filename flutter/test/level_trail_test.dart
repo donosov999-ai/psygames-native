@@ -1,0 +1,337 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/sudoku/levels.dart';
+import 'package:psygames_flutter/games/sudoku/resume.dart';
+import 'package:psygames_flutter/games/sudoku/screen.dart';
+import 'package:psygames_flutter/shell/asset_server.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aurora_scope.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_pet.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/resume_store.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _advance = Key('level-advance-trail');
+const _captureDir = String.fromEnvironment('LEVEL_TRAIL_CAPTURE_DIR');
+
+class _LocalHttp extends HttpOverrides {}
+
+Future<void> _bindReviewChrome(WidgetTester t, SharedState state) async {
+  if (_captureDir.isEmpty) return;
+  final server = await AssetServer.start();
+  final client = HttpOverrides.runWithHttpOverrides(
+    HttpClient.new,
+    _LocalHttp(),
+  );
+  final owner = Object();
+  PetHost.bind(owner, state, server.origin, server.assetRevision);
+  GameExit.feedback = () {};
+  debugNetworkImageHttpClientProvider = () => client;
+  addTearDown(() async {
+    PetHost.unbind(owner);
+    GameExit.feedback = null;
+    debugNetworkImageHttpClientProvider = null;
+    client.close(force: true);
+    await server.stop();
+  });
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    await L.load('ru');
+    if (_captureDir.isNotEmpty) {
+      final icons = await rootBundle.load('fonts/MaterialIcons-Regular.otf');
+      await (FontLoader('MaterialIcons')..addFont(Future.value(icons))).load();
+      final font = File('/System/Library/Fonts/Supplemental/Arial.ttf');
+      if (font.existsSync()) {
+        final data = (await font.readAsBytes()).buffer.asByteData();
+        for (final family in ['Roboto', '.SF Pro Text']) {
+          await (FontLoader(family)..addFont(Future.value(data))).load();
+        }
+      }
+    }
+  });
+
+  setUp(() {
+    LevelLadder.newScreen();
+    GamePreset.clear();
+    LevelResult.effects = true;
+  });
+  tearDown(() => LevelResult.effects = false);
+
+  testWidgets('Судоку: последний ход на 85 → звёзды → тропа → доска 86', (
+    t,
+  ) async {
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 844);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final boundary = GlobalKey();
+    Future<void> capture(String name) async {
+      if (_captureDir.isEmpty) return;
+      await t.runAsync(() async {
+        final render =
+            boundary.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await render.toImage(pixelRatio: 2);
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        await Directory(_captureDir).create(recursive: true);
+        await File('$_captureDir/$name.png')
+            .writeAsBytes(png!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+
+    late ({int r, int c, int digit}) move;
+    final state = (await t.runAsync(() async {
+      SharedPreferences.setMockInitialValues({
+        'language': 'ru',
+        uiTemplateKey: 'aurora_v1',
+        'psygames_sudoku_level_nzt48': '85',
+        'psygames_sudoku_best_nzt48': '85',
+        'psygames_sudoku_stars_nzt48': '{"83":2,"84":3}',
+      });
+      final state = await SharedState.open();
+      final b = (await SudokuLevels.load()).boardAt(85, 0)!;
+      final r = b.puzzle.indexWhere((row) => row.contains(0));
+      final c = b.puzzle[r].indexOf(0);
+      move = (r: r, c: c, digit: b.solution[r][c]);
+      final grid = b.solution.map((row) => [...row]).toList();
+      grid[r][c] = 0;
+      await ResumeStore(state, sudokuGameId, sudokuResumeVersion).save(
+        sudokuSnapshot(
+          level: 85,
+          road: 'normal',
+          variant: b.variant,
+          n: b.n,
+          br: b.br,
+          bc: b.bc,
+          puzzle: b.puzzle,
+          solution: b.solution,
+          grid: grid,
+          given: b.puzzle
+              .map((row) => row.map((n) => n != 0).toList())
+              .toList(),
+          colors: List.generate(b.n, (_) => List.filled(b.n, 0)),
+          marks: List.generate(b.n, (_) => List.filled(b.n, 0)),
+          geometry: b.geometryJson,
+          errors: 0,
+          hintUses: 0,
+          hintMax: 2,
+          backtracks: 0,
+          elapsed: 29,
+          moves: const [],
+        ),
+      );
+      return state;
+    }))!;
+    await t.runAsync(() async {
+      await _bindReviewChrome(t, state);
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: boundary,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: appShellTheme(state, brightness: Brightness.light),
+            home: AuroraGameScope(
+              route: '/games/sudoku',
+              child: SudokuScreen(state: state, showLevelSetup: true),
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 80; i++) {
+        await t.pump(const Duration(milliseconds: 20));
+        if (find.byKey(const Key('setup-level-stars-84')).evaluate().isNotEmpty) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
+      if (_captureDir.isNotEmpty) {
+        for (var i = 0; i < 18; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 18));
+          await t.pump(const Duration(milliseconds: 16));
+        }
+      }
+    });
+    expect(LevelLadder.current?.level, 85);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('game-pause')), findsNothing);
+    expect(find.byKey(const Key('cell_0_0')), findsNothing);
+    expect(find.byKey(const Key('setup-level-stars-84')), findsOneWidget);
+    await capture('sudoku-entry-levels');
+    await t.tap(find.byKey(const Key('game-start')));
+    await t.pump();
+    expect(find.byKey(const Key('setup-level-trail')), findsNothing);
+    expect(find.byKey(const Key('cell_0_0')), findsOneWidget);
+
+    await t.tap(find.byKey(Key('cell_${move.r}_${move.c}')));
+    await t.pump();
+    await t.tap(find.byKey(Key('digit${move.digit}')));
+    await t.pump();
+    expect(LevelLadder.current?.lastUnlock, (from: 85, to: 86, stars: 3));
+    final next = find.byKey(const Key('next'));
+    expect(next, findsNothing, reason: 'новый уровень запускается без кнопки');
+    final victory = find.byKey(const Key('level-victory-overlay'));
+    expect(victory, findsOneWidget);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(t.getCenter(victory), const Offset(195, 422));
+    await capture('sudoku-85-won');
+
+    await t.pump(const Duration(milliseconds: 585));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 338));
+    final animation = find.byKey(_advance);
+    expect(animation, findsOneWidget);
+    expect(next, findsNothing);
+    final marker = find.byKey(const Key('level-map-marker'));
+    final destination = find.byKey(const Key('level-node-86'));
+    expect(t.getSize(destination).width, 58);
+    final stars = find.byKey(const Key('level-stars-85'));
+    expect(
+      find.descendant(of: stars, matching: find.byIcon(Icons.star_rounded)),
+      findsNWidgets(3),
+    );
+    await capture('sudoku-map-start-85');
+    await t.pump(const Duration(milliseconds: 40));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 845));
+    await t.pump();
+    expect(t.getSize(destination).width, 72);
+    expect(t.getCenter(marker).dx, closeTo(t.getCenter(destination).dx, 1));
+    expect(LevelLadder.current?.level, 86);
+    await capture('sudoku-map-arrival-86');
+    await t.runAsync(() async {
+      await t.pump(const Duration(milliseconds: 600));
+      for (var i = 0; i < 80; i++) {
+        await t.pump(const Duration(milliseconds: 25));
+        if (animation.evaluate().isEmpty &&
+            find.byKey(const Key('digit1')).evaluate().isNotEmpty) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
+    });
+    expect(animation, findsNothing);
+    expect(next, findsNothing);
+    expect(find.byKey(const Key('digit1')), findsOneWidget);
+    expect(state.get('psygames_sudoku_level_nzt48'), '86');
+    await capture('sudoku-board-86');
+    debugNetworkImageHttpClientProvider = null;
+  });
+
+  testWidgets('входной экран: звёзды, локальный выбор и кнопка старта', (
+    t,
+  ) async {
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 844);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    const personalKey = 'psygames_sudoku_level_nzt48';
+    const resumeKey = 'psygames_resume_sudoku_nzt48';
+    // The replay must not change or delete the saved main game. It is never
+    // loaded here; its contents are not part of the replay.
+    const mainGame = '{"v":4,"state":{"level":86}}';
+    SharedPreferences.setMockInitialValues({
+      uiTemplateKey: 'aurora_v1',
+      personalKey: '86',
+      resumeKey: mainGame,
+      'psygames_sudoku_stars_nzt48': '{"84":2,"85":3}',
+    });
+    final state = await SharedState.open();
+    await t.runAsync(() async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: appShellTheme(state, brightness: Brightness.light),
+          home: SudokuScreen(state: state, showLevelSetup: true),
+        ),
+      );
+      for (var i = 0; i < 80; i++) {
+        await t.pump(const Duration(milliseconds: 20));
+        if (find.byKey(const Key('setup-level-stars-85')).evaluate().isNotEmpty) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
+    });
+    final stars = find.byKey(const Key('setup-level-stars-85'));
+    expect(
+      find.descendant(of: stars, matching: find.byIcon(Icons.star_rounded)),
+      findsNWidgets(3),
+    );
+    await t.tap(find.byKey(const Key('level-node-87')));
+    expect(LevelLadder.current?.level, 86);
+    await t.tap(find.byKey(const Key('level-node-85')));
+    await t.pump();
+    expect(
+      LevelLadder.current?.level,
+      86,
+      reason: 'выбор не меняет сохранение до старта',
+    );
+    expect(find.byKey(const Key('cell_0_0')), findsNothing);
+    await t.tap(find.byKey(const Key('game-start')));
+    await t.pump();
+    expect(LevelLadder.current?.level, 85);
+    expect(find.byKey(const Key('cell_0_0')), findsOneWidget);
+    expect(state.get(personalKey), '86');
+    expect(state.get(resumeKey), mainGame);
+  });
+
+  for (final (description, game, replay, reduced) in [
+    ('переигровка', 'sudoku', true, false),
+    ('уменьшение движения', 'sudoku', false, true),
+    ('вне пилота', 'math_sprint', false, false),
+  ]) {
+    testWidgets('$description: следующая партия без задержки', (t) async {
+      final ladder = LevelLadder(gameId: game, store: MemoryLevelStore());
+      await ladder.load();
+      await ladder.setLevel(85);
+      if (replay) await ladder.pick(84);
+      final level = ladder.level;
+      await ladder.win(report: false);
+      var advances = 0;
+      await t.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: LevelResult.adapt(
+              LevelOutcomeAdapter(
+                passed: true,
+                playedLevel: level,
+                auto: false,
+                playNext: () => advances++,
+                layout: GameOutcomeLayout.inline,
+              ),
+            ),
+          ),
+        ),
+      );
+      if (reduced) {
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 1100));
+      } else {
+        await t.tap(find.byKey(const Key('level-result-next')));
+        await t.pump();
+      }
+      expect(advances, 1);
+      expect(find.byKey(_advance), findsNothing);
+    });
+  }
+}

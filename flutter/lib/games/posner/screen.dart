@@ -7,7 +7,6 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
-import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -16,7 +15,8 @@ import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/tap_latency.dart';
+import '../../shell/reaction_answer.dart';
+import '../../shell/tap_latency.dart' show measureStimulusFrame;
 import 'model.dart';
 
 /// Поля партии для «Оценки» — как веб (`posner.tsx`, saveSession details). Домен
@@ -443,17 +443,6 @@ class _Field extends StatelessWidget {
   }
 }
 
-ButtonStyle _answerStyle(BuildContext context) {
-  final aurora = Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora;
-  final roles = GameColors.of(context);
-  return FilledButton.styleFrom(
-    padding: EdgeInsets.zero,
-    backgroundColor: aurora ? roles.cell : null,
-    foregroundColor: aurora ? roles.onCell : null,
-    side: aurora ? BorderSide(color: roles.boardLine) : null,
-  );
-}
-
 /// Две кнопки ответа.
 ///
 /// ⚠️ RTL-пин: сторона ответа обязана совпадать со стороной мишени физически.
@@ -463,35 +452,13 @@ class _Answers extends StatelessWidget {
   final void Function(PosnerSide) onPick;
 
   @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.ltr,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Row(
-            children: [
-              for (final s in PosnerSide.values)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: TapLatency(
-                      where: 'Flutter/Posner',
-                      child: SizedBox(
-                        height: 56,
-                        child: FilledButton(
-                          key: Key('posner-answer-${s.name}'),
-                          onPressed: () => onPick(s),
-                          style: _answerStyle(context),
-                          child: Icon(
-                            s == PosnerSide.left ? Icons.arrow_back : Icons.arrow_forward,
-                            size: 32,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+  Widget build(BuildContext context) => ReactionAnswerBar(children: [
+    for (final side in PosnerSide.values)
+      ReactionAnswerButton.arrow(
+          controlKey: Key('posner-answer-${side.name}'),
+          onPressed: () => onPick(side),
+          latencySource: 'Flutter/Posner',
+          left: side == PosnerSide.left,
         ),
-      );
+  ]);
 }

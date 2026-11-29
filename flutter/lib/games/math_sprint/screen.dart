@@ -9,8 +9,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
-import '../../shell/design_template.dart';
-import '../../shell/game_colors.dart';
+import '../../shell/answer_controls.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
@@ -23,13 +22,10 @@ import 'model.dart';
 
 /// «Спринт» на общем каркасе: минута на счёт, ответ набирается цифрами.
 ///
-/// 🔴 ВЕРНЫЙ ОТВЕТ ЗАСЧИТЫВАЕТСЯ САМ, как только набранное с ним совпало, —
-/// правило веб-версии: на скорости лишнее нажатие «Проверить» стоит секунды.
-/// Кнопка «Проверить» нужна, чтобы СДАТЬ неверный ответ и пойти дальше.
+/// Верный или неверный ответ проверяется по последней ожидаемой цифре.
+/// Минус не занимает место цифры; неполное число игрок может исправить.
 ///
-/// Раскладка клавиатуры взята правилом (`keypadFor`), а не нарисована заново:
-/// её числа — живой замер, из-за которого на 375×667 и 360×640 когда-то пропадала
-/// строка подсказки.
+/// Клавиатура каркаса использует те же боковые отступы, что и поле ответа.
 class MathSprintScreen extends StatefulWidget {
   const MathSprintScreen({super.key, required this.state, this.rnd, this.seconds = sprintSeconds});
 
@@ -42,7 +38,6 @@ class MathSprintScreen extends StatefulWidget {
   @override
   State<MathSprintScreen> createState() => _MathSprintScreenState();
 }
-
 enum _Phase { ready, playing, result }
 
 class _MathSprintScreenState extends State<MathSprintScreen> {
@@ -152,8 +147,9 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
         _typed = '$_typed$key';
       }
     });
-    // Автозачёт: как только набранное совпало с ответом.
-    if (int.tryParse(_typed) == _problem!.answer) _submit();
+    if (_typed.replaceFirst('-', '').length == _problem!.answer.abs().toString().length) {
+      unawaited(_submit());
+    }
   }
 
   Future<void> _submit() async {
@@ -173,7 +169,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       }
     });
     await _feedback.show('answer', right ? 'answer' : null, right: right);
-    if (!mounted || !identical(problem, _problem)) return;
+    if (!mounted || _phase != _Phase.playing || !identical(problem, _problem)) return;
     setState(() {
       _typed = '';
       _problem = generateSprintProblem(_ladder.level, _rng);
@@ -278,45 +274,17 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       );
     }
 
-    final size = MediaQuery.sizeOf(context);
-    final pad = keypadFor(size.width, size.height);
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '−', '0', '⌫'];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
+    return AnswerInputWidth(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: StandardNumericKeypad(
           key: const Key('клавиатура'),
-          width: pad.keyW * 3 + 16 + 2,
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              for (final k in keys)
-                SizedBox(
-                  width: pad.keyW,
-                  height: pad.keyH,
-                  child: FilledButton(
-                    key: Key('клавиша$k'),
-                    style: _keyStyle(context),
-                    onPressed: () => _press(k),
-                    child: Text(k, style: const TextStyle(fontSize: 20)),
-                  ),
-                ),
-            ],
-          ),
+          keys: keys,
+          keyFor: (k) => Key('клавиша$k'),
+          onPress: _press,
         ),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: actionRow - 8,
-          child: FilledButton.icon(
-            key: const Key('проверить'),
-            onPressed: _typed.isEmpty ? null : _submit,
-            icon: const Icon(Icons.check),
-            label: Text(L.t('check')),
-          ),
-        ),
-      ]),
+      ),
     );
   }
 }
@@ -332,8 +300,7 @@ class _Field extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+    return AnswerInputWidth(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -370,19 +337,4 @@ class _Field extends StatelessWidget {
       ),
     );
   }
-}
-
-/// «Аврора» (листы 24/27): клавиша — нейтральная плитка `cell`, цифра — `onCell`; акцентом остаётся
-/// только главная кнопка. В Classic — `null`, то есть прежний цвет темы: Classic до ворот Г3/Г4 не
-/// меняется (`flutter/DESIGN_SYSTEM.md`, правило 6).
-ButtonStyle _keyStyle(BuildContext context) {
-  final aurora = Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora;
-  final roles = GameColors.of(context);
-  return FilledButton.styleFrom(
-    padding: EdgeInsets.zero,
-    backgroundColor: aurora ? roles.cell : null,
-    foregroundColor: aurora ? roles.onCell : null,
-    // В светлой «Авроре» клетка белая на белом — без обводки клавиши не видно (снимок 29.10).
-    side: aurora ? BorderSide(color: roles.boardLine) : null,
-  );
 }

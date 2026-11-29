@@ -17,6 +17,7 @@ import '../../shell/session_report.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../chess_common/board.dart';
+import '../chess_common/board_frame.dart';
 import 'game.dart';
 import 'ladder.dart';
 import 'lesson.dart';
@@ -258,6 +259,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     final corpus = _corpus;
     if (corpus == null) {
       return GameShell(
+        profilePlaySurface: true,
         title: L.t('knightsQueens'),
         onLesson: _openLesson,
         field: (context, h) => Center(
@@ -270,6 +272,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     final run = _run;
     final playing = _phase == _Phase.playing && run != null;
     return GameShell(
+      profilePlaySurface: true,
       title: L.t('knightsQueens'),
       onLesson: _openLesson,
       hud: [
@@ -437,11 +440,12 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
       builder: (context, box) {
         // Запас под текстами и рядом под доской; «Отменить», «Где ошибка», «Подсказка» ушли в
         // нижний тулбар каркаса (он сам вычитается из поля) — запас меньше на их ряд (48 + отступ).
-        final side = min(box.maxWidth - 16, fieldHeight - 170).clamp(
+        final side = min(box.maxWidth - 16, fieldHeight - 170 + ChessBoardFrame.labels).clamp(
           120.0,
           440.0,
         );
-        return Column(
+        final compact = box.maxHeight < 430;
+        return SingleChildScrollView(child: Column(
           children: [
             Text(
               rule(),
@@ -449,7 +453,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: compact ? 2 : 6),
             SizedBox(
               width: side,
               child: LinearProgressIndicator(
@@ -463,7 +467,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
               '${left.toStringAsFixed(0)} ${L.t('secShort')} · ${run.step + 1}/${run.deckLength} · ${count()}',
               key: const Key('kq-count'),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: compact ? 2 : 6),
             if (queens != null)
               KqBoardView.queens(
                 board: queens.board,
@@ -483,7 +487,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
                 mistake: tour.mistakeCell,
                 onTap: (c) => _move(tour, () => tour.tap(c)),
               ),
-            const SizedBox(height: 8),
+            SizedBox(height: compact ? 4 : 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -524,7 +528,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
               ),
             ),
           ],
-        );
+        ));
       },
     );
   }
@@ -651,8 +655,12 @@ class KqBoardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = side / max(rows, cols);
-    return SizedBox(
+    final size = (side - ChessBoardFrame.labels) / max(rows, cols);
+    return ChessBoardFrame(
+      cellSize: size,
+      rows: rows,
+      cols: cols,
+      board: SizedBox(
       key: const Key('kq-board'),
       width: size * cols,
       height: size * rows,
@@ -670,6 +678,7 @@ class KqBoardView extends StatelessWidget {
               ],
             ),
         ],
+      ),
       ),
     );
   }

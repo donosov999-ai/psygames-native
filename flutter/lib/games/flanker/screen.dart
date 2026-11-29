@@ -14,7 +14,8 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/suite_switch.dart';
-import '../../shell/tap_latency.dart';
+import '../../shell/reaction_answer.dart';
+import '../../shell/tap_latency.dart' show measureStimulusFrame;
 import 'model.dart';
 
 /// Поля партии для «Оценки» — как веб (`flanker.tsx`, saveSession details). Домен
@@ -559,40 +560,17 @@ class _Answers extends StatelessWidget {
   final void Function(FlankerDirection) onPick;
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.ltr,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      child: Row(
-        children: [
-          for (final d in FlankerDirection.values)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: AnswerMark(
-                  feedback: feedback,
-                  value: d,
-                  child: TapLatency(
-                    where: 'Flutter/Flanker',
-                    child: SizedBox(
-                      height: 56,
-                      child: FilledButton(
-                        key: Key('flanker-answer-${d.name}'),
-                        onPressed: () => onPick(d),
-                        child: Icon(
-                          d == FlankerDirection.left
-                              ? Icons.arrow_back
-                              : Icons.arrow_forward,
-                          size: 32,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+  Widget build(BuildContext context) => ReactionAnswerBar(children: [
+    for (final side in FlankerDirection.values)
+      AnswerMark(
+        feedback: feedback,
+        value: side,
+        child: ReactionAnswerButton.arrow(
+          controlKey: Key('flanker-answer-${side.name}'),
+          onPressed: () => onPick(side),
+          latencySource: 'Flutter/Flanker',
+          left: side == FlankerDirection.left,
+        ),
       ),
-    ),
-  );
+  ]);
 }

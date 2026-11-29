@@ -16,7 +16,8 @@ import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../chess_common/board.dart';
-import 'board_frame.dart';
+import '../../shell/aux_action.dart';
+import '../../shell/game_rules.dart';
 import 'game.dart';
 import 'lesson.dart';
 import 'ladder.dart';
@@ -447,7 +448,6 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
                 sideDiscs: true,
                 revealed: {?f.reveal},
                 outlines: outlines,
-                cornerCoords: true,
                 pieces: {
                   for (final p in f.pieces)
                     p.sq: BoardPiece(p.type, white: p.white),
@@ -470,6 +470,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
     final g = _game;
     final playing = _stage == _Stage.play && g != null;
     return GameShell(
+      profilePlaySurface: true,
       title: L.t('chessBlind'),
       onLesson: _openLesson,
       hud: [
@@ -517,6 +518,19 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
         );
       },
       toolbar: playing ? _options(g) : null,
+      auxRow: playing
+          ? AuxBar(children: [
+              AuxAction(
+                key: const Key('cb-toolbar-hint'),
+                icon: Icons.lightbulb_outline,
+                label: L.t('btn_hint'),
+                // The reminder explains the task, without revealing a piece.
+                onPressed: g.phase == ChessBlindPhase.quiz && _reveal == null
+                    ? () => showGameRules(context, title: L.t('btn_hint'), ruleKey: 'chessBlindConfigDesc')
+                    : null,
+              ),
+            ])
+          : null,
       pauseActions: [
         if (playing)
           PauseAction(
@@ -680,11 +694,9 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
 
     return LayoutBuilder(
       builder: (context, box) {
-        const labels = ChessBoardFrame.labels;
-        final reserved =
-            64.0 + (pick && quizLike ? 34 : 0) + (_assist.coords ? labels : 0);
+        final reserved = 64.0 + (pick && quizLike ? 34 : 0);
         final side = min(
-          box.maxWidth - 16 - (_assist.coords ? labels : 0),
+          box.maxWidth - 16,
           fieldHeight - reserved,
         ).clamp(120.0, 560.0);
         final board = ChessBoardView(
@@ -695,7 +707,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
           revealed: revealed,
           outlines: outlines,
           strong: strong,
-          cornerCoords: !_assist.coords,
+          showCoordinates: _assist.coords,
           onTapSquare: canTap
               ? (sq) {
                   if (pick && !g.pendingSquares.contains(sq)) return;
@@ -738,7 +750,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
                 ),
               ),
             const SizedBox(height: 6),
-            ChessBoardFrame(board: board, side: side, coords: _assist.coords),
+            board,
           ],
         );
       },

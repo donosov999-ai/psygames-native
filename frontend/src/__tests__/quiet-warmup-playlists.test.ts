@@ -72,8 +72,8 @@ it('first render after switching profiles uses the new explicit grid, never the 
 });
 
 it('quiet presets override audio in full progressive rounds, without setting calm', () => {
-  expect(stepToParams({ ...audio, game_id: 'digit_span', settings: { delivery: 'all' } }, 'morning', 'training'))
-    .toEqual({ wu: '1', progress: '1', auto: '1', quiet: '1', delivery: 'screen' });
+  expect(stepToParams({ ...audio, game_id: 'digit_span', settings: { delivery: 'voice' } }, 'morning', 'training'))
+    .toEqual({ wu: '1', progress: '1', auto: '1', quiet: '1', delivery: 'all' });
   expect(stepToParams({ ...audio, game_id: 'n_back', settings: { modality: 'dual' } }, 'day', 'training'))
     .toMatchObject({ quiet: '1', modality: 'single', progress: '1' });
   setQuietWarmupActive(true);

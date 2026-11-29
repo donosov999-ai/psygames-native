@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart'
     show DeviceGestureSettings, DragStartBehavior;
 import 'package:flutter/material.dart';
+import '../../shell/board_tile_style.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
@@ -107,7 +108,8 @@ class NavigatorMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final board = GamePlaySurface.boardOf(context);
+    final tile = BoardTileStyle.of(context);
+    final board = tile.colors;
     final round = session.round;
     final n = round.gridSize;
     final cell = side / n;
@@ -137,25 +139,24 @@ class NavigatorMap extends StatelessWidget {
         final isCurrent = showCurrent && key == current;
         final isStart = ri == 0;
         final isFinish = ri == round.routeSteps;
-        final background = isCurrent
-            ? navigatorGradient[1]
-            : onRoute
-            ? navigatorGradient[0]
-            : branches.contains(key)
+        final selected = onRoute || isCurrent;
+        final background = branches.contains(key) && !selected
             ? board.cellAlt
-            : board.cell;
-        final ink = navigatorOn(background);
+            : tile.fill(selected: selected);
+        final ink = board.onCell;
+        final gap = math.min(BoardTileStyle.gap, cell * .09);
         cells.add(
           Positioned(
             key: Key('nav-cell-$x-$y'),
-            left: visual.x * cell,
-            top: visual.y * cell,
-            width: cell,
-            height: cell,
+            left: visual.x * cell + gap / 2,
+            top: visual.y * cell + gap / 2,
+            width: cell - gap,
+            height: cell - gap,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: background,
-                border: Border.all(color: board.boardLine, width: 0.5),
+                borderRadius: BorderRadius.circular(BoardTileStyle.radius),
+                border: Border.fromBorderSide(tile.edge(selected: selected)),
               ),
               child: Stack(
                 alignment: Alignment.center,
@@ -235,9 +236,8 @@ class NavigatorMap extends StatelessWidget {
         height: side,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: board.cell,
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: board.boardLine),
         ),
         child: Stack(children: cells),
       ),

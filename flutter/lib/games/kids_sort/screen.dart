@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../shell/centered_play_content.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
@@ -226,8 +227,8 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
         isLive: (id) => card != null && id == _cardId,
         isCorrect: (id, box) => card != null && s.phases[_phase - 1].check(card, box),
         onAnswer: (id, box) => _answer(box),
-        child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        child: CenteredPlayContent(child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
             height: 40,
@@ -291,7 +292,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
             ],
           ),
         ],
-      ),
+      )),
       ),
         ),
       auxRow: AuxBar(children: [

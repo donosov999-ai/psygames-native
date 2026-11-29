@@ -1516,6 +1516,7 @@ class _HybridAppState extends State<HybridApp> {
     String route, {
     Map<String, String> query = const {},
     WarmupStepInfo? stepInfo,
+    bool levelSetup = false,
   }) async {
     final game = HybridApp.native[route];
     final settingsOriginTab = NativeTabs.activeTab(_nativeTab ?? _pagePath);
@@ -1525,7 +1526,12 @@ class _HybridAppState extends State<HybridApp> {
             originTab: settingsOriginTab, origin: widget.server.origin,
             onFeedback: () => unawaited(_openFeedback('/settings')))
         : game != null
-            ? (SharedState s) => AuroraGameScope(route: route, child: game(s))
+            ? (SharedState s) => AuroraGameScope(
+                  route: route,
+                  child: levelSetup && route == '/games/sudoku'
+                      ? SudokuScreen(state: s, showLevelSetup: true)
+                      : game(s),
+                )
             : HybridApp.shell[route];
     if (build == null) return false;
     _openedRoute = route;
@@ -1696,7 +1702,11 @@ class _HybridAppState extends State<HybridApp> {
     // разбором, что и у перехвата страницы.
     final nativeNext = HybridApp.routeOf(next);
     if (nativeNext != null && (HybridApp.native.containsKey(nativeNext) || HybridApp.shell.containsKey(nativeNext))) {
-      final cameBack = await _openNative(nativeNext, query: HybridApp.queryOf(next));
+      final cameBack = await _openNative(
+        nativeNext,
+        query: HybridApp.queryOf(next),
+        levelSetup: route == '/games/sudoku-hub',
+      );
       /*
        * 🔴 ВЕРНУЛСЯ ИЗ ВЫБРАННОГО — СНОВА В ВЫБОР, НАТИВНЫЙ (задача f5025027).
        *

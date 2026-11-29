@@ -637,9 +637,9 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
   Widget _memorize(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final pegs = _mode == 'numbers' && _aidVisible ? _pegs : null;
-    return SingleChildScrollView(
-      child: Column(children: [
-        Text(
+    return _DownFirstList(
+      rowHeight: pegs != null ? 90 : 50,
+      heading: Text(
           // Ключ буквально в вызове: сборщик словаря (embed-l10n) ищет `L.f('ключ'`, выбор мимо него.
           _mode == 'words'
               ? L.f('mnemMemorizeWords', {'n': '${_items.length}'})
@@ -647,29 +647,33 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+      entries: [
           for (var i = 0; i < _items.length; i += 1)
             Container(
               key: ValueKey('mnemonics-item-$i'),
-              constraints: const BoxConstraints(minWidth: 96),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('${i + 1}', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+              child: Row(children: [
+                Text('${i + 1}', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13)),
+                const SizedBox(width: 8),
+                Expanded(child: FittedBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  fit: BoxFit.scaleDown,
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(_items[i], style: TextStyle(fontSize: _mode == 'numbers' ? 28 : 20, fontWeight: FontWeight.w700)),
                 // Опора под числом: слово и разбор по согласным («мёд м=3 + д=1»).
                 if (pegs != null && int.tryParse(_items[i]) != null) ...[
                   Text(pegs.words[int.parse(_items[i])], key: ValueKey('mnemonics-peg-word-$i')),
                   Text(pegs.why(int.parse(_items[i])), style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
                 ],
+                  ]),
+                )),
               ]),
             ),
-        ]),
-      ]),
+      ],
     );
   }
 
@@ -691,12 +695,13 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
 
   Widget _check(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      child: Column(children: [
+    return _DownFirstList(
+      rowHeight: 56,
+      heading: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(L.t('label_restore_order'), style: Theme.of(context).textTheme.titleMedium),
         Text(L.t('hint_top_to_bottom'), style: TextStyle(color: scheme.onSurfaceVariant)),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+      ]),
+      entries: [
           for (final item in _shuffled)
             _PickButton(
               key: ValueKey('mnemonics-pick-$item'),
@@ -705,8 +710,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
               big: _mode == 'numbers',
               onTap: () => _pick(item),
             ),
-        ]),
-      ]),
+      ],
     );
   }
 
@@ -845,6 +849,44 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
   }
 }
 
+/// Down the current column before continuing in the next. On a very short
+/// display, the same reading order is retained when the list has to scroll.
+class _DownFirstList extends StatelessWidget {
+  const _DownFirstList({required this.heading, required this.entries, required this.rowHeight});
+
+  final Widget heading;
+  final List<Widget> entries;
+  final double rowHeight;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    heading,
+    const SizedBox(height: 10),
+    Expanded(child: LayoutBuilder(builder: (context, box) {
+      const gap = 6.0;
+      final scale = MediaQuery.textScalerOf(context).scale(20) / 20;
+      final height = rowHeight * max(1.0, scale);
+      final maxColumns = ((box.maxWidth + gap) / (112 + gap)).floor().clamp(1, 3);
+      final visibleRows = max(1, ((box.maxHeight + gap) / (height + gap)).floor());
+      final rows = max(visibleRows, (entries.length / maxColumns).ceil());
+      final columns = (entries.length / rows).ceil();
+      return SingleChildScrollView(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var col = 0; col < columns; col++) ...[
+            if (col > 0) const SizedBox(width: gap),
+            Expanded(child: Column(children: [
+              for (var i = col * rows; i < min((col + 1) * rows, entries.length); i++) ...[
+                if (i > col * rows) const SizedBox(height: gap),
+                SizedBox(width: double.infinity, height: height, child: entries[i]),
+              ],
+            ])),
+          ],
+        ]),
+      );
+    })),
+  ]);
+}
+
 class _PickButton extends StatelessWidget {
   const _PickButton({super.key, required this.label, required this.order, required this.big, required this.onTap});
 
@@ -866,12 +908,12 @@ class _PickButton extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minWidth: 96, minHeight: 52),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (done) Text('$order', style: TextStyle(color: scheme.onPrimary, fontSize: 12)),
             Text(label,
                 style: TextStyle(
                     fontSize: big ? 28 : 20, fontWeight: FontWeight.w700, color: done ? scheme.onPrimary : scheme.onSurface)),
-          ]),
+          ])),
         ),
       ),
     );

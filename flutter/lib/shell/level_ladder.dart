@@ -74,6 +74,12 @@ class LevelLadder {
   int get level => _picked ?? _level;
   int get best => _best;
 
+  /// Newly unlocked personal level from the last recorded win on this screen.
+  /// Replays and a win below the personal best do not create a transition.
+  ({int from, int to, int stars})? _lastUnlock;
+  ({int from, int to, int stars})? get lastUnlock =>
+      identical(current, this) ? _lastUnlock : null;
+
   /*
    * 🔴 ПЕРЕИГРОВКА НЕ ПИШЕТ ЛИЧНЫЙ УРОВЕНЬ (задача c3f27cd6, 12.11.2026).
    * В вебе выбор пройденного уровня жил в памяти (`usePersistentLevel.pick`): раунд на нём, потом снова
@@ -135,6 +141,7 @@ class LevelLadder {
       (_launchParams['ladderGame'] ?? '').isNotEmpty;
 
   Future<void> load() async {
+    _lastUnlock = null;
     _active = this;
     _loadedOn = _screen;
     _launchParams = GamePreset.params;
@@ -249,6 +256,8 @@ class LevelLadder {
     if (_training) _trainingWinRecorded = true;
     _failStreak = 0;
     final before = level;
+    final bestBefore = _best;
+    _lastUnlock = null;
     // Переигровка пройденного: звёзды за сыгранный уровень пишутся, достигнутое не двигается — следующая
     // ступень после выбранной всё равно не выше достигнутой. Раунд кончился — выбор снимается.
     final replay = _picked != null;
@@ -265,6 +274,14 @@ class LevelLadder {
       if (_level > _best) _best = _level;
       await _save();
     }
+    final unlocked = counted &&
+        !replay &&
+        !_training &&
+        _level == before + 1 &&
+        _level > bestBefore &&
+        _level <= (lastLevel ?? maxLevel)
+        ? _level
+        : null;
     if (report) {
       // Синапсу (852e4b4a): исход и уровень до/после — их знает только лестница.
       SynapseFeed.expect(
@@ -293,6 +310,9 @@ class LevelLadder {
     lastWin.value = null;
     if (counted && !_training) {
       final earned = stars ?? starsForErrors(errors);
+      if (unlocked != null) {
+        _lastUnlock = (from: before, to: unlocked, stars: earned.clamp(1, 3));
+      }
       lastWin.value = (gameId: gameId, level: before, stars: earned.clamp(1, 3));
       unawaited(_saveStars(before, earned));
     }

@@ -714,7 +714,7 @@ class _Field extends StatelessWidget {
     }
 
     final target = ruleRevealed ? '${game.target}' : '?';
-    // «Аврора» (лист 11): цель — карточкой ПОД полем, число выделено; Classic — строка над полем.
+    // Как в «Поиске глазами» и «Корректуре»: цель всегда над сеткой.
     final aurora = Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora;
     // В группах число окрашено цветом активной группы: без этого «найди 4» не говорит, в какой из раскрасок.
     final accent = game.grouped ? _cellPalette[game.activeGroup % _cellPalette.length] : null;
@@ -727,19 +727,18 @@ class _Field extends StatelessWidget {
                 : Text(L.f('schulteFind', {'x': target}), key: const Key('цель'), style: text.titleMedium);
     return Column(
       children: [
-        if (!aurora) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: goal),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: goal),
         Expanded(
           child: LayoutBuilder(
             builder: (context, c) {
               // 🔴 Сторона берётся от МЕНЬШЕГО из высоты каркаса и ширины. Высота
               // здесь — та, что осталась под полем, а не высота окна.
-              final free = height - (aurora ? 76 : 34);   // строка цели над сеткой / карточка под ней
-              final side = (free < c.maxWidth ? free : c.maxWidth) - 12;
+              final side = ((c.maxHeight < c.maxWidth ? c.maxHeight : c.maxWidth) - 12)
+                  .clamp(0.0, double.infinity);
               final n = game.size;
               final cell = side / n;
-              // «Аврора»: сетка прижата к карточке цели под ней (лист 11), Classic — по центру.
               return Align(
-                alignment: aurora ? Alignment.bottomCenter : Alignment.center,
+                alignment: Alignment.topCenter,
                 child: SizedBox(
                   width: side,
                   height: side,
@@ -768,7 +767,6 @@ class _Field extends StatelessWidget {
             },
           ),
         ),
-        if (aurora) Padding(padding: const EdgeInsets.only(top: 8), child: goal),
       ],
     );
   }

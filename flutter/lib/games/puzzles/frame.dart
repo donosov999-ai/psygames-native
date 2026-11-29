@@ -24,6 +24,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
+import '../../shell/board_tile_style.dart';
 
 sealed class PuzzleOp {
   const PuzzleOp();
@@ -126,6 +127,8 @@ class PuzzleFrame {
 /// Рисование кадра. Поле движка в ЕГО координатах, поэтому холст масштабируется целиком:
 /// так рисунок не зависит от размера телефона, а клик пересчитывается обратно тем же
 /// множителем (`PuzzleView.toEngine`).
+enum NumberedTileMode { twiddle, fifteen }
+
 class PuzzlePainter extends CustomPainter {
   PuzzlePainter({
     required this.frame,
@@ -136,6 +139,8 @@ class PuzzlePainter extends CustomPainter {
     this.surfaceColours = const {},
     this.viewport,
     this.compactRowClues = false,
+    this.numberedTileMode,
+    this.numberedTiles,
   });
 
   final PuzzleFrame frame;
@@ -146,6 +151,8 @@ class PuzzlePainter extends CustomPainter {
   final Map<int, Color> surfaceColours;
   final Rect? viewport;
   final bool compactRowClues;
+  final NumberedTileMode? numberedTileMode;
+  final BoardTileStyle? numberedTiles;
 
   Color _colour(int i) => surfaceColours[i] ?? engineColour(palette, i) ?? background;
 
@@ -159,13 +166,31 @@ class PuzzlePainter extends CustomPainter {
     canvas.scale(view.scale);
 
     var clips = 0;
+    var bevels = 0;
+    var cursor = false;
+    final tiles = numberedTiles;
+    final twiddle = numberedTileMode == NumberedTileMode.twiddle;
+
+    Paint tilePaint(BoardTileStyle style, {bool edge = false}) => Paint()
+      ..color = edge ? style.edge(selected: cursor).color : style.fill(selected: cursor)
+      ..style = edge ? PaintingStyle.stroke : PaintingStyle.fill
+      ..strokeWidth = (edge ? style.edge(selected: cursor).width : 1) / view.scale;
+
     for (final op in frame.ops) {
       switch (op) {
         case OpRect(:final x, :final y, :final w, :final h, :final colour):
-          canvas.drawRect(
-            Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()),
-            Paint()..color = _colour(colour),
-          );
+          final rect = Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble());
+          if (tiles != null && bevels > 0) {
+            final shape = RRect.fromRectAndRadius(rect, Radius.circular(BoardTileStyle.radius / view.scale));
+            canvas.drawRRect(shape, tilePaint(tiles));
+            canvas.drawRRect(shape, tilePaint(tiles, edge: true));
+            bevels = 0;
+            cursor = false;
+          } else {
+            final boardMat = tiles != null && colour == 0 &&
+                x == 0 && y == 0 && w == engineSize.w && h == engineSize.h;
+            if (!boardMat) canvas.drawRect(rect, Paint()..color = _colour(colour));
+          }
         case OpLine(:final x1, :final y1, :final x2, :final y2, :final colour, :final width):
           canvas.drawLine(
             Offset(x1.toDouble(), y1.toDouble()),
@@ -190,11 +215,30 @@ class PuzzlePainter extends CustomPainter {
           );
         case OpPoly(:final fill, :final outline, :final points):
           if (points.length < 4) break;
+          // Tatham emits bevel triangles immediately before each tile face.
+          // Replace that decoration only; cursor, rotation and hit coordinates
+          // are still emitted by the original engine.
+          if (tiles != null &&
+              (fill == 2 || fill == (twiddle ? 4 : 3)) &&
+              (points.length == 6 || points.length == 10)) {
+            if (points.length == 6) {
+              bevels++;
+              cursor = cursor || (twiddle && (outline == 6 || outline == 7));
+            }
+            break;
+          }
           final path = Path()..moveTo(points[0].toDouble(), points[1].toDouble());
           for (var i = 2; i + 1 < points.length; i += 2) {
             path.lineTo(points[i].toDouble(), points[i + 1].toDouble());
           }
           path.close();
+          if (tiles != null && bevels > 0 && points.length == 8) {
+            canvas.drawPath(path, tilePaint(tiles));
+            canvas.drawPath(path, tilePaint(tiles, edge: true));
+            bevels = 0;
+            cursor = false;
+            break;
+          }
           if (fill >= 0) canvas.drawPath(path, Paint()..color = _colour(fill));
           canvas.drawPath(
             path,
@@ -227,7 +271,13 @@ class PuzzlePainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: _canvasLabel(text, align, compactRowClues),
-        style: TextStyle(color: _colour(colour), fontSize: size.toDouble(), height: 1, fontFamily: fontFamily),
+        style: TextStyle(
+          color: numberedTiles?.colors.onCell ?? _colour(colour),
+          fontWeight: numberedTiles == null ? null : FontWeight.w700,
+          fontSize: size.toDouble(),
+          height: 1,
+          fontFamily: fontFamily,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -245,6 +295,8 @@ class PuzzlePainter extends CustomPainter {
       old.frame != frame || old.palette != palette || old.engineSize != engineSize ||
       old.fontFamily != fontFamily || old.background != background || old.viewport != viewport ||
       old.compactRowClues != compactRowClues ||
+      old.numberedTileMode != numberedTileMode ||
+      old.numberedTiles?.colors != numberedTiles?.colors ||
       !mapEquals(old.surfaceColours, surfaceColours);
 }
 

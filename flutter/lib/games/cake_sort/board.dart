@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../shell/centered_play_content.dart';
 
 import 'layout.dart';
 import 'model.dart';
@@ -93,7 +94,7 @@ class CakeTable extends StatelessWidget {
         return SizedBox(
           width: c.maxWidth,
           height: fieldHeight,
-          child: SingleChildScrollView(
+          child: CenteredPlayContent(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

@@ -256,6 +256,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
     final corpus = _corpus;
     if (corpus == null) {
       return GameShell(
+        profilePlaySurface: true,
         title: L.t('solitaireChess'),
         onLesson: _openLesson,
         field: (context, h) => Center(
@@ -268,6 +269,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
     final run = _run;
     final playing = _phase == _Phase.playing && run != null;
     return GameShell(
+      profilePlaySurface: true,
       title: L.t('solitaireChess'),
       onLesson: _openLesson,
       hud: [
@@ -508,7 +510,6 @@ class SolitaireBoardView extends StatelessWidget {
     side: side,
     dim: board.dim,
     keyPrefix: keyPrefix,
-    cornerCoords: true,
     onTapSquare: onTapSquare,
     selected: selected,
     targets: targets,

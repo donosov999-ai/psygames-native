@@ -37,4 +37,17 @@ void main() {
       expect(contrast(colours[5]!, Colors.black), greaterThan(3));
     }
   });
+
+  test('Mosaic and Nonogram keep blank, filled and unmarked cells distinct', () {
+    for (final brightness in Brightness.values) {
+      for (final (mode, blankId, filledId, unmarkedId) in [
+        ('Mosaic', 4, 3, 1),
+        ('Pattern', 1, 2, 4),
+      ]) {
+        final colors = puzzleBoardSurface(mode, Colors.white, brightness);
+        expect(contrast(colors[blankId]!, colors[unmarkedId]!), greaterThan(1.4));
+        expect(contrast(colors[unmarkedId]!, colors[filledId]!), greaterThan(4.5));
+      }
+    }
+  });
 }

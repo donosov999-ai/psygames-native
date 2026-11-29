@@ -16,6 +16,20 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.7',
+    date: '2026-11-29',
+    en: [
+      'In Sudoku, choose a level before playing and replay completed levels without losing progress',
+      'A Sudoku win celebrates on the board, then the level map shows where you go next',
+      'Game controls are more consistent, and Math Sprint checks complete answers automatically',
+    ],
+    ru: [
+      'В Судоку можно выбрать уровень перед стартом и переиграть пройденное без потери прогресса',
+      'Судоку отмечает победу на доске, а затем показывает переход на карте уровней',
+      'Управление в играх стало единообразнее, а Матспринт проверяет полный ответ автоматически',
+    ],
+  },
+  {
     version: '2.74.6',
     date: '2026-11-29',
     en: [

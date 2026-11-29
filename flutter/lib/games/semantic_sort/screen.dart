@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../shell/answer_controls.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/demo_lesson.dart';
@@ -756,7 +757,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
                   child: FilledButton(
                     key: Key('semantic-cat-$cat'),
                     onPressed: _picked == null ? () => _pick(cat) : null,
-                    style: FilledButton.styleFrom(
+                    style: answerControlStyle(context,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     child: FittedBox(

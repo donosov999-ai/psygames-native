@@ -60,6 +60,12 @@ void main() {
 
     // Показ: пары видны, и ждать таймер не обязательно.
     expect(find.byKey(const ValueKey('wp-check')), findsOneWidget);
+    final arrows = find.byIcon(Icons.arrow_forward);
+    expect(arrows, findsNWidgets(4));
+    final fieldCenter = tester.getCenter(find.byKey(const Key('game-field'))).dx;
+    for (var i = 0; i < 4; i++) {
+      expect(tester.getCenter(arrows.at(i)).dx, closeTo(fieldCenter, 0.5));
+    }
     await tester.tap(find.byKey(const ValueKey('wp-check')));
     await tester.pump();
 

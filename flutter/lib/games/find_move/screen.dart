@@ -17,6 +17,7 @@ import '../../shell/session_report.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../chess_common/board.dart';
+import '../chess_common/board_frame.dart';
 import '../scholars_mate/screen.dart'
     show scholarsPieces, scholarsSquareIndex, scholarsSquareName;
 import 'corpus.dart';
@@ -285,6 +286,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     final corpus = _corpus;
     if (corpus == null) {
       return GameShell(
+        profilePlaySurface: true,
         title: L.t('findMove'),
         onLesson: _openLesson,
         field: (context, h) => Center(
@@ -297,6 +299,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     final run = _run;
     final playing = _phase == _Phase.playing && run != null;
     return GameShell(
+      profilePlaySurface: true,
       title: L.t('findMove'),
       onLesson: _openLesson,
       hud: [
@@ -405,7 +408,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
         // превращения/подсказки и вердикта; и не шире поля.
         final side = min(
           box.maxWidth - 16,
-          fieldHeight - 150,
+          fieldHeight - 150 + ChessBoardFrame.labels,
         ).clamp(120.0, 520.0);
         return Column(
           children: [
@@ -437,7 +440,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
               side: side,
               keyPrefix: 'fm',
               // Вердикт называет ход записью («Rc8#») — без подписей полей его не найти глазами.
-              cornerCoords: true,
+              whiteBottom: white,
               onTapSquare: (i) => _move(
                 run,
                 () => run.tap(scholarsSquareName(i, whiteBottom: white)),
@@ -533,7 +536,7 @@ class FindMoveLessonBoard extends StatelessWidget {
       pieces: scholarsPieces(frame.fen, whiteBottom: white),
       side: side,
       keyPrefix: 'fml',
-      cornerCoords: true,
+      whiteBottom: white,
       selected: at(frame.from),
       targets: {?at(frame.to)},
     );

@@ -17,6 +17,7 @@
 /// трогает — как у веба.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -125,6 +126,7 @@ Future<int?> showLevelMap(
   Map<int, int> stars = const {},
   bool open = false,
   List<LevelSector>? sectors,
+  int? advanceFrom,
 }) {
   final top = last < best ? best : last;
   return Navigator.of(context).push<int>(MaterialPageRoute(
@@ -135,17 +137,19 @@ Future<int?> showLevelMap(
       last: last,
       stars: stars,
       open: open,
+      advanceFrom: advanceFrom,
       sectors: [for (final s in sectors ?? defaultLevelSectors(top)) if (s.from <= top) s],
     ),
   ));
 }
 
 class _LevelMap extends StatefulWidget {
-  const _LevelMap({required this.current, required this.best, required this.last, required this.stars, this.open = false, this.sectors = const []});
+  const _LevelMap({required this.current, required this.best, required this.last, required this.stars, this.open = false, this.sectors = const [], this.advanceFrom});
 
   final int current, best, last;
   final Map<int, int> stars;
   final List<LevelSector> sectors;
+  final int? advanceFrom;
 
   /// Лестница без потолка: заголовок «Уровень N» без «из …», впереди — несколько закрытых узлов.
   final bool open;
@@ -193,6 +197,33 @@ class _LevelMapState extends State<_LevelMap> {
   static const _step = 110.0, _bottomPad = 150.0, _topPad = 150.0, _node = 58.0, _currentNode = 72.0, _gap = 76.0;
   final _scroll = ScrollController();
   bool _placed = false;
+  bool _travel = false;
+  bool _arrived = false;
+  Timer? _advanceTimer;
+  static const _travelTime = Duration(milliseconds: 840);
+  int get _current => _arrived ? widget.current : (widget.advanceFrom ?? widget.current);
+
+  double _scrollTo(int level, double viewport) =>
+      (_height - _yOf(level) - viewport / 2).clamp(0.0, _scroll.position.maxScrollExtent);
+
+  void _advance(double viewport) {
+    _advanceTimer = Timer(const Duration(milliseconds: 340), () async {
+      if (!mounted || !_scroll.hasClients) return;
+      setState(() => _travel = true);
+      await _scroll.animateTo(
+        _scrollTo(widget.current, viewport),
+        duration: _travelTime,
+        curve: Curves.easeInOutCubic,
+      );
+      if (!mounted) return;
+      setState(() => _arrived = true);
+      _advanceTimer = Timer(const Duration(milliseconds: 590), () {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.of(context).pop();
+        }
+      });
+    });
+  }
 
   int get _last => widget.last < widget.best ? widget.best : widget.last;
   /// Начала секторов после первого: перед каждым — зазор под плашку с названием.
@@ -219,6 +250,7 @@ class _LevelMapState extends State<_LevelMap> {
 
   @override
   void dispose() {
+    _advanceTimer?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -229,31 +261,41 @@ class _LevelMapState extends State<_LevelMap> {
     _placed = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
-      final target = _height - _yOf(widget.current) - viewport / 2;
-      _scroll.jumpTo(target.clamp(0.0, _scroll.position.maxScrollExtent));
+      _scroll.jumpTo(_scrollTo(_current, viewport));
+      if (widget.advanceFrom != null) _advance(viewport);
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final c = _MapColors(context);
-    final levelValue = widget.open ? '${widget.current}' : '${widget.current}/$_last';
+    final from = widget.advanceFrom;
+    final travelling = from != null;
+    final levelValue = travelling || widget.open ? '$_current' : '${widget.current}/$_last';
     // 🔴 ШАПКА И НИЖНИЙ РЯД — ОБЩИЕ, КАРКАСА (канон APP_CHROME_DESIGN_STANDARD_REF.md §1, §3): карта — экран
     // на [GameShell], как любая игра. Своей шапки и своего тулбара у карты нет (ошибка 11.11, Денис:
     // «верхний ты тоже изменил… правило дизайна читал?»). Кнопки карты — в общий тулбар через [AuxBar].
-    return GameShell(
+    return IgnorePointer(
+      ignoring: travelling,
+      child: GameShell(
       title: L.t('levelMap'),
       hud: [HudItem(label: L.t('level'), value: levelValue, icon: Icons.trending_up)],
       levelMap: false,
+      intermission: travelling,
       auroraTransparentField: true,
-      auxRow: AuxBar(children: [
+      auxRow: travelling ? null : AuxBar(children: [
         AuxAction(key: const Key('level-map-current'), icon: Icons.my_location_rounded, label: L.t('level'), onPressed: _toCurrent),
         AuxAction(key: const Key('level-map-play'), icon: Icons.play_arrow_rounded, label: L.t('start'), onPressed: () => Navigator.of(context).pop()),
       ]),
       field: (context, _) => Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
-          child: Text(L.t('tapNodeToReplay'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.textSoft)),
+          child: Text(
+            travelling ? '${L.t('sdkNextLevel')} · $from → ${widget.current}' : L.t('tapNodeToReplay'),
+            key: travelling ? const Key('level-advance-trail') : null,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, color: c.textSoft),
+          ),
         ),
         Expanded(
           child: LayoutBuilder(builder: (context, box) {
@@ -268,16 +310,29 @@ class _LevelMapState extends State<_LevelMap> {
                 height: _height,
                 child: Stack(clipBehavior: Clip.none, children: [
                   Positioned.fill(
-                    child: CustomPaint(painter: _Road([for (var n = 1; n <= _last; n++) _at(n, w)], widget.best, c)),
+                    child: CustomPaint(painter: _Road([for (var n = 1; n <= _last; n++) _at(n, w)], travelling ? _current : widget.best, c)),
                   ),
                   for (final s in widget.sectors) _sectorAt(s, w, c),
                   for (var n = 1; n <= _last; n++) _nodeAt(n, _at(n, w), c),
+                  if (travelling) _movingMarker(w, c),
                 ]),
               ),
             );
           }),
         ),
       ]),
+    ));
+  }
+
+  Widget _movingMarker(double width, _MapColors c) {
+    final at = _at(_travel ? widget.current : widget.advanceFrom!, width);
+    return AnimatedPositioned(
+      duration: _travelTime,
+      curve: Curves.easeInOutCubic,
+      left: at.dx - 20,
+      top: at.dy - _currentNode / 2 - 74,
+      width: 40,
+      child: _Marker(c),
     );
   }
 
@@ -312,43 +367,163 @@ class _LevelMapState extends State<_LevelMap> {
   }
 
   Widget _nodeAt(int n, Offset at, _MapColors c) {
-    final passed = n <= widget.best;
-    final isCurrent = n == widget.current;
+    final passed = n <= (widget.advanceFrom == null ? widget.best : _current);
+    final isCurrent = n == _current;
     final size = isCurrent ? _currentNode : _node;
+    final staticMarker = isCurrent && widget.advanceFrom == null;
     final s = (widget.stars[n] ?? 0).clamp(0, 3);
     return Positioned(
       left: at.dx - 60,
-      top: at.dy - size / 2 - (isCurrent ? 74 : 26),
+      top: at.dy - size / 2 - (staticMarker ? 74 : 26),
       width: 120,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (isCurrent) _Marker(c),
+        if (staticMarker) _Marker(c),
         SizedBox(height: 24, child: passed && s > 0 ? _StarArc(key: Key('level-stars-$n'), count: s, c: c) : null),
-        Semantics(
-          button: passed && !isCurrent,
-          label: '${L.t('level')} $n',
-          child: GestureDetector(
-            key: Key('level-node-$n'),
-            behavior: HitTestBehavior.opaque,
-            // Закрытые узлы не нажимаются; текущий — тоже: он и так в игре.
-            onTap: passed && !isCurrent ? () => Navigator.of(context).pop(n) : null,
-            child: Container(
-              width: size,
-              height: size,
-              alignment: Alignment.center,
-              decoration: isCurrent ? c.currentNode() : (passed ? c.passed() : c.locked()),
-              child: passed
-                  ? Text('$n',
-                      style: TextStyle(
-                        fontSize: isCurrent ? 26 : 21,
-                        fontWeight: FontWeight.w800,
-                        color: isCurrent ? c.onCurrent : c.onPassed,
-                        shadows: isCurrent ? null : [Shadow(color: Colors.black.withValues(alpha: .35), blurRadius: 2)],
-                      ))
-                  : Icon(Icons.lock_rounded, size: 20, color: c.textSoft),
-            ),
-          ),
+        _MapGem(
+          level: n,
+          colors: c,
+          size: size,
+          open: passed,
+          current: isCurrent,
+          onPick: passed && !isCurrent ? () => Navigator.of(context).pop(n) : null,
         ),
       ]),
+    );
+  }
+}
+
+class _MapGem extends StatelessWidget {
+  const _MapGem({
+    required this.level, required this.colors, required this.size,
+    required this.open, required this.current, this.onPick,
+  });
+
+  final int level;
+  final _MapColors colors;
+  final double size;
+  final bool open, current;
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: onPick != null,
+    enabled: open,
+    selected: current,
+    label: '${L.t('level')} $level',
+    onTap: onPick,
+    excludeSemantics: true,
+    child: GestureDetector(
+      key: Key('level-node-$level'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onPick,
+      child: Container(
+        width: size, height: size, alignment: Alignment.center,
+        decoration: current ? colors.currentNode() : (open ? colors.passed() : colors.locked()),
+        child: open
+            ? Padding(
+                padding: const EdgeInsets.all(4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('$level', style: TextStyle(
+                    fontSize: current ? 26 : 21,
+                    fontWeight: FontWeight.w800,
+                    color: current ? colors.onCurrent : colors.onPassed,
+                    shadows: current ? null : [Shadow(color: Colors.black.withValues(alpha: .35), blurRadius: 2)],
+                  )),
+                ),
+              )
+            : Icon(Icons.lock_rounded, size: 20, color: colors.textSoft),
+      ),
+    ),
+  );
+}
+
+/// Horizontal view of the same map for an entry/setup screen. Selecting an
+/// unlocked gem is a local choice until the game's own Start action is used.
+class LevelSetupTrail extends StatefulWidget {
+  const LevelSetupTrail({
+    super.key, required this.current, required this.best, required this.last,
+    required this.stars, required this.onPick,
+  });
+
+  final int current, best, last;
+  final Map<int, int> stars;
+  final ValueChanged<int> onPick;
+
+  @override
+  State<LevelSetupTrail> createState() => _LevelSetupTrailState();
+}
+
+class _LevelSetupTrailState extends State<LevelSetupTrail> {
+  static const _step = 73.0;
+  late final _scroll = ScrollController(
+    initialScrollOffset: math.max(0, widget.current - 3) * _step,
+  );
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _MapColors(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(L.t('levelMap'), style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 98,
+          child: ListView.builder(
+            key: const Key('setup-level-trail'),
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            itemExtent: _step,
+            itemCount: widget.last,
+            itemBuilder: (context, index) {
+              final n = index + 1;
+              final active = n == widget.current;
+              final open = n <= widget.best;
+              final stars = widget.stars[n] ?? 0;
+              final rtl = Directionality.of(context) == TextDirection.rtl;
+              return Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  PositionedDirectional(
+                    top: 60,
+                    start: index == 0 ? _step / 2 : -10,
+                    end: n == widget.last ? _step / 2 : -10,
+                    child: LayoutBuilder(builder: (_, size) => CustomPaint(
+                      painter: _Road(
+                        rtl ? [Offset(size.maxWidth, 0), Offset.zero] : [Offset.zero, Offset(size.maxWidth, 0)],
+                        open ? 2 : 1, c, scale: .48,
+                      ),
+                    )),
+                  ),
+                  Column(
+                    children: [
+                      SizedBox(height: 32, child: open && stars > 0
+                          ? _StarArc(key: Key('setup-level-stars-$n'), count: stars, c: c)
+                          : null),
+                      SizedBox(
+                        height: 56,
+                        child: Center(child: _MapGem(
+                          level: n, colors: c, size: active ? 54 : 48,
+                          open: open, current: active,
+                          onPick: open && !active ? () => widget.onPick(n) : null,
+                        )),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -420,10 +595,11 @@ class _Tail extends CustomPainter {
 /// Дорога через центры узлов: золотая кромка, стеклянное полотно, пунктир по оси. Пройденный участок —
 /// ярче, впереди — приглушённо.
 class _Road extends CustomPainter {
-  _Road(this.points, this.best, this.c);
+  _Road(this.points, this.best, this.c, {this.scale = 1});
   final List<Offset> points;
   final int best;
   final _MapColors c;
+  final double scale;
 
   Path _through(List<Offset> pts) {
     final path = Path();
@@ -455,7 +631,7 @@ class _Road extends CustomPainter {
     Paint stroke(Color color, double w) => Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = w
+      ..strokeWidth = w * scale
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     for (final (path, alpha) in [(ahead, .45), (done, 1.0)]) {
@@ -467,5 +643,5 @@ class _Road extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Road old) => old.points != points || old.best != best || old.c.dark != c.dark || old.c.aurora != c.aurora;
+  bool shouldRepaint(_Road old) => old.points != points || old.best != best || old.c.dark != c.dark || old.c.aurora != c.aurora || old.scale != scale;
 }

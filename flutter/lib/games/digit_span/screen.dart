@@ -106,7 +106,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
   bool _loaded = false;
 
   /// Выбор на экране настроек: способ подачи; в шаге зарядки — ещё темп, направление и длина.
-  Delivery _delivery = Delivery.screen;
+  Delivery _delivery = Delivery.all;
   Pace _pace = Pace.normal;
   Direction _presetDir = Direction.forward;
   int _presetLen = 4;

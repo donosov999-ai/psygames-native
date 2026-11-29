@@ -64,7 +64,7 @@ class AllWordsBoard extends StatelessWidget {
     final wheelH = fieldHeight - listH - draftH - gaps;
 
     return LayoutBuilder(builder: (context, c) {
-      final side = min(wheelH, c.maxWidth);
+      final side = letterWheelSide(min(wheelH, c.maxWidth), letters.length);
       return Column(
         children: [
           SizedBox(

@@ -560,10 +560,12 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
                   color: scheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Flexible(child: Text(s.pairs[i].left, style: const TextStyle(fontWeight: FontWeight.w600))),
-                  const Icon(Icons.arrow_forward, size: 16),
-                  Flexible(child: Text(s.pairs[i].right, textAlign: TextAlign.right)),
+                child: Row(children: [
+                  Expanded(child: Text(s.pairs[i].left, style: const TextStyle(fontWeight: FontWeight.w600))),
+                  const SizedBox(width: 8),
+                  Icon(Icons.arrow_forward, size: 16, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(s.pairs[i].right, textAlign: TextAlign.end)),
                 ]),
               ),
             ),
