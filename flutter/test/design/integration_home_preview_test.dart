@@ -24,6 +24,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const capture = bool.fromEnvironment('CAPTURE_PREVIEW');
   const readableCapture = String.fromEnvironment('AURORA_CAPTURE_DIR');
+  const previewProfile = String.fromEnvironment('PROFILE_CHROME_PREVIEW');
   final clients = <HttpClient>[];
   HttpServer? server;
   Map<String, Object?> json(String p) => (jsonDecode(File(p).readAsStringSync()) as Map).cast<String, Object?>();
@@ -53,7 +54,12 @@ void main() {
       if (readableCapture != '') (width: 390.0, locale: 'ru', scale: 1.0),
     ]) {
       testWidgets('real home ${b.name} ${config.width} ${config.locale} x${config.scale}', (t) async {
-        SharedPreferences.setMockInitialValues({});
+        SharedPreferences.setMockInitialValues({
+          if (previewProfile.isNotEmpty) ...{
+            'psygames_active_profile': previewProfile,
+            crystalEnabledKey: '1',
+          },
+        });
         final state = await SharedState.open();
         t.view.physicalSize = Size(config.width, 844) * 2;
         t.view.devicePixelRatio = 2;
@@ -81,8 +87,8 @@ void main() {
         ScreenUi.reset();
         ScreenUi.run = (_) async {};
         ScreenUi.model(HomeScreen.route).value = model;
-        var base = applyUiTemplate(classicShellTheme(b), UiTemplate.aurora);
-        if (readableCapture.isNotEmpty) {
+        var base = appShellTheme(state, brightness: b, templateOverride: UiTemplate.aurora);
+        if (previewProfile.isEmpty && readableCapture.isNotEmpty) {
           final stone = b == Brightness.dark ? 'black-diamond' : 'diamond';
           base = base.copyWith(extensions: [
             ...base.extensions.values,

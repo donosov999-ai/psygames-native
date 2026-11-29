@@ -33,6 +33,7 @@ void main() {
   const capture = bool.fromEnvironment('CAPTURE_TABS');
   const readableCapture = String.fromEnvironment('AURORA_CAPTURE_DIR');
   const workoutReview = String.fromEnvironment('WORKOUT_REVIEW_DIR');
+  const previewProfile = String.fromEnvironment('PROFILE_CHROME_PREVIEW');
   const motion = bool.fromEnvironment('CAPTURE_MOTION');
   const playCapture = bool.fromEnvironment('CAPTURE_PET_PLAY');
   HttpServer? server;
@@ -95,7 +96,13 @@ void main() {
             t.view.physicalSize = Size(config.width * 2, config.width == 430 ? 1864 : 1688);
             t.view.devicePixelRatio = 2;
             addTearDown(t.view.reset);
-            SharedPreferences.setMockInitialValues({'language': 'en'});
+            SharedPreferences.setMockInitialValues({
+              'language': 'en',
+              if (previewProfile.isNotEmpty) ...{
+                'psygames_active_profile': previewProfile,
+                crystalEnabledKey: '1',
+              },
+            });
             final state = await SharedState.open();
             L.useForTest(
               config.locale,
@@ -183,9 +190,10 @@ void main() {
               ),
               _ => const WarmupPickerScreen(),
             };
-            var theme = applyUiTemplate(
-              classicShellTheme(brightness),
-              UiTemplate.aurora,
+            var theme = appShellTheme(
+              state,
+              brightness: brightness,
+              templateOverride: UiTemplate.aurora,
             );
             if (capture || readableCapture != '' || workoutReview != '') {
               theme = theme.copyWith(
@@ -195,7 +203,7 @@ void main() {
                 ),
               );
             }
-            if (readableCapture.isNotEmpty || reviewWorkout) {
+            if (previewProfile.isEmpty && (readableCapture.isNotEmpty || reviewWorkout)) {
               final stone = brightness == Brightness.dark ? 'black-diamond' : 'diamond';
               theme = theme.copyWith(extensions: [
                 ...theme.extensions.values,

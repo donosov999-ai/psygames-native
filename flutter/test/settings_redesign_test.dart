@@ -28,6 +28,7 @@ import 'cloud_pilot_test.dart' show PilotFake;
 void main() {
   const capture = bool.fromEnvironment('CAPTURE_SETTINGS');
   const readableCapture = String.fromEnvironment('AURORA_CAPTURE_DIR');
+  const previewProfile = String.fromEnvironment('PROFILE_CHROME_PREVIEW');
   late SharedState state;
   final boundary = GlobalKey();
   var feedback = 0;
@@ -235,7 +236,13 @@ void main() {
   if (readableCapture.isNotEmpty) {
     for (final mode in ['light', 'dark']) {
       testWidgets('real profiles $mode: 390.0 ru x1.0', (t) async {
-        await open(t, locale: 'ru', mode: mode);
+        await open(
+          t,
+          locale: 'ru',
+          mode: mode,
+          profile: previewProfile.isEmpty ? 'free' : previewProfile,
+          extra: {if (previewProfile.isNotEmpty) crystalEnabledKey: '1'},
+        );
         await tap(t, 'settings-open-profiles');
         await snap(t, 'profiles-$mode');
         expect(t.takeException(), isNull);

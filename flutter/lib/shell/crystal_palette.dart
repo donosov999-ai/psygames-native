@@ -99,6 +99,39 @@ class CrystalPalette extends ThemeExtension<CrystalPalette> {
     saturation: recipe.saturation,
     lightness: recipe.lightness,
   );
+
+  /// Shared decorative tones. They track the equipped stone and never replace
+  /// semantic colours (stars, errors, time-of-day art, gameplay stimuli).
+  Color chromeTone({required double lightness, required double strength}) =>
+      HSLColor.fromAHSL(
+        1,
+        recipe.hue % 360,
+        (recipe.saturation * strength).clamp(0.0, .78),
+        lightness,
+      ).toColor();
+
+  /// Recolour only the furnished decoration, not its text or child widgets.
+  /// Keep most of the source luminance, including dark facets and highlights.
+  ColorFilter chromeSurface({bool emphasized = false}) {
+    final tint = chromeTone(
+      lightness: emphasized ? .69 : .76,
+      strength: emphasized ? 2.0 : 1.45,
+    );
+    const luma = [.2126, .7152, .0722];
+    return ColorFilter.matrix([
+      for (final component in [tint.r, tint.g, tint.b]) ...[
+        for (final weight in luma) weight * (.48 + component * .52),
+        0,
+        component * 13,
+      ],
+      0,
+      0,
+      0,
+      1,
+      0,
+    ]);
+  }
+
   Color? tabBackground(bool dark) {
     final hue = tabBackgroundHue ?? (effective ? recipe.backgroundHue : null);
     if (hue == null) return null;

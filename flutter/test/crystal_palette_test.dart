@@ -160,6 +160,49 @@ void main() {
     }
   });
   testWidgets(
+    'all 13 profile recipes drive cards, actions and the active tab in both themes',
+    (t) async {
+      final s = await state({crystalEnabledKey: '1'});
+      final filters = <ColorFilter>{};
+      for (final preset in profileGemPresets) {
+        await s.set('psygames_active_profile', preset.profileId!);
+        for (final brightness in Brightness.values) {
+          late BuildContext scope;
+          await t.pumpWidget(MaterialApp(
+            key: ValueKey('${preset.id}-${brightness.name}'),
+            theme: appShellTheme(s, brightness: brightness),
+            home: Builder(builder: (context) {
+              scope = context;
+              return Scaffold(
+                body: const AuroraTabHeader(route: '/games', title: 'Games'),
+                bottomNavigationBar: NativeTabBar(
+                  active: '/games', accent: Colors.amber, onTap: (_) {},
+                ),
+              );
+            }),
+          ));
+          final recipe = CrystalPalette.of(scope)!;
+          expect(recipe.recipe.id, preset.id);
+          final card = ChromeArt.panel(scope).image!;
+          filters.add(card.colorFilter!);
+          expect(card.colorFilter, recipe.chromeSurface());
+          expect(ChromeArt.homePanel(scope, 'light_streak').colorFilter, card.colorFilter);
+          expect(ChromeArt.actionOn(scope).colorFilter, recipe.chromeSurface(emphasized: true));
+          final header = t.widget<DecoratedBox>(find.byKey(const ValueKey('aurora-tab-header')));
+          final headerArt = (header.decoration as BoxDecoration).image!.image as GemPaletteImage;
+          expect(headerArt.recipe.id, preset.id);
+          final outline = t.widget<DecoratedBox>(find.byKey(const ValueKey('aurora-tab-active-outline')));
+          final line = ((outline.decoration as BoxDecoration).border! as Border).top.color;
+          expect(line, ChromeArt.selection(scope, onDark: recipe.foreground == Colors.white));
+          expect(find.byKey(const ValueKey('native-tab-underline')), findsOneWidget);
+          expect(t.takeException(), isNull);
+        }
+      }
+      expect(filters.length, profileGemPresets.length);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
     'real settings save selected palette only, restart and profile switching preserve it',
     (t) async {
       final s = await state({

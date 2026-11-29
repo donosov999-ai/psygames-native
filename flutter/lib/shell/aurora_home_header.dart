@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'chrome_art.dart';
 import 'design_template.dart';
 import 'game_pet.dart';
 import 'ion_icon.dart';
@@ -214,10 +215,7 @@ class AuroraHomeTop extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          image: DecorationImage(
-            image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_${const {'home-streak': 'streak', 'home-tokens': 'shop', 'home-achievements': 'achievements', 'home-friends': 'friends', 'home-league': 'league'}[key] ?? 'streak'}.png'),
-            fit: BoxFit.fill,
-          ),
+          image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_${const {'home-streak': 'streak', 'home-tokens': 'shop', 'home-achievements': 'achievements', 'home-friends': 'friends', 'home-league': 'league'}[key] ?? 'streak'}'),
         ),
         child: Material(
         color: Colors.transparent,

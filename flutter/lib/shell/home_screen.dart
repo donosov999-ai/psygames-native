@@ -9,6 +9,7 @@ import 'aurora_home_header.dart';
 import 'reward_effects.dart';
 import 'aurora_hub_tile.dart';
 import 'aurora_readability.dart';
+import 'chrome_art.dart';
 import 'catalog_kit.dart';
 import 'design_template.dart';
 import 'collection_model.dart' show hexOf;
@@ -918,8 +919,7 @@ extension on _SearchState {
       child: Row(children: [
         Expanded(
           child: Container(
-            decoration: BoxDecoration(image: DecorationImage(
-              image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_utility_ladder.png'), fit: BoxFit.fill)),
+            decoration: BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_utility_ladder')),
             child: TextField(
               key: const ValueKey('home-search'),
               controller: _c,
@@ -939,8 +939,7 @@ extension on _SearchState {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 168),
           child: Container(
-            decoration: BoxDecoration(image: DecorationImage(
-              image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_utility_resume.png'), fit: BoxFit.fill)),
+            decoration: BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_utility_resume')),
             child: Material(
             key: const ValueKey('home-search-open'),
             color: Colors.transparent,
@@ -984,8 +983,7 @@ class _Ladder extends StatelessWidget {
       key: const ValueKey('home-ladder'),
       margin: const EdgeInsets.only(bottom: 10),
       padding: EdgeInsets.symmetric(horizontal: aurora ? 20 : 14, vertical: 10),
-      decoration: aurora ? BoxDecoration(image: DecorationImage(
-        image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_utility_ladder.png'), fit: BoxFit.fill)) : BoxDecoration(
+      decoration: aurora ? BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_utility_ladder')) : BoxDecoration(
         color: web.surface,
         border: Border.all(color: web.border, width: 0.5),
         borderRadius: BorderRadius.circular(14),
@@ -1024,8 +1022,7 @@ class _Chest extends StatelessWidget {
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: EdgeInsets.symmetric(horizontal: aurora ? 20 : 14, vertical: 10),
-          decoration: aurora ? BoxDecoration(image: DecorationImage(
-            image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_utility_chest.png'), fit: BoxFit.fill)) : BoxDecoration(
+          decoration: aurora ? BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_utility_chest')) : BoxDecoration(
             color: web.surface,
             border: Border.all(color: web.border, width: 0.5),
             borderRadius: BorderRadius.circular(14),
@@ -1072,8 +1069,7 @@ class _Resume extends StatelessWidget {
         button: true,
         label: _s(b['label']),
         child: Container(
-          decoration: BoxDecoration(image: DecorationImage(
-            image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_utility_resume.png'), fit: BoxFit.fill)),
+          decoration: BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_utility_resume')),
           child: Material(
           color: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -1229,8 +1225,8 @@ class _GoalCardState extends State<_GoalCard> {
       margin: EdgeInsets.only(bottom: compactPrompt ? 8 : 14),
       padding: EdgeInsets.symmetric(horizontal: aurora ? 16 : 12, vertical: compactPrompt ? 2 : 12),
       decoration: aurora ? (Theme.of(context).brightness == Brightness.dark
-          ? const BoxDecoration(image: DecorationImage(image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/dark_wide_goal.png'), fit: BoxFit.fill))
-          : const BoxDecoration(image: DecorationImage(image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/light_wide_goal.png'), fit: BoxFit.fill)))
+          ? BoxDecoration(image: ChromeArt.homePanel(context, 'dark_wide_goal'))
+          : BoxDecoration(image: ChromeArt.homePanel(context, 'light_wide_goal')))
           : BoxDecoration(color: web.surface, border: Border.all(color: web.border), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -1389,8 +1385,8 @@ class _Today extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 14),
           padding: EdgeInsets.symmetric(horizontal: aurora ? 20 : 12, vertical: 10),
           decoration: aurora ? (Theme.of(context).brightness == Brightness.dark
-              ? const BoxDecoration(image: DecorationImage(image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/dark_wide_today.png'), fit: BoxFit.fill))
-              : const BoxDecoration(image: DecorationImage(image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/light_wide_today.png'), fit: BoxFit.fill)))
+              ? BoxDecoration(image: ChromeArt.homePanel(context, 'dark_wide_today'))
+              : BoxDecoration(image: ChromeArt.homePanel(context, 'light_wide_today')))
               : BoxDecoration(color: web.surface, border: Border.all(color: web.border), borderRadius: BorderRadius.circular(16)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
@@ -2028,10 +2024,7 @@ class _AuroraMiniTile extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              image: DecorationImage(
-                image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_$panel.png'),
-                fit: BoxFit.fill,
-              ),
+              image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_$panel'),
             ),
             child: Stack(children: [
               Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2110,8 +2103,7 @@ class _AuroraSectionMini extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: Container(
-        decoration: BoxDecoration(image: DecorationImage(
-          image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_$panel.png'), fit: BoxFit.fill)),
+        decoration: BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_$panel')),
         child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),

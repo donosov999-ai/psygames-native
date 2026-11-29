@@ -175,7 +175,7 @@ class AuroraHomeHero extends StatelessWidget {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(24),
-                                image: ChromeArt.action,
+                                image: ChromeArt.actionOn(context),
                               ),
                               child: FilledButton.icon(
                                 key: const ValueKey('aurora-home-hero-start'),

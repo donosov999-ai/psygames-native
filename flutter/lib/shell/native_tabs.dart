@@ -27,7 +27,7 @@ import 'pilot_press_response.dart';
 /// низ безопасной зоны, значок 22 и подпись 11/600, активная — акцентом профиля или надетым в
 /// магазине ([WebTheme.accent]), невыбранная — `textSecondary`.
 ///
-/// «Аврора»: кристалл профиля, подложка под значками и текстом, золотой
+/// «Аврора»: кристалл профиля, подложка под значками и текстом, цветной
 /// контур активной вкладки. Маршрут определяет только выделенный пункт.
 class TabDef {
   const TabDef({required this.route, required this.icon, required this.labelKey});
@@ -118,6 +118,7 @@ class NativeTabBar extends StatelessWidget {
       final row = _row(
         colors.ink,
         colors.secondaryInk,
+        selection: ChromeArt.selection(context, onDark: colors.ink.computeLuminance() > .5),
         underline: true,
         dark: dark,
         height: barHeight,
@@ -173,7 +174,7 @@ class NativeTabBar extends StatelessWidget {
   /// вкладки нажимается. [on] — цвет активной, [idle] — невыбранной. [underline] — полоса под
   /// активной вкладкой, как на рефе главной 30.10 («Аврора»); у остальных место под неё пустое,
   /// чтобы вкладки не прыгали.
-  Widget _row(Color on, Color idle, {bool underline = false, bool dark = false, double? height}) => Row(children: [
+  Widget _row(Color on, Color idle, {Color selection = ChromePilot.controlGold, bool underline = false, bool dark = false, double? height}) => Row(children: [
             for (final t in NativeTabs.tabs)
               Expanded(
                 child: Semantics(
@@ -195,8 +196,8 @@ class NativeTabBar extends StatelessWidget {
                               key: const ValueKey('aurora-tab-active-outline'),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(14),
-                                color: ChromePilot.controlGold.withValues(alpha: .19),
-                                border: Border.all(color: ChromePilot.controlGold, width: 2.3),
+                                color: selection.withValues(alpha: .19),
+                                border: Border.all(color: selection, width: 2.3),
                               ),
                             )),
                           ),
@@ -228,7 +229,7 @@ class NativeTabBar extends StatelessWidget {
                             height: 3,
                             decoration: BoxDecoration(
                               color: active == t.route
-                                  ? ChromePilot.controlGold
+                                  ? selection
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(2),
                             ),

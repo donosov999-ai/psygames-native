@@ -112,7 +112,7 @@ class PetGemConsole extends StatelessWidget {
                         flex: 5,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            image: ChromeArt.header(dark),
+                            image: ChromeArt.surface(context, ChromeArt.header(dark)),
                           ),
                           child: name,
                         ),

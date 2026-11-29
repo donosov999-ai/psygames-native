@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'chrome_art.dart';
 import 'game_colors.dart';
 import 'pilot_press_response.dart';
 import 'tab_chrome.dart';
@@ -72,12 +73,12 @@ class WorkoutTimeGem extends StatelessWidget {
               ),
             ),
             if (selected)
-              const PositionedDirectional(
+              PositionedDirectional(
                 end: 4,
                 top: 3,
                 child: Icon(
                   Icons.check_circle,
-                  color: ChromePilot.controlGold,
+                  color: ChromeArt.selection(context, onDark: true),
                   size: 19,
                 ),
               ),
@@ -152,6 +153,7 @@ class WorkoutTimeStrip extends StatelessWidget {
             key: const ValueKey('workout-connected-program'),
             foregroundPainter: _JoinedWorkoutOutline(
               tab: Rect.fromLTWH(x, 0, width, height),
+              color: ChromeArt.selection(context),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,9 +186,10 @@ class _OpenTabBottom extends CustomClipper<Rect> {
 /// Union the tab, bridge and program before painting so there is no horizontal
 /// line separating the tab from its card. The frame does not tint the artwork.
 class _JoinedWorkoutOutline extends CustomPainter {
-  const _JoinedWorkoutOutline({required this.tab});
+  const _JoinedWorkoutOutline({required this.tab, required this.color});
 
   final Rect tab;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -217,14 +220,14 @@ class _JoinedWorkoutOutline extends CustomPainter {
     canvas.drawPath(
       outer,
       Paint()
-        ..color = ChromePilot.controlGold.withValues(alpha: .22)
+        ..color = color.withValues(alpha: .22)
         ..strokeWidth = 5
         ..style = PaintingStyle.stroke,
     );
     canvas.drawPath(
       outer,
       Paint()
-        ..color = ChromePilot.controlGold
+        ..color = color
         ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round
         ..style = PaintingStyle.stroke,
@@ -233,7 +236,7 @@ class _JoinedWorkoutOutline extends CustomPainter {
 
   @override
   bool shouldRepaint(_JoinedWorkoutOutline oldDelegate) =>
-      oldDelegate.tab != tab;
+      oldDelegate.tab != tab || oldDelegate.color != color;
 }
 
 class ConfirmedProgramReveal extends StatelessWidget {

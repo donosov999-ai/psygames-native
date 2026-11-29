@@ -765,7 +765,7 @@ class _PetScreenState extends State<PetScreen>
                 horizontal: ChromeArt.aurora(context) ? 4 : 20,
               ),
               decoration: ChromeArt.aurora(context)
-                  ? const BoxDecoration(image: ChromeArt.compactAction)
+                  ? BoxDecoration(image: ChromeArt.actionOn(context, compact: true))
                   : BoxDecoration(
                       color: fed ? web.surface : _violet,
                       border: Border.all(

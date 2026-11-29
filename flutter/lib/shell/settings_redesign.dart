@@ -133,9 +133,11 @@ extension _SettingsRedesign on _SettingsScreenState {
 
   Widget _settingsHeader(BuildContext context) {
     final profiles = _pane == _SettingsPane.profiles;
-    final color = profiles
+    final profileChrome = CrystalPalette.of(context) != null;
+    final matte = profiles && !profileChrome;
+    final color = matte
         ? AuroraReadability.ink
-        : CrystalPalette.of(context)?.foreground ?? _ink;
+        : (profileChrome ? AuroraChromeColors.of(context).ink : _ink);
     final titleRow = Row(
       children: [
         _jewelIcon(
@@ -144,7 +146,7 @@ extension _SettingsRedesign on _SettingsScreenState {
           icon: Icons.arrow_back,
           label: L.t('a11yBack'),
           onTap: _settingsBack,
-          color: profiles && !_dark ? ChromePalette.light.text : color,
+          color: matte && !_dark ? ChromePalette.light.text : color,
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -185,7 +187,7 @@ extension _SettingsRedesign on _SettingsScreenState {
         image: ChromeArt.header(_dark, context: context),
       ),
       child: DecoratedBox(
-        decoration: profiles ? AuroraReadability.matte : const BoxDecoration(),
+        decoration: matte ? AuroraReadability.matte : const BoxDecoration(),
         child: Padding(
           padding: EdgeInsetsDirectional.fromSTEB(
             12,
@@ -261,9 +263,7 @@ extension _SettingsRedesign on _SettingsScreenState {
                   trailing: p.id == _s.activeProfile
                       ? Icon(
                           Icons.check_circle,
-                          color: GameColors.aurora(
-                            _dark ? Brightness.dark : Brightness.light,
-                          ).correct,
+                          color: ChromeArt.selection(context),
                         )
                       : Icon(Icons.chevron_right, color: _secondary),
                   contentPadding: const EdgeInsets.symmetric(
@@ -274,7 +274,7 @@ extension _SettingsRedesign on _SettingsScreenState {
                   onLongPress: () => _details(p, dark: _dark),
                 ),
               ),
-            ]),
+            ], selected: p.id == _s.activeProfile),
           ),
       ],
     );
@@ -287,25 +287,46 @@ extension _SettingsRedesign on _SettingsScreenState {
     required String label,
     VoidCallback? onTap,
     Color? color,
-  }) => IconButton(
-    key: key,
-    tooltip: label,
-    onPressed: onTap,
-    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-    padding: EdgeInsets.zero,
-    icon: Container(
-      width: 44,
-      height: 44,
-      decoration: AuroraGlass.ring(_dark),
-      child: Icon(icon, color: color ?? _ink, size: 23),
-    ),
-  );
+  }) {
+    final ink = color ?? _ink;
+    final onDark = ink.computeLuminance() > .5;
+    final crystal = CrystalPalette.of(context);
+    return IconButton(
+      key: key,
+      tooltip: label,
+      onPressed: onTap,
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      padding: EdgeInsets.zero,
+      icon: Container(
+        width: 44,
+        height: 44,
+        decoration: crystal == null
+            ? AuroraGlass.ring(_dark)
+            : BoxDecoration(
+                shape: BoxShape.circle,
+                color: crystal.chromeTone(
+                  lightness: onDark ? .18 : .90,
+                  strength: .75,
+                ),
+                border: Border.all(
+                  color: ChromeArt.selection(context, onDark: onDark),
+                  width: 1.6,
+                ),
+              ),
+        child: Icon(icon, color: ink, size: 23),
+      ),
+    );
+  }
 
-  Widget _settingsPanel(BuildContext context, List<Widget> children) =>
+  Widget _settingsPanel(
+    BuildContext context,
+    List<Widget> children, {
+    bool selected = false,
+  }) =>
       Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: ChromeArt.panel(context),
+        decoration: ChromeArt.panel(context, selected: selected),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -589,8 +610,10 @@ extension _SettingsRedesign on _SettingsScreenState {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: selected
               ? BoxDecoration(
-                  image: ChromeArt.compactAction,
-                  color: _chrome.primaryTop,
+                  image: ChromeArt.actionOn(context, compact: true),
+                  color: CrystalPalette.of(context) == null
+                      ? _chrome.primaryTop
+                      : ChromeArt.actionFill(context),
                   borderRadius: BorderRadius.circular(16),
                 )
               : ChromeArt.panel(context).copyWith(color: _chrome.glass),
@@ -784,7 +807,7 @@ extension _SettingsRedesign on _SettingsScreenState {
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
           decoration: ChromeArt.panel(context, square: true).copyWith(
             border: Border.all(
-              color: selected ? _chrome.gold : Colors.transparent,
+              color: selected ? ChromeArt.selection(context) : Colors.transparent,
               width: 2,
             ),
           ),
@@ -812,7 +835,7 @@ extension _SettingsRedesign on _SettingsScreenState {
                           ),
                   ),
                   if (selected)
-                    Icon(Icons.check_circle, color: _chrome.gold, size: 16),
+                    Icon(Icons.check_circle, color: ChromeArt.selection(context), size: 16),
                 ],
               ),
               const SizedBox(height: 6),

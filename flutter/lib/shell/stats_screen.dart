@@ -249,8 +249,8 @@ class _StatsScreenState extends State<StatsScreen> {
                               alignment: Alignment.center,
                               decoration: ChromeArt.aurora(context)
                                   ? _tab == id
-                                        ? const BoxDecoration(
-                                            image: ChromeArt.action,
+                                        ? BoxDecoration(
+                                            image: ChromeArt.actionOn(context),
                                           )
                                         : ChromeArt.panel(context)
                                   : BoxDecoration(
@@ -407,7 +407,7 @@ class _StatsScreenState extends State<StatsScreen> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: ChromeArt.aurora(context)
             ? on
-                  ? const BoxDecoration(image: ChromeArt.action)
+                  ? BoxDecoration(image: ChromeArt.actionOn(context))
                   : ChromeArt.panel(context)
             : BoxDecoration(
                 color: on ? primary : web.surface,

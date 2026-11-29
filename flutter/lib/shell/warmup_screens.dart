@@ -206,7 +206,7 @@ class WorkoutPickerActions extends StatelessWidget {
                     minimumSize: const Size(0, 48),
                     padding: padding,
                     shape: shape,
-                    backgroundColor: ChromePilot.controlGold,
+                    backgroundColor: ChromeArt.actionFill(context),
                     foregroundColor: ChromePilot.onGoldAction,
                     textStyle: labelStyle?.copyWith(
                       fontWeight: FontWeight.w800,
@@ -325,11 +325,11 @@ class _WarmupPickerScreenState extends State<WarmupPickerScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: d['selected'] == true
-                        ? ChromePilot.controlGold
+                        ? ChromeArt.actionFill(context)
                         : Colors.transparent,
                     border: Border.all(
                       color: d['selected'] == true
-                          ? ChromePilot.controlGold
+                          ? ChromeArt.selection(context)
                           : scheme.outlineVariant,
                       width: 1.5,
                     ),
