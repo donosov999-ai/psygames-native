@@ -9,7 +9,17 @@ the original sources. The original rows win English identity conflicts, and
 their `v:<English headword>` storage IDs stay valid. The separate Shestov
 preview is excluded pending independent redistribution evidence.
 
-The 662 cards each have strings in all 12 app languages.
+The 1,500 cards each have strings in all 12 app languages. The expansion
+adds 838 entries to the original 662 and preserves those card IDs. Each new
+multilingual card starts from a single translation sense in English
+Wiktionary, extracted by Kaikki/Wiktextract. The build selects attested
+translations for all app languages, rejects partial sets and uncommon
+registers where marked, and applies a small set of editorial corrections.
+New translations are screened against the forms in the original catalog,
+so a new synonym does not make an existing puzzle answer ambiguous.
+The release ledger maps the English headword to the chosen sense, part of
+speech, reviewed locale overrides and SHA-256 of the source JSONL.
+See the bundled `word-bank-school-notice.txt` for attribution and licensing.
 The 17 original rows in `word-bank-everyday.json` add everyday demonstratives,
 family, study and object vocabulary. These translations use new stable
 English headword IDs. The ranking is regenerated for all 12 languages from the
@@ -25,13 +35,24 @@ translations and no full third-party lookup tables.
 card without a category or a matching phrase can appear in SRS, but it does
 not become a sorting or Cloze question just because it exists in the catalog.
 
-`flutter/tools/build-vocabulary-levels.py` pins wordfreq, records the SHA-256
-of each input and emits 3 relative frequency bands per language. It uses
-reasoned approximations for space-separated phrases and leaves unmatched IDs
-in a separate tail. These are learning groups within this bank. They are not
-CEFR levels or a claim about general vocabulary size. In particular the
-generator does not have a language-specific tokenizer and its coverage for
-Hindi, Japanese and Korean is lower than for English or Spanish.
+`flutter/tools/build-vocabulary-levels.py` uses pinned wordfreq inputs to
+order cards independently for each study language. Beginner, Elementary,
+Intermediate and Upper intermediate add 500, 500, 350 and 150 entries,
+for cumulative targets of 500, 1,000, 1,350 and 1,500. The targets use the
+published English school vocabulary sizes as reference points. The labels
+are PsyGames teaching tiers. The words follow the app catalog and its source
+coverage, without claiming a school-equivalent syllabus, CEFR certification
+or separate standardized targets for the other languages. Entries without
+a corpus rank fill the end of the sequence. In languages with limited
+corpus coverage, this can begin before the top tier. A few entries with
+authored phrases or playable Mandarin tones are moved between levels
+to give those exercises shared cards at every starting level.
+
+Rebuild the offline bank from the Flutter directory with
+`uv run --with msgpack==1.1.2 --with opencc-python-reimplemented==0.1.7 python tools/build-school-vocabulary.py /path/to/cache`
+and then run `uv run --with msgpack==1.1.2 python tools/build-vocabulary-levels.py`.
+The local cache captures the source snapshot. The JSONL source endpoints
+change as Kaikki updates the underlying Wiktionary dump.
 
 Starting groups belong to each study language. New cards from a later band
 are offered automatically after durable recall of 80% of the current band's
@@ -78,11 +99,11 @@ selector with a translation-language setting. SRS also has a starting-set
 button for the active language. This
 makes all 12 languages available as targets, including Russian with an
 English translation language and a Russian interface. In the next dialog,
-players can choose from three groups with sample words or take the
+players can choose from four levels with sample words and cumulative vocabulary sizes or take the
 PsyGames catalog check in any available target/anchor pair. The other tests
 open from their own button and do not need to be passed to choose a set.
 The catalog check and the English recall exercise built from OpenVLT materials
-use eight questions per teaching group and advance at six correct. Afterward
+use eight questions per level and advance at six correct, up to 32 questions. Afterward
 the player confirms a group. Only the catalog check recommends a group.
 The English exercise reports correct answers by band and leaves the group
 choice to the player. It contains 135 distinct
@@ -199,7 +220,7 @@ The corpus is only retrieved by that development command.
   and complete grapheme tiles. Arabic horizontal words run right to left.
   All four anagram modes cover 12 pilot languages. Word Square generates
   Arabic, Hindi, Mandarin and Japanese boards from four different shared words
-  whose corners meet. Each of the three starting groups has a playable square
+  whose corners meet. The shared catalog supports playable squares
   containing vocabulary from that group. Squares use the remaining daily
   allowance and can reuse reviewed words. Arrows show each side's reading
   direction. Generated Japanese squares preserve kana and kanji as written in

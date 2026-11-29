@@ -113,7 +113,7 @@ void main() {
       expect(find.text('С чего начать?'), findsOneWidget);
       expect(find.byType(AnagramBoard), findsNothing);
       expect(LearningStore(state, now: DateTime.now).read('ru').words, isEmpty);
-      await tester.tap(find.text('Базовые слова'));
+      await tester.tap(find.text('Начальный'));
       await tester.pumpAndSettle();
       expect(LearningStore(state, now: DateTime.now).read('ru').startGroup, 0);
     } else {

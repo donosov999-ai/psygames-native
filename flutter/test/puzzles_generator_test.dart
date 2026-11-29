@@ -11,6 +11,8 @@ import 'package:psygames_flutter/shell/generator/engine.dart';
 import 'package:psygames_flutter/shell/generator/ladder_pool.dart';
 import 'package:psygames_flutter/shell/generator/store.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -42,6 +44,7 @@ void main() {
   });
 
   tearDown(() {
+    GamePreset.clear();
     LessonUsed.reset();
     SessionReport.sink = null;
   });
@@ -106,7 +109,11 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
 
-    expect(find.byKey(const Key('next')), findsOneWidget, reason: 'ответ показан — дальше идти можно');
+    final retry = find.byKey(const Key('puzzle-solution-retry'));
+    expect(retry, findsOneWidget);
+    expect(find.byKey(const Key('next')), findsNothing, reason: 'просмотр не ведёт на следующую ступень');
+    await tester.pump(const Duration(seconds: 5));
+    expect(retry, findsOneWidget);
     expect(state.get('psygames_puzzles_solo_level_nzt48'), '1',
         reason: 'ступень за просмотр ответа не растёт — как в вебе (puzzles.tsx, разбор)');
     expect(reports.length, 1, reason: 'партия с разбором — тоже партия, запись одна');
@@ -115,6 +122,7 @@ void main() {
     expect(r['mode'], 'Solo');
     expect(r['difficulty'], 'Solo-1', reason: 'трудность пишется как в вебе: <режим>-<ступень>');
     expect((r['details'] as Map)['solver_used'], true);
+    expect((r['details'] as Map)['passed'], false);
 
     final s = store.load();
     expect(s.recentOutcomes, [Outcome.assisted.name], reason: 'решатель = «с подсказкой», не победа');
@@ -128,5 +136,44 @@ void main() {
       store.stateKey,
       store.shadowKey,
     }), isEmpty, reason: 'генератор тронул чужие ключи');
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(retry, findsNothing);
+    expect(state.get('psygames_puzzles_solo_level_nzt48'), '1');
+  });
+
+  testWidgets('показ решения в зарядке не завершает шаг', (tester) async {
+    GamePreset.set({'wu': '1', 'level': '1'});
+    SharedPreferences.setMockInitialValues({'psygames_active_profile': 'nzt48'});
+    final state = await SharedState.open();
+    final reports = <String>[];
+    final outcomes = <bool>[];
+    SessionReport.sink = (body) async => reports.add(body);
+    final listener = LevelLadder.onOutcome;
+    LevelLadder.onOutcome = (passed, _) => outcomes.add(passed);
+    addTearDown(() => LevelLadder.onOutcome = listener);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MaterialApp(
+        home: PuzzlesScreen(state: state, mode: 'Solo', libraryPath: libPath),
+      ));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        if (find.byKey(const Key('board')).evaluate().isNotEmpty) break;
+      }
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Показать решение'));
+    await tester.pump(const Duration(seconds: 5));
+    final retry = find.byKey(const Key('puzzle-solution-retry'));
+    expect(retry, findsOneWidget);
+    expect(reports, isEmpty);
+    expect(outcomes, isEmpty);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(retry, findsNothing);
+    expect(find.byKey(const Key('board')), findsOneWidget);
+    expect(reports, isEmpty);
+    expect(outcomes, isEmpty);
   });
 }

@@ -5,6 +5,7 @@ Run from any directory: python3 flutter/tools/build-vocabulary-levels.py
 Frequency data and the derived index are CC BY-SA 4.0; see bundled notice.
 The index contains catalog IDs and bands only, not source word lists.
 """
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import gzip
 import hashlib
@@ -24,6 +25,7 @@ PACKS = (
     "translation-vocab.json", "word-bank-cldr.json",
     "word-bank-modern.json", "word-bank-open-v2.json", "word-bank-everyday.json",
 )
+MILESTONES = (500, 1000, 1350, 1500)
 
 
 def norm(text):
@@ -34,9 +36,10 @@ def identity(text):
     return norm(text).removeprefix("to ")
 
 
-def catalog():
+def catalog(include_school=True):
     by_identity = {}
-    for filename in PACKS:
+    filenames = (*PACKS, "word-bank-school.json") if include_school else PACKS
+    for filename in filenames:
         for row in json.loads((ASSETS / filename).read_text()):
             if all(row.get(lang, "").strip() for lang in LANGS):
                 by_identity.setdefault(identity(row["en"]), row)
@@ -71,12 +74,18 @@ def frequencies(lang):
     raise ValueError(f"No wordfreq corpus for {lang}")
 
 
+def arabic_frequency_key(word):
+    return "".join(c for c in word if not unicodedata.category(c).startswith("M"))
+
+
 def score(text, lang, ranks):
     key = norm(text)
     if lang == "en":
         key = identity(key)
     if lang == "ru":
         key = key.replace("ё", "е")
+    if lang == "ar":
+        key = arabic_frequency_key(key)
     direct = ranks.get(key)
     if direct is not None:
         return direct
@@ -86,27 +95,71 @@ def score(text, lang, ranks):
     return None
 
 
-def classify(lang, rows):
+def ensure_level_coverage(bands, order, eligible, minimum, protected=frozenset()):
+    """Swap nearby ranked entries so each starting level can serve the activity."""
+    rank = {wid: index for index, wid in enumerate(order)}
+    for index, target in enumerate(bands):
+        while sum(wid in eligible for wid in target) < minimum:
+            donors = [
+                (abs(gap - index), rank[wid], gap, wid)
+                for gap, source in enumerate(bands)
+                if gap != index and sum(wid in eligible for wid in source) > minimum
+                for wid in source
+                if wid in eligible and wid not in protected
+            ]
+            swap_out = [wid for wid in target if wid not in eligible | protected]
+            if not donors or not swap_out:
+                raise ValueError(f"Cannot assign {minimum} activities to level {index + 1}")
+            _, origin, donor, incoming = min(donors, key=lambda item: (item[0], item[1]))
+            outgoing = min(swap_out, key=lambda wid: abs(rank[wid] - origin))
+            target[target.index(outgoing)] = incoming
+            bands[donor][bands[donor].index(incoming)] = outgoing
+    for band in bands:
+        band.sort(key=rank.__getitem__)
+
+
+def activity_coverage():
+    phrases = {}
+    for filename in ("cloze-phrases.json", "learning-cloze-phrases.json"):
+        for lang, items in json.loads((ASSETS / filename).read_text()).items():
+            phrases[lang] = {f"v:{item['answerEn']}" for item in items}
+    data = json.loads((ASSETS / "learning-tone-hanzi.json").read_text())
+    tone_hanzi = {*data["eligibleHanzi"], *data["courseSyllables"]}
+    return phrases, tone_hanzi
+
+
+def classify(lang, rows, phrases, tone_hanzi):
     ranks, source = frequencies(lang)
     scored = [(score(row[lang], lang, ranks), f"v:{row['en']}") for row in rows]
     known = sorted((rank, wid) for rank, wid in scored if rank is not None)
     unknown = sorted(wid for rank, wid in scored if rank is None)
-    # Relative bands of this catalog, not an estimate of general proficiency.
-    # Missing frequency evidence always stays beyond the three ranked bands.
-    cut1 = len(known) * 25 // 100
-    cut2 = len(known) * 65 // 100
-    bands = [[wid for _, wid in group] for group in
-             (known[:cut1], known[cut1:cut2], known[cut2:])]
-    if min(map(len, bands)) < 20:
-        raise ValueError(f"Too little ranked coverage for {lang}")
-    print(lang, list(map(len, bands)), f"{len(unknown)} unranked")
+    # The levels use independent frequency order for each study language.
+    # Keep entries without frequency evidence at the end of that order.
+    ordered = [wid for _, wid in known] + unknown
+    if len(ordered) < MILESTONES[-1]:
+        raise ValueError(f"Too few entries for {lang}: {len(ordered)}")
+    starts = (0, *MILESTONES[:-1])
+    bands = [ordered[start:end] for start, end in zip(starts, MILESTONES)]
+    phrase_ids = phrases.get(lang, set()) & set(ordered[:MILESTONES[-1]])
+    if phrase_ids:
+        ensure_level_coverage(bands, ordered, phrase_ids, 5)
+    if lang == "zh":
+        occurrences = Counter(row[lang] for row in rows)
+        tone_ids = {
+            f"v:{row['en']}" for row in rows
+            if row[lang] in tone_hanzi and occurrences[row[lang]] == 1
+        } & set(ordered[:MILESTONES[-1]])
+        ensure_level_coverage(bands, ordered, tone_ids, 3, protected=phrase_ids)
+    unknown = ordered[MILESTONES[-1]:]
+    print(lang, list(map(len, bands)), f"{len(known)} with corpus rank")
     return lang, {"bands": bands, "unranked": unknown, "frequencySource": source}
 
 
 def main():
     rows = catalog()
+    phrases, tone_hanzi = activity_coverage()
     with ThreadPoolExecutor(max_workers=4) as pool:
-        result = dict(pool.map(lambda lang: classify(lang, rows), LANGS))
+        result = dict(pool.map(lambda lang: classify(lang, rows, phrases, tone_hanzi), LANGS))
     payload = {"version": 1, "revision": REV, "languages": result}
     (ASSETS / "learning-frequency-bands.json").write_text(
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n",

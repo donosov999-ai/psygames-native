@@ -10,6 +10,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/puzzle_solution_preview.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
@@ -40,6 +41,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
   /// сохранённого — как в вебе (`num('level', lvl.level)`). Сторож параметров #273, задача 3e685a46.
   int get _playLevel => GamePreset.num('level', _ladder.level);
   OneLineGame? _game;
+  OneLineGame? _solutionPreview;
   bool _won = false;
   int _deal = 0;
   bool _nextPending = false;
@@ -64,10 +66,13 @@ class _OneLineScreenState extends State<OneLineScreen> {
   }
 
   void _restart() => setState(() {
+        LessonUsed.reset();
+        _ladder.startIndependentAttempt();
         _deal += 1;
         _nextPending = false;
         _resultFuture = null;
         _game = OneLineGame(_set!.byLevel(_playLevel));
+        _solutionPreview = null;
         _won = false;
       });
 
@@ -86,16 +91,22 @@ class _OneLineScreenState extends State<OneLineScreen> {
   }
 
   void _showSolution() {
-    final g = _game!;
-    g.startAt(g.level.solutionVertexIds.first);
-    for (final id in g.level.solutionEdgeIds) {
-      g.walk(id);
+    final level = _game?.level;
+    if (_won || _solutionPreview != null || level == null ||
+        level.solutionVertexIds.isEmpty || level.solutionEdgeIds.isEmpty) {
+      return;
     }
-    setState(() => _won = true);
+    final preview = OneLineGame(level);
+    preview.startAt(level.solutionVertexIds.first);
+    for (final id in level.solutionEdgeIds) {
+      preview.walk(id);
+    }
+    _ladder.showSolutionForReview();
+    setState(() => _solutionPreview = preview);
   }
 
   void _check() {
-    if (_game!.isWon && !_won) {
+    if (_solutionPreview == null && _game!.isWon && !_won) {
       unawaited(_answerFeedback.show('answer', 'answer'));
       setState(() => _won = true);
     }
@@ -152,6 +163,9 @@ class _OneLineScreenState extends State<OneLineScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final level = game.level;
+    final preview = _solutionPreview;
+    final canShowSolution = !_won && preview == null &&
+        level.solutionVertexIds.isNotEmpty && level.solutionEdgeIds.isNotEmpty;
     return GameShell(
       title: _title,
       // Разбор — по ЭТАЛОННОМУ маршруту уровня: генератор посчитал его при сборке,
@@ -162,7 +176,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(
             label: L.t('spatialDone'),
-            value: '${game.passesDone}/${level.totalPasses}',
+            value: '${(preview ?? game).passesDone}/${level.totalPasses}',
             icon: Icons.timeline),
       ],
       // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень. Зачёт
@@ -187,6 +201,19 @@ class _OneLineScreenState extends State<OneLineScreen> {
                 onNext: _next,
               ),
             )
+          : preview != null
+          ? SizedBox(
+              height: h,
+              child: PuzzleSolutionPreview(
+                board: (height) => OneLineBoard(
+                  level: level,
+                  game: preview,
+                  fieldHeight: height,
+                  onChanged: () {},
+                ),
+                onRetry: _restart,
+              ),
+            )
           : OneLineBoard(
               level: level,
               game: game,
@@ -198,7 +225,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
         AuxAction(
           icon: Icons.undo,
           label: L.t('btn_undo'),
-          onPressed: game.trail.isEmpty ? null : () => setState(() {
+          onPressed: preview != null || game.trail.isEmpty ? null : () => setState(() {
             game.undo();
             _won = game.isWon;
           }),
@@ -208,12 +235,13 @@ class _OneLineScreenState extends State<OneLineScreen> {
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),
           tint: const Color(0xFFB45309),
-          onPressed: _won ? null : _showSolution,
+          onPressed: canShowSolution ? _showSolution : null,
         ),
       ]),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
-        PauseAction(
+        if (canShowSolution)
+          PauseAction(
             label: L.t('puzzleShowSolution'), icon: Icons.lightbulb_outline, onPressed: _showSolution),
       ],
     );

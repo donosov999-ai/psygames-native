@@ -27,6 +27,7 @@ class LessonPlayerScreen extends StatefulWidget {
     required this.title,
     required this.steps,
     required this.board,
+    this.staticNote = false,
     this.onNewBoard,
     this.newBoardLabel,
   });
@@ -36,7 +37,9 @@ class LessonPlayerScreen extends StatefulWidget {
   final List<LessonStep> steps;
 
   /// Доска с раскрытыми шагами: `shown` — сколько шагов уже показано.
-  final Widget Function(BuildContext context, double side, int shown) board;
+  /// Null means the step contains an explanation without a visual stimulus.
+  final Widget? Function(BuildContext context, double side, int shown) board;
+  final bool staticNote;
 
   /// «Новая доска» — если игра умеет раздать заново прямо отсюда.
   final VoidCallback? onNewBoard;
@@ -77,7 +80,7 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
 
   void _arm() {
     _timer?.cancel();
-    if (!_playing || _index >= widget.steps.length) return;
+    if (widget.staticNote || !_playing || _index >= widget.steps.length) return;
     _timer = Timer(_hold(_text(_index)), () {
       if (mounted) _go(_index + 1);
     });
@@ -138,16 +141,19 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
             final h = c.maxHeight;
             final byHeight = math.max(h * 0.4, math.min(h * 0.55, h - chrome - textRoom));
             final side = (c.maxWidth - 24).clamp(0.0, byHeight);
+            final board = widget.board(context, side, _index);
+            final noteOnly = widget.staticNote;
             return Column(
               children: [
-                const SizedBox(height: 8),
-                SizedBox(
+                if (board != null) const SizedBox(height: 8),
+                if (board != null) SizedBox(
+                  key: const Key('lesson-board'),
                   width: side,
                   height: side,
-                  child: widget.board(context, side, _index),
+                  child: board,
                 ),
                 const SizedBox(height: 12),
-                Text(
+                if (!noteOnly) Text(
                   L.t('teachStepOf')
                       .replaceFirst('{i}', '${(_index + 1).clamp(1, total)}')
                       .replaceFirst('{n}', '$total'),
@@ -169,7 +175,7 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
                     ),
                   ),
                 ),
-                Row(
+                if (!noteOnly) Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(

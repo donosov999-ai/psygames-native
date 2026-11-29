@@ -68,7 +68,14 @@ class LevelLadder {
   Map<String, String>? _trainingLaunch;
   Map<String, String> _launchParams = const {};
   SessionLaunch? _sessionLaunch;
+  bool _solutionReview = false;
   String get _levelId => _training ? '${gameId}_warmup' : gameId;
+
+  /// Revealing a worked answer cannot finish an attempt or a workout step.
+  /// The screen must start a fresh attempt before this ladder can award credit.
+  void showSolutionForReview() => _solutionReview = true;
+
+  void startIndependentAttempt() => _solutionReview = false;
 
   /// Уровень, на котором идёт партия: выбранный на переигровку ([pick] ниже достигнутого) или достигнутый.
   int get level => _picked ?? _level;
@@ -244,6 +251,7 @@ class LevelLadder {
     bool advance = true,
     int? stars,
   }) async {
+    if (_solutionReview) return false;
     if (_launchParams['wu'] == '1' && !identical(_launchParams, GamePreset.params)) return false;
     // A playlist step may report completion twice while the host changes routes.
     if (_training &&
@@ -348,6 +356,7 @@ class LevelLadder {
     bool report = true,
     bool advance = true,
   }) async {
+    if (_solutionReview) return;
     if (_launchParams['wu'] == '1' && !identical(_launchParams, GamePreset.params)) return;
     if (_training && !identical(_trainingLaunch, GamePreset.params)) return;
     final lesson = LessonUsed.inRound;

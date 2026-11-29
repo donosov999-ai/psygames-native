@@ -310,9 +310,41 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
 
   /// Разбор объясняет ПРИЁМ: верный ответ человек и так увидит по итогу раунда,
   /// а вот чем объём берётся — нет.
-  List<DemoTrial> _demoTrials() => [
-        DemoTrial(text: '', rule: L.t('teachRotationAnchor')),
-      ];
+  List<DemoTrial> _demoTrials() {
+    final kind = _task?.kind ?? _chosenKind ?? TaskKind.rotation;
+    final task = buildTask(kind, practiceLevel(kind, _ladder.level), createRng('rotation-lesson'));
+    final Widget art;
+    if (task is RotationTask) {
+      final frames = rotationReplay(task);
+      art = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(dimension: 100, child: CustomPaint(painter: ShapePainter(task.base))),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Icon(Icons.rotate_right)),
+          SizedBox.square(dimension: 100, child: CustomPaint(painter: ShapePainter(frames.last.shape))),
+        ],
+      );
+    } else {
+      art = SizedBox.square(
+        dimension: 240,
+        child: _TaskField(
+          task: task,
+          height: 240,
+          studying: task is MemoryTask,
+          reviewing: false,
+          reviewStep: 0,
+          frames: const [],
+        ),
+      );
+    }
+    return [
+      DemoTrial(
+        text: '',
+        rule: kind == TaskKind.rotation ? L.t('teachRotationAnchor') : reviewHint(kind),
+        art: art,
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {

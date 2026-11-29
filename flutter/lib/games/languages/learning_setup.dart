@@ -51,16 +51,18 @@ Future<int?> chooseLearningStart({
     for (final row in vocabulary)
       if (vocabularyId(row) != null) vocabularyId(row)!: row,
   };
-  final ranked = orderedVocabulary(vocabulary, lang, 0, course: course);
   String words(Iterable<String> ids) => ids
       .map((id) => example[id]?[lang] ?? '')
       .where((word) => word.isNotEmpty)
       .take(3)
       .join(' · ');
-  final base = words(ranked);
   final bands = course.bands[lang];
-  final extra = words(bands == null ? ranked.skip(20) : bands[1]);
-  final advanced = words(bands == null ? const [] : bands[2]);
+  final ranked = bands == null
+      ? orderedVocabulary(vocabulary, lang, 0, course: course)
+      : const <String>[];
+  final ordered = bands ?? [ranked.take(20).toList(), ranked.skip(20).toList()];
+  var total = 0;
+  final milestones = [for (final band in ordered) total += band.length];
   final hasWordRecognition = wordRecognitionAsset(lang) != null;
   final hasOpenVltExercise = lang == 'en' && bands != null;
   final check = PlacementCheck.build(
@@ -91,7 +93,10 @@ Future<int?> chooseLearningStart({
               label: Text(L.t('pgStudyCheckMyVocabulary')),
             ),
             Text(
-              L.t('pgStudyQuestionsAboutTheMeaningOf'),
+              L.f('pgStudyPlacementQuestionCount', {
+                'value1': '$placementItemsPerBand',
+                'value2': '${check.bandCount * placementItemsPerBand}',
+              }),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -100,13 +105,22 @@ Future<int?> chooseLearningStart({
             L.t('pgStudyChooseASetManually'),
             style: Theme.of(context).textTheme.titleSmall,
           ),
-          for (final (index, samples) in [base, extra, advanced].indexed)
-            if (index == 0 || samples.isNotEmpty)
+          for (final (index, band) in ordered.indexed)
+            if (index == 0 || band.isNotEmpty)
               ListTile(
                 key: Key('learning-start-group-$index'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(learningBandName(index)),
-                subtitle: samples.isEmpty ? null : Text(samples),
+                subtitle: Text(
+                  [
+                    if (bands != null)
+                      L.f('pgStudyVocabularyMilestone', {
+                        'value1': '${milestones[index]}',
+                      }),
+                    if (words(band) case final sample when sample.isNotEmpty)
+                      sample,
+                  ].join(' · '),
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.pop(context, index),
               ),
@@ -159,7 +173,7 @@ Future<int?> chooseLearningStart({
             }),
           ),
         ),
-        for (var index = 0; index < selectedCheck.bandCount; index++)
+        for (var index = 0; index < ordered.length; index++)
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, index),
             child: Text(
@@ -228,9 +242,10 @@ Widget _testDescription(
 );
 
 String learningBandName(int band) => switch (band) {
-  0 => L.t('pgStudyBasicWords'),
-  1 => L.t('pgStudyIKnowTheBasics'),
-  _ => L.t('pgStudyLessCommonWords'),
+  0 => L.t('pgStudyLevelBeginner'),
+  1 => L.t('pgStudyLevelElementary'),
+  2 => L.t('pgStudyLevelIntermediate'),
+  _ => L.t('pgStudyLevelUpperIntermediate'),
 };
 
 String? learningBandStatus(

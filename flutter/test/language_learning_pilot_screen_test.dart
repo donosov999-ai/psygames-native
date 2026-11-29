@@ -243,14 +243,19 @@ void main() {
     final choose = find.byKey(const Key('vocab-choose-start'));
     await tester.tap(choose);
     await tester.pumpAndSettle();
-    expect(find.text('Менее частотные слова'), findsOneWidget);
-    await tester.tap(find.text('База уже знакома'));
+    expect(find.text('Средний'), findsOneWidget);
+    expect(find.text('Выше среднего'), findsOneWidget);
+    expect(find.textContaining('До 500 слов и выражений'), findsOneWidget);
+    expect(find.textContaining('До 1000 слов и выражений'), findsOneWidget);
+    expect(find.textContaining('До 1350 слов и выражений'), findsOneWidget);
+    expect(find.textContaining('До 1500 слов и выражений'), findsOneWidget);
+    await tester.tap(find.text('Базовый'));
     await tester.pumpAndSettle();
     expect(profile.read('es').startGroup, 1);
     expect(profile.read('es').words.keys, ['v:water']);
     await tester.tap(choose);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Базовые слова'));
+    await tester.tap(find.text('Начальный'));
     await tester.pumpAndSettle();
     expect(profile.read('es').startGroup, 0);
     expect(profile.read('es').words.keys, ['v:water']);
@@ -269,7 +274,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('vocab-choose-start')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Другие словарные тесты'));
+    final otherTests = find.text('Другие словарные тесты');
+    await tester.ensureVisible(otherTests);
+    await tester.tap(otherTests);
     await tester.pumpAndSettle();
     expect(find.text('OpenVLT на сайте авторов'), findsNothing);
     expect(find.text('ITT Leipzig'), findsNothing);
@@ -303,7 +310,7 @@ void main() {
     expect(find.text('Верных ответов по группам: 1/8'), findsOneWidget);
     expect(find.textContaining('рекомендовано'), findsNothing);
     expect(store.read('en').startGroup, isNull);
-    await tester.tap(find.text('Менее частотные слова'));
+    await tester.tap(find.text('Средний'));
     await tester.pumpAndSettle();
     expect(store.read('en').startGroup, 2);
     expect(store.read('en').words, isEmpty);
@@ -388,7 +395,7 @@ void main() {
         find.byKey(const ValueKey('learning-progress-ja')),
         findsOneWidget,
       );
-      expect(find.textContaining('Менее частотные слова'), findsOneWidget);
+      expect(find.textContaining('Средний'), findsOneWidget);
       expect(find.textContaining('Через неделю и позже'), findsNothing);
       expect(find.text('casa'), findsNothing);
       expect(profile.read('ja').words, isEmpty);
@@ -418,9 +425,11 @@ void main() {
     await tester.tap(japanese);
     await tester.pumpAndSettle();
     expect(find.text('Проверить словарный запас'), findsOneWidget);
-    await tester.tap(find.text('Менее частотные слова'));
+    final upperIntermediate = find.text('Выше среднего');
+    await tester.ensureVisible(upperIntermediate);
+    await tester.tap(upperIntermediate);
     await tester.pumpAndSettle();
-    expect(profile.read('ja').startGroup, 2);
+    expect(profile.read('ja').startGroup, 3);
     expect(profile.read('es').startGroup, 1);
     expect(profile.read('ja').words, isEmpty);
   });

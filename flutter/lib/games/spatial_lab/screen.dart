@@ -281,11 +281,28 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
   /// (храповик `test/ui_text_debt_does_not_grow_test.dart`).
   String get _title => labModeWord(_mode);
 
-  /// Разбор объясняет ПРИЁМ: верный ответ человек и так увидит по итогу раунда,
-  /// а вот чем объём берётся — нет.
-  List<DemoTrial> _demoTrials() => [
-        DemoTrial(text: '', rule: L.t('teachRotationAnchor')),
-      ];
+  /// Отдельный учебный пример, не ответ на открытую партию.
+  List<DemoTrial> _demoTrials() {
+    final deal = createDeal(_mode, 42, level: 1, banks: _banks);
+    return [
+      DemoTrial(
+        text: '',
+        rule: labRules(_mode),
+        art: SizedBox(
+          width: 240,
+          height: 240,
+          child: _PlayField(
+            mode: _mode,
+            deal: deal,
+            selection: deal.selection,
+            won: false,
+            height: 240,
+            onPick: (_) {},
+          ),
+        ),
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {

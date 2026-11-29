@@ -10,6 +10,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/puzzle_solution_preview.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
@@ -37,6 +38,7 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   /// сохранённого — как в вебе (`num('level', lvl.level)`). Сторож параметров #273, задача 3e685a46.
   int get _playLevel => GamePreset.num('level', _ladder.level);
   DotsGame? _game;
+  DotsGame? _solutionPreview;
   bool _won = false;
 
   /// Текст партии — из словаря модуля веба (`assets/l10n/dots-connect.json`): «Покрытие» есть
@@ -64,25 +66,32 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   }
 
   void _restart() => setState(() {
+        LessonUsed.reset();
+        _ladder.startIndependentAttempt();
         _game = DotsGame(_set!.byLevel(_playLevel));
+        _solutionPreview = null;
         _won = false;
       });
 
   Future<void> _next() async {
+    if (!_won || _solutionPreview != null) return;
     await _ladder.win();
-    _restart();
+    if (mounted) _restart();
   }
 
   void _showSolution() {
-    final g = _game!;
-    for (final e in g.level.solution.entries) {
-      g.drawPath(e.key, e.value);
+    final level = _game?.level;
+    if (_won || _solutionPreview != null || level == null || level.solution.isEmpty) return;
+    final preview = DotsGame(level);
+    for (final e in level.solution.entries) {
+      preview.drawPath(e.key, e.value);
     }
-    setState(() => _won = true);
+    _ladder.showSolutionForReview();
+    setState(() => _solutionPreview = preview);
   }
 
   void _check() {
-    if (_game!.isWon && !_won) {
+    if (_solutionPreview == null && _game!.isWon && !_won) {
       unawaited(_answerFeedback.show('answer', 'answer'));
       setState(() => _won = true);
     }
@@ -139,6 +148,8 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final level = game.level;
+    final preview = _solutionPreview;
+    final canShowSolution = !_won && preview == null && level.solution.isNotEmpty;
     return GameShell(
       title: _title,
       // Разбор — из ЭТАЛОННОГО решения уровня: генератор посчитал его, когда
@@ -149,7 +160,7 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(
             label: strings.t('hudCoverage'),
-            value: '${game.filledCells}/${level.playableCells}',
+            value: '${(preview ?? game).filledCells}/${level.playableCells}',
             icon: Icons.grid_4x4),
       ],
       // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень. Решённая
@@ -173,6 +184,19 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
                 onNext: _next,
               ),
             )
+          : preview != null
+          ? SizedBox(
+              height: h,
+              child: PuzzleSolutionPreview(
+                board: (height) => DotsBoard(
+                  level: level,
+                  game: preview,
+                  fieldHeight: height,
+                  onChanged: () {},
+                ),
+                onRetry: _restart,
+              ),
+            )
           : DotsBoard(
               level: level,
               game: game,
@@ -184,7 +208,7 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
         AuxAction(
           icon: Icons.undo,
           label: L.t('btn_undo'),
-          onPressed: game.paths.isEmpty
+          onPressed: preview != null || game.paths.isEmpty
               ? null
               : () => setState(() => game.clearPath(game.paths.keys.last)),
         ),
@@ -193,12 +217,13 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),
           tint: const Color(0xFFB45309),
-          onPressed: _won ? null : _showSolution,
+          onPressed: canShowSolution ? _showSolution : null,
         ),
       ]),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
-        PauseAction(label: L.t('puzzleShowSolution'), icon: Icons.lightbulb_outline, onPressed: _showSolution),
+        if (canShowSolution)
+          PauseAction(label: L.t('puzzleShowSolution'), icon: Icons.lightbulb_outline, onPressed: _showSolution),
       ],
     );
   }

@@ -37,7 +37,7 @@ void main() {
       final course = await LearningCourse.load();
       final original =
           await loadJsonAsset('assets/vocab/translation-vocab.json') as List;
-      expect(vocabulary.length, greaterThan(original.length));
+      expect(vocabulary, hasLength(1500));
       final ids = vocabulary.map(vocabularyId).whereType<String>().toSet();
       expect(ids.length, vocabulary.length);
       for (final row in original.cast<Map>()) {
@@ -46,8 +46,17 @@ void main() {
       expect(course.bands.keys, unorderedEquals(L.locales));
       for (final lang in L.locales) {
         final bands = course.bands[lang]!;
-        expect(bands, hasLength(3), reason: lang);
-        expect(bands.map((band) => band.length), everyElement(greaterThan(20)));
+        expect(bands.map((band) => band.length), [
+          500,
+          500,
+          350,
+          150,
+        ], reason: lang);
+        expect(
+          vocabulary.every((row) => row[lang]?.trim().isNotEmpty ?? false),
+          isTrue,
+          reason: lang,
+        );
         final classified = [
           ...bands.expand((band) => band),
           ...course.unranked[lang]!,
@@ -384,13 +393,12 @@ void main() {
         ...eligibleHanzi,
         ...courseSyllables.map((syllable) => syllable.zh),
       };
-      final uniqueAdvanced = {'v:goose', 'v:garlic', 'v:dove'};
       expect(courseSyllables.map((syllable) => syllable.zh), hasLength(33));
       expect(eligible, contains('水'));
       expect(eligible, isNot(contains('长')));
       expect(eligible, isNot(contains('糖')));
       final params = ctLevelParams(11);
-      for (var group = 0; group < 3; group++) {
+      for (final (group, _) in store.course.bands['zh']!.indexed) {
         await store.setStart('zh', group);
         final trials = buildLearningToneTrials(
           bank: bank,
@@ -405,7 +413,6 @@ void main() {
         final focused = trials.where((trial) => trial.wordId != null).toList();
         expect(focused, isNotEmpty);
         expect(focused.first.wordId, isIn(store.course.bands['zh']![group]));
-        if (group == 2) expect(focused.first.wordId, isIn(uniqueAdvanced));
         expect(
           focused.map((trial) => trial.tone).toSet(),
           hasLength(focused.length),
@@ -463,8 +470,8 @@ void main() {
           vocabulary,
           lang,
         ).map((word) => word.toLowerCase()).toSet();
-        for (final level in [1, 7, 15]) {
-          await store.setStart(lang, (level / 6).floor());
+        for (final (group, level) in [1, 7, 15, 15].indexed) {
+          await store.setStart(lang, group);
           final p = echoLevelParams(level);
           final rounds = buildLearningEchoRounds(
             vocabulary: vocabulary,
@@ -477,19 +484,25 @@ void main() {
           );
           expect(rounds, hasLength(p.trials), reason: '$lang level $level');
           if (lang == 'zh') {
-            final advanced = RegExp('[鹅蒜鸽]');
+            final ids = store.course.bands[lang]![group].toSet();
+            final inLevel = {
+              for (final row in vocabulary)
+                if (ids.contains(vocabularyId(row))) row[lang]!,
+            };
             final stimuli = rounds.map((round) => round.speech);
-            if (level == 1) {
-              expect(stimuli.any(advanced.hasMatch), isFalse);
-              final earlierOptions = rounds.expand(
+            expect(
+              stimuli.any(
+                (speech) => inLevel.contains(speech.characters.first),
+              ),
+              isTrue,
+            );
+            if (group == 0) {
+              final options = rounds.expand(
                 (round) => round.speechByOption.values,
               );
-              expect(earlierOptions.any(advanced.hasMatch), isFalse);
-            }
-            if (level == 15) {
               expect(
-                stimuli.any((speech) => speech.startsWith(advanced)),
-                isTrue,
+                options.expand((text) => text.characters),
+                everyElement(isIn(inLevel)),
               );
             }
           }

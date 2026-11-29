@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
 
 void main() {
   late LevelLadder l;
@@ -14,6 +15,35 @@ void main() {
     await l.win();
     expect(l.level, 3);
     expect(l.best, 3);
+  });
+
+  test('показ решения не публикует исход и не меняет лестницу', () async {
+    final reports = <String>[];
+    final outcomes = <bool>[];
+    final sink = SessionReport.sink;
+    final listener = LevelLadder.onOutcome;
+    addTearDown(() {
+      SessionReport.sink = sink;
+      LevelLadder.onOutcome = listener;
+    });
+    SessionReport.sink = (body) async => reports.add(body);
+    LevelLadder.onOutcome = (passed, _) => outcomes.add(passed);
+    l.showSolutionForReview();
+    await l.fail();
+    expect(await l.win(), isFalse);
+    expect(l.level, 1);
+    expect(l.failStreak, 0);
+    expect(await l.stars(), isEmpty);
+    expect(reports, isEmpty);
+    expect(outcomes, isEmpty);
+
+    l.startIndependentAttempt();
+    expect(await l.win(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(l.level, 2);
+    expect(await l.stars(), {1: 3});
+    expect(reports, hasLength(1));
+    expect(outcomes, [true]);
   });
 
   test('один и два провала подряд уровень не опускают', () async {

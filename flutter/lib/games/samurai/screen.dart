@@ -522,17 +522,25 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
         steps: steps,
         board: (context, side, shown) {
           final m = steps[shown.clamp(0, steps.length - 1)].payload as SudokuMove;
-          return SamuraiField(
-            board: board,
-            grid: m.grid,
-            given: _given,
-            selected: (r: m.r, c: m.c),
-            // Карта целиком: на разборе важно видеть, В КАКОЙ сетке идёт ход.
-            zoom: SamuraiZoom.map,
-            height: side,
-            hCtrl: h,
-            vCtrl: v,
-            onTap: (_, _) {},
+          // Карта целиком, даже если обычная минимальная клетка (12 px)
+          // не влезает в квадрат плеера на узком телефоне.
+          final canvas = max(side, samuraiSize * 12.0);
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox.square(
+              dimension: canvas,
+              child: SamuraiField(
+                board: board,
+                grid: m.grid,
+                given: _given,
+                selected: (r: m.r, c: m.c),
+                zoom: SamuraiZoom.map,
+                height: canvas,
+                hCtrl: h,
+                vCtrl: v,
+                onTap: (_, _) {},
+              ),
+            ),
           );
         },
       ),

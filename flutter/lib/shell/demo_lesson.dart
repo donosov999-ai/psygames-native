@@ -73,6 +73,13 @@ class DemoTrial {
   final String? ruleKey;
   final Future<String?> Function(bool Function() current)? playAudio;
   final Future<void> Function()? stopAudio;
+
+  bool get hasStimulus =>
+      text.trim().isNotEmpty ||
+      art != null ||
+      (sub?.trim().isNotEmpty ?? false) ||
+      (answer?.trim().isNotEmpty ?? false) ||
+      playAudio != null;
 }
 
 /// Карточка одного примера — общая на все игры семейства.
@@ -109,7 +116,7 @@ class DemoCard extends StatelessWidget {
                   child: FittedBox(fit: BoxFit.scaleDown, child: trial.art!),
                 ),
               )
-            else
+            else if (trial.text.trim().isNotEmpty)
               Text(
                 trial.text,
                 key: const Key('demo-stimulus'),
@@ -216,21 +223,24 @@ Future<void> openDemoLesson(
   required String title,
   required List<DemoTrial> trials,
 }) {
+  if (trials.isEmpty) return Future<void>.value();
   LessonUsed.mark();
   return Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => LessonPlayerScreen(
       title: title,
+      staticNote: trials.length == 1 && !trials.single.hasStimulus,
       steps: [
         for (final t in trials)
           LessonStep(techniqueKey: t.ruleKey, text: t.rule, payload: t),
       ],
-      board: (context, side, shown) => Padding(
-        padding: const EdgeInsets.all(8),
-        child: DemoCard(
-          trial: trials[shown.clamp(0, trials.length - 1)],
-          side: side,
-        ),
-      ),
+      board: (context, side, shown) {
+        final trial = trials[shown.clamp(0, trials.length - 1)];
+        if (!trial.hasStimulus) return null;
+        return Padding(
+          padding: const EdgeInsets.all(8),
+          child: DemoCard(trial: trial, side: side),
+        );
+      },
     ),
   ));
 }

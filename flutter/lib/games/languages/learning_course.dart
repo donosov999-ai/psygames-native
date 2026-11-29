@@ -16,6 +16,7 @@ Future<List<Map<String, String>>> _loadVocabulary() async {
     'word-bank-modern.json',
     'word-bank-open-v2.json',
     'word-bank-everyday.json',
+    'word-bank-school.json',
   ]) {
     final data = await loadJsonAsset('assets/vocab/$file') as List;
     for (final value in data) {

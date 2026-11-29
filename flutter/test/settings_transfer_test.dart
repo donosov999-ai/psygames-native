@@ -14,6 +14,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   final ref = jsonDecode(File('test/fixtures/settings-transfer-reference.json').readAsStringSync()) as Map<String, dynamic>;
   final data = (ref['data'] as Map).cast<String, String>();
+  const activeProfile = 'psygames_active_profile';
+
+  // An old web backup may still point at ODV999. The only intentional
+  // difference after import or export is the default selection; the old
+  // profile's saves must survive at their original keys.
+  Map<dynamic, dynamic> expectedData(Map<dynamic, dynamic> raw) => {
+    ...raw,
+    if (raw[activeProfile] == 'odv999') activeProfile: 'free',
+  };
 
   Future<SharedState> state(Map<String, Object> prefs) async {
     SharedPreferences.setMockInitialValues(prefs);
@@ -27,9 +36,10 @@ void main() {
     final webKeys = (jsonDecode(utf8.decode(base64Decode(ref['code'] as String)))['data'] as Map).keys.toSet();
     expect(r.count, webKeys.length);
     for (final k in webKeys) {
-      expect(s.get(k), data[k], reason: k);
+      expect(s.get(k), expectedData(data)[k], reason: k);
     }
     expect(s.get('psygames_device_id'), isNull, reason: 'device_id уникален на установку — не переносится');
+    expect(s.get('psygames_sudoku_level_odv999'), '92');
   });
 
   test('код НАТИВА раскладывается в ту же структуру, что у веба', () async {
@@ -39,7 +49,7 @@ void main() {
     expect(mine.keys.toList(), ['v', 'ts', 'n', 'data'], reason: 'порядок полей как у JSON.stringify веба');
     expect(mine['v'], web['v']);
     expect(mine['n'], web['n']);
-    expect(mine['data'], web['data'], reason: 'состав кода разошёлся с вебом');
+    expect(mine['data'], expectedData(web['data'] as Map), reason: 'состав кода разошёлся с вебом');
     expect((ref['nativeStyleAccepted'] as Map)['ok'], isTrue, reason: 'веб не принял код, собранный по правилам натива');
   });
 
@@ -57,7 +67,7 @@ void main() {
     final webData = (jsonDecode(ref['backup'] as String)['data'] as Map);
     expect(n, webData.length);
     for (final e in webData.entries) {
-      expect(s.get(e.key as String), e.value, reason: '${e.key}');
+      expect(s.get(e.key as String), expectedData(webData)[e.key], reason: '${e.key}');
     }
   });
 
@@ -68,7 +78,7 @@ void main() {
     final web = ref['backup'] as String;
     final a = jsonDecode(mine) as Map, b = jsonDecode(web) as Map;
     expect(a.keys.toList(), b.keys.toList(), reason: 'порядок полей');
-    expect(a, b, reason: 'содержимое копии разошлось с вебом');
+    expect(a, {...b, 'data': expectedData(b['data'] as Map)}, reason: 'содержимое копии разошлось с вебом');
     expect(mine.split('\n')[1], web.split('\n')[1], reason: 'отступ 2 пробела, как JSON.stringify(_, null, 2)');
   });
 

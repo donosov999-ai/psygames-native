@@ -37,6 +37,38 @@ void main() {
   setUpAll(() async => L.load('ru'));
   tearDown(LessonUsed.reset);
 
+  testWidgets('текстовый совет не рисует пустое поле и не исчезает по таймеру', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => TextButton(
+      onPressed: () => openDemoLesson(context, title: 'BART', trials: const [
+        DemoTrial(text: ' ', rule: 'Подсказка к стратегии'),
+      ]),
+      child: const Text('Open'),
+    ))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lesson-board')), findsNothing);
+    expect(find.byKey(const Key('lesson-play')), findsNothing);
+    await tester.pump(const Duration(seconds: 12));
+    expect(find.text('Подсказка к стратегии'), findsOneWidget);
+  });
+
+  testWidgets('в общем разборе поле появляется только на шаге со стимулом', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => TextButton(
+      onPressed: () => openDemoLesson(context, title: 'Review', trials: const [
+        DemoTrial(text: '', rule: 'Сначала правило'),
+        DemoTrial(text: '42', rule: 'Затем пример'),
+      ]),
+      child: const Text('Open'),
+    ))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lesson-board')), findsNothing);
+    await tester.tap(find.byKey(const Key('lesson-next')));
+    await tester.pump();
+    expect(find.byKey(const Key('lesson-board')), findsOneWidget);
+    expect(find.text('42'), findsOneWidget);
+  });
+
   test('🔴 ответ из разбора партия засчитывает как верный', () {
     for (final palette in [stroopColorsDefault, stroopColorsColorblind]) {
       final demo = stroopDemoTrials(palette);

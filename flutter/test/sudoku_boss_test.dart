@@ -115,7 +115,7 @@ void main() {
       await tester.pump(BossRound.doneTime);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('boss-round')), findsNothing, reason: 'бой не закрылся');
-      expect(find.text('Следующий уровень'), findsWidgets, reason: 'после боя нет итога взятого уровня');
+      expect(find.byKey(const Key('next')), findsOneWidget, reason: 'после боя нет продолжения из итога');
       expect(find.byKey(const Key('boss-outcome')), findsOneWidget, reason: 'итог боя не показан в итоге партии');
 
       await play(tester, 3);

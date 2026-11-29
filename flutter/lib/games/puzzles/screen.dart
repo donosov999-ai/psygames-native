@@ -20,6 +20,8 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/puzzle_solution_preview.dart';
+import '../../shell/session_report.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/lesson.dart';
@@ -258,6 +260,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     final at = (_ladder.level - 1).clamp(0, _steps.length - 1);
     final step = _steps[at];
     _solverUsed = false;
+    _ladder.startIndependentAttempt();
     _lost = false;
     _resultRecorded = false;
     _reviewAfterLoss = false;
@@ -319,7 +322,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (engine == null) return;
     final frame = PuzzleFrame.parse(engine.draw());
     final status = engine.status;
-    final finished = status != 0 && !_resultRecorded;
+    final finished = status != 0 && !_resultRecorded && !_solverUsed;
     setState(() {
       _frame = frame;
       if (_mode.engineName == 'Undead' || _mode.engineName == 'Dominosa') {
@@ -341,15 +344,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   /// Конец партии: одна запись на исход — с тем, что в вебе (`puzzles.tsx`): тип
   /// `puzzles`, режим, трудность `<режим>-<ступень>`, решатель в подробностях.
   void _finish({required bool won}) {
-    // Разбор («Показать решение» или плеер разбора) — третье состояние: партия пишется,
-    // ступень не двигается ни вверх, ни вниз. Флаг разбора читается ДО win/fail: лестница
-    // его сбрасывает.
-    if (_solverUsed) LessonUsed.mark();
+    // Плеер разбора и полный показ решения не один сценарий: полный показ
+    // останавливает попытку до этой точки.
     final assisted = LessonUsed.inRound;
     final details = <String, Object?>{
       'level': _dealLevel,
       'mode': _mode.engineName,
-      'solver_used': _solverUsed,
+      'solver_used': false,
     };
     final difficulty = '${_mode.engineName}-$_dealLevel';
     if (won) {
@@ -576,10 +577,33 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 
   void _solve() {
     final engine = _engine;
-    if (engine == null || _won || _lost) return;
+    if (engine == null || _won || _lost || _solverUsed || !engine.solve()) return;
     _solverUsed = true;
-    engine.solve();
+    _ladder.showSolutionForReview();
     _refresh();
+    // Keep standalone analysis history but don't send a workout completion or
+    // a transit outcome. In those modes the user can still play this step.
+    final launch = SessionLaunch.capture();
+    if (launch.isWarmup || launch.isTransit) return;
+    unawaited(SessionReport.send(
+      launch: launch,
+      gameType: 'puzzles',
+      score: 0,
+      timeSeconds: 0,
+      difficulty: '${_mode.engineName}-$_dealLevel',
+      mode: _mode.engineName,
+      details: {
+        'level': _dealLevel,
+        'mode': _mode.engineName,
+        'solver_used': true,
+        'passed': false,
+        'lesson': true,
+      },
+    ));
+    final given = _given;
+    if (given != null && !GamePreset.isPreset) {
+      _shadow?.recordOutcome(given: given, outcome: Outcome.assisted, eventId: _eventId);
+    }
   }
 
   /// Клетка ступени на экране мельче [smallCellPt]: ширина доски на число столбцов.
@@ -755,7 +779,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                 ),
             );
             return Center(
-              child: rotateUnderBoard
+              child: _solverUsed ? IgnorePointer(child: board) : rotateUnderBoard
                   ? Column(mainAxisSize: MainAxisSize.min, children: [
                       board,
                       const SizedBox(height: 6),
@@ -804,10 +828,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),
           tint: const Color(0xFFB45309),
-          onPressed: _won || _lost ? null : _solve,
+          onPressed: _won || _lost || _solverUsed ? null : _solve,
         ),
       ]),
-      toolbar: _won || _lost ? _outcomeBar() : (directions?.watch(toolbar) ?? toolbar(false)),
+      toolbar: _solverUsed
+          ? PuzzleSolutionRetry(onRetry: _deal)
+          : (_won || _lost ? _outcomeBar() : (directions?.watch(toolbar) ?? toolbar(false))),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _deal),
       ],
@@ -834,7 +860,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
         ),
       );
     }
-    if (_reviewAfterLoss || _solverUsed || GamePreset.isWarmup) {
+    if (_reviewAfterLoss || GamePreset.isWarmup) {
       return LevelResult.adapt(ReportOutcomeAdapter(
         layout: GameOutcomeLayout.inline,
         title: _reviewAfterLoss ? L.t('puzzleLossReview') : L.t('done'),

@@ -22,11 +22,15 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       'Vocabulary SRS has new designs for kids and adults, with larger cards and a 2×2 answer grid',
       'Synapse walks to the newly unlocked level on the map with the stars you earned',
       'Profiles reorder games and hubs, and Workouts suggests a program for the current time of day',
+      'Language practice now includes 1,500 offline vocabulary cards in 12 languages and four learning stages',
+      'Puzzle walkthroughs no longer show blank boards, and revealing a solution does not complete the level',
     ],
     ru: [
       'Словарь SRS: детское и взрослое оформление, крупные карточки и ответы в сетке 2×2',
       'Синапс ведёт к открытому уровню по карте с заработанными звёздами',
       'Профили меняют порядок игр и хабов; зарядка сразу предлагает программу по времени суток',
+      'Языковые упражнения: 1500 офлайн-карточек на 12 языках и четыре ступени обучения',
+      'Разборы больше не показывают пустые поля, а просмотр решения не засчитывает уровень',
     ],
   },
   {

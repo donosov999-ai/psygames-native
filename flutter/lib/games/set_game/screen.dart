@@ -15,6 +15,7 @@ import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/puzzle_solution_preview.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
@@ -40,7 +41,7 @@ class SetGameScreen extends StatefulWidget {
   State<SetGameScreen> createState() => _SetGameScreenState();
 }
 
-enum _Phase { playing, result }
+enum _Phase { playing, review, result }
 
 class _SetGameScreenState extends State<SetGameScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
@@ -97,6 +98,7 @@ class _SetGameScreenState extends State<SetGameScreen> {
     // снимать её обязана новая раздача (договор shell/lesson.dart): без этого
     // один открытый разбор навсегда выключал бы рост уровня — отметка общая.
     LessonUsed.reset();
+    _ladder.startIndependentAttempt();
     _tick?.cancel();
     _next?.cancel();
     // 🔴 ШАГ ЗАРЯДКИ — СВОЁ ЧИСЛО РАСКЛАДОВ И БЕЗ ЛИМИТА ВРЕМЕНИ, как в вебе
@@ -183,17 +185,19 @@ class _SetGameScreenState extends State<SetGameScreen> {
     });
   }
 
-  /// Подсказка: первый сет на столе. Показать решение — служебное действие,
-  /// как у соседних игр, но оно засчитывается ошибкой, чтобы не обесценивать серию.
+  /// Показать сет для разбора, не засчитывая ответ и не продолжая серию.
   void _showSolution() {
     final found = findAnySet(_board);
-    if (found == null || _right != null) return;
+    if (found == null || _phase != _Phase.playing || _right != null) return;
+    _tick?.cancel();
+    _next?.cancel();
+    _ladder.showSolutionForReview();
     setState(() {
+      _phase = _Phase.review;
       _picked
         ..clear()
         ..addAll(found);
     });
-    _judge(late: true);
   }
 
   /// РАЗБОР — НАСТОЯЩИЙ СЕТ С НАСТОЯЩЕЙ ДОСКИ, НАРИСОВАННЫЙ ТЕМ ЖЕ ХУДОЖНИКОМ.
@@ -251,6 +255,20 @@ class _SetGameScreenState extends State<SetGameScreen> {
         value: 'answer',
         child: _phase == _Phase.result
           ? SizedBox(height: h, child: _result())
+          : _phase == _Phase.review
+          ? SizedBox(
+              height: h,
+              child: PuzzleSolutionPreview(
+                board: (height) => _Table(
+                  board: _board,
+                  picked: _picked,
+                  right: null,
+                  height: height,
+                  onTap: _tap,
+                ),
+                onRetry: () => setState(_reset),
+              ),
+            )
           : _Table(
               board: _board,
               picked: _picked,
@@ -263,7 +281,9 @@ class _SetGameScreenState extends State<SetGameScreen> {
         AuxAction(
           icon: Icons.backspace_outlined,
           label: L.t('a11yErase'),
-          onPressed: _picked.isEmpty || _right != null ? null : () => setState(_picked.clear),
+          onPressed: _phase != _Phase.playing || _picked.isEmpty || _right != null
+              ? null
+              : () => setState(_picked.clear),
         ),
         AuxAction(
           icon: Icons.lightbulb_outline,

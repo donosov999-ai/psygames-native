@@ -73,7 +73,8 @@ class PlacementCheck {
     for (final levels in const [
       ['A0', 'A1'],
       ['A2'],
-      ['B1', 'B2'],
+      ['B1'],
+      ['B2'],
     ]) {
       final questions = <PlacementQuestion>[];
       for (final level in levels) {

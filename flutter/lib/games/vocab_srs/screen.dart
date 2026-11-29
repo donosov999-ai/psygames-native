@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/audio_host.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
@@ -974,7 +975,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
             action: _hasNext
                 ? GameResultAction(
                     key: const Key('level-result-next'),
-                    label: L.t('nextLabel'),
+                    label: L.t('exitConfirmStay'),
                     icon: Icons.arrow_forward,
                     onTap: _start,
                   )
@@ -1817,6 +1818,7 @@ class _TypingState extends State<_Typing> {
   Widget build(BuildContext context) {
     final st = widget.state;
     final scheme = Theme.of(context).colorScheme;
+    final roles = GameColors.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       child: Column(
@@ -1842,8 +1844,8 @@ class _TypingState extends State<_Typing> {
                       fontSize: 30,
                       fontWeight: FontWeight.w500,
                       color: switch (st.marks[i]) {
-                        Mark.correct => const Color(0xFF22C55E),
-                        Mark.wrong => const Color(0xFFEF4444),
+                        Mark.correct => roles.correct,
+                        Mark.wrong => roles.wrong,
                         _ => scheme.onSurfaceVariant,
                       },
                     ),

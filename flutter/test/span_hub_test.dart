@@ -132,7 +132,10 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
         if (find.byType(Card).evaluate().isNotEmpty) break;
       }
-      await tester.tap(card('/games/listening-span'));
+      final listening = card('/games/listening-span');
+      await tester.scrollUntilVisible(listening, 120, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(listening.hitTestable());
       for (var i = 0; i < 20 && popped == null; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 50));

@@ -4,6 +4,8 @@ import 'package:psygames_flutter/games/set_game/model.dart';
 import 'package:psygames_flutter/games/set_game/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -93,6 +95,26 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
     }
     expect(find.textContaining(L.t('retry')), findsWidgets, reason: 'две ошибки при пороге одна — не взят');
+  });
+
+  testWidgets('показ сета не завершает раунд; повтор начинает новую серию этого уровня',
+      (tester) async {
+    await open(tester, level: 11, screen: const Size(390, 844));
+    final store = SharedLevelStore(state);
+    final show = L.t('puzzleShowSolution');
+    final retry = find.byKey(const Key('puzzle-solution-retry'));
+    await tester.tap(find.bySemanticsLabel(show).hitTestable().first);
+    await tester.pump(const Duration(seconds: 15));
+    expect(retry, findsOneWidget);
+    expect(find.byType(LevelResult), findsNothing);
+    expect(state.get('psygames_set_game_level_nzt48'), '11');
+    expect(await store.readStars('set_game'), isEmpty);
+    await tester.tap(retry);
+    await tester.pump();
+    expect(retry, findsNothing);
+    expect(find.text('1/${levelParams(11).trials}'), findsOneWidget);
+    expect(state.get('psygames_set_game_level_nzt48'), '11');
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('🔴 лимит времени приходит с одиннадцатого уровня, а не раньше', (tester) async {

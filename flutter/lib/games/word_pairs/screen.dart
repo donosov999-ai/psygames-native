@@ -396,10 +396,11 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         board: (context, side, i) {
           final card = steps[i.clamp(0, steps.length - 1)].payload as PairsCard;
           final scheme = Theme.of(context).colorScheme;
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          final focus = card.pair;
+          return ListView(
+            shrinkWrap: true,
             children: [
-              for (var k = 0; k < shown.length; k += 1)
+              for (final k in focus == null ? Iterable<int>.generate(shown.length) : [focus])
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                   child: DecoratedBox(
@@ -409,16 +410,24 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      child: Text(
-                        // ⚠️ На проверке второе слово ЗАКРЫТО: открытое не
-                        // проверяет ничего — человек прочитал бы ответ.
-                        card.pair == k && !card.open
-                            ? '${shown[k].left}  →  ?'
-                            : '${shown[k].left}  →  ${shown[k].right}',
+                      child: DefaultTextStyle(
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: card.pair == k ? FontWeight.w800 : FontWeight.w500,
                           color: card.pair == k ? scheme.onPrimaryContainer : scheme.onSurface,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(shown[k].left, textAlign: TextAlign.end)),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 8),
+                              child: Text('→'),
+                            ),
+                            Expanded(
+                              // The answer stays hidden during recall.
+                              child: Text(card.pair == k && !card.open ? '?' : shown[k].right),
+                            ),
+                          ],
                         ),
                       ),
                     ),

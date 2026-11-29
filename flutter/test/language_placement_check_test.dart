@@ -24,7 +24,7 @@ void main() {
         random: Random(seed),
       );
 
-  test('all 132 target and translation pairs have three playable bands', () {
+  test('all 132 target and translation pairs have four playable levels', () {
     for (final target in L.locales) {
       for (final anchor in L.locales) {
         if (target == anchor) {
@@ -35,16 +35,16 @@ void main() {
         expect(attempt, isNotNull, reason: '$target via $anchor');
         final quiz = attempt!;
         final shown = <String>{};
-        for (var round = 0; round < 24; round++) {
+        for (var round = 0; round < 32; round++) {
           final question = quiz.question;
           expect(course.bands[target]![quiz.band], contains(question.id));
           expect(shown.add(question.word.toLowerCase()), isTrue);
           expect(question.options.toSet(), hasLength(4));
           expect(question.options, contains(question.answer));
-          expect(quiz.answer(question.answer), round == 23);
+          expect(quiz.answer(question.answer), round == 31);
         }
-        expect(quiz.rightPerBand, [8, 8, 8]);
-        expect(quiz.recommendation, 2);
+        expect(quiz.rightPerBand, [8, 8, 8, 8]);
+        expect(quiz.recommendation, 3);
       }
     }
   });
@@ -74,17 +74,17 @@ void main() {
     () async {
       final quiz = await PlacementCheck.fromOpenVlt(random: Random(3));
       final seen = <String>{};
-      for (var i = 0; i < 24; i++) {
+      for (var i = 0; i < 32; i++) {
         final q = quiz.question;
         expect(q.id, startsWith('openvlt:'));
         expect(seen.add(q.id), isTrue);
         expect(q.options, isEmpty);
         expect(q.word, contains('___'));
         expect(q.hint, isNotEmpty);
-        expect(quiz.answer('  ${q.answer.toUpperCase()}  '), i == 23);
+        expect(quiz.answer('  ${q.answer.toUpperCase()}  '), i == 31);
       }
-      expect(quiz.rightPerBand, [8, 8, 8]);
-      expect(quiz.recommendation, 2);
+      expect(quiz.rightPerBand, [8, 8, 8, 8]);
+      expect(quiz.recommendation, 3);
     },
   );
 }
