@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { setTimeout } from 'node:timers/promises';
+
+const locales = ['ru', 'en-US'];
+const group = 'IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE';
+const reviewStates = new Set(['READY_FOR_REVIEW', 'WAITING_FOR_REVIEW', 'IN_REVIEW']);
+
+async function mediaSnapshot(call, id) {
+  const { data } = await call('GET', `/appStoreVersions/${id}/appStoreVersionLocalizations?limit=50`);
+  return Promise.all(locales.map(async locale => {
+    const matches = data.filter(item => item.attributes.locale === locale);
+    assert.equal(matches.length, 1, `Expected one existing ${locale} localization`);
+    const loc = matches[0];
+    for (const key of ['description', 'keywords', 'supportUrl']) {
+      assert.ok(loc.attributes[key], `Missing ${locale} ${key}`);
+    }
+    const query = new URLSearchParams({
+      'filter[placementGroup]': group, sort: 'placementGroupPosition', limit: '50',
+    });
+    const { data: placements, links } = await call(
+      'GET', `/appStoreVersionLocalizations/${loc.id}/placements?${query}`,
+    );
+    assert.ok(!links?.next, 'Cannot verify paginated media safely');
+    assert.deepEqual(placements.map(p => p.attributes.placementType), [
+      'APP_PREVIEW', 'APP_PREVIEW', ...Array(10).fill('APP_SCREENSHOT'),
+    ], `Video and screenshots have unexpected order in ${locale}`);
+    return {
+      locale, locId: loc.id, placements: placements.map(({ id, attributes, relationships }) => {
+        assert.equal(attributes.state, 'ACTIVE');
+        const asset = (relationships?.video ?? relationships?.image)?.data?.id;
+        return [id, attributes.placementType, attributes.placementGroupPosition, asset ?? null];
+      }),
+    };
+  }));
+}
+
+// Reuses the version record so that approved media and metadata stay attached.
+export async function replaceReviewedDraft({
+  call, appId, previous, versionId, submissionId, versionString, buildId, pause = setTimeout,
+}) {
+  assert.equal(previous?.id, versionId, 'Different draft; no change made');
+  assert.equal(previous.attributes.platform, 'IOS');
+  assert.equal(previous.attributes.releaseType, 'MANUAL');
+  assert.ok(previous.attributes.copyright, 'Existing version has no copyright');
+  assert.ok(reviewStates.has(previous.attributes.appStoreState),
+    `Old iOS version is ${previous.attributes.appStoreState}; no change made`);
+
+  const before = await mediaSnapshot(call, versionId);
+  const query = new URLSearchParams({
+    'filter[platform]': 'IOS', include: 'appStoreVersionForReview,items', limit: '40',
+  });
+  const queue = await call('GET', `/apps/${appId}/reviewSubmissions?${query}`);
+  const live = queue.data.filter(entry => reviewStates.has(entry.attributes.state));
+  assert.equal(live.length, 1, 'Expected exactly one active iOS review, no change made');
+  const [submission] = live;
+  assert.equal(submission.id, submissionId, 'Different review; no change made');
+  assert.equal(submission.relationships.appStoreVersionForReview.data.id, versionId);
+  const items = submission.relationships?.items?.data;
+  assert.equal(items?.length, 1, 'Refusing to withdraw unrelated review items');
+  const item = queue.included?.find(row => row.id === items[0].id && row.type === 'reviewSubmissionItems');
+  const relation = item?.relationships?.appStoreVersion?.data;
+  assert.ok(!relation || relation.id === versionId, 'Review item differs from expected draft');
+
+  await call('PATCH', `/reviewSubmissions/${submissionId}`, { data: {
+    type: 'reviewSubmissions', id: submissionId, attributes: { canceled: true },
+  } });
+  console.log(`Apple приняла отзыв ${previous.attributes.versionString} (${submissionId})`);
+  const path = `/appStoreVersions/${versionId}`;
+  let confirmed = false;
+  for (let tries = 0; tries < 24; tries++) {
+    const { data } = await call('GET', path);
+    if (data.attributes.appStoreState === 'DEVELOPER_REJECTED') {
+      confirmed = true;
+      break;
+    }
+    await pause(5000);
+  }
+  assert.ok(confirmed, 'Review cancellation not confirmed; did not alter version or build');
+  const { data: updated } = await call('PATCH', path, { data: {
+    type: 'appStoreVersions', id: versionId,
+    attributes: { versionString, releaseType: 'MANUAL' },
+    relationships: { build: { data: { type: 'builds', id: buildId } } },
+  } });
+  assert.equal(updated.id, versionId);
+  assert.equal(updated.attributes.versionString, versionString);
+  assert.equal(updated.attributes.releaseType, 'MANUAL');
+  const build = await call('GET', path + '/relationships/build');
+  assert.equal(build.data?.id, buildId, 'Incorrect attached build; did not submit');
+  assert.deepEqual(await mediaSnapshot(call, versionId), before,
+    'Media placements changed unexpectedly; did not submit');
+  console.log(`Тот же черновик теперь ${versionString}; сборка прикреплена, 12 медиа RU и 12 EN сохранены`);
+  return updated;
+}

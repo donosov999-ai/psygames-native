@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { createSign } from 'node:crypto';
+import { replaceReviewedDraft } from './appstore-replace-draft.mjs';
 
 const KEY_ID = process.env.APPLE_API_KEY_ID;
 const ISSUER = process.env.APPLE_API_ISSUER;
@@ -8,6 +9,9 @@ const BUNDLE_ID = process.env.APPLE_BUNDLE_ID || 'com.psygames.app';
 const VERSION = process.env.APPSTORE_VERSION || JSON.parse(readFileSync('frontend/app.json', 'utf8')).expo.version;
 const BUILD_NUMBER = String(process.env.APPSTORE_BUILD_NUMBER || '');
 const CONFIRM = process.env.APPSTORE_CONFIRM || '';
+const REPLACE = process.env.APPSTORE_REPLACE_VERSION || '';
+const REPLACE_VERSION_ID = process.env.APPSTORE_REPLACE_VERSION_ID || '';
+const REPLACE_SUBMISSION_ID = process.env.APPSTORE_REPLACE_SUBMISSION_ID || '';
 const API = 'https://api.appstoreconnect.apple.com/v1';
 
 if (!KEY_ID || !ISSUER) throw new Error('Нет ключей App Store Connect');
@@ -73,7 +77,7 @@ if (build.attributes.processingState !== 'VALID') {
 console.log(`Сборка: ${VERSION} (${BUILD_NUMBER}), ${build.attributes.processingState}`);
 
 const versions = await call('GET', `/apps/${app.id}/appStoreVersions?limit=50`);
-let version = versions.data.find((candidate) => candidate.attributes.versionString === VERSION);
+let version = versions.data.find((candidate) => candidate.attributes.platform === 'IOS' && candidate.attributes.versionString === VERSION);
 console.log(`Версия App Store: ${version ? version.attributes.appStoreState : 'ещё не создана'}`);
 const editableStates = new Set(['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW']);
 if (version && !editableStates.has(version.attributes.appStoreState)) {
@@ -85,7 +89,17 @@ if (CONFIRM !== `submit-${VERSION}`) {
   process.exit(0);
 }
 
-if (version?.attributes.appStoreState !== 'READY_FOR_REVIEW') {
+if (REPLACE) {
+  if (version || REPLACE === VERSION || !REPLACE_VERSION_ID || !REPLACE_SUBMISSION_ID) {
+    throw new Error('Replacement requires an exact old draft and submission ID and no existing new version');
+  }
+  const previous = versions.data.find(candidate =>
+    candidate.attributes.platform === 'IOS' && candidate.attributes.versionString === REPLACE);
+  version = await replaceReviewedDraft({
+    call, appId: app.id, previous, versionId: REPLACE_VERSION_ID,
+    submissionId: REPLACE_SUBMISSION_ID, versionString: VERSION, buildId: build.id,
+  });
+} else if (version?.attributes.appStoreState !== 'READY_FOR_REVIEW') {
   for (const state of ['READY_FOR_REVIEW', 'WAITING_FOR_REVIEW']) {
     const previous = await call('GET', `/reviewSubmissions?filter[app]=${app.id}&filter[state]=${state}&limit=10`);
     for (const submission of previous.data.filter((candidate) => candidate.attributes.platform === 'IOS')) {
@@ -96,7 +110,7 @@ if (version?.attributes.appStoreState !== 'READY_FOR_REVIEW') {
 }
 
 let submissionId;
-if (version?.attributes.appStoreState === 'READY_FOR_REVIEW') {
+if (!REPLACE && version?.attributes.appStoreState === 'READY_FOR_REVIEW') {
   const submissions = await call('GET', `/reviewSubmissions?filter[app]=${app.id}&filter[state]=READY_FOR_REVIEW&limit=10`);
   const submission = submissions.data.find((candidate) => candidate.attributes.platform === 'IOS');
   if (!submission) throw new Error(`${VERSION}: нет открытого пакета проверки`);
@@ -110,13 +124,13 @@ if (version?.attributes.appStoreState === 'READY_FOR_REVIEW') {
     } });
     version = created.data;
     console.log(`Создана версия ${VERSION}, выпуск после одобрения — вручную`);
-  } else {
+  } else if (!REPLACE) {
     await call('PATCH', `/appStoreVersions/${version.id}`, { data: {
       type: 'appStoreVersions', id: version.id, attributes: { releaseType: 'MANUAL' },
     } });
   }
 
-  await call('PATCH', `/appStoreVersions/${version.id}/relationships/build`, { data: {
+  if (!REPLACE) await call('PATCH', `/appStoreVersions/${version.id}/relationships/build`, { data: {
     type: 'builds', id: build.id,
   } });
   console.log(`К версии прикреплена сборка ${BUILD_NUMBER}`);
@@ -163,3 +177,5 @@ await call('PATCH', `/reviewSubmissions/${submissionId}`, { data: {
   type: 'reviewSubmissions', id: submissionId, attributes: { submitted: true },
 } });
 console.log(`✅ ${VERSION} (${BUILD_NUMBER}) отправлена на проверку App Store`);
+const submitted = await call('GET', `/reviewSubmissions/${submissionId}`);
+console.log(`Apple review status: ${submitted.data.attributes.state}`);
