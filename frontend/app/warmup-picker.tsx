@@ -4,8 +4,8 @@
  * ЗАЧЕМ (замысел Дениса 02.08). Раньше на главной жили «Утренняя зарядка» и
  * «Вечерний комплекс» рядом, и одна из них всегда была не к месту: утром никто
  * не идёт в вечерний набор. Теперь кнопка одна, подпись меняется по часам, а по
- * тапу открывается этот экран. В нативном каталоге набор сначала не выбран;
- * веб-страница вне оболочки сохраняет предвыбор по времени.
+ * тапу открывается этот экран. И нативный каталог, и веб сразу показывают
+ * выбранный по местному времени набор; запуск только по кнопке.
  *
  * Почему именно так, а не переключение молча по часам: если показывать только
  * набор «по времени», человек может никогда не узнать, что существуют другие —
@@ -41,7 +41,8 @@ import { goBackOrHome } from '@/src/utils/nav';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { имяШага, ключИмениШага } from '@/src/services/stepName';
 import { estimateStepSec } from '@/src/services/gameDuration';
-import { hostDrawsScreen, postUiModel, registerUiActions } from '@/src/services/warmupUi';
+import { postUiModel, registerUiActions } from '@/src/services/warmupUi';
+import { firstAvailableWorkout } from '@/src/services/warmupPickerSelection';
 
 const ORDER: WarmupSlot[] = ['morning', 'day', 'evening', 'night'];
 
@@ -126,10 +127,7 @@ export default function WarmupPicker() {
   const { width } = useWindowDimensions();
   const warmup = useWarmup();
 
-  const nativePicker = hostDrawsScreen('picker');
-  const [picked, setPickedRaw] = React.useState<PickKey | null>(
-    () => nativePicker ? null : currentSlot(),
-  );
+  const [manualPick, setManualPick] = React.useState<PickKey | null>(null);
   /**
    * З1 (29.08.2026): выбор длительности утра вернулся. Селектор 5/10/15 пропал
    * при схлопывании карточек в одну кнопку (setDuration остался без вызовов), и
@@ -253,7 +251,7 @@ export default function WarmupPicker() {
   // Пустой набор — не выбор. Среда у нас день отдыха, и утренний плейлист в этот
   // день пуст; предвыбранное по часам «Утро» показывало бы «0 игр», а «Начать»
   // уводило бы сразу на экран завершения. Пустые слоты гасим и не даём выбрать,
-  // а предвыбор вне оболочки при необходимости сдвигаем на ближайший непустой.
+  // а предвыбор при необходимости сдвигаем на следующий непустой слот.
   //
   // ⚠️ У СЕРИИ «ПУСТО» ЗНАЧИТ ДРУГОЕ. Набор оценки и финансовой батареи задан
   // жёстко и пустым не бывает — недоступной серию делает ОСТЫВАНИЕ: FIN BRAIN
@@ -267,14 +265,10 @@ export default function WarmupPicker() {
     if (isSeries(slot)) return false;   // серия блоков всегда доступна: остывания у неё нет
     return metaFor(slot).steps.length === 0;
   }, [metaFor, finCooldown.ready]);
-  const setPicked = (slot: PickKey) => { if (!isEmpty(slot)) setPickedRaw(slot); };
-
-  React.useEffect(() => {
-    if (picked === null || !isEmpty(picked)) return;
-    if (nativePicker) { setPickedRaw(null); return; }
-    const fallback = ORDER.find((sl) => !isEmpty(sl));
-    if (fallback) setPickedRaw(fallback);
-  }, [picked, isEmpty, nativePicker]);
+  const setPicked = (slot: PickKey) => { if (!isEmpty(slot)) setManualPick(slot); };
+  // A resting slot cannot start a session with zero exercises. A manual pick,
+  // however, never silently becomes a different routine if it turns unavailable.
+  const picked = manualPick ?? firstAvailableWorkout(ORDER, currentSlot(), isEmpty);
 
   const canLaunch = picked !== null && !isEmpty(picked);
   const launch = () => {
@@ -466,7 +460,7 @@ export default function WarmupPicker() {
    * 🔴 ПОД ОБОЛОЧКОЙ ЭТОТ ЭКРАН РИСУЕТ FLUTTER (`services/warmupUi.ts`, задача 748c3f5f):
    * отдаём ему ровно то, что показали бы сами, и принимаем его нажатия.
    */
-  const hint = t(nativePicker ? 'warmupChooseHint' : 'warmupPickerHint');
+  const hint = t(manualPick === null && picked !== null ? 'warmupPickerHint' : 'warmupChooseHint');
   const helpKeys = canLaunch && picked !== null ? [picked] : ORDER;
   const help = {
     label: t('btn_help'),

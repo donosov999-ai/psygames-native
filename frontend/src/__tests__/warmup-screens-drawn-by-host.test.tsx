@@ -125,10 +125,12 @@ beforeEach(() => {
   mockStartMorning.mockClear();
   mockStartPlaylist.mockClear();
   mockReplace.mockClear();
+  jest.spyOn(Date.prototype, 'getHours').mockReturnValue(13);
   delete w.PsyBridge;
   delete w.__psyHostNativeRoutes;
   delete w.__psyWarmupUi;
 });
+afterEach(() => { jest.restoreAllMocks(); });
 
 const последняя = (screen: string) => [...posted].reverse().find((m) => m.op === 'warmupUi' && m.screen === screen)?.model;
 
@@ -154,7 +156,7 @@ it('exports and verifies every NZT-48 slot and duration', async () => {
   );
   оболочка();
   const tr = await открыть(<WarmupPicker />);
-  expect(последняя('picker').start.disabled).toBe(true);
+  expect(последняя('picker').start.disabled).toBe(false);
   expect(последняя('picker').own.length).toBeGreaterThan(0);
   expect(последняя('picker').series.length).toBeGreaterThan(3);
   save('workout-catalog');
@@ -205,17 +207,18 @@ describe('выбор зарядки', () => {
     await act(async () => { tr.unmount(); });
   });
 
-  it('под оболочкой сначала каталог: четыре слота и запуск недоступен', async () => {
+  it('под оболочкой дневной слот уже выбран: один тап запускает его', async () => {
     оболочка();
     const tr = await открыть(<WarmupPicker />);
     const m = последняя('picker');
     expect(m).toBeTruthy();
     expect(m.slots.map((c: any) => c.key)).toEqual(['morning', 'day', 'evening', 'night']);
-    expect(m.slots.filter((c: any) => c.on)).toHaveLength(0);
-    expect(m.start).toEqual({ label: 'warmupPlayAction', disabled: true });
-    expect(m.help.rows).toHaveLength(4);
-    await act(async () => { w.__psyWarmupUi.picker.launch(); });
     expect(mockStartDay).not.toHaveBeenCalled();
+    expect(m.slots.filter((c: any) => c.on).map((c: any) => c.key)).toEqual(['day']);
+    expect(m.start).toEqual({ label: 'warmupPlayAction', disabled: false });
+    expect(m.help.rows.map((row: any) => row.name)).toEqual(['slotDay']);
+    await act(async () => { w.__psyWarmupUi.picker.launch(); });
+    expect(mockStartDay).toHaveBeenCalledTimes(1);
     await act(async () => { tr.unmount(); });
     expect(w.__psyWarmupUi?.picker).toBeUndefined();
   });
@@ -231,18 +234,17 @@ describe('выбор зарядки', () => {
     await act(async () => { tr.unmount(); });
   });
 
-  it('🔴 нажатия оболочки двигают тот же экран: «Дневная» → выбрана, «Начать» → запуск дня', async () => {
+  it('ручной выбор ночной зарядки важнее дневной по умолчанию', async () => {
     оболочка();
     const tr = await открыть(<WarmupPicker />);
-    const day = последняя('picker').slots.find((c: any) => c.key === 'day');
-    if (day.off) { await act(async () => { tr.unmount(); }); return; }   // в день отдыха слот гаснет
-    await act(async () => { w.__psyWarmupUi.picker.pick('day'); });
+    await act(async () => { w.__psyWarmupUi.picker.pick('night'); });
     const selected = последняя('picker');
-    expect(selected.slots.find((c: any) => c.key === 'day').on).toBe(true);
+    expect(selected.slots.filter((c: any) => c.on).map((c: any) => c.key)).toEqual(['night']);
     expect(selected.start.disabled).toBe(false);
-    expect(selected.help.rows.map((row: any) => row.name)).toEqual(['slotDay']);
+    expect(selected.help.rows.map((row: any) => row.name)).toEqual(['slotNight']);
     await act(async () => { w.__psyWarmupUi.picker.launch(); });
-    expect(mockStartDay).toHaveBeenCalledTimes(1);
+    expect(mockStartNight).toHaveBeenCalledTimes(1);
+    expect(mockStartDay).not.toHaveBeenCalled();
     await act(async () => { tr.unmount(); });
   });
 
