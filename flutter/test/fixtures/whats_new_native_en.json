@@ -7,6 +7,15 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.9",
+   "date": "2026-11-29",
+   "items": [
+    "Vocabulary SRS has new designs for kids and adults, with larger cards and a 2×2 answer grid",
+    "Synapse walks to the newly unlocked level on the map with the stars you earned",
+    "Profiles reorder games and hubs, and Workouts suggests a program for the current time of day"
+   ]
+  },
+  {
    "version": "v2.74.8",
    "date": "2026-11-29",
    "items": [

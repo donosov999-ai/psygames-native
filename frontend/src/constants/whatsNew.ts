@@ -16,6 +16,20 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.9',
+    date: '2026-11-29',
+    en: [
+      'Vocabulary SRS has new designs for kids and adults, with larger cards and a 2×2 answer grid',
+      'Synapse walks to the newly unlocked level on the map with the stars you earned',
+      'Profiles reorder games and hubs, and Workouts suggests a program for the current time of day',
+    ],
+    ru: [
+      'Словарь SRS: детское и взрослое оформление, крупные карточки и ответы в сетке 2×2',
+      'Синапс ведёт к открытому уровню по карте с заработанными звёздами',
+      'Профили меняют порядок игр и хабов; зарядка сразу предлагает программу по времени суток',
+    ],
+  },
+  {
     version: '2.74.8',
     date: '2026-11-29',
     en: [
