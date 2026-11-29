@@ -50,9 +50,16 @@ export async function inspectReviewedDraft({
   });
   const queue = await call('GET', `/apps/${appId}/reviewSubmissions?${query}`);
   const live = queue.data.filter(entry => reviewStates.has(entry.attributes.state));
-  assert.equal(live.length, 1, 'Expected exactly one active iOS review, no change made');
-  const [submission] = live;
-  assert.equal(submission.id, submissionId, 'Different review; no change made');
+  console.log('iOS active submissions (read-only):', JSON.stringify(live.map(entry => ({
+    id: entry.id, state: entry.attributes.state, platform: entry.attributes.platform,
+    versionId: entry.relationships?.appStoreVersionForReview?.data?.id ?? null,
+    items: entry.relationships?.items?.data?.length ?? null,
+  }))));
+  const submission = live.find(entry => entry.id === submissionId);
+  assert.ok(submission, 'Expected review is no longer active; no change made');
+  assert.ok(!live.some(entry => entry.id !== submissionId &&
+    entry.relationships?.appStoreVersionForReview?.data?.id),
+  'There is another active iOS version review; no change made');
   assert.equal(submission.relationships.appStoreVersionForReview.data.id, versionId);
   const items = submission.relationships?.items?.data;
   assert.equal(items?.length, 1, 'Refusing to withdraw unrelated review items');

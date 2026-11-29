@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replaceReviewedDraft } from './appstore-replace-draft.mjs';
 
-function fixture({ extraItem = false, mediaLost = false, outdated = false } = {}) {
+function fixture({ extraItem = false, mediaLost = false, outdated = false, otherVersion = false } = {}) {
   const previous = { id: 'old-draft', attributes: {
     platform: 'IOS', versionString: '2.74.5', releaseType: 'MANUAL',
     copyright: 'PsyGames', appStoreState: outdated ? 'PENDING_DEVELOPER_RELEASE' : 'IN_REVIEW',
@@ -28,6 +28,9 @@ function fixture({ extraItem = false, mediaLost = false, outdated = false } = {}
         id: 'old-review', attributes: { state: 'IN_REVIEW' },
         relationships: { appStoreVersionForReview: { data: { id: 'old-draft' } },
           items: { data: extraItem ? [{ id: 'item' }, { id: 'other' }] : [{ id: 'item' }] } },
+      }, {
+        id: 'other-review', attributes: { state: 'WAITING_FOR_REVIEW' },
+        relationships: { appStoreVersionForReview: { data: otherVersion ? { id: 'another-draft' } : null } },
       }] };
     }
     if (path === '/reviewSubmissions/old-review' && method === 'PATCH') {
@@ -66,6 +69,12 @@ test('moves one reviewed draft in place; no media write and no publish', async (
 test('does not withdraw a submission with another item', async () => {
   const { trace, request } = fixture({ extraItem: true });
   await assert.rejects(replaceReviewedDraft(request), /unrelated review items/);
+  assert.ok(trace.every(x => x.method === 'GET'));
+});
+
+test('does not touch another active iOS version review', async () => {
+  const { trace, request } = fixture({ otherVersion: true });
+  await assert.rejects(replaceReviewedDraft(request), /another active iOS version/);
   assert.ok(trace.every(x => x.method === 'GET'));
 });
 
