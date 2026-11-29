@@ -23,6 +23,7 @@ import '../languages/learning_profile.dart';
 import '../languages/learning_setup.dart';
 import '../languages/pronunciation.dart';
 import '../languages/word_bank.dart';
+import 'appearance.dart';
 import 'model.dart';
 import 'typing.dart';
 
@@ -478,7 +479,12 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     final due = profile.pilotSummary(now).due;
     return [
       ?learningBandStatus(_learning, _targetLang, profile),
-      L.f('pgStudyLearningDueNewToday', {'value1': '$active', 'value2': '$due', 'value3': '$fresh', 'value4': '$dailyWordLimit'}),
+      L.f('pgStudyLearningDueNewToday', {
+        'value1': '$active',
+        'value2': '$due',
+        'value3': '$fresh',
+        'value4': '$dailyWordLimit',
+      }),
     ].join('\n');
   }
 
@@ -947,21 +953,33 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
                 : '${L.t('srsNextDue')}: ${_when(_nextReviewAt!)}',
           );
     void openSettings() => setState(() => _phase = VocabPhase.config);
-    if (completed == null) {
+    final settings = GameResultAction(
+      key: const Key('level-result-settings'),
+      label: L.t('settings'),
+      icon: Icons.tune_rounded,
+      onTap: openSettings,
+    );
+    final score =
+        '${L.t('hud_correct')}: $_correct · ${L.t('hud_errors')}: $_wrong';
+    if (completed == null || _newLearned.isEmpty) {
       return SizedBox(
         height: height,
         child: LevelResult.adapt(
           ReportOutcomeAdapter(
-            title: unavailable!.message,
-            details: unavailable.detail == null
+            title: unavailable?.message ?? L.t('done'),
+            score: completed == null ? null : score,
+            details: unavailable?.detail == null
                 ? null
-                : Text(unavailable.detail!),
-            action: GameResultAction(
-              key: const Key('level-result-settings'),
-              label: L.t('settings'),
-              icon: Icons.tune_rounded,
-              onTap: openSettings,
-            ),
+                : Text(unavailable!.detail!),
+            action: _hasNext
+                ? GameResultAction(
+                    key: const Key('level-result-next'),
+                    label: L.t('nextLabel'),
+                    icon: Icons.arrow_forward,
+                    onTap: _start,
+                  )
+                : settings,
+            moreActions: _hasNext ? [settings] : const [],
           ),
         ),
       );
@@ -973,8 +991,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         LevelOutcomeAdapter(
           passed: true,
           playedLevel: completed,
-          score:
-              '${L.t('hud_correct')}: $_correct · ${L.t('hud_errors')}: $_wrong',
+          advanceLadder: _runs,
+          score: score,
           details: _learningStatus != null
               ? Text(_learningStatus!)
               : stats == null
@@ -1066,8 +1084,17 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final card = _phase == VocabPhase.playing ? _queue[_idx] : null;
+    final appearance = widget.state.activeProfile == 'kids'
+        ? SrsAppearance.kids
+        : SrsAppearance.adult;
     return GameShell(
       title: L.t('vocabSrs'),
+      fieldBackground: card == null
+          ? null
+          : appearance.backdrop(
+              (GameShell.auroraFrameOf(context) ?? Theme.of(context))
+                  .brightness,
+            ),
       startAction: _phase == VocabPhase.config && !_autostart
           ? GameStartAction(
               key: const Key('vocab-start'),
@@ -1094,6 +1121,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
                     card.lang!,
                     _bilingual ? _langsInPlay : const [],
                   ),
+                  widthSample: 'WW·ww',
                   icon: Icons.translate,
                 ),
               HudItem(
@@ -1194,6 +1222,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         ),
         VocabPhase.playing => _Card(
           height: h,
+          appearance: appearance,
           card: card!,
           direction: _direction,
           targetLang: _langOf(card),
@@ -1486,6 +1515,7 @@ class _Config extends StatelessWidget {
 class _Card extends StatelessWidget {
   const _Card({
     required this.height,
+    required this.appearance,
     required this.card,
     required this.direction,
     required this.targetLang,
@@ -1496,6 +1526,7 @@ class _Card extends StatelessWidget {
   });
 
   final double height;
+  final SrsAppearance appearance;
   final CardRef card;
   final VocabDirection direction;
   final String targetLang;
@@ -1523,13 +1554,14 @@ class _Card extends StatelessWidget {
             text,
             key: Key('vocab-ipa-$slot'),
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(color: SrsAppearance.ink),
           ),
         IconButton(
           key: Key('vocab-speak-$slot'),
           tooltip: '${L.t('srsListen')}: $word',
           onPressed: () => onSpeak(word, lang),
-          icon: const Icon(Icons.volume_up_rounded),
+          icon: const Icon(Icons.volume_up_rounded, color: SrsAppearance.ink),
         ),
       ],
     );
@@ -1547,81 +1579,120 @@ class _Card extends StatelessWidget {
     final hint = direction == VocabDirection.typing
         ? L.t('srsTypingTask')
         : L.t('vocabSrsHint');
+    Widget prompt({
+      required String word,
+      String? code,
+      required String slot,
+      Widget? pronunciation,
+      bool character = false,
+    }) => appearance.prompt(
+      context,
+      character: character,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (code != null)
+            Text(code.toUpperCase(), key: Key('vocab-lang-$slot')),
+          Text(
+            word,
+            key: Key(slot == 'first' ? 'vocab-word' : 'vocab-word-second'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: SrsAppearance.ink,
+              fontSize: card.secondTarget == null ? 33 : 29,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          ?pronunciation,
+        ],
+      ),
+    );
+    Widget note(Widget text) => Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: .94),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: text,
+        ),
+      ),
+    );
     return SizedBox(
       height: height,
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (card.isNew)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Chip(
-                    label: Text(L.t('srsNew')),
-                    visualDensity: VisualDensity.compact,
+                  child: Center(
+                    child: Chip(
+                      label: Text(L.t('srsNew')),
+                      visualDensity: VisualDensity.compact,
+                    ),
                   ),
                 ),
-              if (card.secondTarget != null)
-                Text(
-                  targetLang.toUpperCase(),
-                  key: const Key('vocab-lang-first'),
-                ),
-              Text(
-                shown,
-                key: const Key('vocab-word'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: card.secondTarget == null ? 38 : 30,
-                  fontWeight: FontWeight.w800,
-                ),
+              prompt(
+                word: shown,
+                code: card.secondTarget == null ? null : targetLang,
+                slot: 'first',
+                character: true,
+                pronunciation: direction == VocabDirection.recognize
+                    ? _pronunciation(context, card.target, targetLang, 'first')
+                    : null,
               ),
-              if (direction == VocabDirection.recognize)
-                _pronunciation(context, card.target, targetLang, 'first'),
               if (card.secondTarget != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  card.secondLang!.toUpperCase(),
-                  key: const Key('vocab-lang-second'),
-                ),
-                Text(
-                  card.secondTarget!,
-                  key: const Key('vocab-word-second'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
+                const SizedBox(height: 8),
+                prompt(
+                  word: card.secondTarget!,
+                  code: card.secondLang,
+                  slot: 'second',
+                  pronunciation: _pronunciation(
+                    context,
+                    card.secondTarget!,
+                    card.secondLang!,
+                    'second',
                   ),
-                ),
-                _pronunciation(
-                  context,
-                  card.secondTarget!,
-                  card.secondLang!,
-                  'second',
                 ),
               ],
               if (reveal) ...[
                 const SizedBox(height: 8),
-                Text(
-                  card.target,
-                  key: const Key('vocab-checked-word'),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge,
+                appearance.prompt(
+                  context,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        card.target,
+                        key: const Key('vocab-checked-word'),
+                        textAlign: TextAlign.center,
+                      ),
+                      _pronunciation(context, card.target, targetLang, 'first'),
+                    ],
+                  ),
                 ),
-                _pronunciation(context, card.target, targetLang, 'first'),
               ],
               if (voiceMessage case final message?)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(message, textAlign: TextAlign.center),
+                note(
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(message, textAlign: TextAlign.center),
+                  ),
                 ),
               const SizedBox(height: 12),
               if (!reveal)
-                Text(
-                  hint,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
+                note(
+                  Text(
+                    hint,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
             ],
           ),
@@ -1822,33 +1893,38 @@ class _Options extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget choice(String option) => AnswerMark(
+      feedback: feedback,
+      value: option,
+      radius: 20,
+      child: SrsAppearance.option(
+        label: option,
+        onPressed: picked == null ? () => onPick(option) : null,
+      ),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
+      padding: const EdgeInsets.fromLTRB(7, 5, 7, 7),
+      child: Column(
+        key: const Key('srs-choice-grid'),
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final o in options)
-            SizedBox(
-              width: (MediaQuery.sizeOf(context).width - 24 - 8) / 2,
-              height: 56,
-              child: AnswerMark(
-                feedback: feedback,
-                value: o,
-                radius: 16,
-                child: FilledButton(
-                  key: Key('vocab-option-$o'),
-                  onPressed: picked == null ? () => onPick(o) : null,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+          for (var i = 0; i < options.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 5),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: choice(options[i])),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: i + 1 < options.length
+                        ? choice(options[i + 1])
+                        : const SizedBox.shrink(),
                   ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(o, maxLines: 2, textAlign: TextAlign.center),
-                  ),
-                ),
+                ],
               ),
             ),
+          ],
         ],
       ),
     );

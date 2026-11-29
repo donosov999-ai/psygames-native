@@ -72,6 +72,7 @@ class GameShell extends StatelessWidget {
     this.fieldOnly = false,
     this.fieldOnlyPauseBottom = false,
     this.auroraTransparentField = false,
+    this.fieldBackground,
     this.auroraJewelPause = true,
     this.practice,
   });
@@ -84,6 +85,8 @@ class GameShell extends StatelessWidget {
 
   /// A brief view between rounds with only the normal Back control.
   final bool intermission;
+  /// A game may supply continuous artwork under the existing shared chrome.
+  final Decoration? fieldBackground;
   final bool suppressAnswerCue;
   final bool allowPause;
 
@@ -296,9 +299,9 @@ class GameShell extends StatelessWidget {
         backgroundColor: profileColor ?? auroraToken('background', dark: dark),
         // Тот же фон, что у паузы (стандарт: стекло и золото на глубоком синем).
         body: _withAnswerFeedback(DecoratedBox(
-          decoration: profileColor == null
+          decoration: fieldBackground ?? (profileColor == null
               ? AuroraGlass.backdrop(dark, lightPilot: auroraTransparentField || profilePlaySurface)
-              : BoxDecoration(color: profileColor),
+              : BoxDecoration(color: profileColor)),
           child: SafeArea(child: spot == null ? body : LevelRuleWatcher(spot: spot, child: body)),
         )),
       );
@@ -343,7 +346,7 @@ class GameShell extends StatelessWidget {
             if (toolbar != null)
               Container(
                 width: double.infinity,
-                color: scheme.surface,
+                color: fieldBackground == null ? scheme.surface : Colors.transparent,
                 child: toolbar,
               ),
             if (startAction case final action?)
@@ -365,8 +368,11 @@ class GameShell extends StatelessWidget {
     // как в «Авроре»; плавающая здесь была второй (Classic — шаблон по умолчанию). Плавающая
     // остаётся только у экрана «только поле», где шапки нет.
     return Scaffold(
-      body: _withAnswerFeedback(SafeArea(
-        child: spot == null ? body : LevelRuleWatcher(spot: spot, child: body),
+      body: _withAnswerFeedback(DecoratedBox(
+        decoration: fieldBackground ?? const BoxDecoration(),
+        child: SafeArea(
+          child: spot == null ? body : LevelRuleWatcher(spot: spot, child: body),
+        ),
       )),
     );
   }
@@ -533,7 +539,7 @@ class GameShell extends StatelessWidget {
    */
   Widget _auroraBody(BuildContext context, ThemeData frame, Widget header) {
     Widget chrome(Widget w) => Theme(data: frame, child: w);
-    final transparent = auroraTransparentField || profilePlaySurface;
+    final transparent = auroraTransparentField || profilePlaySurface || fieldBackground != null;
     return Column(children: [
       chrome(header),
       if (hud.isNotEmpty || hudTrailing != null)
@@ -630,6 +636,9 @@ class GameShell extends StatelessWidget {
 
   /// The victory screen uses exactly the same map and replay action as the
   /// header and pause menu. It must not bypass mode or ladder restrictions.
+  static bool permitsVictoryTrail(BuildContext context) =>
+      context.findAncestorWidgetOfExactType<GameShell>()?.levelMap ?? true;
+
   static Future<void> Function()? levelMapForVictory(
     BuildContext context,
     LevelLadder ladder,

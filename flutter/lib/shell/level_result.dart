@@ -190,12 +190,10 @@ class LevelResult extends StatefulWidget {
 
 class _LevelResultState extends State<LevelResult>
     with SingleTickerProviderStateMixin {
-  // Pilot scope. Other games already use this result path; no separate
-  // animation or callbacks are needed in their adapters to opt in later.
-  static const _advanceTrailPilot = {'sudoku'};
+  bool get _inlinePlay => widget.layout == GameOutcomeLayout.inline;
   late final AnimationController _countdown = AnimationController(
     vsync: this,
-    duration: _pilot
+    duration: _inlinePlay && _canTravel
         ? const Duration(milliseconds: 1080)
         : (widget.passed ? LevelResult.winDelay : LevelResult.failDelay),
   );
@@ -205,19 +203,23 @@ class _LevelResultState extends State<LevelResult>
   bool _resultRouteCurrent = true;
   late final VoidCallback _stopListeningToHold;
   final _victoryPortal = OverlayPortalController()..show();
-  LevelLadder? get _advanceLadder => widget.advanceLadder ?? LevelLadder.current;
-  bool get _pilot =>
+  LevelLadder? get _advanceLadder =>
+      widget.advanceLadder ?? LevelLadder.current;
+  bool get _canTravel =>
       LevelResult.effects &&
-      widget.layout == GameOutcomeLayout.inline &&
       widget.passed &&
+      widget.level != null &&
       widget.onNext != null &&
       !GamePreset.isWarmup &&
-      !GamePreset.isTransit &&
-      _advanceTrailPilot.contains(_advanceLadder?.gameId);
+      !GamePreset.isTransit;
 
   ({int from, int to, int stars})? get _unlock {
     final unlock = _advanceLadder?.lastUnlock;
-    return _pilot && unlock?.from == widget.level ? unlock : null;
+    return _canTravel &&
+            unlock?.from == widget.level &&
+            GameShell.permitsVictoryTrail(context)
+        ? unlock
+        : null;
   }
 
   bool _winReady(LevelResult result) {
@@ -236,7 +238,8 @@ class _LevelResultState extends State<LevelResult>
       !GamePreset.isWarmup;
 
   bool get _auto =>
-      !_manualAfterMap && (_unlock != null || _allowsAuto(widget));
+      !_manualAfterMap &&
+      ((_inlinePlay && _unlock != null) || _allowsAuto(widget));
   bool get _warmup =>
       GamePreset.isWarmup &&
       WarmupOwner.fromQuery(GamePreset.params) != null &&
@@ -289,13 +292,13 @@ class _LevelResultState extends State<LevelResult>
   }
 
   void _onWinRecorded() {
-    if (!mounted || (!widget.waitForWin && !_pilot)) return;
+    if (!mounted || (!widget.waitForWin && !_canTravel)) return;
     _resumeCountdown();
     setState(() {});
   }
 
   void _resumeCountdown() {
-    if (!_auto || isGameHeld() || (!_resultRouteCurrent && _pilot)) {
+    if (!_auto || isGameHeld() || !_resultRouteCurrent) {
       _countdown.stop();
     } else if (!_gone && !_countdown.isAnimating && _countdown.value < 1) {
       _countdown.forward();
@@ -318,7 +321,10 @@ class _LevelResultState extends State<LevelResult>
     _countdown.stop();
     final ladder = _advanceLadder;
     final unlock = _unlock;
-    if (ladder != null && identical(action, widget.onNext) && unlock != null) {
+    if (ladder != null &&
+        identical(action, widget.onNext) &&
+        unlock != null &&
+        !_manualAfterMap) {
       unawaited(_advance(ladder, unlock));
       return;
     }
@@ -329,33 +335,9 @@ class _LevelResultState extends State<LevelResult>
     LevelLadder ladder,
     ({int from, int to, int stars}) unlock,
   ) async {
-    final resultRoute = ModalRoute.of(context);
-    final stars = await ladder.stars();
-    if (!mounted || resultRoute?.isCurrent == false || _unlock != unlock) {
-      _gone = false;
-      return;
-    }
-    final release = holdGame();
-    int? destination;
-    try {
-      destination = await showLevelMap(
-        context,
-        current: unlock.to,
-        best: ladder.best,
-        last: ladder.lastLevel ?? ladder.maxLevel,
-        stars: {
-          ...stars,
-          if ((stars[unlock.from] ?? 0) < unlock.stars) unlock.from: unlock.stars,
-        },
-        sectors: ladder.sectors,
-        advanceFrom: unlock.from,
-      );
-    } finally {
-      release();
-    }
+    final mayContinue = await presentLevelAdvance(context, ladder);
     if (!mounted) return;
-    if (destination == unlock.to && (resultRoute?.isCurrent ?? true) &&
-        _unlock == unlock && widget.onNext != null) {
+    if (mayContinue && _unlock == unlock && widget.onNext != null) {
       widget.onNext!.call();
     } else {
       setState(() {
@@ -536,7 +518,8 @@ class _LevelResultState extends State<LevelResult>
 
   Widget _inlineVictory(int earnedStars) {
     final roles = GameColors.of(context);
-    final still = MediaQuery.disableAnimationsOf(context) ||
+    final still =
+        MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context);
     return Positioned.fill(
       child: IgnorePointer(
@@ -545,9 +528,12 @@ class _LevelResultState extends State<LevelResult>
             liveRegion: true,
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: still ? 1 : 0.88, end: 1),
-              duration: still ? Duration.zero : const Duration(milliseconds: 240),
+              duration: still
+                  ? Duration.zero
+                  : const Duration(milliseconds: 240),
               curve: Curves.easeOutBack,
-              builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+              builder: (_, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
               child: Stack(
                 key: const Key('level-victory-overlay'),
                 alignment: Alignment.center,
@@ -567,7 +553,10 @@ class _LevelResultState extends State<LevelResult>
                       color: roles.correct,
                       borderRadius: BorderRadius.circular(26),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 14,
+                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -575,7 +564,11 @@ class _LevelResultState extends State<LevelResult>
                               _title,
                               key: const Key('level-result-title'),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 17,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Semantics(
@@ -586,7 +579,9 @@ class _LevelResultState extends State<LevelResult>
                                 children: [
                                   for (var i = 0; i < 3; i++)
                                     Icon(
-                                      i < earnedStars ? Icons.star_rounded : Icons.star_outline_rounded,
+                                      i < earnedStars
+                                          ? Icons.star_rounded
+                                          : Icons.star_outline_rounded,
                                       color: Colors.white,
                                       size: 22,
                                     ),
@@ -615,12 +610,13 @@ class _LevelResultState extends State<LevelResult>
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_unlock == null || _manualAfterMap) Text(
-          _title,
-          key: widget.titleKey ?? const Key('level-result-title'),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
+        if (_unlock == null || _manualAfterMap)
+          Text(
+            _title,
+            key: widget.titleKey ?? const Key('level-result-title'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
         if (widget.score case final score?)
           Text(score, textAlign: TextAlign.center),
         ?widget.details,
@@ -631,11 +627,10 @@ class _LevelResultState extends State<LevelResult>
           spacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (_unlock == null || _manualAfterMap)
-              _trail(compact: true),
+            if (_unlock == null || _manualAfterMap) _trail(compact: true),
             if (_unlock == null)
               if (_primaryAction() case final action?)
-                if (_pilot)
+                if (widget.advanceLadder?.gameId == 'sudoku')
                   TextButton(
                     key: action.key,
                     onPressed: action.onTap,

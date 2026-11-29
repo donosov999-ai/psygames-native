@@ -8,6 +8,7 @@ import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'crossword.dart';
@@ -175,9 +176,11 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
       if (complete) {
         await _ladder.win();
         if (!mounted) return;
+        final mayContinue = await presentLevelAdvance(context, _ladder);
+        if (!mounted) return;
         setState(() {
           _deal();
-          if (_cw == null) _started = false;
+          if (!mayContinue || _cw == null) _started = false;
         });
       }
     } else {

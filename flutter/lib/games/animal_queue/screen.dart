@@ -13,6 +13,7 @@ import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
@@ -76,8 +77,12 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
   }
 
   /// Раздать партию текущей ступени. Единственность ответа генератор держит сам.
+  Future<bool>? _recordedWin;
+  bool _nextPending = false;
+
   void _deal() {
     _autoNext?.cancel();
+    _recordedWin = null;
     _game = generateQueue(_ladder.level, _rnd).game;
     _errors = 0;
     _wrong = null;
@@ -109,14 +114,23 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
   }
 
   Future<void> _next() async {
+    if (_nextPending || !_won) return;
     _autoNext?.cancel();
-    await _ladder.win(errors: _errors);
-    if (!mounted) return;
-    setState(_deal);
+    final game = _game;
+    setState(() => _nextPending = true);
+    try {
+      await (_recordedWin ??= _ladder.win(errors: _errors));
+      if (!mounted || !identical(game, _game)) return;
+      if (!await presentLevelAdvance(context, _ladder)) return;
+      if (mounted && identical(game, _game)) setState(_deal);
+    } finally {
+      if (mounted) setState(() => _nextPending = false);
+    }
   }
 
   void _restart() => setState(() {
         _autoNext?.cancel();
+        _recordedWin = null;
         final g = _game;
         if (g != null) _game = AnimalQueue(g.animals, g.clues);
         _errors = 0;
@@ -195,7 +209,7 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
               title: L.t('done'),
               action: GameResultAction(
                 key: const ValueKey('aq-next'),
-                onTap: _next,
+                onTap: _nextPending ? null : _next,
                 icon: Icons.arrow_forward,
                 label: '${'★' * _stars} · ${L.t('level')} ${_ladder.level + 1}',
               ),

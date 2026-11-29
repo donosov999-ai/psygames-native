@@ -27,12 +27,64 @@ import 'asset_server.dart';
 import 'aurora_glass.dart';
 import 'aux_action.dart';
 import 'game_shell.dart';
-import 'level_ladder.dart' show LevelSector;
+import 'game_clock.dart';
+import 'game_preset.dart';
+import 'level_ladder.dart' show LevelLadder, LevelSector;
+import 'level_result.dart' show LevelResult;
 import 'chrome_art.dart';
 import 'game_colors.dart';
 import 'l10n.dart';
 import 'shared_level_store.dart' show decodeLevelStars, encodeLevelStars;
 import 'shared_state.dart';
+
+final _shownUnlocks = Expando<({int from, int to, int stars})>();
+final _presentingUnlock = Expando<bool>();
+
+/// Present the confirmed unlock once. Returns false if the player backed out
+/// or the origin went away. A later explicit Continue may start without
+/// repeating the animation. Legacy boards call this after writing the win.
+Future<bool> presentLevelAdvance(BuildContext context, LevelLadder ladder) async {
+  if (!LevelResult.effects || GamePreset.isWarmup || GamePreset.isTransit) {
+    return true;
+  }
+  final unlock = ladder.lastUnlock;
+  if (_presentingUnlock[ladder] ?? false) return false;
+  if (unlock == null || _shownUnlocks[ladder] == unlock) return true;
+  final route = ModalRoute.of(context);
+  if (route?.isCurrent == false) return false;
+  final stars = await ladder.stars();
+  if (!context.mounted || route?.isCurrent == false ||
+      ladder.lastUnlock != unlock) {
+    return false;
+  }
+  if (_shownUnlocks[ladder] == unlock) return false;
+  _shownUnlocks[ladder] = unlock;
+  _presentingUnlock[ladder] = true;
+  final open = ladder.lastLevel == null && ladder.maxLevel >= 999;
+  final release = holdGame();
+  try {
+    final destination = await showLevelMap(
+      context,
+      current: unlock.to,
+      best: ladder.best,
+      last: ladder.lastLevel ?? (open ? ladder.best + 3 : ladder.maxLevel),
+      open: open,
+      stars: {
+        ...stars,
+        if ((stars[unlock.from] ?? 0) < unlock.stars) unlock.from: unlock.stars,
+      },
+      sectors: ladder.sectors,
+      advanceFrom: unlock.from,
+    );
+    return context.mounted &&
+        (route?.isCurrent ?? true) &&
+        destination == unlock.to &&
+        ladder.lastUnlock == unlock;
+  } finally {
+    _presentingUnlock[ladder] = null;
+    release();
+  }
+}
 
 /// Compact victory summary. Opening it leads to the same full replay map as
 /// the game header, not a second copy of the path or a mandatory extra screen.
@@ -210,12 +262,13 @@ class _MapColors {
   Color get onCurrent => aurora ? p.onPrimary : scheme.onPrimary;
 }
 
-class _LevelMapState extends State<_LevelMap> {
+class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
   static const _step = 110.0, _bottomPad = 150.0, _topPad = 150.0, _node = 58.0, _currentNode = 72.0, _gap = 76.0;
   final _scroll = ScrollController();
   bool _placed = false;
   bool _travel = false;
   bool _arrived = false;
+  bool _advanceWhenResumed = false;
   Timer? _advanceTimer;
   static const _travelTime = Duration(milliseconds: 840);
   static const _arrivalHold = Duration(milliseconds: 590);
@@ -246,8 +299,26 @@ class _LevelMapState extends State<_LevelMap> {
   }
 
   void _finishAdvance() {
-    if (mounted && ModalRoute.isCurrentOf(context) == true) {
-      Navigator.of(context).pop(widget.current);
+    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) {
+      _advanceWhenResumed = true;
+      return;
+    }
+    _advanceWhenResumed = false;
+    Navigator.of(context).pop(widget.current);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.advanceFrom != null) WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _advanceWhenResumed) {
+      _finishAdvance();
     }
   }
 
@@ -276,6 +347,7 @@ class _LevelMapState extends State<_LevelMap> {
 
   @override
   void dispose() {
+    if (widget.advanceFrom != null) WidgetsBinding.instance.removeObserver(this);
     _advanceTimer?.cancel();
     _scroll.dispose();
     super.dispose();
@@ -339,7 +411,7 @@ class _LevelMapState extends State<_LevelMap> {
                   ),
                   for (final s in widget.sectors) _sectorAt(s, w, c),
                   for (var n = 1; n <= _last; n++) _nodeAt(n, _at(n, w), c),
-                  if (travelling) _synapse(w, c),
+                  _synapse(w, c),
                 ]),
               ),
             );
@@ -351,7 +423,7 @@ class _LevelMapState extends State<_LevelMap> {
 
   Widget _synapse(double width, _MapColors c) {
     const size = 72.0;
-    final from = widget.advanceFrom!;
+    final from = widget.advanceFrom ?? widget.current;
     final to = widget.current;
     double beside(Offset node) => node.dx < width / 2 ? 63 : -63;
     Widget at(Offset point, Widget child) => Positioned(
@@ -362,7 +434,7 @@ class _LevelMapState extends State<_LevelMap> {
       child: IgnorePointer(child: child),
     );
     final (a, b) = (_at(from, width), _at(to, width));
-    if (widget.still) {
+    if (widget.still || widget.advanceFrom == null) {
       return at(b.translate(beside(b), 0), _TrailSynapse(color: c.star));
     }
     final (p, q) = _roadControls(
@@ -429,14 +501,12 @@ class _LevelMapState extends State<_LevelMap> {
     final passed = n <= (widget.advanceFrom == null ? widget.best : _current);
     final isCurrent = n == _current;
     final size = isCurrent ? _currentNode : _node;
-    final staticMarker = isCurrent && widget.advanceFrom == null;
     final s = (widget.stars[n] ?? 0).clamp(0, 3);
     return Positioned(
       left: at.dx - 60,
-      top: at.dy - size / 2 - (staticMarker ? 74 : 26),
+      top: at.dy - size / 2 - 26,
       width: 120,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (staticMarker) _Marker(c),
         SizedBox(height: 24, child: passed && s > 0 ? _StarArc(key: Key('level-stars-$n'), count: s, c: c) : null),
         _MapGem(
           level: n,
@@ -612,45 +682,6 @@ class _StarArc extends StatelessWidget {
             ),
         ],
       );
-}
-
-/// Маркер «ты здесь» над текущим узлом: золотое кольцо с фигуркой и хвостик вниз.
-class _Marker extends StatelessWidget {
-  const _Marker(this.c);
-  final _MapColors c;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        key: const Key('level-map-marker'),
-        height: 50,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: c.aurora
-                ? AuroraGlass.primary(c.dark, radius: 20)
-                : BoxDecoration(shape: BoxShape.circle, color: c.scheme.tertiary),
-            child: Icon(Icons.emoji_people_rounded, size: 26, color: c.onCurrent),
-          ),
-          CustomPaint(size: const Size(14, 8), painter: _Tail(c.aurora ? c.p.primaryBottom : c.scheme.tertiary)),
-        ]),
-      );
-}
-
-class _Tail extends CustomPainter {
-  _Tail(this.color);
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-        Path()
-          ..moveTo(0, 0)
-          ..lineTo(size.width, 0)
-          ..lineTo(size.width / 2, size.height)
-          ..close(),
-        Paint()..color = color,
-      );
-  @override
-  bool shouldRepaint(_Tail old) => old.color != color;
 }
 
 /// Cat frames bundled with the app. Resolve the exported web filenames through

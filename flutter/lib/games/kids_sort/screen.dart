@@ -13,6 +13,7 @@ import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
@@ -97,6 +98,8 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     setState(_deal);
   }
 
+  Future<bool>? _recordedWin;
+
   void _deal() {
     _flash?.cancel();
     _session = KidsSortSession(
@@ -108,6 +111,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     _index = 0;
     _lastOk = null;
     _finishing = false;
+    _recordedWin = null;
   }
 
   void _answer(int box) {
@@ -134,15 +138,22 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
   Future<void> _next() async {
     final s = _session;
     if (s == null || !_done || _finishing) return;
-    _finishing = true;
+    setState(() => _finishing = true);
     _flash?.cancel();
-    if (s.passed) {
-      await _ladder.win(errors: s.errors);
-    } else {
-      await _ladder.fail(errors: s.errors);
+    try {
+      if (s.passed) {
+        await (_recordedWin ??= _ladder.win(errors: s.errors));
+        if (!mounted || !identical(_session, s)) return;
+        if (!await presentLevelAdvance(context, _ladder)) return;
+      } else {
+        await _ladder.fail(errors: s.errors);
+      }
+      if (mounted && identical(_session, s)) setState(_deal);
+    } finally {
+      if (mounted && identical(_session, s)) {
+        setState(() => _finishing = false);
+      }
     }
-    if (!mounted || !identical(_session, s)) return;
-    setState(_deal);
   }
 
   void _restart() => setState(_deal);
@@ -304,7 +315,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
               title: s.passed ? L.t('done') : L.t('sameLevelRetry'),
               action: GameResultAction(
                 key: const ValueKey('ks-next'),
-                onTap: _next,
+                onTap: _finishing ? null : _next,
                 icon: Icons.arrow_forward,
                 label: '${'★' * s.stars} · ${L.t('level')} ${s.passed ? _ladder.level + 1 : _ladder.level}',
               ),

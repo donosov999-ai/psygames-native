@@ -9,6 +9,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/lesson.dart';
@@ -169,6 +170,8 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
     final generation = _generation;
     try {
       await (_resultFuture ??= _ladder.win());
+      if (!mounted || generation != _generation || !_won) return;
+      if (!await presentLevelAdvance(context, _ladder)) return;
       if (!mounted || generation != _generation || !_won) return;
       setState(() => _start(_set!.byLevel(_ladder.level)));
     } finally {

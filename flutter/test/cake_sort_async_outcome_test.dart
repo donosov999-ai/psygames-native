@@ -10,6 +10,7 @@ import 'package:psygames_flutter/games/cake_sort/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,6 +113,51 @@ void main() {
     SessionReport.sink = null;
     LevelLadder.onOutcome = null;
     GamePreset.clear();
+  });
+
+  testWidgets('Trail after a real sorting win; Back never counts it twice', (
+    t,
+  ) async {
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = false);
+    final state = _DelayedState(
+      await SharedPreferences.getInstance(),
+      'cake_sort',
+    );
+    await _boot(
+      t,
+      CakeSortScreen(
+        state: state,
+        gameId: 'cake_sort',
+        title: 'Торты',
+        skin: CakeSkin.cake,
+      ),
+      CakeTable,
+    );
+    await _solve(t);
+    final completed = _board(t).toJson();
+    await t.tap(_next);
+    await t.pump();
+    expect(LevelLadder.current?.lastUnlock?.to, 2);
+    await t.pump(const Duration(milliseconds: 310));
+    final map = find.byKey(const Key('level-advance-trail'));
+    expect(map, findsOneWidget);
+    expect(find.byKey(const Key('level-stars-1')), findsOneWidget);
+    expect(state.levelWrites, 1);
+    final mapScreen = find.ancestor(of: map, matching: find.byType(Scaffold));
+    await t.tap(
+      find.descendant(
+        of: mapScreen.first,
+        matching: find.byTooltip(L.t('back')),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(_board(t).toJson(), completed);
+    await t.tap(_next);
+    await t.pumpAndSettle();
+    expect(map, findsNothing);
+    expect(_board(t).toJson(), _levels.byLevel(2).freshBoard().toJson());
+    expect(state.levelWrites, 1);
   });
 
   for (final alias in [

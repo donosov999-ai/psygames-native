@@ -16,6 +16,7 @@ import '../../shell/game_effect_audio.dart';
 import '../../shell/reward_effects.dart';
 import '../../shell/audio_host.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
@@ -359,6 +360,8 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
     final deal = _deal;
     try {
       await _recordResult(true);
+      if (!mounted || deal != _deal || !_won) return;
+      if (!await presentLevelAdvance(context, _ladder)) return;
       if (!mounted || deal != _deal || !_won) return;
       setState(() => _start(_set!.byLevel(_ladder.level)));
     } finally {

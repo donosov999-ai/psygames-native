@@ -8,6 +8,7 @@ import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'all_words_board.dart';
@@ -176,9 +177,11 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
       _haptics.win();
       await _ladder.win();
       if (!mounted) return;
+      final mayContinue = await presentLevelAdvance(context, _ladder);
+      if (!mounted) return;
       setState(() {
         _deal();
-        if (_pack == null) _started = false;
+        if (!mayContinue || _pack == null) _started = false;
       });
     }
   }

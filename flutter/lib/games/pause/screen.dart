@@ -48,6 +48,7 @@ import 'breath_cues.dart';
 import 'breathing.dart';
 import 'eye_gym.dart';
 import '../sudoku/level_map.dart' show levelStarsOf, saveLevelStars;
+import '../../shell/level_map.dart' show presentLevelAdvance;
 import 'pause_extras.dart';
 import 'practice_haptics.dart';
 
@@ -783,7 +784,12 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     final ladder = _playLadder;
     if (e.byLevel && ladder != null) {
       // Лестница: на достигнутом — следующая ступень и лучший; переигровка — звёзды, уровень на месте.
-      unawaited(ladder.win(report: false, errors: 0));
+      unawaited(() async {
+        await ladder.win(report: false, errors: 0);
+        if (mounted && phase == PausePhase.done && identical(_playLadder, ladder)) {
+          await presentLevelAdvance(context, ladder);
+        }
+      }());
     } else if (e.byLevel && done < eyeMaxLevel && done + 1 > eyeLevel) {
       // «Лучший» — до записи уровня: после неё он читается уже от нового уровня.
       final best = eyeBest;

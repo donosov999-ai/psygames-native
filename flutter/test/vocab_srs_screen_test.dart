@@ -1,6 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/vocab_srs/model.dart';
 import 'package:psygames_flutter/games/languages/bilingual.dart';
@@ -8,15 +12,33 @@ import 'package:psygames_flutter/games/languages/word_bank.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/vocab_srs/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_pet.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _CaptureHttp extends HttpOverrides {}
+
+Future<void> showSetting(WidgetTester tester, Finder setting) async {
+  if (setting.hitTestable().evaluate().isNotEmpty) return;
+  await tester.scrollUntilVisible(
+    setting.hitTestable(),
+    100,
+    scrollable: find.descendant(
+      of: find.byKey(const Key('vocab-settings-scroll')),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
 
 /// ПАРТИЯ В «СЛОВАРЬ SRS» ИГРАЕТСЯ НАЖАТИЯМИ, а не вызовом правил.
 ///
@@ -70,6 +92,7 @@ void main() {
     Brightness? aurora,
     double textScale = 1,
   }) => MaterialApp(
+    debugShowCheckedModeBanner: false,
     theme: aurora == null
         ? null
         : applyUiTemplate(classicShellTheme(aurora), UiTemplate.aurora),
@@ -92,17 +115,172 @@ void main() {
     ),
   );
 
-  Future<void> showSetting(WidgetTester tester, Finder setting) async {
-    if (setting.hitTestable().evaluate().isNotEmpty) return;
-    await tester.scrollUntilVisible(
-      setting.hitTestable(),
-      100,
-      scrollable: find.descendant(
-        of: find.byKey(const Key('vocab-settings-scroll')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.pumpAndSettle();
+  const captureDir = String.fromEnvironment('SRS_DESIGN_CAPTURE_DIR');
+  for (final (profile, theme) in [('kids', 'kids'), ('free', 'adult')]) {
+    for (final narrow in [false, true]) {
+      testWidgets('SRS design: $theme, narrow and large text = $narrow', (
+        t,
+      ) async {
+        t.view
+          ..devicePixelRatio = 1
+          ..physicalSize = narrow ? const Size(320, 568) : const Size(390, 844);
+        addTearDown(t.view.reset);
+        await state.set('${SharedState.prefix}active_profile', profile);
+        if (languageLearningPilot) {
+          final learning = LearningStore(state, now: DateTime.now);
+          await learning.setStart('en', 0);
+          await learning.setStart('es', 0);
+        }
+        final boundary = GlobalKey();
+        VoidCallback? closeCaptureClient;
+        if (!narrow && captureDir.isNotEmpty) {
+          await t.runAsync(() async {
+            final server = await AssetServer.start();
+            final client = HttpOverrides.runWithHttpOverrides(
+              HttpClient.new,
+              _CaptureHttp(),
+            )..idleTimeout = Duration.zero;
+            closeCaptureClient = () => client.close(force: true);
+            final owner = Object();
+            PetHost.bind(owner, state, server.origin, server.assetRevision);
+            GameExit.feedback = () {};
+            debugNetworkImageHttpClientProvider = () => client;
+            addTearDown(() async {
+              PetHost.unbind(owner);
+              GameExit.feedback = null;
+              debugNetworkImageHttpClientProvider = null;
+              client.close(force: true);
+              await server.stop();
+            });
+            final font = File('/System/Library/Fonts/Supplemental/Arial.ttf');
+            if (font.existsSync()) {
+              final bytes = (await font.readAsBytes()).buffer.asByteData();
+              await (FontLoader('Roboto')..addFont(Future.value(bytes))).load();
+            }
+            final icons = await rootBundle.load(
+              'fonts/MaterialIcons-Regular.otf',
+            );
+            await (FontLoader(
+              'MaterialIcons',
+            )..addFont(Future.value(icons))).load();
+          });
+        }
+        await t.pumpWidget(
+          RepaintBoundary(
+            key: boundary,
+            child: app(
+              clock: () => 1000,
+              aurora: narrow ? Brightness.dark : Brightness.light,
+              textScale: narrow ? 2 : 1,
+              words: const [
+                {
+                  'en': 'extraordinary',
+                  'es': 'extraordinario',
+                  'ru': 'необыкновенный',
+                  'cat': 'things',
+                },
+                {
+                  'en': 'responsibility',
+                  'es': 'responsabilidad',
+                  'ru': 'ответственность',
+                  'cat': 'things',
+                },
+                {
+                  'en': 'conversation',
+                  'es': 'conversación',
+                  'ru': 'разговор',
+                  'cat': 'things',
+                },
+                {
+                  'en': 'development',
+                  'es': 'desarrollo',
+                  'ru': 'развитие',
+                  'cat': 'things',
+                },
+                {
+                  'en': 'neighborhood',
+                  'es': 'vecindario',
+                  'ru': 'окрестности',
+                  'cat': 'things',
+                },
+              ],
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        final start = find.byKey(const Key('game-start-face'));
+        if (!languageLearningPilot) {
+          final bilingual = find.byKey(const Key('vocab-bilingual'));
+          await showSetting(t, bilingual);
+          await t.tap(bilingual);
+          await t.pumpAndSettle();
+        }
+        await t.tap(start);
+        await t.pumpAndSettle();
+        final cards = find.byKey(Key('srs-prompt-$theme'));
+        expect(
+          cards,
+          languageLearningPilot ? findsOneWidget : findsNWidgets(2),
+        );
+        expect(
+          find.byKey(const Key('srs-kids-cat')),
+          theme == 'kids' ? findsOneWidget : findsNothing,
+        );
+        final grid = find.byKey(const Key('srs-choice-grid'));
+        final answers = find.descendant(
+          of: grid,
+          matching: find.byType(FilledButton),
+        );
+        expect(answers.hitTestable(), findsNWidgets(4));
+        expect(t.getTopLeft(answers.at(0)).dy, t.getTopLeft(answers.at(1)).dy);
+        expect(t.getTopLeft(answers.at(2)).dy, t.getTopLeft(answers.at(3)).dy);
+        expect(
+          t.getTopLeft(answers.at(2)).dy,
+          greaterThan(t.getTopLeft(answers.at(0)).dy),
+        );
+        expect(t.getSize(answers.first).height, greaterThanOrEqualTo(48));
+        expect(
+          find.byKey(const Key('game-pause')).hitTestable(),
+          findsOneWidget,
+        );
+        expect(t.takeException(), isNull);
+        if (!narrow && captureDir.isNotEmpty) {
+          await t.runAsync(() async {
+            final context = t.element(cards.first);
+            for (final name in [
+              theme,
+              '$theme-background',
+              'answer',
+              if (theme == 'kids') 'cat',
+            ]) {
+              await precacheImage(
+                AssetImage('assets/language_design/$name.webp'),
+                context,
+              );
+            }
+            for (var i = 0; i < 12; i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 16));
+              await t.pump();
+            }
+          });
+          await t.pump();
+          await t.runAsync(() async {
+            final render =
+                boundary.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary;
+            final image = await render.toImage(pixelRatio: 2);
+            final png = await image.toByteData(format: ui.ImageByteFormat.png);
+            await Directory(captureDir).create(recursive: true);
+            await File('$captureDir/srs-$theme.png')
+                .writeAsBytes(png!.buffer.asUint8List());
+            image.dispose();
+          });
+          debugNetworkImageHttpClientProvider = null;
+          closeCaptureClient?.call();
+          await t.pump();
+        }
+      });
+    }
   }
 
   /// Состояние карточки в колоде ПАРЫ. Пара по умолчанию ru→en: для русского
@@ -118,6 +296,38 @@ void main() {
         ? null
         : CardState.fromJson((s as Map).cast<String, dynamic>());
   }
+
+  testWidgets('повтор выученных слов не показывает победу на лестнице', (
+    t,
+  ) async {
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = false);
+    await deck.write(
+      deckKeyFor('ru', 'en'),
+      jsonEncode({
+        'states': {
+          for (final word in vocab)
+            'v:${word['en']}': CardState(reps: 2, dueAt: 1).toJson(),
+        },
+      }),
+    );
+    await t.pumpWidget(app(clock: () => 1000));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('vocab-start')));
+    await t.pumpAndSettle();
+    for (var i = 0; i < vocab.length; i++) {
+      final shown = t.widget<Text>(find.byKey(const Key('vocab-word'))).data!;
+      final word = vocab.firstWhere((word) => word['en'] == shown);
+      await t.tap(find.byKey(Key("vocab-option-${word['ru']}")));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 620));
+      await t.pumpAndSettle();
+    }
+    expect(t.widget<LevelResult>(find.byType(LevelResult)).report, isNotNull);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    expect(find.byKey(const Key('level-advance-trail')), findsNothing);
+    expect(find.text(L.t('srsAllDone')), findsOneWidget);
+  }, skip: languageLearningPilot);
 
   testWidgets('быстрый верный ответ идёт как easy, медленный — как good', (
     tester,

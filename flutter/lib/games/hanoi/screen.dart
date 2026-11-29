@@ -8,6 +8,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/preset_cap.dart';
 import '../../shell/shared_level_store.dart';
@@ -199,6 +200,8 @@ class _HanoiScreenState extends State<HanoiScreen> {
     final generation = _generation;
     try {
       await (_resultFuture ??= _ladder.win());
+      if (!mounted || generation != _generation || !_won) return;
+      if (!await presentLevelAdvance(context, _ladder)) return;
       if (!mounted || generation != _generation || !_won) return;
       setState(_start);
     } finally {

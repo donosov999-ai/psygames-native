@@ -8,6 +8,7 @@ import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'ring.dart';
@@ -190,9 +191,11 @@ class _RingScreenState extends State<RingScreen> {
     _finishing = true; // claim the attempt before awaiting storage/report
     await _ladder.win();
     if (!mounted) return;
+    final mayContinue = await presentLevelAdvance(context, _ladder);
+    if (!mounted) return;
     setState(() {
       _deal();
-      _started = _ring != null;
+      _started = mayContinue && _ring != null;
     });
   }
 
