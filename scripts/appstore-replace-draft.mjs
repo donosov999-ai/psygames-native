@@ -57,9 +57,17 @@ export async function inspectReviewedDraft({
   }))));
   const submission = live.find(entry => entry.id === submissionId);
   assert.ok(submission, 'Expected review is no longer active; no change made');
-  assert.ok(!live.some(entry => entry.id !== submissionId &&
-    entry.relationships?.appStoreVersionForReview?.data?.id),
-  'There is another active iOS version review; no change made');
+  for (const entry of live.filter(x => x.id !== submissionId)) {
+    const referencedId = entry.relationships?.appStoreVersionForReview?.data?.id;
+    if (!referencedId) continue;
+    const { data: record } = await call('GET', `/appStoreVersions/${referencedId}`);
+    const { platform, versionString, appStoreState } = record.attributes;
+    console.log(`Independent submission ${entry.id} references ${platform} ${versionString}: ${appStoreState}`);
+    // Standalone review items may reference the already-distributed version.
+    // An unrelated editable or in-review iOS version is not safe to touch.
+    assert.ok(platform !== 'IOS' || ['READY_FOR_SALE', 'READY_FOR_DISTRIBUTION'].includes(appStoreState),
+      'There is another active iOS version review; no change made');
+  }
   assert.equal(submission.relationships.appStoreVersionForReview.data.id, versionId);
   const items = submission.relationships?.items?.data;
   assert.equal(items?.length, 1, 'Refusing to withdraw unrelated review items');
