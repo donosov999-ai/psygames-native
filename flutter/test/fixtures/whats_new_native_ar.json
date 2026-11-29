@@ -7,6 +7,16 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.8",
+   "date": "2026-11-29",
+   "items": [
+    "Clear the Road now has detailed cars, parking lanes and a highlighted exit",
+    "Game boards are better centered, and Odd or Even has clearer tiles in both themes",
+    "Share vocabulary progress across language games and SRS, with offline word recognition",
+    "Replay completed Sudoku levels and see the next level on the map after a win"
+   ]
+  },
+  {
    "version": "v2.74.7",
    "date": "2026-11-29",
    "items": [
