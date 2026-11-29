@@ -21,7 +21,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show AssetBundle, AssetManifest;
 
+import 'asset_server.dart';
 import 'aurora_glass.dart';
 import 'aux_action.dart';
 import 'game_shell.dart';
@@ -112,7 +114,8 @@ List<LevelSector> defaultLevelSectors(int last, {int size = 10}) {
   ];
 }
 
-/// Открыть карту; вернёт выбранный пройденный уровень или null (закрыли / нажали текущий).
+/// Открыть карту; вернёт выбранный уровень или null при закрытии. В переходе
+/// [advanceFrom] возвращает новый уровень только после завершения показа.
 ///
 /// 🔴 ВИД — «ТРОПИНКА» КАК В ИГРАХ-САГАХ, В ЦВЕТАХ И МАТЕРИАЛЕ ТЕМЫ (Денис 11.11.2026: «надо к такой
 /// ближе, только в нашем цвете и стиле под тему»). Экран целиком: извилистая дорога снизу вверх,
@@ -129,27 +132,41 @@ Future<int?> showLevelMap(
   int? advanceFrom,
 }) {
   final top = last < best ? best : last;
-  return Navigator.of(context).push<int>(MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (ctx) => _LevelMap(
+  final still = advanceFrom != null &&
+      (MediaQuery.disableAnimationsOf(context) ||
+          MediaQuery.accessibleNavigationOf(context));
+  Widget map() => _LevelMap(
       current: current,
       best: best,
       last: last,
       stars: stars,
       open: open,
       advanceFrom: advanceFrom,
+      still: still,
       sectors: [for (final s in sectors ?? defaultLevelSectors(top)) if (s.from <= top) s],
-    ),
-  ));
+    );
+  // On a transition map only arrival returns the target; Back returns null.
+  return Navigator.of(context).push<int>(still
+      ? PageRouteBuilder<int>(
+          fullscreenDialog: true,
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, _, _) => map(),
+        )
+      : MaterialPageRoute<int>(
+          fullscreenDialog: true,
+          builder: (_) => map(),
+        ));
 }
 
 class _LevelMap extends StatefulWidget {
-  const _LevelMap({required this.current, required this.best, required this.last, required this.stars, this.open = false, this.sectors = const [], this.advanceFrom});
+  const _LevelMap({required this.current, required this.best, required this.last, required this.stars, this.open = false, this.sectors = const [], this.advanceFrom, required this.still});
 
   final int current, best, last;
   final Map<int, int> stars;
   final List<LevelSector> sectors;
   final int? advanceFrom;
+  final bool still;
 
   /// Лестница без потолка: заголовок «Уровень N» без «из …», впереди — несколько закрытых узлов.
   final bool open;
@@ -201,12 +218,19 @@ class _LevelMapState extends State<_LevelMap> {
   bool _arrived = false;
   Timer? _advanceTimer;
   static const _travelTime = Duration(milliseconds: 840);
-  int get _current => _arrived ? widget.current : (widget.advanceFrom ?? widget.current);
+  static const _arrivalHold = Duration(milliseconds: 590);
+  int get _current => _arrived || widget.still
+      ? widget.current
+      : (widget.advanceFrom ?? widget.current);
 
   double _scrollTo(int level, double viewport) =>
       (_height - _yOf(level) - viewport / 2).clamp(0.0, _scroll.position.maxScrollExtent);
 
   void _advance(double viewport) {
+    if (widget.still) {
+      _advanceTimer = Timer(_arrivalHold, _finishAdvance);
+      return;
+    }
     _advanceTimer = Timer(const Duration(milliseconds: 340), () async {
       if (!mounted || !_scroll.hasClients) return;
       setState(() => _travel = true);
@@ -215,14 +239,16 @@ class _LevelMapState extends State<_LevelMap> {
         duration: _travelTime,
         curve: Curves.easeInOutCubic,
       );
-      if (!mounted) return;
+      if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
       setState(() => _arrived = true);
-      _advanceTimer = Timer(const Duration(milliseconds: 590), () {
-        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-          Navigator.of(context).pop();
-        }
-      });
+      _advanceTimer = Timer(_arrivalHold, _finishAdvance);
     });
+  }
+
+  void _finishAdvance() {
+    if (mounted && ModalRoute.isCurrentOf(context) == true) {
+      Navigator.of(context).pop(widget.current);
+    }
   }
 
   int get _last => widget.last < widget.best ? widget.best : widget.last;
@@ -275,9 +301,7 @@ class _LevelMapState extends State<_LevelMap> {
     // 🔴 ШАПКА И НИЖНИЙ РЯД — ОБЩИЕ, КАРКАСА (канон APP_CHROME_DESIGN_STANDARD_REF.md §1, §3): карта — экран
     // на [GameShell], как любая игра. Своей шапки и своего тулбара у карты нет (ошибка 11.11, Денис:
     // «верхний ты тоже изменил… правило дизайна читал?»). Кнопки карты — в общий тулбар через [AuxBar].
-    return IgnorePointer(
-      ignoring: travelling,
-      child: GameShell(
+    return GameShell(
       title: L.t('levelMap'),
       hud: [HudItem(label: L.t('level'), value: levelValue, icon: Icons.trending_up)],
       levelMap: false,
@@ -304,6 +328,7 @@ class _LevelMapState extends State<_LevelMap> {
             return SingleChildScrollView(
               key: const Key('level-map'),
               controller: _scroll,
+              physics: travelling ? const NeverScrollableScrollPhysics() : null,
               reverse: true,
               child: SizedBox(
                 width: w,
@@ -314,25 +339,59 @@ class _LevelMapState extends State<_LevelMap> {
                   ),
                   for (final s in widget.sectors) _sectorAt(s, w, c),
                   for (var n = 1; n <= _last; n++) _nodeAt(n, _at(n, w), c),
-                  if (travelling) _movingMarker(w, c),
+                  if (travelling) _synapse(w, c),
                 ]),
               ),
             );
           }),
         ),
       ]),
-    ));
+    );
   }
 
-  Widget _movingMarker(double width, _MapColors c) {
-    final at = _at(_travel ? widget.current : widget.advanceFrom!, width);
-    return AnimatedPositioned(
+  Widget _synapse(double width, _MapColors c) {
+    const size = 72.0;
+    final from = widget.advanceFrom!;
+    final to = widget.current;
+    double beside(Offset node) => node.dx < width / 2 ? 63 : -63;
+    Widget at(Offset point, Widget child) => Positioned(
+      left: (point.dx - size / 2).clamp(0.0, math.max(0, width - size)),
+      top: point.dy - size / 2 - 8,
+      width: size,
+      height: size,
+      child: IgnorePointer(child: child),
+    );
+    final (a, b) = (_at(from, width), _at(to, width));
+    if (widget.still) {
+      return at(b.translate(beside(b), 0), _TrailSynapse(color: c.star));
+    }
+    final (p, q) = _roadControls(
+      _at(math.max(from - 1, 1), width), a, b,
+      _at(math.min(to + 1, _last), width),
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: _travel ? 1 : 0),
       duration: _travelTime,
-      curve: Curves.easeInOutCubic,
-      left: at.dx - 20,
-      top: at.dy - _currentNode / 2 - 74,
-      width: 40,
-      child: _Marker(c),
+      builder: (_, time, _) {
+        final t = Curves.easeInOutCubic.transform(time);
+        // De Casteljau sampling of the same cubic the map paints underneath.
+        final ab = Offset.lerp(a, p, t)!;
+        final bc = Offset.lerp(p, q, t)!;
+        final cd = Offset.lerp(q, b, t)!;
+        final point = Offset.lerp(
+          Offset.lerp(ab, bc, t), Offset.lerp(bc, cd, t), t,
+        )!;
+        // Stand beside each node so the number and its earned stars stay
+        // unobstructed, then walk onto the road in between.
+        final endOffset = math.cos(math.pi * t);
+        final side = (beside(a) * (1 - t) + beside(b) * t) * endOffset * endOffset;
+        return at(point.translate(side, 0), _TrailSynapse(
+          color: c.star,
+          frame: time > 0 && time < 1 ? (time * 12).floor() % 6 : null,
+          facesLeft: b.dx < a.dx,
+          preloadWalk: true,
+        ));
+      },
     );
   }
 
@@ -385,7 +444,9 @@ class _LevelMapState extends State<_LevelMap> {
           size: size,
           open: passed,
           current: isCurrent,
-          onPick: passed && !isCurrent ? () => Navigator.of(context).pop(n) : null,
+          onPick: passed && !isCurrent && widget.advanceFrom == null
+              ? () => Navigator.of(context).pop(n)
+              : null,
         ),
       ]),
     );
@@ -592,6 +653,79 @@ class _Tail extends CustomPainter {
   bool shouldRepaint(_Tail old) => old.color != color;
 }
 
+/// Cat frames bundled with the app. Resolve the exported web filenames through
+/// the asset manifest so a new export can change the hashes without breaking
+/// the trail. These images don't need the local HTTP server or a network.
+class _TrailSynapse extends StatefulWidget {
+  const _TrailSynapse({
+    required this.color,
+    this.frame,
+    this.facesLeft = false,
+    this.preloadWalk = false,
+  });
+
+  final Color color;
+  final int? frame;
+  final bool facesLeft;
+  final bool preloadWalk;
+
+  @override
+  State<_TrailSynapse> createState() => _TrailSynapseState();
+}
+
+class _TrailSynapseState extends State<_TrailSynapse> {
+  AssetBundle? _bundle;
+  Future<Map<String, String>>? _frames;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bundle = DefaultAssetBundle.of(context);
+    if (identical(bundle, _bundle)) return;
+    _bundle = bundle;
+    _frames = AssetManifest.loadFromAssetBundle(bundle).then((manifest) =>
+      AssetServer.unhashedIndex(manifest.listAssets()));
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, String>>(
+    key: const Key('level-map-synapse'),
+    future: _frames,
+    builder: (_, snapshot) {
+      const cat = 'assets/images/pet/cat';
+      final idle = snapshot.data?['$cat/idle0.webp'];
+      Widget fallback() => Icon(Icons.pets_rounded, color: widget.color, size: 28);
+      if (idle == null) return fallback();
+      final assets = [
+        idle,
+        if (widget.preloadWalk)
+          for (var i = 0; i < 6; i++)
+            snapshot.data?['$cat/walk$i.webp'] ?? idle,
+      ];
+      return Transform.flip(
+        flipX: widget.facesLeft && widget.frame != null,
+        child: Stack(fit: StackFit.expand, children: [
+          for (var i = 0; i < assets.length; i++)
+            Opacity(
+              opacity: i == (widget.frame ?? -1) + 1 ? 1 : 0,
+              child: Image.asset(
+                assets[i],
+                bundle: _bundle,
+                key: ValueKey('level-map-synapse-frame-$i'),
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => fallback(),
+              ),
+            ),
+        ]),
+      );
+    },
+  );
+}
+
+(Offset, Offset) _roadControls(Offset p0, Offset p1, Offset p2, Offset p3) =>
+    (p1 + (p2 - p0) / 6, p2 - (p3 - p1) / 6);
+
 /// Дорога через центры узлов: золотая кромка, стеклянное полотно, пунктир по оси. Пройденный участок —
 /// ярче, впереди — приглушённо.
 class _Road extends CustomPainter {
@@ -608,7 +742,7 @@ class _Road extends CustomPainter {
     // Сплайн Катмулла — Рома: на развороте дорога идёт дугой, а не прямой между двумя узлами у края.
     for (var i = 0; i < pts.length - 1; i++) {
       final p0 = pts[i == 0 ? 0 : i - 1], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2 < pts.length ? i + 2 : i + 1];
-      final c1 = p1 + (p2 - p0) / 6, c2 = p2 - (p3 - p1) / 6;
+      final (c1, c2) = _roadControls(p0, p1, p2, p3);
       path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
     }
     return path;

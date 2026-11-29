@@ -82,7 +82,7 @@ class GameShell extends StatelessWidget {
   /// state (Sudoku) supply it explicitly, including after restoration.
   final bool? practice;
 
-  /// A brief, non-interactive view between rounds has no answer cue or controls.
+  /// A brief view between rounds with only the normal Back control.
   final bool intermission;
   final bool suppressAnswerCue;
   final bool allowPause;
@@ -280,10 +280,10 @@ class GameShell extends StatelessWidget {
         _AuroraHeader(
           title: title,
           onBack: () => _leave(context),
-          onRules: onRules ?? _rulesByRoute(context),
-          onLesson: onLesson,
+          onRules: intermission ? null : onRules ?? _rulesByRoute(context),
+          onLesson: intermission ? null : onLesson,
           onLevelMap: _levelMapEntry(context),
-          onFeedback: GameExit.feedback,
+          onFeedback: intermission ? null : GameExit.feedback,
           levelRuleTitle: hasRule ? L.t(LevelRules.textKey(spot.gameId, ruleKey, 'title')) : null,
           onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
         ),
@@ -319,13 +319,13 @@ class GameShell extends StatelessWidget {
                * спрашивает сам, по адресу открытой игры (`GameRules`), а экран
                * может уточнить своё — тогда берётся его.
                */
-              onRules: onRules ?? _rulesByRoute(context),
-              onLesson: onLesson,
+              onRules: intermission ? null : onRules ?? _rulesByRoute(context),
+              onLesson: intermission ? null : onLesson,
               onLevelMap: _levelMapEntry(context),
-              onPause: allowPause ? () => _pause(context) : null,
+              onPause: allowPause && !intermission ? () => _pause(context) : null,
               // Отзыв из игры — значком в шапке, а не только пунктом паузы (задача e780e5b0):
               // нативная игра закрывает плавающую веб-кнопку, и 2.56.11 не давал написать вовсе.
-              onFeedback: GameExit.feedback,
+              onFeedback: intermission ? null : GameExit.feedback,
               levelRuleTitle: hasRule ? L.t(LevelRules.textKey(spot.gameId, ruleKey, 'title')) : null,
               onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
             ),

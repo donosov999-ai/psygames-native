@@ -18,6 +18,7 @@ import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/reward_effects.dart';
 import 'package:psygames_flutter/shell/resume_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,6 +52,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
     await L.load('ru');
+    await AssetManifest.loadFromAssetBundle(rootBundle);
     if (_captureDir.isNotEmpty) {
       final icons = await rootBundle.load('fonts/MaterialIcons-Regular.otf');
       await (FontLoader('MaterialIcons')..addFont(Future.value(icons))).load();
@@ -82,6 +84,22 @@ void main() {
     final boundary = GlobalKey();
     Future<void> capture(String name) async {
       if (_captureDir.isEmpty) return;
+      if (name.startsWith('sudoku-map')) {
+        // Let the real asset decoders finish without advancing the fake clock.
+        await t.runAsync(() async {
+          for (var i = 0; i < 25; i++) {
+            final sprite = find.byKey(const Key('level-map-synapse'));
+            final frames = find.descendant(of: sprite, matching: find.byType(RawImage));
+            if (frames.evaluate().isNotEmpty &&
+                t.widgetList<RawImage>(frames).every((frame) => frame.image != null)) {
+              return;
+            }
+            await Future<void>.delayed(const Duration(milliseconds: 15));
+            await t.pump();
+          }
+          fail('Встроенные кадры Синапса не отрисовались');
+        });
+      }
       await t.runAsync(() async {
         final render =
             boundary.currentContext!.findRenderObject()!
@@ -190,6 +208,13 @@ void main() {
     expect(next, findsNothing, reason: 'новый уровень запускается без кнопки');
     final victory = find.byKey(const Key('level-victory-overlay'));
     expect(victory, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('level-victory-earned-stars')),
+        matching: find.byIcon(Icons.star_rounded),
+      ),
+      findsNWidgets(3),
+    );
     await t.pump(const Duration(milliseconds: 500));
     expect(t.getCenter(victory), const Offset(195, 422));
     await capture('sudoku-85-won');
@@ -200,9 +225,15 @@ void main() {
     final animation = find.byKey(_advance);
     expect(animation, findsOneWidget);
     expect(next, findsNothing);
-    final marker = find.byKey(const Key('level-map-marker'));
+    final marker = find.byKey(const Key('level-map-synapse'));
+    expect(marker, findsOneWidget);
+    final idleSprite = t.widget<Image>(
+      find.byKey(const ValueKey('level-map-synapse-frame-0')),
+    );
+    expect((idleSprite.image as AssetImage).assetName, contains('/pet/cat/idle0.'));
     final destination = find.byKey(const Key('level-node-86'));
     expect(t.getSize(destination).width, 58);
+    final markerStart = t.getCenter(marker);
     final stars = find.byKey(const Key('level-stars-85'));
     expect(
       find.descendant(of: stars, matching: find.byIcon(Icons.star_rounded)),
@@ -211,10 +242,14 @@ void main() {
     await capture('sudoku-map-start-85');
     await t.pump(const Duration(milliseconds: 40));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 845));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(t.getCenter(marker).dx, isNot(closeTo(markerStart.dx, 1)));
+    await capture('sudoku-map-walking-85-to-86');
+    await t.pump(const Duration(milliseconds: 445));
     await t.pump();
     expect(t.getSize(destination).width, 72);
-    expect(t.getCenter(marker).dx, closeTo(t.getCenter(destination).dx, 1));
+    expect(t.getCenter(marker).dx, closeTo(t.getCenter(destination).dx - 63, 1));
+    expect(t.getCenter(marker).dy, closeTo(t.getCenter(destination).dy - 8, 2));
     expect(LevelLadder.current?.level, 86);
     await capture('sudoku-map-arrival-86');
     await t.runAsync(() async {
@@ -297,10 +332,9 @@ void main() {
     expect(state.get(resumeKey), mainGame);
   });
 
-  for (final (description, game, replay, reduced) in [
-    ('переигровка', 'sudoku', true, false),
-    ('уменьшение движения', 'sudoku', false, true),
-    ('вне пилота', 'math_sprint', false, false),
+  for (final (description, game, replay) in [
+    ('переигровка', 'sudoku', true),
+    ('вне пилота', 'math_sprint', false),
   ]) {
     testWidgets('$description: следующая партия без задержки', (t) async {
       final ladder = LevelLadder(gameId: game, store: MemoryLevelStore());
@@ -312,10 +346,6 @@ void main() {
       var advances = 0;
       await t.pumpWidget(
         MaterialApp(
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
-            child: child!,
-          ),
           home: Scaffold(
             body: LevelResult.adapt(
               LevelOutcomeAdapter(
@@ -329,17 +359,110 @@ void main() {
           ),
         ),
       );
-      if (reduced) {
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 1100));
-      } else {
-        await t.tap(find.byKey(const Key('level-result-next')));
-        await t.pump();
-      }
+      await t.tap(find.byKey(const Key('level-result-next')));
+      await t.pump();
       expect(advances, 1);
       expect(find.byKey(_advance), findsNothing);
     });
   }
+
+  testWidgets('уменьшение движения: Синапс сразу у 86, звёзды остаются', (
+    t,
+  ) async {
+    final ladder = LevelLadder(
+      gameId: 'sudoku', store: MemoryLevelStore(), lastLevel: 100,
+    );
+    await ladder.load();
+    await ladder.setLevel(85);
+    await ladder.win(report: false, errors: 1);
+    var advances = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: LevelResult.adapt(
+            LevelOutcomeAdapter(
+              passed: true, playedLevel: 85, auto: false,
+              playNext: () => advances++, layout: GameOutcomeLayout.inline,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(VictorySparks), findsNothing);
+    await t.pump(const Duration(milliseconds: 1100));
+    await t.pump();
+    expect(find.byKey(_advance), findsOneWidget);
+    final marker = find.byKey(const Key('level-map-synapse'));
+    final destination = find.byKey(const Key('level-node-86'));
+    final starPath = find.byKey(const Key('level-stars-85'));
+    expect(t.getSize(destination).width, 72);
+    expect(t.getCenter(marker).dx, closeTo(t.getCenter(destination).dx - 63, 1));
+    expect(t.getCenter(marker).dy, closeTo(t.getCenter(destination).dy - 8, 2));
+    expect(
+      find.descendant(of: starPath, matching: find.byIcon(Icons.star_rounded)),
+      findsNWidgets(ladder.lastUnlock!.stars),
+    );
+    final before = t.getCenter(marker);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(t.getCenter(marker), before);
+    expect(advances, 0);
+    await t.pump(const Duration(milliseconds: 310));
+    await t.pumpAndSettle();
+    expect(find.byKey(_advance), findsNothing);
+    expect(advances, 1);
+  });
+
+  testWidgets('Назад с тропы не запускает 86; ручной повтор запускает только выбранный', (
+    t,
+  ) async {
+    final ladder = LevelLadder(
+      gameId: 'sudoku', store: MemoryLevelStore(), lastLevel: 100,
+    );
+    await ladder.load();
+    await ladder.setLevel(85);
+    await ladder.win(report: false, errors: 0);
+    var advances = 0;
+    final replays = <int>[];
+    await t.pumpWidget(
+      MaterialApp(
+        home: GameShell(
+          title: 'Sudoku',
+          playLevel: (level) async => replays.add(level),
+          field: (_, _) => LevelResult.adapt(
+            LevelOutcomeAdapter(
+              passed: true, playedLevel: 85, auto: false,
+              playNext: () => advances++, layout: GameOutcomeLayout.inline,
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 1100));
+    await t.pumpAndSettle();
+    final back = find.byTooltip(L.t('back'));
+    expect(find.byKey(_advance), findsOneWidget);
+    expect(back, findsOneWidget);
+    await t.tap(back);
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 3));
+    expect(find.byKey(_advance), findsNothing);
+    expect(advances, 0);
+    expect(replays, isEmpty);
+    final open = find.byKey(const Key('level-result-open-map'));
+    expect(open, findsOneWidget);
+    await t.tap(open);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('level-node-85')));
+    await t.pumpAndSettle();
+    expect(replays, [85]);
+    expect(advances, 0);
+    expect(ladder.best, 86);
+    expect((await ladder.stars())[85], 3);
+  });
 
   testWidgets('босс поверх победы: ждём возврата и берём лестницу Судоку', (
     t,
@@ -393,8 +516,10 @@ void main() {
     expect(find.byKey(_advance), findsOneWidget);
     expect(find.byKey(const Key('level-stars-85')), findsOneWidget);
     expect(advances, 0);
-    // Close as a back gesture would; the real unlock still advances once.
-    navigator.currentState!.pop();
+    await t.pump(const Duration(milliseconds: 25));
+    await t.pump(const Duration(milliseconds: 850));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
     await t.pumpAndSettle();
     expect(advances, 1);
   });

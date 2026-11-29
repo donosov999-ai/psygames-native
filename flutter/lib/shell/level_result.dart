@@ -318,11 +318,8 @@ class _LevelResultState extends State<LevelResult>
     _countdown.stop();
     final ladder = _advanceLadder;
     final unlock = _unlock;
-    if (ladder != null &&
-        identical(action, widget.onNext) &&
-        unlock != null &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      unawaited(_advance(ladder, unlock, action));
+    if (ladder != null && identical(action, widget.onNext) && unlock != null) {
+      unawaited(_advance(ladder, unlock));
       return;
     }
     action();
@@ -331,7 +328,6 @@ class _LevelResultState extends State<LevelResult>
   Future<void> _advance(
     LevelLadder ladder,
     ({int from, int to, int stars}) unlock,
-    VoidCallback action,
   ) async {
     final resultRoute = ModalRoute.of(context);
     final stars = await ladder.stars();
@@ -340,13 +336,17 @@ class _LevelResultState extends State<LevelResult>
       return;
     }
     final release = holdGame();
+    int? destination;
     try {
-      await showLevelMap(
+      destination = await showLevelMap(
         context,
         current: unlock.to,
         best: ladder.best,
         last: ladder.lastLevel ?? ladder.maxLevel,
-        stars: {...stars, unlock.from: unlock.stars},
+        stars: {
+          ...stars,
+          if ((stars[unlock.from] ?? 0) < unlock.stars) unlock.from: unlock.stars,
+        },
         sectors: ladder.sectors,
         advanceFrom: unlock.from,
       );
@@ -354,10 +354,14 @@ class _LevelResultState extends State<LevelResult>
       release();
     }
     if (!mounted) return;
-    if ((resultRoute?.isCurrent ?? true) && _unlock == unlock) {
-      action();
+    if (destination == unlock.to && (resultRoute?.isCurrent ?? true) &&
+        _unlock == unlock && widget.onNext != null) {
+      widget.onNext!.call();
     } else {
-      _gone = false;
+      setState(() {
+        _gone = false;
+        _manualAfterMap = true;
+      });
     }
   }
 
@@ -504,10 +508,11 @@ class _LevelResultState extends State<LevelResult>
   @override
   Widget build(BuildContext context) {
     if (widget.layout == GameOutcomeLayout.inline) {
-      if (_unlock == null) return _inline(context);
+      final unlock = _unlock;
+      if (unlock == null || _manualAfterMap) return _inline(context);
       return OverlayPortal(
         controller: _victoryPortal,
-        overlayChildBuilder: (_) => _inlineVictory(),
+        overlayChildBuilder: (_) => _inlineVictory(unlock.stars),
         child: _inline(context),
       );
     }
@@ -529,9 +534,10 @@ class _LevelResultState extends State<LevelResult>
     );
   }
 
-  Widget _inlineVictory() {
+  Widget _inlineVictory(int earnedStars) {
     final roles = GameColors.of(context);
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still = MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context);
     return Positioned.fill(
       child: IgnorePointer(
         child: Center(
@@ -546,11 +552,15 @@ class _LevelResultState extends State<LevelResult>
                 key: const Key('level-victory-overlay'),
                 alignment: Alignment.center,
                 children: [
-                  const SizedBox(
-                    width: 230,
-                    height: 154,
-                    child: VictorySparks(enabled: true),
-                  ),
+                  if (!still)
+                    SizedBox(
+                      width: 230,
+                      height: 154,
+                      child: Transform.scale(
+                        scale: 1.75,
+                        child: const VictorySparks(enabled: true),
+                      ),
+                    ),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 290),
                     child: Material(
@@ -558,17 +568,31 @@ class _LevelResultState extends State<LevelResult>
                       borderRadius: BorderRadius.circular(26),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                        child: Row(
+                        child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.check_circle_outline_rounded, color: Colors.white),
-                            const SizedBox(width: 9),
-                            Flexible(child: Text(
+                            Text(
                               _title,
                               key: const Key('level-result-title'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17),
-                            )),
+                            ),
+                            const SizedBox(height: 4),
+                            Semantics(
+                              key: const Key('level-victory-earned-stars'),
+                              label: '$earnedStars/3',
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (var i = 0; i < 3; i++)
+                                    Icon(
+                                      i < earnedStars ? Icons.star_rounded : Icons.star_outline_rounded,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -591,7 +615,7 @@ class _LevelResultState extends State<LevelResult>
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_unlock == null) Text(
+        if (_unlock == null || _manualAfterMap) Text(
           _title,
           key: widget.titleKey ?? const Key('level-result-title'),
           textAlign: TextAlign.center,
@@ -607,8 +631,9 @@ class _LevelResultState extends State<LevelResult>
           spacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (_unlock == null) ...[
+            if (_unlock == null || _manualAfterMap)
               _trail(compact: true),
+            if (_unlock == null)
               if (_primaryAction() case final action?)
                 if (_pilot)
                   TextButton(
@@ -618,7 +643,6 @@ class _LevelResultState extends State<LevelResult>
                   )
                 else
                   _classicAction(action, primary: true),
-            ],
             for (final action
                 in widget.report?.moreActions ?? <GameResultAction>[])
               _classicAction(action, primary: false),
