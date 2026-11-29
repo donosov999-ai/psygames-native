@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'level_ladder.dart';
 import 'ui_kit/game_result.dart';
 
 export 'ui_kit/game_result.dart' show GameResultAction, GameResultStat;
@@ -39,6 +40,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
     this.settingsLabel,
     this.auto = true,
     this.waitForWin = false,
+    this.advanceLadder,
     super.score,
     super.details,
     super.titleKey,
@@ -58,6 +60,10 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
 
   /// A provisional victory may render before the ladder confirms its write.
   final bool waitForWin;
+
+  /// Keeps the result tied to its own ladder while another game (e.g. a boss)
+  /// temporarily supplies the active ladder above this route.
+  final LevelLadder? advanceLadder;
 }
 
 /// A completed session or report, not a victory on the level ladder.

@@ -77,6 +77,7 @@ class LevelResult extends StatefulWidget {
        settingsKey = null,
        settingsLabel = null,
        waitForWin = false,
+       advanceLadder = null,
        layout = GameOutcomeLayout.screen,
        assert((onNext == null) != (nextUnavailable == null));
 
@@ -97,6 +98,7 @@ class LevelResult extends StatefulWidget {
     this.settingsLabel,
     this.report,
     this.waitForWin = false,
+    this.advanceLadder,
     this.layout = GameOutcomeLayout.screen,
   });
 
@@ -118,6 +120,7 @@ class LevelResult extends StatefulWidget {
           settingsLabel: a.settingsLabel,
           auto: a.auto,
           waitForWin: a.waitForWin,
+          advanceLadder: a.advanceLadder,
           layout: a.layout,
         ),
         ReportOutcomeAdapter a => LevelResult._(
@@ -138,6 +141,7 @@ class LevelResult extends StatefulWidget {
   final Key? settingsKey;
   final String? settingsLabel;
   final bool waitForWin;
+  final LevelLadder? advanceLadder;
   final GameOutcomeLayout layout;
 
   /// Уровень пройден (иначе — «Ещё раз» на том же).
@@ -198,8 +202,10 @@ class _LevelResultState extends State<LevelResult>
   bool _gone = false;
   bool _manualAfterMap = false;
   bool _mapOpen = false;
+  bool _resultRouteCurrent = true;
   late final VoidCallback _stopListeningToHold;
   final _victoryPortal = OverlayPortalController()..show();
+  LevelLadder? get _advanceLadder => widget.advanceLadder ?? LevelLadder.current;
   bool get _pilot =>
       LevelResult.effects &&
       widget.layout == GameOutcomeLayout.inline &&
@@ -207,10 +213,10 @@ class _LevelResultState extends State<LevelResult>
       widget.onNext != null &&
       !GamePreset.isWarmup &&
       !GamePreset.isTransit &&
-      _advanceTrailPilot.contains(LevelLadder.current?.gameId);
+      _advanceTrailPilot.contains(_advanceLadder?.gameId);
 
   ({int from, int to, int stars})? get _unlock {
-    final unlock = LevelLadder.current?.lastUnlock;
+    final unlock = _advanceLadder?.lastUnlock;
     return _pilot && unlock?.from == widget.level ? unlock : null;
   }
 
@@ -270,6 +276,18 @@ class _LevelResultState extends State<LevelResult>
     _resumeCountdown();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (_resultRouteCurrent == current) return;
+    _resultRouteCurrent = current;
+    if (current && !_gone && _unlock != null && _countdown.isCompleted) {
+      _countdown.reset();
+    }
+    _resumeCountdown();
+  }
+
   void _onWinRecorded() {
     if (!mounted || (!widget.waitForWin && !_pilot)) return;
     _resumeCountdown();
@@ -277,7 +295,7 @@ class _LevelResultState extends State<LevelResult>
   }
 
   void _resumeCountdown() {
-    if (!_auto || isGameHeld()) {
+    if (!_auto || isGameHeld() || (!_resultRouteCurrent && _pilot)) {
       _countdown.stop();
     } else if (!_gone && !_countdown.isAnimating && _countdown.value < 1) {
       _countdown.forward();
@@ -295,9 +313,10 @@ class _LevelResultState extends State<LevelResult>
   /// Один уход с итога: автопереход, тап и кнопка не срабатывают дважды.
   void _go(VoidCallback? action) {
     if (_gone || _mapOpen || action == null || !mounted) return;
+    if (_unlock != null && ModalRoute.of(context)?.isCurrent == false) return;
     _gone = true;
     _countdown.stop();
-    final ladder = LevelLadder.current;
+    final ladder = _advanceLadder;
     final unlock = _unlock;
     if (ladder != null &&
         identical(action, widget.onNext) &&

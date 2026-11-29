@@ -78,7 +78,7 @@ class LevelLadder {
   /// Replays and a win below the personal best do not create a transition.
   ({int from, int to, int stars})? _lastUnlock;
   ({int from, int to, int stars})? get lastUnlock =>
-      identical(current, this) ? _lastUnlock : null;
+      _loadedOn == _screen ? _lastUnlock : null;
 
   /*
    * 🔴 ПЕРЕИГРОВКА НЕ ПИШЕТ ЛИЧНЫЙ УРОВЕНЬ (задача c3f27cd6, 12.11.2026).

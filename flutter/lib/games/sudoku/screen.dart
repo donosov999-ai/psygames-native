@@ -2150,6 +2150,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
               won: _won,
               lost: _lost,
               playedLevel: _won && !_assisted ? _endLevel : null,
+              advanceLadder: _ladder,
               offer: _deathOffer
                   ? SecondLifeOffer(
                       left: _wallet.count(AbilityWallet.secondLife),
@@ -2801,6 +2802,7 @@ class _Toolbar extends StatelessWidget {
     required this.onErase,
     required this.onNext,
     this.playedLevel,
+    this.advanceLadder,
     this.nextLabel,
     this.onRepeat,
     required this.paint,
@@ -2828,6 +2830,7 @@ class _Toolbar extends StatelessWidget {
   final void Function(int) onDigit;
   final VoidCallback onErase;
   final VoidCallback onNext;
+  final LevelLadder? advanceLadder;
   final int? playedLevel;
   final String? nextLabel;
 
@@ -2874,6 +2877,7 @@ class _Toolbar extends StatelessWidget {
       return LevelResult.adapt(playedLevel != null && !GamePreset.isWarmup
           ? LevelOutcomeAdapter(
               passed: true, playedLevel: playedLevel, layout: GameOutcomeLayout.inline,
+              advanceLadder: advanceLadder,
               playNext: onNext, nextKey: const Key('next'), nextLabel: label,
               auto: false, details: details,
             )

@@ -155,7 +155,10 @@ void main() {
       );
       for (var i = 0; i < 80; i++) {
         await t.pump(const Duration(milliseconds: 20));
-        if (find.byKey(const Key('setup-level-stars-84')).evaluate().isNotEmpty) {
+        if (find
+            .byKey(const Key('setup-level-stars-84'))
+            .evaluate()
+            .isNotEmpty) {
           break;
         }
         await Future<void>.delayed(const Duration(milliseconds: 15));
@@ -262,7 +265,10 @@ void main() {
       );
       for (var i = 0; i < 80; i++) {
         await t.pump(const Duration(milliseconds: 20));
-        if (find.byKey(const Key('setup-level-stars-85')).evaluate().isNotEmpty) {
+        if (find
+            .byKey(const Key('setup-level-stars-85'))
+            .evaluate()
+            .isNotEmpty) {
           break;
         }
         await Future<void>.delayed(const Duration(milliseconds: 15));
@@ -334,4 +340,62 @@ void main() {
       expect(find.byKey(_advance), findsNothing);
     });
   }
+
+  testWidgets('босс поверх победы: ждём возврата и берём лестницу Судоку', (
+    t,
+  ) async {
+    final main = LevelLadder(
+      gameId: 'sudoku',
+      store: MemoryLevelStore(),
+      lastLevel: 100,
+    );
+    await main.load();
+    await main.setLevel(85);
+    await main.win(report: false);
+    final boss = LevelLadder(gameId: 'samurai', store: MemoryLevelStore());
+    final navigator = GlobalKey<NavigatorState>();
+    var advances = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        home: Scaffold(
+          body: LevelResult.adapt(
+            LevelOutcomeAdapter(
+              passed: true,
+              playedLevel: 85,
+              advanceLadder: main,
+              auto: false,
+              playNext: () => advances++,
+              layout: GameOutcomeLayout.inline,
+            ),
+          ),
+        ),
+      ),
+    );
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('boss')),
+      ),
+    );
+    await boss.load();
+    await t.pump();
+    await t.pump(const Duration(seconds: 3));
+    expect(find.text('boss'), findsOneWidget);
+    expect(advances, 0);
+    expect(find.byKey(_advance), findsNothing);
+    expect(LevelLadder.current, boss);
+
+    navigator.currentState!.pop();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 1150));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 330));
+    expect(find.byKey(_advance), findsOneWidget);
+    expect(find.byKey(const Key('level-stars-85')), findsOneWidget);
+    expect(advances, 0);
+    // Close as a back gesture would; the real unlock still advances once.
+    navigator.currentState!.pop();
+    await t.pumpAndSettle();
+    expect(advances, 1);
+  });
 }
