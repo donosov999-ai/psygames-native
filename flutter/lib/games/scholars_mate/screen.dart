@@ -628,7 +628,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
           box.maxWidth - 16,
           fieldHeight - 150,
         ).clamp(120.0, 520.0);
-        return Column(
+        return CenteredGameField.list(
           children: [
             Text(
               question,

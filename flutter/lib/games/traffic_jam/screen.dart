@@ -9,6 +9,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/board_puzzle.dart';
 import '../../shell/board_solver.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -18,6 +19,7 @@ import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'model.dart';
+import 'parking_art.dart';
 
 /// ЭКРАН «ОСВОБОДИ ПУТЬ» — развилка «Пространство», движок MindLab (решение Дениса
 /// 30.09.2026: «добавляем нативно, дорабатываем потом»). Веб-двойника нет: игра
@@ -221,6 +223,7 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     }
     return GameShell(
       title: L.t('trafficJam'),
+      profilePlaySurface: true,
       onLesson: _won ? null : _openLesson,
       hud: [
         HudItem(label: L.t('level'), value: '$_levelNo', icon: Icons.flag_outlined),
@@ -234,7 +237,10 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
           ? SizedBox(height: h, child: _result())
           : LayoutBuilder(
               builder: (context, c) {
-                final side = math.max(160.0, math.min(c.maxWidth - 32, h - 16));
+                final side = math.max(0.0, math.min(
+                  560.0,
+                  math.min(c.maxWidth - 18, (h - 20) * ParkingGeometry.aspectRatio),
+                ));
                 return Center(
                   child: _TrafficBoard(
                     key: const ValueKey('tj-board'),
@@ -266,16 +272,8 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
       );
 }
 
-/// Цвета машин: красная — своя, остальные различимы между собой и с ней.
-const _carColors = <Color>[
-  Color(0xFF1E88E5), Color(0xFF43A047), Color(0xFFFB8C00), Color(0xFF8E24AA),
-  Color(0xFF00897B), Color(0xFF6D4C41), Color(0xFF3949AB), Color(0xFFC0CA33),
-  Color(0xFF546E7A), Color(0xFFD81B60), Color(0xFF00ACC1), Color(0xFF7CB342),
-  Color(0xFFFFB300), Color(0xFF5E35B1),
-];
-const _red = Color(0xFFE53935);
-
-/// Доска: клетки, выезд справа от третьего ряда и машины. Рисует игру и разбор.
+/// Парковка и машины используют одни координаты для рисунка и жестов.
+/// Одна и та же сцена в партии и в разборе.
 class _TrafficBoard extends StatefulWidget {
   const _TrafficBoard({super.key, required this.board, required this.side, this.onMove, this.highlight});
 
@@ -299,137 +297,123 @@ class _TrafficBoardState extends State<_TrafficBoard> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    // Справа — полоса под знак выезда, поэтому клетка считается от стороны минус полоса.
-    final exitLane = widget.side / 14;
-    final cell = (widget.side - exitLane) / tjSize;
+    if (widget.side <= 0) return const SizedBox.shrink();
+    final geometry = ParkingGeometry(widget.side);
+    final colors = GameColors.of(context);
     final b = widget.board;
+    final dragging = _drag;
+    final range = _range;
+    final Rect? slideRange = dragging == null || range == null || range.$1 == range.$2
+        ? null
+        : geometry.carRect(b.cars[dragging], range.$1).expandToInclude(
+            geometry.carRect(b.cars[dragging], range.$2),
+          );
     return SizedBox(
-      width: cell * tjSize + exitLane,
-      height: cell * tjSize,
+      width: geometry.width,
+      height: geometry.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned(
-            left: 0,
-            top: 0,
-            width: cell * tjSize,
-            height: cell * tjSize,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(cell * 0.18),
-                border: Border.all(color: scheme.outline, width: 2),
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                key: const Key('tj-parking'),
+                painter: ParkingLotPainter(
+                  dark: Theme.of(context).brightness == Brightness.dark,
+                  colors: colors,
+                  exitClear: b.range(0).$2 + b.cars.first.length == tjSize,
+                  slideRange: slideRange,
+                ),
               ),
             ),
           ),
-          for (var r = 0; r < tjSize; r++)
-            for (var c = 0; c < tjSize; c++)
-              Positioned(
-                left: c * cell + cell * 0.08,
-                top: r * cell + cell * 0.08,
-                width: cell * 0.84,
-                height: cell * 0.84,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.surface,
-                    borderRadius: BorderRadius.circular(cell * 0.12),
-                  ),
-                ),
-              ),
-          // Выезд: разрыв рамки и стрелка справа от ряда красной машины.
-          Positioned(
-            left: cell * tjSize - 3,
-            top: tjExitRow * cell + cell * 0.1,
-            width: 6,
-            height: cell * 0.8,
-            child: ColoredBox(color: scheme.surfaceContainerHighest),
-          ),
-          Positioned(
-            left: cell * tjSize,
-            top: tjExitRow * cell,
-            width: exitLane,
-            height: cell,
-            child: Icon(Icons.arrow_forward, color: _red, size: exitLane * 0.95),
-          ),
-          for (var i = 0; i < b.cars.length; i++) _car(i, cell),
+          for (var i = 0; i < b.cars.length; i++)
+            if (i != dragging) _car(i, geometry, colors),
+          if (dragging != null) _car(dragging, geometry, colors),
         ],
       ),
     );
   }
 
-  Widget _car(int i, double cell) {
+  Widget _car(int i, ParkingGeometry geometry, GameColors colors) {
     final car = widget.board.cars[i];
     final pos = widget.board.positions[i];
     final shift = _drag == i ? _offset : 0.0;
-    final left = (car.horizontal ? pos * cell + shift : car.fixed * cell) + cell * 0.06;
-    final top = (car.horizontal ? car.fixed * cell : pos * cell + shift) + cell * 0.06;
-    final w = (car.horizontal ? car.length : 1) * cell - cell * 0.12;
-    final h = (car.horizontal ? 1 : car.length) * cell - cell * 0.12;
-    final color = i == 0 ? _red : _carColors[(i - 1) % _carColors.length];
-    final lit = widget.highlight == i;
-    final body = DecoratedBox(
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(cell * 0.22),
-        border: Border.all(color: lit ? const Color(0xFFFFD54F) : Colors.black26, width: lit ? 4 : 1.5),
-        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3, offset: Offset(0, 2))],
+    final cell = geometry.cell;
+    final body = CustomPaint(
+      painter: ParkingCarPainter(
+        index: i,
+        horizontal: car.horizontal,
+        long: car.length > 2,
+        highlight: widget.highlight == i || _drag == i,
+        accent: colors.reward,
       ),
-      child: i == 0 ? Center(child: Icon(Icons.directions_car, color: Colors.white, size: cell * 0.5)) : null,
     );
     final onMove = widget.onMove;
-    return Positioned(
-      left: left,
-      top: top,
-      width: w,
-      height: h,
+    return Positioned.fromRect(
+      key: ValueKey('tj-slot-$i'),
+      rect: geometry.carRect(car, pos, shift),
       child: Semantics(
         button: onMove != null,
         label: i == 0 ? L.t('trafficJam') : null,
         child: onMove == null
             ? body
-            : GestureDetector(
-                key: ValueKey('tj-car-$i'),
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: car.horizontal ? (_) => _start(i) : null,
-                onHorizontalDragUpdate: car.horizontal ? (d) => _update(d.delta.dx, cell) : null,
-                onHorizontalDragEnd: car.horizontal ? (_) => _end(cell) : null,
-                onVerticalDragStart: car.horizontal ? null : (_) => _start(i),
-                onVerticalDragUpdate: car.horizontal ? null : (d) => _update(d.delta.dy, cell),
-                onVerticalDragEnd: car.horizontal ? null : (_) => _end(cell),
-                child: body,
+            : Listener(
+                // Flutter can finish an already accepted drag on pointer
+                // cancellation. Clear it before the recognizer can snap it.
+                onPointerCancel: (_) => _cancel(i),
+                child: GestureDetector(
+                  key: ValueKey('tj-car-$i'),
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: car.horizontal ? (_) => _start(i) : null,
+                  onHorizontalDragUpdate: car.horizontal ? (d) => _update(i, d.delta.dx, cell) : null,
+                  onHorizontalDragEnd: car.horizontal ? (_) => _end(i, cell) : null,
+                  onHorizontalDragCancel: car.horizontal ? () => _cancel(i) : null,
+                  onVerticalDragStart: car.horizontal ? null : (_) => _start(i),
+                  onVerticalDragUpdate: car.horizontal ? null : (d) => _update(i, d.delta.dy, cell),
+                  onVerticalDragEnd: car.horizontal ? null : (_) => _end(i, cell),
+                  onVerticalDragCancel: car.horizontal ? null : () => _cancel(i),
+                  child: body,
+                ),
               ),
       ),
     );
   }
 
-  void _start(int i) => setState(() {
-        _drag = i;
-        _offset = 0;
-        _range = widget.board.range(i);
-      });
+  void _start(int i) {
+    if (_drag != null) return;
+    setState(() {
+      _drag = i;
+      _offset = 0;
+      _range = widget.board.range(i);
+    });
+  }
 
-  void _update(double delta, double cell) {
-    final i = _drag;
+  void _update(int i, double delta, double cell) {
     final range = _range;
-    if (i == null || range == null) return;
+    if (_drag != i || range == null) return;
     final pos = widget.board.positions[i];
     setState(() {
       _offset = (_offset + delta).clamp((range.$1 - pos) * cell, (range.$2 - pos) * cell);
     });
   }
 
-  void _end(double cell) {
-    final i = _drag;
+  void _end(int i, double cell) {
     final range = _range;
+    if (_drag != i || range == null) return;
+    final offset = _offset;
+    _cancel(i);
+    final pos = widget.board.positions[i];
+    final to = (pos + (offset / cell).round()).clamp(range.$1, range.$2);
+    if (to != pos) widget.onMove?.call(i, to);
+  }
+
+  void _cancel(int i) {
+    if (_drag != i) return;
     setState(() {
       _drag = null;
       _range = null;
+      _offset = 0;
     });
-    if (i == null || range == null) return;
-    final pos = widget.board.positions[i];
-    final to = (pos + (_offset / cell).round()).clamp(range.$1, range.$2);
-    _offset = 0;
-    if (to != pos) widget.onMove?.call(i, to);
   }
 }

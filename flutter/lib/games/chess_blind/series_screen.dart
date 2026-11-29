@@ -489,7 +489,7 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
                 if (_questions.isEmpty || _step >= _questions.length) {
                   return const SizedBox.shrink();
                 }
-                return SingleChildScrollView(
+                return CenteredGameField(
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     children: [
@@ -514,7 +514,7 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
                 );
               case _Stage.interlude:
                 final next = blockKeyAt(_block + 1);
-                return SingleChildScrollView(
+                return CenteredGameField(
                   key: const Key('cbs-interlude'),
                   padding: const EdgeInsets.all(12),
                   child: Column(
@@ -577,7 +577,7 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
                   seriesRecallExposeMs - (_now() - _stageStart),
                 );
                 final side = _side(box, h, 90);
-                return Column(
+                return CenteredGameField.list(
                   children: [
                     Text(
                       '${t.t('memorize')} · ${(left / 1000).ceil()}${L.t('secShort')}',

@@ -372,7 +372,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
           box.maxWidth - 16,
           fieldHeight - 160,
         ).clamp(120.0, 440.0);
-        return Column(
+        return CenteredGameField.list(
           children: [
             Text(
               L.t('solRule'),

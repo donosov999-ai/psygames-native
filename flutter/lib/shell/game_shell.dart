@@ -25,6 +25,7 @@ import 'warmup_owner.dart';
 import 'warmup_step_bridge.dart';
 import 'lesson.dart';
 
+export 'centered_game_field.dart' show CenteredGameField;
 export 'game_hud.dart' show HudItem, HudPriority;
 
 /// Present only in a manual pre-game phase. A null callback keeps it visibly

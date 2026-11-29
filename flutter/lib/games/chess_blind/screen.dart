@@ -718,7 +718,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
             for (final p in shown) p.sq: BoardPiece(p.type, white: p.white),
           },
         );
-        return Column(
+        return CenteredGameField.list(
           children: [
             Text(
               _hint(g),

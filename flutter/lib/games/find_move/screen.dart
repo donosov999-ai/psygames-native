@@ -410,7 +410,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
           box.maxWidth - 16,
           fieldHeight - 150 + ChessBoardFrame.labels,
         ).clamp(120.0, 520.0);
-        return Column(
+        return CenteredGameField.list(
           children: [
             Text(
               run.themeShown ? theme : L.t('findMoveSeek'),

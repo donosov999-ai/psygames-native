@@ -800,10 +800,11 @@ class _TaskField extends StatelessWidget {
     final base = (height * (height < 400 ? 0.40 : 0.44))
         .clamp(108.0, 320.0)
         .toDouble();
-    return ListView(
+    return CenteredGameField.list(
       // Своя прокрутка на каждое задание: прошлое положение не переносится в новый раунд.
       key: ObjectKey(task),
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Вид задания подписан в поле, а не в шапке: шапка — про счётчики, а смена задания
         // посреди партии должна быть видна рядом с вопросом.

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/traffic_jam/model.dart';
+import 'package:psygames_flutter/games/traffic_jam/parking_art.dart';
 import 'package:psygames_flutter/games/traffic_jam/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
@@ -142,6 +143,49 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('level-result-next')), findsNothing, reason: 'красная проехала сквозь A');
       expect(reports, isEmpty);
+    });
+
+    testWidgets('подсветка хода не перекрывает жест; свободный съезд отмечается после хода', (tester) async {
+      final state = await fresh();
+      await tester.pumpWidget(MaterialApp(
+        home: TrafficJamScreen(
+          state: state,
+          levels: const [TjLevel(id: 'probe-art', rows: twoMoves, minMoves: 2)],
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final board = find.byKey(const ValueKey('tj-board'));
+      final blocker = find.byKey(const ValueKey('tj-car-1'));
+      ParkingLotPainter parking() =>
+          tester.widget<CustomPaint>(find.byKey(const Key('tj-parking'))).painter! as ParkingLotPainter;
+
+      final boardRect = tester.getRect(board);
+      final start = tester.getCenter(blocker);
+      expect(parking().exitClear, isFalse);
+      final drag = await tester.startGesture(start);
+      await drag.moveBy(const Offset(0, 35));
+      await tester.pump();
+      expect(parking().slideRange, isNotNull);
+      await drag.moveBy(const Offset(0, 160));
+      await tester.pump();
+      expect(tester.getCenter(blocker).dx, start.dx);
+      expect(tester.getCenter(blocker).dy, greaterThan(start.dy));
+      await drag.cancel();
+      await tester.pump();
+      expect(tester.getCenter(blocker), start);
+      expect(parking().slideRange, isNull);
+
+      await tester.drag(blocker, const Offset(0, 365));
+      await tester.pump();
+      expect(parking().exitClear, isTrue);
+      expect(tester.getRect(board), boardRect);
+      expect(reports, isEmpty);
+
+      await tester.drag(find.byKey(const ValueKey('tj-car-0')), const Offset(600, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(reports.single['details']['moves'], 2);
     });
 
     testWidgets('разбор открывается и называет приём, а не просто показывает ходы', (tester) async {

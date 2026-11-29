@@ -234,7 +234,15 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
         },
       ),
         ),
-      toolbar: _phase == ChoiceRtPhase.playing ? _Pad(game: g, onPick: _answer) : null,
+      toolbar: _phase == ChoiceRtPhase.playing
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(L.t('choiceRtHint'), textAlign: TextAlign.center),
+              ),
+              _Pad(game: g, onPick: _answer),
+            ])
+          : null,
     );
   }
 }
@@ -366,53 +374,52 @@ class _Field extends StatelessWidget {
         final stim = game.stimulus;
         return SizedBox(
           height: height,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Keep the response positions fixed. On short phones the
-              // stimulus box, not the buttons, gives back the space.
-              Flexible(child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 180, maxHeight: 180),
-                child: AspectRatio(aspectRatio: 1, child: Container(
-                decoration: BoxDecoration(
-                  color: board.cell,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: border, width: flash == null ? 1 : 3),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 180, maxHeight: 180),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: DecoratedBox(
+                  key: const Key('choicert-stimulus'),
+                  decoration: BoxDecoration(
+                    color: board.cell,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: border, width: flash == null ? 1 : 3),
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: !game.stimulusShown
+                              ? const Text('•', style: TextStyle(fontSize: 36))
+                              : stim == null
+                                  ? Icon(Icons.circle_outlined,
+                                      key: const Key('choicert-neutral'), size: 72, color: board.onCell)
+                                  : Icon(choiceGlyphIcon(game.params.glyph, stim),
+                                      key: Key('choicert-stim-${stim.name}'), size: 72, color: board.onCell),
+                        ),
+                      ),
+                      if (flash != null)
+                        PositionedDirectional(
+                          top: 6,
+                          end: 6,
+                          child: switch (flash) {
+                            ChoiceOutcome.hit => const Icon(Icons.check_circle, color: _good, key: Key('choicert-hit')),
+                            ChoiceOutcome.heldOnNeutral => const Icon(Icons.check_circle, color: _good, key: Key('choicert-held')),
+                            ChoiceOutcome.falseAlarm => const Icon(Icons.cancel, color: _bad, key: Key('choicert-false-alarm')),
+                            ChoiceOutcome.wrong => const Icon(Icons.cancel, color: _bad, key: Key('choicert-wrong')),
+                            ChoiceOutcome.miss => const Icon(Icons.timer_off, color: _bad, key: Key('choicert-miss')),
+                            null => const SizedBox.shrink(),
+                          },
+                        ),
+                    ],
+                  ),
                 ),
-                child: Center(
-                  child: !game.stimulusShown
-                      // До показа — точка фиксации.
-                      ? const Text('•', style: TextStyle(fontSize: 36))
-                      : stim == null
-                          // Нейтраль — полноправный стимул, а не отсутствие стимула:
-                          // круг означает «жать нельзя».
-                          ? Icon(Icons.circle_outlined,
-                              key: const Key('choicert-neutral'),
-                              size: 72,
-                              color: Theme.of(context).colorScheme.onSurface)
-                          : Icon(choiceGlyphIcon(game.params.glyph, stim),
-                              key: Key('choicert-stim-${stim.name}'),
-                              size: 72,
-                              color: Theme.of(context).colorScheme.onSurface),
-                ),
-              )))),
-              const SizedBox(height: 12),
-              Text(L.t('choiceRtHint'), textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 28,
-                child: switch (flash) {
-                  ChoiceOutcome.hit => const Icon(Icons.check_circle, color: _good, key: Key('choicert-hit')),
-                  ChoiceOutcome.heldOnNeutral =>
-                    const Icon(Icons.check_circle, color: _good, key: Key('choicert-held')),
-                  ChoiceOutcome.falseAlarm =>
-                    const Icon(Icons.cancel, color: _bad, key: Key('choicert-false-alarm')),
-                  ChoiceOutcome.wrong => const Icon(Icons.cancel, color: _bad, key: Key('choicert-wrong')),
-                  ChoiceOutcome.miss => const Icon(Icons.timer_off, color: _bad, key: Key('choicert-miss')),
-                  null => const SizedBox.shrink(),
-                },
               ),
-            ],
+            ),
           ),
         );
     }

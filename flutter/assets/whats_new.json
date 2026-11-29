@@ -1,6 +1,22 @@
 {
  "entries": [
   {
+   "version": "2.74.8",
+   "date": "2026-11-29",
+   "en": [
+    "Clear the Road now has detailed cars, parking lanes and a highlighted exit",
+    "Game boards are better centered, and Odd or Even has clearer tiles in both themes",
+    "Share vocabulary progress across language games and SRS, with offline word recognition",
+    "Replay completed Sudoku levels and see the next level on the map after a win"
+   ],
+   "ru": [
+    "В «Освободи путь» теперь детализированные машины, разметка парковки и подсветка выезда",
+    "Игровые поля выровнены по центру, а клетки «Чёт–нечёт» лучше различимы в обеих темах",
+    "Прогресс слов общий для языковых игр и SRS, распознавание слов работает офлайн",
+    "В Судоку можно переиграть пройденные уровни, а после победы карта показывает следующий"
+   ]
+  },
+  {
    "version": "2.74.7",
    "date": "2026-11-29",
    "en": [

@@ -97,6 +97,9 @@ void main() {
     final left = tester.getCenter(find.byKey(const Key('choicert-answer-left')));
     final right = tester.getCenter(find.byKey(const Key('choicert-answer-right')));
     expect((left.dy - right.dy).abs() < 1, isTrue, reason: 'живые кнопки стоят на одной линии');
+    final stimulus = tester.getCenter(find.byKey(const Key('choicert-stimulus')));
+    final field = tester.getCenter(find.byKey(const Key('game-field')));
+    expect(stimulus, field, reason: 'подсказка и отклик не сдвигают стимул от центра поля');
   });
 
   testWidgets('🔴 партия проходится нажатиями, время реакции — ровно то, что прошло', (tester) async {

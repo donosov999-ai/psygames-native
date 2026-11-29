@@ -484,9 +484,9 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
     final topic = _practice;
     return SizedBox(
       height: h,
-      child: Column(
+      child: CenteredGameField.list(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          const SizedBox(height: 8),
           Container(
             width: topic == null ? 96 : 240,
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -523,36 +523,34 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
             style: TextStyle(color: muted),
           ),
           const SizedBox(height: 8),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final w in _said.reversed)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: (w.valid ? _ok : _no).withValues(alpha: 0.13),
-                        border: Border.all(color: w.valid ? _ok : _no),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${w.word}${_mark(w)}',
-                        style: TextStyle(
-                          color: w.valid ? _ok : _no,
-                          fontWeight: FontWeight.w600,
-                        ),
+          if (_said.isNotEmpty) ...[
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final w in _said.reversed)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: (w.valid ? _ok : _no).withValues(alpha: 0.13),
+                      border: Border.all(color: w.valid ? _ok : _no),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${w.word}${_mark(w)}',
+                      style: TextStyle(
+                        color: w.valid ? _ok : _no,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
-          ),
+          ],
         ],
       ),
     );

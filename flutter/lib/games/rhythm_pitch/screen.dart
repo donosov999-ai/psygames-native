@@ -756,10 +756,11 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
     final prompt = r is RhythmEchoRound
         ? _s.t('rhythmPrompt')
         : ((r as PitchPathRound).task == 'direction' ? _s.t('pitchDirectionPrompt') : _s.t('pitchSequencePrompt'));
-    return ListView(
+    return CenteredGameField.list(
       padding: const EdgeInsets.all(16),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(prompt, style: theme.textTheme.titleLarge),
+        Text(prompt, textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
         const SizedBox(height: 12),
         if (r is RhythmEchoRound)
           _card(context, [

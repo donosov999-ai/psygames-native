@@ -55,7 +55,7 @@ Map<int, Color> puzzleBoardSurface(
       6: ridge,
       7: relief,
     },
-    'Unruly' => {0: paper, 2: unmarked, 3: tint, 5: ridge},
+    'Unruly' => _unrulySurface(paper, brightness),
     'Slide' => {0: paper, 2: ridge, 3: tint, 5: relief},
     'Flood' || 'Same Game' => {0: paper, 13: ridge},
     'Slant' => {0: paper, 7: paper},
@@ -87,5 +87,35 @@ Map<int, Color> puzzleBoardSurface(
     'Filling' ||
     'Undead' => {0: paper},
     _ => const {},
+  };
+}
+
+Map<int, Color> _unrulySurface(Color paper, Brightness brightness) {
+  final theme = GameColors.aurora(brightness);
+  final board = GameColors.crystalBoard(theme, brightness);
+  final day = GameColors.crystalBoard(GameColors.auroraLight, Brightness.light);
+  final night = GameColors.crystalBoard(GameColors.auroraDark, Brightness.dark);
+  final dark = brightness == Brightness.dark;
+  // The rules still call the two marks white and black. Keep their polarity
+  // in both themes; neutral cells get a separate, quiet crystal tint.
+  final white = day.cell;
+  final black = night.cell;
+  final blank = dark
+      ? Color.lerp(night.cellAlt, night.boardLine, .78)!
+      : Color.lerp(day.cellAlt, day.boardLineStrong, .25)!;
+  return {
+    0: dark ? night.cellAlt : paper,
+    1: dark
+        ? Color.lerp(night.boardLine, theme.notesInk, .44)!
+        : Color.lerp(board.boardLine, board.boardLineStrong, .5)!,
+    2: blank,
+    3: white,
+    4: day.cellAlt,
+    5: Color.lerp(white, day.boardLineStrong, .52)!,
+    6: black,
+    7: night.boardLine,
+    8: Color.lerp(black, night.boardLineStrong, .46)!,
+    9: theme.selected,
+    10: theme.wrong,
   };
 }

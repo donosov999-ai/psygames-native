@@ -453,7 +453,7 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
     final hint = Theme.of(context).textTheme.bodySmall;
     return SizedBox(
       height: h,
-      child: SingleChildScrollView(
+      child: CenteredGameField(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
@@ -491,7 +491,7 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
 
   Widget _distractor(BuildContext context, double h) => SizedBox(
         height: h,
-        child: SingleChildScrollView(
+        child: CenteredGameField(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
             Text(L.t('storyDistractorHint'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
@@ -519,7 +519,7 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
     final first = _phase == StoryPhase.recall1;
     return SizedBox(
       height: h,
-      child: SingleChildScrollView(
+      child: CenteredGameField(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(first ? L.t('storyImmediate') : L.t('storyDelayed'),

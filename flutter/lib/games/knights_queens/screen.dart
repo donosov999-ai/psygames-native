@@ -445,7 +445,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
           440.0,
         );
         final compact = box.maxHeight < 430;
-        return SingleChildScrollView(child: Column(
+        return CenteredGameField.list(
           children: [
             Text(
               rule(),
@@ -528,7 +528,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
               ),
             ),
           ],
-        ));
+        );
       },
     );
   }

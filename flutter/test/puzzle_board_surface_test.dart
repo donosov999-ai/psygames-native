@@ -50,4 +50,24 @@ void main() {
       }
     }
   });
+
+  test('Unruly keeps white, black, blank and clue borders distinct in both themes', () {
+    for (final brightness in Brightness.values) {
+      final colours = puzzleBoardSurface(
+        'Unruly',
+        brightness == Brightness.light ? Colors.white : Colors.black,
+        brightness,
+      );
+      final blank = colours[2]!;
+      final white = colours[3]!;
+      final black = colours[6]!;
+      expect(white.computeLuminance(), greaterThan(blank.computeLuminance()));
+      expect(blank.computeLuminance(), greaterThan(black.computeLuminance()));
+      expect(contrast(white, blank), greaterThan(1.5));
+      expect(contrast(blank, black), greaterThan(1.5));
+      expect(contrast(white, colours[5]!), greaterThan(2));
+      expect(contrast(black, colours[8]!), greaterThan(2));
+      expect(colours[9], isNot(colours[10]));
+    }
+  });
 }

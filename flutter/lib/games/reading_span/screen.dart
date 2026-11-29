@@ -503,7 +503,7 @@ class _Judge extends StatelessWidget {
   final String language;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
+  Widget build(BuildContext context) => CenteredGameField(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     child: Column(
       children: [
@@ -648,7 +648,7 @@ class _Recall extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return SingleChildScrollView(
+    return CenteredGameField(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
         children: [

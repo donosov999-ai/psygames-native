@@ -547,29 +547,26 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     if (s.phase == WordPairsPhase.memorize) {
       return _Pad(
         height: h,
-        child: Column(children: [
+        child: CenteredGameField.list(children: [
           Text(L.t('label_memorize_word_pairs'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          Expanded(
-            child: ListView.separated(
-              itemCount: s.pairs.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 6),
-              itemBuilder: (context, i) => Container(
+          for (final (i, pair) in s.pairs.indexed) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(children: [
-                  Expanded(child: Text(s.pairs[i].left, style: const TextStyle(fontWeight: FontWeight.w600))),
+                  Expanded(child: Text(pair.left, style: const TextStyle(fontWeight: FontWeight.w600))),
                   const SizedBox(width: 8),
                   Icon(Icons.arrow_forward, size: 16, color: scheme.onSurfaceVariant),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(s.pairs[i].right, textAlign: TextAlign.end)),
+                  Expanded(child: Text(pair.right, textAlign: TextAlign.end)),
                 ]),
               ),
-            ),
-          ),
+          ],
         ]),
       );
     }
@@ -593,33 +590,35 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     // Соединение: слева — показанные слова, справа — те же пары вразнобой.
     return _Pad(
       height: h,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: ListView(children: [
-            for (final p in s.pairs)
-              _Word(
-                key: ValueKey('wp-left-${p.id}'),
-                text: p.left,
-                done: s.matched.contains(p.id),
-                selected: s.selectedLeft == p.id,
-                onTap: () => _tap((x) => x.tapLeft(p.id)),
-              ),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: ListView(children: [
-            for (final word in s.right)
-              _Word(
-                key: ValueKey('wp-right-$word'),
-                text: word,
-                done: s.pairs.any((p) => p.right == word && s.matched.contains(p.id)),
-                selected: s.selectedRight == word,
-                onTap: () => _tap((x) => x.tapRight(word)),
-              ),
-          ]),
-        ),
-      ]),
+      child: CenteredGameField(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(children: [
+              for (final p in s.pairs)
+                _Word(
+                  key: ValueKey('wp-left-${p.id}'),
+                  text: p.left,
+                  done: s.matched.contains(p.id),
+                  selected: s.selectedLeft == p.id,
+                  onTap: () => _tap((x) => x.tapLeft(p.id)),
+                ),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(children: [
+              for (final word in s.right)
+                _Word(
+                  key: ValueKey('wp-right-$word'),
+                  text: word,
+                  done: s.pairs.any((p) => p.right == word && s.matched.contains(p.id)),
+                  selected: s.selectedRight == word,
+                  onTap: () => _tap((x) => x.tapRight(word)),
+                ),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 
