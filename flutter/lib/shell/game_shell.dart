@@ -1715,8 +1715,9 @@ class _AuroraGameBar extends StatelessWidget {
       padding: m.barPadding,
       decoration: AuroraGlass.chrome(dark, radius: 24),
       child: LayoutBuilder(builder: (context, box) {
-        // This width depends only on the screen, not on phase or action count.
-        final pauseWidth = (box.maxWidth / 6).clamp(44.0, 68.0);
+        // Reserve the same jewel size as Start, even on the narrow SRS panel.
+        // The left slot stays fixed when buttons appear or disappear.
+        final pauseWidth = m.compact ? 56.0 : 68.0;
         if (!showPause && play != null && aux == null && skip == null) {
           return Center(child: SizedBox(width: 72, child: play));
         }
