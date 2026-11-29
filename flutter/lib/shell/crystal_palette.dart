@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'gem_palette_material.dart';
 import 'gem_palette_presets.dart';
+import 'profile_order.dart';
 import 'shared_state.dart';
 
 const crystalKeyPrefix = 'psygames_crystal_palette_v1_';
@@ -29,11 +30,15 @@ class CrystalPalette extends ThemeExtension<CrystalPalette> {
     orElse: () => extraGemPresets.firstWhere((p) => p.id == 'sapphire'),
   );
 
-  static CrystalPalette read(SharedState state) {
-    final fallback = profile(state.activeProfile);
+  static Iterable<GemPalettePreset> get selectableProfiles =>
+      profileGemPresets.where((p) => !ProfileOrder.retired.contains(p.profileId));
+
+  static CrystalPalette read(SharedState state, {String? profileId}) {
+    final id = profileId ?? state.activeProfile;
+    final fallback = profile(id);
     final enabled = state.get(crystalEnabledKey) == '1';
     try {
-      final raw = state.get('$crystalKeyPrefix${state.activeProfile}');
+      final raw = state.get('$crystalKeyPrefix$id');
       if (raw == null) {
         return CrystalPalette(enabled: enabled, recipe: fallback);
       }

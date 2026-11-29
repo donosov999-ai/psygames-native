@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show ChangeNotifier, ValueNotifier, vis
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n.dart';
+import 'profile_order.dart';
 
 /// ОБЩАЯ ПАМЯТЬ ПО ОБЕ СТОРОНЫ ГРАНИЦЫ — сердце гибридной оболочки.
 ///
@@ -64,7 +65,19 @@ class SharedState extends ChangeNotifier {
 
   final SharedPreferences _prefs;
 
-  static Future<SharedState> open() async => SharedState(await SharedPreferences.getInstance());
+  static Future<SharedState> open() async {
+    final state = SharedState(await SharedPreferences.getInstance());
+    final saved = state.get('${prefix}active_profile');
+    if (saved != null && ProfileOrder.retired.contains(saved)) {
+      // Change the selection only. Do not clear or merge any profile saves.
+      try {
+        await state.set('${prefix}active_profile', saved);
+      } on StateError {
+        // The effective selection still falls back below, even on a full disk.
+      }
+    }
+    return state;
+  }
 
   /// Всё, что относится к приложению. Чужие ключи (настройки самого Flutter) не трогаем.
   Map<String, String> snapshot() {
@@ -86,7 +99,8 @@ class SharedState extends ChangeNotifier {
   /// была зашита на «nzt48». Прогресс разъехался бы по профилю ТИХО: обе половины
   /// работают, обе пишут уровни, просто в разные ключи. Поэтому профиль всегда
   /// спрашивается у общей памяти и никогда не задаётся числом в коде.
-  String get activeProfile => _prefs.getString('${prefix}active_profile') ?? 'nzt48';
+  String get activeProfile =>
+      ProfileOrder.active(_prefs.getString('${prefix}active_profile') ?? 'nzt48');
 
   /// Язык интерфейса — тот, что выбран в приложении.
   ///
@@ -119,6 +133,7 @@ class SharedState extends ChangeNotifier {
 
   Future<void> set(String key, String value) async {
     if (!owns(key)) return;
+    if (key == '${prefix}active_profile') value = ProfileOrder.active(value);
     final changed = get(key) != value;
     if (!await _prefs.setString(key, value)) {
       throw StateError('local_storage_write_not_confirmed');

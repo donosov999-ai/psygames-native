@@ -218,7 +218,7 @@ class _CrystalSettingsScreenState extends State<CrystalSettingsScreen> {
         ),
       ],
     );
-    final options = [...profileGemPresets, ...extraGemPresets];
+    final options = [...CrystalPalette.selectableProfiles, ...extraGemPresets];
     final value = options.any((v) => v.id == p.id) ? p.id : 'custom';
     return Scaffold(
       appBar: AppBar(

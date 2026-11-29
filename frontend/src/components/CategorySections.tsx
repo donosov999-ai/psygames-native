@@ -13,6 +13,7 @@ import { useProfile } from '@/src/contexts/ProfileContext';
 import { useAllLevelStars } from '@/src/hooks/useAllLevelStars';
 import GameCard from '@/src/components/GameCard';
 import { filterAllowedGames } from '@/src/constants/profiles';
+import { preferredHubs, putFirst } from '@/src/constants/profileOrder';
 import { hubBadgeCount } from '@/src/constants/hubContents';
 import {
   GAMES, CATEGORY_META, sessionTypeOf, visibleInCatalog, type GameCategory, type GameConfig,
@@ -86,9 +87,10 @@ export interface Props {
   playsByGame?: Readonly<Record<string, number>>;
   /** Только развилки — вход «Все развилки» с Главной (`/games?filter=hubs`, 07.10.2026). */
   onlyHubs?: boolean;
+  prioritizeProfile?: boolean;
 }
 
-export default function CategorySections({ categories, rows, playsByGame, onlyHubs }: Props) {
+export default function CategorySections({ categories, rows, playsByGame, onlyHubs, prioritizeProfile }: Props) {
   const { colors } = useTheme();
   const { t } = useLanguage();
   /*
@@ -128,6 +130,10 @@ export default function CategorySections({ categories, rows, playsByGame, onlyHu
    * содержала ещё шесть. Порядок групп прежний, меняется только порядок внутри.
    */
   const grouped = useMemo(() => groupBySection(visibleGames, playsByGame), [visibleGames, playsByGame]);
+  const pins = prioritizeProfile ? preferredHubs(profile.id) : [];
+  const preferredCategories = pins.flatMap((route) =>
+    visibleGames.filter((g) => g.hub && g.route === route).map((g) => g.category),
+  );
 
   /** Число на значке развилки = длина того самого списка, что человек увидит. */
   const составРазвилки = useMemo(() => {
@@ -142,8 +148,8 @@ export default function CategorySections({ categories, rows, playsByGame, onlyHu
 
   return (
     <>
-      {categories.map((cat) => {
-        const все = grouped[cat];
+      {putFirst(categories, preferredCategories, (cat) => cat).map((cat) => {
+        const все = putFirst(grouped[cat] ?? [], pins, (g) => g.route);
         if (!все || !все.length) return null;
         const games = rows ? все.slice(0, rows * cols) : все;
         const спрятано = все.length - games.length;

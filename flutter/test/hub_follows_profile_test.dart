@@ -105,6 +105,36 @@ void main() {
     ]);
   });
 
+  for (final (profile, hub, first) in [
+    ('kids', '/games/span', ['/games/picture-pairs']),
+    ('kids', '/games/search-hub', ['/games/find-differences']),
+    ('kids', '/games/spatial-hub', ['/games/dots-connect']),
+    ('kids', '/games/sorting-hub', ['/games/cake-sort']),
+    ('kids', '/games/attention-conflict', ['/games/targets']),
+    ('chess', '/games/chess-hub', ['/games/find-move']),
+    ('vasilyeva', '/games/search-hub', ['/games/schulte', '/games/proofreading']),
+    ('vasilyeva', '/games/attention-conflict', ['/games/cpt']),
+  ]) {
+    testWidgets('$profile: recommendations come first in $hub', (tester) async {
+      final cards = await shownInOrder(tester, {
+        'psygames_active_profile': profile,
+      }, hub: hub);
+      expect(cards.take(first.length), first);
+    });
+  }
+
+  testWidgets('explicitly saved hub order wins over recommendations', (tester) async {
+    const hub = '/games/span';
+    final cards = await shownInOrder(tester, {
+      'psygames_active_profile': 'kids',
+      'psygames_playlists_override': jsonEncode({
+        'профили': {'kids': {'хабы': {hub: ['/games/digit-span']}}},
+      }),
+    }, hub: hub);
+    expect(cards.first, '/games/digit-span');
+    expect(cards, contains('/games/picture-pairs'));
+  });
+
   testWidgets('🔴 карточку, которой нет в раскладке файла, развилка показывает, если веб её открыл (4a5bb886)', (tester) async {
     // Файл состава (выгружен 13.09) о «Кошках» не знает; веб по правилу «новое — во все профили»
     // её дописал. Раньше развилка пересекала список веба со своей раскладкой — и «Кошки» терялись.

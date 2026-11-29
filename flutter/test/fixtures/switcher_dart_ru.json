@@ -48,28 +48,6 @@
     "active": false
    },
    {
-    "id": "odv999",
-    "name": "ODV999",
-    "desc": "Все игры (131) · Зарядка · Financial · Assessment",
-    "minutes": "⏱ 5-40 мин",
-    "wallet": null,
-    "badge": "/assets/images/profiles/odv999.webp",
-    "emoji": "🛠",
-    "color": "#fbbf24",
-    "active": false
-   },
-   {
-    "id": "whatsnew",
-    "name": "Новинки",
-    "desc": "Новое и обновлённое за 3 месяца",
-    "minutes": "⏱ 5-15 мин",
-    "wallet": null,
-    "badge": null,
-    "emoji": "🆕",
-    "color": "#22c55e",
-    "active": false
-   },
-   {
     "id": "free",
     "name": "Стандарт",
     "desc": "13 тренажёров · подобранный набор для старта",

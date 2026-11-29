@@ -35,10 +35,11 @@ void main() {
     SessionReport.sink = null;
   });
 
-  Future<void> boot(WidgetTester tester, {int level = 5, int? kidsStep}) async {
+  Future<void> boot(WidgetTester tester, {int level = 5, int? kidsStep, String? profile}) async {
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
     SharedPreferences.setMockInitialValues({
       levelKey: '$level',
+      if (profile != null) 'psygames_active_profile': profile,
       if (kidsStep != null) kidsKey: '$kidsStep',
     });
     state = await SharedState.open();
@@ -59,6 +60,13 @@ void main() {
 
   int cardCount() => find.byWidgetPredicate((w) => w.key is ValueKey<String> &&
       (w.key! as ValueKey<String>).value.startsWith('карта')).evaluate().length;
+
+  testWidgets('opening Picture Pairs in the kids profile selects Kids', (tester) async {
+    await boot(tester, profile: 'kids');
+    expect(find.byKey(const Key('pp-kids-step')), findsOneWidget);
+    expect(cardCount(), 0, reason: 'still on the settings screen, not autostarted');
+    await leave(tester);
+  });
 
   /// Что видно на открытой карте: картинка и, у жёлтого двойника, ещё карточка — как номер
   /// карты в модели ([pairsSpriteOf], [pairsIsTwin]). Закрытая — −1.

@@ -204,6 +204,10 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     setState(() {
       _theme = theme;
       _reset();
+      if (live == null && widget.state.activeProfile == 'kids' &&
+          !GamePreset.autostart) {
+        _setMode(PairsMode.kids);
+      }
       if (live != null) {
         _game = live.game;
         _free = live.free;

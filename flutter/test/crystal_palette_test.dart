@@ -64,7 +64,7 @@ void main() {
     final s = await state();
     expect(CrystalPalette.read(s).enabled, isFalse);
     await s.set(crystalEnabledKey, '1');
-    for (final p in profileGemPresets) {
+    for (final p in CrystalPalette.selectableProfiles) {
       await s.set('psygames_active_profile', p.profileId!);
       expect(CrystalPalette.read(s).recipe.id, p.id);
       expect(CrystalPalette.read(s).enabled, isTrue);
@@ -160,11 +160,11 @@ void main() {
     }
   });
   testWidgets(
-    'all 13 profile recipes drive cards, actions and the active tab in both themes',
+    'all selectable profile recipes drive cards, actions and the active tab in both themes',
     (t) async {
       final s = await state({crystalEnabledKey: '1'});
       final filters = <ColorFilter>{};
-      for (final preset in profileGemPresets) {
+      for (final preset in CrystalPalette.selectableProfiles) {
         await s.set('psygames_active_profile', preset.profileId!);
         for (final brightness in Brightness.values) {
           late BuildContext scope;
@@ -198,7 +198,7 @@ void main() {
           expect(t.takeException(), isNull);
         }
       }
-      expect(filters.length, profileGemPresets.length);
+      expect(filters.length, CrystalPalette.selectableProfiles.length);
       await t.pumpWidget(const SizedBox.shrink());
     },
   );

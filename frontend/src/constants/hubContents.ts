@@ -34,6 +34,7 @@ import type React from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 import { visibleSuiteCards } from './gameSuites';
 import { ALL_PROFILES_ALL_GAMES } from './accessPolicy';
+import { preferredGames, putFirst } from './profileOrder';
 
 import { NATIVE_ONLY_ROUTES } from '@/src/constants/nativeOnlyGames';
 
@@ -452,9 +453,15 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
  * задачи. Ставит его `ProfileContext` — там же, где читается файл.
  */
 let переопределениеХабов: Record<string, ЭлементХаба[]> | null = null;
+let priorityProfile = '';
+let manuallyRankedHubs: ReadonlySet<string> = new Set();
 
-export function установитьХабыИзФайла(x: Record<string, ЭлементХаба[]> | null): void {
+export function установитьХабыИзФайла(
+  x: Record<string, ЭлементХаба[]> | null, profile = '', custom: ReadonlySet<string> = new Set(),
+): void {
   переопределениеХабов = x;
+  priorityProfile = profile;
+  manuallyRankedHubs = custom;
 }
 
 /**
@@ -591,7 +598,9 @@ export function visibleHubCards(
     const без = c.route.split('?')[0];
     if (без !== c.route && открыто.has(без)) открыто.add(c.route);
   }
-  return visibleSuiteCards(карточки, открыто, t);
+  const ordered = manuallyRankedHubs.has(hubRoute) ? карточки
+    : putFirst(карточки, preferredGames(priorityProfile, hubRoute), (card) => card.route);
+  return visibleSuiteCards(ordered, открыто, t);
 }
 
 /**

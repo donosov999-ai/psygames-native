@@ -29,10 +29,10 @@ void main() {
     resetHarnessSingletons();
     // Профиль и состав, посчитанный вебом (`hubVisibility.ts`): у набора «Позиции» открыты три игры.
     SharedPreferences.setMockInitialValues({
-      'psygames_active_profile': 'odv999',
+      'psygames_active_profile': 'free',
       for (final k in ['grid6', 'fast', 'two_series', 'decoys']) LevelRules.seenKey('memory_matrix', k): '1',
       'psygames_hub_visible': jsonEncode({
-        'profile': 'odv999',
+        'profile': 'free',
         'hubs': <String, Object>{},
         'suites': {
           'suite_positions': ['/games/memory-matrix', '/games/corsi', '/games/spatial-span'],

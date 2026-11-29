@@ -73,6 +73,28 @@ void main() {
   });
 
   group('модель', () {
+    for (final (profile, route) in [
+      ('chess', '/games/chess-hub'),
+      ('vasilyeva', '/games/search-hub'),
+      ('polyglot', '/games/languages-hub'),
+    ]) {
+      testWidgets('$profile: relevant hub goes first, all 13 stay visible', (t) async {
+        await state.set('psygames_active_profile', profile);
+        await _open(t, CatalogScreen(state: state, catalog: _catalog()));
+        final tiles = find.byWidgetPredicate((w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('catalog-tile-'));
+        expect(tiles.evaluate().first.widget.key, ValueKey('catalog-tile-$route'));
+        await t.pumpWidget(const SizedBox.shrink());
+        await _open(t, CatalogScreen(
+          key: const ValueKey('filtered-hubs'), state: state, catalog: _catalog(),
+          initialFilter: const CatalogFilter.hubs(),
+        ));
+        final rows = find.byType(ListTile);
+        expect(rows, findsNWidgets(13));
+        expect(rows.evaluate().first.widget.key, ValueKey('catalog-row-$route'));
+      });
+    }
     testWidgets('home query opens catalog already filtered and can be cleared', (t) async {
       await _open(t, CatalogScreen(state: state, catalog: _catalog(), initialQuery: '  Bridges  '));
       expect(find.byKey(const ValueKey('catalog-flat')), findsOneWidget);

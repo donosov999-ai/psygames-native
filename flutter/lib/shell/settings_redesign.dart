@@ -274,7 +274,13 @@ extension _SettingsRedesign on _SettingsScreenState {
                   onLongPress: () => _details(p, dark: _dark),
                 ),
               ),
-            ], selected: p.id == _s.activeProfile),
+            ],
+              key: ValueKey('settings-profile-card-${p.id}'),
+              selected: p.id == _s.activeProfile,
+              profilePalette: CrystalPalette.of(context) == null
+                  ? null
+                  : CrystalPalette.read(_s, profileId: p.id),
+            ),
           ),
       ],
     );
@@ -321,12 +327,17 @@ extension _SettingsRedesign on _SettingsScreenState {
   Widget _settingsPanel(
     BuildContext context,
     List<Widget> children, {
+    Key? key,
     bool selected = false,
+    CrystalPalette? profilePalette,
   }) =>
       Container(
+        key: key,
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: ChromeArt.panel(context, selected: selected),
+        decoration: ChromeArt.panel(
+          context, selected: selected, profilePalette: profilePalette,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -648,7 +659,7 @@ extension _SettingsRedesign on _SettingsScreenState {
   List<Widget> _appearancePane(BuildContext context) {
     final mode = _s.get(AppLook.overrideKey) ?? 'profile';
     final palette = CrystalPalette.read(_s);
-    final options = [...profileGemPresets, ...extraGemPresets];
+    final options = [...CrystalPalette.selectableProfiles, ...extraGemPresets];
     return [
       _sectionLabel(L.t('themeLabel')),
       _choices(context, [

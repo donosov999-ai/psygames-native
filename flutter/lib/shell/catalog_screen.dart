@@ -6,6 +6,7 @@ import 'design_template.dart';
 import 'catalog_kit.dart';
 import 'game_tile.dart';
 import 'hub_screen.dart';
+import 'profile_order.dart';
 import 'l10n.dart';
 import 'profiles.dart';
 import 'shared_state.dart';
@@ -367,20 +368,34 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Widget _sections(Catalog c) {
     final v = _visible();
     final shown = c.sectionGames(v.games);
+    final preferredHubs = ProfileOrder.hubs(widget.state.activeProfile);
+    final preferredCategories = [
+      for (final route in preferredHubs)
+        for (final g in shown)
+          if (g.hub && g.route == route) ?g.category,
+    ];
+    final categories = ProfileOrder.first(
+      c.categories, preferredCategories, (cat) => cat.id,
+    );
+    List<CatalogEntry> inCategory(String id) => ProfileOrder.first(
+      [
+        ...shown.where((g) => g.category == id && g.hub),
+        ...shown.where((g) => g.category == id && !g.hub),
+      ],
+      preferredHubs,
+      (card) => card.route,
+    );
     var entryIndex = 0;
     final entryOrder = <CatalogEntry, int>{
-      for (final cat in c.categories)
-        for (final g in [
-          ...shown.where((g) => g.category == cat.id && g.hub),
-          ...shown.where((g) => g.category == cat.id && !g.hub),
-        ])
+      for (final cat in categories)
+        for (final g in inCategory(cat.id))
           g: entryIndex++,
     };
     return Column(
       key: const ValueKey('catalog-sections'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final cat in c.categories)
+        for (final cat in categories)
           if (shown.any((g) => g.category == cat.id))
             Padding(
               // Раздел — отступ 24 снизу (`CategorySections`, styles.section).
@@ -393,10 +408,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     shown.where((g) => g.category == cat.id).length,
                   ),
                   _grid(
-                    [
-                      ...shown.where((g) => g.category == cat.id && g.hub),
-                      ...shown.where((g) => g.category == cat.id && !g.hub),
-                    ],
+                    inCategory(cat.id),
                     v.hubCount,
                     entryOrder,
                   ),
@@ -439,8 +451,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   /// Поиск или фильтр — строки найденного по алфавиту, по ВСЕМ играм, в том же окне.
   Widget _flat(Catalog c) {
-    final found = c.find(_query, _filter)
+    final sorted = c.find(_query, _filter)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final found = _query.trim().isEmpty && _filter?.value == CatalogFilter.hubsValue
+        ? ProfileOrder.first(
+            sorted, ProfileOrder.hubs(widget.state.activeProfile), (card) => card.route,
+          )
+        : sorted;
     if (found.isEmpty) {
       return Padding(
         key: const ValueKey('catalog-nothing'),

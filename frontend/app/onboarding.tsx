@@ -18,7 +18,7 @@ import { useLanguage } from '@/src/contexts/LanguageContext';
 import { isRTLLang } from '@/src/services/rtl';
 import { useProfile } from '@/src/contexts/ProfileContext';
 import { useWarmup } from '@/src/contexts/WarmupContext';
-import { PUBLIC_GAME_COUNT, PROFILES } from '@/src/constants/profiles';
+import { PUBLIC_GAME_COUNT, SELECTABLE_PROFILES } from '@/src/constants/profiles';
 import { getTodayChallenge, challengeToParams, setPendingChallenge } from '@/src/services/daily-challenge';
 import { requestReminderPermission, applyReminders, saveReminderSettings, DEFAULT_REMINDERS } from '@/src/services/reminders';
 import { gameThumb } from '@/src/constants/gameThumbs';
@@ -108,7 +108,7 @@ function OnboardingInner() {
     () => (quizDone ? pickGames(quiz as PickerAnswers) : null),
     [quiz, quizDone],
   );
-  const recProfile = recommended ? PROFILES.find((p) => p.id === recommended.profileId) : null;
+  const recProfile = recommended ? SELECTABLE_PROFILES.find((p) => p.id === recommended.profileId) : null;
 
   useEffect(() => {
     if (tutorialMode) { setPickerReady(true); return; }

@@ -15,6 +15,7 @@
 
 import { GAMES, isHubGame } from '@/src/constants/games';
 import { ALL_PROFILES_ALL_GAMES } from '@/src/constants/accessPolicy';
+import { retiredProfiles } from '@/src/constants/profileOrder';
 import { NATIVE_ONLY_GAMES } from '@/src/constants/nativeOnlyGames';
 import { ВСЕ_РЕЖИМЫ } from '@/src/games/tatham-bridge/names';
 import type { PlaylistStep, Weekday } from '@/src/services/warmup';
@@ -909,10 +910,12 @@ export const PROFILE_BY_ID: Record<ProfileId, ProfileDef> = PROFILES.reduce((acc
   return acc;
 }, {} as Record<ProfileId, ProfileDef>);
 
+export const SELECTABLE_PROFILES = PROFILES.filter((p) => !retiredProfiles.has(p.id));
+
 /** Profiles grouped for Settings UI */
 export const PROFILES_BY_GROUP = {
-  personal: PROFILES.filter(p => !p.group || p.group === 'personal'),
-  themed:   PROFILES.filter(p => p.group === 'themed'),
+  personal: SELECTABLE_PROFILES.filter(p => !p.group || p.group === 'personal'),
+  themed:   SELECTABLE_PROFILES.filter(p => p.group === 'themed'),
 };
 
 // 🔴 21.10.2026, решение Дениса (d5e5814a): монетизации нет. Цены, пакеты, коды доступа, покупка в

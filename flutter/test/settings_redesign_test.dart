@@ -13,6 +13,7 @@ import 'package:psygames_flutter/shell/cloud_pilot.dart';
 import 'package:psygames_flutter/shell/cloud_settings_screen.dart';
 import 'package:psygames_flutter/shell/crystal_palette.dart';
 import 'package:psygames_flutter/shell/gem_palette_material.dart';
+import 'package:psygames_flutter/shell/gem_palette_presets.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -218,7 +219,7 @@ void main() {
             w.key is ValueKey<String> &&
             (w.key! as ValueKey<String>).value.startsWith('profile-'),
       );
-      expect(tiles, findsNWidgets(13));
+      expect(tiles, findsNWidgets(11));
       expect(
         t.widget<ListTile>(tiles.first).key,
         t.widget<ListTile>(current).key,
@@ -232,6 +233,29 @@ void main() {
       t.view.reset();
     },
   );
+
+  testWidgets('each profile card previews its own saved crystal, not the active profile', (t) async {
+    const custom = CrystalPalette(
+      enabled: true,
+      recipe: GemPalettePreset(id: 'custom', label: '', stone: '', hue: 290, saturation: .53, lightness: .15),
+    );
+    await open(t, profile: 'execs', extra: {
+      crystalEnabledKey: '1',
+      '${crystalKeyPrefix}kids': custom.encode(),
+    });
+    await tap(t, 'settings-open-profiles');
+    ColorFilter? card(String id) {
+      final widget = t.widget<Container>(find.byKey(ValueKey('settings-profile-card-$id')));
+      return (widget.decoration as BoxDecoration).image?.colorFilter;
+    }
+    expect(card('kids'), custom.chromeSurface());
+    expect(card('seniors'), CrystalPalette.read(state, profileId: 'seniors').chromeSurface());
+    expect(card('execs'), CrystalPalette.read(state).chromeSurface(emphasized: true));
+    expect(card('kids'), isNot(card('seniors')));
+    expect(state.activeProfile, 'execs');
+    expect(find.byKey(const Key('settings-profile-card-odv999')), findsNothing);
+    expect(find.byKey(const Key('settings-profile-card-whatsnew')), findsNothing);
+  });
 
   if (readableCapture.isNotEmpty) {
     for (final mode in ['light', 'dark']) {
@@ -536,7 +560,7 @@ void main() {
   );
 
   testWidgets(
-    'owner tools stay restricted; device Back leaves the subsection before Settings',
+    'retired owner profile cannot expose owner tools; Back leaves subsection first',
     (t) async {
       await open(t);
       await tap(t, 'settings-open-data');
@@ -546,9 +570,8 @@ void main() {
       expect(find.byKey(const Key('settings-open-data')), findsOneWidget);
       await open(t, profile: 'odv999');
       await tap(t, 'settings-open-data');
-      await tap(t, 'settings-owner-tools');
-      expect(find.byKey(const Key('settings-playlists-load')), findsOneWidget);
-      expect(find.byKey(const Key('settings-playlists-reset')), findsNothing);
+      expect(state.activeProfile, 'free');
+      expect(find.byKey(const Key('settings-owner-tools')), findsNothing);
       t.view.reset();
     },
   );

@@ -13,6 +13,7 @@ import 'level_ladder.dart';
 import 'shared_level_store.dart';
 import 'l10n.dart';
 import 'profiles.dart';
+import 'profile_order.dart';
 import 'shared_state.dart';
 import 'suite_switch.dart';
 import 'web_theme.dart';
@@ -347,6 +348,7 @@ class _HubScreenState extends State<HubScreen> {
         // Испорченный состав — не повод показать пустую развилку: идём дальше.
       }
     }
+    final useRecommendations = items == null;
     // 2. Раскладки, выгруженные из заводского файла состава (`layouts`).
     final layouts = bundle['layouts'] as Map<String, dynamic>?;
     if (items == null) {
@@ -412,7 +414,14 @@ class _HubScreenState extends State<HubScreen> {
         ),
       );
     }
-    return out.isEmpty ? factory_ : out;
+    final resolved = out.isEmpty ? factory_ : out;
+    return useRecommendations
+        ? ProfileOrder.first(
+            resolved,
+            ProfileOrder.games(widget.state.activeProfile, widget.hubRoute),
+            (card) => card.route,
+          )
+        : resolved;
   }
 
   Future<void> _boot() async {

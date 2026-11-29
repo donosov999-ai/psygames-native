@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 import 'l10n.dart';
+import 'profile_order.dart';
 import 'shared_state.dart';
 
 /// 🔴 ПРОФИЛИ — ВЫГРУЗКА ЖИВОГО TS, А НЕ КОПИЯ (задача eae0879c).
@@ -71,7 +72,11 @@ class Profiles {
   static Profiles parse(String raw) {
     final j = (jsonDecode(raw) as Map).cast<String, dynamic>();
     return Profiles._(
-      [for (final p in (j['profiles'] as List? ?? const [])) Profile((p as Map).cast<String, dynamic>())],
+      [
+        for (final p in (j['profiles'] as List? ?? const []))
+          if (!ProfileOrder.retired.contains((p as Map)['id']))
+            Profile(p.cast<String, dynamic>()),
+      ],
       {for (final e in ((j['games'] as Map?) ?? const {}).entries) '${e.key}': (e.value as Map).cast<String, dynamic>()},
       ((j['flags'] as Map?) ?? const {}).cast<String, dynamic>(),
     );

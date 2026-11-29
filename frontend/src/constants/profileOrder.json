@@ -1,0 +1,31 @@
+{
+  "retired": ["odv999", "whatsnew"],
+  "fallback": "free",
+  "profiles": {
+    "kids": {
+      "games": {
+        "/games/span": ["/games/picture-pairs"],
+        "/games/search-hub": ["/games/find-differences"],
+        "/games/spatial-hub": ["/games/dots-connect"],
+        "/games/sorting-hub": ["/games/cake-sort"],
+        "/games/attention-conflict": ["/games/targets"]
+      }
+    },
+    "chess": {
+      "hubs": ["/games/chess-hub"],
+      "games": {
+        "/games/chess-hub": ["/games/find-move"]
+      }
+    },
+    "vasilyeva": {
+      "hubs": ["/games/search-hub", "/games/attention-conflict"],
+      "games": {
+        "/games/search-hub": ["/games/schulte", "/games/proofreading"],
+        "/games/attention-conflict": ["/games/cpt"]
+      }
+    },
+    "polyglot": {
+      "hubs": ["/games/languages-hub"]
+    }
+  }
+}

@@ -86,9 +86,10 @@ class ChromeArt {
     BuildContext context,
     DecorationImage art, {
     bool emphasized = false,
+    CrystalPalette? profilePalette,
   }) {
-    final palette = CrystalPalette.of(context);
-    if (palette == null) return art;
+    final palette = profilePalette ?? CrystalPalette.of(context);
+    if (palette == null || !palette.effective) return art;
     return DecorationImage(
       image: art.image,
       fit: art.fit,
@@ -116,6 +117,7 @@ class ChromeArt {
     BuildContext context, {
     bool selected = false,
     bool square = false,
+    CrystalPalette? profilePalette,
   }) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final name =
@@ -140,6 +142,7 @@ class ChromeArt {
           fit: BoxFit.fill,
         ),
         emphasized: selected,
+        profilePalette: profilePalette,
       ),
     );
   }

@@ -34,9 +34,9 @@ void main() {
   const all = ['/games/memory-matrix', '/games/corsi', '/games/spatial-span'];
 
   /// Память устройства: активный профиль и состав, посчитанный вебом (`hubVisibility.ts`).
-  Future<SharedState> state({List<String>? positions, String computedFor = 'odv999'}) async {
+  Future<SharedState> state({List<String>? positions, String computedFor = 'free'}) async {
     SharedPreferences.setMockInitialValues({
-      'psygames_active_profile': 'odv999',
+      'psygames_active_profile': 'free',
       for (final k in ['grid6', 'fast', 'two_series', 'decoys']) LevelRules.seenKey('memory_matrix', k): '1',
       if (positions != null)
         'psygames_hub_visible': jsonEncode({
