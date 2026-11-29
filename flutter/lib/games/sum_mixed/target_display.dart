@@ -15,7 +15,8 @@ class SumTargetDisplay extends StatelessWidget {
   });
 
   static const height = 116.0;
-  static double tileFontSize(double size) => (size * .32).clamp(12, 30);
+  // Keep the digits easy to scan without competing with the 42–50 pt target.
+  static double tileFontSize(double size) => (size * .40).clamp(12, 36);
 
   final int value;
   final String status;
