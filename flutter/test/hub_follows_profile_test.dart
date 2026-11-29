@@ -83,6 +83,28 @@ void main() {
     expect(cards.length, greaterThanOrEqualTo(_seniors.length));
   });
 
+  testWidgets('Дети: Кошки и детское Судоку первыми, обычное Судоку остаётся', (tester) async {
+    final cards = await shownInOrder(tester, {
+      'psygames_active_profile': 'kids',
+    }, hub: '/games/sudoku-hub');
+    expect(cards.take(3), [
+      '/games/cats',
+      '/games/sudoku?mode=junior',
+      '/games/sudoku',
+    ]);
+  });
+
+  testWidgets('Дети: Числовой забег открывает раздел Счёт', (tester) async {
+    final cards = await shownInOrder(tester, {
+      'psygames_active_profile': 'kids',
+    }, hub: '/games/counting-hub');
+    expect(cards.take(3), [
+      '/games/number-run',
+      '/games/counter',
+      '/games/math-slider',
+    ]);
+  });
+
   testWidgets('🔴 карточку, которой нет в раскладке файла, развилка показывает, если веб её открыл (4a5bb886)', (tester) async {
     // Файл состава (выгружен 13.09) о «Кошках» не знает; веб по правилу «новое — во все профили»
     // её дописал. Раньше развилка пересекала список веба со своей раскладкой — и «Кошки» терялись.
