@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'aurora_glass.dart';
 import 'chrome_art.dart';
 import 'game_pet.dart';
 import 'screen_ui.dart' show cssColor;
@@ -266,7 +267,9 @@ class _ProfilePickerState extends State<ProfilePicker> {
                               : () =>
                                     _submit(() => widget.onConfirm(_selected)),
                           style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF231705),
+                            foregroundColor: AuroraGlass.palette(
+                              Theme.of(context).brightness == Brightness.dark,
+                            ).onPrimary,
                             minimumSize: const Size.fromHeight(50),
                           ),
                           child: Text(

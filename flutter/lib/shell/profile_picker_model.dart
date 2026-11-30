@@ -39,6 +39,15 @@ bool needsFirstProfile(Map<String, String> snapshot) {
       snapshot.containsKey(legacyOnboardingKey)) {
     return false;
   }
+  // A manually saved theme also identifies an existing installation.
+  // The default theme is computed by the shell and does not write this key.
+  if (const {
+    'light',
+    'dark',
+    'system',
+  }.contains(snapshot['psygames_theme_override'])) {
+    return false;
+  }
   return !snapshot.entries.any(
     (e) =>
         e.key.startsWith('psygames_onboarding_picked_') ||

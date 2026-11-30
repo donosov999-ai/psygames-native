@@ -42,7 +42,7 @@
   },
   "petLabel": "Питомец Синапс",
   "chip": {
-   "name": "NZT-48 (полный)",
+   "name": "NZT-48",
    "image": "/assets/images/profiles/nzt48.webp",
    "emoji": "💊",
    "bg": "#FFFFFFF2",
