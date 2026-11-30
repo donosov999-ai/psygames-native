@@ -42,6 +42,19 @@ class GameColors extends ThemeExtension<GameColors> {
   static const startRim = Color(0xFF1F8C76);
   static const startShadow = Color(0x46043126);
 
+  /// A player's position on a scale: warm badge and high-contrast digits,
+  /// with a pin that stands out from the field in either theme. This is not
+  /// a success, warning, or crystal-selection color.
+  static ({Color fill, Color ink, Color pin}) positionMarker(
+    Brightness brightness,
+  ) => (
+    fill: const Color(0xFFF1CD94),
+    ink: const Color(0xFF38240F),
+    pin: brightness == Brightness.dark
+        ? const Color(0xFFE0AA65)
+        : const Color(0xFF8A591F),
+  );
+
   /// Shared crystal board surfaces. Individual games still own stimulus colors.
   static GameColors crystalBoard(GameColors base, Brightness brightness) => brightness == Brightness.dark
       ? base.copyWith(

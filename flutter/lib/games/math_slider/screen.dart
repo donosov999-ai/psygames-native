@@ -7,6 +7,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/aurora_glass.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -17,13 +18,6 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../counting_common/generator_shadow.dart';
 import 'model.dart';
-
-// The estimate is a game marker, not another crystal control. Use a warm
-// matte fill and a darker pin so each stays visible against the scale.
-const _estimateFill = Color(0xFFF1CD94);
-const _estimateInk = Color(0xFF38240F);
-const _estimatePin = Color(0xFF8A591F);
-const _estimatePinDark = Color(0xFFE0AA65);
 
 /// «Математическая шкала» на общем каркасе — первая перенесённая игра с
 /// ПЕРЕТАСКИВАНИЕМ. Жалоба Дениса 23.09.2026, с которой начался переезд, названа
@@ -719,7 +713,8 @@ class _NumberLine extends StatelessWidget {
             ((question.answer - scale.min) / scale.width).clamp(0.0, 1.0) * w;
         final estimateText = formatNumber(estimate, locale: locale);
         final answerText = formatNumber(question.answer, locale: locale);
-        final estimateStyle = _bubbleStyle(_estimateInk, 28);
+        final marker = GameColors.positionMarker(Theme.of(context).brightness);
+        final estimateStyle = _bubbleStyle(marker.ink, 28);
         final answerStyle = _bubbleStyle(scheme.onTertiary, 14);
         final estimateSize = _valueSize(
           context,
@@ -746,9 +741,6 @@ class _NumberLine extends StatelessWidget {
             ? estimateSize.height + gap + answerSize.height
             : math.max(estimateSize.height, revealed ? answerSize.height : 0.0);
         final trackTop = math.max(96.0, stackHeight + gap + 4);
-        final pinColor = Theme.of(context).brightness == Brightness.dark
-            ? _estimatePinDark
-            : _estimatePin;
         final tickFont = Theme.of(context).textTheme.labelSmall?.fontSize ?? 11;
         final tickHeight = MediaQuery.textScalerOf(context).scale(tickFont);
 
@@ -826,7 +818,7 @@ class _NumberLine extends StatelessWidget {
                 Positioned(
                   left: pos - 13,
                   top: trackTop - 5,
-                  child: Icon(Icons.location_on, size: 26, color: pinColor),
+                  child: Icon(Icons.location_on, size: 26, color: marker.pin),
                 ),
                 if (revealed) ...[
                   Positioned(
@@ -867,7 +859,7 @@ class _NumberLine extends StatelessWidget {
                     child: _ValueBubble(
                       key: const Key('slider-estimate-value'),
                       value: estimateText,
-                      fill: _estimateFill,
+                      fill: marker.fill,
                       style: estimateStyle,
                     ),
                   ),
