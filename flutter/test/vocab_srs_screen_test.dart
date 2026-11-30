@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/vocab_srs/model.dart';
 import 'package:psygames_flutter/games/languages/bilingual.dart';
+import 'package:psygames_flutter/games/languages/learning_course.dart';
 import 'package:psygames_flutter/games/languages/word_bank.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/vocab_srs/screen.dart';
@@ -91,6 +92,7 @@ void main() {
     VoiceLayer? voice,
     Brightness? aurora,
     double textScale = 1,
+    bool useLearningDecks = false,
   }) => MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: aurora == null
@@ -107,7 +109,7 @@ void main() {
         state: state,
         clock: clock,
         vocabOverride: words ?? vocab,
-        storeOverride: deck,
+        storeOverride: useLearningDecks ? null : deck,
         random: () =>
             0.0, // порядок вариантов закреплён: проба ищет их по подписи
         voice: voice,
@@ -209,19 +211,14 @@ void main() {
         );
         await t.pumpAndSettle();
         final start = find.byKey(const Key('game-start-face'));
-        if (!languageLearningPilot) {
-          final bilingual = find.byKey(const Key('vocab-bilingual'));
-          await showSetting(t, bilingual);
-          await t.tap(bilingual);
-          await t.pumpAndSettle();
-        }
+        final bilingual = find.byKey(const Key('vocab-bilingual'));
+        await showSetting(t, bilingual);
+        await t.tap(bilingual);
+        await t.pumpAndSettle();
         await t.tap(start);
         await t.pumpAndSettle();
         final cards = find.byKey(Key('srs-prompt-$theme'));
-        expect(
-          cards,
-          languageLearningPilot ? findsOneWidget : findsNWidgets(2),
-        );
+        expect(cards, findsNWidgets(2));
         expect(
           find.byKey(const Key('srs-kids-cat')),
           theme == 'kids' ? findsOneWidget : findsNothing,
@@ -681,6 +678,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  String expectBilingualQuestion(WidgetTester tester) {
+    final english = tester
+        .widget<Text>(find.byKey(const Key('vocab-word')))
+        .data!;
+    final spanish = tester
+        .widget<Text>(find.byKey(const Key('vocab-word-second')))
+        .data!;
+    final entry = entryByShown(english);
+    expect(entry['en'], english);
+    expect(entry['es'], spanish);
+    expect(find.byKey(const Key('vocab-lang-first')), findsOneWidget);
+    expect(find.byKey(const Key('vocab-lang-second')), findsOneWidget);
+    final answers = tester
+        .widgetList(
+          find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('vocab-option-'),
+          ),
+        )
+        .map((w) => (w.key! as ValueKey<String>).value.substring(13))
+        .toSet();
+    expect(answers, hasLength(4));
+    expect(answers, contains(entry['ru']));
+    expect(vocab.map((word) => word['ru']), containsAll(answers));
+    return english;
+  }
+
   testWidgets('🔴 шаг языковой зарядки: два языка одновременно и две колоды', (
     tester,
   ) async {
@@ -699,42 +724,71 @@ void main() {
       findsNothing,
       reason: 'автостарт шага зарядки',
     );
-    expect(find.text('1/5'), findsOneWidget);
-
-    if (languageLearningPilot) {
-      final progress = LearningStore(state, now: DateTime.now);
-      for (var i = 0; i < 5; i++) {
-        await answerRight(tester, () => clock += 1000);
-      }
-      expect(progress.read('en').words, hasLength(3));
-      expect(progress.read('es').words, hasLength(2));
-      expect(
-        deck.data.keys,
-        containsAll([deckKeyFor('ru', 'en'), deckKeyFor('ru', 'es')]),
-      );
-      return;
-    }
-
-    final shown = tester
-        .widget<Text>(find.byKey(const Key('vocab-word')))
-        .data!;
-    final second = tester
-        .widget<Text>(find.byKey(const Key('vocab-word-second')))
-        .data!;
-    final entry = entryByShown(shown);
-    expect(entry['en'], shown);
-    expect(entry['es'], second);
-    expect(find.byKey(const Key('vocab-lang-first')), findsOneWidget);
-    expect(find.byKey(const Key('vocab-lang-second')), findsOneWidget);
     expect(find.text(pairPill('en', ['en', 'es'])), findsOneWidget);
 
-    clock += 1000;
-    await answerRight(tester, () {});
-    final id = 'v:${entry['en']}';
-    expect(stateOf(id, target: 'en'), isNotNull);
-    expect(stateOf(id, target: 'es'), isNotNull);
-    expect(find.byKey(const Key('vocab-word-second')), findsOneWidget);
+    final played = <String>{};
+    while (find.byKey(const Key('vocab-word')).evaluate().isNotEmpty) {
+      final id = 'v:${expectBilingualQuestion(tester)}';
+      expect(played.add(id), isTrue, reason: 'one question per concept');
+      await answerRight(tester, () => clock += 1000);
+      expect(
+        stateOf(id)?.reps == 1 || stateOf(id, target: 'es')?.reps == 1,
+        isTrue,
+      );
+    }
+    final progress = LearningStore(state, now: DateTime.now);
+    expect(played.length, inInclusiveRange(3, 5));
+    if (languageLearningPilot) {
+      expect(progress.read('en').words, hasLength(3));
+      expect(progress.read('es').words, hasLength(2));
+    } else {
+      expect(played, hasLength(5));
+      for (final id in played) {
+        expect(stateOf(id)?.reps, 1);
+        expect(stateOf(id, target: 'es')?.reps, 1);
+      }
+    }
   });
+
+  testWidgets(
+    'paired recognition uses the chosen base and preserves future reviews',
+    (tester) async {
+      final progress = LearningStore(state, now: DateTime.now);
+      await state.set(learningAnchorKey(state), 'ru');
+      await (await SharedPreferences.getInstance()).setString('language', 'en');
+      expect(state.language, 'en');
+      final future = jsonEncode({
+        'states': {
+          for (final word in vocab)
+            'v:${word['en']}': CardState(reps: 2, dueAt: 300000).toJson(),
+        },
+      });
+      final englishDeck = deckKeyFor('ru', 'en');
+      final spanishDeck = deckKeyFor('ru', 'es');
+      // Only Spanish is due to be practiced; English is still shown first.
+      await progress.decks.write(englishDeck, future);
+      GamePreset.set({
+        'wu': '1',
+        'targetLang': 'en',
+        'bilingual': '1',
+        'lang2': 'es',
+      });
+      var clock = 1000;
+      await tester.pumpWidget(app(clock: () => clock, useLearningDecks: true));
+      await tester.pumpAndSettle();
+
+      final english = expectBilingualQuestion(tester);
+      final studyId = studyCardId('ru', 'v:$english');
+      await answerRight(tester, () => clock += 1000);
+      expect(await progress.decks.read(englishDeck), future);
+      final spanish = jsonDecode((await progress.decks.read(spanishDeck))!);
+      expect(spanish['states']['v:$english']['reps'], 1);
+      expect(progress.read('es').words[studyId], isNotNull);
+      expect(progress.read('en').words[studyId], isNull);
+      expectBilingualQuestion(tester);
+    },
+    skip: !languageLearningPilot,
+  );
 
   testWidgets(
     '🔴 совмещённая партия шлёт один отчёт без выдуманных переключений',
@@ -752,7 +806,10 @@ void main() {
       await tester.pumpWidget(app(clock: () => clock));
       await tester.pumpAndSettle();
 
-      for (var i = 0; i < 5; i += 1) {
+      var questions = 0;
+      while (find.byKey(const Key('vocab-word')).evaluate().isNotEmpty) {
+        expect(++questions, lessThanOrEqualTo(5));
+        expectBilingualQuestion(tester);
         await answerRight(tester, () => clock += 1000);
       }
       expect(
@@ -763,15 +820,15 @@ void main() {
       expect(sent, hasLength(1), reason: 'одна партия — один отчёт');
       final r = sent.single;
       expect(r['game_type'], 'vocab_srs');
-      expect(r['score'], 5);
+      expect(r['score'], questions);
       expect(r['errors'], 0);
       expect(r['difficulty'], 'ru→en');
       expect(r['mode'], 'recognize');
       final d = r['details'] as Map<String, dynamic>;
       expect(d['target_lang'], 'en+es');
-      expect(d['cards_total'], 5);
-      expect(d['new_learned'], 5);
-      expect(d['lang_switches'], languageLearningPilot ? greaterThan(0) : 0);
+      expect(d['cards_total'], questions);
+      expect(d['new_learned'], questions);
+      expect(d['lang_switches'], 0);
       expect(d.containsKey('passed'), isFalse);
     },
   );
@@ -884,11 +941,7 @@ void main() {
       'bilingual': '1',
     });
     await open();
-    expect(
-      find.byKey(const Key('vocab-word-second')),
-      languageLearningPilot ? findsNothing : findsOneWidget,
-    );
-    expect(find.text('1/5'), findsOneWidget);
+    expectBilingualQuestion(tester);
     expect(prefs.getString(key), persisted);
 
     // A playlist may explicitly turn bilingual off for one round.
@@ -972,11 +1025,10 @@ void main() {
       );
       expect(find.text(L.t('voiceSoundOff')), findsOneWidget);
       await answerRight(tester, () {});
-      expect(find.text('2/5'), findsOneWidget);
+      expectBilingualQuestion(tester);
       expect(find.text(L.t('voiceSoundOff')), findsNothing);
       expect(backend.cancels, 0, reason: 'completed audio needs no stop');
     },
-    skip: languageLearningPilot, // In learning mode only the current language has a prompt.
   );
 
   testWidgets(
@@ -994,11 +1046,48 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('/927'), findsOneWidget);
+      if (!languageLearningPilot) {
+        expect(find.textContaining('/927'), findsOneWidget);
+      }
       await tester.tap(find.byKey(const Key('vocab-start')));
       await tester.pumpAndSettle();
-      final bank = (await tester.runAsync(loadWordBank))!;
+      final bank = (await tester.runAsync(() async {
+        final legacy = await loadWordBank();
+        return languageLearningPilot
+            ? WordBank(
+                core: await loadLearningVocabulary(),
+                extension: legacy.extension,
+              )
+            : legacy;
+      }))!;
       final mix = bank.forLanguages({'ru', 'en', 'es'}, interleave: true);
+      if (languageLearningPilot) {
+        var checked = 0;
+        while (find.byKey(const Key('vocab-word')).evaluate().isNotEmpty) {
+          expect(++checked, lessThanOrEqualTo(5));
+          final english = tester
+              .widget<Text>(find.byKey(const Key('vocab-word')))
+              .data;
+          final spanish = tester
+              .widget<Text>(find.byKey(const Key('vocab-word-second')))
+              .data;
+          final row = mix.firstWhere(
+            (word) => word['en'] == english && word['es'] == spanish,
+          );
+          final options = find.descendant(
+            of: find.byKey(const Key('srs-choice-grid')),
+            matching: find.byType(FilledButton),
+          );
+          expect(options.hitTestable(), findsNWidgets(4));
+          await tester.tap(find.byKey(Key("vocab-option-${row['ru']}")));
+          await tester.pumpAndSettle();
+          final en = stateOf('v:$english', target: 'en');
+          final es = stateOf('v:$english', target: 'es');
+          expect(en?.reps == 1 || es?.reps == 1, isTrue);
+        }
+        expect(checked, greaterThanOrEqualTo(3));
+        return;
+      }
       for (final row in mix.take(4)) {
         final english = row['en']!;
         expect(find.text(english), findsOneWidget);
@@ -1011,7 +1100,6 @@ void main() {
         expect(stateOf('v:$english', target: 'es')?.reps, 1);
       }
     },
-    skip: languageLearningPilot, // The learning corpus and curriculum are covered separately.
   );
 
   for (final brightness in Brightness.values) {
@@ -1055,10 +1143,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(start, findsNothing);
         expect(pause.hitTestable(), findsOneWidget);
-        expect(
-          find.byKey(const Key('vocab-word-second')),
-          languageLearningPilot ? findsNothing : findsOneWidget,
-        );
+        expectBilingualQuestion(tester);
         expect(tester.takeException(), isNull);
       },
     );
@@ -1118,41 +1203,19 @@ void main() {
       );
       backend.words.clear();
       await tap('vocab-start');
-      if (languageLearningPilot) {
-        final playedLocales = <String>{};
-        for (var i = 0; i < 4; i++) {
-          final shown = word('vocab-word');
-          final expected = vocab.any((w) => w['en'] == shown)
-              ? 'en-US'
-              : 'es-ES';
-          expect(backend.words.last, (shown, expected));
-          expect(backend.words, hasLength(i + 1));
-          playedLocales.add(expected);
-          if (i < 3) await answerRight(tester, () {});
-        }
-        expect(playedLocales, {'en-US', 'es-ES'});
-      } else {
-        expect(backend.words, [
+      for (var i = 0; i < 3; i++) {
+        if (i > 0) await answerRight(tester, () {});
+        expect(backend.words.skip(2 * i), [
           (word('vocab-word'), 'en-US'),
           (word('vocab-word-second'), 'es-ES'),
         ]);
-        for (var i = 1; i < 4; i++) {
-          await answerRight(tester, () {});
-          expect(backend.words.skip(2 * i), [
-            (word('vocab-word'), 'en-US'),
-            (word('vocab-word-second'), 'es-ES'),
-          ]);
-        }
       }
 
       backend.words.clear();
       GamePreset.set({'wu': '1', 'quiet': '1', 'bilingual': '1'});
       await reopen();
       expect(find.byKey(const Key('vocab-start')), findsNothing);
-      expect(
-        find.byKey(const Key('vocab-word-second')),
-        languageLearningPilot ? findsNothing : findsOneWidget,
-      );
+      expectBilingualQuestion(tester);
       expect(backend.words, isEmpty);
       GamePreset.clear();
       await reopen();

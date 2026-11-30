@@ -200,7 +200,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   List<String> get _langsInPlay =>
       _bilingual ? [_targetLang, _second!] : [_targetLang];
   bool get _dualRecognition =>
-      _bilingual && _direction == VocabDirection.recognize && !_pilot;
+      _bilingual && _direction == VocabDirection.recognize;
 
   @override
   void initState() {
@@ -498,6 +498,12 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
 
   Future<_SessionQueue> _buildSessionQueue() async {
     final langs = _langsInPlay;
+    final pairedWords = _dualRecognition
+        ? {
+            for (final word in _engineFor(_targetLang).vocab)
+              'v:${word['en']}': word,
+          }
+        : null;
     final byLang = <String, List<CardRef>>{};
     final pools = <String, List<({String base, String target})>>{};
     for (final (index, l) in langs.indexed) {
@@ -505,15 +511,23 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
           .buildQueue(_newLimit, includeAllNew: _pilot);
       pools[l] = q.pool;
       if (_pilot) {
+        // Personal cards have one target language, not a translated pair.
+        // Leave them in the single-language decks without taking pair slots.
+        final due = [
+          for (final card in q.due)
+            if (pairedWords?.containsKey(card.id) ?? true) card,
+        ];
         final all = {
           for (final card in await _engineFor(l).learningCards())
-            studyCardId(_baseLang, card.id): card,
+            if (pairedWords?.containsKey(card.id) ?? true)
+              studyCardId(_baseLang, card.id): card,
         };
         // The shared curriculum may recommend an active word from another
         // game, but must not pull a card forward in this pair's SRS schedule.
         final eligible = {
-          for (final card in [...q.due, ...q.fresh])
-            studyCardId(_baseLang, card.id),
+          for (final card in [...due, ...q.fresh])
+            if (pairedWords?.containsKey(card.id) ?? true)
+              studyCardId(_baseLang, card.id),
         };
         var ids = _learning.select(
           l,
@@ -525,7 +539,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         // A direction-specific review may be due even if that word was
         // practiced more recently through a different translation language.
         ids = {
-          ...q.due.map((card) => studyCardId(_baseLang, card.id)),
+          ...due.map((card) => studyCardId(_baseLang, card.id)),
           ...ids,
         }.toList();
         final profile = _learning.read(l);
@@ -548,8 +562,9 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
 
     List<CardRef> cards;
     var switches = 0;
-    if (_dualRecognition) {
-      cards = _combineDual(byLang);
+    if (pairedWords != null) {
+      final paired = _combineDual(byLang, pairedWords);
+      cards = _pilot ? paired.take(12).toList() : paired;
     } else if (_bilingual) {
       final total = byLang.values.fold<int>(0, (n, v) => n + v.length);
       final spread = spreadByRow(
@@ -636,22 +651,32 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     });
   }
 
-  List<CardRef> _combineDual(Map<String, List<CardRef>> byLang) {
+  List<CardRef> _combineDual(
+    Map<String, List<CardRef>> byLang,
+    Map<String, VocabEntry> pairedWords,
+  ) {
     final first = byLang[_targetLang] ?? const [];
     final secondLang = _second!;
     final second = byLang[secondLang] ?? const [];
     final firstById = {for (final c in first) c.id: c};
     final secondById = {for (final c in second) c.id: c};
-    final ids = <String>[
-      ...firstById.keys,
-      ...secondById.keys.where((id) => !firstById.containsKey(id)),
-    ];
+    final ids = _pilot
+        ? {
+            for (final row in spreadByRow(
+              byLang,
+              first.length + second.length,
+              [_targetLang, secondLang],
+            ).items)
+              row.item.id,
+          }
+        : {...firstById.keys, ...secondById.keys};
     final out = <CardRef>[];
     for (final id in ids) {
       final a = firstById[id], b = secondById[id];
-      final base = a?.base ?? b?.base ?? _wordFor(id, _baseLang) ?? '';
-      final firstTarget = a?.target ?? _wordFor(id, _targetLang) ?? '';
-      final secondTarget = b?.target ?? _wordFor(id, secondLang) ?? '';
+      final pair = pairedWords[id];
+      final base = pair?[_baseLang] ?? a?.base ?? b?.base ?? '';
+      final firstTarget = pair?[_targetLang] ?? a?.target ?? '';
+      final secondTarget = pair?[secondLang] ?? b?.target ?? '';
       if (base.isEmpty || firstTarget.isEmpty || secondTarget.isEmpty) continue;
       out.add(
         CardRef(
@@ -662,34 +687,33 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
           lang: _targetLang,
           secondTarget: secondTarget,
           secondLang: secondLang,
+          // A displayed translation does not pull a future SRS review
+          // forward or consume a second language's new-word budget.
+          reviewLanguages: _pilot
+              ? {if (a != null) _targetLang, if (b != null) secondLang}
+              : null,
         ),
       );
     }
     return out;
   }
 
-  String? _wordFor(String id, String lang) {
-    if (!id.startsWith('v:')) return null;
-    final en = id.substring(2);
-    final bank = _wordBank;
-    if (bank == null) return null;
-    for (final word in [...bank.core, ...bank.extension]) {
-      if (word['en'] == en) return word[lang];
-    }
-    return null;
-  }
-
   String _langOf(CardRef card) => card.lang ?? _targetLang;
 
-  WordId _studyWord(CardRef card) =>
-      (lang: _langOf(card), id: studyCardId(_baseLang, card.id));
+  WordId _studyWord(CardRef card, [String? lang]) =>
+      (lang: lang ?? _langOf(card), id: studyCardId(_baseLang, card.id));
+
+  Set<String> _reviewLanguages(CardRef card) =>
+      card.reviewLanguages ?? {_langOf(card), ?card.secondLang};
 
   /// Что показать под карточкой: варианты ответа или поле набора.
   void _prepare(CardRef card) {
     _reviewReady = false;
     _voiceMessage = null;
     if (_pilot) {
-      unawaited(_learning.show(_studyWord(card), runId: _learningRun));
+      for (final lang in _reviewLanguages(card)) {
+        unawaited(_learning.show(_studyWord(card, lang), runId: _learningRun));
+      }
     }
     if (_direction == VocabDirection.typing) {
       _typing = _pilot
@@ -708,12 +732,19 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     final right = _direction == VocabDirection.recognize
         ? card.base
         : card.target;
+    final alternateAnswers = <String>{};
+    final secondLang = card.secondLang;
+    if (secondLang != null) {
+      for (final p in _pools[secondLang] ?? const []) {
+        if (p.target == card.secondTarget) alternateAnswers.add(p.base);
+      }
+    }
     final words = [
       for (final p in pool)
         // Several words can have the same translation. Do not offer a second
         // valid answer just because the bank stores it on another card.
         if (_direction == VocabDirection.recognize
-            ? p.target != card.target
+            ? p.target != card.target && !alternateAnswers.contains(p.base)
             : p.base != card.base)
           _direction == VocabDirection.recognize ? p.base : p.target,
     ];
@@ -759,33 +790,26 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       queue = [..._queue];
       queue.insert(
         (_idx + vocabRetryOffset).clamp(0, queue.length),
-        CardRef(
-          id: card.id,
-          base: card.base,
-          target: card.target,
-          isNew: card.isNew,
-          lang: card.lang,
-          secondTarget: card.secondTarget,
-          secondLang: card.secondLang,
-        ),
+        card.withLang(_langOf(card)),
       );
       if (mounted) setState(() => _queue = queue);
     }
 
     final grade = gradeFromAnswer(correct: correct, rtMs: rt);
+    final languages = _reviewLanguages(card);
     final grading = Future.wait([
-      _engineFor(_langOf(card)).gradeCard(card.id, grade),
-      if (_dualRecognition)
-        _engineFor(card.secondLang!).gradeCard(card.id, grade),
+      for (final lang in languages) _engineFor(lang).gradeCard(card.id, grade),
     ]);
     await _feedback.show(option, right, right: correct);
     await grading;
     if (_pilot) {
-      await _learning.answer(
-        _studyWord(card),
-        WordEvidence.recognition,
-        correct,
-      );
+      for (final lang in languages) {
+        await _learning.answer(
+          _studyWord(card, lang),
+          WordEvidence.recognition,
+          correct,
+        );
+      }
     }
     if (!mounted || _picked != option) return;
     await _answerChecked(card);

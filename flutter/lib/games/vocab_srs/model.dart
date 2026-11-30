@@ -89,6 +89,7 @@ class CardRef {
     this.lang,
     this.secondTarget,
     this.secondLang,
+    this.reviewLanguages,
   });
 
   final String id;
@@ -100,13 +101,13 @@ class CardRef {
   final String target;
   final bool isNew;
 
-  /// Язык ЭТОЙ карточки. В обычной партии он один на сессию; поле заведено под
-  /// билингво, где карточки двух языков идут вперемешку и оценка каждой обязана
-  /// уйти в СВОЮ колоду.
+  /// Язык первой подсказки. В парной карточке вторая подсказка может быть
+  /// показана для контекста, даже если её повторение ещё не запланировано.
   final String? lang;
 
   final String? secondTarget;
   final String? secondLang;
+  final Set<String>? reviewLanguages;
 
   CardRef withLang(String l) => CardRef(
     id: id,
@@ -116,6 +117,7 @@ class CardRef {
     lang: l,
     secondTarget: secondTarget,
     secondLang: secondLang,
+    reviewLanguages: reviewLanguages,
   );
 }
 
