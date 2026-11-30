@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/math_slider/model.dart';
 import 'package:psygames_flutter/games/math_slider/screen.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +22,63 @@ void main() {
   });
 
   late SharedState state;
+
+  for (final brightness in Brightness.values) {
+    testWidgets('large amber estimate stays in bounds and clear of the exact answer ($brightness)', (tester) async {
+      tester.view
+        ..physicalSize = const Size(360, 780)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'psygames_math_slider_level_nzt48': '2',
+      });
+      state = await SharedState.open();
+      await tester.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(classicShellTheme(brightness), UiTemplate.aurora),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.4)),
+          child: child!,
+        ),
+        home: MathSliderScreen(state: state),
+      ));
+      await tester.pumpAndSettle();
+      final scale = find.byKey(const Key('шкала'));
+      final estimate = find.byKey(const Key('slider-estimate-value'));
+      final digits = find.descendant(of: estimate, matching: find.byType(Text));
+      final text = tester.widget<Text>(digits);
+      final bubble = tester.widget<Container>(
+        find.descendant(of: estimate, matching: find.byType(Container)),
+      );
+      final fill = (bubble.decoration! as BoxDecoration).color!;
+      expect(text.style!.fontSize, 28);
+      expect(HSLColor.fromColor(fill).hue, inInclusiveRange(25, 50));
+      expect((fill.computeLuminance() + .05) / (text.style!.color!.computeLuminance() + .05),
+          greaterThanOrEqualTo(7));
+
+      final track = tester.getRect(scale);
+      for (final edge in [track.left + 1, track.right - 1]) {
+        await tester.tapAt(Offset(edge, track.top + 72));
+        await tester.pump();
+        final badge = tester.getRect(estimate);
+        expect(badge.left, greaterThanOrEqualTo(track.left));
+        expect(badge.right, lessThanOrEqualTo(track.right + .01));
+      }
+
+      final q = generateTrainingQuestion('math-slider-2');
+      final x = track.left + 26 +
+          (q.answer - q.scale.min) / q.scale.width * (track.width - 52);
+      await tester.tapAt(Offset(x, track.top + 72));
+      await tester.pump();
+      final confirm = find.byKey(const Key('подтвердить'));
+      final style = tester.widget<FilledButton>(confirm).style!;
+      final fillConfirm = style.backgroundColor!.resolve({})!;
+      expect(HSLColor.fromColor(fillConfirm).hue, inInclusiveRange(25, 60));
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(estimate).overlaps(tester.getRect(find.byKey(const Key('ответ')))), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   Future<void> open(WidgetTester tester, {int level = 1}) async {
     SharedPreferences.setMockInitialValues({

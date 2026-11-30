@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/aurora_glass.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
@@ -16,6 +17,13 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../counting_common/generator_shadow.dart';
 import 'model.dart';
+
+// The estimate is a game marker, not another crystal control. Use a warm
+// matte fill and a darker pin so each stays visible against the scale.
+const _estimateFill = Color(0xFFF1CD94);
+const _estimateInk = Color(0xFF38240F);
+const _estimatePin = Color(0xFF8A591F);
+const _estimatePinDark = Color(0xFFE0AA65);
 
 /// «Математическая шкала» на общем каркасе — первая перенесённая игра с
 /// ПЕРЕТАСКИВАНИЕМ. Жалоба Дениса 23.09.2026, с которой начался переезд, названа
@@ -62,15 +70,21 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
   Timer? _advance;
 
   /// Тень генератора уровней (звено 4, задача 4e584381): раздача с новой партией, исход до лестницы.
-  late final LadderShadow _shadow =
-      LadderShadow(widget.state, gameId: 'math_slider', stepKeys: sliderStepKeys);
+  late final LadderShadow _shadow = LadderShadow(
+    widget.state,
+    gameId: 'math_slider',
+    stepKeys: sliderStepKeys,
+  );
   final Stopwatch _watch = Stopwatch();
   bool _ready = false;
 
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'math_slider', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(
+      gameId: 'math_slider',
+      store: SharedLevelStore(widget.state),
+    );
     _boot();
   }
 
@@ -143,8 +157,8 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
 
   MathSliderQuestion get _question =>
       _phase == _Phase.training || _phase == _Phase.trainingFeedback
-          ? _training!
-          : _questions[math.min(_index, _questions.length - 1)];
+      ? _training!
+      : _questions[math.min(_index, _questions.length - 1)];
 
   bool get _answering => _phase == _Phase.training || _phase == _Phase.playing;
 
@@ -168,9 +182,15 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
     if (!_answering) return;
     _auto?.cancel();
     _watch.stop();
-    final score = scoreEstimate(_question, _estimate, _watch.elapsedMilliseconds);
+    final score = scoreEstimate(
+      _question,
+      _estimate,
+      _watch.elapsedMilliseconds,
+    );
     final right = !score.outsideTarget;
-    unawaited(_answerFeedback.show('scale', right ? 'scale' : null, right: right));
+    unawaited(
+      _answerFeedback.show('scale', right ? 'scale' : null, right: right),
+    );
     setState(() {
       _last = score;
       if (_phase == _Phase.training) {
@@ -247,19 +267,30 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
   /// Разбор объясняет ПРИЁМ: верный ответ человек и так увидит по итогу раунда,
   /// а вот чем объём берётся — нет.
   List<DemoTrial> _demoTrials() => [
-        DemoTrial(text: '', rule: L.t('teachSliderAnchor')),
-      ];
+    DemoTrial(text: '', rule: L.t('teachSliderAnchor')),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (!_ready) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final q = _question;
     return GameShell(
       title: _title,
-      onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+      onLesson: () =>
+          openDemoLesson(context, title: _title, trials: _demoTrials()),
       hud: [
-        HudItem(label: L.t('level'), value: '$_playLevel', icon: Icons.flag_outlined),
-        HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
+        HudItem(
+          label: L.t('level'),
+          value: '$_playLevel',
+          icon: Icons.flag_outlined,
+        ),
+        HudItem(
+          label: L.t('personalBest'),
+          value: '${_ladder.best}',
+          icon: Icons.emoji_events_outlined,
+        ),
         HudItem(
           label: L.t('round'),
           value: _phase == _Phase.training || _phase == _Phase.trainingFeedback
@@ -272,7 +303,11 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
           value: _trials.isEmpty ? '—' : '${(_accuracy * 100).round()}%',
           icon: Icons.center_focus_strong_outlined,
         ),
-        HudItem(label: L.t('sliderOutside'), value: '$_outside', icon: Icons.error_outline),
+        HudItem(
+          label: L.t('sliderOutside'),
+          value: '$_outside',
+          icon: Icons.error_outline,
+        ),
       ],
       // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
       field: (context, h) => _phase == _Phase.result
@@ -282,9 +317,13 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
                 passed: _won,
                 level: _levelPlayed,
                 score: _won
-                    ? L.f('sliderResultWin', {'p': '${(_accuracy * 100).round()}'})
-                    : L.f('sliderResultFail',
-                        {'p': '${(_accuracy * 100).round()}', 'need': '${(passAccuracy * 100).round()}'}),
+                    ? L.f('sliderResultWin', {
+                        'p': '${(_accuracy * 100).round()}',
+                      })
+                    : L.f('sliderResultFail', {
+                        'p': '${(_accuracy * 100).round()}',
+                        'need': '${(passAccuracy * 100).round()}',
+                      }),
                 onNext: () => setState(_reset),
               ),
             )
@@ -296,29 +335,44 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
                 estimate: _estimate,
                 height: h,
                 prompt: _prompt,
-                training: _phase == _Phase.training || _phase == _Phase.trainingFeedback,
-                revealed: _phase == _Phase.feedback || _phase == _Phase.trainingFeedback,
+                training:
+                    _phase == _Phase.training ||
+                    _phase == _Phase.trainingFeedback,
+                revealed:
+                    _phase == _Phase.feedback ||
+                    _phase == _Phase.trainingFeedback,
                 touched: _touched,
                 enabled: _answering,
                 onChange: _change,
               ),
             ),
-      auxRow: AuxBar(children: [
-        AuxAction(
-          icon: Icons.chevron_left,
-          label: L.t('sliderNudgeLeft'),
-          onPressed: _answering ? () => _nudge(-q.scale.keyboardStep) : null,
-        ),
-        AuxAction(
-          icon: Icons.chevron_right,
-          label: L.t('sliderNudgeRight'),
-          onPressed: _answering ? () => _nudge(q.scale.keyboardStep) : null,
-        ),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
-      ]),
+      auxRow: AuxBar(
+        children: [
+          AuxAction(
+            icon: Icons.chevron_left,
+            label: L.t('sliderNudgeLeft'),
+            onPressed: _answering ? () => _nudge(-q.scale.keyboardStep) : null,
+          ),
+          AuxAction(
+            icon: Icons.chevron_right,
+            label: L.t('sliderNudgeRight'),
+            onPressed: _answering ? () => _nudge(q.scale.keyboardStep) : null,
+          ),
+          AuxAction(
+            inPause: true,
+            icon: Icons.refresh,
+            label: L.t('restart'),
+            onPressed: () => setState(_reset),
+          ),
+        ],
+      ),
       toolbar: _phase == _Phase.result ? null : _toolbar(context),
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: () => setState(_reset),
+        ),
       ],
     );
   }
@@ -326,6 +380,13 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
   Widget _toolbar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final chrome = AuroraGlass.palette(
+      Theme.of(context).brightness == Brightness.dark,
+    );
+    final actionStyle = FilledButton.styleFrom(
+      backgroundColor: chrome.primaryBottom,
+      foregroundColor: chrome.onPrimary,
+    );
     final score = _last;
     if (!_answering && score != null) {
       return Padding(
@@ -340,9 +401,14 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
               height: 52,
               child: FilledButton.icon(
                 key: const Key('дальше'),
+                style: actionStyle,
                 onPressed: _next,
                 icon: const Icon(Icons.arrow_forward),
-                label: Text(_phase == _Phase.trainingFeedback ? L.t('sliderStartGame') : L.t('sliderNextQuestion')),
+                label: Text(
+                  _phase == _Phase.trainingFeedback
+                      ? L.t('sliderStartGame')
+                      : L.t('sliderNextQuestion'),
+                ),
               ),
             ),
           ],
@@ -360,6 +426,7 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
             height: 52,
             child: FilledButton.icon(
               key: const Key('подтвердить'),
+              style: actionStyle,
               onPressed: _confirm,
               icon: const Icon(Icons.check),
               label: Text(L.t('sliderConfirm')),
@@ -368,7 +435,9 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
           const SizedBox(height: 8),
           Text(
             _touched
-                ? L.f('sliderAutoConfirmHint', {'n': '${autoConfirmDelay.inSeconds}'})
+                ? L.f('sliderAutoConfirmHint', {
+                    'n': '${autoConfirmDelay.inSeconds}',
+                  })
                 : L.t('sliderDragOrTap'),
             key: const Key('подсказка'),
             textAlign: TextAlign.center,
@@ -414,7 +483,7 @@ class _FeedbackCard extends StatelessWidget {
                   child: _FeedbackItem(
                     label: L.t('sliderYourAnswer'),
                     value: estimate,
-                    color: scheme.primary,
+                    color: scheme.onSurface,
                   ),
                 ),
                 Container(width: 1, height: 40, color: scheme.outlineVariant),
@@ -442,12 +511,11 @@ class _FeedbackCard extends StatelessWidget {
                   child: _FeedbackItem(
                     label: L.t('hudAccuracy'),
                     value: accuracy,
-                    color: isPerfect ? scheme.tertiary : scheme.primary,
+                    color: isPerfect ? scheme.tertiary : scheme.onSurface,
                   ),
                 ),
               ],
             ),
-
           ],
         ),
       ),
@@ -456,7 +524,11 @@ class _FeedbackCard extends StatelessWidget {
 }
 
 class _FeedbackItem extends StatelessWidget {
-  const _FeedbackItem({required this.label, required this.value, required this.color});
+  const _FeedbackItem({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   final String label;
   final String value;
@@ -468,9 +540,20 @@ class _FeedbackItem extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: text.labelSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: text.labelSmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: 2),
-        Text(value, style: text.titleLarge?.copyWith(color: color, fontWeight: FontWeight.w800)),
+        Text(
+          value,
+          style: text.titleLarge?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
       ],
     );
   }
@@ -504,7 +587,9 @@ class _Field extends StatelessWidget {
     final figure = question.expression is IntegralArea;
 
     // Компактный блок: вопрос, подсказка, фигура, шкала. Без огромных пустот.
-    final figureHeight = figure ? math.min(120.0, math.max(64.0, height * 0.22)) : 0.0;
+    final figureHeight = figure
+        ? math.min(120.0, math.max(64.0, height * 0.22))
+        : 0.0;
     final lineHeight = math.min(160.0, math.max(120.0, height * 0.32));
 
     return Padding(
@@ -523,26 +608,39 @@ class _Field extends StatelessWidget {
                   child: Text(
                     L.t('sliderTrainingNote'),
                     key: const Key('тренировка'),
-                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
               Text(
-                formatExpression(question.expression, locale: numberLocale(L.locale)),
+                formatExpression(
+                  question.expression,
+                  locale: numberLocale(L.locale),
+                ),
                 key: const Key('вопрос'),
                 textAlign: TextAlign.center,
-                style: text.displaySmall?.copyWith(fontWeight: FontWeight.w800, height: 1.1),
+                style: text.displaySmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                ),
               ),
               const SizedBox(height: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Text(
                   prompt,
-                  style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -562,15 +660,13 @@ class _Field extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 8),
-              SizedBox(
-                height: lineHeight,
-                child: _NumberLine(
-                  question: question,
-                  estimate: estimate,
-                  revealed: revealed,
-                  enabled: enabled,
-                  onChange: onChange,
-                ),
+              _NumberLine(
+                minHeight: lineHeight,
+                question: question,
+                estimate: estimate,
+                revealed: revealed,
+                enabled: enabled,
+                onChange: onChange,
               ),
               const SizedBox(height: 8),
             ],
@@ -586,6 +682,7 @@ class _Field extends StatelessWidget {
 /// так же ведёт себя веб-версия (PanResponder на всей дорожке).
 class _NumberLine extends StatelessWidget {
   const _NumberLine({
+    required this.minHeight,
     required this.question,
     required this.estimate,
     required this.revealed,
@@ -593,6 +690,7 @@ class _NumberLine extends StatelessWidget {
     required this.onChange,
   });
 
+  final double minHeight;
   final MathSliderQuestion question;
   final double estimate;
   final bool revealed, enabled;
@@ -604,107 +702,184 @@ class _NumberLine extends StatelessWidget {
     final scale = question.scale;
     final locale = numberLocale(L.locale);
 
-    return LayoutBuilder(builder: (context, c) {
-      final pad = _sidePadding(c.maxWidth, scale);
-      final w = math.max(1.0, c.maxWidth - 2 * pad);
+    return LayoutBuilder(
+      builder: (context, c) {
+        final pad = _sidePadding(c.maxWidth, scale);
+        final w = math.max(1.0, c.maxWidth - 2 * pad);
 
-      void fromX(double x) {
-        final ratio = math.min(1.0, math.max(0.0, (x - pad) / w));
-        onChange(scale.min + ratio * scale.width);
-      }
+        void fromX(double x) {
+          final ratio = math.min(1.0, math.max(0.0, (x - pad) / w));
+          onChange(scale.min + ratio * scale.width);
+        }
 
-      final pos = pad + ((estimate - scale.min) / scale.width).clamp(0.0, 1.0) * w;
-      final answerPos = pad + ((question.answer - scale.min) / scale.width).clamp(0.0, 1.0) * w;
+        final pos =
+            pad + ((estimate - scale.min) / scale.width).clamp(0.0, 1.0) * w;
+        final answerPos =
+            pad +
+            ((question.answer - scale.min) / scale.width).clamp(0.0, 1.0) * w;
+        final estimateText = formatNumber(estimate, locale: locale);
+        final answerText = formatNumber(question.answer, locale: locale);
+        final estimateStyle = _bubbleStyle(_estimateInk, 28);
+        final answerStyle = _bubbleStyle(scheme.onTertiary, 14);
+        final estimateSize = _valueSize(
+          context,
+          estimateText,
+          estimateStyle,
+          c.maxWidth,
+        );
+        final answerSize = _valueSize(
+          context,
+          answerText,
+          answerStyle,
+          c.maxWidth,
+        );
+        double bubbleLeft(double position, Size size) =>
+            (position - size.width / 2).clamp(0.0, c.maxWidth - size.width);
+        final estimateLeft = bubbleLeft(pos, estimateSize);
+        final answerLeft = bubbleLeft(answerPos, answerSize);
+        final stagger =
+            revealed &&
+            estimateLeft < answerLeft + answerSize.width + 8 &&
+            answerLeft < estimateLeft + estimateSize.width + 8;
+        const gap = 7.0;
+        final stackHeight = stagger
+            ? estimateSize.height + gap + answerSize.height
+            : math.max(estimateSize.height, revealed ? answerSize.height : 0.0);
+        final trackTop = math.max(96.0, stackHeight + gap + 4);
+        final pinColor = Theme.of(context).brightness == Brightness.dark
+            ? _estimatePinDark
+            : _estimatePin;
+        final tickFont = Theme.of(context).textTheme.labelSmall?.fontSize ?? 11;
+        final tickHeight = MediaQuery.textScalerOf(context).scale(tickFont);
 
-      // Мелкие деления: не меняют шаг ответа, только визуальная сетка.
-      final majorWidth = w / scale.tickCount;
-      final minorCount = majorWidth > 56 ? 4 : (majorWidth > 28 ? 1 : 0);
+        // Мелкие деления: не меняют шаг ответа, только визуальная сетка.
+        final majorWidth = w / scale.tickCount;
+        final minorCount = majorWidth > 56 ? 4 : (majorWidth > 28 ? 1 : 0);
 
-      return GestureDetector(
-        key: const Key('шкала'),
-        behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (d) => fromX(d.localPosition.dx) : null,
-        onHorizontalDragStart: enabled ? (d) => fromX(d.localPosition.dx) : null,
-        onHorizontalDragUpdate: enabled ? (d) => fromX(d.localPosition.dx) : null,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Дорожка.
-            Positioned(
-              left: pad,
-              width: w,
-              top: _trackTop,
-              child: Container(
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            // Мелкие деления.
-            if (minorCount > 0)
-              for (var i = 0; i < scale.tickCount; i += 1)
-                for (var j = 1; j <= minorCount; j += 1)
-                  Positioned(
-                    left: pad + (i + j / (minorCount + 1)) / scale.tickCount * w - 1,
-                    top: _trackTop + 2,
-                    child: Container(
-                      width: 2,
-                      height: 6,
-                      color: scheme.outline.withValues(alpha: 0.5),
+        return GestureDetector(
+          key: const Key('шкала'),
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (d) => fromX(d.localPosition.dx) : null,
+          onHorizontalDragStart: enabled
+              ? (d) => fromX(d.localPosition.dx)
+              : null,
+          onHorizontalDragUpdate: enabled
+              ? (d) => fromX(d.localPosition.dx)
+              : null,
+          child: SizedBox(
+            height: math.max(minHeight, trackTop + 21 + tickHeight * 2.4),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Дорожка.
+                Positioned(
+                  left: pad,
+                  width: w,
+                  top: trackTop,
+                  child: Container(
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-            // Крупные деления и подписи.
-            for (var i = 0; i < scale.ticks.length; i += 1)
-              Positioned(
-                left: pad + (i / scale.tickCount) * w - _labelWidth / 2,
-                top: _trackTop + 2,
-                width: _labelWidth,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(width: 2, height: 10, color: scheme.outline),
-                    const SizedBox(height: 4),
-                    Text(
-                      formatNumber(scale.ticks[i], locale: locale),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                  ],
                 ),
-              ),
-            // Точный ответ.
-            if (revealed)
-              _ValueBubble(
-                left: answerPos,
-                value: formatNumber(question.answer, locale: locale),
-                color: scheme.tertiary,
-                onSurface: scheme.onTertiary,
-                offset: _bubbleOffset(answerPos, pos, c.maxWidth),
-                key: const Key('ответ'),
-              ),
-            // Маркер оценки пользователя.
-            _ValueBubble(
-              left: pos,
-              value: formatNumber(estimate, locale: locale),
-              color: scheme.primary,
-              onSurface: scheme.onPrimary,
-              offset: revealed && (answerPos - pos).abs() < 40 ? 44.0 : 0.0,
-              isMarker: true,
-              semanticsKey: const Key('маркер'),
-              semanticsLabel: L.f('sliderMarkerA11y', {'x': formatNumber(estimate, locale: locale)}),
+                // Мелкие деления.
+                if (minorCount > 0)
+                  for (var i = 0; i < scale.tickCount; i += 1)
+                    for (var j = 1; j <= minorCount; j += 1)
+                      Positioned(
+                        left:
+                            pad +
+                            (i + j / (minorCount + 1)) / scale.tickCount * w -
+                            1,
+                        top: trackTop + 2,
+                        child: Container(
+                          width: 2,
+                          height: 6,
+                          color: scheme.outline.withValues(alpha: 0.5),
+                        ),
+                      ),
+                // Крупные деления и подписи.
+                for (var i = 0; i < scale.ticks.length; i += 1)
+                  Positioned(
+                    left: pad + (i / scale.tickCount) * w - _labelWidth / 2,
+                    top: trackTop + 2,
+                    width: _labelWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(width: 2, height: 10, color: scheme.outline),
+                        const SizedBox(height: 4),
+                        Text(
+                          formatNumber(scale.ticks[i], locale: locale),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                Positioned(
+                  left: pos - 13,
+                  top: trackTop - 5,
+                  child: Icon(Icons.location_on, size: 26, color: pinColor),
+                ),
+                if (revealed) ...[
+                  Positioned(
+                    left: answerPos - 8,
+                    top: trackTop - 14,
+                    child: Icon(
+                      Icons.arrow_drop_down,
+                      size: 16,
+                      color: scheme.tertiary,
+                    ),
+                  ),
+                  Positioned(
+                    left: answerLeft,
+                    top:
+                        trackTop -
+                        gap -
+                        answerSize.height -
+                        (stagger ? estimateSize.height + gap : 0),
+                    width: answerSize.width,
+                    height: answerSize.height,
+                    child: _ValueBubble(
+                      key: const Key('ответ'),
+                      value: answerText,
+                      fill: scheme.tertiary,
+                      style: answerStyle,
+                    ),
+                  ),
+                ],
+                Positioned(
+                  left: estimateLeft,
+                  top: trackTop - gap - estimateSize.height,
+                  width: estimateSize.width,
+                  height: estimateSize.height,
+                  child: Semantics(
+                    key: const Key('маркер'),
+                    slider: true,
+                    label: L.f('sliderMarkerA11y', {'x': estimateText}),
+                    child: _ValueBubble(
+                      key: const Key('slider-estimate-value'),
+                      value: estimateText,
+                      fill: _estimateFill,
+                      style: estimateStyle,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      );
-    });
+          ),
+        );
+      },
+    );
   }
 
-  static const double _trackTop = 96.0;
   static const double _labelWidth = 48.0;
 
   double _sidePadding(double maxWidth, MathSliderScale scale) {
@@ -713,43 +888,57 @@ class _NumberLine extends StatelessWidget {
     return math.min(want, maxWidth * 0.12);
   }
 
-  double _bubbleOffset(double answerPos, double estimatePos, double maxWidth) {
-    // Если маркеры близко, разводим их по высоте: ответ выше.
-    if ((answerPos - estimatePos).abs() < 40) return -44.0;
-    return 0.0;
+  static TextStyle _bubbleStyle(Color ink, double size) => TextStyle(
+    color: ink,
+    fontWeight: FontWeight.w800,
+    fontSize: size,
+    height: 1.12,
+  );
+
+  static Size _valueSize(
+    BuildContext context,
+    String value,
+    TextStyle style,
+    double width,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: value,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final size = Size(
+      math.min(width, painter.width.ceilToDouble() + 24),
+      painter.height.ceilToDouble() + 12,
+    );
+    painter.dispose();
+    return size;
   }
 }
 
-/// Пузырёк со значением над маркером. При необходимости смещается внутрь поля.
 class _ValueBubble extends StatelessWidget {
   const _ValueBubble({
-    required this.left,
     required this.value,
-    required this.color,
-    required this.onSurface,
-    this.offset = 0.0,
-    this.isMarker = false,
-    this.semanticsKey,
-    this.semanticsLabel,
+    required this.fill,
+    required this.style,
     super.key,
   });
 
-  final double left;
   final String value;
-  final Color color;
-  final Color onSurface;
-  final double offset;
-  final bool isMarker;
-  final Key? semanticsKey;
-  final String? semanticsLabel;
+  final Color fill;
+  final TextStyle style;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bubble = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: color,
+        color: fill,
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
@@ -759,42 +948,9 @@ class _ValueBubble extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(
-        value,
-        style: TextStyle(
-          color: onSurface,
-          fontWeight: FontWeight.w800,
-          fontSize: 14,
-        ),
-      ),
-    );
-
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        bubble,
-        const SizedBox(height: 2),
-        Icon(
-          isMarker ? Icons.location_on : Icons.arrow_drop_down,
-          size: isMarker ? 26 : 22,
-          color: isMarker ? color : color.withValues(alpha: 0.9),
-        ),
-      ],
-    );
-
-    return Positioned(
-      left: left,
-      top: _NumberLine._trackTop - 44 + offset,
-      child: FractionalTranslation(
-        translation: const Offset(-0.5, 0),
-        child: semanticsKey != null
-            ? Semantics(
-                key: semanticsKey,
-                slider: true,
-                label: semanticsLabel,
-                child: content,
-              )
-            : content,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(value, style: style, maxLines: 1),
       ),
     );
   }
@@ -803,7 +959,12 @@ class _ValueBubble extends StatelessWidget {
 /// Фигура «интеграл-оценка»: рисуется ТЕМИ ЖЕ срезами, которыми считается
 /// площадь (`sampleAreaHeights`) — что видишь, то и считается.
 class _AreaPainter extends CustomPainter {
-  _AreaPainter({required this.area, required this.fill, required this.negative, required this.axis});
+  _AreaPainter({
+    required this.area,
+    required this.fill,
+    required this.negative,
+    required this.axis,
+  });
 
   final IntegralArea area;
   final Color fill, negative, axis;
