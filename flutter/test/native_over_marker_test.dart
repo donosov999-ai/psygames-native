@@ -49,7 +49,7 @@ void main() {
 
   setUp(() async {
     resetHarnessSingletons();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'psygames_first_run_done': '1'});
     state = await SharedState.open();
     await GameRules.load();
     await LevelRules.load();

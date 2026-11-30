@@ -79,10 +79,10 @@ void main() {
     expect(find.descendant(of: key('home-tokens'), matching: find.text('4321')), findsOneWidget);
   });
 
-  testWidgets('🔴 окно цели открывает своя модель (повод «неделя прошла»)', (t) async {
+  testWidgets('даже повод «неделя прошла» больше не открывает окно автоматически', (t) async {
     await mount(t, active: true);
     await t.pump(const Duration(milliseconds: 400));
-    expect(key('goal-sheet'), findsOneWidget);
+    expect(key('goal-sheet'), findsNothing);
   });
 
   testWidgets('события страницы — поверх своей модели: тост бонуса входа', (t) async {

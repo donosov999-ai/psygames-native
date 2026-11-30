@@ -77,7 +77,14 @@ function dartFiles(dir) {
 // (`levelDone` у «Лиц и имён», «Дворца памяти», «Пар слов») уцелели случайно:
 // тот же ключ зовётся у них ещё и через `L.t`. Ни одна проба этого не видит —
 // подстановка молча возвращает ключ, а не падает.
-const used = new Set();
+// Preserve strings shipped in the language/attention screens of the previous
+// mobile release, even where today's Dart code no longer calls them literally.
+const used = new Set([
+  'label_target_excl',
+  'auroraStandardProfile',
+  'pgStudyBasicWords', 'pgStudyIKnowTheBasics', 'pgStudyLessCommonWords',
+  'pgStudyQuestionsAboutTheMeaningOf',
+]);
 // ⚠️ Пробелы и перенос строки вокруг точки — тоже вызов: `dart format` разбивает длинную цепочку на
 // `L` и `.t('ключ')` следующей строкой, и слитный шаблон ключ терял (07.10.2026, «Коллекция»: экран
 // показал бы «collectionSub»).

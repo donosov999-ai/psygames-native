@@ -29,7 +29,7 @@ it('takes the active profile order from the same source as the catalogue', () =>
 it('does not reorder an explicitly authored grid or the night set', () => {
   const authored = заводскиеЗарядки.запас.день.slice(0, 2).reverse();
   const saved = { grid: { 1: { day: { 5: authored } } } };
-  const profile = { id: 'kids' };
+  const profile = { id: 'kids' } as const;
   expect(resolveSlotPlaylist(profile, 'day', 1, 5, undefined, saved).steps)
     .toEqual(authored);
   expect(resolveSlotPlaylist(profile, 'night', 1, 10, undefined, source).steps)

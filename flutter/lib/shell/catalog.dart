@@ -112,7 +112,8 @@ class CatalogFilter {
 String skillTitle(String key) => L.t(key);
 
 class Catalog {
-  Catalog({required this.categories, required this.games, required this.entries, this.names = const {}});
+  Catalog({required this.categories, required this.games, required this.entries,
+    this.names = const {}, this.hubMembership = const {}});
 
   final List<CatalogCategory> categories;
 
@@ -121,6 +122,10 @@ class Catalog {
 
   /// Всё, что находится поиском: игры, развилки, карточки за развилками — без повторов.
   final List<CatalogEntry> entries;
+
+  /// A game may already have a catalogue card or be listed in multiple hubs.
+  /// Preserve all factory memberships independently of route deduplication.
+  final Map<String, List<String>> hubMembership;
 
   /// Названия на других языках по ключу — см. [matches].
   final Map<String, List<String>> names;
@@ -227,7 +232,11 @@ class Catalog {
                 icon: m['icon'] as String? ?? 'apps',
               ));
     }
-    return Catalog(categories: cats, games: games, entries: entries.values.toList(), names: names);
+    return Catalog(categories: cats, games: games, entries: entries.values.toList(),
+      names: names, hubMembership: {
+        for (final h in hubCards.entries)
+          h.key: [for (final c in (h.value as List).cast<Map<String, dynamic>>()) c['route'] as String],
+      });
   }
 
   /// ⚠️ БАЙТАМИ, А НЕ `loadString`: больше 50 КБ он декодирует в `compute()`, и testWidgets
@@ -254,6 +263,7 @@ class Catalog {
         // Нет словаря — ищем по имени на экране и по адресу.
       }
     }
-    return Catalog(categories: base.categories, games: base.games, entries: base.entries, names: names);
+    return Catalog(categories: base.categories, games: base.games, entries: base.entries,
+      names: names, hubMembership: base.hubMembership);
   }
 }

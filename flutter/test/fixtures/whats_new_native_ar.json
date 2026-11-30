@@ -7,6 +7,15 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.11",
+   "date": "2026-11-30",
+   "items": [
+    "Choose from all profiles on one screen, with optional age and audience filters",
+    "Frequently played games and their categories move higher in your profile. All games stay available",
+    "Set an optional weekly goal instead of seeing a recurring streak prompt"
+   ]
+  },
+  {
    "version": "v2.74.10",
    "date": "2026-11-30",
    "items": [

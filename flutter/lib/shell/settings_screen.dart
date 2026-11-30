@@ -21,6 +21,7 @@ import 'package:ecosystem_coach/ecosystem_coach.dart' show CoachRole;
 import 'coach_bridge.dart';
 import 'hub_screen.dart' show HubCardTap;
 import 'l10n.dart';
+import 'profile_picker.dart';
 import 'profiles.dart';
 import 'progress_transfer.dart';
 import 'shared_state.dart';
@@ -499,6 +500,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _pickProfile() async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (ctx) =>
+      ProfilePicker(
+        profiles: _profiles, initial: _s.activeProfile, state: _s, origin: widget.origin,
+        onConfirm: (id) async {
+          await _switch(id);
+          if (ctx.mounted) Navigator.of(ctx).pop();
+        },
+      ),
+    ));
+  }
+
   String _desc(Profile p) => _profiles.desc(p.id);
 
   /// Лист деталей профиля (`Profile Detail Modal` веба): описание, хук, метки, игры, действие.
@@ -651,6 +664,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Text('👤 ${L.t('label_profile')}', style: TextStyle(color: text, fontSize: 17, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text(L.t('desc_profile_section'), style: TextStyle(color: sub, fontSize: 12, height: 1.4)),
+        OutlinedButton(
+          key: const ValueKey('settings-open-profile-picker'),
+          onPressed: _pickProfile,
+          child: Text(L.t('profilePickerTitle')),
+        ),
         if (personal.isNotEmpty) ...[label('👥 ${L.t('label_personal')}'), grid(personal)],
         if (themed.isNotEmpty) ...[
           label(L.t('label_themed_group')),

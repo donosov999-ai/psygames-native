@@ -101,7 +101,10 @@ import 'feedback_fab.dart';
 import 'feedback_screen.dart';
 import 'mic_permission.dart';
 import 'home_screen.dart';
-import 'profile_switcher.dart';
+import 'profile_picker.dart';
+import 'profile_picker_model.dart';
+import 'profiles.dart';
+import 'playing_affinity.dart';
 import 'screen_ui.dart';
 import 'screen_model_recovery.dart';
 import 'native_tabs.dart';
@@ -649,6 +652,9 @@ RouteAction routeAction(String? opened, String? next) {
 class _HybridAppState extends State<HybridApp> {
   late final WebViewController _c;
   bool _loading = true;
+  late bool _firstProfile;
+  late Future<Profiles> _firstProfiles;
+  bool _nativeFirstGame = false;
 
 
   /// Экран сняли МЫ, потому что страница ушла вперёд, — а не человек кнопкой.
@@ -872,7 +878,57 @@ class _HybridAppState extends State<HybridApp> {
   }
 
   /// Чип профиля на нативной Главной — нативный переключатель профилей (5b3513bd).
-  void _openSwitcher() => openProfileSwitcher(context, widget.server.origin, state: widget.state);
+  Future<void> _openSwitcher() async {
+    final plist = Profiles.current.list.isEmpty ? await Profiles.load() : Profiles.current;
+    if (!mounted || plist.list.isEmpty) return;
+    final old = widget.state.activeProfile;
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (ctx) =>
+      ProfilePicker(
+        profiles: plist, initial: old, state: widget.state, origin: widget.server.origin,
+        onConfirm: (id) async {
+          if (await plist.switchTo(widget.state, id) && ctx.mounted) Navigator.of(ctx).pop();
+        },
+      ),
+    ));
+    if (mounted && old != widget.state.activeProfile) {
+      await _c.runJavaScript(widget.state.bootstrapJs());
+      if (mounted) await _c.runJavaScript('location.reload();');
+    }
+  }
+
+  Future<void> _finishProfile(String id, {required bool play}) async {
+    await finishFirstProfile(widget.state, id);
+    String? game;
+    if (play) {
+      try {
+        final catalog = await Catalog.load();
+        game = firstProfileGame(id, catalog, HybridApp.native.containsKey);
+      } catch (_) {
+        // Saving a profile must still succeed if a bundled catalogue is unreadable.
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _firstProfile = false;
+      _nativeTab = '/';
+    });
+    if (game case final route?) {
+      _nativeFirstGame = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_playFirstGame(route)));
+    }
+    // The picker and first native game never wait for a WebView model.
+    unawaited(_c.loadRequest(Uri.parse('${widget.server.origin}/')).catchError((Object _) {}));
+  }
+
+  Future<void> _playFirstGame(String url) async {
+    try {
+      if (!mounted || _openedRoute != null) return;
+      final uri = Uri.parse(url);
+      await _openNative(uri.path, query: {...uri.queryParameters, 'auto': '1', 'diff': 'easy'});
+    } finally {
+      _nativeFirstGame = false;
+    }
+  }
 
   /// Нажатие на нижнюю вкладку: тело переключается сразу, страница уводится `router.replace`.
   Future<void> _selectTab(String route) async {
@@ -1023,10 +1079,17 @@ class _HybridAppState extends State<HybridApp> {
         final url = '${m['url']}';
         if (_onPagePath(url)) {
           // Страница пришла на нативную вкладку: экран поверх, если он был, уходит вместе с ней.
-          if (_openedRoute != null) _closeNativeBecausePageMoved();
+          if (_openedRoute != null && !(_nativeFirstGame && _nativeTab == '/')) {
+            _closeNativeBecausePageMoved();
+          }
           return;
         }
         final route = HybridApp.routeOf(url);
+        final visited = Uri.tryParse(url);
+        if (route == null && visited != null &&
+            visited.path.startsWith('/games/') && !visited.path.endsWith('-hub')) {
+          unawaited(rememberGameLaunch(widget.state, visited).catchError((Object _) {}));
+        }
         final incomingOwner = WarmupOwner.fromQuery(HybridApp.queryOf(url));
         final action = _openedRoute == route && _openedRoute != null &&
                 incomingOwner != _openedWarmupOwner
@@ -1062,6 +1125,10 @@ class _HybridAppState extends State<HybridApp> {
   @override
   void initState() {
     super.initState();
+    _firstProfile = HybridApp.startRoute.isEmpty && needsFirstProfile(widget.state.snapshot());
+    if (_firstProfile) {
+      _firstProfiles = Profiles.current.list.isEmpty ? Profiles.load() : Future.value(Profiles.current);
+    }
     // Ступень-переход (level_transition.dart) открывает чужую игру по маршруту — экраны
     // знает только оболочка.
     LevelTransition.resolve = (url) {
@@ -1156,13 +1223,15 @@ class _HybridAppState extends State<HybridApp> {
           }
           if (mounted) setState(() => _loading = false);
         },
-      ))
+      ));
       // 🔴 КОРЕНЬ, А НЕ /index.html. Замер 23.09.2026: по адресу `/index.html`
       // приложение грузится целиком (связка на 29,7 МБ доезжает), но
       // маршрутизатор такого маршрута не знает и показывает «страница не
       // найдена» — в журнале это видно по запросу unmatched.png. Корень он
       // разбирает как главную.
-      ..loadRequest(Uri.parse('${widget.server.origin}${HybridApp.startRoute}'));
+    if (!_firstProfile) {
+      unawaited(_c.loadRequest(Uri.parse('${widget.server.origin}${HybridApp.startRoute}')));
+    }
     // 🔴 СМЕНИЛАСЬ ВЛОЖЕННАЯ СБОРКА — СБРАСЫВАЕМ КЭШ WebView.
     //
     // 📍 Отчёт Дениса 24.09.2026 (71a0c36e): после обновления «картинки пропали
@@ -1534,6 +1603,11 @@ class _HybridAppState extends State<HybridApp> {
                 )
             : HybridApp.shell[route];
     if (build == null) return false;
+    if (game != null) {
+      unawaited(rememberGameLaunch(
+        widget.state, Uri(path: route, queryParameters: query),
+      ).catchError((Object _) {}));
+    }
     _openedRoute = route;
     _openedWarmupOwner = WarmupOwner.fromQuery(query);
     final over = _markNativeOver(route);
@@ -1744,6 +1818,27 @@ class _HybridAppState extends State<HybridApp> {
 
   @override
   Widget build(BuildContext context) {
+    if (_firstProfile) {
+      return FutureBuilder<Profiles>(
+        future: _firstProfiles,
+        builder: (context, snapshot) {
+          if (snapshot.data case final profiles? when profiles.list.isNotEmpty) {
+            return ProfilePicker(
+              profiles: profiles, initial: 'free', state: widget.state, origin: widget.server.origin,
+              onConfirm: (id) => _finishProfile(id, play: true),
+              onSkip: () => _finishProfile('free', play: false),
+            );
+          }
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          }
+          return ProfilePicker(
+            profiles: Profiles.empty, initial: 'free',
+            onConfirm: (_) async {}, onSkip: () => _finishProfile('free', play: false),
+          );
+        },
+      );
+    }
     final path = _nativeTab ?? _pagePath;
     final readableTab = AuroraReadability.tab(context, path);
     final bar = _tabsReady && NativeTabs.barVisible(path);

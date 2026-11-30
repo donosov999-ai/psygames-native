@@ -6,31 +6,9 @@
  "closeLabel": "Close",
  "profiles": [
   {
-   "id": "odv999",
-   "name": "ODV999",
-   "desc": "All 131 games · Warm-up · Financial · Assessment",
-   "minutes": "⏱ 5-40 min",
-   "wallet": null,
-   "badge": "/assets/assets/images/profiles/odv999.webp",
-   "emoji": "🛠",
-   "color": "#fbbf24",
-   "active": false
-  },
-  {
-   "id": "whatsnew",
-   "name": "What's new",
-   "desc": "New and reworked over 3 months",
-   "minutes": "⏱ 5-15 min",
-   "wallet": null,
-   "badge": null,
-   "emoji": "🆕",
-   "color": "#22c55e",
-   "active": false
-  },
-  {
    "id": "women",
    "name": "Micro-relax",
-   "desc": "Addictive casual games for micro-breaks: pairs, spot-the-difference, hidden object, sudoku",
+   "desc": "A profile for women with its own game recommendations, workout selection and appearance.",
    "minutes": "⏱ 5-10 min",
    "wallet": null,
    "badge": "/assets/assets/images/profiles/women.webp",
@@ -41,7 +19,7 @@
   {
    "id": "free",
    "name": "Standard",
-   "desc": "13 trainers · a curated set to start with",
+   "desc": "A general-purpose game order, workout selection and default appearance.",
    "minutes": "⏱ 3-10 min",
    "wallet": null,
    "badge": "/assets/assets/images/profiles/free.webp",
@@ -117,7 +95,7 @@
   },
   {
    "id": "nzt48",
-   "name": "NZT-48 (full)",
+   "name": "NZT-48",
    "desc": "Full prefrontal battery · maximum",
    "minutes": "⏱ 25-40 min",
    "wallet": null,

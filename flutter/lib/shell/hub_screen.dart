@@ -15,6 +15,7 @@ import 'shared_level_store.dart';
 import 'l10n.dart';
 import 'profiles.dart';
 import 'profile_order.dart';
+import 'playing_affinity.dart';
 import 'shared_state.dart';
 import 'suite_switch.dart';
 import 'web_theme.dart';
@@ -272,6 +273,7 @@ String? hubIconFile(Map<String, dynamic> index, HubCard c) =>
 
 class _HubScreenState extends State<HubScreen> {
   List<HubCard>? _cards;
+  bool _adaptiveOrder = true;
   final _groupMembers = <String, List<HubCard>>{};
   final _groupRepresentatives = <String, HubCard>{};
   final _unrankedModes = <String>{};
@@ -387,6 +389,7 @@ class _HubScreenState extends State<HubScreen> {
       }
     }
     final useRecommendations = items == null;
+    _adaptiveOrder = useRecommendations;
     // 2. Раскладки, выгруженные из заводского файла состава (`layouts`).
     final layouts = bundle['layouts'] as Map<String, dynamic>?;
     if (items == null) {
@@ -1102,7 +1105,7 @@ class _HubScreenState extends State<HubScreen> {
     final scheme = Theme.of(context).colorScheme;
     final all = _cards;
     final seen = <String>{};
-    final cards = all == null
+    final visible = all == null
         ? null
         : [
             for (final card in all)
@@ -1115,6 +1118,15 @@ class _HubScreenState extends State<HubScreen> {
                   ))
                 _groupRepresentatives[card.route] ?? card,
           ];
+    final affinity = PlayingAffinity.from(widget.state);
+    final cards = visible == null || !_adaptiveOrder ? visible : PlayingAffinity.promote(visible, (card) {
+      var top = affinity.score(card.route, card.levelKey);
+      for (final mode in _groupMembers[card.route] ?? const <HubCard>[]) {
+        final score = affinity.score(mode.route, mode.levelKey);
+        if (score > top) top = score;
+      }
+      return top;
+    });
     final skills = all == null ? const <String>[] : _skills(all);
     if (ChromeArt.aurora(context)) return _aurora(cards, skills);
     return Scaffold(

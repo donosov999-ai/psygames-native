@@ -28,6 +28,7 @@ import 'training_history.dart' show Wall, deviceWall;
 import 'walking_pet.dart' show PetFrames, PetSpec;
 import 'coach_bridge.dart' show PsyGamesCoach;
 import 'web_theme.dart';
+import 'weekly_rhythm.dart';
 
 /// ГЛАВНАЯ «/» НА FLUTTER — ПЕРЕНОС `frontend/app/index.tsx`, А НЕ НОВЫЙ РИСУНОК (задача 7c88c0b8).
 ///
@@ -101,7 +102,6 @@ double _d(Object? v, [double f = 0]) => v is num ? v.toDouble() : f;
 
 class _HomeScreenState extends State<HomeScreen> {
   CatalogKit? _kit;
-  bool _sheetOpen = false;
 
   // ── Своя модель (вариант Б) ──
   ({HomeInputsData inputs, HomeData home, Profiles profiles})? _data;
@@ -209,33 +209,26 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  bool get _onScreen => widget.active;
-
-  @override
-  void didUpdateWidget(HomeScreen old) {
-    super.didUpdateWidget(old);
-    if (old.active != widget.active) WidgetsBinding.instance.addPostFrameCallback((_) => _onModel());
-  }
-
   void _act(String action, [List<Object?> args = const []]) => ScreenUi.act(HomeScreen.route, action, args);
 
   String _url(String u) => u.startsWith('http') ? u : '${widget.origin}$u';
 
-  /// Окно цели серии — поверх всего экрана с полосой, как `Modal` веба; открывается и закрывается моделью.
-  void _onModel() {
-    if (!mounted) return;
-    final sheet = _map(_shown.value?['goalSheet']);
-    if (sheet.isNotEmpty && !_sheetOpen && _onScreen) {
-      _sheetOpen = true;
-      showGeneralDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        barrierColor: const Color(0x8C000000),
-        pageBuilder: (ctx, _, _) => _GoalSheet(model: _shown, origin: widget.origin, close: () => Navigator.of(ctx).pop(), act: _act),
-      ).whenComplete(() => _sheetOpen = false);
-    } else if ((sheet.isEmpty || !_onScreen) && _sheetOpen) {
-      Navigator.of(context).maybePop();
+  Widget? _savedGoal(_M m) {
+    if (widget.state.get('psygames_streak_goal_${widget.state.activeProfile}') == null ||
+        _map(m['goalSheet']).isEmpty) {
+      return null;
     }
+    return TextButton(
+      key: const ValueKey('home-saved-series-goal'),
+      onPressed: () => showGeneralDialog<void>(
+        context: context,
+        pageBuilder: (ctx, _, _) => _GoalSheet(
+          model: _shown, origin: widget.origin,
+          close: () => Navigator.of(ctx).pop(), act: _act,
+        ),
+      ),
+      child: Text(L.t('rhythmReviewLegacy')),
+    );
   }
 
   @override
@@ -248,7 +241,6 @@ class _HomeScreenState extends State<HomeScreen> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
             _shown.value = m;
-            _onModel();
           });
         }
         if (m == null) {
@@ -328,6 +320,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       else ...[
                         ?_coachTasks(),
                         for (final b in _list(m['blocks'])) _block(context, b),
+                        WeeklyRhythmCard(state: widget.state),
+                        ?_savedGoal(m),
                       ],
                     ],
                   ),
@@ -396,6 +390,8 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final k in order) {
       if (k == '#stats') {
         out.add(top.stats(context));
+        out.add(WeeklyRhythmCard(state: widget.state));
+        if (_savedGoal(m) case final goal?) out.add(goal);
         continue;
       }
       for (var i = 0; i < blocks.length; i++) {

@@ -300,6 +300,7 @@ flutter:
     # Иконки игр «поле в миниатюре» для строк развилок — выгрузка веб-реестра
     # (flutter/tools/embed-game-icons.mjs), не править руками.
     - assets/game_icons/
+    - assets/profile_picker/
     # Isolated Aurora catalogue artwork. Classic and the source icon registry stay intact.
     - assets/hub_art/index.json
     - assets/hub_art/light/

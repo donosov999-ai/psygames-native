@@ -72,8 +72,9 @@ describe('переключатель профилей под оболочкой'
     const { last, r, TestRenderer } = await смонтировать(true);
     const m = last();
     expect(m).toBeTruthy();
-    const { PROFILES } = require('@/src/constants/profiles');
-    expect([...m.profiles.map((p: any) => p.id)].sort()).toEqual(PROFILES.map((p: any) => p.id).sort());
+    const { SELECTABLE_PROFILES } = require('@/src/constants/profiles');
+    expect([...m.profiles.map((p: any) => p.id)].sort())
+      .toEqual(SELECTABLE_PROFILES.map((p: any) => p.id).sort());
     expect(m.profiles.filter((p: any) => p.active).map((p: any) => p.id)).toEqual([m.activeId]);
     for (const p of m.profiles) expect([p.id, typeof p.name, typeof p.desc]).toEqual([p.id, 'string', 'string']);
     expect(Object.keys((globalThis as any).__psyScreenUi?.['#switcher'] ?? {})).toEqual(['switch']);

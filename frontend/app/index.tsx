@@ -66,7 +66,6 @@ import { weakestDomainGame } from '@/src/services/assessment';
 import { getSessions, GameSession } from '@/src/services/api';
 import { todayEarnings, TodaySummary, DAY_STREAK_FOR_MULT, loadDayMarks } from '@/src/services/earn';
 import DailyGoalCard from '@/src/components/DailyGoalCard';
-import StreakGoalSheet from '@/src/components/StreakGoalSheet';
 import {
   askReason, goalReward, loadGoalAskedAt, loadStreakGoal, noticeReached, rememberAsked,
   saveStreakGoal, startGoal, GOAL_DAYS, type AskReason, type GoalDays, type StreakGoal,
@@ -453,7 +452,9 @@ function FullHome() {
       // Первый вход в каждый профиль → выбор одной из трёх игр. Старый глобальный
       // psygames_onboarded мигрируется внутри сервиса, чтобы существующих людей
       // не встречать новым экраном внезапно после обновления.
-      if (await shouldOpenOnboardingPicker(profile.id)) {
+      const nativeHost = typeof window !== 'undefined' && typeof
+        (window as unknown as { PsyBridge?: { postMessage?: unknown } }).PsyBridge?.postMessage === 'function';
+      if (!nativeHost && await shouldOpenOnboardingPicker(profile.id)) {
         if (active) {
           router.replace('/onboarding' as any);
         }
@@ -1109,19 +1110,6 @@ function FullHome() {
             Закрытая на сегодня карточка не рисуется вовсе (state='hidden' → null),
             места под собой не оставляет и вернётся только завтра. */}
         {/* Окно цели поверх экрана — только когда для него есть повод. */}
-        {goalAsk !== null && goalSuggestion !== null && (
-          <StreakGoalSheet
-            reason={goalAsk}
-            suggestion={goalSuggestion}
-            today={{ games: today.rounds, tokens: today.total, streak: today.dayStreak }}
-            language={language}
-            petSkin={petSkin}
-            colors={colors}
-            t={t}
-            onPick={onGoalPick}
-            onSkip={onGoalSkip}
-          />
-        )}
         {показыватьБлок('цель_дня', блокиГлавной) && (
         <DailyGoalCard
           state={goalCard.state}

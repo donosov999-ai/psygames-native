@@ -182,8 +182,13 @@ void main() {
     expect(tabs, ['/games', '/games']);
   });
 
-  testWidgets('🔴 окно цели серии: открывается моделью поверх, выбор уходит вебу и закрывает окно', (t) async {
+  testWidgets('обновление не открывает окно серии; сохранённая цель доступна по нажатию', (t) async {
+    await state.set('psygames_streak_goal_${state.activeProfile}', '{"days":7,"startedAt":"2026-11-20"}');
     await mount(t, sheet: true);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(key('goal-sheet'), findsNothing);
+    await scrollTo(t, 'home-saved-series-goal');
+    await t.tap(key('home-saved-series-goal'));
     await t.pump(const Duration(milliseconds: 400));
     expect(key('goal-sheet'), findsOneWidget);
     expect(key('goal-option-7'), findsOneWidget);

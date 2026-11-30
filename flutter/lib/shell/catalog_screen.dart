@@ -7,6 +7,7 @@ import 'catalog_kit.dart';
 import 'game_tile.dart';
 import 'hub_screen.dart';
 import 'profile_order.dart';
+import 'playing_affinity.dart';
 import 'l10n.dart';
 import 'profiles.dart';
 import 'shared_state.dart';
@@ -63,6 +64,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String _query = '';
   CatalogFilter? _filter;
   final _search = TextEditingController();
+  ({String profile, String? sessions, String? launches})? _usage;
+
+  void _onHistory() {
+    final s = widget.state;
+    final next = (profile: s.activeProfile, sessions: s.get('psygames_sessions'),
+      launches: s.get('psygames_play_affinity_v1_${s.activeProfile}'));
+    if (next == _usage) return;
+    _usage = next;
+    if (mounted) setState(() {});
+  }
 
   // Заголовки групп в списке фильтра — неактивные строки со своими значениями: у
   // выпадающего списка значение каждой строки обязано быть единственным.
@@ -75,11 +86,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
     _query = widget.initialQuery.trim();
     _filter = widget.initialFilter;
     _search.text = _query;
+    widget.state.writes.addListener(_onHistory);
     _boot();
   }
 
   @override
   void dispose() {
+    widget.state.writes.removeListener(_onHistory);
     _search.dispose();
     super.dispose();
   }
@@ -370,15 +383,22 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final shown = c.sectionGames(v.games);
     final preferredHubs = ProfileOrder.hubs(widget.state.activeProfile);
     final preferredGames = ProfileOrder.rankedGames(widget.state.activeProfile);
+    final affinity = PlayingAffinity.from(widget.state);
+    final hubScores = affinity.hubs(c);
+    int activity(CatalogEntry e) => e.hub
+        ? (hubScores[e.route] ?? 0)
+        : affinity.score(e.route, e.id);
     final preferredCategories = [
       for (final route in preferredHubs)
         for (final g in shown)
           if (g.hub && g.route == route) ?g.category,
     ];
-    final categories = ProfileOrder.first(
-      c.categories, preferredCategories, (cat) => cat.id,
+    final categories = PlayingAffinity.promote(
+      ProfileOrder.first(c.categories, preferredCategories, (cat) => cat.id),
+      (cat) => shown.where((e) => e.category == cat.id)
+          .fold(0, (int top, e) => activity(e) > top ? activity(e) : top),
     );
-    List<CatalogEntry> inCategory(String id) => [
+    List<CatalogEntry> inCategory(String id) => PlayingAffinity.promote([
       ...ProfileOrder.first(
         shown.where((g) => g.category == id && g.hub).toList(),
         preferredHubs,
@@ -389,7 +409,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         preferredGames,
         (card) => card.route,
       ),
-    ];
+    ], activity);
     var entryIndex = 0;
     final entryOrder = <CatalogEntry, int>{
       for (final cat in categories)
@@ -458,11 +478,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Widget _flat(Catalog c) {
     final sorted = c.find(_query, _filter)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    final found = _query.trim().isEmpty && _filter?.value == CatalogFilter.hubsValue
-        ? ProfileOrder.first(
-            sorted, ProfileOrder.hubs(widget.state.activeProfile), (card) => card.route,
-          )
-        : sorted;
+    var found = sorted;
+    if (_query.trim().isEmpty && _filter?.value == CatalogFilter.hubsValue) {
+      final scores = PlayingAffinity.from(widget.state).hubs(c);
+      found = PlayingAffinity.promote(
+        ProfileOrder.first(sorted, ProfileOrder.hubs(widget.state.activeProfile), (card) => card.route),
+        (card) => scores[card.route] ?? 0,
+      );
+    }
     if (found.isEmpty) {
       return Padding(
         key: const ValueKey('catalog-nothing'),

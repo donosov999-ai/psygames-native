@@ -17,6 +17,7 @@ import 'shared_state.dart';
 import 'stats_model.dart';
 import 'training_history.dart' show Wall, deviceWall;
 import 'web_theme.dart';
+import 'weekly_rhythm.dart';
 
 /// «ПРОГРЕСС» `/statistics` НА FLUTTER — ПЕРЕНОС `frontend/app/statistics.tsx` (задача 6ff4a966, правило 4e679f41).
 ///
@@ -339,6 +340,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                   m: m,
                                   primary: primary,
                                   onChooseGame: () => widget.onTab('/games'),
+                                  rhythmState: scope['isAll'] == true ? null : widget.state,
                                 )
                               : _History(
                                   m: m,
@@ -349,7 +351,8 @@ class _StatsScreenState extends State<StatsScreen> {
                         ),
                       )
                     : _tab == 'summary'
-                    ? _Summary(m: m, primary: primary)
+                    ? _Summary(m: m, primary: primary,
+                        rhythmState: scope['isAll'] == true ? null : widget.state)
                     : _History(
                         m: m,
                         primary: primary,
@@ -441,10 +444,11 @@ EdgeInsets _scrollPad(BuildContext context) => EdgeInsets.fromLTRB(
 );
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.m, required this.primary, this.onChooseGame});
+  const _Summary({required this.m, required this.primary, this.onChooseGame, this.rhythmState});
   final _M m;
   final Color primary;
   final VoidCallback? onChooseGame;
+  final SharedState? rhythmState;
 
   @override
   Widget build(BuildContext context) {
@@ -475,6 +479,7 @@ class _Summary extends StatelessWidget {
       key: const ValueKey('stats-summary'),
       padding: _scrollPad(context),
       children: [
+        if (rhythmState case final state?) WeeklyRhythmCard(state: state, inProgress: true),
         Container(
           key: const ValueKey('stats-hero'),
           margin: const EdgeInsets.only(bottom: 14),

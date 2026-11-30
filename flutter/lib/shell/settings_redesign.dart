@@ -225,6 +225,11 @@ extension _SettingsRedesign on _SettingsScreenState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        OutlinedButton(
+          key: const ValueKey('settings-open-profile-picker'),
+          onPressed: _pickProfile,
+          child: Text(L.t('profilePickerTitle')),
+        ),
         if (_profiles.publicGameCount > 0)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
@@ -254,7 +259,7 @@ extension _SettingsRedesign on _SettingsScreenState {
                   ),
                   subtitle: Text(
                     [
-                      p.id == 'free' ? L.t('auroraStandardProfile') : _desc(p),
+                      _desc(p),
                       if (p.sessionMinutes != null)
                         '${p.sessionMinutes!} ${L.t('unitMin')}',
                     ].where((s) => s.isNotEmpty).join(' · '),
