@@ -1780,6 +1780,7 @@ class _HybridAppState extends State<HybridApp> {
         nativeNext,
         query: {
           ...HybridApp.queryOf(next),
+          ...result.launchParams,
           if (result.groupedMode) 'hubModePicked': '1',
           if (route.startsWith('/games/') && nativeNext.startsWith('/games/'))
             'hubLevelSetup': '1',

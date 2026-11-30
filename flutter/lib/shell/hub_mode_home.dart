@@ -1,0 +1,288 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../games/puzzles/engine.dart';
+import '../games/puzzles/ladder.dart';
+import 'aurora_glass.dart';
+import 'chrome_art.dart';
+import 'game_shell.dart' show GameExit, GameHeaderBug;
+import 'hub_mode_picker.dart';
+import 'l10n.dart';
+import 'level_map.dart';
+import 'shared_level_store.dart';
+import 'shared_state.dart';
+import 'tab_chrome.dart';
+
+/// A read-only entry screen. It never creates the underlying game widget,
+/// changes ladders, or starts a timer until the user presses Start.
+class HubModeHome extends StatefulWidget {
+  const HubModeHome({super.key, required this.mode, required this.state});
+
+  final HubModeOption mode;
+  final SharedState state;
+
+  static const _durations = [30, 60, 90];
+
+  static bool _hasDuration(HubModeOption mode) =>
+      mode.route == '/games/math-sprint';
+
+  static String _durationKey(SharedState state) =>
+      'psygames_math_sprint_duration_${state.activeProfile}';
+
+  static int _duration(SharedState state) {
+    final value = int.tryParse(state.get(_durationKey(state)) ?? '');
+    return _durations.contains(value) ? value! : 60;
+  }
+
+  static Map<String, String> quickParams(
+    HubModeOption mode,
+    SharedState state,
+  ) => {'auto': '1', if (_hasDuration(mode)) 'duration': '${_duration(state)}'};
+
+  @override
+  State<HubModeHome> createState() => _HubModeHomeState();
+}
+
+class _HubModeHomeState extends State<HubModeHome> {
+  HubModeOption get _mode => widget.mode;
+  late final SharedLevelStore _store = SharedLevelStore(widget.state);
+  late int _duration = HubModeHome._duration(widget.state);
+  late final _progress = _load();
+  int? _selectedLevel;
+  bool _starting = false;
+
+  Future<({int current, int best, int last, Map<int, int> stars})?>
+  _load() async {
+    final key = _mode.levelKey;
+    if (key == null) return null;
+    final current = await _store.readInt('$key.level') ?? 1;
+    final best = math.max(
+      1,
+      math.max(current, await _store.readInt('$key.best') ?? 1),
+    );
+    final route = Uri.parse(_mode.route);
+    var last = math.min(999, best + 4);
+    if (route.path == '/games/puzzles') {
+      // Use the same finite authored/engine ladder as the actual puzzle.
+      // If unavailable, never advertise locked tiers we cannot prove exist.
+      last = best;
+      try {
+        await PuzzleModes.load();
+        final mode = PuzzleModes.all[route.queryParameters['mode']];
+        if (mode != null) {
+          if (mode.steps.isNotEmpty) {
+            last = mode.steps.length;
+          } else {
+            final engine = TathamEngine.openPlatform();
+            final index = engine.indexOf(mode.engineName);
+            if (index >= 0) last = resolveSteps(mode, engine, index).length;
+          }
+        }
+      } catch (_) {
+        // The game itself owns the engine and will report any startup error.
+      }
+    }
+    return (
+      current: current.clamp(1, last),
+      best: best.clamp(1, last),
+      last: last,
+      stars: await _store.readStars(key),
+    );
+  }
+
+  Future<void> _start() async {
+    if (_starting) return;
+    setState(() => _starting = true);
+    if (HubModeHome._hasDuration(_mode)) {
+      try {
+        await widget.state.set(
+          HubModeHome._durationKey(widget.state),
+          '$_duration',
+        );
+      } catch (_) {
+        // A storage failure must not stop the explicitly requested round.
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop<HubModeHomeChoice>((
+      tab: null,
+      params: {
+        'auto': '1',
+        if (HubModeHome._hasDuration(_mode)) 'duration': '$_duration',
+        if (_selectedLevel case final level?) 'menuReplayLevel': '$level',
+      },
+    ));
+  }
+
+  Widget _preview(BuildContext context) {
+    final theme = Theme.of(context);
+    final art = _mode.art;
+    return Card(
+      key: const Key('hub-mode-home-preview'),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 146,
+        child: Center(
+          child: HubModeHome._hasDuration(_mode)
+              ? Text('37 + 23 = ?', style: theme.textTheme.headlineLarge)
+              : art == null
+              ? Icon(_mode.icon, size: 56)
+              : Image.asset(
+                  art,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => Icon(_mode.icon, size: 56),
+                ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final aurora = ChromeArt.aurora(context);
+    final dark = theme.brightness == Brightness.dark;
+    final back = BackButton(onPressed: () => Navigator.of(context).pop());
+    final report = GameExit.feedback;
+    final bug = report == null ? null : GameHeaderBug(onPressed: report);
+    final rules = _mode.description.isEmpty
+        ? null
+        : IconButton(
+            tooltip: L.t('btn_rules'),
+            icon: const Icon(Icons.school_outlined),
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              builder: (context) => SafeArea(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(_mode.description),
+                ),
+              ),
+            ),
+          );
+    final content = Column(
+      children: [
+        if (aurora)
+          AuroraTabHeader(
+            route: '/games',
+            title: _mode.name,
+            leading: back,
+            maxTitleLines: 1,
+            trailingAction: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [?rules, ?bug],
+            ),
+            // This is a nested screen; back leads to the same mini-hub.
+            onOpen: (tab) =>
+                Navigator.of(context)
+                    .pop<HubModeHomeChoice>((tab: tab, params: const {})),
+          ),
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  if (aurora) ...[
+                    Text(_mode.name, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 12),
+                  ],
+                  _preview(context),
+                  if (_mode.description.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(_mode.description),
+                  ],
+                  if (HubModeHome._hasDuration(_mode)) ...[
+                    const SizedBox(height: 18),
+                    Text(L.t('duration'), style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final value in HubModeHome._durations)
+                          ChoiceChip(
+                            key: ValueKey('hub-mode-duration-$value'),
+                            label: Text('$value ${L.t('seconds')}'),
+                            selected: _duration == value,
+                            onSelected: (_) =>
+                                setState(() => _duration = value),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  FutureBuilder(
+                    future: _progress,
+                    builder: (context, snapshot) {
+                      final progress = snapshot.data;
+                      if (progress == null) return const SizedBox.shrink();
+                      return LevelSetupTrail(
+                        current: _selectedLevel ?? progress.current,
+                        best: progress.best,
+                        last: progress.last,
+                        stars: progress.stars,
+                        onPick: (value) =>
+                            setState(() => _selectedLevel = value),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SizedBox(
+              width: double.infinity,
+              child: DecoratedBox(
+                decoration: aurora
+                    ? AuroraGlass.primary(dark)
+                    : const BoxDecoration(),
+                child: FilledButton.icon(
+                  key: const Key('hub-mode-home-start'),
+                  onPressed: _starting ? null : _start,
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(L.t('start')),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    backgroundColor: aurora ? Colors.transparent : null,
+                    foregroundColor: aurora
+                        ? AuroraGlass.palette(dark).onPrimary
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    return Scaffold(
+      key: const Key('hub-mode-home'),
+      appBar: aurora
+          ? null
+          : AppBar(
+              leading: back,
+              title: Text(
+                _mode.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [?rules, ?bug],
+            ),
+      body: aurora
+          ? DecoratedBox(
+              decoration: AuroraGlass.backdrop(dark),
+              child: SafeArea(bottom: false, child: content),
+            )
+          : content,
+    );
+  }
+}

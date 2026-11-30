@@ -7,6 +7,7 @@ import 'aurora_glass.dart';
 import 'catalog.dart';
 import 'chrome_art.dart';
 import 'hub_art.dart';
+import 'hub_mode_home.dart';
 import 'hub_mode_picker.dart';
 import 'native_tabs.dart';
 import 'tab_chrome.dart';
@@ -50,6 +51,7 @@ class HubScreen extends StatefulWidget {
     this.modeGroups = const [],
     this.sections = const [],
     this.otherSectionTitle,
+    this.modeHomes = false,
   });
 
   final SharedState state;
@@ -80,6 +82,7 @@ class HubScreen extends StatefulWidget {
   /// Optional groups for display only; launch and save identifiers stay on
   /// each original card. The same hub search also sees the nested modes.
   final List<HubModeGroup> modeGroups;
+  final bool modeHomes;
   final List<HubGridSection> sections;
   final String? otherSectionTitle;
 
@@ -657,6 +660,7 @@ class _HubScreenState extends State<HubScreen> {
 
   Future<void> _openCard(HubCard c) async {
     var route = c.route;
+    var params = const <String, String>{};
     final group = _groupMembers[route];
     if (group != null) {
       final scheme = Theme.of(context).colorScheme;
@@ -676,6 +680,17 @@ class _HubScreenState extends State<HubScreen> {
             title: c.name,
             initialRoute: matched,
             tabAccent: WebTheme.accent(widget.state),
+            openSetup: !widget.modeHomes
+                ? null
+                : (context, mode) => Navigator.of(context).push(
+                    MaterialPageRoute<HubModeHomeChoice>(
+                      builder: (_) =>
+                          HubModeHome(mode: mode, state: widget.state),
+                    ),
+                  ),
+            quickParams: !widget.modeHomes
+                ? null
+                : (mode) => HubModeHome.quickParams(mode, widget.state),
             options: [
               for (final mode in group)
                 (
@@ -687,6 +702,10 @@ class _HubScreenState extends State<HubScreen> {
                   level: _unrankedModes.contains(mode.route)
                       ? null
                       : _levels[mode.route] ?? 1,
+                  levelKey: _unrankedModes.contains(mode.route)
+                      ? null
+                      : mode.levelKey ??
+                            mode.route.split('/').last.replaceAll('-', '_'),
                 ),
             ],
           ),
@@ -698,11 +717,14 @@ class _HubScreenState extends State<HubScreen> {
         return;
       }
       route = selected.route;
+      params = selected.params;
     }
     if (widget.onCardTap != null) {
       widget.onCardTap!(route);
     } else {
-      Navigator.of(context).pop(HubCardTap(route, groupedMode: group != null));
+      Navigator.of(context).pop(
+        HubCardTap(route, groupedMode: group != null, launchParams: params),
+      );
     }
   }
 
@@ -977,13 +999,14 @@ class _HubScreenState extends State<HubScreen> {
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                          DefaultTextStyle(
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              color: scheme.onSurfaceVariant,
+                          if (!group || !widget.modeHomes)
+                            DefaultTextStyle.merge(
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              child: _subtitle(c, scheme),
                             ),
-                            child: _subtitle(c, scheme),
-                          ),
                           if (!group)
                             Text(
                               level,
@@ -1119,14 +1142,16 @@ class _HubScreenState extends State<HubScreen> {
                 _groupRepresentatives[card.route] ?? card,
           ];
     final affinity = PlayingAffinity.from(widget.state);
-    final cards = visible == null || !_adaptiveOrder ? visible : PlayingAffinity.promote(visible, (card) {
-      var top = affinity.score(card.route, card.levelKey);
-      for (final mode in _groupMembers[card.route] ?? const <HubCard>[]) {
-        final score = affinity.score(mode.route, mode.levelKey);
-        if (score > top) top = score;
-      }
-      return top;
-    });
+    final cards = visible == null || !_adaptiveOrder
+        ? visible
+        : PlayingAffinity.promote(visible, (card) {
+            var top = affinity.score(card.route, card.levelKey);
+            for (final mode in _groupMembers[card.route] ?? const <HubCard>[]) {
+              final score = affinity.score(mode.route, mode.levelKey);
+              if (score > top) top = score;
+            }
+            return top;
+          });
     final skills = all == null ? const <String>[] : _skills(all);
     if (ChromeArt.aurora(context)) return _aurora(cards, skills);
     return Scaffold(
@@ -1270,9 +1295,11 @@ class HubCardTap {
     this.replace = false,
     this.tab = false,
     this.groupedMode = false,
+    this.launchParams = const {},
   });
   final String route;
   final bool groupedMode;
+  final Map<String, String> launchParams;
 
   /// A tab selection closes the nested hub; it must not reopen on game return.
   final bool tab;

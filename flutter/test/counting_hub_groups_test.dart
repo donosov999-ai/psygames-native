@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/counting_hub/screen.dart';
+import 'package:psygames_flutter/games/math_sprint/screen.dart';
 import 'package:psygames_flutter/games/number_run/readout.dart';
 import 'package:psygames_flutter/games/number_run/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,6 +23,8 @@ void main() {
       'psygames_puzzles_mosaic_level_nzt48': '3',
       'psygames_puzzles_pattern_level_nzt48': '5',
       'psygames_puzzles_palisade_stars_nzt48': '{"1":3}',
+      'psygames_math_sprint_level_nzt48': '4',
+      'psygames_math_sprint_stars_nzt48': '{"1":3}',
     });
     state = await SharedState.open();
   });
@@ -48,11 +52,12 @@ void main() {
   }
 
   testWidgets(
-    '14 cards; all nine mode choices launch directly, with no lost entries',
+    '11 cards; all 14 mode choices launch, plus five standalone games',
     (t) async {
       final launch = await mount(t);
       final before = state.snapshot();
-      expect(countingModeGroups.expand((g) => g.routes), hasLength(9));
+      expect(countingModeGroups, hasLength(6));
+      expect(countingModeGroups.expand((g) => g.routes).toSet(), hasLength(14));
       for (final group in countingModeGroups) {
         for (final route in group.routes) {
           final chosen = launch();
@@ -64,23 +69,34 @@ void main() {
                   w.key is ValueKey<String> &&
                   (w.key as ValueKey<String>).value.startsWith('hub-card-'),
             ),
-            findsNWidgets(14),
+            findsNWidgets(11),
           );
           for (final other in [
             '/games/counter',
             '/games/number-run',
-            '/games/puzzles?mode=Tents',
             '/games/puzzles?mode=Light%20Up',
-            '/games/puzzles?mode=Magnets',
             '/games/math-slider',
-            '/games/math-sprint',
+            '/games/pattern',
+            '/games/quick-count',
+            '/games/puzzles?mode=Mines',
+            '/games/puzzles?mode=Range',
+            '/games/puzzles?mode=Guess',
           ]) {
             expect(find.byKey(Key('hub-card-$other')), findsOneWidget);
           }
-          for (final title in ['Estimate', 'Placement', 'Other']) {
+          for (final nested in [
+            '/games/math-sprint',
+            '/games/puzzles?mode=Tents',
+            '/games/puzzles?mode=Magnets',
+            '/games/puzzles?mode=Pattern',
+            '/games/puzzles?mode=Palisade',
+          ]) {
+            expect(find.byKey(Key('hub-card-$nested')), findsNothing);
+          }
+          for (final title in ['Estimate', 'Placement']) {
             expect(
               find.byKey(Key('hub-section-countingBlock$title')),
-              findsOneWidget,
+              findsNothing,
             );
           }
           final groupCard = find.byKey(Key('hub-card-${group.routes.first}'));
@@ -93,6 +109,18 @@ void main() {
           if (route == numberRunFreeRoute) {
             expect(t.widget<ListTile>(mode).subtitle, isNull);
           }
+          await t.tap(find.byKey(Key('hub-mode-settings-$route')));
+          await t.pumpAndSettle();
+          expect(
+            find.byKey(const Key('hub-mode-home-preview')),
+            findsOneWidget,
+          );
+          expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
+          if (route == numberRunFreeRoute) {
+            expect(find.byType(LevelSetupTrail), findsNothing);
+          }
+          await t.pageBack();
+          await t.pumpAndSettle();
           await t.tap(mode);
           await t.pumpAndSettle();
           await t.tap(find.byKey(const Key('hub-mode-play')));
@@ -100,6 +128,7 @@ void main() {
           final value = await chosen;
           expect(value?.route, route);
           expect(value?.groupedMode, isTrue);
+          expect(value?.launchParams['auto'], '1');
         }
       }
       expect(
@@ -107,6 +136,70 @@ void main() {
         before,
         reason: 'the grouping must not rewrite levels or stars',
       );
+    },
+  );
+
+  testWidgets(
+    'settings opens its own row; Back preserves the checked mode; Start uses duration and replay',
+    (t) async {
+      addTearDown(GamePreset.clear);
+      final launch = await mount(t);
+      final chosen = launch();
+      await load(t);
+      const slide = '/games/math-slider';
+      const sprint = '/games/math-sprint';
+      final family = find.byKey(const Key('hub-card-$slide'));
+      await t.ensureVisible(family);
+      await t.tap(family);
+      await t.pumpAndSettle();
+      final options = find.byKey(const Key('hub-mode-$slide'));
+      final gear = find.byKey(const Key('hub-mode-settings-$sprint'));
+      expect(t.widget<ListTile>(options).selected, isTrue);
+      final start = find.byKey(const Key('hub-mode-home-start'));
+      await t.tap(gear);
+      await t.pumpAndSettle();
+      expect(find.byType(MathSprintScreen), findsNothing);
+      expect(find.text('37 + 23 = ?'), findsOneWidget);
+      expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).stars, {
+        1: 3,
+      });
+      await t.tap(find.byKey(const Key('hub-mode-duration-30')));
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(t.widget<ListTile>(options).selected, isTrue);
+      expect(state.get('psygames_math_sprint_duration_nzt48'), isNull);
+      await t.tap(gear);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('hub-mode-duration-90')));
+      await t.tap(
+        find.descendant(
+          of: find.byKey(const Key('setup-level-trail')),
+          matching: find.text('2'),
+        ),
+      );
+      await t.tap(start);
+      await t.pumpAndSettle();
+      final result = await chosen;
+      expect(result?.route, sprint);
+      expect(result?.launchParams, {
+        'auto': '1',
+        'duration': '90',
+        'menuReplayLevel': '2',
+      });
+      expect(state.get('psygames_math_sprint_level_nzt48'), '4');
+      expect(state.get('psygames_math_sprint_stars_nzt48'), '{"1":3}');
+      expect(state.get('psygames_math_sprint_duration_nzt48'), '90');
+
+      final quick = launch();
+      await load(t);
+      await t.ensureVisible(family);
+      await t.tap(family);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('hub-mode-$sprint')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('hub-mode-play')));
+      await t.pumpAndSettle();
+      expect((await quick)?.launchParams, {'auto': '1', 'duration': '90'});
     },
   );
 

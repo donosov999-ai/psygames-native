@@ -128,7 +128,9 @@ void main() {
               state,
               brightness: _dark ? Brightness.dark : Brightness.light,
             ),
-            home: AuroraGameScope(route: route, child: build(state)),
+            home: route.endsWith('-hub')
+                ? build(state)
+                : AuroraGameScope(route: route, child: build(state)),
           ),
         ),
       );
@@ -152,9 +154,7 @@ void main() {
     expect(tester.takeException(), isNull, reason: name);
   }
 
-  testWidgets('spatial hub and settings for all six groups', (
-    tester,
-  ) async {
+  testWidgets('spatial hub and settings for all six groups', (tester) async {
     final hub = await mount(
       tester,
       '/games/spatial-hub',
@@ -184,7 +184,11 @@ void main() {
       await tester.pumpAndSettle();
     }
     for (final mode in ['net', 'twiddle']) {
-      GamePreset.set({'mode': mode, 'hubModePicked': '1', 'hubLevelSetup': '1'});
+      GamePreset.set({
+        'mode': mode,
+        'hubModePicked': '1',
+        'hubLevelSetup': '1',
+      });
       final key = await mount(
         tester,
         '/games/spatial-lab',
@@ -220,9 +224,18 @@ void main() {
         'psygames_navigator_stars_nzt48': '{"4":2,"5":3,"6":3}',
       },
     );
-    expect(find.byKey(const Key('nav-setup-mode-route-recall')), findsOneWidget);
-    expect(find.byKey(const Key('nav-setup-mode-turn-sequence')), findsOneWidget);
-    expect(find.byKey(const Key('nav-setup-mode-home-direction')), findsOneWidget);
+    expect(
+      find.byKey(const Key('nav-setup-mode-route-recall')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('nav-setup-mode-turn-sequence')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('nav-setup-mode-home-direction')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
     expect(find.byKey(const Key('game-feedback')), findsOneWidget);
     await frame(tester, nav, 'modes-navigator');
@@ -332,6 +345,10 @@ void main() {
       tester,
       '/games/counting-hub',
       (s) => CountingHubScreen(state: s),
+      saves: {
+        'psygames_math_sprint_level_nzt48': '2',
+        'psygames_math_sprint_stars_nzt48': '{"1":3}',
+      },
     );
     await frame(tester, hub, 'counting-hub');
     for (final (index, group) in countingModeGroups.indexed) {
@@ -358,18 +375,26 @@ void main() {
         [
           'picker-sum',
           'picker-number-run',
+          'picker-estimate',
           'picker-shade',
           'picker-partition',
+          'picker-placement',
         ][index],
       );
+      if (group.titleKey == 'countingBlockEstimate') {
+        await tester.tap(
+          find.byKey(const Key('hub-mode-settings-/games/math-sprint')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
+        expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
+        await frame(tester, hub, 'math-sprint-mode-home');
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.byTooltip(L.t('back')).hitTestable().first);
       await tester.pumpAndSettle();
     }
-    await tester.ensureVisible(
-      find.byKey(const Key('hub-section-countingBlockPlacement')),
-    );
-    await tester.pumpAndSettle();
-    await frame(tester, hub, 'counting-hub-placement');
     await tester.pumpWidget(const SizedBox());
     closeCaptureHost();
   });

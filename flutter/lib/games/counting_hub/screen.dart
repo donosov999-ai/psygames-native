@@ -27,6 +27,7 @@ class CountingHubScreen extends StatelessWidget {
     gradient: const [Color(0xFFFA709A), Color(0xFFFEE140)],
     isNative: isNative,
     modeGroups: countingModeGroups,
+    modeHomes: true,
     sections: countingSections,
     otherSectionTitle: 'countingBlockOther',
   );

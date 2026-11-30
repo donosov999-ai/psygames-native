@@ -183,6 +183,11 @@ class LevelLadder {
     final picked = _picks[_levelId];
     _picked = lvl == null && !_training && picked != null && picked < _level ? picked : null;
     if (picked != null && picked >= _level) _picks.remove(_levelId);
+    // An explicit replay from a mode home changes only this attempt.
+    final replay = int.tryParse(_launchParams['menuReplayLevel'] ?? '');
+    if (replay != null && !GamePreset.isWarmup && lvl == null) {
+      selectForSetup(replay);
+    }
   }
 
   /// Победа: следующий уровень, достигнутое подтягивается.

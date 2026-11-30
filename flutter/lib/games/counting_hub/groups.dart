@@ -3,8 +3,8 @@ import '../sum_mixed/route.dart';
 
 const numberRunFreeRoute = '/games/number-run?runMode=free';
 
-/// Groups from the approved numbered review. Only their hub entries merge:
-/// workouts and saves still use the original game routes and level keys.
+/// One card per family. Only the entrances merge; each route still has its
+/// own game, save, ladder and direct workout entry.
 const countingModeGroups = [
   HubModeGroup(
     'suiteSum',
@@ -46,6 +46,10 @@ const countingModeGroups = [
       ),
     ],
   ),
+  HubModeGroup('countingBlockEstimate', [
+    '/games/math-slider', // 02
+    '/games/math-sprint', // 04
+  ]),
   HubModeGroup('countingGroupShade', [
     '/games/puzzles?mode=Mosaic', // 08
     '/games/puzzles?mode=Pattern', // 09 (Nonogram)
@@ -54,21 +58,13 @@ const countingModeGroups = [
     '/games/puzzles?mode=Rectangles', // 14
     '/games/puzzles?mode=Palisade', // 15
   ]),
+  HubModeGroup('countingBlockPlacement', [
+    '/games/puzzles?mode=Light%20Up', // 11
+    '/games/puzzles?mode=Tents', // 12
+    '/games/puzzles?mode=Magnets', // 13
+  ]),
 ];
 
-const countingSections = [
-  HubGridSection(['/games/counter', '/games/number-run']),
-  HubGridSection([
-    '/games/math-slider',
-    '/games/math-sprint',
-  ], titleKey: 'countingBlockEstimate'),
-  HubGridSection([
-    '/games/puzzles?mode=Mosaic',
-    '/games/puzzles?mode=Rectangles',
-  ]),
-  HubGridSection([
-    '/games/puzzles?mode=Light%20Up',
-    '/games/puzzles?mode=Tents',
-    '/games/puzzles?mode=Magnets',
-  ], titleKey: 'countingBlockPlacement'),
+final countingSections = [
+  HubGridSection([for (final group in countingModeGroups) group.routes.first]),
 ];

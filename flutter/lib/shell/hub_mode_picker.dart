@@ -8,7 +8,8 @@ import 'l10n.dart';
 import 'native_tabs.dart';
 import 'tab_chrome.dart';
 
-typedef HubModeChoice = ({String route, bool tab});
+typedef HubModeChoice = ({String route, bool tab, Map<String, String> params});
+typedef HubModeHomeChoice = ({String? tab, Map<String, String> params});
 
 typedef HubModeOption = ({
   String route,
@@ -17,6 +18,7 @@ typedef HubModeOption = ({
   String? art,
   IconData icon,
   int? level,
+  String? levelKey,
 });
 
 /// One selection page for grouped hub entries. Pressing Play returns the
@@ -28,12 +30,17 @@ class HubModePicker extends StatefulWidget {
     required this.options,
     required this.initialRoute,
     required this.tabAccent,
+    this.openSetup,
+    this.quickParams,
   });
 
   final String title;
   final List<HubModeOption> options;
   final String initialRoute;
   final Color tabAccent;
+  final Future<HubModeHomeChoice?> Function(BuildContext, HubModeOption)?
+  openSetup;
+  final Map<String, String> Function(HubModeOption)? quickParams;
 
   @override
   State<HubModePicker> createState() => _HubModePickerState();
@@ -45,6 +52,25 @@ class _HubModePickerState extends State<HubModePicker> {
     orElse: () => widget.options.first,
   );
 
+  void _start(HubModeOption mode, Map<String, String> params) {
+    Navigator.of(context)
+        .pop<HubModeChoice>((route: mode.route, tab: false, params: params));
+  }
+
+  Future<void> _settings(HubModeOption mode) async {
+    final choice = await widget.openSetup!(context, mode);
+    if (!mounted || choice == null) return;
+    if (choice.tab case final tab?) {
+      _openTab(tab);
+    } else {
+      _start(mode, choice.params);
+    }
+  }
+
+  void _openTab(String route) =>
+      Navigator.of(context)
+          .pop<HubModeChoice>((route: route, tab: true, params: const {}));
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -55,8 +81,6 @@ class _HubModePickerState extends State<HubModePicker> {
     final showTabs = NativeTabs.tabs.isNotEmpty;
     final report = GameExit.feedback;
     final bug = report == null ? null : GameHeaderBug(onPressed: report);
-    void openTab(String route) =>
-        Navigator.of(context).pop<HubModeChoice>((route: route, tab: true));
     final back = IconButton(
       tooltip: L.t('back'),
       icon: const Icon(Icons.arrow_back),
@@ -72,7 +96,7 @@ class _HubModePickerState extends State<HubModePicker> {
             maxTitleLines: 1,
             petKey: const Key('hub-mode-synapse'),
             trailingAction: bug ?? const SizedBox(width: 48),
-            onOpen: openTab,
+            onOpen: _openTab,
           ),
         Expanded(
           child: Align(
@@ -130,10 +154,25 @@ class _HubModePickerState extends State<HubModePicker> {
                           subtitle: mode.level == null
                               ? null
                               : Text('${L.t('unitLevelShort')} ${mode.level}'),
-                          trailing: Icon(
-                            mode == _selected
-                                ? Icons.check_circle
-                                : Icons.radio_button_unchecked,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                mode == _selected
+                                    ? Icons.check_circle
+                                    : Icons.radio_button_unchecked,
+                                size: 20,
+                              ),
+                              if (widget.openSetup != null)
+                                IconButton(
+                                  key: ValueKey(
+                                    'hub-mode-settings-${mode.route}',
+                                  ),
+                                  tooltip: '${L.t('settings')} · ${mode.name}',
+                                  onPressed: () => _settings(mode),
+                                  icon: const Icon(Icons.settings_outlined),
+                                ),
+                            ],
                           ),
                           onTap: () => setState(() => _selected = mode),
                         ),
@@ -177,9 +216,11 @@ class _HubModePickerState extends State<HubModePicker> {
                         : null,
                   ),
                   icon: const Icon(Icons.play_arrow),
-                  label: Text(L.t('warmupPlayAction')),
-                  onPressed: () => Navigator.of(context)
-                      .pop<HubModeChoice>((route: _selected.route, tab: false)),
+                  label: Text(L.t('start')),
+                  onPressed: () => _start(
+                    _selected,
+                    widget.quickParams?.call(_selected) ?? const {},
+                  ),
                 ),
               ),
             ),
@@ -201,7 +242,7 @@ class _HubModePickerState extends State<HubModePicker> {
                 IconButton(
                   key: const Key('hub-mode-synapse'),
                   tooltip: L.t('tabPet'),
-                  onPressed: () => openTab('/pet'),
+                  onPressed: () => _openTab('/pet'),
                   icon: PetHost.ready
                       ? GamePet(
                           state: PetHost.state!,
@@ -220,7 +261,7 @@ class _HubModePickerState extends State<HubModePicker> {
               active: '/games',
               allowReselect: true,
               accent: widget.tabAccent,
-              onTap: openTab,
+              onTap: _openTab,
             )
           : null,
       body: aurora
