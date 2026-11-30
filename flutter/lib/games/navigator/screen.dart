@@ -103,6 +103,9 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     setState(() {
       _s = strings;
       _deal();
+      if (GamePreset.autostart) {
+        _session = startNavigatorRound(_session!, _now());
+      }
     });
   }
 

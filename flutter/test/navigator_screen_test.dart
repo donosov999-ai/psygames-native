@@ -119,6 +119,20 @@ void main() {
     expect(reports, isEmpty);
   });
 
+  testWidgets('зарядка открывает указанный маршрут сразу, без настроек хаба', (tester) async {
+    GamePreset.set({
+      'wu': '1',
+      'mode': 'turn-sequence',
+      'level': '2',
+      'hubLevelSetup': '1',
+    });
+    await open(tester);
+    expect(shown('nav-start'), isFalse);
+    expect(shown('setup-level-trail'), isFalse);
+    expect(shown('nav-play'), isTrue);
+    expect(shown('nav-ready'), isTrue);
+  });
+
   testWidgets('🔴 «Маршрут» клавишами: верный путь засчитан, лестница шагнула, партия ушла в статистику',
       (tester) async {
     await open(tester);
