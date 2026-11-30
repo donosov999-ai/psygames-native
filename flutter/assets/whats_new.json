@@ -1,6 +1,20 @@
 {
  "entries": [
   {
+   "version": "2.74.12",
+   "date": "2026-11-30",
+   "en": [
+    "Counting has six game families with quick start and individual mode settings",
+    "Bilingual vocabulary shows both words at once and offers four answers in your base language",
+    "Math Scale has larger numbers on the marker and a softer highlight"
+   ],
+   "ru": [
+    "В «Счёте» шесть минихабов с быстрым запуском и настройками каждого режима",
+    "В билингво оба слова снова видны одновременно, а четыре ответа даны на базовом языке",
+    "На «Математической шкале» число над меткой крупнее, а её цвет спокойнее"
+   ]
+  },
+  {
    "version": "2.74.11",
    "date": "2026-11-30",
    "en": [
