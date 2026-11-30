@@ -5,6 +5,23 @@ const locales = ['ru', 'en-US'];
 const group = 'IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE';
 const reviewStates = new Set(['READY_FOR_REVIEW', 'WAITING_FOR_REVIEW', 'IN_REVIEW']);
 
+/// Find only the review attached to the exact iOS version record. This does
+/// not approve, cancel or submit anything; the write path still requires IDs.
+export async function findReviewedDraft({ call, appId, previous }) {
+  assert.equal(previous?.attributes?.platform, 'IOS');
+  assert.ok(reviewStates.has(previous.attributes.appStoreState));
+  const query = new URLSearchParams({
+    'filter[platform]': 'IOS', include: 'appStoreVersionForReview,items', limit: '40',
+  });
+  const { data, links } = await call('GET', `/apps/${appId}/reviewSubmissions?${query}`);
+  assert.ok(!links?.next, 'Cannot identify a review from a partial queue');
+  const matches = data.filter(entry =>
+    entry.attributes.platform === 'IOS' && reviewStates.has(entry.attributes.state) &&
+    entry.relationships?.appStoreVersionForReview?.data?.id === previous.id);
+  assert.equal(matches.length, 1, 'Expected exactly one active submission for the named version');
+  return { versionId: previous.id, submissionId: matches[0].id };
+}
+
 async function mediaSnapshot(call, id) {
   const { data } = await call('GET', `/appStoreVersions/${id}/appStoreVersionLocalizations?limit=50`);
   return Promise.all(locales.map(async locale => {

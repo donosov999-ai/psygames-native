@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { createSign } from 'node:crypto';
-import { inspectReviewedDraft, replaceReviewedDraft } from './appstore-replace-draft.mjs';
+import { findReviewedDraft, inspectReviewedDraft, replaceReviewedDraft } from './appstore-replace-draft.mjs';
 
 const KEY_ID = process.env.APPLE_API_KEY_ID;
 const ISSUER = process.env.APPLE_API_ISSUER;
@@ -90,8 +90,15 @@ if (version && !editableStates.has(version.attributes.appStoreState)) {
 }
 if (CONFIRM !== `submit-${VERSION}`) {
   if (REPLACE) {
-    await inspectReviewedDraft(draft);
+    const inspection = REPLACE_VERSION_ID || REPLACE_SUBMISSION_ID
+      ? draft
+      : { ...draft, ...await findReviewedDraft(draft) };
+    await inspectReviewedDraft(inspection);
     console.log(`Проверено без отзыва: ${REPLACE}, точная заявка и медиа RU/EN`);
+    console.log(`Проверенная замена: ${JSON.stringify({
+      oldVersion: REPLACE, versionId: inspection.versionId,
+      submissionId: inspection.submissionId, newVersion: VERSION, buildNumber: BUILD_NUMBER,
+    })}`);
   }
   console.log(`Только проверка. Для отправки нужен APPSTORE_CONFIRM=submit-${VERSION}`);
   process.exit(0);

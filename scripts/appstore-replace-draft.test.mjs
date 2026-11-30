@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { replaceReviewedDraft } from './appstore-replace-draft.mjs';
+import { findReviewedDraft, replaceReviewedDraft } from './appstore-replace-draft.mjs';
 
 function fixture({ extraItem = false, mediaLost = false, outdated = false, otherVersion = 'none' } = {}) {
   const previous = { id: 'old-draft', attributes: {
@@ -25,7 +25,7 @@ function fixture({ extraItem = false, mediaLost = false, outdated = false, other
     }
     if (path.startsWith('/apps/app/reviewSubmissions?')) {
       return { data: [{
-        id: 'old-review', attributes: { state: 'IN_REVIEW' },
+        id: 'old-review', attributes: { state: 'IN_REVIEW', platform: 'IOS' },
         relationships: { appStoreVersionForReview: { data: { id: 'old-draft' } },
           items: { data: extraItem ? [{ id: 'item' }, { id: 'other' }] : [{ id: 'item' }] } },
       }, {
@@ -58,6 +58,14 @@ function fixture({ extraItem = false, mediaLost = false, outdated = false, other
     versionString: '2.74.8', buildId: 'new-build', pause: async () => {},
   } };
 }
+
+test('finds the exact iOS version review with GETs only', async () => {
+  const { trace, request } = fixture({ otherVersion: 'WAITING_FOR_REVIEW' });
+  assert.deepEqual(await findReviewedDraft(request), {
+    versionId: 'old-draft', submissionId: 'old-review',
+  });
+  assert.ok(trace.every(event => event.method === 'GET'));
+});
 
 test('moves one reviewed draft in place; no media write and no publish', async () => {
   const { trace, request } = fixture();
