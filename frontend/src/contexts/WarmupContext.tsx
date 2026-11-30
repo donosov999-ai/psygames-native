@@ -529,6 +529,10 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
       if (!expected || !s.id || !cur.active || !step || cur.localSpatial
         || !sameWarmupOwner(cur.attemptOwner, expected) || !партияЗаШаг(step.game_id, s)
         || (hostRendersNatively(step.game_route) && !isHostSession(s))) return false;
+      // An explicit solution preview is not a workout attempt. Reject it
+      // before reserving the step or recording its stable attempt ID:
+      // the player's independent retry uses the same owner.
+      if (s.details?.solver_used === true) return false;
       const key = `${expected.run_id}:${expected.step_idx}`;
       if (terminalClaimsRef.current.has(key)) return false;
       terminalClaimsRef.current.add(key);
