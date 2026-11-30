@@ -101,6 +101,24 @@ void main() {
     return ladder.level;
   }
 
+  testWidgets('три режима видны до старта, старую ступень можно переиграть', (tester) async {
+    GamePreset.set({'hubLevelSetup': '1'});
+    await state.set('psygames_navigator_level_nzt48', '3');
+    await state.set('psygames_navigator_stars_nzt48', '{"1":3,"2":2}');
+    await open(tester);
+    expect(find.byKey(const Key('setup-level-stars-2')), findsOneWidget);
+    expect(shown('nav-setup-mode-route-recall'), isTrue);
+    expect(shown('nav-setup-mode-turn-sequence'), isTrue);
+    expect(shown('nav-setup-mode-home-direction'), isTrue);
+    await press(tester, 'nav-setup-mode-turn-sequence');
+    expect(state.get('psygames_navigator_level_nzt48'), '3');
+    await toRecall(tester);
+    expect(shown('setup-level-trail'), isFalse);
+    expect(LevelLadder.current?.level, 2);
+    expect(state.get('psygames_navigator_level_nzt48'), '3');
+    expect(reports, isEmpty);
+  });
+
   testWidgets('🔴 «Маршрут» клавишами: верный путь засчитан, лестница шагнула, партия ушла в статистику',
       (tester) async {
     await open(tester);

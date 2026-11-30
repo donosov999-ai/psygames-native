@@ -9,17 +9,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/counting_hub/screen.dart';
 import 'package:psygames_flutter/games/counter/screen.dart';
+import 'package:psygames_flutter/games/mahjong/screen.dart';
+import 'package:psygames_flutter/games/navigator/screen.dart';
 import 'package:psygames_flutter/games/number_bonds/screen.dart';
 import 'package:psygames_flutter/games/number_run/screen.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/sprite_atlas.dart';
+import 'package:psygames_flutter/games/search_hub/groups.dart';
+import 'package:psygames_flutter/games/search_hub/screen.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart';
 import 'package:psygames_flutter/games/spatial_lab/screen.dart';
 import 'package:psygames_flutter/games/sum_mixed/route.dart';
 import 'package:psygames_flutter/games/sum_mixed/screen.dart';
+import 'package:psygames_flutter/games/trail_making/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
@@ -27,7 +32,9 @@ import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_pet.dart';
 import 'package:psygames_flutter/shell/game_shell.dart' show GameExit;
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,8 +80,9 @@ void main() {
   Future<GlobalKey> mount(
     WidgetTester tester,
     String route,
-    Widget Function(SharedState) build,
-  ) async {
+    Widget Function(SharedState) build, {
+    Map<String, Object> saves = const {},
+  }) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     tester.view.padding = const FakeViewPadding(top: 135, bottom: 102);
@@ -85,6 +93,16 @@ void main() {
       'psygames_active_profile': 'nzt48',
       'psygames_spatial_lab_net_level_nzt48': '3',
       'psygames_spatial_lab_netslide_level_nzt48': '2',
+      for (final k in [
+        'layers2',
+        'layers3',
+        'layers4',
+        'layers5',
+        'hidden',
+        'timelimit',
+      ])
+        LevelRules.seenKey('mahjong', k): '1',
+      ...saves,
     });
     final state = await SharedState.open();
     final key = GlobalKey();
@@ -134,7 +152,7 @@ void main() {
     expect(tester.takeException(), isNull, reason: name);
   }
 
-  testWidgets('spatial hub, four mode choices and two settings screens', (
+  testWidgets('spatial hub and settings for all six groups', (
     tester,
   ) async {
     final hub = await mount(
@@ -166,16 +184,48 @@ void main() {
       await tester.pumpAndSettle();
     }
     for (final mode in ['net', 'twiddle']) {
-      GamePreset.set({'mode': mode, 'hubModePicked': '1'});
+      GamePreset.set({'mode': mode, 'hubModePicked': '1', 'hubLevelSetup': '1'});
       final key = await mount(
         tester,
         '/games/spatial-lab',
         (s) => SpatialLabScreen(state: s),
       );
       expect(find.byKey(const Key('проще')), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
       expect(find.byKey(Key('упражнение-$mode')), findsNothing);
       await frame(tester, key, 'settings-$mode');
     }
+    GamePreset.set({'hubLevelSetup': '1'});
+    final chain = await mount(
+      tester,
+      '/games/trail-making',
+      (s) => TrailMakingScreen(state: s),
+      saves: {
+        'psygames_trail_making_level_nzt48': '8',
+        'psygames_trail_making_stars_nzt48': '{"5":2,"6":3,"7":3}',
+      },
+    );
+    expect(find.byKey(const Key('trail-setup-mode-a')), findsOneWidget);
+    expect(find.byKey(const Key('trail-setup-mode-b')), findsOneWidget);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+    await frame(tester, chain, 'modes-chain');
+
+    final nav = await mount(
+      tester,
+      '/games/navigator',
+      (s) => NavigatorScreen(state: s),
+      saves: {
+        'psygames_navigator_level_nzt48': '7',
+        'psygames_navigator_stars_nzt48': '{"4":2,"5":3,"6":3}',
+      },
+    );
+    expect(find.byKey(const Key('nav-setup-mode-route-recall')), findsOneWidget);
+    expect(find.byKey(const Key('nav-setup-mode-turn-sequence')), findsOneWidget);
+    expect(find.byKey(const Key('nav-setup-mode-home-direction')), findsOneWidget);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+    await frame(tester, nav, 'modes-navigator');
     closeCaptureHost();
   });
 
@@ -283,6 +333,7 @@ void main() {
       '/games/counting-hub',
       (s) => CountingHubScreen(state: s),
     );
+    await frame(tester, hub, 'counting-hub');
     for (final (index, group) in countingModeGroups.indexed) {
       final card = find.byKey(Key('hub-card-${group.routes.first}'));
       await tester.ensureVisible(card);
@@ -304,10 +355,155 @@ void main() {
       await frame(
         tester,
         hub,
-        index == 0 ? 'picker-shade' : 'picker-partition',
+        [
+          'picker-sum',
+          'picker-number-run',
+          'picker-shade',
+          'picker-partition',
+        ][index],
       );
       await tester.tap(find.byTooltip(L.t('back')).hitTestable().first);
       await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(
+      find.byKey(const Key('hub-section-countingBlockPlacement')),
+    );
+    await tester.pumpAndSettle();
+    await frame(tester, hub, 'counting-hub-placement');
+    await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
+  testWidgets('capture Search hub, picker and original entries', (
+    tester,
+  ) async {
+    final hub = await mount(
+      tester,
+      '/games/search-hub',
+      (s) => SearchHubScreen(state: s),
+    );
+    await frame(tester, hub, 'search-hub');
+    final group = searchModeGroups.single;
+    final card = find.byKey(Key('hub-card-${group.routes.first}'));
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.runAsync(() async {
+      for (var i = 0; i < 12; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+    });
+    for (final route in group.routes) {
+      expect(find.byKey(Key('hub-mode-$route')), findsOneWidget);
+    }
+    expect(find.byKey(const Key('native-tab-bar')), findsOneWidget);
+    expect(find.byType(GamePet), findsWidgets);
+    expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+    await frame(tester, hub, 'search-monsters-picker');
+
+    const routes = [
+      '/games/visual-search',
+      '/games/find-differences',
+      '/games/mahjong',
+      '/games/schulte',
+      '/games/object-tracker',
+      '/games/sdmt',
+      '/games/set-game',
+      '/games/proofreading',
+      '/games/hidden-character',
+      '/games/puzzles?mode=Map',
+      '/games/puzzles?mode=Dominosa',
+      '/games/monster-traits',
+      '/games/monster-traits?mode=missing',
+      '/games/search-runner',
+      '/games/kids-find',
+      '/games/submarines',
+    ];
+    for (final (i, route) in routes.indexed) {
+      final uri = Uri.parse(route);
+      final id = (i + 1).toString().padLeft(2, '0');
+      final dispatch = HybridApp.routeOf(route)!;
+      final key = await mount(tester, route, (s) {
+        return uri.path == '/games/puzzles'
+            ? PuzzlesScreen(
+                mode: uri.queryParameters['mode']!,
+                seed: 20261130,
+                state: s,
+                libraryPath:
+                    '${Directory.current.path}/build/tatham/${TathamEngine.libraryName}',
+              )
+            : HybridApp.native[dispatch]!(s);
+      });
+      final play = find.byKey(const Key('начать-ступень')).hitTestable();
+      if (route != '/games/schulte' &&
+          route != '/games/proofreading' &&
+          play.evaluate().isNotEmpty) {
+        await tester.tap(play.first);
+        await tester.pump(const Duration(milliseconds: 280));
+      }
+      final rule = find.byKey(const Key('level-rule-ok')).hitTestable();
+      if (rule.evaluate().isNotEmpty) {
+        await tester.tap(rule.first);
+        await tester.pump(const Duration(milliseconds: 280));
+      }
+      expect(
+        find.byKey(const Key('game-field')),
+        findsOneWidget,
+        reason: route,
+      );
+      if (route == '/games/schulte') {
+        await tester.tap(find.byKey(const Key('schulte-mode-free')));
+        await tester.pump(const Duration(milliseconds: 160));
+        for (final mode in ['numbers', 'letters', 'mixed']) {
+          expect(find.byKey(Key('schulte-content-$mode')), findsOneWidget);
+        }
+      }
+      if (route == '/games/proofreading') {
+        expect(find.byKey(const Key('proof-task-fillwords')), findsOneWidget);
+        expect(find.byKey(const Key('proof-task-letters')), findsOneWidget);
+      }
+      await frame(tester, key, 'search-$id');
+    }
+    await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
+  testWidgets('capture Mahjong restored tiles and layers', (tester) async {
+    for (final level in [1, 14]) {
+      final key = await mount(
+        tester,
+        '/games/mahjong',
+        (s) => MahjongScreen(state: s, rnd: Random(7)),
+        saves: {'psygames_mahjong_level_nzt48': '$level'},
+      );
+      final rule = find.byKey(const Key('level-rule-ok')).hitTestable();
+      if (rule.evaluate().isNotEmpty) {
+        await tester.tap(rule.first);
+        await tester.pump(const Duration(milliseconds: 280));
+      }
+      final board = tester.widget<MahjongBoard>(
+        find.byType(MahjongBoard).first,
+      );
+      expect(board.tileArt, endsWith('.webp'));
+      final digits = '0/${board.tiles.length ~/ 2}';
+      final counter = find.descendant(
+        of: find.text(digits),
+        matching: find.byType(RichText),
+      );
+      expect(
+        tester.renderObject<RenderParagraph>(counter).didExceedMaxLines,
+        isFalse,
+      );
+      final base = board.tiles.indexWhere((t) => t.layer == 0);
+      final top = board.tiles.indexWhere((t) => t.layer > 0);
+      if (top >= 0) {
+        expect(
+          tester.getSize(find.byKey(Key('плитка$top'))).width,
+          lessThan(tester.getSize(find.byKey(Key('плитка$base'))).width),
+        );
+      }
+      await frame(tester, key, 'mahjong-$level-${_dark ? 'dark' : 'light'}');
     }
     await tester.pumpWidget(const SizedBox());
     closeCaptureHost();

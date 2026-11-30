@@ -455,6 +455,8 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       levelRule: LevelRuleSpot(gameId: 'word_pairs', level: _ladder.level, state: widget.state, calm: s == null || s.phase == WordPairsPhase.rules || s.phase == WordPairsPhase.result),
       title: L.t('wordPairs'),
       onLesson: _openLesson,
+      setupLadder: !_study && (s == null || s.phase == WordPairsPhase.rules) ? _ladder : null,
+      onSetupLevelChanged: () => setState(() {}),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         if (_practice && s != null)

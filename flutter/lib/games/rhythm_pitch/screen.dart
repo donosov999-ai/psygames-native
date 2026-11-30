@@ -397,6 +397,8 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
       child: GameShell(
         title: title,
         onLesson: () => _openLesson(title),
+        setupLadder: _phase == RpScreenPhase.config && !_calm && !_soundOff ? _ladder : null,
+        onSetupLevelChanged: () => setState(() {}),
         pauseActions: [
           if (_phase == RpScreenPhase.playing)
             PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),

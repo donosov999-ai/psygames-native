@@ -213,6 +213,8 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'math_sprint', level: _ladder.level, state: widget.state, calm: _phase != _Phase.playing),
       title: _title,
+      setupLadder: _phase == _Phase.ready ? _ladder : null,
+      onSetupLevelChanged: () => setState(_reset),
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),

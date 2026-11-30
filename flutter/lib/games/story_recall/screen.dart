@@ -338,6 +338,8 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
     final isRecall = _phase == StoryPhase.recall1 || _phase == StoryPhase.recall2;
     return GameShell(
       title: L.t('story'),
+      setupLadder: _phase == StoryPhase.config ? _ladder : null,
+      onSetupLevelChanged: () => setState(() {}),
       onBack: () => Navigator.of(context).maybePop(),
       onLesson: () => openDemoLesson(context, title: L.t('story'), trials: _demoTrials()),
       hud: switch (_phase) {

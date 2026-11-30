@@ -40,6 +40,15 @@ import 'shared_state.dart';
 final _shownUnlocks = Expando<({int from, int to, int stars})>();
 final _presentingUnlock = Expando<bool>();
 
+/// A victory has three legible beats even on a fast device: see the earned
+/// stars, watch Synapse travel, then see which gem unlocked.
+abstract final class VictoryTrailTiming {
+  static const result = Duration(milliseconds: 1650);
+  static const departure = Duration(milliseconds: 700);
+  static const walk = Duration(milliseconds: 1150);
+  static const destination = Duration(milliseconds: 1400);
+}
+
 /// Present the confirmed unlock once. Returns false if the player backed out
 /// or the origin went away. A later explicit Continue may start without
 /// repeating the animation. Legacy boards call this after writing the win.
@@ -270,8 +279,6 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
   bool _arrived = false;
   bool _advanceWhenResumed = false;
   Timer? _advanceTimer;
-  static const _travelTime = Duration(milliseconds: 840);
-  static const _arrivalHold = Duration(milliseconds: 590);
   int get _current => _arrived || widget.still
       ? widget.current
       : (widget.advanceFrom ?? widget.current);
@@ -281,20 +288,20 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
 
   void _advance(double viewport) {
     if (widget.still) {
-      _advanceTimer = Timer(_arrivalHold, _finishAdvance);
+      _advanceTimer = Timer(VictoryTrailTiming.destination, _finishAdvance);
       return;
     }
-    _advanceTimer = Timer(const Duration(milliseconds: 340), () async {
+    _advanceTimer = Timer(VictoryTrailTiming.departure, () async {
       if (!mounted || !_scroll.hasClients) return;
       setState(() => _travel = true);
       await _scroll.animateTo(
         _scrollTo(widget.current, viewport),
-        duration: _travelTime,
+        duration: VictoryTrailTiming.walk,
         curve: Curves.easeInOutCubic,
       );
       if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
       setState(() => _arrived = true);
-      _advanceTimer = Timer(_arrivalHold, _finishAdvance);
+      _advanceTimer = Timer(VictoryTrailTiming.destination, _finishAdvance);
     });
   }
 
@@ -443,7 +450,7 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
     );
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: _travel ? 1 : 0),
-      duration: _travelTime,
+      duration: VictoryTrailTiming.walk,
       builder: (_, time, _) {
         final t = Curves.easeInOutCubic.transform(time);
         // De Casteljau sampling of the same cubic the map paints underneath.
@@ -569,6 +576,77 @@ class _MapGem extends StatelessWidget {
   );
 }
 
+/// Choose an unlocked level for a mode on a shared ladder. If the player has
+/// not reached this mode yet, its first level is available only as practice.
+int setupLevelForMode<T>({
+  required int selected,
+  required int unlocked,
+  required int last,
+  required T mode,
+  required T Function(int) modeForLevel,
+}) {
+  if (modeForLevel(selected) == mode) return selected;
+  int? closest;
+  for (var level = 1; level <= math.min(last, unlocked); level++) {
+    if (modeForLevel(level) == mode &&
+        (closest == null || (selected - level).abs() < (selected - closest).abs())) {
+      closest = level;
+    }
+  }
+  if (closest != null) return closest;
+  for (var level = 1; level <= last; level++) {
+    if (modeForLevel(level) == mode) return level;
+  }
+  return selected;
+}
+
+/// Binds the common horizontal map to a real ladder without selecting or
+/// writing a level until the owning setup screen consumes the choice.
+class LadderSetupTrail extends StatefulWidget {
+  const LadderSetupTrail({
+    super.key,
+    required this.ladder,
+    required this.current,
+    required this.onPick,
+  });
+
+  final LevelLadder ladder;
+  final int current;
+  final ValueChanged<int> onPick;
+
+  @override
+  State<LadderSetupTrail> createState() => _LadderSetupTrailState();
+}
+
+class _LadderSetupTrailState extends State<LadderSetupTrail> {
+  late var _stars = widget.ladder.stars();
+
+  @override
+  void didUpdateWidget(LadderSetupTrail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.ladder != widget.ladder) _stars = widget.ladder.stars();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ladder = widget.ladder;
+    final best = ladder.best.clamp(1, ladder.maxLevel);
+    final last = ladder.lastLevel ?? (ladder.maxLevel < 999 ? ladder.maxLevel : best + 4);
+    final content = FutureBuilder<Map<int, int>>(
+      future: _stars,
+      builder: (context, snapshot) => LevelSetupTrail(
+        current: widget.current.clamp(1, last),
+        best: math.min(best, last),
+        last: last,
+        stars: snapshot.data ?? const {},
+        onPick: widget.onPick,
+      ),
+    );
+    final frame = GameShell.auroraFrameOf(context);
+    return frame == null ? content : Theme(data: frame, child: content);
+  }
+}
+
 /// Horizontal view of the same map for an entry/setup screen. Selecting an
 /// unlocked gem is a local choice until the game's own Start action is used.
 class LevelSetupTrail extends StatefulWidget {
@@ -590,6 +668,24 @@ class _LevelSetupTrailState extends State<LevelSetupTrail> {
   late final _scroll = ScrollController(
     initialScrollOffset: math.max(0, widget.current - 3) * _step,
   );
+
+  @override
+  void didUpdateWidget(LevelSetupTrail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.current == widget.current) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      final start = (widget.current - 1) * _step;
+      if (start >= position.pixels &&
+          start + _step <= position.pixels + position.viewportDimension) {
+        return;
+      }
+      final offset = (start - (position.viewportDimension - _step) / 2)
+          .clamp(0.0, position.maxScrollExtent);
+      _scroll.jumpTo(offset);
+    });
+  }
 
   @override
   void dispose() {

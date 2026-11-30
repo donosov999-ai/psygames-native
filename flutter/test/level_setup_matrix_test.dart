@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aurora_scope.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUpAll(() => L.load('ru'));
+  tearDown(GamePreset.clear);
+
+  const routes = [
+    ('mental-rotation', 'mental_rotation'),
+    ('math-sprint', 'math_sprint'),
+    ('find-move', 'find_move'),
+    ('flanker', 'flanker'),
+    ('cpt', 'cpt'),
+    ('digit-span', 'digit_span_all'),
+    ('rhythm-pitch', 'rhythm_pitch'),
+    ('story-recall', 'story_recall'),
+    ('phoneme-pairs', 'phoneme_pairs'),
+    ('schulte', 'schulte_table'),
+    ('picture-pairs', 'picture_pairs'),
+    ('word-pairs', 'word_pairs'),
+    ('lexical-decision', 'lexical_decision'),
+  ];
+
+  for (final (slug, gameId) in routes) {
+    testWidgets('$slug: real pre-start trail, stars and read-only replay', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(360, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final level = 'psygames_${gameId}_level_nzt48';
+      final stars = 'psygames_${gameId}_stars_nzt48';
+      SharedPreferences.setMockInitialValues({
+        uiTemplateKey: 'aurora_v1',
+        'psygames_active_profile': 'nzt48',
+        level: '3',
+        stars: '{"1":3}',
+      });
+      final state = await SharedState.open();
+      final route = '/games/$slug';
+      GamePreset.set({'hubLevelSetup': '1'});
+      LevelLadder.newScreen();
+      final trail = find.byKey(const Key('setup-level-trail'));
+      await t.runAsync(() async {
+        await t.pumpWidget(
+          MaterialApp(
+            theme: appShellTheme(state, brightness: Brightness.light),
+            home: AuroraGameScope(
+              route: route,
+              child: HybridApp.native[route]!(state),
+            ),
+          ),
+        );
+        for (var i = 0; i < 45 && trail.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 12));
+          await t.pump(const Duration(milliseconds: 20));
+        }
+      });
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      final rule = find.byKey(const Key('level-rule-ok'));
+      if (rule.evaluate().isNotEmpty) {
+        await t.tap(rule);
+        await t.pumpAndSettle();
+      }
+      expect(trail, findsOneWidget);
+      expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
+      expect(t.widget<ListView>(trail).scrollDirection, Axis.horizontal);
+      await t.tap(find.byKey(const Key('level-node-1')));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(state.get(level), '3');
+      expect(state.get(stars), '{"1":3}');
+      final first = t.widget<GestureDetector>(
+        find.byKey(const Key('level-node-1')),
+      );
+      expect(
+        first.onTap,
+        isNull,
+        reason: 'the selected level is now the active gem',
+      );
+    });
+  }
+}

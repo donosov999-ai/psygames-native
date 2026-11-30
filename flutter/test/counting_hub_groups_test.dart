@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/counting_hub/screen.dart';
+import 'package:psygames_flutter/games/number_run/readout.dart';
+import 'package:psygames_flutter/games/number_run/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap;
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,10 +48,11 @@ void main() {
   }
 
   testWidgets(
-    '14 displayed cards; all four grouped entries keep their original addresses',
+    '14 cards; all nine mode choices launch directly, with no lost entries',
     (t) async {
       final launch = await mount(t);
       final before = state.snapshot();
+      expect(countingModeGroups.expand((g) => g.routes), hasLength(9));
       for (final group in countingModeGroups) {
         for (final route in group.routes) {
           final chosen = launch();
@@ -67,8 +72,16 @@ void main() {
             '/games/puzzles?mode=Tents',
             '/games/puzzles?mode=Light%20Up',
             '/games/puzzles?mode=Magnets',
+            '/games/math-slider',
+            '/games/math-sprint',
           ]) {
             expect(find.byKey(Key('hub-card-$other')), findsOneWidget);
+          }
+          for (final title in ['Estimate', 'Placement', 'Other']) {
+            expect(
+              find.byKey(Key('hub-section-countingBlock$title')),
+              findsOneWidget,
+            );
           }
           final groupCard = find.byKey(Key('hub-card-${group.routes.first}'));
           await t.ensureVisible(groupCard);
@@ -77,6 +90,9 @@ void main() {
           await t.pumpAndSettle();
           final mode = find.byKey(Key('hub-mode-$route'));
           expect(mode, findsOneWidget, reason: route);
+          if (route == numberRunFreeRoute) {
+            expect(t.widget<ListTile>(mode).subtitle, isNull);
+          }
           await t.tap(mode);
           await t.pumpAndSettle();
           await t.tap(find.byKey(const Key('hub-mode-play')));
@@ -93,6 +109,29 @@ void main() {
       );
     },
   );
+
+  testWidgets('hub choice starts Number Run with the selected course', (
+    t,
+  ) async {
+    addTearDown(GamePreset.clear);
+    for (final (route, isFree) in [
+      ('/games/number-run', false),
+      (numberRunFreeRoute, true),
+    ]) {
+      GamePreset.set({...HybridApp.queryOf(route), 'hubModePicked': '1'});
+      final screen = HybridApp.native[HybridApp.routeOf(route)]!(state);
+      expect(screen, isA<NumberRunScreen>());
+      await t.pumpWidget(MaterialApp(home: screen));
+      await t.pump(const Duration(milliseconds: 30));
+      expect(find.byKey(const Key('nr-start')), findsNothing);
+      final readout = t.widget<NumberRunReadoutPanel>(
+        find.byKey(const Key('nr-sign')),
+      );
+      expect(readout.value.level, startsWith(L.t(isFree ? 'round' : 'level')));
+      await t.pumpWidget(const SizedBox());
+      await t.pump();
+    }
+  });
 
   testWidgets('a search finds the nested game and reads its own level', (
     t,

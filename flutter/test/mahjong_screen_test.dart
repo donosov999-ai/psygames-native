@@ -1,14 +1,18 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/mahjong/model.dart';
+import 'package:psygames_flutter/games/mahjong/resume.dart';
 import 'package:psygames_flutter/games/mahjong/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
+import 'package:psygames_flutter/shell/resume_store.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,22 +28,19 @@ void main() {
   });
 
   late SharedState state;
+  tearDown(() => SessionReport.sink = null);
 
   /// Зерно у экрана и у пробы ОДНО: проба знает ту же доску, что видит человек,
   /// и потому может сыграть её нажатиями, а не пересказом правил.
   const seed = 7;
 
-  Future<void> open(WidgetTester tester, {int level = 1}) async {
-    SharedPreferences.setMockInitialValues({
-      if (level != 1) '${SharedState.prefix}mahjong_level_nzt48': '$level',
-      // Со словарём каркас объявляет правило уровня карточкой поверх доски, и она
-      // перехватила бы нажатия. Правила здесь не предмет пробы — помечены как показанные.
-      for (final k in ['layers2', 'layers3', 'layers4', 'layers5', 'hidden', 'timelimit']) LevelRules.seenKey('mahjong', k): '1',
-    });
-    state = await SharedState.open();
-    // Ресурс раскладок читается с диска — ждём по-настоящему, как в пробе «Одной линии».
+  Future<void> reopen(WidgetTester tester, {int rngSeed = seed}) async {
     await tester.runAsync(() async {
-      await tester.pumpWidget(MaterialApp(home: MahjongScreen(state: state, rnd: Random(seed))));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MahjongScreen(state: state, rnd: Random(rngSeed)),
+        ),
+      );
       for (var i = 0; i < 60; i += 1) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -49,33 +50,79 @@ void main() {
     await tester.pump();
   }
 
+  Future<void> open(
+    WidgetTester tester, {
+    int level = 1,
+    Map<String, String> saves = const {},
+  }) async {
+    SharedPreferences.setMockInitialValues({
+      if (level != 1) '${SharedState.prefix}mahjong_level_nzt48': '$level',
+      // Со словарём каркас объявляет правило уровня карточкой поверх доски, и она
+      // перехватила бы нажатия. Правила здесь не предмет пробы — помечены как показанные.
+      for (final k in [
+        'layers2',
+        'layers3',
+        'layers4',
+        'layers5',
+        'hidden',
+        'timelimit',
+      ])
+        LevelRules.seenKey('mahjong', k): '1',
+      ...saves,
+    });
+    state = await SharedState.open();
+    // Ресурс раскладок читается с диска — ждём по-настоящему, как в пробе «Одной линии».
+    await reopen(tester);
+  }
+
   /// Живые плитки на экране: индекс → подпись.
   Map<int, String> tilesOnScreen(WidgetTester tester) {
     final out = <int, String>{};
     for (var i = 0; i < 200; i += 1) {
       final f = find.byKey(Key('плитка$i'));
       if (f.evaluate().isEmpty) continue;
-      final s = tester.widget<Semantics>(find.descendant(of: f, matching: find.byType(Semantics)).first);
+      final s = tester.widget<Semantics>(
+        find.descendant(of: f, matching: find.byType(Semantics)).first,
+      );
       out[i] = s.properties.label ?? '';
     }
     return out;
   }
 
-  testWidgets('🔴 доска разбирается нажатиями: пара за парой до конца уровня', (tester) async {
+  testWidgets('🔴 доска разбирается нажатиями: пара за парой до конца уровня', (
+    tester,
+  ) async {
     // Та же раздача, что у экрана: одно зерно, один алгоритм. Порядок снятия из
     // раздачи — это готовое решение доски; проба играет его ТЫЧКАМИ по плиткам.
-    final layouts = MahjongLayouts.fromJson(File('assets/levels/mahjong_layouts.json').readAsStringSync());
-    final deal = dealSolvable(layouts.forLevel(1)!.places, 36, rnd: Random(seed).nextDouble);
+    final layouts = MahjongLayouts.fromJson(
+      File('assets/levels/mahjong_layouts.json').readAsStringSync(),
+    );
+    final deal = dealSolvable(
+      layouts.forLevel(1)!.places,
+      36,
+      rnd: Random(seed).nextDouble,
+    );
 
     await open(tester);
     expect(find.text(L.t('mahjong')), findsOneWidget);
-    expect(tilesOnScreen(tester).length, deal.tiles.length,
-        reason: 'на экране ровно та доска, что раздал генератор');
+    expect(
+      tilesOnScreen(tester).length,
+      deal.tiles.length,
+      reason: 'на экране ровно та доска, что раздал генератор',
+    );
 
     for (final pair in deal.peelOrder) {
       final shown = tilesOnScreen(tester);
-      expect(shown[pair[0]], contains('свободна'), reason: 'плитка ${pair[0]} обязана быть свободной');
-      expect(shown[pair[1]], contains('свободна'), reason: 'плитка ${pair[1]} обязана быть свободной');
+      expect(
+        shown[pair[0]],
+        contains('свободна'),
+        reason: 'плитка ${pair[0]} обязана быть свободной',
+      );
+      expect(
+        shown[pair[1]],
+        contains('свободна'),
+        reason: 'плитка ${pair[1]} обязана быть свободной',
+      );
       await tester.tap(find.byKey(Key('плитка${pair[0]}')));
       await tester.pump();
       await tester.tap(find.byKey(Key('плитка${pair[1]}')));
@@ -83,26 +130,39 @@ void main() {
     }
 
     expect(tilesOnScreen(tester), isEmpty, reason: 'доска разобрана до конца');
-    expect(find.byKey(const Key('level-result-next')), findsOneWidget, reason: 'итог — общий каркаса');
+    expect(
+      find.byKey(const Key('level-result-next')),
+      findsOneWidget,
+      reason: 'итог — общий каркаса',
+    );
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
   });
 
-  testWidgets('🔴 занятую плитку снять нельзя — она остаётся на доске', (tester) async {
-    await open(tester, level: 4);   // три слоя: накрытые плитки точно есть
+  testWidgets('🔴 занятую плитку снять нельзя — она остаётся на доске', (
+    tester,
+  ) async {
+    await open(tester, level: 4); // три слоя: накрытые плитки точно есть
     final shown = tilesOnScreen(tester);
     final busy = shown.entries.firstWhere((e) => !e.value.contains('свободна'));
     await tester.tap(find.byKey(Key('плитка${busy.key}')));
     await tester.pump();
-    expect(find.byKey(Key('плитка${busy.key}')), findsOneWidget,
-        reason: 'плитка под другой не снимается ни выбором, ни парой');
+    expect(
+      find.byKey(Key('плитка${busy.key}')),
+      findsOneWidget,
+      reason: 'плитка под другой не снимается ни выбором, ни парой',
+    );
   });
 
   testWidgets('🔴 две разные плитки парой не снимаются', (tester) async {
     await open(tester);
     final shown = tilesOnScreen(tester);
-    final free = shown.entries.where((e) => e.value.contains('свободна')).toList();
+    final free = shown.entries
+        .where((e) => e.value.contains('свободна'))
+        .toList();
     final a = free.first;
-    final b = free.firstWhere((e) => e.value.split(',').first != a.value.split(',').first);
+    final b = free.firstWhere(
+      (e) => e.value.split(',').first != a.value.split(',').first,
+    );
     await tester.tap(find.byKey(Key('плитка${a.key}')));
     await tester.pump();
     await tester.tap(find.byKey(Key('плитка${b.key}')));
@@ -111,41 +171,389 @@ void main() {
     expect(find.byKey(Key('плитка${b.key}')), findsOneWidget);
   });
 
-  testWidgets('🔴 на скрытом уровне накрытые плитки лежат лицом вниз', (tester) async {
+  testWidgets('🔴 на скрытом уровне накрытые плитки лежат лицом вниз', (
+    tester,
+  ) async {
     expect(mahjongHidden(10), isTrue, reason: 'десятый — первый скрытый');
     await open(tester, level: 10);
     final shown = tilesOnScreen(tester);
-    expect(shown.values.where((v) => v.contains('скрыта')), isNotEmpty,
-        reason: 'накрытые лица не показываются');
-    expect(shown.values.where((v) => v.contains('свободна') && !v.contains('скрыта')), isNotEmpty,
-        reason: 'свободные плитки видно');
+    expect(
+      shown.values.where((v) => v.contains('скрыта')),
+      isNotEmpty,
+      reason: 'накрытые лица не показываются',
+    );
+    expect(
+      shown.values.where(
+        (v) => v.contains('свободна') && !v.contains('скрыта'),
+      ),
+      isNotEmpty,
+      reason: 'свободные плитки видно',
+    );
   });
 
-  testWidgets('🔴 ПОТОЛКА НЕТ: на 29-м часы идут с первого нажатия, время вышло — уровень не засчитан', (tester) async {
-    // Правило Дениса 06.09.2026: с 29-го на доску 15:00, с каждым уровнем на 4 % меньше.
-    gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
-    addTearDown(() => gameWallMs = () => DateTime.now().millisecondsSinceEpoch);
-    final timeUp = L.f('mjTimeUp', {'limit': '15:00'});
-    await open(tester, level: 29);
-    expect(find.textContaining('0:00 / 15:00'), findsOneWidget, reason: 'в полосе показателей — время и лимит');
-    await tester.pump(const Duration(seconds: 1000));
-    expect(find.text(timeUp), findsNothing, reason: 'без первого нажатия часы стоят: взгляд на доску не в счёт');
+  testWidgets(
+    '🔴 ПОТОЛКА НЕТ: на 29-м часы идут с первого нажатия, время вышло — уровень не засчитан',
+    (tester) async {
+      // Правило Дениса 06.09.2026: с 29-го на доску 15:00, с каждым уровнем на 4 % меньше.
+      gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
+      addTearDown(
+        () => gameWallMs = () => DateTime.now().millisecondsSinceEpoch,
+      );
+      final timeUp = L.f('mjTimeUp', {'limit': '15:00'});
+      await open(tester, level: 29);
+      expect(
+        find.text('15:00'),
+        findsOneWidget,
+        reason: 'в полосе показателей — остаток времени',
+      );
+      await tester.pump(const Duration(seconds: 1000));
+      expect(
+        find.text(timeUp),
+        findsNothing,
+        reason: 'без первого нажатия часы стоят: взгляд на доску не в счёт',
+      );
 
-    final free = tilesOnScreen(tester).entries.firstWhere((e) => e.value.contains('свободна')).key;
-    await tester.tap(find.byKey(Key('плитка$free')));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 898));
-    expect(find.text(timeUp), findsNothing, reason: 'до лимита партия идёт');
-    await tester.pump(const Duration(seconds: 3));
-    expect(find.text(timeUp), findsOneWidget, reason: 'лимит вышел — доска встала');
-    expect(find.text(L.t('retry')), findsOneWidget);
-    expect(state.get('${SharedState.prefix}mahjong_level_nzt48'), '29', reason: 'уровень не засчитан');
-  });
+      final free = tilesOnScreen(tester).entries
+          .firstWhere((e) => e.value.contains('свободна'))
+          .key;
+      await tester.tap(find.byKey(Key('плитка$free')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 898));
+      expect(find.text(timeUp), findsNothing, reason: 'до лимита партия идёт');
+      await tester.pump(const Duration(seconds: 3));
+      expect(
+        find.text(timeUp),
+        findsOneWidget,
+        reason: 'лимит вышел — доска встала',
+      );
+      expect(find.text(L.t('retry')), findsOneWidget);
+      expect(
+        state.get('${SharedState.prefix}mahjong_level_nzt48'),
+        '29',
+        reason: 'уровень не засчитан',
+      );
+    },
+  );
 
   testWidgets('в тихом шаге лимита нет даже на 29-м', (tester) async {
     GamePreset.set({'calm': '1'});
     addTearDown(GamePreset.clear);
     await open(tester, level: 29);
-    expect(find.textContaining('/ 15:00'), findsNothing, reason: 'вечерний слот времени не считает');
+    expect(
+      find.text('15:00'),
+      findsNothing,
+      reason: 'вечерний слот времени не считает',
+    );
   });
+
+  const resumeKey = 'psygames_resume_mahjong_nzt48';
+  String webSave(Map<String, Object?> payload, {int version = 1}) =>
+      jsonEncode({
+        'v': version,
+        'savedAt': DateTime.now().millisecondsSinceEpoch,
+        'state': payload,
+      });
+
+  Future<void> removePair(WidgetTester t, List<int> pair) async {
+    for (final i in pair) {
+      await t.tap(find.byKey(Key('плитка$i')));
+      await t.pump();
+    }
+  }
+
+  testWidgets(
+    'снять пару → отменить → снять → выйти → та же доска, счёт и бюджет',
+    (t) async {
+      await open(t);
+      final layouts = MahjongLayouts.fromJson(
+        File('assets/levels/mahjong_layouts.json').readAsStringSync(),
+      );
+      final deal = dealSolvable(
+        layouts.forLevel(1)!.places,
+        36,
+        rnd: Random(seed).nextDouble,
+      );
+      final pair = deal.peelOrder.first;
+      final store = ResumeStore(state, 'mahjong', 1);
+      await removePair(t, pair);
+      expect((await store.load())?['score'], 20);
+      await t.tap(find.byTooltip('${L.t('btn_undo')} (3)').hitTestable().first);
+      await t.pump();
+      expect((await store.load())?['score'], 0);
+      await removePair(t, pair);
+      final before = (await store.load())!;
+      final layout = t.widget<MahjongBoard>(find.byType(MahjongBoard)).frame;
+      expect(before['undosUsed'], 1);
+      expect(before['matched'], 1);
+      expect(before['score'], 20);
+      expect(before['tiles'], hasLength(deal.tiles.length - 2));
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(minutes: 3));
+      await reopen(t, rngSeed: 124);
+      final restored = t.widget<MahjongBoard>(find.byType(MahjongBoard));
+      expect(restored.frame, layout);
+      expect(restored.tiles, hasLength(deal.tiles.length - 2));
+      final byId = {
+        for (final tile in restored.tiles)
+          tile.id: (tile.x, tile.y, tile.layer, tile.symbol),
+      };
+      expect(byId, {
+        for (final (idx, tile) in deal.tiles.indexed)
+          if (!pair.contains(idx))
+            tile.id: (tile.x, tile.y, tile.layer, tile.symbol),
+      });
+      expect(find.text('1/${deal.tiles.length ~/ 2}'), findsOneWidget);
+      expect(find.byTooltip('${L.t('btn_undo')} (2)'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'старый веб-снимок: победа записывает один счёт, время и ошибки',
+    (t) async {
+      final reports = <Map<String, dynamic>>[];
+      SessionReport.sink = (v) async =>
+          reports.add(jsonDecode(v) as Map<String, dynamic>);
+      final snapshot = <String, Object?>{
+        'level': 1, 'matched': 1, 'pairsTotal': 2, 'score': 20, 'elapsed': 12.4,
+        'errors': 2,
+        'shufflesUsed': 0, // v1 predates undosUsed on some installations.
+        'tiles': [
+          {'id': 2, 'x': 0, 'y': 0, 'layer': 0, 'symbol': 17},
+          {'id': 3, 'x': 2, 'y': 0, 'layer': 0, 'symbol': 17},
+        ],
+      };
+      await open(t, saves: {resumeKey: webSave(snapshot)});
+      expect(find.text('1/2'), findsOneWidget);
+      await removePair(t, [0, 1]);
+      await t.pump();
+      expect(reports, hasLength(1));
+      expect(reports.single['score'], closeTo(475, 2));
+      expect(reports.single['time_seconds'], 12);
+      expect(reports.single['errors'], 2);
+      expect(reports.single['mode'], 'lvl1');
+      expect(state.get(resumeKey), isNull);
+    },
+  );
+
+  testWidgets(
+    'неизвестный формат и шаг зарядки не перезаписывают личную партию',
+    (t) async {
+      final original = webSave({
+        'field_from_future_version': 'keep',
+      }, version: 9);
+      await open(t, saves: {resumeKey: original});
+      expect(find.text(L.t('sudokuSupportSavedTitle')), findsOneWidget);
+      await t.tap(find.text(L.t('sudokuSupportRestart')));
+      await t.pumpAndSettle();
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await t.pump();
+      final prefs = await SharedPreferences.getInstance();
+      final backups = prefs.getKeys().where(
+        (k) => k.startsWith('${resumeKey}_backup_'),
+      );
+      expect(backups, hasLength(1));
+      expect(state.get(backups.single), original);
+      final free = tilesOnScreen(t).entries
+          .firstWhere((e) => e.value.contains('свободна'))
+          .key;
+      await t.tap(find.byKey(Key('плитка$free')));
+      await t.pump();
+      final newSave = state.get(resumeKey);
+      expect(newSave, isNotNull);
+      expect(newSave, isNot(original));
+      await t.pumpWidget(const SizedBox());
+      await t.pump();
+      final personalAfterExit = state.get(resumeKey);
+      GamePreset.set({'wu': '1', 'calm': '1'});
+      addTearDown(GamePreset.clear);
+      await reopen(t);
+      final another = tilesOnScreen(t).entries
+          .firstWhere((e) => e.value.contains('свободна'))
+          .key;
+      await t.tap(find.byKey(Key('плитка$another')));
+      await t.pump();
+      await t.pumpWidget(const SizedBox());
+      expect(state.get(resumeKey), personalAfterExit);
+      expect(state.get(backups.single), original);
+    },
+  );
+
+  testWidgets(
+    'снимок другого уровня восстанавливается без смены личного уровня',
+    (t) async {
+      const levelKey = 'psygames_mahjong_level_nzt48';
+      final snapshot = webSave({
+        'level': 3,
+        'matched': 1,
+        'pairsTotal': 2,
+        'score': 20,
+        'elapsed': 4,
+        'errors': 0,
+        'shufflesUsed': 1,
+        'undosUsed': 2,
+        'tiles': [
+          {'id': 10, 'x': 0, 'y': 0, 'layer': 0, 'symbol': 1},
+          {'id': 11, 'x': 2, 'y': 0, 'layer': 0, 'symbol': 1},
+        ],
+      });
+      await open(t, level: 7, saves: {resumeKey: snapshot});
+      expect(find.text('1/2'), findsOneWidget);
+      expect(state.get(levelKey), '7');
+      final board = t.widget<MahjongBoard>(find.byType(MahjongBoard));
+      expect(board.tiles.map((x) => x.id), [10, 11]);
+    },
+  );
+
+  test('метрики скрытой партии переживают сериализацию и читаются из веба', () {
+    final json = <String, Object?>{
+      'level': 10,
+      'matched': 0,
+      'pairsTotal': 1,
+      'score': 0,
+      'elapsed': 7,
+      'errors': 0,
+      'shufflesUsed': 0,
+      'undosUsed': 1,
+      'tiles': [
+        {'id': 0, 'x': 0, 'y': 0, 'layer': 0, 'symbol': 1},
+        {'id': 1, 'x': 2, 'y': 0, 'layer': 0, 'symbol': 1},
+      ],
+      'hiddenStats': {
+        'firstMoveMs': 2400,
+        'planRevisions': 1,
+        'movesBeforeFirstReveal': 2,
+        'moves': 3,
+      },
+    };
+    final first = MahjongResume.read(json)!;
+    final restored = MahjongResume.read(first.toJson())!;
+    expect(restored.firstMoveMs, 2400);
+    expect(restored.planRevisions, 1);
+    expect(restored.movesBeforeFirstReveal, 2);
+    expect(restored.moves, 3);
+  });
+
+  testWidgets('потраченное перемешивание сохраняется после выхода', (t) async {
+    final snapshot = webSave({
+      'level': 7,
+      'matched': 0,
+      'pairsTotal': 2,
+      'score': 0,
+      'elapsed': 4,
+      'errors': 0,
+      'shufflesUsed': 0,
+      'undosUsed': 0,
+      'tiles': [
+        for (var i = 0; i < 4; i++)
+          {'id': i, 'x': i * 2, 'y': 0, 'layer': 0, 'symbol': i ~/ 2},
+      ],
+    });
+    await open(t, level: 7, saves: {resumeKey: snapshot});
+    await t.tap(find.byTooltip(L.t('shuffleBtn')).hitTestable().first);
+    await t.pump();
+    expect((await ResumeStore(state, 'mahjong', 1).load())?['shufflesUsed'], 1);
+    await t.pumpWidget(const SizedBox());
+    await t.pump();
+    await reopen(t);
+    expect((await ResumeStore(state, 'mahjong', 1).load())?['shufflesUsed'], 1);
+  });
+
+  testWidgets('скрытая статистика из веб-снимка сохраняется в итог', (t) async {
+    final reports = <Map<String, dynamic>>[];
+    SessionReport.sink = (v) async =>
+        reports.add(jsonDecode(v) as Map<String, dynamic>);
+    final snapshot = webSave({
+      'level': 10,
+      'matched': 0,
+      'pairsTotal': 1,
+      'score': 0,
+      'elapsed': 4,
+      'errors': 0,
+      'shufflesUsed': 0,
+      'undosUsed': 1,
+      'hiddenStats': {
+        'firstMoveMs': 2400,
+        'planRevisions': 1,
+        'movesBeforeFirstReveal': 2,
+        'moves': 3,
+      },
+      'tiles': [
+        {'id': 0, 'x': 0, 'y': 0, 'layer': 0, 'symbol': 1},
+        {'id': 1, 'x': 2, 'y': 0, 'layer': 0, 'symbol': 1},
+      ],
+    });
+    await open(t, level: 10, saves: {resumeKey: snapshot});
+    await removePair(t, [0, 1]);
+    await t.pump();
+    expect(reports, hasLength(1));
+    expect(reports.single['details']['time_to_first_move_ms'], 2400);
+    expect(reports.single['details']['plan_revisions'], 1);
+    expect(reports.single['details']['moves_before_first_reveal'], 2);
+  });
+
+  testWidgets('разобранная партия после повторного входа не засчитывается', (
+    t,
+  ) async {
+    final snapshot = webSave({
+      'level': 1,
+      'matched': 0,
+      'pairsTotal': 1,
+      'score': 0,
+      'elapsed': 1,
+      'errors': 0,
+      'shufflesUsed': 0,
+      'practice': true,
+      'tiles': [
+        for (var i = 0; i < 2; i++)
+          {'id': i, 'x': i * 2, 'y': 0, 'layer': 0, 'symbol': 2},
+      ],
+    });
+    await open(t, saves: {resumeKey: snapshot});
+    await removePair(t, [0, 1]);
+    await t.pump();
+    expect(state.get('psygames_mahjong_level_nzt48'), isNull);
+    expect(state.get('psygames_mahjong_stars_nzt48'), isNull);
+    expect(state.get(resumeKey), isNull);
+  });
+
+  testWidgets(
+    'исчерпанный тупик: одно поражение на попытку; уровень падает после пятого',
+    (t) async {
+      const levelKey = 'psygames_mahjong_level_nzt48';
+      const bestKey = 'psygames_mahjong_best_nzt48';
+      final reports = <Map<String, dynamic>>[];
+      SessionReport.sink = (v) async =>
+          reports.add(jsonDecode(v) as Map<String, dynamic>);
+      final snapshot = webSave({
+        'level': 7,
+        'matched': 0,
+        'pairsTotal': 2,
+        'score': 0,
+        'elapsed': 45,
+        'errors': 0,
+        'shufflesUsed': mahjongLevel(7).shuffles,
+        'undosUsed': 3,
+        'tiles': [
+          for (var i = 0; i < 4; i++)
+            {'id': i, 'x': i * 2, 'y': 0, 'layer': 0, 'symbol': i ~/ 2},
+        ],
+      });
+      await open(t, level: 7, saves: {resumeKey: snapshot, bestKey: '8'});
+      for (var attempt = 1; attempt <= 5; attempt++) {
+        if (attempt > 1) {
+          await t.pumpWidget(const SizedBox());
+          await state.set(resumeKey, snapshot);
+          await reopen(t);
+        }
+        await t.tap(find.byKey(const Key('mj-stuck-restart')));
+        await t.pump();
+        expect(reports, hasLength(attempt));
+        expect(reports.last['details']['stuck'], true);
+        expect(state.get(levelKey), attempt < 5 ? '7' : '6');
+        expect(state.get(bestKey), '8');
+      }
+    },
+  );
 }

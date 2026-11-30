@@ -47,6 +47,8 @@ class HubScreen extends StatefulWidget {
     this.isNative,
     this.onCardTap,
     this.modeGroups = const [],
+    this.sections = const [],
+    this.otherSectionTitle,
   });
 
   final SharedState state;
@@ -77,16 +79,36 @@ class HubScreen extends StatefulWidget {
   /// Optional groups for display only; launch and save identifiers stay on
   /// each original card. The same hub search also sees the nested modes.
   final List<HubModeGroup> modeGroups;
+  final List<HubGridSection> sections;
+  final String? otherSectionTitle;
 
   @override
   State<HubScreen> createState() => _HubScreenState();
 }
 
 class HubModeGroup {
-  const HubModeGroup(this.titleKey, this.routes, {this.extras = const []});
+  const HubModeGroup(
+    this.titleKey,
+    this.routes, {
+    this.extras = const [],
+    this.modeLabels = const {},
+    this.modeDescriptions = const {},
+    this.unrankedRoutes = const {},
+  });
   final String titleKey;
   final List<String> routes;
   final List<HubCard> extras;
+  final Map<String, String> modeLabels;
+  final Map<String, String> modeDescriptions;
+  final Set<String> unrankedRoutes;
+}
+
+/// A visual band on the hub page. It never combines or rewrites game routes.
+class HubGridSection {
+  const HubGridSection(this.routes, {this.titleKey});
+
+  final List<String> routes;
+  final String? titleKey;
 }
 
 /// Карточка развилки: куда ведёт, как называется, чем отличается.
@@ -252,6 +274,7 @@ class _HubScreenState extends State<HubScreen> {
   List<HubCard>? _cards;
   final _groupMembers = <String, List<HubCard>>{};
   final _groupRepresentatives = <String, HubCard>{};
+  final _unrankedModes = <String>{};
   Map<String, dynamic> _icons = const {};
   Map<String, dynamic> _hubArt = const {};
   List<GameSuite> _suites = const [];
@@ -457,7 +480,21 @@ class _HubScreenState extends State<HubScreen> {
         ...allModes,
       };
       if (!group.routes.every(byRoute.containsKey)) continue;
-      final modes = group.routes.map((route) => byRoute[route]!).toList();
+      final modes = [
+        for (final route in group.routes)
+          if (group.modeLabels[route] case final label?)
+            HubCard(
+              route: route,
+              icon: byRoute[route]!.icon,
+              nameKey: label,
+              descKey: group.modeDescriptions[route] ?? byRoute[route]!.descKey,
+              type: byRoute[route]!.type,
+              levelKey: byRoute[route]!.levelKey,
+            )
+          else
+            byRoute[route]!,
+      ];
+      _unrankedModes.addAll(group.unrankedRoutes);
       final primary = modes.first;
       final representative = HubCard(
         route: primary.route,
@@ -580,8 +617,10 @@ class _HubScreenState extends State<HubScreen> {
     if (group != null) return group.map((m) => m.name).toList();
     final suite = GameSuites.of(card.route, _suites);
     if (suite == null) return const [];
-    return GameSuites.openModes(widget.state, suite)
-        .map((mode) => L.t(mode.labelKey)).toList();
+    return GameSuites.openModes(
+      widget.state,
+      suite,
+    ).map((mode) => L.t(mode.labelKey)).toList();
   }
 
   CatalogEntry? _entry(HubCard c) {
@@ -618,26 +657,37 @@ class _HubScreenState extends State<HubScreen> {
     final group = _groupMembers[route];
     if (group != null) {
       final scheme = Theme.of(context).colorScheme;
-      final matched = _query.trim().isEmpty ? c.route : group.firstWhere(
-        _shows, orElse: () => group.first,
-      ).route;
+      final q = _query.trim().toLowerCase();
+      final matched = q.isEmpty
+          ? c.route
+          : group
+                .firstWhere(
+                  (mode) => mode.name.toLowerCase().contains(q),
+                  orElse: () =>
+                      group.firstWhere(_shows, orElse: () => group.first),
+                )
+                .route;
       final selected = await Navigator.of(context).push<HubModeChoice>(
-        MaterialPageRoute(builder: (_) => HubModePicker(
-          title: c.name,
-          initialRoute: matched,
-          tabAccent: WebTheme.accent(widget.state),
-          options: [
-            for (final mode in group)
-              (
-                route: mode.route,
-                name: mode.name,
-                description: mode.desc,
-                art: HubArt.resolve(_hubArt, mode.route, scheme.brightness),
-                icon: hubIcon(mode.icon),
-                level: _levels[mode.route] ?? 1,
-              ),
-          ],
-        )),
+        MaterialPageRoute(
+          builder: (_) => HubModePicker(
+            title: c.name,
+            initialRoute: matched,
+            tabAccent: WebTheme.accent(widget.state),
+            options: [
+              for (final mode in group)
+                (
+                  route: mode.route,
+                  name: mode.name,
+                  description: mode.desc,
+                  art: HubArt.resolve(_hubArt, mode.route, scheme.brightness),
+                  icon: hubIcon(mode.icon),
+                  level: _unrankedModes.contains(mode.route)
+                      ? null
+                      : _levels[mode.route] ?? 1,
+                ),
+            ],
+          ),
+        ),
       );
       if (selected == null || !mounted) return;
       if (selected.tab) {
@@ -652,6 +702,70 @@ class _HubScreenState extends State<HubScreen> {
       Navigator.of(context).pop(HubCardTap(route, groupedMode: group != null));
     }
   }
+
+  Widget _cardGrid(List<HubCard> cards) => LayoutBuilder(
+    builder: (context, grid) {
+      final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+      final columns = scale >= 1.7
+          ? 1
+          : grid.maxWidth < 330 || scale > 1.15
+          ? 2
+          : 3;
+      final side = (grid.maxWidth - (columns - 1) * 10) / columns;
+      final height = columns == 1 ? side * .75 : side * 1.22;
+      Widget render(List<HubCard> group, {Key? key}) => Wrap(
+        key: key,
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final card in group)
+            SizedBox(width: side, height: height, child: _gridCard(card)),
+        ],
+      );
+      final key = ValueKey('hub-grid-$columns');
+      if (widget.sections.isEmpty) return render(cards, key: key);
+      final named = <String>{};
+      final bands = <(String?, List<HubCard>)>[
+        for (final section in widget.sections)
+          (
+            section.titleKey,
+            [
+              for (final card in cards)
+                if (section.routes.contains(card.route) &&
+                    named.add(card.route))
+                  card,
+            ],
+          ),
+        (
+          widget.otherSectionTitle,
+          [
+            for (final card in cards)
+              if (!named.contains(card.route)) card,
+          ],
+        ),
+      ];
+      return Column(
+        key: key,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (title, group) in bands)
+            if (group.isNotEmpty) ...[
+              if (title != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    L.t(title),
+                    key: ValueKey('hub-section-$title'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              render(group),
+              const SizedBox(height: 14),
+            ],
+        ],
+      );
+    },
+  );
 
   /// Поиск и фильтр — ОДНОЙ строкой, как в рефе Кодекса (поле слева, фильтр справа).
   Widget _search(List<String> skills) {
@@ -792,7 +906,11 @@ class _HubScreenState extends State<HubScreen> {
                       PositionedDirectional(
                         top: 6,
                         start: 6,
-                        child: Icon(Icons.bolt, size: 18, color: scheme.primary),
+                        child: Icon(
+                          Icons.bolt,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
                       ),
                     if (modes.length >= 2)
                       PositionedDirectional(
@@ -857,17 +975,21 @@ class _HubScreenState extends State<HubScreen> {
                             ),
                           ),
                           DefaultTextStyle(
-                            style: TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant),
-                            child: _subtitle(c, scheme),
-                          ),
-                          if (!group) Text(
-                            level,
-                            key: ValueKey('hub-level-${c.route}'),
                             style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 9.5,
                               color: scheme.onSurfaceVariant,
                             ),
+                            child: _subtitle(c, scheme),
                           ),
+                          if (!group)
+                            Text(
+                              level,
+                              key: ValueKey('hub-level-${c.route}'),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -906,96 +1028,70 @@ class _HubScreenState extends State<HubScreen> {
                 Navigator.of(context).pop(HubCardTap(route, tab: true)),
           ),
     body: DecoratedBox(
-      decoration: AuroraGlass.backdrop(Theme.of(context).brightness == Brightness.dark),
+      decoration: AuroraGlass.backdrop(
+        Theme.of(context).brightness == Brightness.dark,
+      ),
       child: SafeArea(
         bottom: false,
         child: Column(
           children: [
-          AuroraTabHeader(
-            route: widget.hubRoute,
-            title: _title,
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: L.t('back'),
-              onPressed: () => Navigator.of(context).pop(),
+            AuroraTabHeader(
+              route: widget.hubRoute,
+              title: _title,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: L.t('back'),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
             ),
-          ),
-          Expanded(
-            child: cards == null
-                ? const Center(child: CircularProgressIndicator())
-                : LayoutBuilder(
-                    builder: (context, box) => Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 700),
-                        child: ListView(
-                          key: const ValueKey('hub-grid-scroll'),
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
-                          children: [
-                            if (_catalog != null) ...[
-                              _search(skills),
-                              const SizedBox(height: 12),
-                            ],
-                            if (widget.header != null) ...[
-                              widget.header!,
-                              const SizedBox(height: 12),
-                            ],
-                            if (cards.isEmpty)
-                              Padding(
-                                key: const ValueKey('hub-nothing'),
-                                padding: const EdgeInsets.all(24),
-                                child: Text(
-                                  L.t('catalogNothing'),
-                                  textAlign: TextAlign.center,
+            Expanded(
+              child: cards == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : LayoutBuilder(
+                      builder: (context, box) => Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 700),
+                          child: ListView(
+                            key: const ValueKey('hub-grid-scroll'),
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+                            children: [
+                              if (_catalog != null) ...[
+                                _search(skills),
+                                const SizedBox(height: 12),
+                              ],
+                              if (widget.header != null) ...[
+                                widget.header!,
+                                const SizedBox(height: 12),
+                              ],
+                              if (cards.isEmpty)
+                                Padding(
+                                  key: const ValueKey('hub-nothing'),
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text(
+                                    L.t('catalogNothing'),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                )
+                              else
+                                _cardGrid(cards),
+                              if (_footnote.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 16),
+                                  child: Text(
+                                    _footnote,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
                                 ),
-                              )
-                            else
-                              LayoutBuilder(
-                                builder: (context, grid) {
-                                  final scale =
-                                      MediaQuery.textScalerOf(context)
-                                          .scale(12) /
-                                      12;
-                                  final columns = scale >= 1.7
-                                      ? 1
-                                      : grid.maxWidth < 330 || scale > 1.15
-                                      ? 2
-                                      : 3;
-                                  final side =
-                                      (grid.maxWidth - (columns - 1) * 10) /
-                                      columns;
-                                  return Wrap(
-                                    key: ValueKey('hub-grid-$columns'),
-                                    spacing: 10,
-                                    runSpacing: 10,
-                                    children: [
-                                      for (final card in cards)
-                                        SizedBox(
-                                          width: side,
-                                          height: columns == 1
-                                              ? side * .75
-                                              : side * 1.22,
-                                          child: _gridCard(card),
-                                        ),
-                                    ],
-                                  );
-                                },
-                              ),
-                            if (_footnote.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 16),
-                                child: Text(
-                                  _footnote,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-          ),
-        ],
+            ),
+          ],
         ),
       ),
     ),
@@ -1006,13 +1102,19 @@ class _HubScreenState extends State<HubScreen> {
     final scheme = Theme.of(context).colorScheme;
     final all = _cards;
     final seen = <String>{};
-    final cards = all == null ? null : [
-      for (final card in all)
-        if ((_groupMembers[_groupRepresentatives[card.route]?.route]
-                ?.any(_shows) ?? _shows(card)) &&
-            seen.add(_groupRepresentatives[card.route]?.route ?? card.route))
-          _groupRepresentatives[card.route] ?? card,
-    ];
+    final cards = all == null
+        ? null
+        : [
+            for (final card in all)
+              if ((_groupMembers[_groupRepresentatives[card.route]?.route]?.any(
+                        _shows,
+                      ) ??
+                      _shows(card)) &&
+                  seen.add(
+                    _groupRepresentatives[card.route]?.route ?? card.route,
+                  ))
+                _groupRepresentatives[card.route] ?? card,
+          ];
     final skills = all == null ? const <String>[] : _skills(all);
     if (ChromeArt.aurora(context)) return _aurora(cards, skills);
     return Scaffold(
@@ -1132,30 +1234,7 @@ class _HubScreenState extends State<HubScreen> {
                       textAlign: TextAlign.center,
                     ),
                   ),
-                LayoutBuilder(
-                  builder: (context, grid) {
-                    final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
-                    final columns = scale >= 1.7
-                        ? 1
-                        : grid.maxWidth < 330 || scale > 1.15
-                        ? 2
-                        : 3;
-                    final side = (grid.maxWidth - (columns - 1) * 10) / columns;
-                    return Wrap(
-                      key: ValueKey('hub-grid-$columns'),
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        for (final c in cards)
-                          SizedBox(
-                            width: side,
-                            height: columns == 1 ? side * .75 : side * 1.22,
-                            child: _gridCard(c),
-                          ),
-                      ],
-                    );
-                  },
-                ),
+                _cardGrid(cards),
                 if (_footnote.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -1174,7 +1253,12 @@ class _HubScreenState extends State<HubScreen> {
 
 /// Что вернул хаб оболочке: человек выбрал вот этот маршрут.
 class HubCardTap {
-  const HubCardTap(this.route, {this.replace = false, this.tab = false, this.groupedMode = false});
+  const HubCardTap(
+    this.route, {
+    this.replace = false,
+    this.tab = false,
+    this.groupedMode = false,
+  });
   final String route;
   final bool groupedMode;
 

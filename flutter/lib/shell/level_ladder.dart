@@ -25,6 +25,7 @@ class LevelLadder {
     required this.gameId,
     required LevelStore store,
     this.failStreakThreshold = 3,
+    this.persistFailStreak = false,
     this.maxLevel = 999,
     this.sessionType,
     this.sessionMode,
@@ -49,6 +50,8 @@ class LevelLadder {
 
   final LevelStore _store;
   final int failStreakThreshold;
+  /// Opt in for games whose web version persisted the streak across visits.
+  final bool persistFailStreak;
   final int maxLevel;
 
   /// Последний узел карты уровней, если он не [maxLevel] («Судоку»: потолок — ступень ЗА последней).
@@ -166,6 +169,9 @@ class LevelLadder {
         (_training ? await _store.readInt('$gameId.level') : null) ??
         1;
     _best = await _store.readInt('$_levelId.best') ?? _level;
+    if (persistFailStreak) {
+      _failStreak = (await _store.readInt('$_levelId.failstreak') ?? 0).clamp(0, failStreakThreshold - 1);
+    }
     if (_best < _level) _best = _level;
     // Ступень-переход открывает игру на ЗАДАННОМ уровне (`lvl`), не трогая сохранённый:
     // при переходе лестница не пишет ([win]/[fail]), поэтому уровень меняется только в памяти.
@@ -262,7 +268,7 @@ class LevelLadder {
     // Mark before awaits, including lessons: a duplicated lesson completion
     // must not become a clean win after LessonUsed.reset().
     if (_training) _trainingWinRecorded = true;
-    _failStreak = 0;
+    if (!persistFailStreak) _failStreak = 0;
     final before = level;
     final bestBefore = _best;
     _lastUnlock = null;
@@ -278,6 +284,7 @@ class LevelLadder {
     final counted = advance && !_frozen && !lesson;
     LessonUsed.reset();
     if (counted && !replay) {
+      _failStreak = 0;
       if (_level < maxLevel) _level += 1;
       if (_level > _best) _best = _level;
       await _save();
@@ -421,6 +428,21 @@ class LevelLadder {
     reportOutcome(false);
   }
 
+  /// Restore an unfinished attempt without changing personal progress.
+  void restoreAttemptLevel(int level) {
+    final n = level.clamp(1, maxLevel);
+    if (n == this.level) return;
+    _picked = n;
+  }
+
+  /// Select an already unlocked start level in memory only. Returning to the
+  /// actual personal level cancels the replay so the next win can advance it.
+  void selectForSetup(int level) {
+    if (_training || _frozen || level < 1 || level > _best || level > maxLevel) return;
+    _picked = level == _level ? null : level;
+    _picks.remove(_levelId);
+  }
+
   /// Человек сам выбрал уровень (карта, «Уровень проще / сложнее»).
   ///
   /// Ниже достигнутого — переигровка: только в памяти, на один раунд (см. [_picks]); личный уровень и
@@ -483,6 +505,7 @@ class LevelLadder {
   Future<void> _save() async {
     await _store.writeInt('$_levelId.level', _level);
     await _store.writeInt('$_levelId.best', _best);
+    if (persistFailStreak) await _store.writeInt('$_levelId.failstreak', _failStreak);
   }
 }
 

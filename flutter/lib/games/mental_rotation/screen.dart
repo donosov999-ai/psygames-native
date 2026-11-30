@@ -356,6 +356,8 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'mental_rotation', level: _ladder.level, state: widget.state, calm: _phase != Phase.playing),
       title: _title,
+      setupLadder: _phase == Phase.config && _chosenKind == null ? _ladder : null,
+      onSetupLevelChanged: () => setState(() {}),
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
       onRules: () => _showRules(context),
       hud: _phase == Phase.playing

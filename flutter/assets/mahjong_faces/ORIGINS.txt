@@ -1,0 +1,5 @@
+The Noto Emoji SVG illustrations (except emoji_u1f019.svg) are unmodified files
+from googlefonts/noto-emoji v2.047, commit 22e564626297b4df0a40570ad81d6c05cc7c38bd,
+directory svg/. The upstream copyright notice and Apache 2.0 license are included.
+emoji_u1f019.svg is the locally drawn One of Circles tile motif.
+Only the face art is bundled here. The ivory base is the existing PsyGames web asset.

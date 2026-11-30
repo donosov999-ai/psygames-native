@@ -233,6 +233,7 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
   void initState() {
     super.initState();
     _sessionLaunch = SessionLaunch.capture();
+    if (GamePreset.str('runMode') == 'free') _mode = NumberRunMode.free;
     _ladder = LevelLadder(gameId: 'number_run', store: SharedLevelStore(widget.state), sessionMode: 'levels');
     _ticker = createTicker(_tick);
     // 3D-сцена грузится, пока человек на настройке: к «Старту» нет голубого экрана ожидания.
@@ -249,7 +250,7 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
     });
     // Шаг зарядки начинается сам — без «Начать» (проба warmup_step_starts_itself_test,
     // отчёт Дениса 01.10.2026). Веб-забег так не умел; правило общее для нативных игр.
-    if (GamePreset.autostart) _start();
+    if (GamePreset.autostart || GamePreset.flag('hubModePicked')) _start();
   }
 
   @override

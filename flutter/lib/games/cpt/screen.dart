@@ -268,6 +268,8 @@ class _CptScreenState extends State<CptScreen> {
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'cpt', level: _ladder.level, state: widget.state, calm: _phase != CptPhase.playing),
       title: L.t('cpt'),
+      setupLadder: _phase == CptPhase.ready ? _ladder : null,
+      onSetupLevelChanged: () => setState(_reset),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         HudItem(label: L.t('timeLeftLabel'), value: '${left.round()}', icon: Icons.timer_outlined),

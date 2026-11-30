@@ -649,6 +649,8 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     }
     final duel = _duel;
     return GameShell(
+      setupLadder: _phase == Phase.ready && _mode == PairsMode.levels ? _ladder : null,
+      onSetupLevelChanged: () => setState(() {}),
       title: L.t('picturePairs'),
       onLesson: () => openDemoLesson(context, title: L.t('picturePairs'), trials: pairsLessonTrials(theme)),
       hud: [

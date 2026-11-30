@@ -70,6 +70,29 @@ void main() {
     return ladder.level;
   }
 
+  testWidgets('оба режима в настройке; закрытый режим — практика без зачёта', (tester) async {
+    GamePreset.set({'hubLevelSetup': '1'});
+    await state.set('psygames_trail_making_level_nzt48', '3');
+    await state.set('psygames_trail_making_stars_nzt48', '{"1":3}');
+    await open(tester);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
+    final original = state.snapshot();
+    await press(tester, 'trail-setup-mode-b');
+    expect(find.byKey(const Key('trail-setup-practice')), findsOneWidget);
+    expect(state.snapshot(), original);
+    await press(tester, 'trail-start');
+    expect(find.byKey(const Key('setup-level-trail')), findsNothing);
+    expect(nodeCount(), trailLevelParams(8).totalNodes);
+    for (var i = 0; i < trailLevelParams(8).totalNodes; i++) {
+      clock += 1;
+      await press(tester, 'trail-node-$i');
+    }
+    expect(find.text(L.t('abName_practice_run')), findsWidgets);
+    expect(reports, isEmpty);
+    expect(state.snapshot(), original);
+  });
+
   testWidgets('🔴 проход тапами: узлы по порядку в лимите — лестница шагнула, партия ушла в статистику',
       (tester) async {
     await open(tester);

@@ -194,7 +194,7 @@ class _LevelResultState extends State<LevelResult>
   late final AnimationController _countdown = AnimationController(
     vsync: this,
     duration: _inlinePlay && _canTravel
-        ? const Duration(milliseconds: 1080)
+        ? VictoryTrailTiming.result
         : (widget.passed ? LevelResult.winDelay : LevelResult.failDelay),
   );
   bool _gone = false;

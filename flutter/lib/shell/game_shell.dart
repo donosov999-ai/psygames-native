@@ -57,6 +57,8 @@ class GameShell extends StatelessWidget {
     this.suiteSwitch,
     this.toolbar,
     this.startAction,
+    this.setupLadder,
+    this.onSetupLevelChanged,
     this.onBack,
     this.onRules,
     this.onLesson,
@@ -113,6 +115,10 @@ class GameShell extends StatelessWidget {
 
   /// The game decides when it is ready to start; the shell owns the button.
   final GameStartAction? startAction;
+
+  /// Only present while this game is on its genuine pre-start screen.
+  final LevelLadder? setupLadder;
+  final VoidCallback? onSetupLevelChanged;
 
   final VoidCallback? onBack;
   final VoidCallback? onRules;
@@ -222,10 +228,28 @@ class GameShell extends StatelessWidget {
   Widget _fieldArea() {
     Widget game() => LayoutBuilder(builder: (context, c) => field(context, c.maxHeight));
     final plates = suiteSwitch;
-    if (plates == null) return game();
+    final ladder = setupLadder;
+    final trail = ladder != null &&
+        GamePreset.flag('hubLevelSetup') &&
+        !GamePreset.autostart &&
+        !GamePreset.isTransit;
+    if (plates == null && !trail) return game();
     return Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: plates),
+      if (plates != null)
+        Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: plates),
       Expanded(child: game()),
+      if (trail)
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
+          child: LadderSetupTrail(
+            ladder: ladder,
+            current: ladder.level,
+            onPick: (n) {
+              ladder.selectForSetup(n);
+              onSetupLevelChanged?.call();
+            },
+          ),
+        ),
     ]);
   }
 

@@ -14,7 +14,9 @@ import '../../shell/js_compat.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'board.dart';
@@ -67,6 +69,9 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
   int _level = 1;
   bool _reported = false;
   bool _passed = false;
+  late final _hubSetup = GamePreset.flag('hubLevelSetup') && !GamePreset.autostart && !GamePreset.isTransit;
+  int? _setupLevel;
+  bool _modePractice = false;
 
   num _now() => widget.now?.call() ?? _clock.elapsedMicroseconds / 1000;
 
@@ -102,15 +107,27 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
   }
 
   /// Новая партия на текущем уровне. Уровень из шага зарядки важнее сохранённого.
-  void _deal() {
+  void _deal({int? practiceLevel}) {
     // Новая раздача — снова зачётная (договор shell/lesson.dart).
     LessonUsed.reset();
-    _level = GamePreset.num('level', _ladder.level).clamp(1, navigatorLevels);
+    _modePractice = practiceLevel != null;
+    _level = practiceLevel ?? GamePreset.num('level', _ladder.level).clamp(1, navigatorLevels);
     final asked = GamePreset.str('mode');
     final mode = NavigatorMode.values.where((m) => m.wire == asked).firstOrNull ?? navigatorModeForLevel(_level);
     _session = createNavigatorSession(NavigatorSessionConfig(seed: 'navigator-$_level', level: _level, mode: mode));
     _reported = false;
     _passed = false;
+  }
+
+  void _startHubRound() {
+    final chosen = _setupLevel ?? _ladder.level;
+    final practice = chosen > _ladder.best;
+    if (!practice) _ladder.selectForSetup(chosen);
+    setState(() {
+      _setupLevel = null;
+      _deal(practiceLevel: practice ? chosen : null);
+      _session = startNavigatorRound(_session!, _now());
+    });
   }
 
   void _update(NavigatorSession Function(NavigatorSession) step) {
@@ -131,6 +148,7 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     _passed = isPassed(m);
     unawaited(_answerFeedback.show('answer', _passed ? 'answer' : null, right: _passed));
     final seconds = jsRound(m.durationMs / 1000).toInt();
+    if (_modePractice) return;
     if (_passed) {
       await _ladder.win(score: m.score, timeSeconds: seconds, errors: m.errors, mode: m.mode.wire);
     } else {
@@ -178,6 +196,7 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     final session = _session;
     if (s == null || session == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final done = session.phase == NavigatorPhase.result;
+    final setup = _hubSetup && session.phase == NavigatorPhase.rules;
     final directions = DirectionControlsPreference(widget.state, 'navigator', defaultVisible: true);
     return Focus(
       focusNode: _keys,
@@ -185,10 +204,15 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
       onKeyEvent: _onKey,
       child: GameShell(
         title: L.t('navigator'),
+        allowPause: !setup,
+        practice: _modePractice ? true : null,
+        startAction: setup
+            ? GameStartAction(key: const Key('nav-start'), onTap: _startHubRound)
+            : null,
         directionControls: directions,
         profilePlaySurface: true,
         onLesson: () => openDemoLesson(context, title: L.t('navigator'), trials: navigatorLessonTrials(s)),
-        hud: [HudItem(label: L.t('level'), value: '$_level', icon: Icons.flag_outlined)],
+        hud: [HudItem(label: L.t('level'), value: '${setup ? (_setupLevel ?? _level) : _level}', icon: Icons.flag_outlined)],
         field: (context, h) => AnswerMark(
           feedback: _answerFeedback,
           value: 'answer',
@@ -207,6 +231,47 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
   Widget _field(BuildContext context, double h, NavigatorStrings s, NavigatorSession session, bool showDirections) {
     switch (session.phase) {
       case NavigatorPhase.rules:
+        if (_hubSetup) {
+          final selected = _setupLevel ?? _ladder.level;
+          return SingleChildScrollView(
+            key: const Key('nav-rules'),
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(s.t('rulesBody'), textAlign: TextAlign.center),
+                const SizedBox(height: 18),
+                SetupChoice<NavigatorMode>(
+                  label: L.t('mode'),
+                  options: [
+                    for (final mode in NavigatorMode.values)
+                      (mode, s.mode(mode), 'nav-setup-mode-${mode.wire}'),
+                  ],
+                  value: navigatorModeForLevel(selected),
+                  onPick: (mode) => setState(() {
+                    _setupLevel = setupLevelForMode(
+                      selected: selected,
+                      unlocked: _ladder.best,
+                      last: navigatorLevels,
+                      mode: mode,
+                      modeForLevel: navigatorModeForLevel,
+                    );
+                  }),
+                ),
+                if (selected > _ladder.best) ...[
+                  const SizedBox(height: 6),
+                  Text(L.t('abName_practice_run'), key: const Key('nav-setup-practice'), textAlign: TextAlign.center),
+                ],
+                const SizedBox(height: 18),
+                LadderSetupTrail(
+                  ladder: _ladder,
+                  current: selected,
+                  onPick: (n) => setState(() => _setupLevel = n),
+                ),
+              ],
+            ),
+          );
+        }
         return _RulesView(
           strings: s,
           onStart: () {
@@ -246,12 +311,28 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
         // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход — к правилам следующей
         // партии (уровень уже следующий после победы), как раньше вела кнопка; вид задания — в подробностях.
         final m = session.result!;
+        final score = '${L.t('score')}: ${m.score} · ${L.t('errors')}: ${m.errors}';
+        if (_modePractice) {
+          return SizedBox(
+            height: h,
+            child: LevelResult.adapt(ReportOutcomeAdapter(
+              title: L.t('abName_practice_run'),
+              score: score,
+              details: Text(s.mode(m.mode), textAlign: TextAlign.center),
+              action: GameResultAction(
+                label: L.t('settings'),
+                icon: Icons.tune_rounded,
+                onTap: () => setState(_deal),
+              ),
+            )),
+          );
+        }
         return SizedBox(
           height: h,
           child: LevelResult(
             passed: _passed,
             level: _level,
-            score: '${L.t('score')}: ${m.score} · ${L.t('errors')}: ${m.errors}',
+            score: score,
             details: Text(s.mode(m.mode), textAlign: TextAlign.center),
             onNext: () => setState(_deal),
           ),

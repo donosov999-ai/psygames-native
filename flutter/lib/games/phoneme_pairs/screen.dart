@@ -456,6 +456,8 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
     final t = _phase == PhPhase.playing ? _trials[_idx] : null;
     return GameShell(
       title: L.t('phonemePairsShort'),
+      setupLadder: _phase == PhPhase.config ? _ladder : null,
+      onSetupLevelChanged: () => setState(() {}),
       onBack: () => Navigator.of(context).maybePop(),
       onLesson: _openLesson,
       hud: t == null

@@ -15,6 +15,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
@@ -484,6 +485,14 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
           style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
         ),
         if (directions != null) directions.checkbox(),
+        if (GamePreset.flag('hubLevelSetup') && !GamePreset.autostart) ...[
+          const SizedBox(height: 16),
+          LadderSetupTrail(
+            ladder: _ladder,
+            current: _chosenLevel,
+            onPick: (n) => setState(() => _chosenLevel = n),
+          ),
+        ],
       ],
     );
   }

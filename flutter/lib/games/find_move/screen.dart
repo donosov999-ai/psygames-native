@@ -300,6 +300,8 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     final playing = _phase == _Phase.playing && run != null;
     return GameShell(
       profilePlaySurface: true,
+      setupLadder: _phase == _Phase.config ? _ladder : null,
+      onSetupLevelChanged: () => setState(() {}),
       title: L.t('findMove'),
       onLesson: _openLesson,
       hud: [

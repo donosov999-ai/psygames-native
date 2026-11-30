@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show AssetManifest, rootBundle;
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/design_template.dart';
@@ -17,9 +18,11 @@ import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
+import '../../shell/resume_store.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'model.dart';
+import 'resume.dart';
 
 /// МАДЖОНГ на общем каркасе — вторая перенесённая тап-игра раздела.
 ///
@@ -43,8 +46,12 @@ class MahjongScreen extends StatefulWidget {
   State<MahjongScreen> createState() => _MahjongScreenState();
 }
 
-class _MahjongScreenState extends State<MahjongScreen> {
-  late final _answerFeedback = AnswerFeedback(widget.state);
+class _MahjongScreenState extends State<MahjongScreen>
+    with WidgetsBindingObserver {
+  late final _answerFeedback = AnswerFeedback(
+    widget.state,
+    adapter: const ContinuousAnswerFeedbackAdapter(),
+  );
 
   /// Сколько держать подсветку тех, кто держит плитку.
   static const _blockersFor = Duration(milliseconds: 900);
@@ -53,17 +60,36 @@ class _MahjongScreenState extends State<MahjongScreen> {
   static const _symbolCount = 36;
 
   late LevelLadder _ladder;
+  late final _resume = ResumeStore(
+    widget.state,
+    'mahjong',
+    mahjongResumeVersion,
+  );
+  late final bool _personal = !GamePreset.autostart && !GamePreset.isTransit;
   MahjongLayouts? _layouts;
   LevelLayout? _picked;
+  String? _tileArt;
+  bool _preserveResume = false;
+  MahjongExtent? _frame;
+  int _pairsTotal = 0;
+  int _score = 0, _levelBaseScore = 0;
+  bool _dirty = false;
+  bool _settling = false;
+  bool _playedLesson = false;
+  bool _checkedShuffle = false;
+  List<Tile>? _shufflePlan;
 
   List<Tile> _tiles = const [];
   List<bool> _alive = const [];
-  List<List<bool>> _history = [];   // снимки маски для отмены
+  List<List<bool>> _history = []; // снимки маски для отмены
   List<int> _blockers = const [];
 
   int? _selected;
   int _matched = 0;
   int _errors = 0;
+  int? _firstMoveMs, _movesBeforeFirstReveal;
+  int _hiddenMoves = 0, _planRevisions = 0;
+  int _boardShownAt = 0;
   int _shufflesUsed = 0;
   int _undosUsed = 0;
   bool _won = false;
@@ -78,40 +104,127 @@ class _MahjongScreenState extends State<MahjongScreen> {
   /// Часы партии — на игровом времени каркаса: пауза и разбор поверх игры их не съедают.
   /// Идут с первого нажатия, а не с показа доски.
   int? _startedAt;
+  int? _endedAt;
   GameTimer? _clock;
   bool _timedOut = false;
 
-  int get _elapsedMs => _startedAt == null ? 0 : gameNow() - _startedAt!;
+  int get _elapsedMs =>
+      _startedAt == null ? 0 : max(0, (_endedAt ?? gameNow()) - _startedAt!);
   bool get _inTime => mahjongWithinLimit(_limitSec, _elapsedMs);
 
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'mahjong', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(
+      gameId: 'mahjong',
+      store: SharedLevelStore(widget.state),
+      failStreakThreshold: 5,
+      persistFailStreak: true,
+    );
+    if (_personal) WidgetsBinding.instance.addObserver(this);
     _boot();
   }
 
   @override
   void dispose() {
+    if (_personal) WidgetsBinding.instance.removeObserver(this);
+    _flush();
     _blockersTimer?.cancel();
     _clock?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _flush();
+  }
+
   Future<void> _boot() async {
     await _ladder.load();
-    final raw = await rootBundle.loadString('assets/levels/mahjong_layouts.json');
+    final raw = await rootBundle.loadString(
+      'assets/levels/mahjong_layouts.json',
+    );
+    final tileArt = await _loadTileArt();
+    final saved = _personal
+        ? MahjongResume.read(await _resume.load(preserveInvalid: true))
+        : null;
     if (!mounted) return;
+    _tileArt = tileArt;
     _layouts = MahjongLayouts.fromJson(raw);
-    setState(_deal);
+    // Do not change the selected or attained level to accommodate a stale
+    // snapshot. Keep an unrecognised existing slot intact.
+    final restore = saved != null;
+    if (restore) _ladder.restoreAttemptLevel(saved.level);
+    _preserveResume =
+        _personal &&
+        !restore &&
+        widget.state.get(
+              '${SharedState.prefix}resume_mahjong_${widget.state.activeProfile}',
+            ) !=
+            null;
+    setState(() {
+      _deal(generate: !restore);
+      if (restore) _restore(saved);
+    });
+    if (_preserveResume) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _offerNewAfterUnknownSave();
+      });
+    }
+  }
+
+  Future<void> _offerNewAfterUnknownSave() async {
+    final startNew = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text(L.t('sudokuSupportSavedTitle')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(L.t('btn_cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(L.t('sudokuSupportRestart')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (startNew != true) {
+      Navigator.maybePop(context);
+      return;
+    }
+    final key =
+        '${SharedState.prefix}resume_mahjong_${widget.state.activeProfile}';
+    final raw = widget.state.get(key);
+    if (raw == null) return;
+    final backup = '${key}_backup_${DateTime.now().microsecondsSinceEpoch}';
+    await widget.state.set(backup, raw);
+    if (widget.state.get(backup) != raw) return;
+    await _resume.clear();
+    _preserveResume = false;
+  }
+
+  Future<String?> _loadTileArt() async {
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    return manifest
+        .listAssets()
+        .where(
+          (asset) =>
+              asset.startsWith(
+                'assets/web/assets/assets/images/games/mahjong-tile.',
+              ) &&
+              asset.endsWith('.webp'),
+        )
+        .firstOrNull;
   }
 
   MahjongLevelCfg get _cfg => mahjongLevel(_ladder.level);
   bool get _hidden => mahjongHidden(_ladder.level);
-  int get _pairsTotal => _tiles.length ~/ 2;
-
-  void _deal() {
+  void _deal({bool generate = true}) {
     // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
     // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
     // сброса один открытый разбор выключал бы рост уровня во всех играх.
@@ -119,29 +232,119 @@ class _MahjongScreenState extends State<MahjongScreen> {
     _blockersTimer?.cancel();
     _picked = _layouts?.forLevel(_ladder.level);
     final places = _picked?.places ?? const <Place>[];
-    final deal = dealSolvable(places, _symbolCount, rnd: widget.rnd?.nextDouble);
-    _tiles = deal.tiles;
+    _tiles = generate
+        ? dealSolvable(places, _symbolCount, rnd: widget.rnd?.nextDouble).tiles
+        : const [];
     _alive = List<bool>.filled(_tiles.length, true);
+    _frame = mahjongExtent(_tiles);
+    _pairsTotal = _tiles.length ~/ 2;
     _history = [];
     _blockers = const [];
     _selected = null;
     _matched = 0;
     _errors = 0;
+    _firstMoveMs = null;
+    _movesBeforeFirstReveal = null;
+    _hiddenMoves = 0;
+    _planRevisions = 0;
+    _boardShownAt = gameNow();
     _shufflesUsed = 0;
     _undosUsed = 0;
     _won = false;
+    _dirty = false;
+    _levelBaseScore = _score;
+    _settling = false;
+    _playedLesson = false;
+    _forgetShuffle();
     _levelPlayed = _ladder.level;
     _clock?.cancel();
     _clock = null;
     _startedAt = null;
+    _endedAt = null;
     _timedOut = false;
     _limitSec = GamePreset.isCalm ? null : mahjongTimeLimitSec(_ladder.level);
   }
 
-  /// Первое нажатие по доске запускает часы — если у уровня есть лимит.
+  void _restore(MahjongResume saved) {
+    _levelPlayed = saved.level;
+    _limitSec = GamePreset.isCalm ? null : mahjongTimeLimitSec(saved.level);
+    _tiles = saved.tiles;
+    _alive = List<bool>.filled(_tiles.length, true);
+    _frame = saved.extent;
+    _pairsTotal = saved.pairsTotal;
+    _matched = saved.matched;
+    _errors = saved.errors;
+    _boardShownAt = gameNow() - saved.boardWaitMs;
+    _firstMoveMs = saved.firstMoveMs;
+    _movesBeforeFirstReveal = saved.movesBeforeFirstReveal;
+    _hiddenMoves = saved.moves;
+    _planRevisions = saved.planRevisions;
+    _shufflesUsed = saved.shufflesUsed;
+    _undosUsed = saved.undosUsed;
+    _score = saved.score;
+    _levelBaseScore = max(0, _score - _matched * mahjongPairScore);
+    _startedAt = gameNow() - saved.elapsedMs;
+    _dirty = true;
+    if (saved.practice) LessonUsed.mark();
+    _startCountdown();
+  }
+
+  void _flush() {
+    if (!_personal ||
+        _preserveResume ||
+        !_dirty ||
+        _won ||
+        _timedOut ||
+        _settling) {
+      return;
+    }
+    final remaining = [
+      for (var i = 0; i < _tiles.length; i++)
+        if (_alive[i]) _tiles[i],
+    ];
+    if (remaining.isEmpty) return;
+    _resume
+        .save(
+          MahjongResume(
+            level: _levelPlayed,
+            tiles: remaining,
+            pairsTotal: _pairsTotal,
+            matched: _matched,
+            errors: _errors,
+            score: _score,
+            shufflesUsed: _shufflesUsed,
+            undosUsed: _undosUsed,
+            elapsedMs: _elapsedMs,
+            extent: _frame!,
+            practice: LessonUsed.inRound,
+            boardWaitMs: _firstMoveMs ?? max(0, gameNow() - _boardShownAt),
+            firstMoveMs: _firstMoveMs,
+            planRevisions: _planRevisions,
+            movesBeforeFirstReveal: _movesBeforeFirstReveal,
+            moves: _hiddenMoves,
+          ).toJson(),
+        )
+        .ignore();
+  }
+
+  void _recordMove() {
+    _dirty = true;
+    _flush();
+  }
+
+  Future<void> _clearResume() async {
+    if (_personal && !_preserveResume) await _resume.clear();
+  }
+
+  /// First touch starts the clock. Only timed levels need to repaint each tick.
   void _startClock() {
-    if (_limitSec == null || _startedAt != null) return;
+    if (_startedAt != null) return;
     _startedAt = gameNow();
+    _startCountdown();
+  }
+
+  void _startCountdown() {
+    if (_limitSec == null) return;
     _clock = gameInterval(const Duration(milliseconds: 250), () {
       if (!mounted || _won || _timedOut) return;
       if (!_inTime) {
@@ -154,16 +357,73 @@ class _MahjongScreenState extends State<MahjongScreen> {
 
   /// Время вышло: доска встаёт, уровень не засчитан.
   void _timeUp() {
+    if (_settling || _timedOut || _won) return;
     _clock?.cancel();
     setState(() {
       _timedOut = true;
+      _endedAt = gameNow();
       _selected = null;
     });
-    _ladder.fail();
+    _finish(passed: false, timedOut: true).ignore();
+  }
+
+  Future<void> _finish({
+    required bool passed,
+    bool timedOut = false,
+    bool stuck = false,
+  }) async {
+    _settling = true;
+    _playedLesson = LessonUsed.inRound;
+    final seconds = _elapsedMs;
+    final info = <String, Object?>{
+      'level': _levelPlayed,
+      'pairs': _pairsTotal,
+      'layers': _cfg.layers,
+      if (timedOut) 'timed_out': true,
+      if (stuck) 'stuck': true,
+      if (_hidden) ...{
+        'hidden_info': true,
+        'time_to_first_move_ms': _firstMoveMs,
+        'plan_revisions': _planRevisions,
+        'moves_before_first_reveal': _movesBeforeFirstReveal,
+      },
+    };
+    final mode = 'lvl$_levelPlayed';
+    final difficulty = _levelPlayed <= 5
+        ? 'easy'
+        : (_levelPlayed <= 10 ? 'medium' : 'hard');
+    try {
+      await _clearResume().catchError((Object _) {});
+      if (passed) {
+        await _ladder.win(
+          score: _score,
+          timeSeconds: seconds ~/ 1000,
+          errors: _errors,
+          mode: mode,
+          difficulty: difficulty,
+          details: info,
+        );
+      } else {
+        await _ladder.fail(
+          score: _levelBaseScore,
+          timeSeconds: seconds ~/ 1000,
+          errors: _errors,
+          mode: mode,
+          difficulty: difficulty,
+          details: info,
+        );
+      }
+    } finally {
+      if (mounted) {
+        if (stuck) _score = _levelBaseScore;
+        setState(stuck ? _deal : () => _settling = false);
+      }
+    }
   }
 
   /// Минуты и секунды для подписи лимита.
-  String _mmss(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  String _mmss(int seconds) =>
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
   int get _openPairs => availablePairs(_tiles, _alive);
 
@@ -173,20 +433,39 @@ class _MahjongScreenState extends State<MahjongScreen> {
     if (!canShuffle(_cfg.shuffles, _shufflesUsed)) return false;
     final places = [
       for (var i = 0; i < _tiles.length; i += 1)
-        if (_alive[i]) Place(x: _tiles[i].x, y: _tiles[i].y, layer: _tiles[i].layer),
+        if (_alive[i])
+          Place(x: _tiles[i].x, y: _tiles[i].y, layer: _tiles[i].layer),
     ];
-    return places.length >= 2;
+    return places.length >= 2 &&
+        (_openPairs > 0 || _plannedShuffle(places).isNotEmpty);
+  }
+
+  List<Tile> _plannedShuffle(List<Place> places) {
+    if (!_checkedShuffle) {
+      _checkedShuffle = true;
+      _shufflePlan = dealSolvable(
+        places,
+        _symbolCount,
+        rnd: widget.rnd?.nextDouble,
+      ).tiles;
+    }
+    return _shufflePlan ?? const [];
+  }
+
+  void _forgetShuffle() {
+    _checkedShuffle = false;
+    _shufflePlan = null;
   }
 
   StuckInput get _stuck => StuckInput(
-        openPairs: _openPairs,
-        shufflesLeft: shufflesLeft(_cfg.shuffles, _shufflesUsed),
-        shuffleDeals: _shuffleDeals,
-        canUndo: _history.isNotEmpty && _undosUsed < undosPerLevel,
-      );
+    openPairs: _openPairs,
+    shufflesLeft: shufflesLeft(_cfg.shuffles, _shufflesUsed),
+    shuffleDeals: _shuffleDeals,
+    canUndo: _history.isNotEmpty && _undosUsed < undosPerLevel,
+  );
 
   void _tap(int i) {
-    if (_won || _timedOut || !_alive[i]) return;
+    if (_won || _timedOut || _settling || !_alive[i]) return;
     // Нажатие после лимита, пришедшее раньше тика часов, — уже не ход.
     if (!_inTime) {
       _timeUp();
@@ -205,6 +484,7 @@ class _MahjongScreenState extends State<MahjongScreen> {
     }
     if (_selected == null) {
       setState(() => _selected = i);
+      _recordMove();
       return;
     }
     if (_selected == i) {
@@ -213,6 +493,23 @@ class _MahjongScreenState extends State<MahjongScreen> {
     }
     if (_tiles[_selected!].symbol == _tiles[i].symbol) {
       final a = _selected!;
+      if (_hidden) {
+        _hiddenMoves++;
+        _firstMoveMs ??= max(0, gameNow() - _boardShownAt);
+        if (_movesBeforeFirstReveal == null) {
+          final after = List<bool>.from(_alive)
+            ..[a] = false
+            ..[i] = false;
+          for (var j = 0; j < _tiles.length; j++) {
+            if (after[j] &&
+                coveredFromAbove(_tiles, _alive, j) &&
+                !coveredFromAbove(_tiles, after, j)) {
+              _movesBeforeFirstReveal = _hiddenMoves - 1;
+              break;
+            }
+          }
+        }
+      }
       unawaited(_answerFeedback.show('answer', 'answer'));
       setState(() {
         _history.add(List<bool>.from(_alive));
@@ -220,14 +517,20 @@ class _MahjongScreenState extends State<MahjongScreen> {
         _alive[i] = false;
         _selected = null;
         _matched += 1;
+        _score += mahjongPairScore;
+        _forgetShuffle();
       });
       if (_matched >= _pairsTotal) {
         _clock?.cancel();
         setState(() {
           _won = true;
-          _history = [];   // уровень собран — отменять уже нечего
+          _endedAt = gameNow();
+          _score += max(60, (500 - _errors * 20 - _elapsedMs * 0.002).round());
+          _history = []; // уровень собран — отменять уже нечего
         });
-        _ladder.win();
+        _finish(passed: true).ignore();
+      } else {
+        _recordMove();
       }
       return;
     }
@@ -237,32 +540,60 @@ class _MahjongScreenState extends State<MahjongScreen> {
       _errors += 1;
       _selected = i;
     });
+    _recordMove();
   }
 
   void _shuffle() {
-    if (!canShuffle(_cfg.shuffles, _shufflesUsed)) return;
-    final idx = [for (var i = 0; i < _tiles.length; i += 1) if (_alive[i]) i];
-    final places = [for (final i in idx) Place(x: _tiles[i].x, y: _tiles[i].y, layer: _tiles[i].layer)];
-    final deal = dealSolvable(places, _symbolCount);
+    if (_settling || !canShuffle(_cfg.shuffles, _shufflesUsed)) return;
+    final idx = [
+      for (var i = 0; i < _tiles.length; i += 1)
+        if (_alive[i]) i,
+    ];
+    final places = [
+      for (final i in idx)
+        Place(x: _tiles[i].x, y: _tiles[i].y, layer: _tiles[i].layer),
+    ];
+    final deal = _plannedShuffle(places);
     if (deal.isEmpty) return;
     setState(() {
-      for (var k = 0; k < idx.length && k < deal.tiles.length; k += 1) {
-        _tiles[idx[k]].symbol = deal.tiles[k].symbol;
+      for (var k = 0; k < idx.length && k < deal.length; k += 1) {
+        _tiles[idx[k]].symbol = deal[k].symbol;
       }
       _selected = null;
       _shufflesUsed += 1;
-      _history = [];   // доска стала другой: старые снимки к ней не относятся
+      _history = []; // доска стала другой: старые снимки к ней не относятся
+      _forgetShuffle();
     });
+    _recordMove();
   }
 
   void _undo() {
-    if (_history.isEmpty || _undosUsed >= undosPerLevel) return;
+    if (_settling || _history.isEmpty || _undosUsed >= undosPerLevel) return;
     setState(() {
       _alive = _history.removeLast();
       _undosUsed += 1;
+      if (_hidden) _planRevisions++;
       _matched = max(0, _matched - 1);
+      _score = max(_levelBaseScore, _score - mahjongPairScore);
       _selected = null;
+      _forgetShuffle();
     });
+    _recordMove();
+  }
+
+  void _restart() {
+    if (_settling) return;
+    if (!_won &&
+        !_timedOut &&
+        mahjongStuckKey(_stuck) == 'mahjongStuckRestart') {
+      _clock?.cancel();
+      _endedAt = gameNow();
+      _finish(passed: false, stuck: true).ignore();
+      return;
+    }
+    if (!_won || _playedLesson) _score = _levelBaseScore;
+    _clearResume().ignore();
+    setState(_deal);
   }
 
   String get _stuckLine {
@@ -307,31 +638,38 @@ class _MahjongScreenState extends State<MahjongScreen> {
     final pair = _freePair();
     final steps = <LessonStep>[
       LessonStep(text: L.t('teachMahjongFree'), payload: const <int>[]),
-      if (pair != null) LessonStep(text: L.t('teachMahjongPair'), payload: pair),
+      if (pair != null)
+        LessonStep(text: L.t('teachMahjongPair'), payload: pair),
       LessonStep(text: L.t('teachMahjongCount'), payload: const <int>[]),
     ];
     LessonUsed.mark();
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => LessonPlayerScreen(
-        title: _title,
-        steps: steps,
-        board: (context, side, shown) {
-          final mark = steps[shown.clamp(0, steps.length - 1)].payload! as List<int>;
-          return MahjongBoard(
-            tiles: _tiles,
-            alive: _alive,
-            selected: mark.isEmpty ? null : mark.first,
-            // Вторая плитка пары подсвечивается тем же способом, которым игра
-            // показывает «кто держит»: свой цвет ради разбора заводить незачем.
-            blockers: mark.length > 1 ? [mark[1]] : const [],
-            hidden: false,
-            won: false,
-            height: side,
-            onTap: (_) {},
-          );
-        },
+    _flush();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LessonPlayerScreen(
+          title: _title,
+          steps: steps,
+          board: (context, side, shown) {
+            final mark =
+                steps[shown.clamp(0, steps.length - 1)].payload! as List<int>;
+            return MahjongBoard(
+              tiles: _tiles,
+              alive: _alive,
+              selected: mark.isEmpty ? null : mark.first,
+              // Вторая плитка пары подсвечивается тем же способом, которым игра
+              // показывает «кто держит»: свой цвет ради разбора заводить незачем.
+              blockers: mark.length > 1 ? [mark[1]] : const [],
+              hidden: false,
+              won: false,
+              height: side,
+              tileArt: _tileArt,
+              frame: _frame,
+              onTap: (_) {},
+            );
+          },
+        ),
       ),
-    ));
+    );
   }
 
   @override
@@ -341,25 +679,48 @@ class _MahjongScreenState extends State<MahjongScreen> {
     }
     final left = shufflesLeft(_cfg.shuffles, _shufflesUsed);
     return GameShell(
+      profilePlaySurface: true,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
-      levelRule: LevelRuleSpot(gameId: 'mahjong', level: _ladder.level, state: widget.state, calm: _matched == 0 || _won),
+      levelRule: LevelRuleSpot(
+        gameId: 'mahjong',
+        level: _ladder.level,
+        state: widget.state,
+        calm: _matched == 0 || _won,
+      ),
       title: _title,
-      onLesson: _tiles.isEmpty ? null : _openLesson,
+      onLesson: _won || _timedOut || _settling ? null : _openLesson,
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
-        HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
-        HudItem(label: L.t('label_found'), value: '$_matched/$_pairsTotal', icon: Icons.layers_outlined),
-        HudItem(label: L.t('mahjongPairsOpen'), value: '$_openPairs', icon: Icons.touch_app_outlined),
         HudItem(
-          label: L.t('mjShufflesLeft'),
-          value: left < 0 ? '∞' : '$left',
-          icon: Icons.shuffle,
+          label: L.t('level'),
+          value: '${_ladder.level}',
+          icon: Icons.flag_outlined,
         ),
+        HudItem(
+          label: L.t('label_found'),
+          value: '$_matched/$_pairsTotal',
+          icon: Icons.layers_outlined,
+          widthSample:
+              '${'8' * _pairsTotal.toString().length}/${'8' * _pairsTotal.toString().length}',
+          priority: HudPriority.essential,
+        ),
+        HudItem(
+          label: L.t('mahjongPairsOpen'),
+          value: '$_openPairs',
+          icon: Icons.touch_app_outlined,
+        ),
+        if (_cfg.shuffles >= 0)
+          HudItem(
+            label: L.t('mjShufflesLeft'),
+            value: left < 0 ? '∞' : '$left',
+            icon: Icons.shuffle,
+            priority: HudPriority.secondary,
+          ),
         if (_limitSec != null)
           HudItem(
             label: L.t('time'),
-            value: '${_mmss(_elapsedMs ~/ 1000)} / ${_mmss(_limitSec!.round())}',
+            value: _mmss(max(0, _limitSec!.ceil() - _elapsedMs ~/ 1000)),
             icon: Icons.timer_outlined,
+            widthSample: '88:88',
           ),
       ],
       // Итог — общий каркаса ([LevelResult], задача e90a53d5): собрал доску — автопереход на следующий
@@ -368,50 +729,78 @@ class _MahjongScreenState extends State<MahjongScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: _won || _timedOut
-          ? SizedBox(
-              height: h,
-              child: LevelResult(
-                passed: _won,
-                level: _levelPlayed,
-                score: _won
-                    ? L.f('mjCleared', {'errors': '$_errors'})
-                    : L.f('mjTimeUp', {'limit': _mmss(_limitSec!.round())}),
-                onNext: () => setState(_deal),
+            ? SizedBox(
+                height: h,
+                child: LevelResult(
+                  passed: _won,
+                  level: _levelPlayed,
+                  score: _won
+                      ? '${L.f('mjCleared', {'errors': '$_errors'})} · ${L.t('score')}: $_score'
+                      : L.f('mjTimeUp', {'limit': _mmss(_limitSec!.round())}),
+                  onNext: _restart,
+                ),
+              )
+            : MahjongBoard(
+                tiles: _tiles,
+                alive: _alive,
+                selected: _selected,
+                blockers: _blockers,
+                hidden: _hidden,
+                won: _won,
+                height: h,
+                onTap: _tap,
+                tileArt: _tileArt,
+                frame: _frame,
               ),
-            )
-          : MahjongBoard(
-              tiles: _tiles,
-              alive: _alive,
-              selected: _selected,
-              blockers: _blockers,
-              hidden: _hidden,
-              won: _won,
-              height: h,
-              onTap: _tap,
-            ),
-        ),
-      auxRow: AuxBar(children: [
-        AuxAction(
-          icon: Icons.shuffle,
-          label: L.t('shuffleBtn'),
-          onPressed: !_won && !_timedOut && _shuffleDeals ? _shuffle : null,
-        ),
-        AuxAction(
-          icon: Icons.undo,
-          label: '${L.t('btn_undo')} (${undosPerLevel - _undosUsed})',
-          onPressed: !_won && !_timedOut && _history.isNotEmpty && _undosUsed < undosPerLevel ? _undo : null,
-        ),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_deal)),
-      ]),
+      ),
+      auxRow: AuxBar(
+        children: [
+          AuxAction(
+            icon: Icons.shuffle,
+            label: L.t('shuffleBtn'),
+            onPressed: !_won && !_timedOut && _shuffleDeals ? _shuffle : null,
+          ),
+          AuxAction(
+            icon: Icons.undo,
+            label: '${L.t('btn_undo')} (${undosPerLevel - _undosUsed})',
+            onPressed:
+                !_won &&
+                    !_timedOut &&
+                    _history.isNotEmpty &&
+                    _undosUsed < undosPerLevel
+                ? _undo
+                : null,
+          ),
+        ],
+      ),
       // Тупик — подсказка под доской; конец партии рисует итог каркаса в поле.
       toolbar: !_won && !_timedOut && _openPairs == 0
           ? Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(_stuckLine, key: const Key('итог'), textAlign: TextAlign.center),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _stuckLine,
+                    key: const Key('итог'),
+                    textAlign: TextAlign.center,
+                  ),
+                  if (mahjongStuckKey(_stuck) == 'mahjongStuckRestart')
+                    OutlinedButton(
+                      key: const Key('mj-stuck-restart'),
+                      onPressed: _restart,
+                      child: Text(L.t('restart')),
+                    ),
+                ],
+              ),
             )
           : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_deal)),
+        PauseAction(
+          label: L.t('restart'),
+          icon: Icons.refresh,
+          onPressed: _restart,
+        ),
       ],
     );
   }
@@ -429,6 +818,8 @@ class MahjongBoard extends StatelessWidget {
     required this.won,
     required this.height,
     required this.onTap,
+    this.tileArt,
+    this.frame,
   });
 
   final List<Tile> tiles;
@@ -439,24 +830,20 @@ class MahjongBoard extends StatelessWidget {
   final bool won;
   final double height;
   final void Function(int) onTap;
+  final String? tileArt;
+  final MahjongExtent? frame;
 
   @override
   Widget build(BuildContext context) {
-    var halfX = 0;
-    var halfY = 0;
-    var maxLayer = 0;
-    for (final t in tiles) {
-      if (t.x + 2 > halfX) halfX = t.x + 2;
-      if (t.y + 2 > halfY) halfY = t.y + 2;
-      if (t.layer > maxLayer) maxLayer = t.layer;
-    }
+    final (halfX: halfX, halfY: halfY, layer: maxLayer) =
+        frame ?? mahjongExtent(tiles);
     final offset = layerOffsetFor(maxLayer);
 
     return LayoutBuilder(
       builder: (context, c) {
         // 🔴 Размер полуклетки — от МЕНЬШЕГО из «что дал каркас» и ширины, с запасом
         // под подъём слоёв. Доска не знает про окно: окно не знает про шапку и ряд значков.
-        final byWidth = (c.maxWidth - 8) / halfX;
+        final byWidth = (c.maxWidth - 8 - maxLayer * offset) / max(1, halfX);
         final byHeight = (height - 8 - (maxLayer + 1) * offset) / halfY;
         final half = max(6.0, min(byWidth, byHeight));
         final tileW = half * 2;
@@ -490,6 +877,7 @@ class MahjongBoard extends StatelessWidget {
                       offset: offset,
                       width: tileW,
                       height: tileH,
+                      tileArt: tileArt,
                       free: isFree(tiles, alive, i),
                       selected: selected == i,
                       blocking: blockers.contains(i),
@@ -521,6 +909,7 @@ class _TileView extends StatelessWidget {
     required this.blocking,
     required this.faceUp,
     required this.onTap,
+    required this.tileArt,
   });
 
   final int index;
@@ -535,62 +924,133 @@ class _TileView extends StatelessWidget {
   final bool blocking;
   final bool faceUp;
   final VoidCallback? onTap;
+  final String? tileArt;
 
-  /// Рисунки набора: 36 знаков. Картинок в пилоте нет, поэтому знак — символ.
-  ///
-  /// ⚠️ По РУНАМ, а не по кодовым единицам: знаки маджонга лежат за пределами
-  /// базовой плоскости, и `строка[i]` отдал бы половину суррогатной пары —
-  /// «string is not well-formed UTF-16» прямо при отрисовке.
-  static final List<String> _faces =
-      '🀇🀈🀉🀊🀋🀌🀍🀎🀏🀐🀑🀒🀓🀔🀕🀖🀗🀘🀙🀚🀛🀜🀝🀞🀟🀠🀡🀀🀁🀂🀃🀄🀅🀆🀫🀪'
-          .runes
-          .map(String.fromCharCode)
-          .toList();
+  // The original web deck, in the same order: a saved symbol id therefore
+  // restores the same artwork instead of being remapped to a different face.
+  static const _faces = [
+    '🀄',
+    '🎋',
+    '🌸',
+    '🐉',
+    '🀙',
+    '⭐',
+    '🍀',
+    '🔥',
+    '💎',
+    '🌙',
+    '🎴',
+    '🐲',
+    '🍁',
+    '🌊',
+    '⚡',
+    '❄️',
+    '☀️',
+    '🍎',
+    '🍇',
+    '🍋',
+    '🐟',
+    '🦋',
+    '🐢',
+    '🐧',
+    '🐝',
+    '🌺',
+    '🌵',
+    '🍄',
+    '🎯',
+    '🎲',
+    '🔔',
+    '⚓',
+    '🎵',
+    '🌈',
+    '🎈',
+    '🍒',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final pos = tilePlacement(tile.x, tile.y, tile.layer, maxLayer, half.round(), offset);
+    final scale = tileScaleFor(tile.layer, maxLayer);
+    final actualWidth = width * scale, actualHeight = height * scale;
+    final dx = (width - actualWidth) / 2, dy = (height - actualHeight) / 2;
+    final left = tile.x * half + tile.layer * offset + dx;
+    final top = tile.y * half + (maxLayer - tile.layer) * offset + dy;
     final shade = tileShadeFor(tile.layer, maxLayer, free);
-    final face = faceUp
-        ? _faces[tile.symbol.abs() % _faces.length]
-        : '?';
+    final face = faceUp ? _faces[tile.symbol.abs() % _faces.length] : '?';
     return Positioned(
-      left: tile.x * half + tile.layer * offset.toDouble(),
-      top: tile.y * half + (maxLayer - tile.layer) * offset.toDouble(),
-      width: width,
-      height: height,
+      left: left,
+      top: top,
+      width: actualWidth,
+      height: actualHeight,
       child: Semantics(
         label: free
-            ? L.f('mjTileFreeA11y', {'face': faceUp ? face : L.t('mjTileHidden')})
+            ? L.f('mjTileFreeA11y', {
+                'face': faceUp ? face : L.t('mjTileHidden'),
+              })
             : L.f('mjTileA11y', {'face': faceUp ? face : L.t('mjTileHidden')}),
-        value: '${pos.left},${pos.top}',
+        value: '${left.round()},${top.round()}',
         child: Material(
-          color: Color.lerp(const Color(0xFFFFFDF7), const Color(0xFF262A34), shade),
-          elevation: free ? 2 : 0,
+          color: const Color(0xFFFFFDF7),
+          elevation: 1.0 + 1.7 * tile.layer,
+          clipBehavior: Clip.antiAlias,
           borderRadius: BorderRadius.circular(6),
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(6),
             child: Container(
-              decoration: BoxDecoration(
+              foregroundDecoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(
                   color: selected
-                      ? _auroraOr(context, GameColors.of(context).selected, Theme.of(context).colorScheme.primary)
+                      ? _auroraOr(
+                          context,
+                          GameColors.of(context).selected,
+                          Theme.of(context).colorScheme.primary,
+                        )
                       : blocking
-                          ? _auroraOr(context, GameColors.of(context).wrong, Theme.of(context).colorScheme.error)
-                          : const Color(0x22000000),
+                      ? _auroraOr(
+                          context,
+                          GameColors.of(context).wrong,
+                          Theme.of(context).colorScheme.error,
+                        )
+                      : const Color(0x22000000),
                   width: selected || blocking ? 2.5 : 1,
                 ),
               ),
-              child: Center(
-                child: Text(
-                  face,
-                  style: TextStyle(
-                    fontSize: width * 0.52,
-                    color: free ? const Color(0xFF1F2937) : const Color(0xFF6B7280),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (tileArt != null)
+                    Image.asset(
+                      tileArt!,
+                      fit: BoxFit.fill,
+                      excludeFromSemantics: true,
+                    ),
+                  Center(
+                    child: ExcludeSemantics(
+                      child: faceUp
+                          ? SvgPicture.asset(
+                              'assets/mahjong_faces/emoji_u${face.runes.first.toRadixString(16)}.svg',
+                              width: actualWidth * 0.60,
+                              height: actualHeight * 0.60,
+                              excludeFromSemantics: true,
+                            )
+                          : Text(
+                              '?',
+                              style: TextStyle(
+                                fontSize: actualWidth * 0.60,
+                                color: const Color(0xFF1F2937),
+                                height: 1,
+                              ),
+                            ),
+                    ),
                   ),
-                ),
+                  IgnorePointer(
+                    child: ColoredBox(
+                      color: const Color(0xFF262A34)
+                          .withValues(alpha: shade * 0.70),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -604,4 +1064,7 @@ class _TileView extends StatelessWidget {
 /// (`flutter/DESIGN_SYSTEM.md`, правило 6). Там, где classic-значение роли совпадает с прежним цветом,
 /// роль стоит напрямую.
 Color _auroraOr(BuildContext context, Color role, Color classic) =>
-    Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora ? role : classic;
+    Theme.of(context).extension<UiTemplateTheme>()?.template ==
+        UiTemplate.aurora
+    ? role
+    : classic;

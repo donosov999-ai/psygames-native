@@ -535,6 +535,8 @@ class _SchulteScreenState extends State<SchulteScreen> {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return GameShell(
+      setupLadder: _phase == _Phase.ready && !_isFree ? _ladder : null,
+      onSetupLevelChanged: () => _setup(() {}),
       title: _title,
       // «Свободно» — партия не по лестнице: ни карты уровней, ни «проще / сложнее» в паузе (каркас сам
       // убирает их при `levelMap: false`) — выбор двигал бы лестницу, по которой эта партия не идёт.

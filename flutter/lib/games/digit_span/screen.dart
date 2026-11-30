@@ -433,6 +433,8 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       // Правило уровня объявляет каркас — в спокойный момент, не поверх показа.
       levelRule: LevelRuleSpot(gameId: 'digit_span', level: ladder.level, state: widget.state, calm: calm),
       title: L.t('digitSpan'),
+      setupLadder: _phase == DsPhase.ready ? ladder : null,
+      onSetupLevelChanged: () => setState(_reset),
       onLesson: () => openDemoLesson(context, title: L.t('digitSpan'), trials: digitSpanLessonTrials()),
       hud: [
         HudItem(label: L.t('level'), value: '${ladder.level}', icon: Icons.flag_outlined),

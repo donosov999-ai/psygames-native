@@ -1707,6 +1707,8 @@ class _HybridAppState extends State<HybridApp> {
         query: {
           ...HybridApp.queryOf(next),
           if (result.groupedMode) 'hubModePicked': '1',
+          if (route.startsWith('/games/') && nativeNext.startsWith('/games/'))
+            'hubLevelSetup': '1',
         },
         levelSetup: route == '/games/sudoku-hub',
       );

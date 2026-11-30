@@ -16,6 +16,24 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.10',
+    date: '2026-11-30',
+    en: [
+      'Counting shows all three Make the Sum modes, both Number Run modes, and related exercises together without merging their progress',
+      'Mahjong has colorful tiles again and restores the same board, score, and remaining moves after you leave',
+      'Visual Search groups the two Monster modes; Sea Battle has a new board with distinct miss, hit, and sunk-ship markers',
+      'Pick a Connect the Chain or Navigator mode before playing and replay unlocked levels from the horizontal path',
+      'Take more time to see earned stars and watch Synapse reach the next level; vocabulary reviews do not award level stars',
+    ],
+    ru: [
+      'В «Счёте» видны три режима «Собери сумму» и два режима «Числового забега»; родственные упражнения стоят рядом, прогресс раздельный',
+      'В Маджонге снова цветные фишки; после выхода восстанавливаются та же доска, счёт и запас отмен и перемешиваний',
+      'В «Поиске глазами» два режима «Монстров» под одной карточкой; у «Морского боя» новое поле с различимыми промахами, попаданиями и потопленными кораблями',
+      'Выбирайте режим «Соедини цепочку» или «Навигатора» до начала партии и переигрывайте открытые уровни с горизонтальной дорожки',
+      'Больше времени, чтобы увидеть звёзды и переход Синапса; обычное повторение слов не начисляет звёзды уровня',
+    ],
+  },
+  {
     version: '2.74.9',
     date: '2026-11-29',
     en: [

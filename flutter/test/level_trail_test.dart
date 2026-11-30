@@ -17,6 +17,7 @@ import 'package:psygames_flutter/shell/game_pet.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart' show VictoryTrailTiming;
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/reward_effects.dart';
 import 'package:psygames_flutter/shell/resume_store.dart';
@@ -224,9 +225,12 @@ void main() {
     expect(t.getCenter(victory), const Offset(195, 422));
     await capture('sudoku-85-won');
 
-    await t.pump(const Duration(milliseconds: 585));
+    await t.pump(const Duration(milliseconds: 850));
+    expect(victory, findsOneWidget, reason: 'результат и звёзды не должны мелькать');
+    expect(find.byKey(_advance), findsNothing);
+    await t.pump(const Duration(milliseconds: 320));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 338));
+    await t.pump(const Duration(milliseconds: 640));
     final animation = find.byKey(_advance);
     expect(animation, findsOneWidget);
     expect(next, findsNothing);
@@ -248,12 +252,12 @@ void main() {
       findsNWidgets(3),
     );
     await capture('sudoku-map-start-85');
-    await t.pump(const Duration(milliseconds: 40));
+    await t.pump(const Duration(milliseconds: 80));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     expect(t.getCenter(marker).dx, isNot(closeTo(markerStart.dx, 1)));
     await capture('sudoku-map-walking-85-to-86');
-    await t.pump(const Duration(milliseconds: 445));
+    await t.pump(const Duration(milliseconds: 780));
     await t.pump();
     expect(t.getSize(destination).width, 72);
     expect(
@@ -263,8 +267,11 @@ void main() {
     expect(t.getCenter(marker).dy, closeTo(t.getCenter(destination).dy - 8, 2));
     expect(LevelLadder.current?.level, 86);
     await capture('sudoku-map-arrival-86');
+    await t.pump(const Duration(seconds: 1));
+    expect(animation, findsOneWidget, reason: 'новый уровень остаётся виден после прибытия');
+    expect(t.getSize(destination).width, 72);
     await t.runAsync(() async {
-      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 450));
       for (var i = 0; i < 80; i++) {
         await t.pump(const Duration(milliseconds: 25));
         if (animation.evaluate().isEmpty &&
@@ -416,7 +423,7 @@ void main() {
         ),
       );
       if (layout == GameOutcomeLayout.inline) {
-        await t.pump(const Duration(milliseconds: 1150));
+        await t.pump(VictoryTrailTiming.result + const Duration(milliseconds: 50));
       } else {
         await t.pump(const Duration(seconds: 2));
         expect(find.byKey(_advance), findsNothing);
@@ -430,7 +437,7 @@ void main() {
         () =>
             t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
       );
-      await t.pump(const Duration(milliseconds: 650));
+      await t.pump(VictoryTrailTiming.destination + const Duration(milliseconds: 50));
       expect(
         advances,
         0,
@@ -475,7 +482,7 @@ void main() {
       ),
     );
     expect(find.byType(VictorySparks), findsNothing);
-    await t.pump(const Duration(milliseconds: 1100));
+    await t.pump(VictoryTrailTiming.result + const Duration(milliseconds: 50));
     await t.pump();
     expect(find.byKey(_advance), findsOneWidget);
     final marker = find.byKey(const Key('level-map-synapse'));
@@ -492,10 +499,10 @@ void main() {
       findsNWidgets(ladder.lastUnlock!.stars),
     );
     final before = t.getCenter(marker);
-    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(seconds: 1));
     expect(t.getCenter(marker), before);
     expect(advances, 0);
-    await t.pump(const Duration(milliseconds: 310));
+    await t.pump(const Duration(milliseconds: 425));
     await t.pumpAndSettle();
     expect(find.byKey(_advance), findsNothing);
     expect(advances, 1);
@@ -531,7 +538,7 @@ void main() {
           ),
         ),
       );
-      await t.pump(const Duration(milliseconds: 1100));
+      await t.pump(VictoryTrailTiming.result + const Duration(milliseconds: 50));
       await t.pumpAndSettle();
       final back = find.byTooltip(L.t('back'));
       expect(find.byKey(_advance), findsOneWidget);
@@ -601,16 +608,16 @@ void main() {
 
     navigator.currentState!.pop();
     await t.pump();
-    await t.pump(const Duration(milliseconds: 1150));
+    await t.pump(VictoryTrailTiming.result + const Duration(milliseconds: 60));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 330));
+    await t.pump(VictoryTrailTiming.departure - const Duration(milliseconds: 10));
     expect(find.byKey(_advance), findsOneWidget);
     expect(find.byKey(const Key('level-stars-85')), findsOneWidget);
     expect(advances, 0);
     await t.pump(const Duration(milliseconds: 25));
-    await t.pump(const Duration(milliseconds: 850));
+    await t.pump(VictoryTrailTiming.walk + const Duration(milliseconds: 10));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(VictoryTrailTiming.destination + const Duration(milliseconds: 30));
     await t.pumpAndSettle();
     expect(advances, 1);
   });

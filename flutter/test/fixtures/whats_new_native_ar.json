@@ -7,6 +7,17 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.10",
+   "date": "2026-11-30",
+   "items": [
+    "Counting shows all three Make the Sum modes, both Number Run modes, and related exercises together without merging their progress",
+    "Mahjong has colorful tiles again and restores the same board, score, and remaining moves after you leave",
+    "Visual Search groups the two Monster modes; Sea Battle has a new board with distinct miss, hit, and sunk-ship markers",
+    "Pick a Connect the Chain or Navigator mode before playing and replay unlocked levels from the horizontal path",
+    "Take more time to see earned stars and watch Synapse reach the next level; vocabulary reviews do not award level stars"
+   ]
+  },
+  {
    "version": "v2.74.9",
    "date": "2026-11-29",
    "items": [

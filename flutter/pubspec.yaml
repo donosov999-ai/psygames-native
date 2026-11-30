@@ -158,6 +158,7 @@ flutter:
     - assets/game_sfx_pilot/
     - assets/animation_pilot/
     - assets/levels/
+    - assets/mahjong_faces/
     - assets/web/
     - assets/web/_expo/
     - assets/web/_expo/static/

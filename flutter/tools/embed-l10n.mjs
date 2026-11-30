@@ -106,6 +106,8 @@ for (const f of dartFiles(join(FLUTTER, 'lib'))) {
     for (const lit of m[1].matchAll(/'([A-Za-z][\w.]*)'/g)) used.add(lit[1]);
   }
   for (const m of src.matchAll(/\bHubModeGroup\(\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);
+  for (const m of src.matchAll(/\bHubGridSection\(\s*\[[^\]]*\],\s*titleKey:\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);
+  for (const m of src.matchAll(/\botherSectionTitle:\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);
 }
 
 // 1б. КЛЮЧИ, КОТОРЫЕ ЗОВУТСЯ ПЕРЕМЕННОЙ, А НЕ ЛИТЕРАЛОМ.

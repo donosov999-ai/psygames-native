@@ -302,6 +302,8 @@ void main() {
   ) async {
     LevelResult.effects = true;
     addTearDown(() => LevelResult.effects = false);
+    await state.set('psygames_vocab_srs_level_nzt48', '3');
+    await state.set('psygames_vocab_srs_stars_nzt48', '{"1":3,"2":2}');
     await deck.write(
       deckKeyFor('ru', 'en'),
       jsonEncode({
@@ -327,6 +329,9 @@ void main() {
     expect(find.byKey(const Key('level-result-stars')), findsNothing);
     expect(find.byKey(const Key('level-advance-trail')), findsNothing);
     expect(find.text(L.t('srsAllDone')), findsOneWidget);
+    expect(state.get('psygames_vocab_srs_level_nzt48'), '3');
+    expect(state.get('psygames_vocab_srs_stars_nzt48'), '{"1":3,"2":2}');
+    expect(stateOf('v:house')?.reps, 3, reason: 'the review itself is saved');
   }, skip: languageLearningPilot);
 
   testWidgets('быстрый верный ответ идёт как easy, медленный — как good', (

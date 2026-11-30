@@ -474,6 +474,8 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
     final showLang = (_bilingual && !_normPlay) || GamePreset.isPreset;
     return GameShell(
       title: L.t('lexicalDecision'),
+      setupLadder: _phase == LdPhase.config ? _lad : null,
+      onSetupLevelChanged: () => setState(() {}),
       onBack: () => Navigator.of(context).maybePop(),
       onLesson: () => openDemoLesson(context, title: L.t('lexicalDecision'), trials: _demoTrials()),
       hud: t == null
@@ -531,14 +533,17 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
             const SizedBox(height: 8),
           ],
           if (!_norm)
-          SwitchListTile(
-            key: const Key('ld-bilingual'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(L.t('bilingualMode')),
-            subtitle: Text(_names.bilingualDesc(_target, _second), style: theme.textTheme.bodySmall),
-            value: _bilingual,
-            onChanged: (v) => setState(() => _bilingual = v),
-          ),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                key: const Key('ld-bilingual'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(L.t('bilingualMode')),
+                subtitle: Text(_names.bilingualDesc(_target, _second), style: theme.textTheme.bodySmall),
+                value: _bilingual,
+                onChanged: (v) => setState(() => _bilingual = v),
+              ),
+            ),
           if (_bilingual && !_norm)
             LangDropdown(
               key: const Key('ld-lang2'),

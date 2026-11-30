@@ -16,7 +16,7 @@ typedef HubModeOption = ({
   String description,
   String? art,
   IconData icon,
-  int level,
+  int? level,
 });
 
 /// One selection page for grouped hub entries. Pressing Play returns the
@@ -127,9 +127,9 @@ class _HubModePickerState extends State<HubModePicker> {
                                   ),
                           ),
                           title: Text(mode.name),
-                          subtitle: Text(
-                            '${L.t('unitLevelShort')} ${mode.level}',
-                          ),
+                          subtitle: mode.level == null
+                              ? null
+                              : Text('${L.t('unitLevelShort')} ${mode.level}'),
                           trailing: Icon(
                             mode == _selected
                                 ? Icons.check_circle

@@ -246,6 +246,8 @@ class _FlankerScreenState extends State<FlankerScreen> {
     return GameShell(
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
       title: L.t('flanker'),
+      setupLadder: _phase == FlankerPhase.ready ? _ladder : null,
+      onSetupLevelChanged: () => setState(_reset),
       hud: [
         HudItem(
           label: L.t('level'),

@@ -21,11 +21,13 @@ class CountingHubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HubScreen(
-        state: state,
-        hubRoute: '/games/counting-hub',
-        icon: Icons.calculate_outlined,
-        gradient: const [Color(0xFFFA709A), Color(0xFFFEE140)],
-        isNative: isNative,
-        modeGroups: countingModeGroups,
-      );
+    state: state,
+    hubRoute: '/games/counting-hub',
+    icon: Icons.calculate_outlined,
+    gradient: const [Color(0xFFFA709A), Color(0xFFFEE140)],
+    isNative: isNative,
+    modeGroups: countingModeGroups,
+    sections: countingSections,
+    otherSectionTitle: 'countingBlockOther',
+  );
 }
