@@ -201,7 +201,8 @@ class _MahjongScreenState extends State<MahjongScreen>
         '${SharedState.prefix}resume_mahjong_${widget.state.activeProfile}';
     final raw = widget.state.get(key);
     if (raw == null) return;
-    final backup = '${key}_backup_${DateTime.now().microsecondsSinceEpoch}';
+    final stamp = DateTime.now().microsecondsSinceEpoch; // wall-clock: recovery snapshot identity
+    final backup = '${key}_backup_$stamp';
     await widget.state.set(backup, raw);
     if (widget.state.get(backup) != raw) return;
     await _resume.clear();
