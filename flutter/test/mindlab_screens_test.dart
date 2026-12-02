@@ -14,6 +14,8 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// ЭКРАНЫ MINDLAB ИГРАЮТСЯ ПАЛЬЦЕМ ДО КОНЦА ПАРТИИ, А НЕ ТОЛЬКО РИСУЮТСЯ.
@@ -72,12 +74,104 @@ void main() {
       await tester.tap(find.byKey(ValueKey('aq-animal-$a')));
       await tester.pump();
     }
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump();
+    expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
     expect(find.byKey(const ValueKey('aq-next')), findsOneWidget, reason: 'партия собрана, а кнопки дальше нет');
-    expect(find.textContaining('★★'), findsOneWidget, reason: 'одна ошибка — две звезды');
+    final stars = tester.widget<Text>(find.byKey(const Key('level-result-stars')));
+    expect(stars.data, '★★☆', reason: 'одна ошибка — две звезды');
+    expect(state.get('psygames_animal_queue_level_kids'), '2');
 
     await tester.tap(find.byKey(const ValueKey('aq-next')));
     await settle(tester);
     expect(find.byKey(const ValueKey('aq-animal-3')), findsOneWidget, reason: 'вторая ступень — четыре зверя');
+  });
+
+  testWidgets('«Очередь зверей»: подсмотренная очередь не открывает ступень, повтор засчитывается', (tester) async {
+    final state = await freshState();
+    await tester.pumpWidget(MaterialApp(home: AnimalQueueScreen(state: state, seed: 7)));
+    await settle(tester);
+    final order = queueOrder(7, 1);
+    Future<void> solve() async {
+      for (final a in order) {
+        await tester.tap(find.byKey(ValueKey('aq-animal-$a')));
+        await tester.pump();
+      }
+      await tester.pump(const Duration(milliseconds: 650));
+      await tester.pump();
+    }
+
+    LessonUsed.mark();
+    await solve();
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.report, isNotNull);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    expect(state.get('psygames_animal_queue_level_kids'), isNull);
+    await tester.tap(find.text(L.t('retry')));
+    await settle(tester);
+    await solve();
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+    expect(state.get('psygames_animal_queue_level_kids'), '2');
+  });
+
+  testWidgets('«Очередь зверей»: общий результат держится до дорожки с Синапсом', (tester) async {
+    final oldEffects = LevelResult.effects;
+    final oldAuto = LevelResult.autoAdvance;
+    LevelResult.effects = true;
+    LevelResult.autoAdvance = true;
+    addTearDown(() {
+      LevelResult.effects = oldEffects;
+      LevelResult.autoAdvance = oldAuto;
+    });
+    final state = await freshState();
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
+      home: AnimalQueueScreen(state: state, seed: 7),
+    ));
+    await settle(tester);
+    for (final animal in queueOrder(7, 1)) {
+      await tester.tap(find.byKey(ValueKey('aq-animal-$animal')));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump();
+    await tester.pump(VictoryTrailTiming.result - const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+    expect(find.byKey(const Key('level-map-synapse')), findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    expect(find.byKey(const Key('level-stars-1')), findsOneWidget);
+    await tester.pump(VictoryTrailTiming.destination - const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('level-map-synapse')), findsNothing);
+    expect(find.byKey(const Key('aq-animal-3')), findsOneWidget);
+  });
+
+  testWidgets('«Очередь зверей»: шаг зарядки сдаёт один итог и не двигает личный уровень', (tester) async {
+    GamePreset.set({'wu': '1'});
+    addTearDown(GamePreset.clear);
+    final reports = <String>[];
+    SessionReport.sink = (body) async => reports.add(body);
+    addTearDown(() => SessionReport.sink = null);
+    final state = await freshState();
+    await tester.pumpWidget(MaterialApp(home: AnimalQueueScreen(state: state, seed: 7)));
+    await settle(tester);
+    for (final animal in queueOrder(7, 1)) {
+      await tester.tap(find.byKey(ValueKey('aq-animal-$animal')));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(reports, hasLength(1));
+    expect(find.byKey(const Key('aq-next')), findsNothing);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    expect(state.get('psygames_animal_queue_level_kids'), isNull);
   });
 
   testWidgets('«Очередь зверей»: разбор открывается и называет приём', (tester) async {

@@ -153,6 +153,8 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
         GamePreset.num('level', 1).clamp(1, 50),
         seed: GamePreset.num('seed', 42).clamp(0, 0xffffffff),
       );
+    } else if (GamePreset.flag('hubModePicked') && GamePreset.autostart) {
+      _request(GamePreset.flag('spatialFree') ? 0 : _chosenLevel);
     }
   }
 

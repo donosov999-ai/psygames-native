@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/search_hub/screen.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -111,11 +112,26 @@ void main() {
               findsOneWidget,
             );
           }
-          await t.tap(find.byKey(const Key('hub-mode-play')));
+          await t.tap(find.byKey(Key('hub-mode-settings-$route')));
+          await t.pumpAndSettle();
+          expect(
+            find.byKey(const Key('hub-mode-home-preview')),
+            findsOneWidget,
+          );
+          final trail = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+          expect(trail.current, route == modes.first ? 3 : 7);
+          if (profile == 'nzt48') {
+            await t.tap(find.byKey(const Key('hub-mode-home-start')));
+          } else {
+            await t.pageBack();
+            await t.pumpAndSettle();
+            await t.tap(find.byKey(const Key('hub-mode-play')));
+          }
           await t.pumpAndSettle();
           final launched = await result;
           expect(launched?.route, route);
           expect(launched?.groupedMode, isTrue);
+          expect(launched?.launchParams, {'auto': '1'});
         }
         expect(
           state.snapshot(),

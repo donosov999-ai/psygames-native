@@ -28,6 +28,7 @@ class SpatialHubScreen extends StatelessWidget {
         isNative: HybridApp.native.containsKey,
         onCardTap: onOpen,
         modeGroups: spatialModeGroups,
+        modeHomes: true,
       );
 }
 

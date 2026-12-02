@@ -27,5 +27,6 @@ class SearchHubScreen extends StatelessWidget {
     gradient: const [Color(0xFFF59E0B), Color(0xFFEF4444)],
     isNative: isNative,
     modeGroups: searchModeGroups,
+    modeHomes: true,
   );
 }

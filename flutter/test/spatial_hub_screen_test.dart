@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -120,6 +121,14 @@ void main() {
         await tester.pumpAndSettle();
         final mode = find.byKey(Key('hub-mode-$route'));
         await tester.ensureVisible(mode);
+        final gear = find.byKey(Key('hub-mode-settings-$route'));
+        await tester.tap(gear);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('hub-mode-home-preview')), findsOneWidget);
+        expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
+        expect(opened, expected, reason: 'setup alone must not open the game');
+        await tester.pageBack();
+        await tester.pumpAndSettle();
         await tester.tap(mode);
         await tester.pumpAndSettle();
         expect(opened, expected, reason: 'selection alone must not open the game');
@@ -131,6 +140,38 @@ void main() {
     }
     expect(opened.toSet().length, 13);
     expect(state.snapshot(), before, reason: 'choosing modes must not rewrite saves');
+  });
+
+  testWidgets('starting free play from setup returns the original route and params', (tester) async {
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
+    final launch = nav.currentState!.push<HubCardTap>(
+      MaterialPageRoute(builder: (_) => SpatialHubScreen(state: state)),
+    );
+    await tester.runAsync(() async {
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        if (find.byKey(const Key('hub-search')).evaluate().isNotEmpty) break;
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
+    });
+    await tester.pumpAndSettle();
+    const net = '/games/spatial-lab?mode=net';
+    final pipes = find.byKey(const Key('hub-card-$net'));
+    await tester.ensureVisible(pipes);
+    await tester.tap(pipes);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hub-mode-settings-$net')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hub-mode-spatial-free')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hub-mode-home-start')));
+    await tester.pumpAndSettle();
+    final result = await launch;
+    expect(result?.route, net);
+    expect(result?.groupedMode, isTrue);
+    expect(result?.launchParams, {'auto': '1', 'spatialFree': '1'});
+    expect(state.get('psygames_spatial_lab_net_level_nzt48'), '3');
   });
 
   testWidgets('search finds a grouped mode and preselects its original route', (tester) async {

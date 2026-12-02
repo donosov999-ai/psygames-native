@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../games/puzzles/engine.dart';
 import '../games/puzzles/ladder.dart';
+import '../games/traffic_jam/screen.dart' show loadTrafficJamBank;
 import 'aurora_glass.dart';
 import 'chrome_art.dart';
 import 'game_shell.dart' show GameExit, GameHeaderBug;
@@ -51,6 +52,9 @@ class _HubModeHomeState extends State<HubModeHome> {
   late final _progress = _load();
   int? _selectedLevel;
   bool _starting = false;
+  bool _spatialFree = false;
+  late final _route = Uri.parse(_mode.route);
+  bool get _hasSpatialFree => _route.path == '/games/spatial-lab';
 
   Future<({int current, int best, int last, Map<int, int> stars})?>
   _load() async {
@@ -61,15 +65,23 @@ class _HubModeHomeState extends State<HubModeHome> {
       1,
       math.max(current, await _store.readInt('$key.best') ?? 1),
     );
-    final route = Uri.parse(_mode.route);
     var last = math.min(999, best + 4);
-    if (route.path == '/games/puzzles') {
+    if (_hasSpatialFree) {
+      last = 50;
+    } else if (_route.path == '/games/traffic-jam') {
+      last = best;
+      try {
+        last = math.max(1, (await loadTrafficJamBank()).length);
+      } catch (_) {
+        // Don't show locked levels whose boards are unavailable.
+      }
+    } else if (_route.path == '/games/puzzles') {
       // Use the same finite authored/engine ladder as the actual puzzle.
       // If unavailable, never advertise locked tiers we cannot prove exist.
       last = best;
       try {
         await PuzzleModes.load();
-        final mode = PuzzleModes.all[route.queryParameters['mode']];
+        final mode = PuzzleModes.all[_route.queryParameters['mode']];
         if (mode != null) {
           if (mode.steps.isNotEmpty) {
             last = mode.steps.length;
@@ -110,7 +122,9 @@ class _HubModeHomeState extends State<HubModeHome> {
       params: {
         'auto': '1',
         if (HubModeHome._hasDuration(_mode)) 'duration': '$_duration',
-        if (_selectedLevel case final level?) 'menuReplayLevel': '$level',
+        if (_spatialFree) 'spatialFree': '1',
+        if (!_spatialFree && _selectedLevel != null)
+          'menuReplayLevel': '$_selectedLevel',
       },
     ));
   }
@@ -213,22 +227,34 @@ class _HubModeHomeState extends State<HubModeHome> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: 18),
-                  FutureBuilder(
-                    future: _progress,
-                    builder: (context, snapshot) {
-                      final progress = snapshot.data;
-                      if (progress == null) return const SizedBox.shrink();
-                      return LevelSetupTrail(
-                        current: _selectedLevel ?? progress.current,
-                        best: progress.best,
-                        last: progress.last,
-                        stars: progress.stars,
-                        onPick: (value) =>
-                            setState(() => _selectedLevel = value),
-                      );
-                    },
-                  ),
+                  if (_hasSpatialFree) ...[
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      key: const Key('hub-mode-spatial-free'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(L.t('spatialFreePlay')),
+                      value: _spatialFree,
+                      onChanged: (value) =>
+                          setState(() => _spatialFree = value),
+                    ),
+                  ],
+                  if (!_spatialFree) const SizedBox(height: 18),
+                  if (!_spatialFree)
+                    FutureBuilder(
+                      future: _progress,
+                      builder: (context, snapshot) {
+                        final progress = snapshot.data;
+                        if (progress == null) return const SizedBox.shrink();
+                        return LevelSetupTrail(
+                          current: _selectedLevel ?? progress.current,
+                          best: progress.best,
+                          last: progress.last,
+                          stars: progress.stars,
+                          onPick: (value) =>
+                              setState(() => _selectedLevel = value),
+                        );
+                      },
+                    ),
                 ],
               ),
             ),
