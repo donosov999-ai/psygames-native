@@ -54,6 +54,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
   int _bestStreak = 0;
   double _left = 0;
   bool _won = false;
+  bool _countedWin = false;
 
   /// Уровень партии — для итога: после победы лестница уже на следующем.
   int _levelPlayed = 1;
@@ -115,6 +116,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
     _streak = 0;
     _bestStreak = 0;
     _won = false;
+    _countedWin = false;
     _left = _seconds.toDouble();
     _problem = generateSprintProblem(_ladder.level, _rng);
   }
@@ -137,7 +139,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
   }
 
   void _press(String key) {
-    if (_phase != _Phase.playing || _feedback.busy) return;
+    if (_phase != _Phase.playing || _left <= 0 || _feedback.busy) return;
     setState(() {
       if (key == '⌫') {
         _typed = _typed.isEmpty ? _typed : _typed.substring(0, _typed.length - 1);
@@ -182,15 +184,25 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
     _shadow.outcome(passed: passed, errors: _errors, seconds: (_elapsedMs / 1000).round());
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «дополни ряд до 1–9».
     bool? boss;
+    var counted = false;
     if (passed) {
       boss = await BossRound.winThenBoss(context, _ladder,
-          type: BossType.completeline, color: const Color(0xFFFC4A1A));
+          type: BossType.completeline, color: const Color(0xFFFC4A1A),
+          win: () async {
+            counted = await _ladder.win(
+              score: _score,
+              errors: _errors,
+              timeSeconds: (_elapsedMs / 1000).round(),
+            );
+            return counted;
+          });
     } else {
       await _ladder.fail();
     }
     if (!mounted) return;
     setState(() {
       _won = passed;
+      _countedWin = counted;
       _boss = boss;
       _phase = _Phase.result;
     });
@@ -199,6 +211,32 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
   /// Заголовок один на экран и на разбор: вторая такая строка — второй долг
   /// храповика подписей (`test/ui_text_debt_does_not_grow_test.dart`).
   String get _title => L.t('mathSprint');
+
+  void _again() {
+    setState(_reset);
+    _start();
+  }
+
+  Widget _outcome() {
+    final score = _won
+        ? L.f('sprintResultWin', {'correct': '$_correct', 'score': '$_score', 'streak': '$_bestStreak'})
+        : L.f('sprintResultFail', {'correct': '$_correct', 'need': '$sprintCorrectToPass'});
+    if ((_won && !_countedWin) || GamePreset.isWarmup) {
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        title: L.t('done'),
+        score: '${L.t('hud_correct')}: $_correct/$sprintCorrectToPass · ${L.t('score')}: $_score',
+        action: GameResultAction(label: L.t('retry'), icon: Icons.refresh, onTap: _again),
+      ));
+    }
+    return LevelResult.adapt(LevelOutcomeAdapter(
+      passed: _won,
+      playedLevel: _levelPlayed,
+      advanceLadder: _ladder,
+      score: score,
+      details: BossOutcomeLine(_boss),
+      playNext: _again,
+    ));
+  }
 
   /// Разбор объясняет ПРИЁМ: верный ответ человек и так увидит по итогу раунда,
   /// а вот чем объём берётся — нет.
@@ -230,18 +268,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       field: (context, h) => _phase == _Phase.result
           ? SizedBox(
               height: h,
-              child: LevelResult(
-                passed: _won,
-                level: _levelPlayed,
-                score: _won
-                    ? L.f('sprintResultWin', {'correct': '$_correct', 'score': '$_score', 'streak': '$_bestStreak'})
-                    : L.f('sprintResultFail', {'correct': '$_correct', 'need': '$sprintCorrectToPass'}),
-                details: BossOutcomeLine(_boss),
-                onNext: () {
-                  setState(_reset);
-                  _start();
-                },
-              ),
+              child: _outcome(),
             )
           : AnswerMark(
               feedback: _feedback,

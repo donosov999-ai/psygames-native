@@ -52,7 +52,9 @@ void main() {
           child: child!,
         ),
         home: Scaffold(
-          body: ownedWarmup ? WarmupSkipScope(onSkip: () {}, child: result) : result,
+          body: ownedWarmup
+              ? WarmupSkipScope(onSkip: () {}, child: result)
+              : result,
         ),
       ),
     );
@@ -105,7 +107,12 @@ void main() {
   });
 
   testWidgets('в зарядке автоперехода нет — шаг ведёт мост зарядки', (t) async {
-    GamePreset.set({'wu': '1', 'wuRun': 'run', 'wuStep': '6', 'wuAttempt': 'attempt'});
+    GamePreset.set({
+      'wu': '1',
+      'wuRun': 'run',
+      'wuStep': '6',
+      'wuAttempt': 'attempt',
+    });
     final log = await pump(t, passed: true, ownedWarmup: true);
     expect(find.byKey(const Key('level-result-countdown')), findsNothing);
     expect(find.byKey(const Key('level-result-next')), findsNothing);
@@ -238,6 +245,47 @@ void main() {
     await t.pump(const Duration(milliseconds: 1550));
     expect(next, 1);
   });
+
+  testWidgets(
+    'an explicit result ladder ignores another game at the same level',
+    (t) async {
+      LevelResult.effects = false;
+      LevelLadder.newScreen();
+      final actual = LevelLadder(gameId: 'actual', store: MemoryLevelStore());
+      final background = LevelLadder(
+        gameId: 'background',
+        store: MemoryLevelStore(),
+      );
+      await t.runAsync(actual.load);
+      await t.runAsync(background.load);
+      var next = 0;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: LevelResult.adapt(
+              LevelOutcomeAdapter(
+                passed: true,
+                playedLevel: 1,
+                advanceLadder: actual,
+                waitForWin: true,
+                playNext: () => next++,
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.runAsync(() => background.win(report: false));
+      await t.pump();
+      await t.pump(const Duration(seconds: 4));
+      expect(next, 0);
+      expect(find.byKey(const Key('level-result-countdown')), findsNothing);
+      await t.runAsync(() => actual.win(report: false));
+      await t.pump();
+      expect(find.byKey(const Key('level-result-countdown')), findsOneWidget);
+      await t.pump(const Duration(milliseconds: 1550));
+      expect(next, 1);
+    },
+  );
 
   testWidgets('a shell pause holds the victory countdown, then resumes once', (
     t,

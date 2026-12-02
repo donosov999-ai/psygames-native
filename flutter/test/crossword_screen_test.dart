@@ -92,6 +92,21 @@ void main() {
     expect(hud.firstWhere((h) => h.label == L.t('label_found')).value, startsWith('1/'));
   });
 
+  testWidgets('решённая сетка показывает общий итог и только потом новую сетку', (tester) async {
+    await _boot(tester, state);
+    final words = _board(tester).crossword.words.map((e) => e.word).toList();
+    for (final word in words) {
+      await _spell(tester, word);
+      await tester.tap(find.byKey(const ValueKey('crossword-check')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(state.get('psygames_anagrams_cross_level_nzt48'), '2');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pumpAndSettle();
+    expect(_board(tester).revealed, isEmpty);
+  });
+
   testWidgets('🔴 слова НЕ из сетки не засчитываются, даже если они настоящие', (tester) async {
     await _boot(tester, state);
     final b = _board(tester);

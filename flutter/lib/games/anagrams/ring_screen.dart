@@ -8,7 +8,7 @@ import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
-import '../../shell/level_map.dart';
+import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'ring.dart';
@@ -61,6 +61,7 @@ class _RingScreenState extends State<RingScreen> {
   bool _wrong = false;
   int _hintsUsed = 0;
   bool _finishing = false;
+  int? _wonLevel;
 
   static const _hintsPerRound = 2;
 
@@ -133,6 +134,7 @@ class _RingScreenState extends State<RingScreen> {
     _hintsUsed = 0;
     _wrong = false;
     _finishing = false;
+    _wonLevel = null;
     // Новое кольцо — отметка разбора снимается: следующая партия зачётная.
     if (_started || !identical(previous, ring)) LessonUsed.reset();
   }
@@ -189,13 +191,20 @@ class _RingScreenState extends State<RingScreen> {
   Future<void> _finishIfComplete() async {
     if (_solved.length != 4 || _finishing) return;
     _finishing = true; // claim the attempt before awaiting storage/report
-    await _ladder.win();
+    final played = _ladder.level;
+    final counted = await _ladder.win();
     if (!mounted) return;
-    final mayContinue = await presentLevelAdvance(context, _ladder);
-    if (!mounted) return;
+    if (counted && !GamePreset.isWarmup) {
+      setState(() => _wonLevel = played);
+    } else {
+      _nextRound();
+    }
+  }
+
+  void _nextRound() {
     setState(() {
       _deal();
-      _started = mayContinue && _ring != null;
+      _started = _ring != null;
     });
   }
 
@@ -362,34 +371,45 @@ class _RingScreenState extends State<RingScreen> {
             anagramModeAction(context, widget.state, AnagramMode.square),
         ],
       ),
-      toolbar: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const ValueKey('ring-clear'),
-                onPressed: _picked.isEmpty ? null : _clear,
-                icon: const Icon(Icons.backspace_outlined),
-                label: Text(L.t('clear')),
+      toolbar: _wonLevel != null
+          ? LevelResult.adapt(
+              LevelOutcomeAdapter(
+                layout: GameOutcomeLayout.inline,
+                passed: true,
+                playedLevel: _wonLevel,
+                advanceLadder: _ladder,
+                score: '${L.t('label_found')} · ${_solved.length}/4',
+                playNext: _nextRound,
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('ring-clear'),
+                      onPressed: _picked.isEmpty ? null : _clear,
+                      icon: const Icon(Icons.backspace_outlined),
+                      label: Text(L.t('clear')),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const ValueKey('ring-check'),
+                      onPressed: _finishing || _picked.isEmpty
+                          ? null
+                          : () {
+                              _submit();
+                            },
+                      icon: const Icon(Icons.done),
+                      label: Text(L.t('check')),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                key: const ValueKey('ring-check'),
-                onPressed: _finishing || _picked.isEmpty
-                    ? null
-                    : () {
-                        _submit();
-                      },
-                icon: const Icon(Icons.done),
-                label: Text(L.t('check')),
-              ),
-            ),
-          ],
-        ),
-      ),
       pauseActions: [
         PauseAction(
           label: L.t('shuffleBtn'),

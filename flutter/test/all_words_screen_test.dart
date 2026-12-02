@@ -89,6 +89,21 @@ void main() {
     expect(hud.firstWhere((h) => h.label == L.t('label_found')).value, startsWith('1/'));
   });
 
+  testWidgets('все слова найдены — итог каркаса, затем новая партия', (tester) async {
+    await _boot(tester, state);
+    final targets = _board(tester).pack.words.toList();
+    for (final target in targets) {
+      await _spell(tester, target);
+      await tester.tap(find.byKey(const ValueKey('all-words-check')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(state.get('psygames_anagrams_all_level_nzt48'), '2');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pumpAndSettle();
+    expect(_board(tester).found, isEmpty);
+  });
+
   testWidgets('🔴 повтор той же цели не засчитывается дважды', (tester) async {
     await _boot(tester, state);
     final target = _board(tester).pack.words.first;

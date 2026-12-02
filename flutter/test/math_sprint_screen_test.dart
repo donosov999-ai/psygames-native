@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/math_sprint/model.dart';
 import 'package:psygames_flutter/games/math_sprint/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,6 +79,32 @@ void main() {
     // Время вышло — партия закрывается сама.
     await tester.pump(const Duration(seconds: 61));
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'двенадцать верных — уровень взят');
+  });
+
+  testWidgets('матспринт: подтверждённая победа открывает дорожку Синапса', (tester) async {
+    final oldEffects = LevelResult.effects;
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = oldEffects);
+    final rnd = createRng('дорожка');
+    await open(tester, seed: 'дорожка');
+    await tester.tap(find.byKey(const Key('начать')));
+    await tester.pump();
+    for (var i = 0; i < sprintCorrectToPass; i++) {
+      await type(tester, generateSprintProblem(1, rnd).answer);
+    }
+    await tester.pump(const Duration(seconds: 61));
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+    expect(state.get(SharedState.levelKey('math_sprint', state.activeProfile)), '2');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final map = find.byKey(const Key('level-advance-trail'));
+    expect(map, findsOneWidget);
+    expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    Navigator.of(tester.element(map)).pop();
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('неверный ответ проверяется сам: ошибка обнуляет серию и уменьшает очки', (tester) async {

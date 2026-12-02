@@ -98,6 +98,14 @@ void main() {
           await answers([ring.bottom, ring.left]);
         }
         expect(reports.length, 1, reason: 'закрытая доска не должна оставаться тупиком на 4/4');
+        final victory = find.byKey(const Key('level-result-title'));
+        if (preset) {
+          expect(victory, findsNothing, reason: 'шаг зарядки не выдаёт личную победу');
+        } else {
+          expect(victory, findsOneWidget);
+          await tester.tap(find.byKey(const Key('level-result-next')));
+          await tester.pumpAndSettle();
+        }
         expect(_board(tester).solved, isEmpty, reason: 'настоящая новая партия, не только новое название кнопки');
         expect(state.get('psygames_anagrams_square_level_nzt48'), preset ? isNull : '2');
         await tester.pumpWidget(const SizedBox.shrink());

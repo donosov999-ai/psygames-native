@@ -8,7 +8,7 @@ import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
-import '../../shell/level_map.dart';
+import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'all_words_board.dart';
@@ -58,6 +58,8 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
   final Map<String, int> _opened = {};
   bool _wrong = false;
   int _hintsUsed = 0;
+  bool _finishing = false;
+  int? _wonLevel;
 
   static const _hintsPerRound = 3;
 
@@ -123,6 +125,8 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
     _opened.clear();
     _hintsUsed = 0;
     _wrong = false;
+    _finishing = false;
+    _wonLevel = null;
     // Новая раскладка — отметка разбора снимается: следующая партия зачётная.
     if (_started || !identical(previous, pack)) LessonUsed.reset();
   }
@@ -130,7 +134,7 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
   String get _draft => [for (final i in _picked) _letters[i]].join();
 
   void _pick(int i) {
-    if (_picked.contains(i)) return;
+    if (_finishing || _picked.contains(i)) return;
     setState(() {
       _picked.add(i);
       _wrong = false;
@@ -140,7 +144,7 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
   /// Сдача черновика. Цель — в список, бонус — отдельной строкой, мимо — красным.
   Future<void> _submit() async {
     final pack = _pack;
-    if (pack == null || _draft.isEmpty) return;
+    if (pack == null || _finishing || _draft.isEmpty) return;
     final word = _draft.toLowerCase();
     final learning = _learning;
     final vocabulary = _bank?.vocabulary();
@@ -166,6 +170,7 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
       }
     });
     final complete = allFound(pack, _found);
+    if (complete) _finishing = true;
     if (learning != null &&
         (outcome == WordOutcome.target || outcome == WordOutcome.bonus) &&
         !LessonUsed.inRound &&
@@ -175,21 +180,26 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
     }
     if (complete) {
       _haptics.win();
-      await _ladder.win();
+      final played = _ladder.level;
+      final counted = await _ladder.win();
       if (!mounted) return;
-      final mayContinue = await presentLevelAdvance(context, _ladder);
-      if (!mounted) return;
-      setState(() {
-        _deal();
-        if (!mayContinue || _pack == null) _started = false;
-      });
+      if (counted && !GamePreset.isWarmup) {
+        setState(() => _wonLevel = played);
+      } else {
+        _nextRound();
+      }
     }
   }
+
+  void _nextRound() => setState(() {
+    _deal();
+    if (_pack == null) _started = false;
+  });
 
   /// Подсказка приоткрывает ОДНУ букву самого короткого незакрытого слова.
   void _hint() {
     final pack = _pack;
-    if (pack == null || _hintsUsed >= _hintsPerRound) return;
+    if (pack == null || _finishing || _hintsUsed >= _hintsPerRound) return;
     final h = allWordsHint(pack, _found, _opened);
     if (h == null) return;
     setState(() {
@@ -327,7 +337,14 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
         // Выбор режима — иначе остальные три игры анаграмм недостижимы (см. mode_switch.dart).
         if (anagramModeSwitchShown) anagramModeAction(context, widget.state, AnagramMode.all),
       ]),
-      toolbar: Padding(
+      toolbar: _wonLevel != null ? LevelResult.adapt(LevelOutcomeAdapter(
+        layout: GameOutcomeLayout.inline,
+        passed: true,
+        playedLevel: _wonLevel,
+        advanceLadder: _ladder,
+        score: '${L.t('label_found')} · ${_found.length}/${pack.words.length}',
+        playNext: _nextRound,
+      )) : Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Row(
           children: [

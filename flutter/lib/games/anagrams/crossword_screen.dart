@@ -8,7 +8,7 @@ import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
-import '../../shell/level_map.dart';
+import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'crossword.dart';
@@ -59,6 +59,8 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
   final Map<String, int> _opened = {};
   bool _wrong = false;
   int _hintsUsed = 0;
+  bool _finishing = false;
+  int? _wonLevel;
 
   @override
   void initState() {
@@ -134,6 +136,8 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
     _opened.clear();
     _hintsUsed = 0;
     _wrong = false;
+    _finishing = false;
+    _wonLevel = null;
     // Новая сетка — отметка разбора снимается: следующая партия зачётная.
     if (_started || !identical(previous, pack)) LessonUsed.reset();
   }
@@ -143,7 +147,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
   String get _draft => [for (final i in _picked) _letters[i]].join();
 
   void _pick(int i) {
-    if (_picked.contains(i)) return;
+    if (_finishing || _picked.contains(i)) return;
     setState(() {
       _picked.add(i);
       _wrong = false;
@@ -157,7 +161,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
   /// сказать человеку «угадал», не открыв ни одной клетки.
   Future<void> _submit() async {
     final cw = _cw;
-    if (cw == null || _draft.isEmpty) return;
+    if (cw == null || _finishing || _draft.isEmpty) return;
     final word = _draft.toUpperCase();
     if (crosswordHas(cw, word) && !_found.contains(word)) {
       setState(() {
@@ -165,6 +169,7 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
         _picked.clear();
       });
       final complete = crosswordSolved(cw, _found);
+      if (complete) _finishing = true;
       complete ? _haptics.win() : _haptics.hit();
       final learning = _learning;
       if (learning != null &&
@@ -174,14 +179,14 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
         if (!mounted) return;
       }
       if (complete) {
-        await _ladder.win();
+        final played = _ladder.level;
+        final counted = await _ladder.win();
         if (!mounted) return;
-        final mayContinue = await presentLevelAdvance(context, _ladder);
-        if (!mounted) return;
-        setState(() {
-          _deal();
-          if (!mayContinue || _cw == null) _started = false;
-        });
+        if (counted && !GamePreset.isWarmup) {
+          setState(() => _wonLevel = played);
+        } else {
+          _nextRound();
+        }
       }
     } else {
       _haptics.miss();
@@ -189,9 +194,14 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
     }
   }
 
+  void _nextRound() => setState(() {
+    _deal();
+    if (_cw == null) _started = false;
+  });
+
   void _hint() {
     final cw = _cw;
-    if (cw == null || _hintsLeft <= 0) return;
+    if (cw == null || _finishing || _hintsLeft <= 0) return;
     final h = crosswordHint(cw, _found, _opened);
     if (h == null) return;
     setState(() {
@@ -312,7 +322,14 @@ class _CrosswordScreenState extends State<CrosswordScreen> {
         // Выбор режима — иначе остальные три игры анаграмм недостижимы (см. mode_switch.dart).
         if (anagramModeSwitchShown) anagramModeAction(context, widget.state, AnagramMode.cross),
       ]),
-      toolbar: Padding(
+      toolbar: _wonLevel != null ? LevelResult.adapt(LevelOutcomeAdapter(
+        layout: GameOutcomeLayout.inline,
+        passed: true,
+        playedLevel: _wonLevel,
+        advanceLadder: _ladder,
+        score: '${L.t('label_found')} · ${_found.length}/${cw.words.length}',
+        playNext: _nextRound,
+      )) : Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Row(
           children: [

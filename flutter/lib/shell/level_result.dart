@@ -193,7 +193,8 @@ class _LevelResultState extends State<LevelResult>
   bool get _inlinePlay => widget.layout == GameOutcomeLayout.inline;
   late final AnimationController _countdown = AnimationController(
     vsync: this,
-    duration: _inlinePlay && _canTravel
+    duration: _canTravel &&
+            (_inlinePlay || _advanceLadder?.lastUnlock?.from == widget.level)
         ? VictoryTrailTiming.result
         : (widget.passed ? LevelResult.winDelay : LevelResult.failDelay),
   );
@@ -226,7 +227,7 @@ class _LevelResultState extends State<LevelResult>
     if (!result.waitForWin) return true;
     final win = LevelLadder.lastWin.value;
     return win != null &&
-        win.gameId == LevelLadder.current?.gameId &&
+        win.gameId == _advanceLadder?.gameId &&
         win.level == result.level;
   }
 
@@ -368,7 +369,7 @@ class _LevelResultState extends State<LevelResult>
     return ValueListenableBuilder<({String gameId, int level, int stars})?>(
       valueListenable: LevelLadder.lastWin,
       builder: (context, win, _) {
-        final ladder = LevelLadder.current;
+        final ladder = _advanceLadder;
         if (win == null ||
             ladder == null ||
             ladder.gameId != win.gameId ||
@@ -423,7 +424,10 @@ class _LevelResultState extends State<LevelResult>
     return ValueListenableBuilder<({String gameId, int level, int stars})?>(
       valueListenable: LevelLadder.lastWin,
       builder: (_, last, _) {
-        if (last == null || last.level != widget.level) {
+        if (last == null ||
+            (widget.advanceLadder != null &&
+                last.gameId != widget.advanceLadder!.gameId) ||
+            last.level != widget.level) {
           return const SizedBox.shrink();
         }
         return Text(
