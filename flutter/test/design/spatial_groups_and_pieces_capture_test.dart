@@ -717,9 +717,9 @@ void main() {
   });
 
   testWidgets('capture native SET and Hidden Character homes', (tester) async {
-    for (final (slug, gameId, boardKey) in const [
-      ('set-game', 'set_game', 'карта0'),
-      ('hidden-character', 'hidden_character', 'hc-suspect-0'),
+    for (final (slug, gameId, boardKey, previewKey) in const [
+      ('set-game', 'set_game', 'карта0', 'set-setup-card-0'),
+      ('hidden-character', 'hidden_character', 'hc-suspect-0', 'hc-setup-suspect-0'),
     ]) {
       final route = '/games/$slug';
       final key = await mount(
@@ -735,6 +735,8 @@ void main() {
       expect(start, findsOneWidget);
       expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
       expect(find.byKey(Key(boardKey)), findsNothing);
+      expect(find.byKey(Key(previewKey)), findsOneWidget);
+      expect(find.byKey(Key(previewKey)).hitTestable(), findsNothing);
       expect(find.byType(GamePet), findsWidgets);
       expect(find.byKey(const Key('game-feedback')), findsOneWidget);
       await frame(tester, key, '$slug-home');

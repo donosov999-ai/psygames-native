@@ -153,12 +153,15 @@ class SetTable {
   final int rows;
 }
 
-SetTable setTable(double width, double height, {int count = setBoardSize}) {
-  const gap = 8.0;
+SetTable setTable(double width, double height, {
+  int count = setBoardSize,
+  bool compact = false,
+}) {
+  final gap = compact ? 4.0 : 8.0;
   final rows = (count / setColumns).ceil();
   final byWidth = (width - gap * (setColumns - 1)) / setColumns;
   final byHeight = (height - gap * (rows - 1)) / rows;
   // Карта стоймя: высота в полтора раза больше ширины, как в вебе.
-  final card = math.max(setMinCard, math.min(byWidth, byHeight / 1.5)).floorToDouble();
+  final card = math.max(compact ? 1.0 : setMinCard, math.min(byWidth, byHeight / 1.5)).floorToDouble();
   return SetTable(card: card, gap: gap, rows: rows);
 }

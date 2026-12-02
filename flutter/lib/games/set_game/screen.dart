@@ -272,7 +272,10 @@ class _SetGameScreenState extends State<SetGameScreen> {
   void _openLesson() => openDemoLesson(context, title: L.t('setGame'), trials: _demoTrials());
 
   Widget _setup() {
-    final p = levelParams(_ladder.level);
+    final level = _ladder.level;
+    final p = levelParams(level);
+    // Keep timed deals fair: the example uses the same table, not the live RNG.
+    final example = buildBoard(createRng('setup-example-$level'));
     return GameShell(
       title: L.t('setGame'),
       allowPause: false,
@@ -286,6 +289,12 @@ class _SetGameScreenState extends State<SetGameScreen> {
         children: [
           GameSetupLead.ranked(
             slug: 'set-game', icon: Icons.style_outlined, ladder: _ladder,
+            preview: LayoutBuilder(builder: (_, size) => _Table(
+              board: example,
+              picked: const [],
+              right: null,
+              height: size.maxHeight,
+            )),
             onPick: (level) => setState(() => _ladder.selectForSetup(level)),
           ),
           Text(L.t('setGameDesc'), style: Theme.of(context).textTheme.titleSmall),
@@ -385,25 +394,27 @@ class _Table extends StatelessWidget {
     required this.picked,
     required this.right,
     required this.height,
-    required this.onTap,
+    this.onTap,
   });
 
   final List<SetCard> board;
   final List<int> picked;
   final bool? right;
   final double height;
-  final void Function(int) onTap;
+  final void Function(int)? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tap = onTap;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: LayoutBuilder(builder: (context, c) {
-        final t = setTable(c.maxWidth, math.max(0, height - 16), count: board.length);
+        final t = setTable(c.maxWidth, math.max(0, height - 16),
+            count: board.length, compact: tap == null);
         return Center(
           child: SizedBox(
-            key: const Key('стол'),
+            key: Key(tap == null ? 'set-setup-table' : 'стол'),
             width: t.card * setColumns + t.gap * (setColumns - 1),
             child: Wrap(
               spacing: t.gap,
@@ -412,8 +423,8 @@ class _Table extends StatelessWidget {
               children: [
                 for (var i = 0; i < board.length; i += 1)
                   GestureDetector(
-                    key: Key('карта$i'),
-                    onTap: () => onTap(i),
+                    key: Key(tap == null ? 'set-setup-card-$i' : 'карта$i'),
+                    onTap: tap == null ? null : () => tap(i),
                     child: Container(
                       width: t.card,
                       height: t.card * 1.5,

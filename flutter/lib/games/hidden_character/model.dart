@@ -221,6 +221,30 @@ Feature? bestQuestion(List<int> masks, List<Feature> features) {
   return q == null ? null : questionFeatures(q).single;
 }
 
+typedef HiddenRoster = ({List<Feature> features, List<int> suspects});
+
+HiddenRoster _drawRoster(int featureCount, int suspectCount, Random rnd) {
+  final features = (List<Feature>.of(Feature.values)..shuffle(rnd))
+      .take(featureCount).toList()..sort((x, y) => x.index.compareTo(y.index));
+  final all = <int>[];
+  for (var combo = 0; combo < (1 << features.length); combo++) {
+    var mask = 0;
+    for (var k = 0; k < features.length; k++) {
+      if (combo & (1 << k) != 0) mask |= 1 << features[k].index;
+    }
+    all.add(mask);
+  }
+  all.shuffle(rnd);
+  return (features: features, suspects: all.take(suspectCount).toList());
+}
+
+/// A separate visible roster for the selected level, without a hidden target
+/// or the solver search required for a scored attempt.
+HiddenRoster hiddenSetupExample(int level) {
+  final step = hiddenStep(level);
+  return _drawRoster(step.features, step.suspects, Random(0x483C + level));
+}
+
 class HiddenRound {
   HiddenRound({required this.features, required this.suspects, required this.target, this.withOr = false})
       : questions = questionsFor(features, withOr: withOr),
@@ -242,18 +266,8 @@ class HiddenRound {
     List<int>? bestSuspects;
     var bestGap = double.infinity;
     for (var a = 0; a < attempts; a++) {
-      final used = (List<Feature>.of(Feature.values)..shuffle(rnd)).take(step.features).toList()
-        ..sort((x, y) => x.index.compareTo(y.index));
-      final all = <int>[];
-      for (var combo = 0; combo < (1 << used.length); combo++) {
-        var mask = 0;
-        for (var k = 0; k < used.length; k++) {
-          if (combo & (1 << k) != 0) mask |= 1 << used[k].index;
-        }
-        all.add(mask);
-      }
-      all.shuffle(rnd);
-      final suspects = all.take(min(step.suspects, all.length)).toList();
+      final (features: used, :suspects) =
+          _drawRoster(step.features, step.suspects, rnd);
       final t = trapDensityFor(suspects, questionsFor(used, withOr: step.or));
       final gap = t < step.minTraps ? step.minTraps - t : (t >= step.maxTraps ? t - step.maxTraps + 1e-9 : 0.0);
       if (gap < bestGap) {

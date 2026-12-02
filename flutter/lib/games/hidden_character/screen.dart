@@ -253,13 +253,13 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
                 height: h * 0.45,
                 child: LayoutBuilder(
                   builder: (context, c) => _Grid(
-                    round: r,
+                    roster: (features: r.features, suspects: r.suspects),
                     alive: r.remaining,
                     maxW: c.maxWidth,
                     maxH: c.maxHeight,
                     chosen: _chosen,
                     picked: _picked,
-                    reveal: true,
+                    revealedTarget: r.target,
                   ),
                 ),
               ),
@@ -336,7 +336,10 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
           return SizedBox(
             width: side,
             height: side,
-            child: _Grid(round: r, alive: alive, maxW: side, maxH: side),
+            child: _Grid(
+              roster: (features: r.features, suspects: r.suspects),
+              alive: alive, maxW: side, maxH: side,
+            ),
           );
         },
       ),
@@ -349,24 +352,40 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
     super.dispose();
   }
 
-  Widget _setup() => GameShell(
-    title: L.t('hiddenCharacter'),
-    allowPause: false,
-    startAction: GameStartAction(onTap: () => setState(_deal)),
-    onLesson: _openLesson,
-    field: (context, h) => ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      children: [
-        GameSetupLead.ranked(
-          slug: 'hidden-character',
-          icon: Icons.person_search_outlined,
-          ladder: _ladder,
-          onPick: (level) => setState(() => _ladder.selectForSetup(level)),
-        ),
-        Text(L.t('hiddenCharacterDesc'), style: Theme.of(context).textTheme.bodyLarge),
-      ],
-    ),
-  );
+  Widget _setup() {
+    final example = hiddenSetupExample(_ladder.level);
+    final alive = {for (var i = 0; i < example.suspects.length; i++) i};
+    return GameShell(
+      title: L.t('hiddenCharacter'),
+      allowPause: false,
+      startAction: GameStartAction(onTap: () => setState(_deal)),
+      onLesson: _openLesson,
+      field: (context, h) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          GameSetupLead.ranked(
+            slug: 'hidden-character',
+            icon: Icons.person_search_outlined,
+            ladder: _ladder,
+            preview: LayoutBuilder(
+              builder: (_, size) => _Grid(
+                roster: example,
+                alive: alive,
+                maxW: size.maxWidth,
+                maxH: size.maxHeight,
+                compact: true,
+              ),
+            ),
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
+          Text(
+            L.t('hiddenCharacterDesc'),
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -402,13 +421,13 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
           Expanded(
             child: LayoutBuilder(
               builder: (context, c) => _Grid(
-                round: r,
+                roster: (features: r.features, suspects: r.suspects),
                 alive: r.remaining,
                 maxW: c.maxWidth,
                 maxH: c.maxHeight,
                 chosen: _chosen,
                 picked: _picked,
-                reveal: _over,
+                revealedTarget: _over ? r.target : null,
                 onTap: _over ? null : _choose,
               ),
             ),
@@ -474,32 +493,35 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
 /// Персонажи сеткой: колонок столько, чтобы все встали без прокрутки.
 class _Grid extends StatelessWidget {
   const _Grid({
-    required this.round,
+    required this.roster,
     required this.alive,
     required this.maxW,
     required this.maxH,
     this.chosen,
     this.picked,
-    this.reveal = false,
+    this.revealedTarget,
+    this.compact = false,
     this.onTap,
   });
 
-  final HiddenRound round;
+  final HiddenRoster roster;
   final Set<int> alive;
   final double maxW;
   final double maxH;
   final int? chosen;
   final int? picked;
-  final bool reveal;
+  final int? revealedTarget;
+  final bool compact;
   final void Function(int)? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final n = round.suspects.length;
+    final n = roster.suspects.length;
     final cols = n <= 8 ? 4 : n <= 12 ? 4 : n <= 16 ? 4 : n <= 20 ? 5 : 6;
     final rows = (n / cols).ceil();
-    const gap = 6.0;
-    final cell = math.max(36.0, math.min((maxW - 16 - gap * (cols - 1)) / cols, (maxH - 8 - gap * (rows - 1)) / rows));
+    final gap = compact ? 4.0 : 6.0;
+    final cell = math.max(compact ? 1.0 : 36.0,
+        math.min((maxW - 16 - gap * (cols - 1)) / cols, (maxH - 8 - gap * (rows - 1)) / rows));
     final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Wrap(
@@ -513,16 +535,17 @@ class _Grid extends StatelessWidget {
 
   Widget _card(BuildContext context, int i, double cell, ColorScheme scheme, GameColors roles) {
     final on = alive.contains(i);
+    final correct = i == revealedTarget;
     var border = scheme.outlineVariant;
     var width = 1.5;
     if (chosen == i) {
       border = _auroraOr(context, roles.selected, const Color(0xFF6D4C41));
       width = 4;
     }
-    if (reveal && i == round.target) {
+    if (correct) {
       border = _auroraOr(context, roles.correct, const Color(0xFF16A34A));
       width = 4;
-    } else if (reveal && i == picked) {
+    } else if (revealedTarget != null && i == picked) {
       border = _auroraOr(context, roles.wrong, const Color(0xFFDC2626));
       width = 4;
     }
@@ -531,15 +554,15 @@ class _Grid extends StatelessWidget {
       button: tap != null && on,
       selected: chosen == i,
       label: [
-        for (final f in round.features)
-          if (hasFeature(round.suspects[i], f)) featureQuestion(f),
+        for (final f in roster.features)
+          if (hasFeature(roster.suspects[i], f)) featureQuestion(f),
       ].join(' '),
       child: InkWell(
-        key: ValueKey('hc-suspect-$i'),
+        key: ValueKey(compact ? 'hc-setup-suspect-$i' : 'hc-suspect-$i'),
         borderRadius: BorderRadius.circular(cell * 0.16),
         onTap: tap == null || !on ? null : () => tap(i),
         child: Opacity(
-          opacity: on || (reveal && i == round.target) ? 1 : 0.28,
+          opacity: on || correct ? 1 : 0.28,
           child: Container(
             width: cell,
             height: cell,
@@ -549,8 +572,8 @@ class _Grid extends StatelessWidget {
               border: Border.all(color: border, width: width),
             ),
             child: Stack(children: [
-              Positioned.fill(child: CustomPaint(painter: FacePainter(round.suspects[i]))),
-              if (!on && !(reveal && i == round.target))
+              Positioned.fill(child: CustomPaint(painter: FacePainter(roster.suspects[i]))),
+              if (!on && !correct)
                 Positioned.fill(child: Icon(Icons.close, color: _auroraOr(context, roles.muted, const Color(0xFF9CA3AF)), size: cell * 0.7)),
             ]),
           ),
