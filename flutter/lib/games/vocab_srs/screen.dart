@@ -12,6 +12,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
@@ -147,6 +148,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   int _wrong = 0;
   int _shownAtMs = 0;
   SrsStats? _stats;
+  Future<CardRef?>? _setupCard;
   bool _starting = false;
   bool _finishing = false;
   bool _hasNext = false;
@@ -203,6 +205,17 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       _bilingual ? [_targetLang, _second!] : [_targetLang];
   bool get _dualRecognition =>
       _bilingual && _direction == VocabDirection.recognize;
+
+  String? get _bilingualCaption {
+    final second = _second;
+    if (second == null) return null;
+    final firstName = _names.name(_targetLang);
+    final secondName = _names.name(second);
+    final baseName = _names.name(_baseLang);
+    return _direction == VocabDirection.recognize
+        ? '$firstName + $secondName → $baseName'
+        : '$baseName → $firstName / $secondName';
+  }
 
   @override
   void initState() {
@@ -293,6 +306,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       _autoPronounce = saved['autoPronounce'] == true;
       _pronounceBoth = saved['pronounceBoth'] == true;
     });
+    _refreshSetupPreview();
     await _refreshStats();
     // Уровень уже загружен — только теперь можно стартовать сам: иначе автостарт
     // («Вызов дня», шаг зарядки) сыграл бы первый подход человеку с двенадцатым.
@@ -402,10 +416,15 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     }
   }
 
-  void _changeSettings(VoidCallback change, {bool affectsBank = false}) {
+  void _changeSettings(
+    VoidCallback change, {
+    bool affectsBank = false,
+    bool affectsQueue = false,
+  }) {
     if (_starting) return;
     setState(change);
     if (affectsBank) unawaited(_refreshStats());
+    if (affectsBank || affectsQueue) _refreshSetupPreview();
     if (_temporarySettings) return;
     unawaited(_saveSettings());
   }
@@ -498,19 +517,35 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     if (mounted && request == _statsRequest) setState(() => _stats = s);
   }
 
-  Future<_SessionQueue> _buildSessionQueue() async {
+  void _refreshSetupPreview() {
+    if (!showPersonalGameHome(_wordBank != null)) return;
+    // Read the same queue as Start. Do not prepare/grade its first card,
+    // reserve a learning slot, run pronunciation or start session clocks.
+    final preview = _buildSessionQueue().then(
+      (queue) => queue.cards.firstOrNull,
+    );
+    setState(() {
+      _setupCard = preview;
+    });
+  }
+
+  Future<_SessionQueue> _buildSessionQueue({String? learningRun}) async {
+    // Freeze the settings of this read. A new preview may be requested while
+    // this one is still awaiting the saved deck.
     final langs = _langsInPlay;
+    final primary = _targetLang;
+    final baseLang = _baseLang;
+    final limit = _newLimit;
+    final vocabulary = _vocab;
+    final engines = {for (final lang in langs) lang: _engineFor(lang)};
     final pairedWords = _dualRecognition
-        ? {
-            for (final word in _engineFor(_targetLang).vocab)
-              'v:${word['en']}': word,
-          }
+        ? {for (final word in engines[primary]!.vocab) 'v:${word['en']}': word}
         : null;
     final byLang = <String, List<CardRef>>{};
     final pools = <String, List<({String base, String target})>>{};
     for (final (index, l) in langs.indexed) {
-      final q = await _engineFor(l)
-          .buildQueue(_newLimit, includeAllNew: _pilot);
+      final engine = engines[l]!;
+      final q = await engine.buildQueue(limit, includeAllNew: _pilot);
       pools[l] = q.pool;
       if (_pilot) {
         // Personal cards have one target language, not a translated pair.
@@ -520,28 +555,28 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
             if (pairedWords?.containsKey(card.id) ?? true) card,
         ];
         final all = {
-          for (final card in await _engineFor(l).learningCards())
+          for (final card in await engine.learningCards())
             if (pairedWords?.containsKey(card.id) ?? true)
-              studyCardId(_baseLang, card.id): card,
+              studyCardId(baseLang, card.id): card,
         };
         // The shared curriculum may recommend an active word from another
         // game, but must not pull a card forward in this pair's SRS schedule.
         final eligible = {
           for (final card in [...due, ...q.fresh])
             if (pairedWords?.containsKey(card.id) ?? true)
-              studyCardId(_baseLang, card.id),
+              studyCardId(baseLang, card.id),
         };
         var ids = _learning.select(
           l,
-          _vocab,
+          vocabulary,
           eligible: eligible,
           personal: all.keys.where((id) => id.startsWith('own:')),
-          newLimit: _learning.newWordLimit(langs.length, index, _learningRun),
+          newLimit: _learning.newWordLimit(langs.length, index, learningRun),
         );
         // A direction-specific review may be due even if that word was
         // practiced more recently through a different translation language.
         ids = {
-          ...due.map((card) => studyCardId(_baseLang, card.id)),
+          ...due.map((card) => studyCardId(baseLang, card.id)),
           ...ids,
         }.toList();
         final profile = _learning.read(l);
@@ -565,9 +600,15 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     List<CardRef> cards;
     var switches = 0;
     if (pairedWords != null) {
-      final paired = _combineDual(byLang, pairedWords);
+      final paired = _combineDual(
+        byLang,
+        pairedWords,
+        primary: primary,
+        secondLang: langs[1],
+        baseLang: baseLang,
+      );
       cards = _pilot ? paired.take(12).toList() : paired;
-    } else if (_bilingual) {
+    } else if (langs.length > 1) {
       final total = byLang.values.fold<int>(0, (n, v) => n + v.length);
       final spread = spreadByRow(
         byLang,
@@ -577,7 +618,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       cards = [for (final x in spread.items) x.item];
       switches = spread.switches;
     } else {
-      cards = byLang[_targetLang] ?? const [];
+      cards = byLang[primary] ?? const [];
     }
 
     return (cards: cards, pools: pools, switches: switches);
@@ -603,7 +644,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         return;
       }
       if (!mounted) return;
-      final q = await _buildSessionQueue();
+      final q = await _buildSessionQueue(learningRun: _learningRun);
       if (!mounted) return;
       if (q.cards.isEmpty) {
         if (_pilot) showLearningEmpty(context);
@@ -660,10 +701,12 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
 
   List<CardRef> _combineDual(
     Map<String, List<CardRef>> byLang,
-    Map<String, VocabEntry> pairedWords,
-  ) {
-    final first = byLang[_targetLang] ?? const [];
-    final secondLang = _second!;
+    Map<String, VocabEntry> pairedWords, {
+    required String primary,
+    required String secondLang,
+    required String baseLang,
+  }) {
+    final first = byLang[primary] ?? const [];
     final second = byLang[secondLang] ?? const [];
     final firstById = {for (final c in first) c.id: c};
     final secondById = {for (final c in second) c.id: c};
@@ -672,7 +715,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
             for (final row in spreadByRow(
               byLang,
               first.length + second.length,
-              [_targetLang, secondLang],
+              [primary, secondLang],
             ).items)
               row.item.id,
           }
@@ -681,8 +724,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     for (final id in ids) {
       final a = firstById[id], b = secondById[id];
       final pair = pairedWords[id];
-      final base = pair?[_baseLang] ?? a?.base ?? b?.base ?? '';
-      final firstTarget = pair?[_targetLang] ?? a?.target ?? '';
+      final base = pair?[baseLang] ?? a?.base ?? b?.base ?? '';
+      final firstTarget = pair?[primary] ?? a?.target ?? '';
       final secondTarget = pair?[secondLang] ?? b?.target ?? '';
       if (base.isEmpty || firstTarget.isEmpty || secondTarget.isEmpty) continue;
       out.add(
@@ -691,13 +734,13 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
           base: base,
           target: firstTarget,
           isNew: (a?.isNew ?? false) || (b?.isNew ?? false),
-          lang: _targetLang,
+          lang: primary,
           secondTarget: secondTarget,
           secondLang: secondLang,
           // A displayed translation does not pull a future SRS review
           // forward or consume a second language's new-word budget.
           reviewLanguages: _pilot
-              ? {if (a != null) _targetLang, if (b != null) secondLang}
+              ? {if (a != null) primary, if (b != null) secondLang}
               : null,
         ),
       );
@@ -926,7 +969,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       final played = _runs.level;
       final counted = await _recordRound(played);
       if (!mounted) return;
-      final next = await _buildSessionQueue();
+      final next = await _buildSessionQueue(learningRun: _learningRun);
       if (!mounted) return;
       await _showResult(
         completedLevel: played,
@@ -988,7 +1031,11 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
                 ? null
                 : '${L.t('srsNextDue')}: ${_when(_nextReviewAt!)}',
           );
-    void openSettings() => setState(() => _phase = VocabPhase.config);
+    void openSettings() {
+      setState(() => _phase = VocabPhase.config);
+      _refreshSetupPreview();
+    }
+
     final settings = GameResultAction(
       key: const Key('level-result-settings'),
       label: L.t('settings'),
@@ -1007,7 +1054,9 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
             details: unavailable?.detail == null
                 ? null
                 : Text(unavailable!.detail!),
-            action: owned ? null : _hasNext
+            action: owned
+                ? null
+                : _hasNext
                 ? GameResultAction(
                     key: const Key('level-result-next'),
                     label: L.t('exitConfirmStay'),
@@ -1181,11 +1230,23 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
           type: MaterialType.transparency,
           child: _Config(
             height: h,
-            lead: !_autostart && !GamePreset.isTransit
-                ? const GameSetupLead(
+            lead: showPersonalGameHome(_wordBank != null)
+                ? GameSetupLead(
                     slug: 'vocab-srs',
                     icon: Icons.style_outlined,
-                    art: 'assets/game_icons/vocab_srs.webp',
+                    preview: _SrsSetupPreview(
+                      card: _setupCard,
+                      direction: _direction,
+                      baseLang: _baseLang,
+                      targetLang: _targetLang,
+                      appearance: appearance,
+                    ),
+                    // This is a history of study milestones, not a way to
+                    // pull forward an old round or override due dates.
+                    trail: LadderSetupTrail(
+                      ladder: _runs,
+                      current: _runs.level,
+                    ),
                   )
                 : null,
             langs: _langs,
@@ -1207,7 +1268,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
                     );
                     if (group == null || !mounted) return;
                     await _learning.setStart(lang, group);
-                    if (mounted) setState(() {});
+                    if (mounted) _refreshSetupPreview();
                   },
             anchorPicker: _pilot
                 ? LangDropdown(
@@ -1239,9 +1300,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
             autoPronounce: _autoPronounce,
             pronounceBoth: _pronounceBoth,
             second: _second,
-            bilingualDesc: _second == null
-                ? null
-                : _names.bilingualDesc(_targetLang, _second!),
+            bilingualDesc: _bilingualCaption,
             langLabel: _names.name,
             secondChoices: [
               for (final l in _langs)
@@ -1249,7 +1308,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
             ],
             onLang: (l) =>
                 _changeSettings(() => _targetLang = l, affectsBank: true),
-            onLimit: (n) => _changeSettings(() => _newLimit = n),
+            onLimit: (n) =>
+                _changeSettings(() => _newLimit = n, affectsQueue: true),
             onDirection: (d) =>
                 _changeSettings(() => _direction = d, affectsBank: true),
             onBilingual: _second == null
@@ -1553,6 +1613,95 @@ class _Config extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Render just the prompts from the queue, not the controls, answers or clock.
+class _SrsSetupPreview extends StatelessWidget {
+  const _SrsSetupPreview({
+    required this.card,
+    required this.direction,
+    required this.baseLang,
+    required this.targetLang,
+    required this.appearance,
+  });
+
+  final Future<CardRef?>? card;
+  final VocabDirection direction;
+  final String baseLang, targetLang;
+  final SrsAppearance appearance;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<CardRef?>(
+    future: card,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const SizedBox.square(
+          dimension: 24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        );
+      }
+      final next = snapshot.data;
+      if (snapshot.hasError) return const Icon(Icons.style_outlined);
+      if (next == null) {
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(L.t('srsAllDone'), textAlign: TextAlign.center),
+        );
+      }
+      final recognize = direction == VocabDirection.recognize;
+      final text = Theme.of(context).textTheme;
+      Widget prompt(String word, String language, String key) =>
+          appearance.prompt(
+            context,
+            compact: true,
+            child: Column(
+              children: [
+                Text(
+                  language.toUpperCase(),
+                  style: text.labelSmall?.copyWith(color: SrsAppearance.ink),
+                ),
+                Text(
+                  word,
+                  key: ValueKey(key),
+                  style: text.titleLarge?.copyWith(
+                    color: SrsAppearance.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          );
+      return Padding(
+        padding: const EdgeInsets.all(8),
+        child: LayoutBuilder(
+          builder: (context, box) => FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: box.maxWidth,
+              child: Column(
+                key: const Key('vocab-setup-card'),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  prompt(
+                    recognize ? next.target : next.base,
+                    recognize ? (next.lang ?? targetLang) : baseLang,
+                    'vocab-setup-word',
+                  ),
+                  if (next.secondTarget case final second?) ...[
+                    const SizedBox(height: 4),
+                    prompt(second, next.secondLang!, 'vocab-setup-word-second'),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _Card extends StatelessWidget {

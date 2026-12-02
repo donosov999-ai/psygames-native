@@ -22,6 +22,7 @@ enum SrsAppearance {
     BuildContext context, {
     required Widget child,
     bool character = false,
+    bool compact = false,
   }) {
     final theme = Theme.of(context);
     final cat = this == kids && character;
@@ -54,7 +55,9 @@ enum SrsAppearance {
             ),
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(25, 21, 25, 24),
+            padding: compact
+                ? const EdgeInsets.symmetric(horizontal: 14, vertical: 9)
+                : const EdgeInsets.fromLTRB(25, 21, 25, 24),
             child: Theme(
               data: theme.copyWith(
                 textTheme: theme.textTheme.apply(

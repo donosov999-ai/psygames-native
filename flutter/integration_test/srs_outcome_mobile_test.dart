@@ -105,7 +105,16 @@ void main() {
         final start = _key('vocab-start').hitTestable();
         await _until(t, () => start.evaluate().isNotEmpty, 'settings loaded');
         expect(_key('vocab-word'), findsNothing, reason: 'not playing yet');
+        final preview = _key('vocab-setup-word');
+        await _until(t, () => preview.evaluate().isNotEmpty, 'native preview');
+        final previewed = t.widget<Text>(preview).data;
+        expect(_key('vocab-setup-word-second'), findsOneWidget);
+        expect(_key('setup-level-trail'), findsOneWidget);
+        expect(_key('srs-choice-grid'), findsNothing);
         await t.tap(start);
+        final live = _key('vocab-word');
+        await _until(t, () => live.evaluate().isNotEmpty, 'SRS starts on tap');
+        expect(t.widget<Text>(live).data, previewed);
       }
       final before = reports.length;
       final first = _key('vocab-word');

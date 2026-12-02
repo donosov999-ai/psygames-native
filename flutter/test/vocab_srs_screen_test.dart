@@ -42,7 +42,12 @@ Future<void> showSetting(WidgetTester tester, Finder setting) async {
     100,
     scrollable: find.descendant(
       of: find.byKey(const Key('vocab-settings-scroll')),
-      matching: find.byType(Scrollable),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is Scrollable &&
+            (w.axisDirection == AxisDirection.down ||
+                w.axisDirection == AxisDirection.up),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -142,7 +147,30 @@ void main() {
         }
         final boundary = GlobalKey();
         VoidCallback? closeCaptureClient;
+        Future<void> saveFrame(String name) async {
+          await t.pump();
+          await t.runAsync(() async {
+            final render =
+                boundary.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary;
+            final image = await render.toImage(pixelRatio: 2);
+            try {
+              final png = await image.toByteData(
+                format: ui.ImageByteFormat.png,
+              );
+              await Directory(captureDir).create(recursive: true);
+              await File('$captureDir/$name.png')
+                  .writeAsBytes(png!.buffer.asUint8List());
+            } finally {
+              image.dispose();
+            }
+          });
+        }
+
         if (!narrow && captureDir.isNotEmpty) {
+          await state.set('psygames_vocab_srs_level_$profile', '3');
+          await state.set('psygames_vocab_srs_best_$profile', '3');
+          await state.set('psygames_vocab_srs_stars_$profile', '{"1":3,"2":2}');
           await t.runAsync(() async {
             final server = await AssetServer.start();
             final client = HttpOverrides.runWithHttpOverrides(
@@ -222,6 +250,34 @@ void main() {
         await showSetting(t, bilingual);
         await t.tap(bilingual);
         await t.pumpAndSettle();
+        if (!narrow && captureDir.isNotEmpty) {
+          final vertical = find.descendant(
+            of: find.byKey(const Key('vocab-settings-scroll')),
+            matching: find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            ),
+          );
+          t.state<ScrollableState>(vertical).position.jumpTo(0);
+          await t.pumpAndSettle();
+          final first = find.byKey(const Key('vocab-setup-word'));
+          expect(
+            first.hitTestable(),
+            findsNothing,
+            reason: 'preview is passive',
+          );
+          expect(first, findsOneWidget);
+          expect(
+            find.byKey(const Key('vocab-setup-word-second')),
+            findsOneWidget,
+          );
+          await t.runAsync(
+            () => precacheImage(
+              AssetImage('assets/language_design/$theme.webp'),
+              t.element(first),
+            ),
+          );
+          await saveFrame('srs-$theme-setup');
+        }
         await t.tap(start);
         await t.pumpAndSettle();
         final cards = find.byKey(Key('srs-prompt-$theme'));
@@ -267,18 +323,7 @@ void main() {
               await t.pump();
             }
           });
-          await t.pump();
-          await t.runAsync(() async {
-            final render =
-                boundary.currentContext!.findRenderObject()!
-                    as RenderRepaintBoundary;
-            final image = await render.toImage(pixelRatio: 2);
-            final png = await image.toByteData(format: ui.ImageByteFormat.png);
-            await Directory(captureDir).create(recursive: true);
-            await File('$captureDir/srs-$theme.png')
-                .writeAsBytes(png!.buffer.asUint8List());
-            image.dispose();
-          });
+          await saveFrame('srs-$theme');
           debugNetworkImageHttpClientProvider = null;
           closeCaptureClient?.call();
           await t.pump();
@@ -574,14 +619,22 @@ void main() {
     final study = find.byKey(const Key('vocab-lang'));
     final translation = find.byKey(const Key('vocab-anchor'));
     await showSetting(tester, study);
-    expect(find.descendant(
-      of: study, matching: find.byType(DropdownButtonFormField<String>),
-    ), findsOneWidget);
+    expect(
+      find.descendant(
+        of: study,
+        matching: find.byType(DropdownButtonFormField<String>),
+      ),
+      findsOneWidget,
+    );
     if (languageLearningPilot) {
       await showSetting(tester, translation);
-      expect(find.descendant(
-        of: translation, matching: find.byType(DropdownButtonFormField<String>),
-      ), findsOneWidget);
+      expect(
+        find.descendant(
+          of: translation,
+          matching: find.byType(DropdownButtonFormField<String>),
+        ),
+        findsOneWidget,
+      );
     } else {
       expect(translation, findsNothing);
     }
@@ -694,23 +747,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('SRS retains the result of a lesson but shows no personal victory', (
-    tester,
-  ) async {
-    addTearDown(LessonUsed.reset);
-    await tester.pumpWidget(app(clock: () => 1000));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('vocab-start')));
-    await tester.pumpAndSettle();
-    LessonUsed.mark();
-    for (var i = 0; i < vocab.length; i++) {
-      await answerRight(tester, () {});
-    }
-    expect(tester.widget<LevelResult>(find.byType(LevelResult)).report, isNotNull);
-    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
-    expect(state.get('psygames_vocab_srs_level_nzt48'), isNot('2'));
-    expect(state.get('psygames_vocab_srs_stars_nzt48'), isNull);
-  });
+  testWidgets(
+    'SRS retains the result of a lesson but shows no personal victory',
+    (tester) async {
+      addTearDown(LessonUsed.reset);
+      await tester.pumpWidget(app(clock: () => 1000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('vocab-start')));
+      await tester.pumpAndSettle();
+      LessonUsed.mark();
+      for (var i = 0; i < vocab.length; i++) {
+        await answerRight(tester, () {});
+      }
+      expect(
+        tester.widget<LevelResult>(find.byType(LevelResult)).report,
+        isNotNull,
+      );
+      expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
+      expect(state.get('psygames_vocab_srs_level_nzt48'), isNot('2'));
+      expect(state.get('psygames_vocab_srs_stars_nzt48'), isNull);
+    },
+  );
 
   String expectBilingualQuestion(WidgetTester tester) {
     final english = tester
@@ -892,9 +949,14 @@ void main() {
     await tester.pumpWidget(app(clock: () => 1000));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('vocab-lang2')), findsNothing);
-    await tester.tap(find.byKey(const Key('vocab-bilingual')));
+    final toggle = find.byKey(const Key('vocab-bilingual'));
+    await showSetting(tester, toggle);
+    await tester.tap(toggle);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('vocab-lang2')), findsOneWidget);
+    expect(find.text('English + Español → Русский'), findsOneWidget);
+    final second = find.byKey(const Key('vocab-lang2'));
+    await showSetting(tester, second);
+    expect(second.hitTestable(), findsOneWidget);
   });
 
   testWidgets('profile keeps both languages, mode and limit without starting', (
@@ -932,7 +994,9 @@ void main() {
       final option = find.byKey(Key('$field-$lang')).last;
       await tester.ensureVisible(option);
       await tester.pumpAndSettle();
-      final row = find.ancestor(of: option, matching: find.byType(InkWell)).first;
+      final row = find
+          .ancestor(of: option, matching: find.byType(InkWell))
+          .first;
       expect(row.hitTestable(), findsOneWidget);
       await tester.tap(row);
       await tester.pumpAndSettle();
@@ -996,16 +1060,23 @@ void main() {
 
     GamePreset.clear();
     await open();
-    expect(bilingual(), isTrue);
+    final toggle = find.byKey(const Key('vocab-bilingual'));
+    await showSetting(tester, find.byKey(const Key('vocab-lang')));
     expect(selectedLang('vocab-lang'), 'es');
+    await showSetting(tester, toggle);
+    expect(bilingual(), isTrue);
+    await showSetting(tester, find.byKey(const Key('vocab-lang2')));
     expect(selectedLang('vocab-lang2'), 'de');
 
-    await tester.tap(find.byKey(const Key('vocab-bilingual')));
+    await showSetting(tester, toggle);
+    await tester.tap(toggle);
     await tester.pumpAndSettle();
     await open();
+    await showSetting(tester, toggle);
     expect(bilingual(), isFalse);
-    await tester.tap(find.byKey(const Key('vocab-bilingual')));
+    await tester.tap(toggle);
     await tester.pumpAndSettle();
+    await showSetting(tester, find.byKey(const Key('vocab-lang2')));
     expect(
       selectedLang('vocab-lang2'),
       'de',
@@ -1014,8 +1085,10 @@ void main() {
 
     await state.set('psygames_active_profile', 'free');
     await open();
-    expect(bilingual(), isFalse);
+    await showSetting(tester, find.byKey(const Key('vocab-lang')));
     expect(selectedLang('vocab-lang'), 'en');
+    await showSetting(tester, toggle);
+    expect(bilingual(), isFalse);
     if (!languageLearningPilot) {
       await showSetting(tester, find.byKey(const Key('vocab-limit-10')));
       expect(selected('vocab-limit-10'), isTrue);
@@ -1193,6 +1266,82 @@ void main() {
     );
   }
 
+  for (final direction in VocabDirection.values) {
+    testWidgets(
+      'SRS setup previews the actual next ${direction.name} card and saved progress',
+      (tester) async {
+        tester.view.physicalSize = const Size(780, 1688);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        await state.set('psygames_vocab_srs_level_nzt48', '3');
+        await state.set('psygames_vocab_srs_best_nzt48', '3');
+        await state.set('psygames_vocab_srs_stars_nzt48', '{"1":2,"2":3}');
+        final before = state.snapshot();
+        final reports = <String>[];
+        SessionReport.sink = (s) async => reports.add(s);
+        GamePreset.set({
+          'targetLang': 'en',
+          'lang2': 'es',
+          'bilingual': '1',
+          'direction': direction.name,
+        });
+        await tester.pumpWidget(
+          app(
+            clock: () => DateTime(2026, 12, 3, 10).millisecondsSinceEpoch,
+            aurora: Brightness.light,
+            useLearningDecks: languageLearningPilot,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final preview = find.byType(GameSetupPreview);
+        final trail = find.byKey(const Key('setup-level-trail'));
+        expect(tester.widget<GameSetupPreview>(preview).art, isNull);
+        expect(
+          tester.getBottomLeft(preview).dy,
+          lessThan(tester.getTopLeft(trail).dy),
+        );
+        expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
+        expect(find.byKey(const Key('setup-level-stars-2')), findsOneWidget);
+        final completedNode = find.byKey(const Key('level-node-2'));
+        expect(tester.widget<GestureDetector>(completedNode).onTap, isNull);
+        expect(find.byKey(const Key('vocab-word')), findsNothing);
+        expect(find.byKey(const Key('srs-choice-grid')), findsNothing);
+        expect(reports, isEmpty);
+        expect(deck.data, isEmpty);
+        expect(
+          state.snapshot(),
+          before,
+          reason: 'setup cannot spend slots or change decks',
+        );
+        final shown = tester
+            .widget<Text>(find.byKey(const Key('vocab-setup-word')))
+            .data;
+        final secondary = find.byKey(const Key('vocab-setup-word-second'));
+        final paired = direction == VocabDirection.recognize;
+        expect(secondary, paired ? findsOneWidget : findsNothing);
+        final pairedWord = paired ? tester.widget<Text>(secondary).data : null;
+        await tester.tap(find.byKey(const Key('vocab-start')));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<Text>(find.byKey(const Key('vocab-word'))).data,
+          shown,
+        );
+        if (paired) {
+          expect(
+            tester
+                .widget<Text>(find.byKey(const Key('vocab-word-second')))
+                .data,
+            pairedWord,
+          );
+        }
+        expect(preview, findsNothing);
+        expect(trail, findsNothing);
+        expect(reports, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'autoplay remembers one or both languages, stays quiet in workouts',
     (tester) async {
@@ -1226,7 +1375,10 @@ void main() {
       await tap('vocab-bilingual');
       await tap('vocab-auto-pronounce');
       await reopen();
-      await showSetting(tester, find.byKey(const Key('vocab-pronounce-primary')));
+      await showSetting(
+        tester,
+        find.byKey(const Key('vocab-pronounce-primary')),
+      );
       expect(
         tester
             .widget<ChoiceChip>(

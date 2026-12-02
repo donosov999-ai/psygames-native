@@ -734,18 +734,19 @@ class LadderSetupTrail extends StatefulWidget {
     super.key,
     required this.ladder,
     required this.current,
-    required this.onPick,
+    this.onPick,
   });
 
   final LevelLadder ladder;
   final int current;
-  final ValueChanged<int> onPick;
+  final ValueChanged<int>? onPick;
 
   @override
   State<LadderSetupTrail> createState() => _LadderSetupTrailState();
 }
 
 class _LadderSetupTrailState extends State<LadderSetupTrail> {
+  static void _noPick(int _) {}
   late var _stars = widget.ladder.stars();
 
   @override
@@ -766,7 +767,8 @@ class _LadderSetupTrailState extends State<LadderSetupTrail> {
         best: math.min(best, last),
         last: last,
         stars: snapshot.data ?? const {},
-        onPick: widget.onPick,
+        onPick: widget.onPick ?? _noPick,
+        readOnly: widget.onPick == null,
       ),
     );
     final frame = GameShell.auroraFrameOf(context);
@@ -779,12 +781,13 @@ class _LadderSetupTrailState extends State<LadderSetupTrail> {
 class LevelSetupTrail extends StatefulWidget {
   const LevelSetupTrail({
     super.key, required this.current, required this.best, required this.last,
-    required this.stars, required this.onPick,
+    required this.stars, required this.onPick, this.readOnly = false,
   });
 
   final int current, best, last;
   final Map<int, int> stars;
   final ValueChanged<int> onPick;
+  final bool readOnly;
 
   @override
   State<LevelSetupTrail> createState() => _LevelSetupTrailState();
@@ -867,7 +870,9 @@ class _LevelSetupTrailState extends State<LevelSetupTrail> {
                         child: Center(child: _MapGem(
                           level: n, colors: c, size: active ? 54 : 48,
                           open: open, current: active,
-                          onPick: open && !active ? () => widget.onPick(n) : null,
+                          onPick: open && !active && !widget.readOnly
+                              ? () => widget.onPick(n)
+                              : null,
                         )),
                       ),
                     ],
