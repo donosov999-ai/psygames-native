@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/hidden_character/model.dart';
 import 'package:psygames_flutter/games/hidden_character/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,6 +19,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => L.load('ru'));
   tearDown(() {
+    GamePreset.clear();
     LessonUsed.reset();
     SessionReport.sink = null;
   });
@@ -89,11 +92,27 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
+    Future<void> start(WidgetTester tester) async {
+      expect(find.byKey(const Key('hc-suspect-0')), findsNothing);
+      await tester.tap(find.byKey(const Key('game-start')));
+      await settle(tester);
+    }
+
+    testWidgets('шаг зарядки открывает поле без отдельной кнопки старта', (tester) async {
+      final state = await fresh();
+      GamePreset.set({'wu': '1'});
+      await tester.pumpWidget(MaterialApp(home: HiddenCharacterScreen(state: state, seed: 21)));
+      await settle(tester);
+      expect(find.byKey(const Key('hc-suspect-0')), findsOneWidget);
+      expect(find.byKey(const Key('game-start')), findsNothing);
+    });
+
     testWidgets('🔴 лучшие вопросы и верный выбор — победа за эталон, три звезды, партия записана',
         (tester) async {
       final state = await fresh();
       await tester.pumpWidget(MaterialApp(home: HiddenCharacterScreen(state: state, seed: 21)));
       await settle(tester);
+      await start(tester);
       final r = HiddenRound.deal(1, Random(21));
       // Та же раздача у пробы: задаём лучшие вопросы, отвечая за спрятавшегося.
       var left = [for (var i = 0; i < r.suspects.length; i++) i];
@@ -112,7 +131,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('hc-confirm')));
       await settle(tester);
       expect(find.byKey(const Key('level-result-next')), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(const ValueKey('hc-stars'))).data, '★★★');
+      expect(find.descendant(
+        of: find.byKey(const Key('level-result-stars')),
+        matching: find.byIcon(Icons.star_rounded),
+      ), findsNWidgets(3));
+      expect(await SharedLevelStore(state).readStars('hidden_character'), {1: 3});
       expect(reports.length, 1);
       expect(reports.single['game_type'], 'hidden_character');
       final d = reports.single['details'] as Map<String, dynamic>;
@@ -124,6 +147,7 @@ void main() {
       final state = await fresh();
       await tester.pumpWidget(MaterialApp(home: HiddenCharacterScreen(state: state, seed: 21)));
       await settle(tester);
+      await start(tester);
       final r = HiddenRound.deal(1, Random(21));
       final wrong = (r.target + 1) % r.suspects.length;
       await tester.tap(find.byKey(ValueKey('hc-suspect-$wrong')));
@@ -135,15 +159,32 @@ void main() {
       expect(find.text(L.t('hcWrong')), findsOneWidget);
     });
 
-    testWidgets('разбор называет приём «дели пополам» с числами', (tester) async {
+    testWidgets('пример на главной не раскрывает раздачу, а разбор в партии не засчитывает уровень', (tester) async {
       final state = await fresh();
       await tester.pumpWidget(MaterialApp(home: HiddenCharacterScreen(state: state, seed: 21)));
       await settle(tester);
       await tester.tap(find.byKey(const Key('game-lesson')));
-      await settle(tester);
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('lesson-counter')), findsOneWidget);
       expect(find.textContaining('Шаг 1 из'), findsOneWidget);
+      expect(LessonUsed.inRound, isFalse);
+      final close = find.byKey(const Key('lesson-close'));
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      await start(tester);
+      await tester.tap(find.byKey(const Key('game-lesson')));
+      await tester.pumpAndSettle();
       expect(LessonUsed.inRound, isTrue);
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      final r = HiddenRound.deal(1, Random(21));
+      await tester.tap(find.byKey(ValueKey('hc-suspect-${r.target}')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('hc-confirm')));
+      await settle(tester);
+      expect(find.byKey(const Key('level-result-stars')), findsNothing);
+      expect(await SharedLevelStore(state).readStars('hidden_character'), isEmpty);
+      expect(reports.single['details']['lesson'], true);
     });
 
     testWidgets('🔴 ступень с «или»: два нажатия задают «A или b?», ответ отсекает, режим снимается',
@@ -155,6 +196,7 @@ void main() {
       final state = await SharedState.open();
       await tester.pumpWidget(MaterialApp(home: HiddenCharacterScreen(state: state, seed: 21)));
       await settle(tester);
+      await start(tester);
       final r = HiddenRound.deal(9, Random(21));
       expect(r.withOr, isTrue, reason: 'ступень 9 — первая с «или»');
       final a = r.features[0], b = r.features[1];

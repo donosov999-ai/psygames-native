@@ -62,6 +62,8 @@ void main() {
     // Самая тесная раскладка — вершина лестницы: 28 персонажей, 6 вопросов и «или…».
     testWidgets('«Кто спрятался?» $tag, вершина: 28 персонажей и вопросы с «или» — сетка выше кнопок', (tester) async {
       await open(tester, size, '/games/hidden-character', {'psygames_hidden_character_level_kids': '$hiddenStepCount'});
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
       noError(tester);
       final n = hiddenStep(hiddenStepCount).suspects;
       expect(find.byKey(const ValueKey('hc-or')), findsOneWidget, reason: 'на вершине есть «или…»');
@@ -85,6 +87,8 @@ void main() {
 
     testWidgets('«Рискни и сохрани» $tag: кубик и обе кнопки на экране', (tester) async {
       await open(tester, size, '/games/roll-and-bank', {});
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
       noError(tester);
       final die = rectOf(tester, 'rb-die');
       final roll = rectOf(tester, 'rb-roll');

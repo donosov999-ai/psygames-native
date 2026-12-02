@@ -562,6 +562,36 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture native SET and Hidden Character homes', (tester) async {
+    for (final (slug, gameId, boardKey) in const [
+      ('set-game', 'set_game', 'карта0'),
+      ('hidden-character', 'hidden_character', 'hc-suspect-0'),
+    ]) {
+      final route = '/games/$slug';
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[route]!,
+        saves: {
+          'psygames_${gameId}_level_nzt48': '3',
+          'psygames_${gameId}_stars_nzt48': '{"1":3,"2":2}',
+        },
+      );
+      final start = find.byKey(const Key('game-start')).hitTestable();
+      expect(start, findsOneWidget);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      expect(find.byKey(Key(boardKey)), findsNothing);
+      expect(find.byType(GamePet), findsWidgets);
+      expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+      await frame(tester, key, '$slug-home');
+      await tester.tap(start);
+      await tester.pump();
+      expect(find.byKey(Key(boardKey)), findsOneWidget);
+    }
+    await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
   testWidgets('capture shared Schulte win and Find Differences retry', (tester) async {
     const schulte = '/games/schulte';
     const fd = '/games/find-differences';

@@ -143,6 +143,7 @@ void main() {
           'find_differences': 'game-start',
           'object_tracker': 'game-start',
           'sdmt': 'начать',
+          'set_game': 'game-start',
           'counter': 'game-start',
           'number_bonds': 'game-start',
           'schulte_table': 'game-start',

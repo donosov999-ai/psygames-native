@@ -7,6 +7,8 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/aux_action.dart';
+import '../../shell/game_clock.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -15,6 +17,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'model.dart';
 
 /// ЭКРАН «КТО СПРЯТАЛСЯ?» — развилка «Головоломки», движок MindLab (решение Дениса
@@ -75,6 +78,9 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
   late final math.Random _rnd;
   HiddenRound? _round;
   int _levelNo = 1;
+  bool _ready = false;
+  bool _countedWin = false;
+  bool _settled = false;
   int? _chosen;
   int? _picked;
   String _note = '';
@@ -82,7 +88,7 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
   /// Режим «или…»: первое нажатие выбирает признак, второе задаёт «A или B?».
   bool _orMode = false;
   Feature? _orFirst;
-  DateTime _started = DateTime.now();
+  int _started = 0;
 
   @override
   void initState() {
@@ -95,10 +101,15 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    setState(_deal);
+    setState(() {
+      _ready = true;
+      if (!showPersonalGameHome(true)) _deal();
+    });
   }
 
   void _deal() {
+    _ladder.startIndependentAttempt();
+    _answerFeedback.clear();
     _levelNo = _ladder.level;
     _round = HiddenRound.deal(_levelNo, _rnd);
     _chosen = null;
@@ -106,7 +117,9 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
     _orMode = false;
     _orFirst = null;
     _note = L.t('hcStart');
-    _started = DateTime.now();
+    _countedWin = false;
+    _settled = false;
+    _started = gameNow();
   }
 
   bool get _over => _round?.won != null;
@@ -180,31 +193,56 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
       'features': r.features.length,
       'or_questions': r.withOr,
     };
-    final seconds = DateTime.now().difference(_started).inSeconds;
+    final seconds = (gameNow() - _started) ~/ 1000;
+    var counted = false;
     if (won) {
-      await _ladder.win(errors: r.mistakes, timeSeconds: seconds, details: details);
+      counted = await _ladder.win(
+        errors: r.mistakes,
+        timeSeconds: seconds,
+        details: details,
+        stars: _earnedStars(r),
+      );
     } else {
       await _ladder.fail(errors: r.mistakes + 1, timeSeconds: seconds, details: details);
     }
-    if (mounted) setState(() {});
+    if (!mounted || !identical(r, _round)) return;
+    setState(() {
+      _countedWin = counted;
+      _settled = true;
+    });
   }
 
-  void _next() => setState(_deal);
+  void _restart({bool play = false, int? level}) {
+    setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      LessonUsed.reset();
+      if (play || GamePreset.isWarmup || GamePreset.isTransit) {
+        _deal();
+      } else {
+        _answerFeedback.clear();
+        _round = null;
+      }
+    });
+  }
 
-  /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход — новая раздача (после победы
-  /// лестница уже на следующей ступени). Под счётом — свои звёзды партии (за выбор вопросов), записка
-  /// «верно / не тот» и поле с открытым спрятавшимся.
+  void _next() {
+    final newlyUnlocked = _countedWin && _ladder.lastUnlock?.from == _levelNo;
+    _restart(play: true, level: newlyUnlocked ? null : _levelNo);
+  }
+
+  /// Снимок партии остаётся в подробностях, а звёзды рисует только каркас.
   Widget _result(HiddenRound r, double h) => SizedBox(
         height: h,
-        child: LevelResult(
+        child: LevelResult.rankedRound(
           passed: r.won!,
-          level: _levelNo,
+          countedWin: _countedWin,
+          playedLevel: _levelNo,
+          ladder: _ladder,
+          settled: _settled,
           score: '${L.t('hcQuestions')}: ${r.asked.length}',
           details: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (r.won!)
-                Text('★' * _stars, key: const ValueKey('hc-stars'), textAlign: TextAlign.center),
               Text(
                 _note,
                 key: const ValueKey('hc-note'),
@@ -227,7 +265,8 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
               ),
             ],
           ),
-          onNext: _next,
+          next: _next,
+          settings: () => _restart(),
         ),
       );
 
@@ -251,8 +290,7 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
   );
 
   /// Звёзды — за выбор вопросов, а не за удачу ответов (замер 30.09 в model.dart).
-  int get _stars {
-    final r = _round!;
+  int _earnedStars(HiddenRound r) {
     if (r.mistakes == 0) return 3;
     return r.mistakes == 1 ? 2 : 1;
   }
@@ -263,8 +301,8 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
    * ответ применяется настоящий, поэтому партия с разбором не засчитывается.
    */
   Future<void> _openLesson() async {
-    final r = _round;
-    if (r == null) return;
+    // Setup can teach on its own example without dealing the player's round.
+    final r = _round ?? HiddenRound.deal(_ladder.level, math.Random(1));
     var left = r.remaining.toList()..sort();
     // Все ещё не заданные вопросы, включая пары «или» на ступенях 9+.
     final avail = [for (final q in r.questions) if (!r.wasAskedQuestion(q)) q];
@@ -288,7 +326,7 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
       ));
     }
     steps.add(LessonStep(payload: left.toSet(), techniqueKey: 'teachHiddenLast', text: L.t('teachHiddenLast')));
-    LessonUsed.mark();
+    if (_round != null) LessonUsed.mark();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: L.t('hiddenCharacter'),
@@ -311,16 +349,36 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
     super.dispose();
   }
 
+  Widget _setup() => GameShell(
+    title: L.t('hiddenCharacter'),
+    allowPause: false,
+    startAction: GameStartAction(onTap: () => setState(_deal)),
+    onLesson: _openLesson,
+    field: (context, h) => ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      children: [
+        GameSetupLead.ranked(
+          slug: 'hidden-character',
+          icon: Icons.person_search_outlined,
+          ladder: _ladder,
+          onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+        ),
+        Text(L.t('hiddenCharacterDesc'), style: Theme.of(context).textTheme.bodyLarge),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final r = _round;
-    if (r == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
+    if (r == null) return _setup();
     return GameShell(
       title: L.t('hiddenCharacter'),
       onLesson: _over ? null : _openLesson,
-      hud: [
+      allowPause: !_over || GamePreset.isWarmup,
+      playLevel: (level) async => _restart(level: level),
+      hud: _over ? const [] : [
         HudItem(label: L.t('level'), value: '$_levelNo', icon: Icons.flag_outlined),
         HudItem(label: L.t('hcQuestions'), value: '${r.asked.length}', icon: Icons.help_outline),
         HudItem(label: L.t('hcLeft'), value: '${r.remaining.length}', icon: Icons.people_outline),
@@ -358,8 +416,8 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
         ],
       ),
         ),
-      auxRow: AuxBar(children: [
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_deal)),
+      auxRow: _over ? null : AuxBar(children: [
+        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => _restart(play: true)),
       ]),
       toolbar: _over ? null : Padding(
         padding: const EdgeInsets.all(10),
@@ -407,7 +465,7 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
               ),
       ),
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_deal)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart(play: true)),
       ],
     );
   }

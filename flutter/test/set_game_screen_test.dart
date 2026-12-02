@@ -22,7 +22,17 @@ void main() {
     await L.load('ru');
   });
 
-  Future<void> open(WidgetTester tester, {int level = 1, Size? screen, String seed = 'проба'}) async {
+  Future<void> startGame(WidgetTester tester) async {
+    final rule = find.byKey(const Key('level-rule-ok')).hitTestable();
+    if (rule.evaluate().isNotEmpty) {
+      await tester.tap(rule);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+  }
+
+  Future<void> open(WidgetTester tester, {int level = 1, Size? screen, String seed = 'проба', bool start = true}) async {
     if (screen != null) {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = screen;
@@ -35,8 +45,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: SetGameScreen(key: ValueKey('открытие${opens += 1}'), state: state, rnd: createRng(seed)),
     ));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
+    if (start) await startGame(tester);
   }
 
   testWidgets('🔴 серия проходится нажатиями: сет найден перебором, уровень взят', (tester) async {
@@ -59,6 +69,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
     }
     expect(find.textContaining(L.t('nextLabel')), findsWidgets, reason: 'без ошибок — уровень взят');
+    expect(await SharedLevelStore(state).readStars('set_game'), {1: 3});
   });
 
   testWidgets('🔴 не-сет засчитывается ошибкой, и две ошибки уровень не берут', (tester) async {
@@ -119,8 +130,12 @@ void main() {
 
   testWidgets('🔴 лимит времени приходит с одиннадцатого уровня, а не раньше', (tester) async {
     expect(levelParams(10).timeLimit, 0);
-    await open(tester, level: 11, seed: 'время');
+    await open(tester, level: 11, seed: 'время', start: false);
     expect(levelParams(11).timeLimit, 26);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.byKey(const Key('карта0')), findsNothing);
+    expect(find.byType(LevelResult), findsNothing);
+    await startGame(tester);
     expect(find.text('26'), findsOneWidget, reason: 'остаток лимита показан');
     await tester.pump(const Duration(seconds: 27));
     await tester.pump(const Duration(milliseconds: 800));
@@ -161,9 +176,7 @@ void main() {
     });
   });
 
-  testWidgets('🔴 ПОТОЛКА НЕТ: победа на 16-м открывает 17-й, и на итоге — карточка «время всё короче»', (tester) async {
-    // Правило Дениса 06.09.2026: с 17-го лимит на SET ниже прежних восьми секунд. Карточка — на
-    // экране итога, где таймер расклада не идёт.
+  testWidgets('победа на 16-м открывает 17-й; правило показывается после экрана победы, до старта', (tester) async {
     await tester.runAsync(LevelRules.load);
     final rnd = createRng('шестнадцатый');
     await open(tester, level: 16, seed: 'шестнадцатый');
@@ -179,7 +192,15 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(state.get('${SharedState.prefix}set_game_level_nzt48'), '17', reason: '16-й взят');
-    expect(find.text(L.t('lr_set_game_faster_title')), findsOneWidget,
-        reason: 'на итоге — карточка правила 17-го уровня');
+    expect(find.text(L.t('lr_set_game_faster_title')), findsNothing);
+    final next = find.byKey(const Key('level-result-next'));
+    await tester.ensureVisible(next);
+    await tester.pumpAndSettle();
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.text(L.t('lr_set_game_faster_title')), findsOneWidget);
+    expect(find.byKey(const Key('карта0')), findsNothing);
+    await startGame(tester);
+    expect(find.byKey(const Key('карта0')), findsOneWidget);
   });
 }

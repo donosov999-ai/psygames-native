@@ -57,12 +57,20 @@ void main() {
   testWidgets('🔴 SET в шаге зарядки: число раскладов из шага и БЕЗ лимита времени', (tester) async {
     // Вне зарядки на 12-м уровне лимит есть — иначе проба снятия ничего не мерит.
     await open(tester, (s) => SetGameScreen(state: s, rnd: createRng('probe')), levels: {'set_game': '12'});
+    final rule = find.byKey(const Key('level-rule-ok')).hitTestable();
+    if (rule.evaluate().isNotEmpty) {
+      await tester.tap(rule);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
     expect(find.byIcon(Icons.timer_outlined), findsOneWidget, reason: 'на L12 без зарядки лимит обязан быть');
 
     GamePreset.set({'wu': '1', 'trials': '3'});
     await open(tester, (s) => SetGameScreen(key: const ValueKey('preset'), state: s, rnd: createRng('probe')),
         levels: {'set_game': '12'});
     expect(hud(tester, Icons.repeat), '1/3', reason: 'число раскладов не взято из шага');
+    expect(find.byKey(const Key('game-start')), findsNothing);
     expect(find.byIcon(Icons.timer_outlined), findsNothing, reason: 'в шаге зарядки лимит времени на сет не снят');
   });
 
