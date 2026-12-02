@@ -17,6 +17,23 @@ class SortingHubScreen extends StatelessWidget {
   final SharedState state;
   final bool Function(String route)? isNative;
 
+  // Keep the registered card/engine identities. Entry homes don't regroup
+  // the exercises or touch routes that the workout host calls directly.
+  static const homeRoutes = {
+    '/games/goods-sort',
+    '/games/water-sort',
+    '/games/ball-sort',
+    '/games/nut-sort',
+    '/games/cake-sort',
+    '/games/pizza-sort',
+    '/games/hanoi',
+    '/games/tower-london',
+    '/games/puzzles?mode=Flood',
+    '/games/puzzles?mode=Same%20Game',
+    '/games/animal-queue',
+    '/games/kids-sort',
+  };
+
   @override
   Widget build(BuildContext context) => HubScreen(
         state: state,
@@ -24,5 +41,6 @@ class SortingHubScreen extends StatelessWidget {
         icon: Icons.filter_alt_outlined,
         gradient: const [Color(0xFFF7971E), Color(0xFF0EA5E9)],
         isNative: isNative,
+        standaloneHomes: homeRoutes,
       );
 }

@@ -164,7 +164,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
   /// назначаются по профилю, и общий ключ подменил бы ребёнку витрину взрослого.
   GoodsSets? _sets;
   String _setKey = 'mix';
-  String get _setStoreKey => '${SharedState.prefix}goods_sort_set_${widget.state.activeProfile}';
+  String get _setStoreKey => goodsSetKey(widget.state);
 
   GoodsLevel? _level;
   GoodsBoard? _board;
@@ -776,30 +776,6 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       ],
     );
   }
-}
-
-/// 🔴 ИМЯ НАБОРА ИЗ СЛОВАРЯ, И КЛЮЧ — ЛИТЕРАЛОМ НА МЕСТЕ ВЫЗОВА.
-///
-/// ⚠️ Сборщик словаря (`flutter/tools/embed-l10n.mjs`) берёт из исходника ТОЛЬКО
-/// литералы `L.t('…')`. Ключ, собранный из частей (`'goodsSet_' + key`), он не
-/// увидит, ключа не окажется в `assets/l10n/<язык>.json`, а `L.t` при промахе
-/// возвращает САМ КЛЮЧ — человек увидел бы в витрине `goodsSet_food`, и ни одна
-/// проба на это не покраснела бы. Поэтому шесть литералов перечислены руками.
-///
-/// Запасной путь — русское имя из каталога: словарь может отстать от нового
-/// набора, но набор от этого не должен становиться безымянным.
-String goodsSetTitle(String key, GoodsSets? sets) {
-  final String word;
-  switch (key) {
-    case 'food': word = L.t('goodsSet_food');
-    case 'drinks': word = L.t('goodsSet_drinks');
-    case 'toys': word = L.t('goodsSet_toys');
-    case 'dairy': word = L.t('goodsSet_dairy');
-    case 'pets': word = L.t('goodsSet_pets');
-    default: word = L.t('goodsSet_mix');
-  }
-  if (!word.startsWith('goodsSet')) return word;
-  return sets?.byKey(key).ru ?? key;
 }
 
 /// Строка набора в витрине: название, сколько видов, шесть картинок и замок.

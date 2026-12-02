@@ -52,6 +52,7 @@ class HubScreen extends StatefulWidget {
     this.sections = const [],
     this.otherSectionTitle,
     this.modeHomes = false,
+    this.standaloneHomes = const {},
   });
 
   final SharedState state;
@@ -83,6 +84,9 @@ class HubScreen extends StatefulWidget {
   /// each original card. The same hub search also sees the nested modes.
   final List<HubModeGroup> modeGroups;
   final bool modeHomes;
+  /// Only the hub button uses these homes. The game routes still open
+  /// directly from workouts, history, deep links and ladder crossovers.
+  final Set<String> standaloneHomes;
   final List<HubGridSection> sections;
   final String? otherSectionTitle;
 
@@ -658,12 +662,36 @@ class _HubScreenState extends State<HubScreen> {
         (group?.name.toLowerCase().contains(query) ?? false);
   }
 
+  HubModeOption _modeOption(HubCard card) {
+    final ranked = !_unrankedModes.contains(card.route);
+    final brightness = Theme.of(context).brightness;
+    return (
+      route: card.route,
+      name: card.name,
+      description: card.desc,
+      art: HubArt.resolve(_hubArt, card.route, brightness),
+      icon: hubIcon(card.icon),
+      level: ranked ? _levels[card.route] ?? 1 : null,
+      levelKey: ranked
+          ? card.levelKey ?? Uri.parse(card.route).pathSegments.last.replaceAll('-', '_')
+          : null,
+    );
+  }
+
+  Future<HubModeHomeChoice?> _openModeHome(
+    BuildContext context,
+    HubModeOption mode,
+  ) => Navigator.of(context).push(
+    MaterialPageRoute<HubModeHomeChoice>(
+      builder: (_) => HubModeHome(mode: mode, state: widget.state),
+    ),
+  );
+
   Future<void> _openCard(HubCard c) async {
     var route = c.route;
     var params = const <String, String>{};
     final group = _groupMembers[route];
     if (group != null) {
-      final scheme = Theme.of(context).colorScheme;
       final q = _query.trim().toLowerCase();
       final matched = q.isEmpty
           ? c.route
@@ -680,34 +708,11 @@ class _HubScreenState extends State<HubScreen> {
             title: c.name,
             initialRoute: matched,
             tabAccent: WebTheme.accent(widget.state),
-            openSetup: !widget.modeHomes
-                ? null
-                : (context, mode) => Navigator.of(context).push(
-                    MaterialPageRoute<HubModeHomeChoice>(
-                      builder: (_) =>
-                          HubModeHome(mode: mode, state: widget.state),
-                    ),
-                  ),
+            openSetup: widget.modeHomes ? _openModeHome : null,
             quickParams: !widget.modeHomes
                 ? null
                 : (mode) => HubModeHome.quickParams(mode, widget.state),
-            options: [
-              for (final mode in group)
-                (
-                  route: mode.route,
-                  name: mode.name,
-                  description: mode.desc,
-                  art: HubArt.resolve(_hubArt, mode.route, scheme.brightness),
-                  icon: hubIcon(mode.icon),
-                  level: _unrankedModes.contains(mode.route)
-                      ? null
-                      : _levels[mode.route] ?? 1,
-                  levelKey: _unrankedModes.contains(mode.route)
-                      ? null
-                      : mode.levelKey ??
-                            mode.route.split('/').last.replaceAll('-', '_'),
-                ),
-            ],
+            options: group.map(_modeOption).toList(),
           ),
         ),
       );
@@ -717,6 +722,14 @@ class _HubScreenState extends State<HubScreen> {
         return;
       }
       route = selected.route;
+      params = selected.params;
+    } else if (widget.standaloneHomes.contains(route)) {
+      final selected = await _openModeHome(context, _modeOption(c));
+      if (selected == null || !mounted) return;
+      if (selected.tab case final tab?) {
+        Navigator.of(context).pop(HubCardTap(tab, tab: true));
+        return;
+      }
       params = selected.params;
     }
     if (widget.onCardTap != null) {

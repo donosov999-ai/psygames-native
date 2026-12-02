@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../games/goods_sort/sets.dart';
+import '../games/kids_sort/input_preference.dart';
 import '../games/puzzles/engine.dart';
 import '../games/puzzles/ladder.dart';
 import '../games/traffic_jam/screen.dart' show loadTrafficJamBank;
@@ -53,8 +55,31 @@ class _HubModeHomeState extends State<HubModeHome> {
   int? _selectedLevel;
   bool _starting = false;
   bool _spatialFree = false;
+  bool? _kidsDrag;
+  String? _goodsSet;
   late final _route = Uri.parse(_mode.route);
   bool get _hasSpatialFree => _route.path == '/games/spatial-lab';
+  bool get _hasKidsInput => _route.path == '/games/kids-sort';
+  bool get _hasGoodsSet => _route.path == '/games/goods-sort';
+  late final _goods = _loadGoods();
+
+  Future<({GoodsSets sets, int reached, String current})?> _loadGoods() async {
+    try {
+      final sets = await GoodsSets.load();
+      final reached = (await _progress)?.best ?? 1;
+      final remembered = widget.state.get(goodsSetKey(widget.state));
+      final current =
+          remembered != null &&
+              sets.sets.any((set) => set.key == remembered) &&
+              sets.available(remembered, reached)
+          ? remembered
+          : sets.defaultFor(widget.state.activeProfile, reached);
+      return (sets: sets, reached: reached, current: current);
+    } catch (_) {
+      // The game will use its own fallback and report asset errors on launch.
+      return null;
+    }
+  }
 
   Future<({int current, int best, int last, Map<int, int> stars})?>
   _load() async {
@@ -116,6 +141,20 @@ class _HubModeHomeState extends State<HubModeHome> {
         // A storage failure must not stop the explicitly requested round.
       }
     }
+    try {
+      if (_kidsDrag case final drag?) {
+        await widget.state.set(
+          kidsInputKey(widget.state),
+          drag ? 'drag' : 'tap',
+        );
+      }
+      if (_goodsSet case final set?) {
+        await widget.state.set(goodsSetKey(widget.state), set);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _starting = false);
+      return;
+    }
     if (!mounted) return;
     Navigator.of(context).pop<HubModeHomeChoice>((
       tab: null,
@@ -152,6 +191,39 @@ class _HubModeHomeState extends State<HubModeHome> {
       ),
     );
   }
+
+  Widget _goodsOptions() => FutureBuilder(
+    future: _goods,
+    builder: (context, snapshot) {
+      final options = snapshot.data;
+      if (options == null) return const SizedBox.shrink();
+      final selected = _goodsSet ?? options.current;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            L.t('goodsSetsLabel'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final set in options.sets.sets)
+                ChoiceChip(
+                  key: ValueKey('hub-goods-set-${set.key}'),
+                  label: Text(goodsSetTitle(set.key, options.sets)),
+                  selected: set.key == selected,
+                  onSelected: options.sets.available(set.key, options.reached)
+                      ? (_) => setState(() => _goodsSet = set.key)
+                      : null,
+                ),
+            ],
+          ),
+        ],
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -223,6 +295,31 @@ class _HubModeHomeState extends State<HubModeHome> {
                             selected: _duration == value,
                             onSelected: (_) =>
                                 setState(() => _duration = value),
+                          ),
+                      ],
+                    ),
+                  ],
+                  if (_hasGoodsSet) ...[
+                    const SizedBox(height: 18),
+                    _goodsOptions(),
+                  ],
+                  if (_hasKidsInput) ...[
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final drag in [true, false])
+                          ChoiceChip(
+                            key: ValueKey(
+                              drag ? 'hub-kids-drag' : 'hub-kids-tap',
+                            ),
+                            label: Text(
+                              drag ? L.t('dropModeDrag') : L.t('dropModeTap'),
+                            ),
+                            selected:
+                                (_kidsDrag ?? kidsDragMode(widget.state)) ==
+                                drag,
+                            onSelected: (_) => setState(() => _kidsDrag = drag),
                           ),
                       ],
                     ),

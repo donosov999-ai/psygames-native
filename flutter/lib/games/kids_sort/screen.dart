@@ -7,6 +7,7 @@ import '../../shell/centered_play_content.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/drop_baskets.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
@@ -17,6 +18,7 @@ import '../../shell/level_map.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import 'input_preference.dart';
 import 'model.dart';
 
 /// ЭКРАН «ЦВЕТОВ И ФОРМ» — раздел «Сортировки», движок MindLab (решение Дениса
@@ -34,12 +36,6 @@ import 'model.dart';
 /// сменам правила, которых не замечал. Теперь ступень растёт, если в каждой фазе не больше
 /// ошибок, чем позволяет критерий пробы ([KidsSortSession.passed]); иначе — провал, и
 /// третий подряд опускает ступень.
-/// Ключ памяти способа ответа: у каждого профиля свой — ребёнку удобнее перетаскивать, взрослому нажимать.
-String kidsInputKey(SharedState state) => '${SharedState.prefix}kids_sort_input_${state.activeProfile}';
-
-/// Перетаскивание — режим по умолчанию; выбор человека (`tap`) запоминается.
-bool kidsDragMode(SharedState state) => state.get(kidsInputKey(state)) != 'tap';
-
 class KidsSortScreen extends StatefulWidget {
   const KidsSortScreen({super.key, required this.state, this.seed});
 
@@ -62,6 +58,10 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
   bool? _lastOk;
   Timer? _flash;
   bool _finishing = false;
+  bool _personalReady = false;
+  bool _personalCounted = false;
+  int _playedLevel = 1;
+  bool get _externalRun => GamePreset.isWarmup || GamePreset.isTransit;
 
   /// Способ ответа: перетаскивать карточку (по умолчанию) или нажимать на коробку.
   late bool _drag = kidsDragMode(widget.state);
@@ -102,16 +102,21 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
 
   void _deal() {
     _flash?.cancel();
+    _answerFeedback.clear();
+    _ladder.startIndependentAttempt();
+    _playedLevel = _ladder.level;
     _session = KidsSortSession(
       _rnd,
-      nCards: kidsCardsFor(_ladder.level),
-      phases: kidsPhasesFor(_ladder.level),
+      nCards: kidsCardsFor(_playedLevel),
+      phases: kidsPhasesFor(_playedLevel),
     );
     _phase = 1;
     _index = 0;
     _lastOk = null;
     _finishing = false;
     _recordedWin = null;
+    _personalReady = false;
+    _personalCounted = false;
   }
 
   void _answer(int box) {
@@ -119,7 +124,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     final card = _card;
     if (s == null || card == null) return;
     final ok = s.answer(_phase, card, box);
-    unawaited(_answerFeedback.show('answer', ok ? 'answer' : null, right: ok));
+    final feedback = _answerFeedback.show('answer', ok ? 'answer' : null, right: ok);
     _flash?.cancel();
     setState(() {
       _lastOk = ok;
@@ -133,6 +138,49 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     _flash = Timer(const Duration(milliseconds: 600), () {
       if (mounted) setState(() => _lastOk = null);
     });
+    if (_done && !_externalRun) unawaited(_finishPersonal(s, feedback));
+  }
+
+  Future<void> _finishPersonal(KidsSortSession session, Future<void> feedback) async {
+    var counted = false;
+    if (session.passed) {
+      counted = await _ladder.win(errors: session.errors);
+    } else {
+      await _ladder.fail(errors: session.errors);
+    }
+    await feedback;
+    if (!mounted || !identical(session, _session)) return;
+    setState(() {
+      _personalCounted = counted;
+      _personalReady = true;
+    });
+  }
+
+  String _score(KidsSortSession s) =>
+      '${L.t('errors')}: ${s.errors} · ${L.t('kidsSortPersev')}: ${s.perseverative}';
+
+  Widget _personalOutcome(KidsSortSession session) {
+    if (session.passed && !_personalCounted) {
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        title: L.t('done'),
+        score: _score(session),
+        action: GameResultAction(
+          key: const ValueKey('ks-next'),
+          label: L.t('retry'),
+          icon: Icons.replay,
+          onTap: _restart,
+        ),
+      ));
+    }
+    return LevelResult.adapt(LevelOutcomeAdapter(
+      passed: session.passed,
+      playedLevel: _playedLevel,
+      advanceLadder: _ladder,
+      score: _score(session),
+      playNext: _restart,
+      nextKey: const ValueKey('ks-next'),
+      auto: session.passed,
+    ));
   }
 
   Future<void> _next() async {
@@ -209,15 +257,15 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     final scheme = Theme.of(context).colorScheme;
     return GameShell(
       title: L.t('kidsSort'),
-      onLesson: _openLesson,
+      onLesson: _done ? null : _openLesson,
       levelRule: LevelRuleSpot(
         gameId: 'kids_sort',
-        level: _ladder.level,
+        level: _playedLevel,
         state: widget.state,
         calm: (_phase == 1 && _index == 0) || _done,
       ),
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+        HudItem(label: L.t('level'), value: '$_playedLevel', icon: Icons.flag_outlined),
         HudItem(label: L.t('errors'), value: '${s.errors}', icon: Icons.error_outline),
         HudItem(
           label: L.t('kidsSortCards'),
@@ -225,7 +273,9 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
           icon: Icons.style_outlined,
         ),
       ],
-      field: (context, h) => AnswerMark(
+      field: (context, h) => _personalReady
+          ? SizedBox(height: h, child: _personalOutcome(s))
+          : AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
         child: DropBasketsScope<int, int>(
@@ -269,7 +319,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                '${L.t('errors')}: ${s.errors} · ${L.t('kidsSortPersev')}: ${s.perseverative}',
+                _score(s),
                 key: const ValueKey('ks-summary'),
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center,
@@ -306,10 +356,10 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
       )),
       ),
         ),
-      auxRow: AuxBar(children: [
+      auxRow: _done ? null : AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
-      toolbar: _done
+      toolbar: _done && _externalRun
           ? LevelResult.adapt(ReportOutcomeAdapter(
               layout: GameOutcomeLayout.inline,
               title: s.passed ? L.t('done') : L.t('sameLevelRetry'),
@@ -322,7 +372,8 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
             ))
           : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
+        if (!_done)
+          PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
         // «Режим: Перетаскивать · Нажимать» — выбор из двух, каркас кладёт их рядом сегментами.
         PauseAction(
           label: L.t('dropModeDrag'),

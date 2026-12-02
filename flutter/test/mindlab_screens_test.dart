@@ -214,8 +214,15 @@ void main() {
             await tester.pump();
           }
         }
+        await tester.pump(const Duration(milliseconds: 650));
+        await tester.pump();
         expect(find.byKey(const ValueKey('ks-next')), findsOneWidget,
             reason: 'последняя фаза должна закончиться, а не снова стать второй');
+        final result = tester.widget<LevelResult>(find.byType(LevelResult));
+        expect(result.level, level);
+        expect(result.passed, !lose);
+        expect(reports, hasLength(1), reason: 'итог записан до «Дальше»');
+        expect(find.byKey(const Key('level-result-stars')), lose ? findsNothing : findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('ks-next')));
         await settle(tester);
         expect(reports.length, 1);
@@ -280,6 +287,8 @@ void main() {
       await tester.tap(find.byKey(ValueKey('ks-box-${byShape(c)}')));
       await tester.pump();
     }
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump();
     expect(find.byKey(const ValueKey('ks-next')), findsOneWidget);
     expect(find.text('${L.t('errors')}: 0 · ${L.t('kidsSortPersev')}: 0'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 700));
