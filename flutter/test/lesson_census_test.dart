@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/demo_lesson.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
@@ -168,21 +169,34 @@ void main() {
           for (var i = 0; i < 20; i++) {
             await tester.pump(const Duration(milliseconds: 30));
             await Future<void>.delayed(const Duration(milliseconds: 10));
-            if (e.key == '/games/sudoku-fractal-deep' &&
-                find.byKey(const Key('deep-start')).evaluate().isNotEmpty) {
-              // New first-entry settings require the user's explicit Start.
-              await tester.pumpAndSettle();
-              await tester.tap(find.byKey(const Key('deep-start')));
-              await tester.pumpAndSettle();
-            }
             if (find.byKey(const Key('game-lesson')).evaluate().isNotEmpty) break;
           }
         });
         await tester.pump();
         final lesson = find.byKey(const Key('game-lesson'));
-        if (languageLearningPilot &&
-            (e.key == '/games/anagrams' || e.key == '/games/anagrams?mode=classic') &&
-            lesson.evaluate().isEmpty) {
+        final classicPlacement = languageLearningPilot &&
+            (e.key == '/games/anagrams' || e.key == '/games/anagrams?mode=classic');
+        if (!classicPlacement && lesson.evaluate().isEmpty) {
+          // A separate home doesn't need to expose answers for a live board.
+          // Follow the same Start control a player would use before checking
+          // that the lesson is reachable; don't invoke a Dart callback directly.
+          for (final shell in tester.widgetList<GameShell>(find.byType(GameShell))) {
+            final start = shell.startAction;
+            if (start?.onTap == null) continue;
+            final button = find.byKey(start!.key).hitTestable();
+            if (button.evaluate().isEmpty) continue;
+            await tester.tap(button);
+            await tester.runAsync(() async {
+              for (var i = 0; i < 35; i++) {
+                await tester.pump(const Duration(milliseconds: 35));
+                if (lesson.evaluate().isNotEmpty) break;
+                await Future<void>.delayed(const Duration(milliseconds: 10));
+              }
+            });
+            break;
+          }
+        }
+        if (classicPlacement && lesson.evaluate().isEmpty) {
           // The released language course starts with a user-selected level
           // before there is a word for the classic game to demonstrate.
           final start = find.text(L.t('start'));
@@ -203,22 +217,26 @@ void main() {
             (openFilter.isEmpty || openFilter.split(',').contains(e.key))) {
           // The first-level rule is pushed on the next frame. Let its route
           // settle before testing the game button behind the modal barrier.
-          await tester.pump(const Duration(milliseconds: 350));
           final levelRule = find.byKey(const Key('level-rule-ok')).hitTestable();
-          if (levelRule.evaluate().isNotEmpty) {
-            await tester.tap(levelRule);
-            await tester.pump(const Duration(milliseconds: 350));
-          }
-          await tester.ensureVisible(lesson.first);
-          await tester.pump();
-          await tester.runAsync(() async {
-            await tester.tap(lesson.first);
-            for (var i = 0; i < 22; i++) {
-              await tester.pump(const Duration(milliseconds: 35));
-              await Future<void>.delayed(const Duration(milliseconds: 10));
-              if (find.byType(LessonPlayerScreen).evaluate().isNotEmpty && i >= 10) break;
+          final lessonTap = lesson.hitTestable();
+          for (var i = 0; i < 10; i++) {
+            await tester.pump(const Duration(milliseconds: 150));
+            if (levelRule.evaluate().isNotEmpty) {
+              await tester.tap(levelRule);
+            } else if (lessonTap.evaluate().isNotEmpty) {
+              break;
             }
-          });
+          }
+          if (lessonTap.evaluate().isNotEmpty) {
+            await tester.runAsync(() async {
+              await tester.tap(lessonTap.first);
+              for (var i = 0; i < 22; i++) {
+                await tester.pump(const Duration(milliseconds: 35));
+                await Future<void>.delayed(const Duration(milliseconds: 10));
+                if (find.byType(LessonPlayerScreen).evaluate().isNotEmpty && i >= 10) break;
+              }
+            });
+          }
           final players = find.byType(LessonPlayerScreen);
           if (players.evaluate().isEmpty) {
             noPlayer.add(e.key);
