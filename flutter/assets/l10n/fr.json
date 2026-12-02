@@ -2264,7 +2264,7 @@
 "round":"Manche",
 "rspanLvlAuto":"Niv {n} — évolue seul : plus de phrases par série",
 "rspanTapHint":"Touche les derniers mots dans l'ordre où les phrases sont apparues",
-"sameLevelRetry":"Même niveau — on remet ça…",
+"sameLevelRetry":"On réessaie ?",
 "samuraiDesc":"Cinq grilles 9×9 aux blocs d’angle partagés. Règles du sudoku dans chacune.",
 "samuraiTitle":"Samouraï",
 "samuraiTitleIntroDesc":"Cinq grilles de 9×9 imbriquées par les coins : chaque bloc d’angle appartient à deux grilles à la fois. Les règles habituelles du sudoku s’appliquent séparément à chacune.\n\nToute la difficulté vient des blocs communs. Un chiffre placé dans un coin modifie deux grilles en même temps : impossible de les résoudre l’une après l’autre, il faut garder les deux en tête.",

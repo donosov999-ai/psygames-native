@@ -877,6 +877,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
             onPressed: _won ? null : () => setState(() => _second = !_second),
           ),
         AuxAction(
+          key: const Key('puzzle-show-solution'),
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),
           tint: const Color(0xFFB45309),

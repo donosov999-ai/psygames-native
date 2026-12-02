@@ -60,9 +60,11 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
   int _errors = 0;
   bool _done = false;
   bool _passed = false;
+  bool _countedWin = false;
   bool _outcomeReady = false;
   bool _reviewing = false;
   int _attempt = 0;
+  int _playedLevel = 1;
   final List<TolState> _history = [];
 
   @override
@@ -110,12 +112,14 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
 
   void _startGame() {
     _attempt++;
+    _playedLevel = _ladder.level;
     _level = _pickLevel();
     _round = 1;
     _extra = 0;
     _errors = 0;
     _done = false;
     _passed = false;
+    _countedWin = false;
     _outcomeReady = false;
     _reviewing = false;
     _startRound();
@@ -144,13 +148,17 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
     _done = true;
     // Провал опускает уровень только на третий подряд — так работает общая
     // лестница; один промах ничего не стоит.
+    var counted = false;
     if (_passed) {
-      await _ladder.win();
+      counted = await _ladder.win();
     } else {
       await _ladder.fail();
     }
     if (mounted && _attempt == attempt) {
-      setState(() => _outcomeReady = true);
+      setState(() {
+        _countedWin = counted;
+        _outcomeReady = true;
+      });
     }
   }
 
@@ -272,7 +280,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
         if (!GamePreset.isPreset)
           HudItem(
             label: L.t('level'),
-            value: '${_ladder.level}',
+            value: '$_playedLevel',
             icon: Icons.flag_outlined,
             priority: HudPriority.essential,
             widthSample: '${_ladder.maxLevel}',
@@ -329,23 +337,32 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
     final numbers = {'e': '$_extra', 'r': '$rounds'};
     final metric = _passed ? L.f('tolWonPreset', numbers) : L.f('tolFailedPreset', numbers);
     const metricKey = ValueKey('tol-result');
-    if (!_outcomeReady || GamePreset.isWarmup) {
+    final owned = GamePreset.isWarmup || GamePreset.isTransit;
+    if (!_outcomeReady || owned || (_passed && !_countedWin) || _reviewing) {
       return LevelResult.adapt(ReportOutcomeAdapter(
-        title: metric,
+        title: L.t('done'),
         titleKey: metricKey,
         layout: GameOutcomeLayout.inline,
+        score: '${L.t('mtExtra')}: $_extra/$rounds',
+        action: !_outcomeReady || owned ? null : GameResultAction(
+          key: const Key('level-result-next'),
+          label: L.t('retry'),
+          icon: Icons.replay,
+          onTap: _restart,
+        ),
       ));
     }
-    final played = _level!.level;
-    final advanced = _passed && _ladder.level > played;
-    return LevelResult.adapt(LevelOutcomeAdapter(
+    final unlocked = _ladder.lastUnlock;
+    final advanced = _passed && unlocked?.from == _playedLevel;
+    return LevelResult.rankedRound(
       passed: _passed,
-      playedLevel: played,
+      countedWin: _countedWin,
+      playedLevel: _playedLevel,
+      ladder: _ladder,
       layout: GameOutcomeLayout.inline,
       details: Text(metric, key: metricKey, textAlign: TextAlign.center),
-      playNext: _restart,
-      nextLabel: advanced ? L.f('nextLevelBtn', {'n': '${_ladder.level}'}) : L.t('retry'),
-      auto: !_reviewing && (advanced || !_passed),
-    ));
+      next: _restart,
+      nextLabel: advanced ? L.f('nextLevelBtn', {'n': '${unlocked!.to}'}) : L.t('retry'),
+    );
   }
 }

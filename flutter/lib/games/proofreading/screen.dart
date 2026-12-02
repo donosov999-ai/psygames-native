@@ -120,6 +120,8 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
   ProofPhase _phase = ProofPhase.ready;
   int? _wrongFlash;
   bool? _boss; // итог боя на вехе; null — боя не было
+  bool _outcomeReady = false;
+  bool _countedWin = false;
   Timer? _tick;
   Timer? _flash;
 
@@ -284,6 +286,9 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     _phase = ProofPhase.ready;
     _wrongFlash = null;
     _doneSec = 0;
+    _boss = null;
+    _outcomeReady = false;
+    _countedWin = false;
   }
 
   /// Выбор письменности — только до начала партии.
@@ -399,10 +404,12 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     _tick?.cancel();
     _flash?.cancel();
     final fw = _fw;
+    final g = _game!;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «тапни гласную», потом итог. Веб
     // зовёт его из общего `finish` — и для букв, и для филвордов. Повторной сдачи партии нет:
     // сданная партия нажатия не берёт, часы остановлены строками выше.
     bool? boss;
+    var counted = false;
     if (fw != null) {
       fw.finished = true;
       _doneSec = fw.finalSec;
@@ -414,7 +421,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
       // Следующее поле — с новым зерном: повтор уровня той же раскладкой проверял бы память.
       _fwSeed = widget.fwSeed != null ? _fwSeed + 1 : Random().nextInt(1000000000) + 1;
       if (fw.cleared) {
-        boss = await BossRound.winThenBoss(context, _ladder,
+        final win = await BossRound.countedWinThenBoss(context, _ladder,
             type: BossType.oddletter,
             color: const Color(0xFFA8EDEA),
             win: () => _ladder.win(
@@ -424,6 +431,8 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
                 difficulty: difficulty,
                 mode: mode,
                 details: details));
+        counted = win.counted;
+        boss = win.boss;
       } else {
         await _ladder.fail(
             score: fw.found,
@@ -434,7 +443,6 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
             details: details);
       }
     } else {
-      final g = _game!;
       _doneSec = g.finalSec;
       setState(() => _phase = ProofPhase.done);
       // Метки партии — как у веба: размер поля и уровень (у шага зарядки уровня нет).
@@ -442,7 +450,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
       final mode = g.preset ? null : 'lvl${g.level}';
       final details = proofSessionDetails(g);
       if (g.passed) {
-        boss = await BossRound.winThenBoss(context, _ladder,
+        final win = await BossRound.countedWinThenBoss(context, _ladder,
             type: BossType.oddletter,
             color: const Color(0xFFA8EDEA),
             win: () => _ladder.win(
@@ -452,6 +460,8 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
                 difficulty: difficulty,
                 mode: mode,
                 details: details));
+        counted = win.counted;
+        boss = win.boss;
       } else {
         await _ladder.fail(
             score: g.found.length,
@@ -462,8 +472,44 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
             details: details);
       }
     }
-    if (!mounted) return;
-    setState(() => _boss = boss);
+    if (!mounted || !identical(_game, g)) return;
+    setState(() {
+      _boss = boss;
+      _countedWin = counted;
+      _outcomeReady = true;
+    });
+  }
+
+  Widget _outcome(ProofGame game, FwRound? fw) {
+    final played = fw?.level ?? game.level;
+    final passed = fw?.cleared ?? game.passed;
+    return LevelResult.rankedRound(
+      passed: passed,
+      countedWin: _countedWin,
+      settled: _outcomeReady,
+      playedLevel: played,
+      ladder: _ladder,
+      titleKey: const Key('proof-verdict'),
+      next: () {
+        if (passed && _ladder.lastUnlock?.from != played) {
+          _ladder.selectForSetup(played);
+        }
+        setState(_reset);
+        _start();
+      },
+      settings: () => setState(_reset),
+      details: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (fw != null)
+          Text('${L.t('label_words')}: ${fw.found}/${fw.total} · ${L.t('hud_errors')}: ${fw.mistakes}',
+              key: const Key('proof-fw-result'))
+        else ...[
+          Text('${L.t('label_found')}: ${game.found.length}/${game.grid.total} · '
+              '${L.t('hud_errors')}: ${game.errors}'),
+          Text('${L.t('hud_missed')}: ${game.omissionPct}%', key: const Key('proof-omission')),
+        ],
+        BossOutcomeLine(_boss),
+      ]),
+    );
   }
 
   /// Примеры разбора: клетка С искомой буквой и клетка без неё.
@@ -569,10 +615,9 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
             )
           : _Field(
               game: g,
-              fw: fw,
               phase: _phase,
               wrongFlash: _wrongFlash,
-              boss: _boss,
+              outcome: _phase == ProofPhase.done ? _outcome(g, fw) : null,
               height: h,
               script: _script,
               setupLead: !personalSetup ? null : GameSetupLead(
@@ -609,7 +654,6 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
               ),
               onScript: _pickScript,
               onStart: _start,
-              onAgain: () => setState(_reset),
               onTap: _tap,
             ),
         ),
@@ -691,27 +735,23 @@ class _SetupChoice {
 class _Field extends StatelessWidget {
   const _Field({
     required this.game,
-    required this.fw,
     required this.phase,
     required this.wrongFlash,
-    required this.boss,
+    required this.outcome,
     required this.height,
     required this.script,
     required this.setupLead,
     required this.setup,
     required this.onScript,
     required this.onStart,
-    required this.onAgain,
     required this.onTap,
   });
 
   final ProofGame game;
 
-  /// Сыгранная партия филвордов — для итога; у букв `null`.
-  final FwRound? fw;
   final ProofPhase phase;
   final int? wrongFlash;
-  final bool? boss;
+  final Widget? outcome;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
@@ -720,7 +760,6 @@ class _Field extends StatelessWidget {
   final _SetupChoice setup;
   final ValueChanged<String> onScript;
   final VoidCallback onStart;
-  final VoidCallback onAgain;
   final void Function(int) onTap;
 
   @override
@@ -729,43 +768,7 @@ class _Field extends StatelessWidget {
       case ProofPhase.ready:
         return _ready(context);
       case ProofPhase.done:
-        final f = fw;
-        final played = f?.level ?? game.level;
-        final passed = f?.cleared ?? game.passed;
-        final current = LevelLadder.current?.level;
-        final advanced = !GamePreset.isWarmup && passed && current != null && current > played;
-        final details = Column(mainAxisSize: MainAxisSize.min, children: [
-            if (f != null)
-              Text('${L.t('label_words')}: ${f.found}/${f.total} · ${L.t('hud_errors')}: ${f.mistakes}',
-                  key: const Key('proof-fw-result'))
-            else ...[
-              Text('${L.t('label_found')}: ${game.found.length}/${game.grid.total} · '
-                  '${L.t('hud_errors')}: ${game.errors}'),
-              // Доля пропусков — мера раздела, показывается числом.
-              Text('${L.t('hud_missed')}: ${game.omissionPct}%', key: const Key('proof-omission')),
-            ],
-            BossOutcomeLine(boss),
-        ]);
-        return SizedBox(
-          height: height,
-          child: LevelResult.adapt(game.preset
-              ? ReportOutcomeAdapter(
-                  title: L.t('done'),
-                  titleKey: const Key('proof-verdict'),
-                  details: details,
-                  action: GameResultAction(label: L.t('start'), icon: Icons.replay, onTap: onAgain),
-                )
-              : LevelOutcomeAdapter(
-                  passed: passed,
-                  playedLevel: played,
-                  titleKey: const Key('proof-verdict'),
-                  details: details,
-                  playNext: advanced ? () { onAgain(); onStart(); } : onAgain,
-                  nextLabel: advanced ? L.f('nextLevelBtn', {'n': '$current'}) : L.t('start'),
-                  auto: advanced,
-                  waitForWin: advanced,
-                )),
-        );
+        return SizedBox(height: height, child: outcome);
       case ProofPhase.playing:
         final g = game;
         // Две цели — над полем: их надо держать в голове всю партию.

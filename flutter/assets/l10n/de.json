@@ -2264,7 +2264,7 @@
 "round":"Runde",
 "rspanLvlAuto":"Lv {n} — wächst von allein: mehr Sätze pro Set",
 "rspanTapHint":"Tippe die letzten Wörter in der Reihenfolge an, in der die Sätze kamen",
-"sameLevelRetry":"Gleiches Level — noch mal …",
+"sameLevelRetry":"Noch mal versuchen?",
 "samuraiDesc":"Fünf 9×9-Gitter mit gemeinsamen Eckblöcken. In jedem gelten Sudoku-Regeln.",
 "samuraiTitle":"Samurai",
 "samuraiTitleIntroDesc":"Fünf 9×9-Raster greifen an den Ecken ineinander: Jeder gemeinsame Eckblock gehört gleichzeitig zu zwei Rastern. In jedem Raster gelten für sich die normalen Sudoku-Regeln.\n\nDie eigentliche Schwierigkeit steckt in den gemeinsamen Blöcken. Eine Zahl in einer Ecke verändert zwei Raster zugleich. Du kannst sie also nicht einfach nacheinander lösen, sondern musst beide gleichzeitig im Blick behalten.",

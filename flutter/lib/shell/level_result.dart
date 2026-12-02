@@ -578,6 +578,8 @@ class _LevelResultState extends State<LevelResult>
 
   String get _title {
     if (widget.report case final report?) return report.title;
+    // Historical locale key: the text must not promise the same level,
+    // since an exercise can lower the difficulty after repeated attempts.
     if (!widget.passed) return L.t('sameLevelRetry');
     final n = widget.level;
     return n == null ? L.t('done') : L.t('levelDone').replaceAll('{n}', '$n');

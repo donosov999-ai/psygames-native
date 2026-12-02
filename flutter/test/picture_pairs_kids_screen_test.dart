@@ -11,6 +11,7 @@ import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -143,7 +144,7 @@ void main() {
     expect(hud('level'), isFalse, reason: 'лестницы тоже');
 
     final moves = await playIdeal(tester);
-    expect(tester.widget<Text>(find.byKey(const Key('pp-kids-stars'))).data, '★★★');
+    expect(tester.widget<LevelAwardStars>(find.byKey(const Key('pp-kids-stars'))).earned, 3);
     expect(find.byKey(const Key('pp-kids-up')), findsOneWidget, reason: 'объявлена новая ступень');
     expect(state.get(kidsKey), '1', reason: 'ступень сохранена у профиля');
     expect(state.get(kidsStarsKey), '{"1":3}', reason: 'звёзды записаны для пройденной ступени');
@@ -210,7 +211,7 @@ void main() {
     await tester.pump();
     expect(cardCount(), 24, reason: 'двенадцать пар');
     final moves = await playIdeal(tester);
-    expect(tester.widget<Text>(find.byKey(const Key('pp-kids-stars'))).data, '★★★');
+    expect(tester.widget<LevelAwardStars>(find.byKey(const Key('pp-kids-stars'))).earned, 3);
     final d = sent.single['details'] as Map;
     expect(
       'ступень ${d['step']} · пар ${d['pairs']} · жёлтых ${d['twins']} · ходов ${d['moves'] == moves} · '

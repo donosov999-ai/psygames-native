@@ -2264,7 +2264,7 @@
 "round":"Rodada",
 "rspanLvlAuto":"Nv {n} — cresce sozinho: mais frases por conjunto",
 "rspanTapHint":"Toque nas últimas palavras na ordem em que as frases apareceram",
-"sameLevelRetry":"Mesmo nível — de novo…",
+"sameLevelRetry":"Vamos tentar de novo?",
 "samuraiDesc":"Cinco grades 9×9 com blocos de canto compartilhados. Regras de sudoku em cada uma.",
 "samuraiTitle":"Samurai",
 "samuraiTitleIntroDesc":"Cinco grades 9×9 ligadas pelos cantos: cada bloco de canto pertence a duas grades ao mesmo tempo. As regras comuns do sudoku valem separadamente em cada grade.\n\nToda a dificuldade está nos blocos compartilhados. Um número colocado no canto muda duas grades de uma vez, então não dá para resolvê-las uma após a outra — você precisa manter as duas em mente.",

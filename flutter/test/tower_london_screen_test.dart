@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/tower_london/board.dart';
 import 'package:psygames_flutter/games/tower_london/model.dart';
 import 'package:psygames_flutter/games/tower_london/screen.dart';
+import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -119,18 +120,28 @@ void main() {
 
   testWidgets('🔴 ПАРТИЯ ИДЁТ ПЯТЬЮ ЗАДАЧАМИ и итог называется числом', (tester) async {
     await _boot(tester, state);
-    // Решаем каждую задачу поиском по самим правилам игры и играем ТАПАМИ.
-    for (var round = 1; round <= 5; round += 1) {
-      final b = _board(tester);
-      final path = _solve(b.state, b.goal);
-      expect(path, isNotNull, reason: 'задача раунда $round обязана решаться');
-      for (final m in path!) {
-        await _tapMove(tester, m.from, m.to);
-      }
-    }
+    await _solveRound(tester);
     final result = tester.widget<Text>(find.byKey(const ValueKey('tol-result')));
     expect(result.data, contains('Партия взята'), reason: 'решено за минимум — партия берётся');
     expect(result.data, contains('5'), reason: 'и назван порог лишних ходов');
+    expect(state.get('psygames_tower_london_level_nzt48'), '2');
+    expect(state.get('psygames_tower_london_stars_nzt48'), '{"1":3}');
+  });
+
+  testWidgets('партия с разбором не объявляет победу и доступна для новой попытки', (tester) async {
+    await _boot(tester, state);
+    LessonUsed.mark();
+    await _solveRound(tester);
+    final result = tester.widget<Text>(find.byKey(const ValueKey('tol-result')));
+    expect(result.data, L.t('done'));
+    expect(state.get('psygames_tower_london_level_nzt48'), isNull);
+    expect(state.get('psygames_tower_london_stars_nzt48'), isNull);
+    expect(find.byKey(const Key('level-victory-overlay')), findsNothing);
+    expect(find.byKey(const Key('level-advance-trail')), findsNothing);
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tol-result')), findsNothing);
+    expect(find.byType(TolBoard), findsOneWidget);
   });
 
   testWidgets('отмена возвращает положение', (tester) async {
@@ -144,6 +155,18 @@ void main() {
     await tester.pump();
     expect(_board(tester).state.key, before, reason: 'положение обязано вернуться');
   });
+}
+
+Future<void> _solveRound(WidgetTester tester) async {
+  // Решаем каждую задачу поиском по самим правилам игры и играем ТАПАМИ.
+  for (var round = 1; round <= 5; round += 1) {
+    final b = _board(tester);
+    final path = _solve(b.state, b.goal);
+    expect(path, isNotNull, reason: 'задача раунда $round обязана решаться');
+    for (final m in path!) {
+      await _tapMove(tester, m.from, m.to);
+    }
+  }
 }
 
 /// Кратчайший путь до цели — ТОЛЬКО ДЛЯ ПРОБЫ: игра решателя не носит.

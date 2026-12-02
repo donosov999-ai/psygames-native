@@ -2264,7 +2264,7 @@
 "round":"Round",
 "rspanLvlAuto":"Lv {n} — grows with results: more sentences per set",
 "rspanTapHint":"Tap the last words in the order the sentences were shown",
-"sameLevelRetry":"Same level — retry…",
+"sameLevelRetry":"Try again?",
 "samuraiDesc":"Five overlapping 9×9 grids sharing corner blocks; standard sudoku in each.",
 "samuraiTitle":"Samurai",
 "samuraiTitleIntroDesc":"Five 9×9 grids locked together at the corners: every corner block belongs to two grids at once. Ordinary sudoku rules apply within each grid separately.\n\nAll the difficulty lives in the shared blocks. A digit placed in a corner changes the picture in two grids at once, so solving them one after another does not work — you have to hold both in your head.",

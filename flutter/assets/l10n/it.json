@@ -2264,7 +2264,7 @@
 "round":"Round",
 "rspanLvlAuto":"Liv {n} — cresce da solo: più frasi per set",
 "rspanTapHint":"Tocca le ultime parole nell'ordine in cui sono apparse le frasi",
-"sameLevelRetry":"Stesso livello — di nuovo…",
+"sameLevelRetry":"Proviamo di nuovo?",
 "samuraiDesc":"Cinque griglie 9×9 con blocchi d’angolo condivisi. Regole del sudoku in ognuna.",
 "samuraiTitle":"Samurai",
 "samuraiTitleIntroDesc":"Cinque griglie 9×9 unite agli angoli: ogni blocco d’angolo appartiene a due griglie contemporaneamente. Le normali regole del sudoku valgono separatamente in ciascuna griglia.\n\nTutta la difficoltà sta nei blocchi condivisi. Una cifra inserita in un angolo cambia due griglie nello stesso momento, quindi non puoi risolverle una dopo l’altra: devi tenerle entrambe a mente.",

@@ -2264,7 +2264,7 @@
 "round":"Ronda",
 "rspanLvlAuto":"Nv {n} — crece solo con tus resultados: más frases por serie",
 "rspanTapHint":"Toca las últimas palabras en el orden en que aparecieron las frases",
-"sameLevelRetry":"Mismo nivel — otra vez…",
+"sameLevelRetry":"¿Lo intentamos otra vez?",
 "samuraiDesc":"Cinco cuadrículas 9×9 con bloques de esquina compartidos. Reglas de sudoku en cada una.",
 "samuraiTitle":"Samurái",
 "samuraiTitleIntroDesc":"Cinco cuadrículas de 9×9 unidas por las esquinas: cada bloque de esquina pertenece a dos cuadrículas a la vez. Las reglas normales del sudoku se aplican por separado en cada una.\n\nToda la dificultad está en los bloques compartidos. Un número colocado en una esquina cambia dos cuadrículas al mismo tiempo, así que no puedes resolverlas una detrás de otra: tienes que mantener ambas en mente.",
