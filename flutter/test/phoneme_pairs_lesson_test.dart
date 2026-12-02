@@ -212,7 +212,12 @@ void main() {
       await tester.tap(find.byKey(const Key('ph-lang')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(const Key('ph-lang-zh')).last);
+      final mandarin = find.byKey(const Key('ph-lang-zh')).last;
+      await tester.ensureVisible(mandarin);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: mandarin, matching: find.byType(Text)).hitTestable(),
+      );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byKey(const Key('game-lesson')));
       await tester.pump();

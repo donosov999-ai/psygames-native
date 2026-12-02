@@ -17,10 +17,12 @@ import '../../shell/listening_prompt.dart';
 import '../../shell/noise.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/voice.dart';
 import '../languages/json_asset.dart';
 import '../languages/lang_names.dart';
 import '../hearing_common/lesson_cue.dart';
+import '../hearing_common/setup_notice.dart';
 import 'lesson.dart';
 import '../languages/lang_picker.dart';
 import '../languages/learning_course.dart';
@@ -102,6 +104,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
 
   PhPhase _phase = PhPhase.config;
   String _targetLang = 'en';
+  bool _draftLanguage = false;
   List<PhTrial> _trials = const [];
   PhLevelParams _params = phLevelParams(1);
   int _idx = 0;
@@ -110,6 +113,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
   int _levelPlayed = 1;
   int _startMs = 0;
   bool _passed = false;
+  bool _countedWin = false;
   Timer? _advance;
   late final _sound = ListeningPromptController(
     isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
@@ -169,8 +173,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
     var lang = data.pairs.containsKey(fromStep)
         ? fromStep
         : (_base == 'en' ? 'es' : 'en');
-    if (!GamePreset.isPreset &&
-        (!languageLearningPilot || !data.pairs.containsKey(fromStep))) {
+    if (!GamePreset.isPreset && !data.pairs.containsKey(fromStep)) {
       final saved = widget.state.get(_langKey);
       if (saved != null && data.pairs.containsKey(saved)) lang = saved;
     }
@@ -198,10 +201,18 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
     }
   }
 
+  Future<void> _saveLanguage() async {
+    if (!_draftLanguage || GamePreset.autostart || GamePreset.isTransit) return;
+    _draftLanguage = false;
+    await widget.state.set(_langKey, _target);
+  }
+
   Future<void> _pickLang(String code) async {
     if (_starting) return;
-    setState(() => _targetLang = code);
-    await widget.state.set(_langKey, code);
+    setState(() {
+      _targetLang = code;
+      _draftLanguage = true;
+    });
     await _checkVoice();
   }
 
@@ -231,6 +242,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
         if (!ready || !mounted) return;
       }
       _beginRound();
+      if (_phase == PhPhase.playing) await _saveLanguage();
     } finally {
       _starting = false;
     }
@@ -238,6 +250,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
 
   void _beginRound() {
     _advance?.cancel();
+    LessonUsed.reset();
     final data = _data!;
     final p = phLevelParams(_ladder.level);
     final target = _target;
@@ -347,8 +360,9 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
       'replays': _replays,
     };
     final secs = ((_now - _startMs) / 1000).round();
+    var counted = false;
     if (passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: phScore(_hits, _errors),
         timeSeconds: secs,
         errors: _errors,
@@ -369,6 +383,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
     if (mounted) {
       setState(() {
         _passed = passed;
+        _countedWin = counted;
         _phase = PhPhase.result;
       });
     }
@@ -454,10 +469,16 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
       );
     }
     final t = _phase == PhPhase.playing ? _trials[_idx] : null;
+    final home = showPersonalGameHome(_phase == PhPhase.config);
     return GameShell(
       title: L.t('phonemePairsShort'),
-      setupLadder: _phase == PhPhase.config ? _ladder : null,
-      onSetupLevelChanged: () => setState(() {}),
+      allowPause: !home,
+      startAction: home
+          ? GameStartAction(
+              key: const Key('ph-start'),
+              onTap: _canStart ? _start : null,
+            )
+          : null,
       onBack: () => Navigator.of(context).maybePop(),
       onLesson: _openLesson,
       hud: t == null
@@ -479,7 +500,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          PhPhase.config => _config(context, h),
+          PhPhase.config => _config(context, h, shellOwnsStart: home),
           PhPhase.playing => _playing(context, h, t!),
           PhPhase.result => _result(context, h),
         },
@@ -500,17 +521,45 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
                 ),
               ],
             ),
-      toolbar: t == null ? null : _pair(context, t),
+      toolbar: home && _block != null
+          ? _voiceWarning()
+          : (t == null ? null : _pair(context, t)),
     );
   }
 
-  Widget _config(BuildContext context, double h) {
+  bool get _canStart =>
+      !(_starting ||
+          _voiceChecking ||
+          (languageLearningPilot && _block != null));
+
+  Widget _voiceWarning() => HearingSetupNotice(
+    key: const Key('ph-voice-warning'),
+    icon: Icons.volume_off,
+    message: _block == VoiceBlock.soundOff
+        ? L.t('voiceSoundOff')
+        : L.f('voiceMissingLang', {'lang': _names.name(_target)}),
+  );
+
+  Widget _config(
+    BuildContext context,
+    double h, {
+    required bool shellOwnsStart,
+  }) {
     final theme = Theme.of(context);
     return SizedBox(
       height: h,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          if (shellOwnsStart)
+            GameSetupLead.ranked(
+              slug: 'phoneme-pairs',
+              icon: Icons.hearing,
+              ladder: _ladder,
+              onPick: (level) {
+                if (!_starting) setState(() => _ladder.selectForSetup(level));
+              },
+            ),
           Text(L.t('phonemePairs'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(L.t('phPairsConfigDesc'), style: theme.textTheme.bodySmall),
@@ -534,34 +583,14 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
             L.t('phPairsLvlAuto').replaceAll('{n}', '${_ladder.level}'),
             style: theme.textTheme.bodySmall,
           ),
-          if (_block != null) ...[
-            const SizedBox(height: 12),
-            Row(
-              key: const Key('ph-voice-warning'),
-              children: [
-                const Icon(Icons.volume_off, color: _bad),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _block == VoiceBlock.soundOff
-                        ? L.t('voiceSoundOff')
-                        : L
-                              .t('voiceMissingLang')
-                              .replaceAll('{lang}', _names.name(_target)),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          if (!shellOwnsStart && _block != null) _voiceWarning(),
           const SizedBox(height: 16),
-          FilledButton(
-            key: const Key('ph-start'),
-            onPressed:
-                languageLearningPilot && (_block != null || _voiceChecking)
-                ? null
-                : _start,
-            child: Text(L.t('start')),
-          ),
+          if (!shellOwnsStart)
+            FilledButton(
+              key: const Key('ph-start'),
+              onPressed: _canStart ? _start : null,
+              child: Text(L.t('start')),
+            ),
         ],
       ),
     );
@@ -602,13 +631,20 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
   Widget _result(BuildContext context, double h) => SizedBox(
     height: h,
-    child: LevelResult(
+    child: LevelResult.rankedRound(
       passed: _passed,
-      level: _levelPlayed,
+      countedWin: _countedWin,
+      playedLevel: _levelPlayed,
+      ladder: _ladder,
       score:
           '${L.t('hud_correct')}: $_hits / ${_trials.length} · ${L.t('hud_errors')}: $_errors',
-      onNext: _start,
-      onSettings: () => setState(() => _phase = PhPhase.config),
+      next: () {
+        if (_ladder.lastUnlock?.from != _levelPlayed) {
+          _ladder.selectForSetup(_levelPlayed);
+        }
+        unawaited(_start());
+      },
+      settings: () => setState(() => _phase = PhPhase.config),
     ),
   );
 

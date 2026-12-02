@@ -196,15 +196,28 @@ void main() {
     expect(find.text(L.t('voiceSoundOff')), findsOneWidget);
   });
 
-  testWidgets('выбор языка ложится в ключ веба', (tester) async {
+  testWidgets('выбор языка сохраняется в ключ веба только после старта', (
+    tester,
+  ) async {
+    if (languageLearningPilot) {
+      await LearningStore(state, now: DateTime.now).setStart('de', 0);
+    }
     await boot(tester);
     // Язык выбирается выпадающей строкой (общий LangDropdown): открыть, выбрать пункт.
     await tester.tap(find.byKey(const Key('echo-lang')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const Key('echo-lang-de')).last);
+    final german = find.byKey(const Key('echo-lang-de')).last;
+    await tester.ensureVisible(german);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: german, matching: find.byType(Text)).hitTestable(),
+    );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
+    expect(state.get('psygames_pseudoword_echo_targetlang'), isNull);
+    await tester.tap(find.byKey(const Key('echo-start')));
+    await tester.pumpAndSettle();
     expect(state.get('psygames_pseudoword_echo_targetlang'), 'de');
   });
 
@@ -225,7 +238,10 @@ void main() {
       );
       final russian = find.byKey(const Key('echo-lang-ru')).last;
       await tester.ensureVisible(russian);
-      await tester.tap(russian);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: russian, matching: find.byType(Text)).hitTestable(),
+      );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
       await tester.tap(find.byKey(const Key('echo-start')));

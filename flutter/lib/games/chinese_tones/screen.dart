@@ -17,9 +17,11 @@ import '../../shell/listening_prompt.dart';
 import '../../shell/noise.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/voice.dart';
 import '../languages/json_asset.dart';
 import '../hearing_common/lesson_cue.dart';
+import '../hearing_common/setup_notice.dart';
 import '../languages/lang_names.dart';
 import '../languages/learning_course.dart';
 import '../languages/learning_profile.dart';
@@ -91,6 +93,7 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
   int _levelPlayed = 1;
   int _startMs = 0;
   bool _passed = false;
+  bool _countedWin = false;
   Timer? _advance;
   late final _sound = ListeningPromptController(
     isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
@@ -190,6 +193,7 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
 
   void _beginRound() {
     _advance?.cancel();
+    LessonUsed.reset();
     final p = ctLevelParams(_ladder.level);
     final bank = _playBank ?? _bank!;
     _runId = languageLearningPilot
@@ -295,8 +299,9 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
     };
     final secs = ((_now - _startMs) / 1000).round();
     final mode = _params.pinyinMode ? 'pinyin' : 'tone';
+    var counted = false;
     if (passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: ctScore(_hits, _errors),
         timeSeconds: secs,
         errors: _errors,
@@ -317,6 +322,7 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
     if (mounted) {
       setState(() {
         _passed = passed;
+        _countedWin = counted;
         _phase = CtPhase.result;
       });
     }
@@ -389,8 +395,16 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
       );
     }
     final t = _phase == CtPhase.playing ? _trials[_idx] : null;
+    final home = showPersonalGameHome(_phase == CtPhase.config);
     return GameShell(
       title: L.t('chineseTonesShort'),
+      allowPause: !home,
+      startAction: home
+          ? GameStartAction(
+              key: const Key('ct-start'),
+              onTap: _canStart ? _start : null,
+            )
+          : null,
       onBack: () => Navigator.of(context).maybePop(),
       onLesson: _openLesson,
       hud: t == null
@@ -412,7 +426,7 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          CtPhase.config => _config(context, h),
+          CtPhase.config => _config(context, h, shellOwnsStart: home),
           CtPhase.playing => _playing(context, h, t!),
           CtPhase.result => _result(context, h),
         },
@@ -433,17 +447,43 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
                 ),
               ],
             ),
-      toolbar: t == null ? null : _options(context, t),
+      toolbar: home && _block != null
+          ? _voiceWarning()
+          : (t == null ? null : _options(context, t)),
     );
   }
 
-  Widget _config(BuildContext context, double h) {
+  bool get _canStart =>
+      !(_starting || (languageLearningPilot && _block != null));
+
+  Widget _voiceWarning() => HearingSetupNotice(
+    key: const Key('ct-voice-warning'),
+    icon: Icons.volume_off,
+    message: _block == VoiceBlock.soundOff
+        ? L.t('voiceSoundOff')
+        : L.f('voiceMissingLang', {'lang': '中文'}),
+  );
+
+  Widget _config(
+    BuildContext context,
+    double h, {
+    required bool shellOwnsStart,
+  }) {
     final theme = Theme.of(context);
     return SizedBox(
       height: h,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          if (shellOwnsStart)
+            GameSetupLead.ranked(
+              slug: 'chinese-tones',
+              icon: Icons.music_note_outlined,
+              ladder: _ladder,
+              onPick: (level) {
+                if (!_starting) setState(() => _ladder.selectForSetup(level));
+              },
+            ),
           Text(L.t('chineseTones'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(L.t('ctConfigDesc'), style: theme.textTheme.bodySmall),
@@ -452,29 +492,14 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
             '${L.t('level')} ${_ladder.level}',
             style: theme.textTheme.titleMedium,
           ),
-          if (_block != null) ...[
-            const SizedBox(height: 12),
-            Row(
-              key: const Key('ct-voice-warning'),
-              children: [
-                const Icon(Icons.volume_off, color: _bad),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _block == VoiceBlock.soundOff
-                        ? L.t('voiceSoundOff')
-                        : L.t('voiceMissingLang').replaceAll('{lang}', '中文'),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          if (!shellOwnsStart && _block != null) _voiceWarning(),
           const SizedBox(height: 16),
-          FilledButton(
-            key: const Key('ct-start'),
-            onPressed: languageLearningPilot && _block != null ? null : _start,
-            child: Text(L.t('start')),
-          ),
+          if (!shellOwnsStart)
+            FilledButton(
+              key: const Key('ct-start'),
+              onPressed: _canStart ? _start : null,
+              child: Text(L.t('start')),
+            ),
         ],
       ),
     );
@@ -533,13 +558,20 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
   Widget _result(BuildContext context, double h) => SizedBox(
     height: h,
-    child: LevelResult(
+    child: LevelResult.rankedRound(
       passed: _passed,
-      level: _levelPlayed,
+      countedWin: _countedWin,
+      playedLevel: _levelPlayed,
+      ladder: _ladder,
       score:
           '${L.t('hud_correct')}: $_hits / ${_trials.length} · ${L.t('hud_errors')}: $_errors',
-      onNext: _start,
-      onSettings: () => setState(() => _phase = CtPhase.config),
+      next: () {
+        if (_ladder.lastUnlock?.from != _levelPlayed) {
+          _ladder.selectForSetup(_levelPlayed);
+        }
+        unawaited(_start());
+      },
+      settings: () => setState(() => _phase = CtPhase.config),
     ),
   );
 

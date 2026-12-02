@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/rhythm_pitch/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/tones.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -154,7 +155,11 @@ void main() {
 
   testWidgets('🔴 ритм: калибровка → эхо в такт → уровень вырос, партия ушла с поправкой', (tester) async {
     final sent = <Map<String, dynamic>>[];
-    SessionReport.sink = (j) async => sent.add(jsonDecode(j) as Map<String, dynamic>);
+    final save = Completer<void>();
+    SessionReport.sink = (j) async {
+      sent.add(jsonDecode(j) as Map<String, dynamic>);
+      await save.future;
+    };
     var now = 0.0;
     final tones = await boot(tester, () => now);
     expect(find.byKey(const Key('rp-level')), findsOneWidget);
@@ -190,9 +195,17 @@ void main() {
     now = 9000;
     await tapAt(tester, 'rp-submit');
     await tester.pump(const Duration(milliseconds: 100));
+    final pending = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(pending.report, isNotNull);
+    expect(find.byKey(const Key('level-result-next')), findsNothing);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    expect(state.get('psygames_rhythm_pitch_stars_nzt48'), isNull);
+    save.complete();
+    await tester.pumpAndSettle();
 
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
-    expect(find.byKey(const Key('rp-stars')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+    expect(jsonDecode(state.get('psygames_rhythm_pitch_stars_nzt48')!), {'1': 3});
     expect(sent, hasLength(1));
     expect(sent.single['game_type'], 'rhythm_pitch');
     expect(sent.single['mode'], 'rhythm-echo');

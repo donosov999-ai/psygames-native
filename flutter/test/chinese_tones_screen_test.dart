@@ -351,20 +351,16 @@ void main() {
   ) async {
     final profile = LearningStore(state, now: DateTime.now);
     await profile.setStart('zh', 2);
+    // A real review ID makes the probe independent of the order of other
+    // eligible characters as the shared dictionary grows.
+    const id = 'v:sheep';
+    expect(await profile.show((lang: 'zh', id: id)), isTrue);
     final (voice, _) = await boot(tester);
     await tester.tap(find.byKey(const Key('ct-start')));
     await tester.pump(const Duration(milliseconds: 450));
-    final expected = {
-      '鹅': ('v:goose', 2),
-      '蒜': ('v:garlic', 4),
-      '鸽': ('v:dove', 1),
-    };
-    final (character, bcp47) = voice.said.single;
-    expect(bcp47, 'zh-CN');
-    expect(expected.keys, contains(character));
-    final (id, tone) = expected[character]!;
-    expect(profile.read('zh').words, isEmpty);
-    await tester.tap(find.byKey(Key('ct-option-${tone - 1}')));
+    expect(voice.said.single, ('羊', 'zh-CN'));
+    expect(profile.read('zh').words[id]!.toneRecognized, isNull);
+    await tester.tap(find.byKey(const Key('ct-option-1')));
     await tester.pumpAndSettle();
     expect(profile.read('zh').words[id]!.toneRecognized, isTrue);
   }, skip: !languageLearningPilot);

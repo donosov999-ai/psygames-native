@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/noise.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -278,18 +279,56 @@ void main() {
     },
   );
 
+  testWidgets('a solved round after opening the answer lesson has no unlock', (
+    tester,
+  ) async {
+    final (voice, _) = await boot(tester);
+    await tester.tap(find.byKey(const Key('ph-start')));
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 450));
+    final p = phLevelParams(1);
+    for (var i = 0; i < p.trials; i++) {
+      final pick = label(tester, 0) == voice.said.last.$1 ? 0 : 1;
+      await tester.tap(find.byKey(Key('ph-word-$pick')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump(const Duration(milliseconds: 450));
+    }
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<LevelResult>(find.byType(LevelResult)).report,
+      isNotNull,
+    );
+    expect(state.get(SharedState.levelKey('phoneme_pairs', 'nzt48')), isNull);
+    expect(state.get('psygames_phoneme_pairs_stars_nzt48'), isNull);
+    expect(find.byKey(const Key('level-advance-trail')), findsNothing);
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ph-word-0')), findsOneWidget);
+  });
+
   testWidgets('китайский: у кнопок пиньинь из словаря HSK', (tester) async {
     await boot(tester);
     // Язык выбирается выпадающей строкой (общий LangDropdown): открыть, выбрать пункт.
     await tester.tap(find.byKey(const Key('ph-lang')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const Key('ph-lang-zh')).last);
+    final mandarin = find.byKey(const Key('ph-lang-zh')).last;
+    await tester.ensureVisible(mandarin);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: mandarin, matching: find.byType(Text)).hitTestable(),
+    );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
-    expect(state.get('psygames_phoneme_pairs_targetlang'), 'zh');
+    expect(state.get('psygames_phoneme_pairs_targetlang'), isNull);
     await tester.tap(find.byKey(const Key('ph-start')));
     await tester.pump(const Duration(milliseconds: 450));
+    expect(state.get('psygames_phoneme_pairs_targetlang'), 'zh');
     final texts = tester.widgetList<Text>(
       find.descendant(
         of: find.byKey(const Key('ph-word-0')),

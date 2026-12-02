@@ -17,6 +17,7 @@ import '../../shell/listening_prompt.dart';
 import '../../shell/noise.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/voice.dart';
 import '../languages/json_asset.dart';
 import '../languages/lang_names.dart';
@@ -30,6 +31,7 @@ import '../chinese_tones/model.dart';
 import 'learning_echo.dart';
 import '../lexical_decision/model.dart';
 import '../hearing_common/lesson_cue.dart';
+import '../hearing_common/setup_notice.dart';
 import 'lesson.dart';
 import 'model.dart';
 
@@ -90,6 +92,8 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
 
   EchoPhase _phase = EchoPhase.config;
   String _targetLang = 'en';
+  bool _draftLanguage = false;
+  bool _noWords = false;
   List<EchoRound> _rounds = const [];
   int _idx = 0;
   String? _answered;
@@ -99,6 +103,7 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   EchoLevelParams _params = echoLevelParams(1);
   int _startMs = 0;
   bool _passed = false;
+  bool _countedWin = false;
   Timer? _advance;
   late final _sound = ListeningPromptController(
     isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
@@ -172,7 +177,7 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
     final noise = widget.noise ?? AudioHost.noise(widget.state);
     var lang = GamePreset.str('targetLang', _base == 'en' ? 'es' : 'en');
     if (!GamePreset.isPreset &&
-        (!_study || !_languages.contains(GamePreset.str('targetLang', '')))) {
+        !_languages.contains(GamePreset.str('targetLang', ''))) {
       final saved = widget.state.get(_langKey);
       if (saved != null && _languages.contains(saved)) lang = saved;
     }
@@ -206,10 +211,19 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
     }
   }
 
+  Future<void> _saveLanguage() async {
+    if (!_draftLanguage || GamePreset.autostart || GamePreset.isTransit) return;
+    _draftLanguage = false;
+    await widget.state.set(_langKey, _target);
+  }
+
   Future<void> _pickLang(String code) async {
     if (_starting) return;
-    setState(() => _targetLang = code);
-    await widget.state.set(_langKey, code);
+    setState(() {
+      _targetLang = code;
+      _draftLanguage = true;
+      _noWords = false;
+    });
     await _checkVoice();
   }
 
@@ -230,6 +244,7 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
         if (!ready || !mounted) return;
       }
       _beginRound();
+      if (_phase == EchoPhase.playing) await _saveLanguage();
     } finally {
       _starting = false;
     }
@@ -266,14 +281,21 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
 
   void _beginRound() {
     _advance?.cancel();
+    LessonUsed.reset();
     final p = echoLevelParams(_ladder.level);
     final rounds = _makeRounds(p, _rng);
     if (rounds.isEmpty) {
-      if (_study) showLearningEmpty(context);
+      if (_study) {
+        setState(() {
+          _noWords = true;
+          _phase = EchoPhase.config;
+        });
+      }
       return;
     }
     setState(() {
       _params = p;
+      _noWords = false;
       _rounds = rounds;
       _idx = 0;
       _answered = null;
@@ -347,8 +369,9 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
     };
     final secs = ((_now - _startMs) / 1000).round();
     // Шаг зарядки уровень не трогает: лестница сама не двигается на пресете.
+    var counted = false;
     if (passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: echoScore(_hits, _errors),
         timeSeconds: secs,
         errors: _errors,
@@ -369,6 +392,7 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
     if (mounted) {
       setState(() {
         _passed = passed;
+        _countedWin = counted;
         _phase = EchoPhase.result;
       });
     }
@@ -480,8 +504,16 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
       );
     }
     final r = _phase == EchoPhase.playing ? _rounds[_idx] : null;
+    final home = showPersonalGameHome(_phase == EchoPhase.config);
     return GameShell(
       title: L.t('pseudowordEcho'),
+      allowPause: !home,
+      startAction: home
+          ? GameStartAction(
+              key: const Key('echo-start'),
+              onTap: _canStart ? _start : null,
+            )
+          : null,
       onBack: () => Navigator.of(context).maybePop(),
       onLesson: _openLesson,
       hud: r == null
@@ -507,7 +539,7 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          EchoPhase.config => _config(context, h),
+          EchoPhase.config => _config(context, h, shellOwnsStart: home),
           EchoPhase.playing => _playing(context, h),
           EchoPhase.result => _result(context, h),
         },
@@ -528,11 +560,39 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
                 ),
               ],
             ),
-      toolbar: r == null ? null : _options(context, r),
+      toolbar: home
+          ? _setupNotice()
+          : (r == null ? null : _options(context, r)),
     );
   }
 
-  Widget _config(BuildContext context, double h) {
+  bool get _canStart =>
+      !(_starting || (_study && (_block != null || _checkingVoice)));
+
+  Widget? _setupNotice() {
+    if (_block != null) return _voiceWarning();
+    if (_noWords) {
+      return HearingSetupNotice(
+        icon: Icons.info_outline,
+        message: L.t('pgStudyNoWordsFitThisRound'),
+      );
+    }
+    return null;
+  }
+
+  Widget _voiceWarning() => HearingSetupNotice(
+    key: const Key('echo-voice-warning'),
+    icon: Icons.warning_amber,
+    message: _block == VoiceBlock.soundOff
+        ? L.t('voiceSoundOff')
+        : L.t('voiceMissing'),
+  );
+
+  Widget _config(
+    BuildContext context,
+    double h, {
+    required bool shellOwnsStart,
+  }) {
     final theme = Theme.of(context);
     final rule = _rule(_ladder.level);
     return SizedBox(
@@ -540,6 +600,19 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          if (shellOwnsStart)
+            GameSetupLead.ranked(
+              slug: 'pseudoword-echo',
+              icon: Icons.record_voice_over_outlined,
+              ladder: _ladder,
+              onPick: (level) {
+                if (_starting) return;
+                setState(() {
+                  _ladder.selectForSetup(level);
+                  _noWords = false;
+                });
+              },
+            ),
           Text(L.t('pseudowordEcho'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(L.t('pwEchoConfigDesc'), style: theme.textTheme.bodySmall),
@@ -574,31 +647,14 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
             ),
             Text(rule.$2, style: theme.textTheme.bodySmall),
           ],
-          if (_block != null) ...[
-            const SizedBox(height: 12),
-            Row(
-              key: const Key('echo-voice-warning'),
-              children: [
-                const Icon(Icons.warning_amber, color: Color(0xFFF59E0B)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _block == VoiceBlock.soundOff
-                        ? L.t('voiceSoundOff')
-                        : L.t('voiceMissing'),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          if (!shellOwnsStart) ?_setupNotice(),
           const SizedBox(height: 16),
-          FilledButton(
-            key: const Key('echo-start'),
-            onPressed: _study && (_block != null || _checkingVoice)
-                ? null
-                : _start,
-            child: Text(L.t('start')),
-          ),
+          if (!shellOwnsStart)
+            FilledButton(
+              key: const Key('echo-start'),
+              onPressed: _canStart ? _start : null,
+              child: Text(L.t('start')),
+            ),
         ],
       ),
     );
@@ -612,9 +668,7 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
         children: [
           Text(L.t('pwEchoPickSpelling'), textAlign: TextAlign.center),
           if (_study && _target == 'zh')
-            Text(
-              L.t('pgStudyOptionsAreShownInPinyin'),
-            ),
+            Text(L.t('pgStudyOptionsAreShownInPinyin')),
           ListeningPromptStatus(
             controller: _sound,
             soundOn: _voice?.soundOn() ?? false,
@@ -627,13 +681,20 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
   Widget _result(BuildContext context, double h) => SizedBox(
     height: h,
-    child: LevelResult(
+    child: LevelResult.rankedRound(
       passed: _passed,
-      level: _levelPlayed,
+      countedWin: _countedWin,
+      playedLevel: _levelPlayed,
+      ladder: _ladder,
       score:
           '${L.t('hud_correct')}: $_hits / ${_rounds.length} · ${L.t('hud_errors')}: $_errors',
-      onNext: _start,
-      onSettings: () => setState(() => _phase = EchoPhase.config),
+      next: () {
+        if (_ladder.lastUnlock?.from != _levelPlayed) {
+          _ladder.selectForSetup(_levelPlayed);
+        }
+        unawaited(_start());
+      },
+      settings: () => setState(() => _phase = EchoPhase.config),
     ),
   );
 

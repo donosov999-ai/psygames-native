@@ -19,9 +19,11 @@ import '../../shell/listening_prompt.dart';
 import '../../shell/noise.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/voice.dart';
 import '../cloze/model.dart';
 import '../cloze/phrase_bank.dart';
+import '../hearing_common/setup_notice.dart';
 import '../languages/json_asset.dart';
 import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
@@ -101,6 +103,7 @@ class _DictationScreenState extends State<DictationScreen> {
 
   DictationPhase _phase = DictationPhase.config;
   String _targetLang = 'en';
+  bool _draftLanguage = false;
   List<DictationPhrase> _phrases = const [];
   DictationLevelParams _params = dictationLevelParams(1);
   int _idx = 0;
@@ -111,6 +114,7 @@ class _DictationScreenState extends State<DictationScreen> {
   int _levelPlayed = 1;
   int _startMs = 0;
   bool _passed = false;
+  bool _countedWin = false;
   TypingState? _typing;
   int? _errorAt;
 
@@ -198,7 +202,7 @@ class _DictationScreenState extends State<DictationScreen> {
       _targetLang = langs.contains(fromStep)
           ? fromStep
           : (_base == 'en' ? 'es' : 'en');
-      if (!GamePreset.isPreset) {
+      if (!GamePreset.isPreset && !langs.contains(fromStep)) {
         final saved = widget.state.get(_langKey);
         if (saved != null && langs.contains(saved)) _targetLang = saved;
       }
@@ -208,16 +212,24 @@ class _DictationScreenState extends State<DictationScreen> {
   }
 
   Future<void> _checkVoice() async {
-    final b = await _voice?.blockedReason(_target);
-    if (mounted) setState(() => _block = b);
+    final target = _target;
+    final b = await _voice?.blockedReason(target);
+    if (mounted && target == _target) setState(() => _block = b);
+  }
+
+  Future<void> _saveLanguage() async {
+    if (!_draftLanguage || GamePreset.autostart || GamePreset.isTransit) return;
+    _draftLanguage = false;
+    await widget.state.set(_langKey, _target);
   }
 
   Future<void> _pickLang(String code) async {
+    if (_preparing) return;
     setState(() {
       _targetLang = code;
       _noWords = false;
+      _draftLanguage = true;
     });
-    await widget.state.set(_langKey, code);
     await _checkVoice();
   }
 
@@ -281,6 +293,7 @@ class _DictationScreenState extends State<DictationScreen> {
       });
       return;
     }
+    LessonUsed.reset();
     setState(() {
       _params = p;
       _noWords = false;
@@ -294,6 +307,8 @@ class _DictationScreenState extends State<DictationScreen> {
       _startMs = _now;
       _phase = DictationPhase.playing;
     });
+    await _saveLanguage();
+    if (!mounted || _phase != DictationPhase.playing) return;
     await _present();
   }
 
@@ -436,8 +451,9 @@ class _DictationScreenState extends State<DictationScreen> {
       'target_lang': _target,
       'weak_keys': const <String>[],
     };
+    var counted = false;
     if (s.passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: s.cpm,
         timeSeconds: secs.round(),
         errors: _typos,
@@ -458,6 +474,7 @@ class _DictationScreenState extends State<DictationScreen> {
     if (mounted) {
       setState(() {
         _passed = s.passed;
+        _countedWin = counted;
         _phase = DictationPhase.result;
       });
     }
@@ -541,8 +558,16 @@ class _DictationScreenState extends State<DictationScreen> {
       );
     }
     final playing = _phase == DictationPhase.playing;
+    final home = showPersonalGameHome(_phase == DictationPhase.config);
     return GameShell(
       title: L.t('dictation'),
+      allowPause: !home,
+      startAction: home
+          ? GameStartAction(
+              key: const Key('dict-start'),
+              onTap: _canStart ? _start : null,
+            )
+          : null,
       onBack: () => Navigator.of(context).maybePop(),
       onLesson: _openLesson,
       hud: !playing
@@ -564,7 +589,7 @@ class _DictationScreenState extends State<DictationScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          DictationPhase.config => _config(context, h),
+          DictationPhase.config => _config(context, h, shellOwnsStart: home),
           DictationPhase.playing => _playing(context, h),
           DictationPhase.result => _result(context, h),
         },
@@ -583,29 +608,62 @@ class _DictationScreenState extends State<DictationScreen> {
               ],
             )
           : null,
-      toolbar: playing ? _answer(context) : null,
+      toolbar: playing
+          ? _answer(context)
+          : home && (!_keyboard || _block != null || _noWords)
+          ? Column(mainAxisSize: MainAxisSize.min, children: _setupNotices())
+          : null,
     );
   }
 
-  Widget _warn(Key key, IconData icon, String text) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: Row(
-      key: key,
-      children: [
-        Icon(icon, color: _bad),
-        const SizedBox(width: 8),
-        Expanded(child: Text(text)),
-      ],
-    ),
-  );
+  List<Widget> _setupNotices() => [
+    if (!_keyboard)
+      HearingSetupNotice(
+        key: const Key('dict-keyboard-warning'),
+        icon: Icons.desktop_windows_outlined,
+        message: L.t('dictationNeedsKeyboard'),
+      ),
+    if (_block != null)
+      HearingSetupNotice(
+        key: const Key('dict-voice-warning'),
+        icon: Icons.volume_off,
+        message: _block == VoiceBlock.soundOff
+            ? L.t('voiceSoundOff')
+            : L.f('voiceMissingLang', {'lang': _names.name(_target)}),
+      ),
+    if (_noWords)
+      HearingSetupNotice(
+        icon: Icons.info_outline,
+        message: L.t('pgStudyThereAreNoPhrasesWith'),
+      ),
+  ];
 
-  Widget _config(BuildContext context, double h) {
+  bool get _canStart => !_preparing;
+
+  Widget _config(
+    BuildContext context,
+    double h, {
+    required bool shellOwnsStart,
+  }) {
     final theme = Theme.of(context);
     return SizedBox(
       height: h,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          if (shellOwnsStart)
+            GameSetupLead.ranked(
+              slug: 'dictation',
+              icon: Icons.headphones_outlined,
+              ladder: _ladder,
+              onPick: (level) {
+                if (_preparing) return;
+                setState(() {
+                  _ladder.selectForSetup(level);
+                  _noWords = false;
+                });
+              },
+            ),
           Text(L.t('dictation'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(L.t('dictationConfigDesc'), style: theme.textTheme.bodySmall),
@@ -627,32 +685,14 @@ class _DictationScreenState extends State<DictationScreen> {
             '${L.t('level')} ${_ladder.level}',
             style: theme.textTheme.titleMedium,
           ),
-          if (!_keyboard)
-            _warn(
-              const Key('dict-keyboard-warning'),
-              Icons.desktop_windows_outlined,
-              L.t('dictationNeedsKeyboard'),
-            ),
-          if (_block != null)
-            _warn(
-              const Key('dict-voice-warning'),
-              Icons.volume_off,
-              _block == VoiceBlock.soundOff
-                  ? L.t('voiceSoundOff')
-                  : L
-                        .t('voiceMissingLang')
-                        .replaceAll('{lang}', _names.name(_target)),
-            ),
+          if (!shellOwnsStart) ..._setupNotices(),
           const SizedBox(height: 16),
-          if (_noWords)
-            Text(
-              L.t('pgStudyThereAreNoPhrasesWith'),
+          if (!shellOwnsStart)
+            FilledButton(
+              key: const Key('dict-start'),
+              onPressed: _canStart ? _start : null,
+              child: Text(L.t('start')),
             ),
-          FilledButton(
-            key: const Key('dict-start'),
-            onPressed: _preparing ? null : _start,
-            child: Text(L.t('start')),
-          ),
         ],
       ),
     );
@@ -706,12 +746,19 @@ class _DictationScreenState extends State<DictationScreen> {
     final s = dictationSummary(_chars, _typos, (_now - _startMs) / 1000);
     return SizedBox(
       height: h,
-      child: LevelResult(
+      child: LevelResult.rankedRound(
         passed: _passed,
-        level: _levelPlayed,
+        countedWin: _countedWin,
+        playedLevel: _levelPlayed,
+        ladder: _ladder,
         score: '${s.cpm} · ${s.accuracy}% · ${L.t('hud_errors')}: $_typos',
-        onNext: _start,
-        onSettings: () => setState(() => _phase = DictationPhase.config),
+        next: () {
+          if (_ladder.lastUnlock?.from != _levelPlayed) {
+            _ladder.selectForSetup(_levelPlayed);
+          }
+          unawaited(_start());
+        },
+        settings: () => setState(() => _phase = DictationPhase.config),
       ),
     );
   }
