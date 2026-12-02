@@ -108,6 +108,8 @@ class HubModeGroup {
     this.modeLabels = const {},
     this.modeDescriptions = const {},
     this.unrankedRoutes = const {},
+    this.nativeHomes = false,
+    this.art = const {},
   });
   final String titleKey;
   final List<String> routes;
@@ -115,6 +117,8 @@ class HubModeGroup {
   final Map<String, String> modeLabels;
   final Map<String, String> modeDescriptions;
   final Set<String> unrankedRoutes;
+  final bool nativeHomes;
+  final Map<String, String> art;
 }
 
 /// A visual band on the hub page. It never combines or rewrites game routes.
@@ -289,7 +293,8 @@ class _HubScreenState extends State<HubScreen> {
   bool _adaptiveOrder = true;
   final _groupMembers = <String, List<HubCard>>{};
   final _groupRepresentatives = <String, HubCard>{};
-  final _nativeSuiteRoutes = <String>{};
+  final _nativeModeRoutes = <String>{};
+  final _modeArtwork = <String, String>{};
   final _unrankedModes = <String>{};
   Map<String, dynamic> _icons = const {};
   Map<String, dynamic> _hubArt = const {};
@@ -520,6 +525,8 @@ class _HubScreenState extends State<HubScreen> {
             byRoute[route]!,
       ];
       _unrankedModes.addAll(group.unrankedRoutes);
+      if (group.nativeHomes) _nativeModeRoutes.addAll(group.routes);
+      _modeArtwork.addAll(group.art);
       final primary = modes.first;
       final representative = HubCard(
         route: primary.route,
@@ -596,7 +603,7 @@ class _HubScreenState extends State<HubScreen> {
     });
     final resume = context.getInheritedWidgetOfExactType<HubModeResume>();
     final mode = resume?.route;
-    if (mode != null && _nativeSuiteRoutes.contains(mode)) {
+    if (mode != null && _nativeModeRoutes.contains(mode)) {
       final group = _groupRepresentatives[mode];
       if (group != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -627,11 +634,11 @@ class _HubScreenState extends State<HubScreen> {
           !modes.any((mode) => cards.containsKey(mode.route))) {
         continue;
       }
-      _nativeSuiteRoutes.addAll(modes.map((mode) => mode.route));
       groups.add(
         HubModeGroup(
           suite.titleKey,
           [for (final mode in modes) mode.route],
+          nativeHomes: true,
           modeLabels: {for (final mode in modes) mode.route: mode.labelKey},
           extras: [
             for (final mode in modes)
@@ -734,6 +741,7 @@ class _HubScreenState extends State<HubScreen> {
       name: card.name,
       description: card.desc,
       art:
+          _modeArtwork[card.route] ??
           HubArt.resolve(_hubArt, card.route, brightness) ??
           (modeIcon == null ? null : 'assets/game_icons/$modeIcon'),
       icon: hubIcon(card.icon),
@@ -758,7 +766,7 @@ class _HubScreenState extends State<HubScreen> {
     var params = const <String, String>{};
     String? resumeMode;
     final group = _groupMembers[route];
-    final nativeHome = _nativeSuiteRoutes.contains(route);
+    final nativeHome = _nativeModeRoutes.contains(route);
     if (group != null) {
       final q = _query.trim().toLowerCase();
       final matched =

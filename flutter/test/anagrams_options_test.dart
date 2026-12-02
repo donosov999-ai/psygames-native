@@ -123,7 +123,13 @@ void main() {
   }
 
   testWidgets('тема фильтрует слово, а выключатель убирает подсказку', (tester) async {
-    await boot(tester, await state());
+    final shared = await state();
+    if (languageLearningPilot) {
+      // The first bundled Russian band contains no 3–4 letter animals.
+      // Open the band that actually offers them without bypassing the course.
+      await LearningStore(shared, now: DateTime.now).setStart('ru', 1);
+    }
+    await boot(tester, shared);
     await pick(tester, 'anagram-theme-animals');
     await pick(tester, 'anagram-hints-off');
     await start(tester);
@@ -141,6 +147,21 @@ void main() {
     }
     expect(find.byTooltip(L.t('btn_hint')), findsNothing);
   });
+
+  testWidgets('пустая тема оставляет настройки доступными', (tester) async {
+    final shared = await state();
+    await LearningStore(shared, now: DateTime.now).setStart('ru', 0);
+    await boot(tester, shared);
+    await pick(tester, 'anagram-theme-animals');
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pumpAndSettle();
+    expect(find.text(L.t('pgStudyNoWordsFitThisRound')), findsOneWidget);
+    expect(find.byType(AnagramBoard), findsNothing);
+    expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
+    await pick(tester, 'anagram-theme-all');
+    expect(find.text(L.t('pgStudyNoWordsFitThisRound')), findsNothing);
+    await start(tester);
+  }, skip: !languageLearningPilot);
 
   testWidgets('двуязычие: 12 шагов, родной первый, затем иностранный', (tester) async {
     await boot(tester, await state());

@@ -42,7 +42,8 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
   /// Отклик хода — через общий выключатель «Вибрация» (образец «Матрицы памяти», задача 792432f8).
   late final AppHaptics _haptics = AppHaptics(widget.state);
   late LevelLadder _ladder;
-  late final String _lang = widget.locale ?? anagramWordLang(widget.state, AnagramMode.all);
+  late String _lang = widget.locale ?? anagramWordLang(widget.state, AnagramMode.all);
+  final _draftLanguage = AnagramLanguageDraft();
   WordBank? _bank;
   bool _ready = false;
   bool get _generated => languageLearningPilot && const {'zh', 'hi'}.contains(_lang);
@@ -59,7 +60,8 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
   bool _wrong = false;
   int _hintsUsed = 0;
   bool _finishing = false;
-  int? _wonLevel;
+  int? _completedLevel;
+  bool _countedWin = false;
 
   static const _hintsPerRound = 3;
 
@@ -72,7 +74,14 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
+    if (!mounted) return;
+    await _loadContent();
+    if (mounted && languageLearningPilot && GamePreset.autostart) await _start();
+  }
+
+  Future<void> _loadContent() async {
     final bank = _generated ? null : await WordBank.load(_lang);
+    _learning = null;
     if (languageLearningPilot && (_generated || bank?.locale == _lang)) {
       final learning = PuzzleLearning(widget.state, _lang);
       await learning.load();
@@ -84,13 +93,18 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
       _ready = true;
       _deal(personalize: false);
     });
-    if (languageLearningPilot && GamePreset.autostart) await _start();
   }
 
   Future<void> _start() async {
     if (_starting) return;
     _starting = true;
     try {
+      final nextLang = _draftLanguage.of(_lang);
+      if (nextLang != _lang) {
+        _lang = nextLang;
+        await _loadContent();
+        if (!mounted) return;
+      }
       final learning = _learning;
       if (learning != null && !await learning.prepare(context)) return;
       if (!mounted) return;
@@ -99,6 +113,7 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
         _started = _pack != null;
       });
       if (!_started && _generated) showLearningEmpty(context);
+      if (_started) await _draftLanguage.save(widget.state, _lang);
     } finally {
       _starting = false;
     }
@@ -126,7 +141,8 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
     _hintsUsed = 0;
     _wrong = false;
     _finishing = false;
-    _wonLevel = null;
+    _completedLevel = null;
+    _countedWin = false;
     // Новая раскладка — отметка разбора снимается: следующая партия зачётная.
     if (_started || !identical(previous, pack)) LessonUsed.reset();
   }
@@ -183,8 +199,11 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
       final played = _ladder.level;
       final counted = await _ladder.win();
       if (!mounted) return;
-      if (counted && !GamePreset.isWarmup) {
-        setState(() => _wonLevel = played);
+      if (!GamePreset.isWarmup && !GamePreset.isTransit) {
+        setState(() {
+          _completedLevel = played;
+          _countedWin = counted;
+        });
       } else {
         _nextRound();
       }
@@ -192,6 +211,10 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
   }
 
   void _nextRound() => setState(() {
+    if (_completedLevel case final played?
+        when !_countedWin || _ladder.lastUnlock?.from != played) {
+      _ladder.selectForSetup(played);
+    }
     _deal();
     if (_pack == null) _started = false;
   });
@@ -287,17 +310,30 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
     if (!_started || pack == null) {
       return GameShell(
         title: L.t('anagramAllWords'),
-        onLesson: _ladder.level <= 3 && _lessonSteps.length > 1 ? _openLesson : null,
+        allowPause: false,
+        startAction: GameStartAction(onTap: _start),
+        onLesson: _draftLanguage.of(_lang) == _lang &&
+            _ladder.level <= 3 && _lessonSteps.length > 1 ? _openLesson : null,
         hud: [HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined)],
         field: (context, h) => AnagramSetup(
           state: widget.state,
           mode: AnagramMode.all,
           level: _ladder.level,
-          lang: _lang,
+          lang: _draftLanguage.of(_lang),
           height: h,
           packCount: _bank?.packCount,
           learning: _generated,
-          onStart: _start,
+          ladder: _ladder,
+          onLanguage: (lang) {
+            if (!_starting) setState(() => _draftLanguage.value = lang);
+          },
+          onLevel: (level) {
+            if (_starting) return;
+            setState(() {
+              _ladder.selectForSetup(level);
+              _deal(personalize: false);
+            });
+          },
         ),
       );
     }
@@ -337,14 +373,15 @@ class _AllWordsScreenState extends State<AllWordsScreen> {
         // Выбор режима — иначе остальные три игры анаграмм недостижимы (см. mode_switch.dart).
         if (anagramModeSwitchShown) anagramModeAction(context, widget.state, AnagramMode.all),
       ]),
-      toolbar: _wonLevel != null ? LevelResult.adapt(LevelOutcomeAdapter(
+      toolbar: _completedLevel != null ? LevelResult.rankedRound(
         layout: GameOutcomeLayout.inline,
         passed: true,
-        playedLevel: _wonLevel,
-        advanceLadder: _ladder,
+        countedWin: _countedWin,
+        playedLevel: _completedLevel!,
+        ladder: _ladder,
         score: '${L.t('label_found')} · ${_found.length}/${pack.words.length}',
-        playNext: _nextRound,
-      )) : Padding(
+        next: _nextRound,
+      ) : Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Row(
           children: [

@@ -18,7 +18,6 @@ import 'package:psygames_flutter/games/anagrams/word_lang.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/restart_scope.dart';
-import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -190,11 +189,8 @@ void main() {
               await tester.tap(basics);
               await tester.pump();
             }
-          } else if (find.descendant(
-            of: find.byType(SetupScroll),
-            matching: find.text(L.t('start')).hitTestable(),
-          ).evaluate().isNotEmpty) {
-            await tester.tap(find.text(L.t('start')));
+          } else if (find.byKey(const Key('game-start')).hitTestable().evaluate().isNotEmpty) {
+            await tester.tap(find.byKey(const Key('game-start')));
             await tester.pump();
           }
           if (find.byType(board).evaluate().isNotEmpty) break;

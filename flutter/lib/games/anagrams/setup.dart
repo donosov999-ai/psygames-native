@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart' show HubCardTap;
 import '../../shell/l10n.dart';
-import '../../shell/restart_scope.dart';
+import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
 import '../languages/lang_names.dart';
 import 'mode_switch.dart';
+import 'mode_thumbs.dart';
 import 'model.dart';
 import 'options.dart';
 import 'word_lang.dart';
@@ -19,7 +20,9 @@ class AnagramSetup extends StatefulWidget {
     required this.level,
     required this.lang,
     required this.height,
-    required this.onStart,
+    required this.ladder,
+    required this.onLevel,
+    required this.onLanguage,
     this.learning = false,
     this.packCount,
     this.ringCount,
@@ -38,7 +41,9 @@ class AnagramSetup extends StatefulWidget {
   final int level;
   final String lang;
   final double height;
-  final VoidCallback onStart;
+  final LevelLadder ladder;
+  final ValueChanged<int> onLevel;
+  final ValueChanged<String> onLanguage;
   final bool learning;
   final int? packCount;
   final int? ringCount;
@@ -102,16 +107,6 @@ class _AnagramSetupState extends State<AnagramSetup> {
         .pop(HubCardTap(anagramModeRoute(mode), replace: true));
   }
 
-  Future<void> _pickLang(String lang) async {
-    if (lang == widget.lang) return;
-    await widget.state.set(
-      anagramWordLangKey(widget.state.activeProfile),
-      lang,
-    );
-    if (!mounted) return;
-    RestartScope.of(context)?.call();
-  }
-
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -120,8 +115,16 @@ class _AnagramSetupState extends State<AnagramSetup> {
         : widget.packCount;
     return SetupScroll(
       height: widget.height,
-      onStart: widget.onStart,
+      onStart: null,
+      shellOwnsStart: true,
       children: [
+        GameSetupLead.ranked(
+          slug: 'anagrams',
+          icon: Icons.shuffle_rounded,
+          art: anagramModeThumb(widget.mode, widget.state.activeProfile),
+          ladder: widget.ladder,
+          onPick: widget.onLevel,
+        ),
         Text(
           L.t('anagramsDesc'),
           textAlign: TextAlign.center,
@@ -220,7 +223,7 @@ class _AnagramSetupState extends State<AnagramSetup> {
                 (lang, _names.label(lang), 'anagram-setup-lang-$lang'),
             ],
             value: widget.lang,
-            onPick: (lang) => _pickLang(lang),
+            onPick: widget.onLanguage,
           ),
         ],
       ],

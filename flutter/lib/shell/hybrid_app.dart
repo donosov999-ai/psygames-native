@@ -43,6 +43,7 @@ import '../games/stroop/screen.dart';
 import '../games/submarines/screen.dart';
 import '../games/one_line/screen.dart';
 import '../games/anagrams/screen.dart';
+import '../games/anagrams/hub_group.dart';
 import '../games/anagrams/all_words_screen.dart';
 import '../games/anagrams/crossword_screen.dart';
 import '../games/anagrams/ring_screen.dart';
@@ -477,6 +478,7 @@ class HybridApp extends StatefulWidget {
               gradient: const [Color(0xFF8B5CF6), Color(0xFFEC4899)],
               header: const WarmupBridgeHeader(bridgeId: 'words', accent: Color(0xFF8B5CF6)),
               isNative: native.containsKey,
+              modeGroups: [anagramHubGroup(s.activeProfile)],
             ),
         '/games/languages-hub': (s) => HubScreen(
               state: s,

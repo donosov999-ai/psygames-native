@@ -61,6 +61,23 @@ List<String> anagramLangsOf(AnagramMode mode) => [
 /// Ключ выбора — `wordLangKey('anagrams', профиль)` веба: по игре И по профилю.
 String anagramWordLangKey(String profile) => 'psygames_anagrams_wordlang_$profile';
 
+/// Manual choices from the mode home are committed only after play starts.
+class AnagramLanguageDraft {
+  String? value;
+
+  String of(String current) => value ?? current;
+
+  Future<void> save(SharedState state, String playedLanguage) async {
+    final chosen = value;
+    if (chosen == null || chosen != playedLanguage ||
+        GamePreset.autostart || anagramWordLangFromStep()) {
+      return;
+    }
+    await state.set(anagramWordLangKey(state.activeProfile), chosen);
+    if (value == chosen) value = null;
+  }
+}
+
 bool _ofGame(String? l) => l != null &&
     (anagramGameLangs.contains(l) || (languageLearningPilot && L.locales.contains(l)));
 

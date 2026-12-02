@@ -42,8 +42,9 @@ class _RingScreenState extends State<RingScreen> {
   /// Отклик хода — через общий выключатель «Вибрация» (образец «Матрицы памяти», задача 792432f8).
   late final AppHaptics _haptics = AppHaptics(widget.state);
   late LevelLadder _ladder;
-  late final String _lang =
+  late String _lang =
       widget.locale ?? anagramWordLang(widget.state, AnagramMode.square);
+  final _draftLanguage = AnagramLanguageDraft();
   RingPacks? _packs;
   bool _ready = false;
   bool get _generated =>
@@ -61,7 +62,8 @@ class _RingScreenState extends State<RingScreen> {
   bool _wrong = false;
   int _hintsUsed = 0;
   bool _finishing = false;
-  int? _wonLevel;
+  int? _completedLevel;
+  bool _countedWin = false;
 
   static const _hintsPerRound = 2;
 
@@ -77,7 +79,16 @@ class _RingScreenState extends State<RingScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
+    if (!mounted) return;
+    await _loadContent();
+    if (mounted && languageLearningPilot && GamePreset.autostart) {
+      await _start();
+    }
+  }
+
+  Future<void> _loadContent() async {
     final packs = _generated ? null : await RingPacks.load(_lang);
+    _learning = null;
     if (languageLearningPilot && (_generated || packs?.locale == _lang)) {
       final learning = PuzzleLearning(
         widget.state,
@@ -91,15 +102,24 @@ class _RingScreenState extends State<RingScreen> {
     setState(() {
       _packs = packs;
       _ready = true;
-      if (packs != null) _deal(personalize: false);
+      if (packs != null) {
+        _deal(personalize: false);
+      } else {
+        _ring = null;
+      }
     });
-    if (languageLearningPilot && GamePreset.autostart) await _start();
   }
 
   Future<void> _start() async {
     if (_starting) return;
     _starting = true;
     try {
+      final nextLang = _draftLanguage.of(_lang);
+      if (nextLang != _lang) {
+        _lang = nextLang;
+        await _loadContent();
+        if (!mounted) return;
+      }
       final learning = _learning;
       if (learning != null && !await learning.prepare(context)) return;
       if (!mounted) return;
@@ -108,6 +128,7 @@ class _RingScreenState extends State<RingScreen> {
         _started = _ring != null;
       });
       if (!_started && _generated) showLearningEmpty(context);
+      if (_started) await _draftLanguage.save(widget.state, _lang);
     } finally {
       _starting = false;
     }
@@ -134,7 +155,8 @@ class _RingScreenState extends State<RingScreen> {
     _hintsUsed = 0;
     _wrong = false;
     _finishing = false;
-    _wonLevel = null;
+    _completedLevel = null;
+    _countedWin = false;
     // Новое кольцо — отметка разбора снимается: следующая партия зачётная.
     if (_started || !identical(previous, ring)) LessonUsed.reset();
   }
@@ -194,8 +216,11 @@ class _RingScreenState extends State<RingScreen> {
     final played = _ladder.level;
     final counted = await _ladder.win();
     if (!mounted) return;
-    if (counted && !GamePreset.isWarmup) {
-      setState(() => _wonLevel = played);
+    if (!GamePreset.isWarmup && !GamePreset.isTransit) {
+      setState(() {
+        _completedLevel = played;
+        _countedWin = counted;
+      });
     } else {
       _nextRound();
     }
@@ -203,6 +228,10 @@ class _RingScreenState extends State<RingScreen> {
 
   void _nextRound() {
     setState(() {
+      if (_completedLevel case final played?
+          when !_countedWin || _ladder.lastUnlock?.from != played) {
+        _ladder.selectForSetup(played);
+      }
       _deal();
       _started = _ring != null;
     });
@@ -223,6 +252,8 @@ class _RingScreenState extends State<RingScreen> {
       _hintsUsed++;
       _solved.add(next);
     });
+    // The full remaining word was revealed, not solved by the player.
+    if (_solved.length == 4) LessonUsed.mark();
     await _finishIfComplete();
   }
 
@@ -301,7 +332,12 @@ class _RingScreenState extends State<RingScreen> {
     if (!_started || ring == null) {
       return GameShell(
         title: L.t('anagramSquare'),
-        onLesson: _ladder.level <= 3 && _lessonSteps.length > 1
+        allowPause: false,
+        startAction: GameStartAction(onTap: _start),
+        onLesson:
+            _draftLanguage.of(_lang) == _lang &&
+                _ladder.level <= 3 &&
+                _lessonSteps.length > 1
             ? _openLesson
             : null,
         hud: [
@@ -315,11 +351,21 @@ class _RingScreenState extends State<RingScreen> {
           state: widget.state,
           mode: AnagramMode.square,
           level: _ladder.level,
-          lang: _lang,
+          lang: _draftLanguage.of(_lang),
           height: h,
           ringCount: _packs?.rings.length,
           learning: _generated,
-          onStart: _start,
+          ladder: _ladder,
+          onLanguage: (lang) {
+            if (!_starting) setState(() => _draftLanguage.value = lang);
+          },
+          onLevel: (level) {
+            if (_starting) return;
+            setState(() {
+              _ladder.selectForSetup(level);
+              _deal(personalize: false);
+            });
+          },
         ),
       );
     }
@@ -371,16 +417,15 @@ class _RingScreenState extends State<RingScreen> {
             anagramModeAction(context, widget.state, AnagramMode.square),
         ],
       ),
-      toolbar: _wonLevel != null
-          ? LevelResult.adapt(
-              LevelOutcomeAdapter(
-                layout: GameOutcomeLayout.inline,
-                passed: true,
-                playedLevel: _wonLevel,
-                advanceLadder: _ladder,
-                score: '${L.t('label_found')} · ${_solved.length}/4',
-                playNext: _nextRound,
-              ),
+      toolbar: _completedLevel != null
+          ? LevelResult.rankedRound(
+              layout: GameOutcomeLayout.inline,
+              passed: true,
+              countedWin: _countedWin,
+              playedLevel: _completedLevel!,
+              ladder: _ladder,
+              score: '${L.t('label_found')} · ${_solved.length}/4',
+              next: _nextRound,
             )
           : Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),

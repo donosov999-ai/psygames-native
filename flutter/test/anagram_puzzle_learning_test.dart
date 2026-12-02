@@ -15,6 +15,7 @@ import 'package:psygames_flutter/games/anagrams/teach.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -206,6 +207,14 @@ void main() {
         introduced.values.every((word) => word.formRecognized == true),
         isTrue,
       );
+      final result = tester.widget<LevelResult>(find.byType(LevelResult));
+      expect(result.passed, isTrue);
+      // These vocabulary probes disable victory effects; in the app the
+      // shared result plays the journey and then continues automatically.
+      final continueRound = find.byKey(const Key('level-result-next'));
+      expect(continueRound.hitTestable(), findsOneWidget);
+      await tester.tap(continueRound);
+      await tester.pumpAndSettle();
       final next = tester.widget<RingBoard>(find.byType(RingBoard));
       expect(next.solved, isEmpty);
       expect(
