@@ -48,6 +48,13 @@ const _steps = [
     'est_duration_sec': 75,
   },
   {
+    'game_id': 'puzzles',
+    'game_route': '/games/puzzles',
+    'mode': 'Palisade',
+    'settings': {'level': 1},
+    'est_duration_sec': 45,
+  },
+  {
     'game_id': 'corsi',
     'game_route': '/games/corsi',
     'mode': 'forward',
@@ -283,7 +290,8 @@ void main() {
         // Press Start on the intermission, not "skip next"; that action
         // intentionally advances a second step.
         final bridgeDeadline = DateTime.now().add(const Duration(seconds: 20));
-        while (bridgeStart.evaluate().isEmpty && next.evaluate().isEmpty) {
+        while (bridgeStart.hitTestable().evaluate().isEmpty &&
+            next.evaluate().isEmpty) {
           expect(
             find.byKey(const Key('skip-step-failed')),
             findsNothing,
@@ -294,8 +302,8 @@ void main() {
             fail('neither the bridge nor the next game opened');
           }
         }
-        if (bridgeStart.evaluate().isNotEmpty) {
-          await t.tap(bridgeStart);
+        if (bridgeStart.hitTestable().evaluate().isNotEmpty) {
+          await t.tap(bridgeStart.hitTestable());
         }
         await waitFor(next);
         await waitFor(skip);
@@ -393,8 +401,18 @@ void main() {
       await waitFor(replace);
       await t.tap(replace);
       await waitFor(find.byType(MemoryMatrixScreen));
-      await t.pump(const Duration(milliseconds: 600));
-      expect(find.byType(CorsiScreen), findsNothing);
+      final outgoing = find.byType(CorsiScreen);
+      final routeDeadline = DateTime.now().add(const Duration(seconds: 6));
+      while (outgoing.evaluate().isNotEmpty &&
+          DateTime.now().isBefore(routeDeadline)) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(
+        outgoing,
+        findsNothing,
+        reason: 'replacement settles before measuring shared buttons',
+      );
+      await t.pump(const Duration(milliseconds: 100));
       expect(GamePreset.str('wuRun'), runId);
       expect(GamePreset.str('wuStep'), '1');
       expect(GamePreset.str('wuAttempt'), isNot(replacedAttempt));
@@ -442,7 +460,7 @@ void main() {
       expect(GamePreset.str('wuAttempt'), breathAttempt);
       expect(currentCue(), isNot(beforeCue));
       expect(readSessions(state, const {}), isEmpty);
-      await skipTo(find.byType(CorsiScreen), dimmed: true);
+      await skipTo(find.byType(PuzzlesScreen), dimmed: true);
       expect(GamePreset.str('wuStep'), '3');
       expect(GamePreset.str('wuRun'), runId);
       expect(GamePreset.flag('dim'), isFalse);
@@ -450,6 +468,50 @@ void main() {
       expect(stepSurface(), lightSurface);
       expect(appThemeMode(state), ThemeMode.light);
       expect(state.get('psygames_theme_override'), 'light');
+
+      expect(GamePreset.str('mode'), 'Palisade');
+      final semantics = t.ensureSemantics();
+      final board = find.byKey(const Key('board'));
+      await waitFor(board);
+      final palisadeAttempt = GamePreset.str('wuAttempt');
+      final stars = state.get('psygames_puzzles_palisade_stars_nzt48');
+      expect(find.text('1/4'), findsOneWidget);
+      await t.tap(find.bySemanticsLabel(L.t('puzzleShowSolution')));
+      final retry = find.byKey(const Key('puzzle-solution-retry'));
+      await waitFor(retry);
+      expect(PuzzlesScreen.debugEngine!.status, 1);
+      expect(find.byKey(const Key('next')), findsNothing);
+      expect(GamePreset.str('wuAttempt'), palisadeAttempt);
+      expect(GamePreset.str('wuStep'), '3');
+      expect(readSessions(state, const {}), isEmpty);
+      expect(state.get('psygames_puzzles_palisade_stars_nzt48'), stars);
+      await t.tap(retry);
+      await t.pump(const Duration(milliseconds: 600));
+      expect(retry, findsNothing);
+      expect(PuzzlesScreen.debugEngine!.status, 0);
+      expect(find.text('1/4'), findsOneWidget);
+      expect(GamePreset.str('wuAttempt'), palisadeAttempt);
+      expect(GamePreset.str('wuStep'), '3');
+      expectSameSlot();
+
+      // Check real touch input before skipping the retried board, not only
+      // a changed label. Palisade accepts taps near internal borders.
+      final engine = PuzzlesScreen.debugEngine!;
+      final basePos = engine.statePos;
+      final area = t.getRect(board);
+      for (final (x, y) in [(.22, .13), (.32, .13), (.41, .13), (.50, .30)]) {
+        if (engine.statePos > basePos) break;
+        await t.tapAt(area.topLeft + Offset(area.width * x, area.height * y));
+        await t.pump();
+      }
+      expect(engine.statePos, greaterThan(basePos));
+      semantics.dispose();
+      await skipTo(find.byType(CorsiScreen));
+      expect(GamePreset.str('wuStep'), '4');
+      expect(GamePreset.str('wuRun'), runId);
+      expect(GamePreset.str('wuAttempt'), isNot(palisadeAttempt));
+      expect(readSessions(state, const {}), isEmpty);
+      expect(state.get('psygames_puzzles_palisade_stars_nzt48'), stars);
       expect(GamePreset.str('mode'), 'forward');
       expect(GamePreset.isPreset, isTrue);
       await playCorsiRound(
