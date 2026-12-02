@@ -191,9 +191,15 @@ class AnswerFeedback {
     _disposed = true;
     _seq++;
     _cancelWait();
-    _clearVisuals();
-    mark.dispose();
-    centerMark.dispose();
+    // The game can be unmounted while its shell overlay is still mounted.
+    // Stop input and timers now, but notify the overlay only after the
+    // synchronous frame teardown unlocks the widget tree. _clearVisuals
+    // won't replace a newer game's cue installed in the meantime.
+    await Future<void>.microtask(() {
+      _clearVisuals();
+      mark.dispose();
+      centerMark.dispose();
+    });
     await _audio.dispose();
   }
 }
@@ -266,7 +272,9 @@ class AnswerFeedbackOverlay extends StatelessWidget {
       child: ValueListenableBuilder<AnswerFeedback?>(
         valueListenable: AnswerFeedback.current,
         builder: (context, feedback, _) {
-          if (feedback == null || feedback._position != AnswerCuePosition.center) {
+          if (feedback == null ||
+              feedback._disposed ||
+              feedback._position != AnswerCuePosition.center) {
             return const SizedBox.shrink();
           }
           return ValueListenableBuilder<AnswerMarkState?>(

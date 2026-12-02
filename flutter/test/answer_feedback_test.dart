@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +30,33 @@ class _ReplaceAndSilence implements AnswerFeedbackAdapter {
   AnswerFeedbackDelivery adapt(AnswerMarkState signal) => AnswerFeedbackDelivery(
     center: (picked: 'rendered', correct: signal.correct, right: signal.right),
     hold: const Duration(milliseconds: 50),
+  );
+}
+
+class _FeedbackOwner extends StatefulWidget {
+  const _FeedbackOwner(this.feedback);
+
+  final AnswerFeedback feedback;
+
+  @override
+  State<_FeedbackOwner> createState() => _FeedbackOwnerState();
+}
+
+class _FeedbackOwnerState extends State<_FeedbackOwner> {
+  @override
+  void dispose() {
+    unawaited(widget.feedback.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GameShell(
+    title: 'Feedback',
+    field: (_, _) => AnswerMark(
+      feedback: widget.feedback,
+      value: 4,
+      child: const SizedBox.expand(),
+    ),
   );
 }
 
@@ -279,5 +308,52 @@ void main() {
     await t.pump(AnswerFeedback.hold);
     expect(done, isTrue);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('закрытие владельца во время отклика не уведомляет закрываемый экран', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await SharedState.open();
+    final feedback = AnswerFeedback(state, backend: _Sound());
+    Future<void> mount({required bool withOwner}) => t.pumpWidget(MaterialApp(
+      home: Stack(children: [
+        if (withOwner) _FeedbackOwner(feedback)
+        else const SizedBox.expand(),
+        // The shell overlay is still mounted while the old game closes.
+        ValueListenableBuilder<AnswerFeedback?>(
+          valueListenable: AnswerFeedback.current,
+          builder: (_, active, _) => Text(active == null ? 'idle' : 'active'),
+        ),
+      ]),
+    ));
+    await mount(withOwner: true);
+    var completed = false;
+    unawaited(feedback.show(4, 4).then((_) => completed = true));
+    await t.pump();
+    expect(find.byKey(const Key('answer-mark-good')), findsOneWidget);
+    expect(AnswerFeedback.current.value, same(feedback));
+    await mount(withOwner: false);
+    await t.pump(AnswerFeedback.hold);
+    expect(t.takeException(), isNull);
+    expect(completed, isTrue);
+    expect(AnswerFeedback.current.value, isNull);
+    expect(find.text('idle'), findsOneWidget);
+  });
+
+  testWidgets('поздняя очистка предыдущей игры не снимает новый отклик', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await SharedState.open();
+    final old = AnswerFeedback(state, backend: _Sound());
+    final next = AnswerFeedback(state, backend: _Sound());
+    final oldWait = old.show(1, 1);
+    final closing = old.dispose();
+    final nextWait = next.show(2, 2);
+    await closing;
+    await oldWait;
+    expect(AnswerFeedback.current.value, same(next));
+    expect(next.centerMark.value?.correct, 2);
+    await t.pump(AnswerFeedback.hold);
+    await nextWait;
+    await next.dispose();
+    expect(AnswerFeedback.current.value, isNull);
   });
 }
