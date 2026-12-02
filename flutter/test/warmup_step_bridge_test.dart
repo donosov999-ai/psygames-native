@@ -206,6 +206,67 @@ void main() {
       expect(skips, 1);
     });
 
+    testWidgets('два подтверждения одного диалога не закрывают страницу игры', (tester) async {
+      const owner = WarmupOwner('run', 6, 'attempt');
+      final info = ValueNotifier<WarmupStepInfo?>(
+        const WarmupStepInfo(idx: 6, total: 8, title: 'Пары слов', owner: owner),
+      );
+      addTearDown(info.dispose);
+      var requests = 0;
+      final navigation = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(MaterialApp(navigatorKey: navigation, home: const SizedBox()));
+      final route = MaterialPageRoute<void>(
+        builder: (_) => WarmupStepFrame(
+          info: info,
+          onSkip: () { requests++; return true; },
+          child: game(),
+        ),
+      );
+      navigation.currentState!.push(route);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('warmup-skip-step')));
+      await tester.pumpAndSettle();
+      final confirm = tester.widget<FilledButton>(
+        find.byKey(const Key('skip-step-confirm')),
+      ).onPressed!;
+      // Both callbacks may already have reached the UI queue before the
+      // dialog finishes its closing animation.
+      confirm();
+      confirm();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(requests, 1);
+      expect(route.isCurrent, isTrue);
+      expect(find.text('ИГРА'), findsOneWidget);
+    });
+
+    testWidgets('открытый диалог не пропускает новый шаг с другим владельцем', (tester) async {
+      const previous = WarmupOwner('run', 6, 'old');
+      const next = WarmupOwner('run', 7, 'new');
+      final info = ValueNotifier<WarmupStepInfo?>(
+        const WarmupStepInfo(idx: 6, total: 8, title: 'Пары слов', owner: previous),
+      );
+      addTearDown(info.dispose);
+      var requests = 0;
+      await tester.pumpWidget(MaterialApp(home: WarmupStepFrame(
+        info: info,
+        validateSkip: (snapshot) => snapshot?.owner == info.value?.owner,
+        onSkip: () { requests++; return true; },
+        child: game(),
+      )));
+      await tester.tap(find.byKey(const Key('warmup-skip-step')));
+      await tester.pumpAndSettle();
+      info.value = const WarmupStepInfo(idx: 7, total: 8, title: 'Корси', owner: next);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('skip-step-confirm')));
+      await tester.pumpAndSettle();
+      expect(requests, 0);
+      expect(find.textContaining('8/8'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('warmup-skip-step')));
+      await tester.pumpAndSettle();
+      expect(find.text(L.t('warmupFinish')), findsOneWidget);
+    });
+
     testWidgets('night chrome ends with the route and never overrides the game theme', (tester) async {
       final info = ValueNotifier<WarmupStepInfo?>(
         const WarmupStepInfo(idx: 1, total: 3, title: 'Дыхание', evening: true),

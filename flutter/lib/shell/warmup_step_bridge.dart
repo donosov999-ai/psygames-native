@@ -341,9 +341,21 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
     _StepIssue? issue;
     try {
       while (mounted) {
+        var answered = false;
         final choice = await showDialog<_StepAction>(
           context: context,
           builder: (c) {
+            final dialogRoute = ModalRoute.of(c);
+            void answer(_StepAction? action) {
+              // A second callback can still be queued while the dialog
+              // animates out. A second Navigator.pop would close the game.
+              if (answered || !c.mounted || dialogRoute?.isCurrent != true) {
+                return;
+              }
+              answered = true;
+              Navigator.of(c).pop(action);
+            }
+
             final dialog = AlertDialog(
               title: Text(L.t('skipStep'), key: const Key('skip-step-title')),
               content: switch (issue) {
@@ -356,18 +368,18 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
               actions: [
                 TextButton(
                   key: const Key('skip-step-stay'),
-                  onPressed: () => Navigator.of(c).pop(),
+                  onPressed: () => answer(null),
                   child: Text(L.t('btn_cancel')),
                 ),
                 if (issue != _StepIssue.replacement && i?.owner != null && widget.onReplace != null)
                   TextButton(
                     key: const Key('skip-step-replace'),
-                    onPressed: () => Navigator.of(c).pop(_StepAction.replace),
+                    onPressed: () => answer(_StepAction.replace),
                     child: Text(L.t('warmupReplaceGame')),
                   ),
                 FilledButton(
                   key: const Key('skip-step-confirm'),
-                  onPressed: () => Navigator.of(c).pop(_StepAction.skip),
+                  onPressed: () => answer(_StepAction.skip),
                   child: Text(i != null && i.total > 0 && i.idx + 1 == i.total
                       ? L.t('warmupFinish') : L.t('warmupNextGame')),
                 ),

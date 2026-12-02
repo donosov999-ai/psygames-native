@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/word_pairs/model.dart';
 import 'package:psygames_flutter/games/word_pairs/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
+import 'package:psygames_flutter/shell/compact_workout_art.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_rules.dart';
@@ -17,6 +18,15 @@ import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/sessions.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+const _prelude = [
+  ('memory_matrix', '/games/memory-matrix'),
+  ('spatial_span', '/games/spatial-span'),
+  ('digit_span', '/games/digit-span'),
+  ('hanoi', '/games/hanoi'),
+  ('stroop', '/games/stroop'),
+  ('schulte_table', '/games/schulte'),
+];
 
 const _steps = [
   {
@@ -42,7 +52,7 @@ void main() {
   for (final heldSave in [true, false]) {
     testWidgets(
       heldSave
-          ? 'skip a visible Word Pairs result; reject the delayed old save'
+          ? 'skip Word Pairs on 7/8, reject stale save and finish from 8/8'
           : 'saved Word Pairs result advances the workout exactly once',
       (t) async {
         final server = await AssetServer.startOfflineTest();
@@ -50,6 +60,18 @@ void main() {
         expect(await server.has('warmup-picker.html'), isTrue);
         final embeddedVersion = await server.fingerprint();
         final template = heldSave ? UiTemplate.aurora : UiTemplate.classic;
+        final startIndex = heldSave ? _prelude.length : 0;
+        final steps = [
+          if (heldSave)
+            for (final (id, route) in _prelude)
+              {
+                'game_id': id,
+                'game_route': route,
+                'settings': {'level': 1},
+                'est_duration_sec': 45,
+              },
+          ..._steps,
+        ];
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': 'nzt48',
           'psygames_theme_override': 'light',
@@ -65,7 +87,7 @@ void main() {
                 'сетка': {
                   for (var day = 0; day < 7; day++)
                     '$day': {
-                      'вечер': {'5': _steps},
+                      'вечер': {'5': steps},
                     },
                 },
               },
@@ -79,7 +101,8 @@ void main() {
 
         Future<void> waitFor(Finder finder) async {
           final end = DateTime.now().add(const Duration(seconds: 20));
-          while (finder.evaluate().isEmpty && DateTime.now().isBefore(end)) {
+          while (finder.evaluate().length != 1 &&
+              DateTime.now().isBefore(end)) {
             await t.pump(const Duration(milliseconds: 125));
           }
           expect(finder, findsOneWidget);
@@ -105,6 +128,66 @@ void main() {
           fail('condition not reached in the embedded WebView: $condition');
         }
 
+        final skip = _key('warmup-skip-step');
+        final confirm = _key('skip-step-confirm');
+        final bridgeStart = _key('warmup-bridge-web-start').hitTestable();
+
+        Future<void> waitForStep(int index, {String? sameRun}) async {
+          final label = find.byWidgetPredicate(
+            (w) =>
+                w is Text &&
+                w.key == const Key('warmup-position') &&
+                (w.data?.endsWith('${index + 1}/${steps.length}') ?? false),
+          );
+          final end = DateTime.now().add(const Duration(seconds: 25));
+          bool ready() =>
+              GamePreset.str('wuStep') == '$index' &&
+              (sameRun == null || GamePreset.str('wuRun') == sameRun) &&
+              label.evaluate().length == 1;
+          while (!ready() && DateTime.now().isBefore(end)) {
+            expect(_key('skip-step-failed'), findsNothing);
+            if (bridgeStart.evaluate().isNotEmpty) await t.tap(bridgeStart);
+            await t.pump(const Duration(milliseconds: 125));
+          }
+          if (!ready()) {
+            final native = _key('warmup-position')
+                .evaluate()
+                .map((element) => (element.widget as Text).data)
+                .toList();
+            final web = await js(
+              'JSON.stringify({'
+              'path:location.pathname,owner:window.__psyWarmupHost?.owner()})',
+            );
+            fail(
+              'step $index of ${steps.length}; native=$native '
+              'preset=${GamePreset.str('wuStep')} WebView=$web',
+            );
+          }
+          expect(label, findsOneWidget);
+          await t.pump(const Duration(milliseconds: 450));
+        }
+
+        Future<void> askSkip({bool last = false, bool twice = false}) async {
+          await waitFor(skip.hitTestable());
+          await t.tap(skip.hitTestable());
+          await waitFor(confirm);
+          if (last) {
+            expect(
+              find.descendant(
+                of: confirm,
+                matching: find.text(L.t('warmupFinish')),
+              ),
+              findsOneWidget,
+            );
+          }
+          final center = t.getCenter(confirm);
+          await t.tapAt(center);
+          if (twice) {
+            await t.pump(const Duration(milliseconds: 45));
+            await t.tapAt(center);
+          }
+        }
+
         await t.pumpWidget(
           MaterialApp(
             builder: (_, child) => AppStatusBarStyle(child: child!),
@@ -116,32 +199,54 @@ void main() {
             home: HybridApp(state: state, server: server),
           ),
         );
-        await waitForJs('location.pathname === "/" && window.__psyWarmupHost');
+        await waitForJs(
+          'location.origin === ${jsonEncode(server.origin)} && '
+          'location.pathname === "/" && window.__psyWarmupHost',
+        );
         final picker = _key('native-tab-/warmup-picker');
         await waitFor(picker);
         await t.tap(picker);
         final evening = _key('warmup-card-evening');
         await waitFor(evening);
         await t.ensureVisible(evening);
-        await t.tap(evening);
+        await t.tap(evening.hitTestable());
+        final chosenEvening = template == UiTemplate.aurora
+            ? find.byWidgetPredicate(
+                (w) => w is WorkoutTimeGem && w.id == 'evening' && w.selected,
+              )
+            : find.byWidgetPredicate(
+                (w) =>
+                    w is Semantics &&
+                    w.properties.selected == true &&
+                    w.child?.key == const Key('warmup-card-evening'),
+              );
+        await waitFor(chosenEvening);
         final start = find.byWidgetPredicate(
           (w) =>
               w is FilledButton &&
               w.key == const Key('warmup-picker-start') &&
               w.onPressed != null,
         );
-        await waitFor(start);
-        await t.tap(start);
+        await t.pump(const Duration(milliseconds: 450));
+        await waitFor(start.hitTestable());
+        await t.tap(start.hitTestable());
+        await waitForStep(0);
+        final run = GamePreset.str('wuRun');
+        expect(run, isNotEmpty);
+        for (var index = 0; index < startIndex; index++) {
+          final previous = GamePreset.str('wuAttempt');
+          await askSkip();
+          await waitForStep(index + 1, sameRun: run);
+          expect(GamePreset.str('wuAttempt'), isNot(previous));
+        }
         final wordPairs = find.byType(WordPairsScreen);
         await waitFor(wordPairs);
         await waitFor(_key('wp-check'));
         await t.pump(const Duration(milliseconds: 600));
-        expect(GamePreset.str('wuStep'), '0');
-        final run = GamePreset.str('wuRun');
+        expect(GamePreset.str('wuStep'), '$startIndex');
         final attempt = GamePreset.str('wuAttempt');
         expect(run, isNotEmpty);
         expect(attempt, isNotEmpty);
-        final skip = _key('warmup-skip-step');
         final pause = _key(
           template == UiTemplate.aurora ? 'game-pause' : 'warmup-footer-pause',
         );
@@ -189,25 +294,15 @@ void main() {
           await t.pump(const Duration(milliseconds: 400));
           expect(result, findsOneWidget);
           expect(GamePreset.str('wuAttempt'), attempt);
-          await t.tap(skip.hitTestable());
-          await waitFor(_key('skip-step-confirm'));
-          await t.tap(_key('skip-step-confirm'));
+          await askSkip(twice: true);
         }
 
-        final bridgeStart = _key('warmup-bridge-web-start').hitTestable();
-        final end = DateTime.now().add(const Duration(seconds: 25));
-        while (next.evaluate().isEmpty && DateTime.now().isBefore(end)) {
-          expect(_key('skip-step-failed'), findsNothing);
-          if (bridgeStart.evaluate().isNotEmpty) {
-            await t.tap(bridgeStart);
-          }
-          await t.pump(const Duration(milliseconds: 125));
-        }
-        expect(next, findsOneWidget);
+        await waitForStep(startIndex + 1, sameRun: run);
+        await waitFor(next);
         await t.pump(const Duration(milliseconds: 700));
         expect(wordPairs, findsNothing);
         expect(GamePreset.str('wuRun'), run);
-        expect(GamePreset.str('wuStep'), '1');
+        expect(GamePreset.str('wuStep'), '${startIndex + 1}');
         expect(GamePreset.str('wuAttempt'), isNot(attempt));
         if (heldSave) {
           // The old delayed result must not award a session or change the next
@@ -227,8 +322,26 @@ void main() {
           expect(rows.single['game_type'], 'word_pairs');
           expect(rows.single['warmup_id'], run);
         }
-        expect(GamePreset.str('wuStep'), '1');
+        expect(GamePreset.str('wuStep'), '${startIndex + 1}');
         expect(state.get(SharedState.levelKey('word_pairs', 'nzt48')), isNull);
+        if (heldSave) {
+          await askSkip(last: true);
+          await waitFor(_key('warmup-complete-hero'));
+          final until = DateTime.now().add(const Duration(seconds: 10));
+          while (state.get('psygames_warmup_history') == null &&
+              DateTime.now().isBefore(until)) {
+            await t.pump(const Duration(milliseconds: 125));
+          }
+          final history =
+              jsonDecode(state.get('psygames_warmup_history') ?? '[]') as List;
+          expect(history, hasLength(1));
+          expect(history.single, containsPair('completed', false));
+          expect(history.single, containsPair('steps_total', 8));
+          expect(history.single, containsPair('steps_done', 0));
+          expect(history.single, containsPair('total_score', 0));
+          expect(readSessions(state, const {}), isEmpty);
+          await waitForJs('!window.__psyWarmupHost.owner()');
+        }
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox.shrink());
         await t.pump();
