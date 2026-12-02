@@ -60,6 +60,7 @@ Widget attentionRoundResult({
   required Key nextLevelKey,
   required Widget details,
   Key? titleKey,
+  String? score,
 }) {
   final opens = counted && ladder.lastUnlock?.from == played
       ? ladder.lastUnlock!.to
@@ -73,6 +74,7 @@ Widget attentionRoundResult({
     nextKey: opens == null ? null : nextLevelKey,
     nextLabel: opens == null ? null : L.f('nextLevelBtn', {'n': '$opens'}),
     next: opens == null ? retry : playOn,
+    score: score,
     details: details,
   );
 }

@@ -15,6 +15,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
@@ -25,7 +26,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/reaction_answer.dart';
 import '../../shell/tap_latency.dart' show measureStimulusFrame;
 import 'model.dart';
@@ -93,6 +94,7 @@ class _CptScreenState extends State<CptScreen> {
   bool _flashWrong = false;
   bool _flashRight = false;
   bool? _boss; // итог боя на вехе; null — боя не было
+  bool _counted = false;
   Timer? _isiTimer;
   Timer? _offTimer;
   Timer? _windowTimer;
@@ -140,6 +142,8 @@ class _CptScreenState extends State<CptScreen> {
               : null),
     );
     _phase = CptPhase.ready;
+    _counted = false;
+    _boss = null;
     _letterVisible = false;
     _flashWrong = false;
     _flashRight = false;
@@ -223,18 +227,22 @@ class _CptScreenState extends State<CptScreen> {
     final errors = g.metrics.omissions + g.metrics.commissions;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «тапни гласную», потом итог.
     bool? boss;
+    var counted = false;
     if (verdict == true) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.oddletter,
           color: const Color(0xFF0F4C75),
           win: () => _ladder.win(score: g.score, timeSeconds: g.elapsedSec.round(), errors: errors, details: cptSessionDetails(g)));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else if (verdict == false) {
       await _ladder.fail(score: g.score, timeSeconds: g.elapsedSec.round(), errors: errors, details: cptSessionDetails(g));
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = CptPhase.done;
       _boss = boss;
+      _counted = counted;
     });
   }
 
@@ -264,12 +272,20 @@ class _CptScreenState extends State<CptScreen> {
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final m = g.metrics;
     final left = (g.durationSec - g.elapsedSec).clamp(0, g.durationSec.toDouble());
+    final home = showPersonalGameHome(_phase == CptPhase.ready);
+    void startLevel(int? level) {
+      setState(() {
+        if (level != null) _ladder.selectForSetup(level);
+        _reset();
+      });
+      _start();
+    }
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'cpt', level: _ladder.level, state: widget.state, calm: _phase != CptPhase.playing),
       title: L.t('cpt'),
-      setupLadder: _phase == CptPhase.ready ? _ladder : null,
-      onSetupLevelChanged: () => setState(_reset),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         HudItem(label: L.t('timeLeftLabel'), value: '${left.round()}', icon: Icons.timer_outlined),
@@ -280,7 +296,6 @@ class _CptScreenState extends State<CptScreen> {
       onLesson: _game == null
           ? null
           : () => openDemoLesson(context, title: L.t('cpt'), trials: _demoTrials()),
-      suiteSwitch: _phase == CptPhase.ready ? SuiteSwitch(route: '/games/cpt', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -291,9 +306,19 @@ class _CptScreenState extends State<CptScreen> {
         flashRight: _flashRight,
         flashWrong: _flashWrong,
         boss: _boss,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/cpt', state: widget.state, ladder: _ladder, iconArt: 'cpt',
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
+        onAgain: () => startLevel(g.level),
+        onContinue: () => startLevel(null),
       ),
         ),
       toolbar: _phase == CptPhase.playing ? _TapButton(onTap: _tap) : null,
@@ -323,9 +348,13 @@ class _Field extends StatelessWidget {
     required this.flashRight,
     required this.flashWrong,
     required this.boss,
+    required this.counted,
+    required this.ladder,
+    required this.setupLead,
     required this.height,
     required this.onStart,
     required this.onAgain,
+    required this.onContinue,
   });
 
   final CptGame game;
@@ -334,11 +363,15 @@ class _Field extends StatelessWidget {
   final bool flashRight;
   final bool flashWrong;
   final bool? boss;
+  final bool counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
+  final VoidCallback onContinue;
 
   /// Строка правил уровня: у каждой ступени своя, и она называет, ЧТО поменялось.
   String get _rules => cptRulesText(game.params, game.level);
@@ -347,9 +380,12 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (phase) {
       case CptPhase.ready:
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(_rules, key: const Key('cpt-rules'), textAlign: TextAlign.center),
@@ -360,8 +396,6 @@ class _Field extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center),
             ],
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case CptPhase.done:
@@ -386,20 +420,10 @@ class _Field extends StatelessWidget {
             ),
           ],
         );
-        final level = LevelLadder.current?.level;
-        final next =
-            (game.passed == null) ||
-                !(game.passed!) ||
-                GamePreset.isWarmup ||
-                level == null ||
-                level <= game.level
-            ? null
-            : level;
         return SizedBox(
           height: height,
-          child: LevelResult.adapt(
-            game.passed == null
-                ? ReportOutcomeAdapter(
+          child: game.passed == null
+                ? LevelResult.adapt(ReportOutcomeAdapter(
                     title: L.t('hud_trials'),
                     titleKey: const Key('cpt-verdict'),
                     action: GameResultAction(
@@ -408,25 +432,18 @@ class _Field extends StatelessWidget {
                       onTap: onAgain,
                     ),
                     details: details,
-                  )
-                : LevelOutcomeAdapter(
+                  ))
+                : attentionRoundResult(
+                    ladder: ladder,
                     passed: game.passed!,
-                    playedLevel: game.level,
+                    counted: counted,
+                    played: game.level,
                     titleKey: const Key('cpt-verdict'),
-                    playNext: next == null
-                        ? onAgain
-                        : () {
-                            onAgain();
-                            onStart();
-                          },
-                    nextLabel: next == null
-                        ? L.t('start')
-                        : L.f('nextLevelBtn', {'n': '$next'}),
-                    auto: next != null,
-                    waitForWin: next != null,
+                    nextLevelKey: const Key('level-next'),
+                    retry: onAgain,
+                    playOn: onContinue,
                     details: details,
                   ),
-          ),
         );
       case CptPhase.playing:
         final t = game.current;
@@ -467,23 +484,6 @@ class _Field extends StatelessWidget {
         );
     }
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      );
 }
 
 class _TapButton extends StatelessWidget {

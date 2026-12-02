@@ -15,6 +15,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
@@ -23,7 +24,7 @@ import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -108,11 +109,13 @@ class _IowaScreenState extends State<IowaScreen> {
     });
   }
 
-  void _finish() {
+  Future<void> _finish() async {
+    final g = _game!;
     _timer?.cancel();
-    setState(() => _phase = IowaPhase.done);
     // Прохождение засчитано фактом завершения: провалить тест нельзя.
-    _runs.win(score: _game!.bank < 0 ? 0 : _game!.bank, errors: _game!.result.disadvantageous);
+    await _runs.win(score: g.bank < 0 ? 0 : g.bank, errors: g.result.disadvantageous);
+    if (!mounted || !identical(g, _game)) return;
+    setState(() => _phase = IowaPhase.done);
   }
 
   /// 🔴 КАРТОЧКИ БЕЗ ОТВЕТА — И ЭТО НЕ ПРОПУСК. Верного хода на ОТДЕЛЬНОЙ пробе
@@ -127,7 +130,10 @@ class _IowaScreenState extends State<IowaScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == IowaPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('iowa'),
       onLesson: () => openDemoLesson(context, title: L.t('iowa'), trials: _demoTrials()),
       hud: [
@@ -136,13 +142,19 @@ class _IowaScreenState extends State<IowaScreen> {
         HudItem(label: L.t('hud_goodDecks'), value: '${g.result.advantageous}', icon: Icons.thumb_up_outlined),
         HudItem(label: L.t('hud_badDecks'), value: '${g.result.disadvantageous}', icon: Icons.thumb_down_outlined),
       ],
-      suiteSwitch: _phase == IowaPhase.ready ? SuiteSwitch(route: '/games/iowa', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
         child: _Field(
         game: g,
         phase: _phase,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/iowa', state: widget.state, ladder: _runs, iconArt: 'iowa',
+          onPick: (level) => setState(() {
+            _runs.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         height: h,
         onStart: _start,
         onAgain: () => setState(_reset),
@@ -157,6 +169,7 @@ class _Field extends StatelessWidget {
   const _Field({
     required this.game,
     required this.phase,
+    required this.setupLead,
     required this.height,
     required this.onStart,
     required this.onAgain,
@@ -164,6 +177,7 @@ class _Field extends StatelessWidget {
 
   final IowaGame game;
   final IowaPhase phase;
+  final Widget? setupLead;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
@@ -174,9 +188,12 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (phase) {
       case IowaPhase.ready:
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text(L.t('iowa'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('iowaHint'), textAlign: TextAlign.center),
@@ -186,8 +203,6 @@ class _Field extends StatelessWidget {
               key: const Key('iowa-trials'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case IowaPhase.done:
@@ -258,23 +273,6 @@ class _Field extends StatelessWidget {
         );
     }
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      );
 }
 
 class _Decks extends StatelessWidget {

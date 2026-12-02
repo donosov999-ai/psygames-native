@@ -15,6 +15,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
@@ -23,7 +24,7 @@ import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -74,6 +75,7 @@ class _BartScreenState extends State<BartScreen> {
   late LevelLadder _ladder;
   BartGame? _game;
   BartPhase _phase = BartPhase.ready;
+  bool _counted = false;
   Timer? _timer;
 
   @override
@@ -114,6 +116,7 @@ class _BartScreenState extends State<BartScreen> {
       rnd: widget.rnd,
     );
     _phase = BartPhase.ready;
+    _counted = false;
   }
 
   void _start() {
@@ -154,18 +157,27 @@ class _BartScreenState extends State<BartScreen> {
     });
   }
 
-  void _finish() {
+  Future<void> _finish() async {
     final g = _game!;
     _timer?.cancel();
-    setState(() => _phase = BartPhase.done);
-    // ⚠️ В классике лестница не трогается: там нет и уровня.
-    if (widget.classic != null) return;
-    final details = bartSessionDetails(g);
-    if (g.passed) {
-      _ladder.win(score: g.bank, errors: g.metrics.popped, details: details);
-    } else {
-      _ladder.fail(score: g.bank, errors: g.metrics.popped, details: details);
+    var counted = false;
+    // Presets still report the diagnostic/workout session, without a personal win.
+    if (widget.classic == null) {
+      final details = bartSessionDetails(g);
+      if (g.passed) {
+        counted = await _ladder.win(score: g.bank, errors: g.metrics.popped, details: details);
+      } else {
+        await _ladder.fail(
+          score: g.bank, errors: g.metrics.popped, details: details,
+          advance: g.useLevels,
+        );
+      }
     }
+    if (!mounted || !identical(g, _game)) return;
+    setState(() {
+      _counted = counted;
+      _phase = BartPhase.done;
+    });
   }
 
   /// 🔴 КАРТОЧКИ БЕЗ ОТВЕТА — И ЭТО НЕ ПРОПУСК. Верного хода на ОТДЕЛЬНОЙ пробе
@@ -180,11 +192,21 @@ class _BartScreenState extends State<BartScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == BartPhase.ready);
+    void startLevel(int? level) {
+      setState(() {
+        if (level != null) _ladder.selectForSetup(level);
+        _reset();
+      });
+      _start();
+    }
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('bart'),
       onLesson: () => openDemoLesson(context, title: L.t('bart'), trials: _demoTrials()),
       hud: [
-        if (widget.classic == null)
+        if (g.useLevels)
           HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         HudItem(label: L.t('label_balloon'), value: '${g.round}/${g.params.balloons}', icon: Icons.circle_outlined),
         HudItem(label: L.t('hud_bank'), value: '${g.bank}', icon: Icons.account_balance_wallet_outlined),
@@ -192,17 +214,27 @@ class _BartScreenState extends State<BartScreen> {
         HudItem(label: L.t('hud_atRisk'), value: '${g.pending}', icon: Icons.warning_amber_outlined),
         HudItem(label: L.t('hud_pops'), value: '${g.metrics.popped}', icon: Icons.local_fire_department_outlined),
       ],
-      suiteSwitch: _phase == BartPhase.ready ? SuiteSwitch(route: '/games/bart', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
         child: _Field(
         game: g,
-        classic: widget.classic != null,
+        classic: !g.useLevels,
         phase: _phase,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/bart', state: widget.state,
+          ladder: g.useLevels ? _ladder : null, iconArt: 'bart',
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
+        onAgain: () => startLevel(g.useLevels ? g.level : null),
+        onContinue: () => startLevel(null),
       ),
         ),
       toolbar: _phase == BartPhase.playing ? _Buttons(onPump: _pump, onCash: _cash) : null,
@@ -215,28 +247,39 @@ class _Field extends StatelessWidget {
     required this.game,
     required this.classic,
     required this.phase,
+    required this.counted,
+    required this.ladder,
+    required this.setupLead,
     required this.height,
     required this.onStart,
     required this.onAgain,
+    required this.onContinue,
   });
 
   final BartGame game;
   final bool classic;
   final BartPhase phase;
+  final bool counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
     switch (phase) {
       case BartPhase.ready:
         final p = game.params;
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text(L.t('bart'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('bartHint'), textAlign: TextAlign.center),
@@ -247,8 +290,6 @@ class _Field extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case BartPhase.done:
@@ -272,20 +313,10 @@ class _Field extends StatelessWidget {
             ),
           ],
         );
-        final level = LevelLadder.current?.level;
-        final next =
-            (classic) ||
-                !(game.passed) ||
-                GamePreset.isWarmup ||
-                level == null ||
-                level <= game.level
-            ? null
-            : level;
         return SizedBox(
           height: height,
-          child: LevelResult.adapt(
-            classic
-                ? ReportOutcomeAdapter(
+          child: classic
+                ? LevelResult.adapt(ReportOutcomeAdapter(
                     title: '${L.t('hud_bank')}: ${game.bank}',
                     titleKey: const Key('bart-verdict'),
                     action: GameResultAction(
@@ -294,25 +325,18 @@ class _Field extends StatelessWidget {
                       onTap: onAgain,
                     ),
                     details: details,
-                  )
-                : LevelOutcomeAdapter(
+                  ))
+                : attentionRoundResult(
+                    ladder: ladder,
                     passed: game.passed,
-                    playedLevel: game.level,
+                    counted: counted,
+                    played: game.level,
                     titleKey: const Key('bart-verdict'),
-                    playNext: next == null
-                        ? onAgain
-                        : () {
-                            onAgain();
-                            onStart();
-                          },
-                    nextLabel: next == null
-                        ? L.t('start')
-                        : L.f('nextLevelBtn', {'n': '$next'}),
-                    auto: next != null,
-                    waitForWin: next != null,
+                    nextLevelKey: const Key('level-next'),
+                    retry: onAgain,
+                    playOn: onContinue,
                     details: details,
                   ),
-          ),
         );
       case BartPhase.playing:
         // Размер шара растёт с каждым нажатием — единственная подсказка о том,
@@ -359,23 +383,6 @@ class _Field extends StatelessWidget {
         );
     }
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      );
 }
 
 class _Buttons extends StatelessWidget {

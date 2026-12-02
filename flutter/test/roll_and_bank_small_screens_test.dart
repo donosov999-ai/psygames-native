@@ -31,6 +31,11 @@ void main() {
         await tester.pumpWidget(MaterialApp(home: RollAndBankScreen(state: state, seed: 4, botDelay: const Duration(milliseconds: 5))));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 20));
+        expect(find.byKey(const ValueKey('rb-roll')), findsNothing);
+        final start = find.text(L.t('start'));
+        expect(start.hitTestable(), findsOneWidget);
+        await tester.tap(start);
+        await tester.pump();
         // дать человеку набрать несохранённое, чтобы в строке появилось «(+N)»
         for (var i = 0; i < 3; i++) {
           final roll = tester.widget<FilledButton>(find.byKey(const ValueKey('rb-roll')));

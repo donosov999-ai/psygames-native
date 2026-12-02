@@ -17,6 +17,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
@@ -27,7 +28,6 @@ import '../../shell/session_report.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -61,6 +61,7 @@ class _PrlScreenState extends State<PrlScreen> {
   late LevelLadder _ladder;
   PrlGame? _game;
   PrlPhase _phase = PrlPhase.ready;
+  bool _counted = false;
   Timer? _timer;
 
   late final SessionLaunch _sessionLaunch;
@@ -97,6 +98,7 @@ class _PrlScreenState extends State<PrlScreen> {
       rnd: widget.rnd,
     );
     _phase = PrlPhase.ready;
+    _counted = false;
   }
 
   void _start() {
@@ -154,17 +156,17 @@ class _PrlScreenState extends State<PrlScreen> {
   /// Сложность классики — из адреса (`str('diff', 'medium')`), иначе — из конструктора.
   String get _diff => GamePreset.isPreset ? GamePreset.str('diff', _diffChoice) : _diffChoice;
 
-  void _finish() {
+  Future<void> _finish() async {
     final g = _game!;
     _timer?.cancel();
-    setState(() => _phase = PrlPhase.done);
+    var counted = false;
     // ⚠️ В классике лестницы нет вовсе: партия не двигает уровень ни в какую
     // сторону, потому что там нет и уровня. Шаг зарядки — тоже классика, но его партия
     // ПИШЕТСЯ (как у веба): лестница на шаге заморожена и только отдаёт запись и исход.
     if (_classic && !GamePreset.isPreset) {
       // Свободная классика уровня не двигает, но партия — партия (веб `saveSession`): метки —
       // сложность и «Nt-P%», по ним «Оценка» узнаёт классику на стандартных параметрах.
-      SessionReport.send(
+      await SessionReport.send(
         launch: _sessionLaunch,
         gameType: 'prl',
         score: g.bank < 0 ? 0 : g.bank,
@@ -173,14 +175,20 @@ class _PrlScreenState extends State<PrlScreen> {
         difficulty: _diff,
         mode: '${g.params.trialsTotal}t-${(g.params.rewardProb * 100).round()}%',
       );
-      return;
-    }
-    final errors = g.metrics.totalErrors;
-    if (g.passed) {
-      _ladder.win(score: g.bank < 0 ? 0 : g.bank, errors: errors);
+    } else if (g.passed) {
+      counted = await _ladder.win(
+        score: g.bank < 0 ? 0 : g.bank, errors: g.metrics.totalErrors,
+      );
     } else {
-      _ladder.fail(score: g.bank < 0 ? 0 : g.bank, errors: errors);
+      await _ladder.fail(
+        score: g.bank < 0 ? 0 : g.bank, errors: g.metrics.totalErrors,
+      );
     }
+    if (!mounted || !identical(g, _game)) return;
+    setState(() {
+      _counted = counted;
+      _phase = PrlPhase.done;
+    });
   }
 
   /// 🔴 КАРТОЧКИ БЕЗ ОТВЕТА — И ЭТО НЕ ПРОПУСК. Верного хода на ОТДЕЛЬНОЙ пробе
@@ -194,7 +202,17 @@ class _PrlScreenState extends State<PrlScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == PrlPhase.ready);
+    void startLevel(int? level) {
+      setState(() {
+        if (level != null) _ladder.selectForSetup(level);
+        _reset();
+      });
+      _start();
+    }
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('prl'),
       onLesson: () => openDemoLesson(context, title: L.t('prl'), trials: _demoTrials()),
       hud: [
@@ -204,7 +222,6 @@ class _PrlScreenState extends State<PrlScreen> {
         // Число разворотов показывается ПОСТФАКТУМ: сам момент смены — нет.
         HudItem(label: L.t('hud_reversals'), value: '${g.blockIndex}', icon: Icons.swap_horiz),
       ],
-      suiteSwitch: _phase == PrlPhase.ready ? SuiteSwitch(route: '/games/prl', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -212,9 +229,20 @@ class _PrlScreenState extends State<PrlScreen> {
         game: g,
         classic: _classic,
         phase: _phase,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/prl', state: widget.state,
+          ladder: _classic ? null : _ladder, iconArt: 'prl',
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
+        onAgain: () => startLevel(_classic ? null : g.level),
+        onContinue: () => startLevel(null),
         free: _free,
         diff: _diff,
         onFree: _pickFree,
@@ -231,9 +259,13 @@ class _Field extends StatelessWidget {
     required this.game,
     required this.classic,
     required this.phase,
+    required this.counted,
+    required this.ladder,
+    required this.setupLead,
     required this.height,
     required this.onStart,
     required this.onAgain,
+    required this.onContinue,
     required this.free,
     required this.diff,
     required this.onFree,
@@ -243,11 +275,15 @@ class _Field extends StatelessWidget {
   final PrlGame game;
   final bool classic;
   final PrlPhase phase;
+  final bool counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
+  final VoidCallback onContinue;
   final bool free;
   final String diff;
   final ValueChanged<bool> onFree;
@@ -261,7 +297,9 @@ class _Field extends StatelessWidget {
         return SetupScroll(
           height: height,
           onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text(L.t('prl'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             // 🔴 Правило — СРАЗУ: «угадывать не нужно, нужно замечать».
@@ -326,20 +364,10 @@ class _Field extends StatelessWidget {
             ),
           ],
         );
-        final level = LevelLadder.current?.level;
-        final next =
-            (classic) ||
-                !(game.passed) ||
-                GamePreset.isWarmup ||
-                level == null ||
-                level <= game.level
-            ? null
-            : level;
         return SizedBox(
           height: height,
-          child: LevelResult.adapt(
-            classic
-                ? ReportOutcomeAdapter(
+          child: classic
+                ? LevelResult.adapt(ReportOutcomeAdapter(
                     title: '${L.t('hud_bank')}: ${game.bank}',
                     titleKey: const Key('prl-verdict'),
                     action: GameResultAction(
@@ -348,25 +376,18 @@ class _Field extends StatelessWidget {
                       onTap: onAgain,
                     ),
                     details: details,
-                  )
-                : LevelOutcomeAdapter(
+                  ))
+                : attentionRoundResult(
+                    ladder: ladder,
                     passed: game.passed,
-                    playedLevel: game.level,
+                    counted: counted,
+                    played: game.level,
                     titleKey: const Key('prl-verdict'),
-                    playNext: next == null
-                        ? onAgain
-                        : () {
-                            onAgain();
-                            onStart();
-                          },
-                    nextLabel: next == null
-                        ? L.t('start')
-                        : L.f('nextLevelBtn', {'n': '$next'}),
-                    auto: next != null,
-                    waitForWin: next != null,
+                    nextLevelKey: const Key('level-next'),
+                    retry: onAgain,
+                    playOn: onContinue,
                     details: details,
                   ),
-          ),
         );
       case PrlPhase.playing:
         final t = game.pending;

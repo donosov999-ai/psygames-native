@@ -56,6 +56,12 @@ void main() {
     ('stop-signal', 'stop_signal'),
     ('posner', 'posner'),
     ('switching-task', 'switching_task'),
+    ('wcst', 'wcst'),
+    ('iowa', 'iowa'),
+    ('prl', 'prl'),
+    ('bart', 'bart'),
+    ('roll-and-bank', 'roll_and_bank'),
+    ('targets', 'targets'),
   ];
 
   for (final (slug, gameId) in routes) {
@@ -122,6 +128,9 @@ void main() {
         'stroop' => 'stroop-mode-word',
         'inhibition' => 'inhibition-mode-stop_signal',
         'switching-task' => 'switching-mode-letters',
+        'prl' => 'prl-mode-free',
+        'roll-and-bank' => 'rb-setup-goal',
+        'targets' => 'targets-mode-joker',
         _ => null,
       };
       final startKey = switch (slug) {
@@ -140,7 +149,8 @@ void main() {
         'digit-span', 'memory-matrix', 'corsi', 'n-back', 'reading-span',
         'listening-span', 'ospan', 'mnemonics', 'spatial-span', 'picture-pairs',
         'stroop', 'stroop-emotional', 'flanker', 'simon', 'choice-rt', 'ant',
-        'inhibition', 'go-no-go', 'stop-signal', 'posner', 'switching-task',
+        'inhibition', 'go-no-go', 'stop-signal', 'posner', 'switching-task', 'cpt',
+        'wcst', 'iowa', 'prl', 'bart', 'roll-and-bank', 'targets',
       }.contains(slug) || startKey != null) {
         final preview = find.byType(GameSetupPreview);
         expect(preview, findsOneWidget);
