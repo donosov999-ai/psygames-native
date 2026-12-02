@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"Blanche",
 "puzzleSelect":"Saisir",
 "puzzleShowSolution":"Voir la solution",
+"puzzleSolutionUnavailable":"Aucune solution n’a été trouvée pour cette position. Annule le dernier coup ou recommence.",
 "puzzleTapHint":"Un tap marque une case",
 "puzzleTapUnruly":"Touchez une case : vide → noire → blanche",
 "puzzleUndeadGhost":"Fantôme",

@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"Blanca",
 "puzzleSelect":"Tomar",
 "puzzleShowSolution":"Mostrar solución",
+"puzzleSolutionUnavailable":"No se encontró una solución para esta posición. Deshaz el último movimiento o vuelve a empezar.",
 "puzzleTapHint":"Un toque marca una casilla",
 "puzzleTapUnruly":"Toca una casilla: vacía → negra → blanca",
 "puzzleUndeadGhost":"Fantasma",

@@ -137,7 +137,13 @@ void main() {
   tearDownAll(() {
     File(_output).writeAsStringSync(
       const JsonEncoder.withIndent('  ')
-          .convert({'catalogHubs': inventory.hubs.toList(), 'routes': rows}),
+          .convert({
+            'catalogHubs': inventory.hubs.toList()..sort(),
+            // Report the complete universe independently of active filters,
+            // so consuming tools can reject an accidentally sampled run.
+            'catalogRoutes': inventory.entries.keys.toList()..sort(),
+            'routes': rows,
+          }),
     );
   });
 

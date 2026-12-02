@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"सफ़ेद",
 "puzzleSelect":"चुनें",
 "puzzleShowSolution":"हल दिखाएँ",
+"puzzleSolutionUnavailable":"इस स्थिति का हल नहीं मिला। पिछली चाल वापस लें या फिर से शुरू करें।",
 "puzzleTapHint":"टैप करने से खाना चिह्नित होता है",
 "puzzleTapUnruly":"खाने पर टैप: खाली → काला → सफ़ेद",
 "puzzleUndeadGhost":"भूत",

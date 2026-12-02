@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"Белая",
 "puzzleSelect":"Взять",
 "puzzleShowSolution":"Показать решение",
+"puzzleSolutionUnavailable":"Решение для этой позиции не найдено. Отмените последний ход или начните заново.",
 "puzzleTapHint":"Тычок отмечает клетку",
 "puzzleTapUnruly":"Тычок по клетке: пусто → чёрная → белая",
 "puzzleUndeadGhost":"Призрак",

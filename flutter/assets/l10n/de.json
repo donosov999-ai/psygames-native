@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"Weiß",
 "puzzleSelect":"Greifen",
 "puzzleShowSolution":"Lösung zeigen",
+"puzzleSolutionUnavailable":"Für diese Stellung wurde keine Lösung gefunden. Nimm den letzten Zug zurück oder starte neu.",
 "puzzleTapHint":"Ein Tipp markiert ein Feld",
 "puzzleTapUnruly":"Feld antippen: leer → schwarz → weiß",
 "puzzleUndeadGhost":"Geist",

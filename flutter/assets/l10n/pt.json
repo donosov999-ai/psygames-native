@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"Branca",
 "puzzleSelect":"Pegar",
 "puzzleShowSolution":"Mostrar solução",
+"puzzleSolutionUnavailable":"Não foi encontrada uma solução para esta posição. Desfaça a última jogada ou recomece.",
 "puzzleTapHint":"Um toque marca uma casa",
 "puzzleTapUnruly":"Toque numa casa: vazia → preta → branca",
 "puzzleUndeadGhost":"Fantasma",

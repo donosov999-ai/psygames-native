@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"흰색",
 "puzzleSelect":"잡기",
 "puzzleShowSolution":"정답 보기",
+"puzzleSolutionUnavailable":"현재 상태의 해답을 찾지 못했어요. 마지막 수를 되돌리거나 다시 시작하세요.",
 "puzzleTapHint":"탭하면 칸이 표시됩니다",
 "puzzleTapUnruly":"칸을 탭: 빈칸 → 검정 → 흰색",
 "puzzleUndeadGhost":"유령",

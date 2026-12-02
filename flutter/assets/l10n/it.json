@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"Bianca",
 "puzzleSelect":"Prendi",
 "puzzleShowSolution":"Mostra soluzione",
+"puzzleSolutionUnavailable":"Non è stata trovata una soluzione per questa posizione. Annulla l’ultima mossa o ricomincia.",
 "puzzleTapHint":"Un tocco segna una casella",
 "puzzleTapUnruly":"Tocca una casella: vuota → nera → bianca",
 "puzzleUndeadGhost":"Fantasma",

@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"白",
 "puzzleSelect":"つかむ",
 "puzzleShowSolution":"答えを見る",
+"puzzleSolutionUnavailable":"この状態の解答が見つかりませんでした。最後の操作を取り消すか、最初からやり直してください。",
 "puzzleTapHint":"タップでマスに印がつく",
 "puzzleTapUnruly":"マスをタップ：空 → 黒 → 白",
 "puzzleUndeadGhost":"幽霊",

@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"White",
 "puzzleSelect":"Select",
 "puzzleShowSolution":"Show solution",
+"puzzleSolutionUnavailable":"No solution was found for this position. Undo the last move or start over.",
 "puzzleTapHint":"A tap marks a cell",
 "puzzleTapUnruly":"Tap a cell: empty → black → white",
 "puzzleUndeadGhost":"Ghost",

@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"白色",
 "puzzleSelect":"选取",
 "puzzleShowSolution":"显示答案",
+"puzzleSolutionUnavailable":"未找到当前局面的解法。请撤销上一步或重新开始。",
 "puzzleTapHint":"点按会标记一个格子",
 "puzzleTapUnruly":"轻点格子：空 → 黑 → 白",
 "puzzleUndeadGhost":"幽灵",

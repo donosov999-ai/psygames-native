@@ -218,6 +218,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 
   /// Умеет ли движок решать ЭТУ игру — флаг берётся у автора, а не из нашего списка.
   bool _canSolve = false;
+  bool _solutionAvailable = false;
+  int _dealRevision = 0;
 
   /// Шаги разбора ЭТОЙ раздачи. Пусто — разбора нет, и кнопки тоже.
   List<LessonStep> _lessonSteps = const [];
@@ -281,6 +283,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     LessonUsed.reset();   // новая доска — партия снова зачётная
     final at = (_ladder.level - 1).clamp(0, _steps.length - 1);
     final step = _steps[at];
+    _dealRevision++;
+    _solutionAvailable = false;
+    _lessonSteps = const [];
     _solverUsed = false;
     _countedWin = null;
     _ladder.startIndependentAttempt();
@@ -310,7 +315,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       }
     });
     _refresh();
-    _prepareLesson();
+    if (ok) _prepareLesson();
   }
 
   /// Посчитать разбор для нынешней раздачи.
@@ -321,9 +326,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   Future<void> _prepareLesson() async {
     final engine = _engine;
     if (engine == null || _gameIndex < 0) return;
-    final moves = _canSolve
-        ? await TathamLesson(engine, canSolve: true, gameName: _mode.engineName).steps()
-        : const <LessonStep>[];
+    final revision = _dealRevision;
+    final lesson = TathamLesson(engine, canSolve: _canSolve, gameName: _mode.engineName);
+    final moves = await lesson.steps();
     // 🔴 РАЗБОР НАЧИНАЕТСЯ С ПРАВИЛА, ЕСЛИ У РЕЖИМА ЕСТЬ ПОЛНАЯ СПРАВКА (отзыв ab1e8434, 10.10:
     // «в учителе непонятно ничего, что за игра»). Решатель движка про игру не знает ничего и
     // показывал ходы без единого слова о правилах. Первый шаг — сама справка, доска ещё пустая.
@@ -331,7 +336,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     final steps = moves.isEmpty || help == null
         ? moves
         : [LessonStep(text: L.t(help), payload: const <String>[]), ...moves];
-    if (mounted) setState(() => _lessonSteps = steps);
+    if (mounted && revision == _dealRevision) {
+      setState(() {
+        _lessonSteps = steps;
+        _solutionAvailable = lesson.solutionAvailable;
+      });
+    }
   }
 
   void _showAnswer(bool right) {
@@ -609,7 +619,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 
   void _solve() {
     final engine = _engine;
-    if (engine == null || _won || _lost || _solverUsed || !engine.solve()) return;
+    if (engine == null || !_solutionAvailable || _won || _lost || _solverUsed) return;
+    if (!engine.solve()) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(L.t('puzzleSolutionUnavailable'))));
+      return;
+    }
     _solverUsed = true;
     _ladder.showSolutionForReview();
     _refresh();
@@ -876,13 +892,14 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
             active: _second,
             onPressed: _won ? null : () => setState(() => _second = !_second),
           ),
-        AuxAction(
-          key: const Key('puzzle-show-solution'),
-          icon: Icons.lightbulb_outline,
-          label: L.t('puzzleShowSolution'),
-          tint: const Color(0xFFB45309),
-          onPressed: _won || _lost || _solverUsed ? null : _solve,
-        ),
+        if (_solutionAvailable)
+          AuxAction(
+            key: const Key('puzzle-show-solution'),
+            icon: Icons.lightbulb_outline,
+            label: L.t('puzzleShowSolution'),
+            tint: const Color(0xFFB45309),
+            onPressed: _won || _lost || _solverUsed ? null : _solve,
+          ),
       ]),
       toolbar: _solverUsed
           ? PuzzleSolutionRetry(onRetry: _deal)

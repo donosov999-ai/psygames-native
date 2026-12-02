@@ -2070,6 +2070,7 @@
 "puzzleSecondWhite":"أبيض",
 "puzzleSelect":"التقاط",
 "puzzleShowSolution":"إظهار الحل",
+"puzzleSolutionUnavailable":"لم يُعثر على حل لهذه الوضعية. تراجع عن آخر حركة أو ابدأ من جديد.",
 "puzzleTapHint":"النقر يُعلّم خانة",
 "puzzleTapUnruly":"انقر الخانة: فارغة ← سوداء ← بيضاء",
 "puzzleUndeadGhost":"شبح",
