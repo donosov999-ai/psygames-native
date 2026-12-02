@@ -912,11 +912,20 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
           settings: _restart,
         ));
       }
+      if (_kidsStars case final stars?) {
+        return LevelResult.adapt(LevelOutcomeAdapter(
+          passed: true,
+          playedLevel: _kidsPlayedStep + 1,
+          earnedStars: stars,
+          starsKey: const Key('pp-kids-stars'),
+          details: details,
+          nextLabel: L.t('sdkNewGame'),
+          playNext: _restart,
+        ));
+      }
       return LevelResult.adapt(ReportOutcomeAdapter(
         title: L.t('done'),
         details: details,
-        awardStars: _kidsStars,
-        starsKey: const Key('pp-kids-stars'),
         action: _kidsMode && !_settled ? null : GameResultAction(
           key: const Key('level-result-next'),
           label: L.t('sdkNewGame'),

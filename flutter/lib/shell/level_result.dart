@@ -111,7 +111,7 @@ class LevelResult extends StatefulWidget {
               : Material(
                   type: MaterialType.transparency,
                   child: SafeArea(
-                    child: Align(alignment: Alignment.bottomCenter, child: result),
+                    child: Center(child: result),
                   ),
                 ),
         );
@@ -134,6 +134,7 @@ class LevelResult extends StatefulWidget {
   }) => LevelResult.adapt(ReportOutcomeAdapter(
     layout: GameOutcomeLayout.inline,
     title: L.t('done'),
+    hideWhenCovered: true,
     titleKey: titleKey,
     score: score,
     action: showAction ? GameResultAction(
@@ -166,6 +167,7 @@ class LevelResult extends StatefulWidget {
        advanceLadder = null,
        recordedJourney = null,
        earnedStars = null,
+       starsKey = null,
        celebrate = true,
        layout = GameOutcomeLayout.screen,
        assert((onNext == null) != (nextUnavailable == null));
@@ -192,6 +194,7 @@ class LevelResult extends StatefulWidget {
     this.advanceLadder,
     this.recordedJourney,
     this.earnedStars,
+    this.starsKey,
     this.celebrate = true,
     this.layout = GameOutcomeLayout.screen,
   });
@@ -221,6 +224,7 @@ class LevelResult extends StatefulWidget {
           advanceLadder: a.advanceLadder,
           recordedJourney: a.recordedJourney,
           earnedStars: a.earnedStars,
+          starsKey: a.starsKey,
           celebrate: a.celebrate,
           layout: a.layout,
         ),
@@ -359,6 +363,7 @@ class LevelResult extends StatefulWidget {
   final LevelLadder? advanceLadder;
   final RecordedLevelJourney? recordedJourney;
   final int? earnedStars;
+  final Key? starsKey;
   final bool celebrate;
   final GameOutcomeLayout layout;
 
@@ -425,12 +430,16 @@ class _LevelResultState extends State<LevelResult>
   late final VoidCallback _stopListeningToHold;
   final _victoryPortal = OverlayPortalController()..show();
   LevelLadder? get _advanceLadder =>
-      widget.advanceLadder ?? LevelLadder.current;
+      widget.advanceLadder ??
+      (widget.earnedStars != null || widget.recordedJourney != null
+          ? null
+          : LevelLadder.current);
   ({int from, int to, int stars})? get _recordedUnlock =>
       widget.recordedJourney?.unlock ?? _advanceLadder?.lastUnlock;
   bool get _canTravel =>
       LevelResult.effects &&
       widget.passed &&
+      !_pendingWin &&
       widget.level != null &&
       widget.onNext != null &&
       !GamePreset.isWarmup &&
@@ -447,11 +456,13 @@ class _LevelResultState extends State<LevelResult>
 
   bool _winReady(LevelResult result) {
     if (!result.waitForWin) return true;
-    final win = LevelLadder.lastWin.value;
-    return win != null &&
-        win.gameId == _advanceLadder?.gameId &&
-        win.level == result.level;
+    return result.earnedStars != null ||
+        result.recordedJourney != null ||
+        (result.level != null &&
+            _advanceLadder?.lastSavedWin?.level == result.level);
   }
+
+  bool get _pendingWin => widget.passed && !_winReady(widget);
 
   bool _allowsAuto(LevelResult result) =>
       result.onNext != null &&
@@ -621,7 +632,7 @@ class _LevelResultState extends State<LevelResult>
   }
 
   Widget _trail({bool compact = false}) {
-    if (!widget.passed || widget.level == null || GamePreset.isWarmup) {
+    if (!widget.passed || _pendingWin || widget.level == null || GamePreset.isWarmup) {
       return const SizedBox.shrink();
     }
     if (widget.requireCertifiedAdvance && _recordedUnlock?.from != widget.level) {
@@ -674,6 +685,7 @@ class _LevelResultState extends State<LevelResult>
 
   String get _title {
     if (widget.report case final report?) return report.title;
+    if (_pendingWin) return L.t('done');
     // Historical locale key: the text must not promise the same level,
     // since an exercise can lower the difficulty after repeated attempts.
     if (!widget.passed) return L.t('sameLevelRetry');
@@ -682,7 +694,7 @@ class _LevelResultState extends State<LevelResult>
   }
 
   String get _primaryLabel =>
-      widget.nextLabel ??
+      _pendingWin ? L.t('exitConfirmStay') : widget.nextLabel ??
       (widget.passed
           ? (widget.level == null ||
                     (widget.requireCertifiedAdvance &&
@@ -696,12 +708,13 @@ class _LevelResultState extends State<LevelResult>
   /// победа записана. Незачётная попытка звёзд не показывает; самостоятельная
   /// переигровка может заработать звёзды без открытия нового уровня.
   Widget _starsRow(Color color) {
+    if (_pendingWin) return const SizedBox.shrink();
     final report = widget.report;
     final journey = widget.recordedJourney;
     if ((journey?.earnedStars ?? widget.earnedStars ?? report?.awardStars) case final award?) {
       return Center(
         child: LevelAwardStars(
-          key: journey?.starsKey ?? report?.starsKey ??
+          key: journey?.starsKey ?? widget.starsKey ?? report?.starsKey ??
               (widget.earnedStars == null ? null : const Key('level-result-stars')),
           earned: award,
           color: color,
@@ -732,6 +745,7 @@ class _LevelResultState extends State<LevelResult>
   /// Значок исхода: победа — звезда с искрами (решение Дениса 13.11, пилот `reward_effects.dart`
   /// у всех игр), провал — значок «ещё раз».
   Widget _badge(double size, Color won, Color lost) {
+    if (_pendingWin) return Icon(Icons.hourglass_top, size: size, color: lost);
     if (widget.report case final report?) {
       return Icon(
         report.icon,
@@ -782,12 +796,13 @@ class _LevelResultState extends State<LevelResult>
             enabled: true,
             size: size,
           ),
-          const Positioned.fill(
-            child: VictorySparks(
-              key: Key('level-result-sparks'),
-              enabled: true,
+          if (!reducedRewardMotion(context))
+            const Positioned.fill(
+              child: VictorySparks(
+                key: Key('level-result-sparks'),
+                enabled: true,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -795,6 +810,7 @@ class _LevelResultState extends State<LevelResult>
 
   Widget? _encouragement(BuildContext context) {
     if (widget.report != null ||
+        _pendingWin ||
         widget.level == null ||
         GamePreset.isWarmup ||
         GamePreset.isTransit) {
@@ -835,7 +851,24 @@ class _LevelResultState extends State<LevelResult>
   Widget build(BuildContext context) {
     if (widget.layout == GameOutcomeLayout.inline) {
       final unlock = _unlock;
-      if (unlock == null || _manualAfterMap) return _inline(context);
+      if (widget.report?.hideWhenCovered == true) {
+        return Visibility(
+          key: const Key('level-pending-board-visibility'),
+          visible: _resultRouteCurrent,
+          maintainAnimation: true,
+          maintainState: true,
+          maintainSize: true,
+          child: _inline(context),
+        );
+      }
+      if (_manualAfterMap) {
+        return Material(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(20),
+          child: _inline(context),
+        );
+      }
+      if (unlock == null) return _inline(context);
       return OverlayPortal(
         controller: _victoryPortal,
         overlayChildBuilder: (_) => _inlineVictory(unlock.stars),
@@ -862,9 +895,15 @@ class _LevelResultState extends State<LevelResult>
 
   Widget _inlineVictory(int earnedStars) {
     final roles = GameColors.of(context);
-    final still =
-        MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
+    final still = reducedRewardMotion(context);
+    final surface = roles.correct.computeLuminance();
+    final preferred = roles.onStrong.computeLuminance();
+    final contrast = preferred > surface
+        ? (preferred + .05) / (surface + .05)
+        : (surface + .05) / (preferred + .05);
+    final ink = contrast >= 4.5
+        ? roles.onStrong
+        : (surface >= .179 ? Colors.black : Colors.white);
     return Positioned.fill(
       child: IgnorePointer(
         child: Center(
@@ -897,6 +936,7 @@ class _LevelResultState extends State<LevelResult>
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 290),
                     child: Material(
+                      key: const Key('level-victory-banner'),
                       color: roles.correct,
                       borderRadius: BorderRadius.circular(26),
                       child: Padding(
@@ -911,8 +951,8 @@ class _LevelResultState extends State<LevelResult>
                               _title,
                               key: const Key('level-result-title'),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: ink,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 17,
                               ),
@@ -920,19 +960,20 @@ class _LevelResultState extends State<LevelResult>
                             Text(
                               L.t('levelResultPraise'),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white),
+                              style: TextStyle(color: ink),
                             ),
                             if (widget.score case final score?)
                               Text(
                                 score,
+                                key: const Key('level-victory-score'),
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white),
+                                style: TextStyle(color: ink),
                               ),
                             const SizedBox(height: 4),
                             LevelAwardStars(
                               key: const Key('level-victory-earned-stars'),
                               earned: earnedStars,
-                              color: Colors.white,
+                              color: ink,
                               size: 22,
                               spacing: 0,
                             ),
@@ -981,12 +1022,13 @@ class _LevelResultState extends State<LevelResult>
             )
           else
             _inlineTitle(context),
-        if (widget.score case final score?)
-          Text(
-            score,
-            key: const Key('level-result-score'),
-            textAlign: TextAlign.center,
-          ),
+        if (_unlock == null || _manualAfterMap)
+          if (widget.score case final score?)
+            Text(
+              score,
+              key: const Key('level-result-score'),
+              textAlign: TextAlign.center,
+            ),
         if (widget.passed && (_unlock == null || _manualAfterMap))
           _starsRow(GameColors.of(context).reward),
         if (!widget.passed && widget.report == null) ?_encouragement(context),
@@ -1032,7 +1074,7 @@ class _LevelResultState extends State<LevelResult>
   Widget _aurora(BuildContext context) {
     final roles = GameColors.aurora(Theme.of(context).brightness);
     return GameResultPanel(
-      won: widget.passed || widget.report?.awardStars != null,
+      won: (widget.passed && !_pendingWin) || widget.report?.awardStars != null,
       title: _title,
       titleKey: widget.titleKey,
       subtitle: widget.score,

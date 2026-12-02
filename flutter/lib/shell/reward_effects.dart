@@ -6,6 +6,10 @@ import 'game_colors.dart';
 
 const rewardEffectsPilot = bool.fromEnvironment('PSYGAMES_REWARD_EFFECTS', defaultValue: false);
 
+bool reducedRewardMotion(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context) ||
+    MediaQuery.accessibleNavigationOf(context);
+
 /// Presentation of an already confirmed level-up. Never awards anything.
 class RewardStar extends StatelessWidget {
   const RewardStar({super.key, this.enabled = rewardEffectsPilot, this.size = 56});
@@ -16,7 +20,7 @@ class RewardStar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final still = Text('⭐', style: TextStyle(fontSize: size * .72));
-    if (!enabled || MediaQuery.disableAnimationsOf(context)) return still;
+    if (!enabled || reducedRewardMotion(context)) return still;
     return ExcludeSemantics(child: Lottie.asset(
       'assets/animation_pilot/reward_star.json', key: const ValueKey('reward-lottie'),
       width: size, height: size, repeat: false,
@@ -35,7 +39,7 @@ class _VictorySparksState extends State<VictorySparks> {
   final game = _Sparks();
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled || MediaQuery.disableAnimationsOf(context) || MediaQuery.accessibleNavigationOf(context)) return const SizedBox.shrink();
+    if (!widget.enabled || reducedRewardMotion(context)) return const SizedBox.shrink();
     return IgnorePointer(child: ExcludeSemantics(child: GameWidget(game: game)));
   }
 }

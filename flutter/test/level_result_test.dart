@@ -35,6 +35,7 @@ void main() {
     required bool passed,
     bool settings = true,
     bool still = false,
+    bool accessible = false,
     bool ownedWarmup = false,
   }) async {
     final log = <String>[];
@@ -48,7 +49,10 @@ void main() {
     await t.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: still),
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: still,
+            accessibleNavigation: accessible,
+          ),
           child: child!,
         ),
         home: Scaffold(
@@ -234,7 +238,6 @@ void main() {
   testWidgets('a provisional win waits for the ladder write before advancing', (
     t,
   ) async {
-    LevelResult.effects = false;
     LevelLadder.newScreen();
     final ladder = LevelLadder(
       gameId: 'probe_pending_win',
@@ -262,14 +265,63 @@ void main() {
           .onPressed,
       isNull,
     );
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
+    expect(find.byKey(const Key('level-result-star')), findsNothing);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    expect(find.byType(VictorySparks), findsNothing);
     await t.pump(const Duration(seconds: 4));
     expect(next, 0);
     await t.runAsync(() => ladder.win(report: false));
     await t.pump();
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(find.byType(VictorySparks), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
     expect(find.byKey(const Key('level-result-countdown')), findsOneWidget);
-    await t.pump(const Duration(milliseconds: 1550));
+    // Effects are enabled. The ordinary countdown starts the common map,
+    // not the next round itself.
+    await t.pump(const Duration(milliseconds: 1750));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('level-advance-trail')), findsOneWidget);
+    expect(next, 0);
+    await t.pump(const Duration(milliseconds: 800));
+    await t.pump(const Duration(milliseconds: 1200));
+    await t.pump(const Duration(milliseconds: 1500));
+    await t.pumpAndSettle();
     expect(next, 1);
   });
+
+  testWidgets(
+    'standalone earned stars cannot borrow an active different ladder',
+    (t) async {
+      LevelLadder.newScreen();
+      final ladder = LevelLadder(gameId: 'other_mode', store: MemoryLevelStore());
+      await ladder.load();
+      await ladder.win(report: false, stars: 1);
+      var continued = 0;
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: LevelResult.adapt(
+          LevelOutcomeAdapter(
+            passed: true,
+            playedLevel: 1,
+            earnedStars: 3,
+            playNext: () => continued++,
+          ),
+        )),
+      ));
+      expect(find.byType(VictorySparks), findsOneWidget);
+      expect(find.descendant(
+        of: find.byKey(const Key('level-result-stars')),
+        matching: find.byIcon(Icons.star_rounded),
+      ), findsNWidgets(3));
+      await t.pump(const Duration(seconds: 4));
+      expect(find.byKey(const Key('level-advance-trail')), findsNothing);
+      expect(find.byKey(const Key('level-result-open-map')), findsNothing);
+      expect(continued, 0);
+      await t.tap(find.byKey(const Key('level-result-next')));
+      expect(continued, 1);
+      expect(ladder.lastUnlock?.to, 2);
+    },
+  );
 
   testWidgets(
     'an explicit result ladder ignores another game at the same level',
@@ -419,17 +471,17 @@ void main() {
   );
 
   testWidgets(
-    '«Уменьшить движение» — без анимации: звезда стоит, искр нет, автопереход тот же',
+    '«Уменьшить движение» и доступная навигация оставляют статичную звезду',
     (t) async {
-      final log = await pump(t, passed: true, still: true);
-      expect(find.byKey(const ValueKey('reward-lottie')), findsNothing);
-      expect(
-        find.byWidgetPredicate((w) => w is GameWidget),
-        findsNothing,
-        reason: 'искр нет',
-      );
-      await t.pump(const Duration(milliseconds: 1600));
-      expect(log, ['next']);
+      for (final still in [true, false]) {
+        await t.pumpWidget(const SizedBox());
+        final log = await pump(t, passed: true, still: still, accessible: !still);
+        expect(find.byKey(const ValueKey('reward-lottie')), findsNothing);
+        expect(find.byKey(const Key('level-result-star')), findsOneWidget);
+        expect(find.byWidgetPredicate((w) => w is GameWidget), findsNothing);
+        await t.pump(const Duration(milliseconds: 1600));
+        expect(log, ['next']);
+      }
     },
   );
 

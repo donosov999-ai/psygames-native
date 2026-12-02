@@ -36,6 +36,7 @@ import 'package:psygames_flutter/shell/game_shell.dart' show GameExit;
 import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
@@ -845,6 +846,61 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     // Let the test HTTP client's idle socket expire after decoding the pet.
     await tester.pump(const Duration(seconds: 16));
+    closeCaptureHost();
+  });
+
+  testWidgets('capture common inline Hanoi win in both themes', (tester) async {
+    final oldEffects = LevelResult.effects;
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = oldEffects);
+    const hanoi = '/games/hanoi';
+    for (final brightness in Brightness.values) {
+      LevelLadder.newScreen();
+      final board = await mount(
+        tester, hanoi, HybridApp.native[hanoi]!,
+        brightness: brightness,
+        saves: {
+          'psygames_active_profile': brightness == Brightness.dark ? 'kids' : 'nzt48',
+        },
+      );
+      final gotIt = find.text(L.t('ctaGotIt')).hitTestable();
+      if (gotIt.evaluate().isNotEmpty) {
+        await tester.tap(gotIt);
+        await tester.pumpAndSettle();
+      }
+      for (final (from, to) in [
+        (0, 2), (0, 1), (2, 1), (0, 2), (1, 0), (1, 2), (0, 2),
+      ]) {
+        await tester.tap(find.byKey(ValueKey('peg-$from')).hitTestable());
+        await tester.pump();
+        await tester.tap(find.byKey(ValueKey('peg-$to')).hitTestable());
+        await tester.pump();
+      }
+      final confirm = find.widgetWithIcon(FilledButton, Icons.arrow_forward).hitTestable();
+      expect(find.byKey(const Key('level-victory-banner')), findsNothing);
+      await tester.tap(confirm);
+      final banner = find.byKey(const Key('level-victory-banner'));
+      for (var i = 0; i < 12 && banner.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      await tester.pump(const Duration(milliseconds: 460));
+      expect(banner, findsOneWidget);
+      expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+      expect(find.byKey(const Key('level-victory-score')), findsOneWidget);
+      expect(tester.widget<Visibility>(
+        find.byKey(const Key('level-pending-board-visibility')),
+      ).visible, isFalse, reason: 'the old confirmation cannot overlap the win');
+      final bg = tester.widget<Material>(banner).color!.computeLuminance();
+      final labels = find.descendant(of: banner, matching: find.byType(Text));
+      expect(labels, findsNWidgets(3));
+      for (final text in tester.widgetList<Text>(labels)) {
+        final fg = text.style!.color!.computeLuminance();
+        expect((max(fg, bg) + .05) / (min(fg, bg) + .05), greaterThanOrEqualTo(4.5));
+      }
+      await frame(tester, board, 'hanoi-victory-${brightness.name}');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    }
     closeCaptureHost();
   });
 

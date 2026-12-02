@@ -67,6 +67,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
     this.advanceLadder,
     this.recordedJourney,
     this.earnedStars,
+    this.starsKey,
     super.score,
     super.details,
     super.titleKey,
@@ -96,6 +97,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
 
   /// Stored stars from a finite ladder, including wins with no new unlock.
   final int? earnedStars;
+  final Key? starsKey;
 }
 
 /// A completed session or report, not a victory on the level ladder.
@@ -107,6 +109,7 @@ final class ReportOutcomeAdapter extends GameOutcomeAdapter {
     this.action,
     this.exit,
     this.moreActions = const [],
+    this.hideWhenCovered = false,
     this.awardStars,
     this.starsKey,
     this.stats = const [],
@@ -121,6 +124,7 @@ final class ReportOutcomeAdapter extends GameOutcomeAdapter {
   final GameResultAction? action;
   final GameResultAction? exit;
   final List<GameResultAction> moreActions;
+  final bool hideWhenCovered;
 
   /// Acknowledgement for completing a practice, not progress on a ladder.
   final int? awardStars;

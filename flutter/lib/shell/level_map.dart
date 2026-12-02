@@ -34,6 +34,7 @@ import 'level_result.dart' show LevelResult;
 import 'chrome_art.dart';
 import 'game_colors.dart';
 import 'l10n.dart';
+import 'reward_effects.dart' show reducedRewardMotion;
 import 'shared_level_store.dart' show decodeLevelStars, encodeLevelStars;
 import 'shared_state.dart';
 
@@ -266,9 +267,7 @@ Future<int?> showLevelMap(
   int? advanceFrom,
 }) {
   final top = last < best ? best : last;
-  final still = advanceFrom != null &&
-      (MediaQuery.disableAnimationsOf(context) ||
-          MediaQuery.accessibleNavigationOf(context));
+  final still = advanceFrom != null && reducedRewardMotion(context);
   Widget map() => _LevelMap(
       current: current,
       best: best,
