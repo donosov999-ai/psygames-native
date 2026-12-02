@@ -78,8 +78,10 @@ void main() {
     await tester.pump();
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
     expect(find.byKey(const ValueKey('aq-next')), findsOneWidget, reason: 'партия собрана, а кнопки дальше нет');
-    final stars = tester.widget<Text>(find.byKey(const Key('level-result-stars')));
-    expect(stars.data, '★★☆', reason: 'одна ошибка — две звезды');
+    final stars = find.byKey(const Key('level-result-stars'));
+    expect(find.descendant(of: stars, matching: find.byIcon(Icons.star_rounded)),
+        findsNWidgets(2), reason: 'одна ошибка — две звезды');
+    expect(find.descendant(of: stars, matching: find.byIcon(Icons.star_outline_rounded)), findsOneWidget);
     expect(state.get('psygames_animal_queue_level_kids'), '2');
 
     await tester.tap(find.byKey(const ValueKey('aq-next')));

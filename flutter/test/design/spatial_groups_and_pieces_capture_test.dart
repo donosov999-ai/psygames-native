@@ -516,6 +516,116 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture native Schulte and Find Differences homes', (tester) async {
+    const fd = '/games/find-differences';
+    const schulte = '/games/schulte';
+    final findDiff = await mount(
+      tester,
+      fd,
+      HybridApp.native[fd]!,
+      saves: {
+        'psygames_find_differences_level_nzt48': '3',
+        'psygames_find_differences_stars_nzt48': '{"1":3,"2":3}',
+      },
+    );
+    expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('сцена-право')), findsNothing);
+    expect(find.byType(GamePet), findsWidgets);
+    expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+    await frame(tester, findDiff, 'find-differences-home');
+    final table = await mount(
+      tester,
+      schulte,
+      HybridApp.native[schulte]!,
+      saves: {
+        'psygames_schulte_table_level_nzt48': '3',
+        'psygames_schulte_table_stars_nzt48': '{"1":3,"2":2}',
+      },
+    );
+    expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('клетка0')), findsNothing);
+    expect(find.byType(GamePet), findsWidgets);
+    expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+    await frame(tester, table, 'schulte-levels-home');
+    final free = find.byKey(const Key('schulte-mode-free'));
+    await tester.ensureVisible(free);
+    await tester.pumpAndSettle();
+    await tester.tap(free);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('setup-level-trail')), findsNothing);
+    expect(find.byKey(const Key('schulte-content-letters')), findsOneWidget);
+    expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
+    await frame(tester, table, 'schulte-free-home');
+    await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
+  testWidgets('capture shared Schulte win and Find Differences retry', (tester) async {
+    const schulte = '/games/schulte';
+    const fd = '/games/find-differences';
+    final table = await mount(tester, schulte, HybridApp.native[schulte]!);
+    final start = find.byKey(const Key('game-start'));
+    await tester.tap(start);
+    await tester.pump();
+    for (var n = 1; n <= 25; n++) {
+      final goal = tester.widget<Text>(find.byKey(const Key('цель')));
+      expect(goal.data ?? goal.textSpan?.toPlainText(), L.f('schulteFind', {'x': '$n'}));
+      final cell = find.ancestor(
+        of: find.text('$n'),
+        matching: find.byWidgetPredicate(
+          (w) => w.key is ValueKey<String> &&
+              (w.key as ValueKey<String>).value.startsWith('клетка'),
+        ),
+      );
+      await tester.tap(cell);
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.descendant(
+      of: find.byKey(const Key('level-result-stars')),
+      matching: find.byIcon(Icons.star_rounded),
+    ), findsNWidgets(3));
+    final next = find.byKey(const Key('level-result-next'));
+    expect(next.hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('game-bar-aurora')), findsNothing);
+    await frame(tester, table, 'schulte-win');
+
+    final differences = await mount(tester, fd, HybridApp.native[fd]!);
+    await tester.tap(start);
+    await tester.pump();
+    await tester.pump();
+    for (var n = 1; n <= 3; n++) {
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pump(const Duration(milliseconds: 800));
+    }
+    expect(find.text(L.t('sameLevelRetry')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    expect(next.hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('game-bar-aurora')), findsNothing);
+    final face = find.descendant(
+      of: find.byKey(const Key('level-result-retry-synapse')),
+      matching: find.byWidgetPredicate((w) => w is RawImage && w.image != null),
+    );
+    await tester.runAsync(() async {
+      for (var i = 0; i < 30 && face.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    });
+    expect(face, findsOneWidget);
+    final portrait = tester.widget<Image>(find.descendant(
+      of: find.byKey(const Key('level-result-retry-synapse')), matching: find.byType(Image),
+    ));
+    expect((portrait.image as NetworkImage).url, endsWith('/cat/sad0.webp'));
+    await frame(tester, differences, 'find-differences-retry');
+    await tester.pumpWidget(const SizedBox());
+    // Let the test HTTP client's idle socket expire after decoding the pet.
+    await tester.pump(const Duration(seconds: 16));
+    closeCaptureHost();
+  });
+
   testWidgets('capture Search hub, picker and original entries', (
     tester,
   ) async {

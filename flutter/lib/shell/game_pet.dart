@@ -123,6 +123,12 @@ class GamePet extends StatefulWidget {
   static String frameUrl(String origin, SharedState s, PetMood mood) =>
       '$origin/assets/images/pet/${skin(s)}/${_look[mood]}0.webp';
 
+  /// Losing a round uses the cat's actual sad pose. Other skins retain the
+  /// available quiet reaction, and the in-game tap reactions stay unchanged.
+  static String retryFrameUrl(String origin, SharedState s) => skin(s) == 'cat'
+      ? '$origin/assets/images/pet/cat/sad0.webp'
+      : frameUrl(origin, s, PetMood.bad);
+
   @visibleForTesting
   static List<String> frameUrlsForTest(SharedState s) =>
       [for (final m in PetMood.values) frameUrl('http://127.0.0.1', s, m)];

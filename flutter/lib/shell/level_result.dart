@@ -600,13 +600,13 @@ class _LevelResultState extends State<LevelResult>
     final report = widget.report;
     final journey = widget.recordedJourney;
     if ((journey?.earnedStars ?? widget.earnedStars ?? report?.awardStars) case final award?) {
-      final stars = award.clamp(0, 3);
-      return Text(
-        '★' * stars + '☆' * (3 - stars),
-        key: journey?.starsKey ?? report?.starsKey ??
-            (widget.earnedStars == null ? null : const Key('level-result-stars')),
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 34, letterSpacing: 6, color: color),
+      return Center(
+        child: LevelAwardStars(
+          key: journey?.starsKey ?? report?.starsKey ??
+              (widget.earnedStars == null ? null : const Key('level-result-stars')),
+          earned: award,
+          color: color,
+        ),
       );
     }
     if (!widget.passed || widget.level == null) return const SizedBox.shrink();
@@ -619,11 +619,12 @@ class _LevelResultState extends State<LevelResult>
             last.level != widget.level) {
           return const SizedBox.shrink();
         }
-        return Text(
-          '★' * last.stars + '☆' * (3 - last.stars),
-          key: const Key('level-result-stars'),
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 34, letterSpacing: 6, color: color),
+        return Center(
+          child: LevelAwardStars(
+            key: const Key('level-result-stars'),
+            earned: last.stars,
+            color: color,
+          ),
         );
       },
     );
@@ -650,22 +651,20 @@ class _LevelResultState extends State<LevelResult>
       if (state == null || origin == null || !GamePet.enabled(state)) {
         return fallback;
       }
-      final url = GamePet.frameUrl(origin, state, PetMood.bad);
+      final url = GamePet.retryFrameUrl(origin, state);
       return SizedBox.square(
         key: const Key('level-result-retry-synapse'),
         dimension: size,
-        child: HeaderPetFace(
-          frame: url,
-          frameless: true,
-          child: PetHost.retryingImage(
-            origin,
+        child: PetHost.retryingImage(
+          origin,
+          url,
+          (key) => Image.network(
             url,
-            (key) => Image.network(
-              url,
-              key: key,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => fallback,
-            ),
+            key: key,
+            fit: BoxFit.contain,
+            frameBuilder: (_, child, frame, synchronous) =>
+                frame != null || synchronous ? child : fallback,
+            errorBuilder: (_, _, _) => fallback,
           ),
         ),
       );
@@ -822,22 +821,12 @@ class _LevelResultState extends State<LevelResult>
                               style: const TextStyle(color: Colors.white),
                             ),
                             const SizedBox(height: 4),
-                            Semantics(
+                            LevelAwardStars(
                               key: const Key('level-victory-earned-stars'),
-                              label: '$earnedStars/3',
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  for (var i = 0; i < 3; i++)
-                                    Icon(
-                                      i < earnedStars
-                                          ? Icons.star_rounded
-                                          : Icons.star_outline_rounded,
-                                      color: Colors.white,
-                                      size: 22,
-                                    ),
-                                ],
-                              ),
+                              earned: earnedStars,
+                              color: Colors.white,
+                              size: 22,
+                              spacing: 0,
                             ),
                           ],
                         ),

@@ -140,6 +140,7 @@ void main() {
           'math_slider': 'game-start',
           'pattern': 'game-start',
           'quick_count': 'начать',
+          'find_differences': 'game-start',
           'counter': 'game-start',
           'number_bonds': 'game-start',
           'schulte_table': 'game-start',

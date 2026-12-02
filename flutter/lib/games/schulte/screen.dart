@@ -132,6 +132,8 @@ class _SchulteScreenState extends State<SchulteScreen> {
   /// Ось 9: до объявления правило скрыто, а нажатия не считаются.
   bool _ruleRevealed = true;
   bool _won = false;
+  bool _settled = false;
+  bool _countedWin = false;
 
   /// Итог боя с боссом после этой партии; `null` — боя не было (веб: `bossWon`).
   bool? _boss;
@@ -179,7 +181,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (GamePreset.autostart) _start();
+    if (!showPersonalGameHome(true)) _start();
   }
 
   /// Письменность по умолчанию, как в вебе: у русского языка — кириллица, иначе латиница
@@ -199,6 +201,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
     // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
     // сброса один открытый разбор выключал бы рост уровня во всех играх.
     LessonUsed.reset();
+    _answerFeedback.clear();
     _reveal?.cancel();
     _ticker?.cancel();
     _startedAt = null;
@@ -212,6 +215,9 @@ class _SchulteScreenState extends State<SchulteScreen> {
     _phase = _Phase.ready;
     _ruleRevealed = !_game!.params.surpriseStart;
     _won = false;
+    _settled = false;
+    _countedWin = false;
+    _boss = null;
   }
 
   /// ШАГ ЗАРЯДКИ — СВОЯ ТАБЛИЦА: числа по порядку, сторона `?size=` шага (по умолчанию 5), но не
@@ -249,8 +255,32 @@ class _SchulteScreenState extends State<SchulteScreen> {
     });
   }
 
+  void _restart({bool play = false, int? level}) {
+    setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      _reset();
+    });
+    if (play || GamePreset.isWarmup || GamePreset.isTransit) _start();
+  }
+
+  void _next() {
+    if (_isFree) {
+      _restart(play: true);
+      return;
+    }
+    final played = _game!.level;
+    final newlyUnlocked = _countedWin && _ladder.lastUnlock?.from == played;
+    final target = newlyUnlocked ? _ladder.level : played;
+    _restart(
+      play: !LevelRules.cardDue(widget.state, 'schulte_table', target),
+      level: newlyUnlocked ? null : played,
+    );
+  }
+
   void _start() {
+    if (_phase != _Phase.ready) return;
     final g = _game!;
+    _ladder.startIndependentAttempt();
     setState(() {
       _phase = _Phase.playing;
       _ruleRevealed = !g.params.surpriseStart;
@@ -289,18 +319,40 @@ class _SchulteScreenState extends State<SchulteScreen> {
     // Последнее нажатие могло прийти после лимита, но до тика часов: решают часы, а не тик.
     final inTime = _inTime;
     final ok = g.errors <= _levelErrorsAllowed && inTime;
+    unawaited(_finishRanked(g, passed: ok, timedOut: !inTime));
+  }
+
+  Future<void> _finishRanked(SchulteGame g, {
+    required bool passed,
+    required bool timedOut,
+  }) async {
     setState(() {
       _phase = _Phase.done;
-      _won = ok;
-      _timedOut = !inTime;
-      _boss = null; // итог боя — только этой партии; бой, если будет, допишет его ниже
+      _won = passed;
+      _timedOut = timedOut;
       _elapsed = Duration(milliseconds: _elapsedMs);
     });
-    if (!ok) {
-      _ladder.fail();
-      return;
+    var counted = false;
+    bool? boss;
+    if (passed) {
+      final result = await BossRound.countedWinThenBoss(
+        context,
+        _ladder,
+        type: BossType.counting,
+        color: const Color(0xFF667EEA),
+        win: () => _ladder.win(stars: LevelLadder.starsForErrors(g.errors)),
+      );
+      counted = result.counted;
+      boss = result.boss;
+    } else {
+      await _ladder.fail();
     }
-    _winThenBoss();
+    if (!mounted || !identical(g, _game)) return;
+    setState(() {
+      _countedWin = counted;
+      _boss = boss;
+      _settled = true;
+    });
   }
 
   /// Конец свободной партии. 🔴 Лестницу не двигает ни в какую сторону (веб: `passed = useLevelRef &&
@@ -314,9 +366,12 @@ class _SchulteScreenState extends State<SchulteScreen> {
       _won = true;
       _timedOut = false;
       _boss = null;
+      _settled = true;
       _elapsed = Duration(milliseconds: ms);
     });
     final seconds = ms / 1000;
+    final lesson = LessonUsed.inRound;
+    LessonUsed.reset();
     SessionReport.send(
       launch: _sessionLaunch,
       gameType: 'schulte_table',
@@ -331,6 +386,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
         'errors': g.errors,
         'total_cells': cells,
         'mean_rt_per_cell': cells > 0 ? seconds / cells : 0,
+        if (lesson) 'lesson': true,
         if (_cfg.content != ContentMode.numbers && _cfg.groups <= 1) 'script': _cfg.script,
         if (g.grouped) 'group_count': _cfg.groups,
       },
@@ -346,28 +402,13 @@ class _SchulteScreenState extends State<SchulteScreen> {
     _clockStop();
     _ticker?.cancel();
     _reveal?.cancel();
-    setState(() {
-      _phase = _Phase.done;
-      _won = false;
-      _timedOut = true;
-      _boss = null;
-      _elapsed = Duration(milliseconds: _elapsedMs);
-    });
-    _ladder.fail();
+    unawaited(_finishRanked(_game!, passed: false, timedOut: true));
   }
 
   /// Лимит подписью: до десятых, а целые — без «,0».
   String _secText(double s) {
     final t = (s * 10).round() / 10;
     return '${t == t.roundToDouble() ? t.toStringAsFixed(0) : t.toStringAsFixed(1)} ${L.t('secShort')}';
-  }
-
-  /// Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
-  Future<void> _winThenBoss() async {
-    final boss = await BossRound.winThenBoss(context, _ladder,
-        type: BossType.counting, color: const Color(0xFF667EEA));
-    if (!mounted || boss == null) return;
-    setState(() => _boss = boss);
   }
 
   String get _time {
@@ -436,6 +477,11 @@ class _SchulteScreenState extends State<SchulteScreen> {
         const SizedBox(height: 12),
         if (!_isFree) ...[
           Text(_schulteRule(g.params), key: const Key('schulte-rule'), style: text.titleMedium, textAlign: TextAlign.center),
+          const SizedBox(height: 6),
+          Text(L.f('schulteGridSize', {'n': '${g.size}'}), style: small),
+          if (_limitSec != null)
+            Text('${L.t('time')}: ${_secText(_limitSec!)}',
+              key: const Key('schulte-limit-info'), style: small),
           if (g.params.surpriseStart)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -546,30 +592,34 @@ class _SchulteScreenState extends State<SchulteScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    final personalSetup = _phase == _Phase.ready && !GamePreset.autostart && !GamePreset.isTransit;
+    final personalSetup = _phase == _Phase.ready && !GamePreset.isWarmup && !GamePreset.isTransit;
+    final showLiveHud = !personalSetup && _phase != _Phase.done;
     return GameShell(
-      allowPause: !personalSetup,
+      allowPause: showLiveHud || GamePreset.isWarmup,
       startAction: personalSetup ? GameStartAction(onTap: _start) : null,
       title: _title,
       // «Свободно» — партия не по лестнице: ни карты уровней, ни «проще / сложнее» в паузе (каркас сам
       // убирает их при `levelMap: false`) — выбор двигал бы лестницу, по которой эта партия не идёт.
       levelMap: !_isFree,
+      playLevel: _isFree ? null : (level) async => _restart(level: level),
       // …и карточки правил уровня там не к месту.
       levelRule: _isFree
           ? null
           : LevelRuleSpot(
-              gameId: 'schulte_table', level: _ladder.level, state: widget.state, calm: _phase != _Phase.playing),
+              gameId: 'schulte_table', level: _ladder.level, state: widget.state, calm: personalSetup),
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
-      hudTrailing: AnswerFeedbackHudCue(feedback: _answerFeedback),
+      hudTrailing: showLiveHud ? AnswerFeedbackHudCue(feedback: _answerFeedback) : null,
       hud: [
-        if (!_isFree) HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
-        if (!_isFree) HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
-        HudItem(label: L.t('errors'), value: '${g.errors}', icon: Icons.close),
-        HudItem(
-          label: L.t('time'),
-          value: _limitSec == null ? _time : '$_time / ${_secText(_limitSec!)}',
-          icon: Icons.timer_outlined,
-        ),
+        if (showLiveHud) ...[
+          if (!_isFree) HudItem(label: L.t('level'), value: '${g.level}', icon: Icons.flag_outlined),
+          if (!_isFree) HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
+          HudItem(label: L.t('errors'), value: '${g.errors}', icon: Icons.close),
+          HudItem(
+            label: L.t('time'),
+            value: _limitSec == null ? _time : '$_time / ${_secText(_limitSec!)}',
+            icon: Icons.timer_outlined,
+          ),
+        ],
       ],
       field: (context, h) {
         if (_phase != _Phase.done) {
@@ -597,10 +647,13 @@ class _SchulteScreenState extends State<SchulteScreen> {
         final board = (h * 0.3).clamp(0.0, 220.0);
         return SizedBox(
           height: h,
-          child: LevelResult(
+          child: LevelResult.rankedRound(
             passed: _won,
-            // «Свободно» — без лестницы: итог «Готово!» и новая таблица, без «Ур. N+1».
-            level: _isFree || GamePreset.isPreset ? null : g.level,
+            countedWin: _countedWin,
+            playedLevel: g.level,
+            ladder: _ladder,
+            personal: !_isFree,
+            settled: _settled,
             score: _won
                 ? L.f('schulteResultWin', {'t': _time, 'errors': '${g.errors}'})
                 : _timedOut
@@ -626,16 +679,13 @@ class _SchulteScreenState extends State<SchulteScreen> {
               ),
             ]),
             // Автопереход сразу в следующую таблицу (задача e90a53d5), а не на экран «Начать».
-            onNext: () {
-              setState(_reset);
-              _start();
-            },
+            next: _next,
             // «Настройки» — экран настройки: «Уровни / Свободно», размер и модификации.
-            onSettings: GamePreset.isPreset ? null : () => setState(_reset),
+            settings: () => _restart(),
           ),
         );
       },
-      auxRow: AuxBar(children: [
+      auxRow: _phase != _Phase.playing ? null : AuxBar(children: [
         AuxAction(
           // Тот же обработчик, что «Заново» в паузе — под «Авророй» только в паузе.
           inPause: true,

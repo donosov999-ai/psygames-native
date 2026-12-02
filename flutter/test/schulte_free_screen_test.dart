@@ -8,6 +8,7 @@ import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -243,6 +244,8 @@ void main() {
 
       expect(tester.widget<Text>(find.byKey(const Key('цель'))).data, L.t('storyDone'), reason: 'партия закончилась');
       expect(state.get(levelKey), isNull, reason: '🔴 свободная партия лестницу не двигает');
+      expect(tester.widget<LevelResult>(find.byType(LevelResult)).report, isNotNull);
+      expect(find.byKey(const Key('level-result-stars')), findsNothing);
       expect(reports.length, 1, reason: 'партия ушла в статистику ровно один раз');
       final r = reports.single;
       expect(r['game_type'], 'schulte_table');

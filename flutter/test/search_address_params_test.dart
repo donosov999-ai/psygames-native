@@ -104,9 +104,10 @@ void main() {
 
     testWidgets('🔴 у шага зарядки нет лимита времени уровня', (tester) async {
       // С 19-го уровня у таблицы лимит времени (ось роста, 7f81fbc6); шаг играет простую таблицу.
-      // Лимит виден в показателе ещё до «Начать» (на L20 кнопку закрывает карточка нового правила).
+      // До «Начать» показывается правило уровня; таймер начинается только на поле.
       await open(tester, (s) => SchulteScreen(state: s), levels: {'schulte_table': '20'});
-      expect(hud(tester, Icons.timer_outlined), contains('/'), reason: 'на L20 без шага лимит обязан быть');
+      final limit = tester.widget<Text>(find.byKey(const Key('schulte-limit-info')));
+      expect(limit.data, contains('144 ${L.t('secShort')}'));
 
       GamePreset.set({'wu': '1', 'size': '5'});
       await open(tester, (s) => SchulteScreen(state: s), levels: {'schulte_table': '20'});

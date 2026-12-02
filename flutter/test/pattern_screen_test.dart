@@ -73,7 +73,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
     }
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'десять из десяти — уровень взят');
-    expect(tester.widget<Text>(find.byKey(const Key('level-result-stars'))).data, '★★★');
+    final stars = find.byKey(const Key('level-result-stars'));
+    expect(find.descendant(of: stars, matching: find.byIcon(Icons.star_rounded)), findsNWidgets(3));
     final ladder = LevelLadder.current!;
     expect(await ladder.stars(), {1: 3});
     expect(ladder.lastUnlock, (from: 1, to: 2, stars: 3));
@@ -124,7 +125,9 @@ void main() {
         makeOptions(s.answer, rng, tail: tailLure(s.items));   // та же тень экрана (на L1 хвост = ответ)
       }
     }
-    expect(tester.widget<Text>(find.byKey(const Key('level-result-stars'))).data, '★★☆');
+    final stars = find.byKey(const Key('level-result-stars'));
+    expect(find.descendant(of: stars, matching: find.byIcon(Icons.star_rounded)), findsNWidgets(2));
+    expect(find.descendant(of: stars, matching: find.byIcon(Icons.star_outline_rounded)), findsOneWidget);
     final ladder = LevelLadder.current!;
     expect(await ladder.stars(), {1: 2});
     expect(ladder.lastUnlock, (from: 1, to: 2, stars: 2));

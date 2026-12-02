@@ -462,8 +462,11 @@ void main() {
       await t.runAsync(() => ladder.win(errors: 0, report: false));
       await t.pump();
       expect(
-        find.text('★★★'),
-        findsOneWidget,
+        find.descendant(
+          of: find.byKey(const Key('level-result-stars')),
+          matching: find.byIcon(Icons.star_rounded),
+        ),
+        findsNWidgets(3),
         reason: '0 ошибок — три звезды этой партии',
       );
       LevelResult.autoAdvance = false;

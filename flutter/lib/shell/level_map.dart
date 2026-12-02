@@ -156,9 +156,16 @@ class VictoryLevelTrail extends StatelessWidget {
           children: [
             const Icon(Icons.map_outlined, size: 20),
             Text(L.t('levelMap')),
-            Text(
-              '$played ${'★' * stars}',
-              style: TextStyle(color: roles.reward),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('$played', style: TextStyle(color: roles.reward)),
+                const SizedBox(width: 4),
+                LevelAwardStars(
+                  earned: stars, color: roles.reward, size: 15,
+                  spacing: 2, showUnfilled: false,
+                ),
+              ],
             ),
             if (current != played) ...[
               const Icon(Icons.chevron_right_rounded, size: 19),
@@ -166,6 +173,43 @@ class VictoryLevelTrail extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Draw the same award on the result and its map link without relying on the
+/// active font having the Unicode star glyphs (some app fonts don't).
+class LevelAwardStars extends StatelessWidget {
+  const LevelAwardStars({
+    super.key,
+    required this.earned,
+    required this.color,
+    this.size = 34,
+    this.spacing = 5,
+    this.showUnfilled = true,
+  });
+
+  final int earned;
+  final Color color;
+  final double size, spacing;
+  final bool showUnfilled;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = earned.clamp(0, 3);
+    final length = showUnfilled ? 3 : count;
+    return Semantics(
+      label: L.f('pairsKidsStars', {'n': '$count'}),
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: spacing,
+        children: [
+          for (var i = 0; i < length; i++)
+            Icon(i < count ? Icons.star_rounded : Icons.star_outline_rounded,
+              color: color, size: size),
+        ],
       ),
     );
   }

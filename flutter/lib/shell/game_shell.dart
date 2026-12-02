@@ -580,6 +580,7 @@ class GameShell extends StatelessWidget {
   Widget _auroraBody(BuildContext context, ThemeData frame, Widget header) {
     Widget chrome(Widget w) => Theme(data: frame, child: w);
     final transparent = auroraTransparentField || profilePlaySurface || fieldBackground != null;
+    final skip = WarmupSkipScope.of(context);
     return Column(children: [
       chrome(header),
       if (hud.isNotEmpty || hudTrailing != null)
@@ -596,10 +597,11 @@ class GameShell extends StatelessWidget {
             width: double.infinity,
             color: transparent ? Colors.transparent : Theme.of(context).colorScheme.surface,
             child: toolbar),
-      if (!intermission) chrome(_AuroraGameBar(
+      if (!intermission && (allowPause || skip != null || auxRow != null || startAction != null))
+        chrome(_AuroraGameBar(
         onPause: () => _pause(context),
         showPause: allowPause,
-        onSkip: WarmupSkipScope.of(context),
+        onSkip: skip,
         aux: auxRow,
         jewelPause: auroraJewelPause,
         start: startAction,

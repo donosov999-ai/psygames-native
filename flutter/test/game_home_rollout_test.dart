@@ -33,7 +33,8 @@ void main() {
       // that would auto-launch a second copy of the same setup.
       expect(StandaloneGameHomes.all, isNot(contains('/games/pattern')));
       expect(StandaloneGameHomes.all, isNot(contains('/games/quick-count')));
-      expect(StandaloneGameHomes.all, hasLength(48));
+      expect(StandaloneGameHomes.all, isNot(contains('/games/find-differences')));
+      expect(StandaloneGameHomes.all, hasLength(47));
       for (final route in StandaloneGameHomes.all) {
         final url = Uri.parse(route);
         final withLaunch = url

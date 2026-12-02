@@ -129,7 +129,10 @@ void main() {
     expect(find.text('2/6'), findsOneWidget, reason: 'идёт второй цикл квадрата (16 с на круг)');
     await at(tester, 3000 + 96000);
     expect(find.byKey(const Key('pause-done')), findsOneWidget);
-    expect(find.text('★★★'), findsOneWidget);
+    expect(find.descendant(
+      of: find.byKey(const Key('pause-done')),
+      matching: find.byIcon(Icons.star_rounded),
+    ), findsNWidgets(3));
     expect(find.text(L.t('brDoneTitle')), findsOneWidget);
     expect(find.byKey(const Key('pause-breath-run')), findsOneWidget);
     expect(sound.played.last, BreathCue.win, reason: 'подход кончается звуком победы, а не тишиной');
@@ -154,7 +157,10 @@ void main() {
     await tester.pump();
     await at(tester, 60 * 60 * 1000);
     expect(find.byKey(const Key('pause-done')), findsOneWidget);
-    expect(find.text('★★★'), findsOneWidget);
+    expect(find.descendant(
+      of: find.byKey(const Key('pause-done')),
+      matching: find.byIcon(Icons.star_rounded),
+    ), findsNWidgets(3));
     expect(find.byKey(const Key('pause-eye-level')), findsOneWidget);
   });
 

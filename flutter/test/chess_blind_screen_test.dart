@@ -261,7 +261,10 @@ void main() {
       findsOneWidget,
       reason: 'партия дошла до итога',
     );
-    expect(tester.widget<Text>(find.byKey(const Key('level-result-stars'))).data, '★★★');
+    expect(find.descendant(
+      of: find.byKey(const Key('level-result-stars')),
+      matching: find.byIcon(Icons.star_rounded),
+    ), findsNWidgets(3));
     expect(
       state.get('psygames_chess_blind_level_nzt48'),
       '${level + 1}',
