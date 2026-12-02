@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'design_template.dart';
+import 'victory_style.dart';
 
 /// 🔴 ИГРЫ ПЕРЕХОДЯТ НА «АВРОРУ» ПО ОДНОЙ (план обновления дизайна, 28.10.2026).
 ///
@@ -76,7 +77,12 @@ class AuroraGameScope extends StatelessWidget {
     // когда маршрут готов (этап 6а, задача 045be21d).
     return AuroraFrame(
       theme: theme,
-      child: ready.contains(route) ? child : Theme(data: classicShellTheme(theme.brightness), child: child),
+      child: ready.contains(route) ? child : Theme(
+        data: classicShellTheme(theme.brightness).copyWith(
+          extensions: [VictoryStyle.of(context)],
+        ),
+        child: child,
+      ),
     );
   }
 }

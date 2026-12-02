@@ -5,6 +5,7 @@ import 'shared_state.dart';
 import 'app_look.dart';
 import 'design_template.dart';
 import 'crystal_palette.dart';
+import 'victory_style.dart';
 
 /// Тема Classic — одна на приложение и на игры, ещё не перенесённые на «Аврору»
 /// ([AuroraGameScope]). Две копии разошлись бы при первой правке.
@@ -24,7 +25,9 @@ ThemeData appShellTheme(
 }) {
   final template =
       templateOverride ?? parseUiTemplate(state.get(uiTemplateKey));
-  var base = classicShellTheme(brightness);
+  var base = classicShellTheme(brightness).copyWith(
+    extensions: [VictoryStyle(playful: state.activeProfile == 'kids')],
+  );
   if (template == UiTemplate.aurora) {
     base = base.copyWith(
       colorScheme: base.colorScheme.copyWith(primary: AppLook.accentOf(state)),

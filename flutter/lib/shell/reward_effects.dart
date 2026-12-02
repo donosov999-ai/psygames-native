@@ -3,6 +3,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 import 'game_colors.dart';
+import 'victory_style.dart';
 
 const rewardEffectsPilot = bool.fromEnvironment('PSYGAMES_REWARD_EFFECTS', defaultValue: false);
 
@@ -40,10 +41,12 @@ class _VictorySparksState extends State<VictorySparks> {
   @override
   Widget build(BuildContext context) {
     if (!widget.enabled || reducedRewardMotion(context)) return const SizedBox.shrink();
+    game.style = VictoryStyle.of(context);
     return IgnorePointer(child: ExcludeSemantics(child: GameWidget(game: game)));
   }
 }
 class _Sparks extends FlameGame {
+  VictoryStyle style = const VictoryStyle();
   double elapsed = 0;
   @override
   Color backgroundColor() => Colors.transparent;
@@ -63,7 +66,7 @@ class _Sparks extends FlameGame {
     final gold = Paint()
       ..color = ChromePalette.of(true).gold.withValues(alpha: opacity);
     final glint = Paint()
-      ..color = const Color(0xffffdf7b).withValues(alpha: opacity);
+      ..color = style.sparkGlint.withValues(alpha: opacity);
     final edge = Paint()
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round
@@ -78,8 +81,9 @@ class _Sparks extends FlameGame {
     final rx = size.x * (.27 + .19 * spread);
     final ry = size.y * (.25 + .18 * spread);
     final scale = (size.y / 110).clamp(.65, 1.0);
-    for (var i = 0; i < 16; i++) {
-      final angle = 2 * math.pi * (i + .32) / 16;
+    final count = style.sparkCount;
+    for (var i = 0; i < count; i++) {
+      final angle = 2 * math.pi * (i + .32) / count;
       final direction = Offset(math.cos(angle), math.sin(angle));
       final reach = i.isEven ? 1.0 : .8;
       final center = origin +

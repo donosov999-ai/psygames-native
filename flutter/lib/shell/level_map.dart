@@ -37,6 +37,7 @@ import 'l10n.dart';
 import 'reward_effects.dart' show reducedRewardMotion;
 import 'shared_level_store.dart' show decodeLevelStars, encodeLevelStars;
 import 'shared_state.dart';
+import 'victory_style.dart';
 
 final _shownUnlocks = Expando<({int from, int to, int stars})>();
 final _presentingUnlock = Expando<bool>();
@@ -490,7 +491,7 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
                   ),
                   for (final s in widget.sectors) _sectorAt(s, w, c),
                   for (var n = 1; n <= _last; n++) _nodeAt(n, _at(n, w), c),
-                  _synapse(w, c),
+                  _synapse(w, c, VictoryStyle.of(context)),
                 ]),
               ),
             );
@@ -500,7 +501,7 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
     );
   }
 
-  Widget _synapse(double width, _MapColors c) {
+  Widget _synapse(double width, _MapColors c, VictoryStyle style) {
     const size = 72.0;
     final from = widget.advanceFrom ?? widget.current;
     final to = widget.current;
@@ -536,7 +537,7 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
         // unobstructed, then walk onto the road in between.
         final endOffset = math.cos(math.pi * t);
         final side = (beside(a) * (1 - t) + beside(b) * t) * endOffset * endOffset;
-        return at(point.translate(side, 0), _TrailSynapse(
+        return at(point.translate(side, -style.synapseLift(time)), _TrailSynapse(
           color: c.star,
           frame: time > 0 && time < 1 ? (time * 12).floor() % 6 : null,
           facesLeft: b.dx < a.dx,
