@@ -79,6 +79,8 @@ void main() {
 
     testWidgets('«Освободи путь» $tag: доска целиком на экране', (tester) async {
       await open(tester, size, '/games/traffic-jam', {});
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
       noError(tester);
       final board = rectOf(tester, 'tj-board');
       expect(board.left, greaterThanOrEqualTo(0));

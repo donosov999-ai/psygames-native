@@ -202,6 +202,8 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('про-отработку')), findsOneWidget);
       expect(find.byKey(const Key('setup-level-trail')), findsNothing);
+      expect(find.byKey(const Key('rotation-preview-24-oblique')), findsOneWidget);
+      expect(find.byKey(const Key('вариант0')), findsNothing);
       expect(
         find.textContaining('задания уровня 24'),
         findsOneWidget,
@@ -218,6 +220,8 @@ void main() {
         await answer(tester);
       }
       expect(find.text('${mrWord('practiceTitle')}: Сечение'), findsOneWidget);
+      expect(find.byKey(const Key('level-result-stars')), findsNothing);
+      expect(state.get('psygames_mental_rotation_level_nzt48'), isNull);
 
       // Уровень игрока от отработки не меняется — ни вверх, ни вниз.
       // Подробности партии длинные — кнопки итога ниже края, до них прокручивают.

@@ -10,6 +10,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/board_puzzle.dart';
 import '../../shell/board_solver.dart';
 import '../../shell/game_colors.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -18,6 +19,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'model.dart';
 import 'parking_art.dart';
 
@@ -82,6 +84,12 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
   final List<TjBoard> _history = [];
   int _moves = 0;
   bool _won = false;
+  bool _setupOpen = false;
+  bool _settled = false;
+  bool _countedWin = false;
+  int _attempt = 0;
+
+  int get _selectedLevel => _ladder!.level.clamp(1, _bank.length);
 
   @override
   void initState() {
@@ -102,18 +110,26 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     setState(() {
       _bank = bank;
       _ladder = ladder;
-      _deal();
+      _setupOpen = showPersonalGameHome(true);
+      if (!_setupOpen) _dealAt(GamePreset.num('level', _selectedLevel).clamp(1, _bank.length));
     });
   }
 
-  void _deal() {
-    final level = _ladder!.level.clamp(1, _bank.length);
+  void _dealAt(int level) {
+    _attempt += 1;
+    _ladder!.restoreAttemptLevel(level);
+    _ladder!.startIndependentAttempt();
+    LessonUsed.reset();
+    _answerFeedback.clear();
     _levelNo = level;
     _level = _bank[level - 1];
     _board = _level!.board;
     _history.clear();
     _moves = 0;
     _won = false;
+    _setupOpen = false;
+    _settled = false;
+    _countedWin = false;
   }
 
   Future<void> _move(int car, int to) async {
@@ -136,9 +152,11 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
 
   Future<void> _report() async {
     final level = _level!;
+    final attempt = _attempt;
     final extra = math.max(0, _moves - level.minMoves);
-    await _ladder!.win(
+    final counted = await _ladder!.win(
       errors: extra,
+      stars: _stars,
       // Счёт — доля минимума в сделанных ходах: 100 — решено кратчайшим путём.
       score: (100 * level.minMoves / math.max(_moves, 1)).round(),
       details: {
@@ -148,7 +166,12 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
         'completed': true,
       },
     );
-    if (mounted) setState(() {});
+    if (mounted && attempt == _attempt) {
+      setState(() {
+        _countedWin = counted;
+        _settled = true;
+      });
+    }
   }
 
   void _undo() {
@@ -159,14 +182,17 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     });
   }
 
-  void _restart() => setState(() {
-        _board = _level!.board;
-        _history.clear();
-        _moves = 0;
-        _won = false;
-      });
+  void _restart() => setState(() => _dealAt(_levelNo));
 
-  void _next() => setState(_deal);
+  void _next() {
+    final unlocked = _countedWin && _ladder!.lastUnlock?.from == _levelNo;
+    setState(() => _dealAt(unlocked ? _ladder!.lastUnlock!.to : _levelNo));
+  }
+
+  void _showSetup() => setState(() {
+    _setupOpen = true;
+    if (_won) _board = null;
+  });
 
   int get _stars {
     final min = _level!.minMoves;
@@ -185,7 +211,7 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     final from = _board;
     if (from == null) return;
     final raw = await BoardLesson(const TrafficJamPuzzle(), from, maxStates: 250000).steps();
-    if (!mounted || raw.isEmpty) return;
+    if (!mounted || raw.isEmpty || !identical(from, _board) || _won || _setupOpen) return;
     final steps = [
       for (var i = 0; i < raw.length; i += 1)
         LessonStep(
@@ -214,21 +240,63 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     super.dispose();
   }
 
+  Widget _setup(LevelLadder ladder) {
+    final level = _selectedLevel;
+    final task = _bank[level - 1];
+    final active = _levelNo == level && !_won ? _board : null;
+    return GameShell(
+      title: L.t('trafficJam'),
+      profilePlaySurface: true,
+      allowPause: false,
+      startAction: GameStartAction(onTap: () => setState(() {
+        if (active == null) {
+          _dealAt(level);
+        } else {
+          _setupOpen = false;
+        }
+      })),
+      field: (context, h) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          GameSetupLead.ranked(
+            slug: 'traffic-jam', icon: Icons.directions_car_outlined, ladder: ladder,
+            preview: Padding(
+              key: ValueKey('traffic-jam-preview-$level'),
+              padding: const EdgeInsets.all(6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _TrafficBoard(board: active ?? task.board, side: 254),
+              ),
+            ),
+            onPick: (level) => setState(() => ladder.selectForSetup(level)),
+          ),
+          Text(L.t('trafficJamDesc')),
+          const SizedBox(height: 8),
+          Text('${L.t('trafficJamMoves')}: ${active != null ? _moves : 0}/${task.minMoves}'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final board = _board;
     final ladder = _ladder;
-    if (board == null || ladder == null) {
+    if (ladder == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    if (_setupOpen || board == null) return _setup(ladder);
     return GameShell(
       title: L.t('trafficJam'),
+      allowPause: !_won || GamePreset.isWarmup,
+      playLevel: (level) async => setState(() => _dealAt(level)),
       profilePlaySurface: true,
       onLesson: _won ? null : _openLesson,
       hud: [
         HudItem(label: L.t('level'), value: '$_levelNo', icon: Icons.flag_outlined),
         // Ходы ПРОТИВ МИНИМУМА: без этого числа человек не знает, хорошо ли решил.
-        HudItem(label: L.t('trafficJamMoves'), value: '$_moves/${_level!.minMoves}', icon: Icons.swap_horiz),
+        HudItem(label: L.t('trafficJamMoves'), value: '$_moves/${_level!.minMoves}',
+          widthSample: '888/${_level!.minMoves}', icon: Icons.swap_horiz),
       ],
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
@@ -258,17 +326,23 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
       ]),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
+        if (showPersonalGameHome(true))
+          PauseAction(label: L.t('settings'), icon: Icons.tune, onPressed: _showSetup),
       ],
     );
   }
 
-  /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующую доску.
-  /// Проигрыша нет — итог только у решённой доски. Свои звёзды игры (ходы против минимума) — в счёте.
-  Widget _result() => LevelResult(
+  /// The app's outcome owns the stars; use the game's move-based award when
+  /// recording the win so the map and result cannot disagree.
+  Widget _result() => LevelResult.rankedRound(
         passed: true,
-        level: _levelNo,
-        score: '${'★' * _stars} · ${L.t('trafficJamMoves')}: $_moves/${_level!.minMoves}',
-        onNext: _next,
+        countedWin: _countedWin,
+        settled: _settled,
+        playedLevel: _levelNo,
+        ladder: _ladder!,
+        score: '${L.t('trafficJamMoves')}: $_moves/${_level!.minMoves}',
+        next: _next,
+        settings: _showSetup,
       );
 }
 

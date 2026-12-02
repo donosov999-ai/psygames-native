@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/traffic_jam/model.dart';
 import 'package:psygames_flutter/games/traffic_jam/parking_art.dart';
 import 'package:psygames_flutter/games/traffic_jam/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -102,6 +103,31 @@ void main() {
       return SharedState.open();
     }
 
+    Future<void> start(WidgetTester tester) async {
+      expect(find.byKey(const Key('tj-board')), findsNothing);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
+    }
+
+    testWidgets('a workout starts its requested parking board directly', (tester) async {
+      final state = await fresh();
+      GamePreset.set({'wu': '1', 'level': '2'});
+      addTearDown(GamePreset.clear);
+      await tester.pumpWidget(MaterialApp(
+        home: TrafficJamScreen(state: state, levels: const [
+          TjLevel(id: 'warmup-1', rows: oneMove, minMoves: 1),
+          TjLevel(id: 'warmup-2', rows: twoMoves, minMoves: 2),
+        ]),
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('game-start')), findsNothing);
+      expect(find.byKey(const Key('tj-board')), findsOneWidget);
+      expect(find.text('0/2'), findsOneWidget);
+      expect(state.get('psygames_traffic_jam_level_kids'), isNull);
+    });
+
     testWidgets('🔴 протянул красную до выезда — победа, партия записана одна, с доской и ходами',
         (tester) async {
       final state = await fresh();
@@ -113,14 +139,17 @@ void main() {
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
+      await start(tester);
       expect(find.byKey(const ValueKey('tj-car-0')), findsOneWidget);
       await tester.drag(find.byKey(const ValueKey('tj-car-0')), const Offset(600, 0));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byKey(const Key('level-result-next')), findsOneWidget, reason: 'доска решена, а кнопки дальше нет');
-      // Свои звёзды игры (ходы против минимума) — в строке счёта общего итога.
-      expect(tester.widget<Text>(find.byKey(const Key('level-result-score'))).data, startsWith('★★★'),
-          reason: 'решено минимумом — три звезды');
+      expect(find.descendant(
+        of: find.byKey(const Key('level-result-stars')),
+        matching: find.byIcon(Icons.star_rounded),
+      ), findsNWidgets(3));
+      expect(state.get('psygames_traffic_jam_stars_kids'), '{"1":3}');
       expect(reports.length, 1, reason: 'партия пишется в момент решения, один раз');
       expect(reports.single['game_type'], 'traffic_jam');
       final d = reports.single['details'] as Map<String, dynamic>;
@@ -139,6 +168,7 @@ void main() {
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
+      await start(tester);
       await tester.drag(find.byKey(const ValueKey('tj-car-0')), const Offset(600, 0));
       await tester.pump();
       expect(find.byKey(const Key('level-result-next')), findsNothing, reason: 'красная проехала сквозь A');
@@ -155,25 +185,26 @@ void main() {
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
+      await start(tester);
       final board = find.byKey(const ValueKey('tj-board'));
       final blocker = find.byKey(const ValueKey('tj-car-1'));
       ParkingLotPainter parking() =>
           tester.widget<CustomPaint>(find.byKey(const Key('tj-parking'))).painter! as ParkingLotPainter;
 
       final boardRect = tester.getRect(board);
-      final start = tester.getCenter(blocker);
+      final dragOrigin = tester.getCenter(blocker);
       expect(parking().exitClear, isFalse);
-      final drag = await tester.startGesture(start);
+      final drag = await tester.startGesture(dragOrigin);
       await drag.moveBy(const Offset(0, 35));
       await tester.pump();
       expect(parking().slideRange, isNotNull);
       await drag.moveBy(const Offset(0, 160));
       await tester.pump();
-      expect(tester.getCenter(blocker).dx, start.dx);
-      expect(tester.getCenter(blocker).dy, greaterThan(start.dy));
+      expect(tester.getCenter(blocker).dx, dragOrigin.dx);
+      expect(tester.getCenter(blocker).dy, greaterThan(dragOrigin.dy));
       await drag.cancel();
       await tester.pump();
-      expect(tester.getCenter(blocker), start);
+      expect(tester.getCenter(blocker), dragOrigin);
       expect(parking().slideRange, isNull);
 
       await tester.drag(blocker, const Offset(0, 365));
@@ -198,6 +229,7 @@ void main() {
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
+      await start(tester);
       await tester.tap(find.byKey(const Key('game-lesson')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));

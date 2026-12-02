@@ -310,6 +310,34 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture the remaining spatial game homes', (tester) async {
+    for (final (slug, gameId, level, preview, startId, running) in const [
+      ('mental-rotation', 'mental_rotation', 1, 'rotation-preview-1-rotation', 'начать', 'вариант0'),
+      ('one-line', 'one_line', 3, 'one-line-preview-3', 'game-start', 'one-line-board'),
+      ('traffic-jam', 'traffic_jam', 3, 'traffic-jam-preview-3', 'game-start', 'tj-board'),
+    ]) {
+      final route = '/games/$slug';
+      final key = await mount(tester, route, HybridApp.native[route]!, saves: {
+        'psygames_${gameId}_level_nzt48': '$level',
+        if (level > 1) 'psygames_${gameId}_stars_nzt48': '{"1":3,"2":2}',
+      });
+      final start = find.byKey(Key(startId)).hitTestable();
+      expect(start, findsOneWidget);
+      expect(find.byKey(Key(preview)), findsOneWidget);
+      expect(find.byKey(Key(running)), findsNothing);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      expect(find.byType(GamePet), findsWidgets);
+      expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+      await frame(tester, key, '$slug-home');
+      await tester.tap(start);
+      await tester.pump();
+      expect(find.byKey(Key(preview)), findsNothing);
+      expect(find.byKey(Key(running)), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture native estimation homes', (tester) async {
     for (final (slug, id, keyName) in [
       ('math-slider', 'math_slider', 'game-start'),

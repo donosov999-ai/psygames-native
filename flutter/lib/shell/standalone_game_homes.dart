@@ -18,7 +18,6 @@ abstract final class StandaloneGameHomes {
 
   static const spatial = {
     '/games/dots-connect',
-    '/games/one-line',
     '/games/puzzles?mode=Sokoban',
     '/games/puzzles?mode=Galaxies',
     '/games/puzzles?mode=Slant',

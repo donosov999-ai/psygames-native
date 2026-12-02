@@ -50,7 +50,6 @@ const _baseline = <String, int>{
   'mahjong/screen.dart': 1,
   'math_slider/screen.dart': 2,
   'memory_palace/screen.dart': 1,
-  'mental_rotation/screen.dart': 10,
   'ospan/screen.dart': 1,
   'pattern/screen.dart': 0,
   'phoneme_pairs/screen.dart': 2,

@@ -60,6 +60,10 @@ void main() {
           await tester.tap(gotIt);
           await tester.pumpAndSettle();
         }
+        if (!dots) {
+          await tester.tap(find.byKey(const Key('game-start')));
+          await tester.pump();
+        }
         bool isSolved() => dots
             ? tester.widget<DotsBoard>(boardFinder).game.isWon
             : tester.widget<OneLineBoard>(boardFinder).game.isWon;

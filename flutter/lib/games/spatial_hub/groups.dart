@@ -57,5 +57,5 @@ const spatialModeGroups = [
   HubModeGroup('spatialGroupExit', [
     '/games/puzzles?mode=Slide', // 04
     '/games/traffic-jam', // 25
-  ]),
+  ], nativeHomeRoutes: {'/games/traffic-jam'}),
 ];
