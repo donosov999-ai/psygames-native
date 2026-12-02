@@ -81,8 +81,16 @@ const _alternateEvening = [
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  workoutProbe(false);
+  workoutProbe(true);
+}
+
+void workoutProbe(bool dark) {
+  final theme = dark ? 'dark' : 'light';
+  final baseline = dark ? Brightness.dark : Brightness.light;
+  final themeMode = dark ? ThemeMode.dark : ThemeMode.light;
   testWidgets(
-    'real workout: skip, replace, play Corsi in both directions and scope night dimming',
+    dark ? 'real workout (dark): scope night dimming and return to app theme' : 'real workout (light): skip, replace, play Corsi and scope night dimming',
     (t) async {
       final server = await AssetServer.startOfflineTest();
       addTearDown(server.stop);
@@ -96,7 +104,7 @@ void main() {
       final today = DateTime.now().weekday % 7;
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
-        'psygames_theme_override': 'light',
+        'psygames_theme_override': theme,
         'psygames_first_run_done': '1',
         'psygames_onboarding_picked_free': '1',
         'psygames_onboarding_picked_nzt48': '1',
@@ -123,6 +131,7 @@ void main() {
       final captureKey = GlobalKey();
       Future<void> capture(String name) async {
         if (!_capture) return;
+        if (dark) name = 'dark-$name';
         final directory = await getApplicationDocumentsDirectory();
         final output = await Directory('${directory.path}/bugfx-night-frames')
             .create();
@@ -186,10 +195,10 @@ void main() {
 
       Future<void> waitFor(Finder finder, {String? reason}) async {
         final end = DateTime.now().add(const Duration(seconds: 20));
-        while (finder.evaluate().isEmpty && DateTime.now().isBefore(end)) {
+        while (finder.evaluate().length != 1 && DateTime.now().isBefore(end)) {
           await t.pump(const Duration(milliseconds: 125));
         }
-        if (finder.evaluate().isEmpty) {
+        if (finder.evaluate().length != 1) {
           final web = await HybridApp.runJs
               ?.call(
                 'JSON.stringify({path:location.pathname,scheme:location.protocol,'
@@ -220,13 +229,51 @@ void main() {
         isTrue,
         reason: 'load the real shell before touching a tab',
       );
+
+      // Enter through the actual catalogue before any preset is set.
+      final games = find.byKey(const Key('native-tab-/games')).hitTestable();
+      await waitFor(games);
+      await t.tap(games);
+      final search = find.byKey(const Key('catalog-search')).hitTestable();
+      await waitFor(search);
+      await t.enterText(search, '/games/breathing');
+      await t.pump();
+      final breathRow = find
+          .byKey(const Key('catalog-row-/games/breathing'))
+          .hitTestable();
+      await waitFor(breathRow);
+      await t.tap(breathRow);
+      final startBreathing = find.byKey(const Key('pause-start')).hitTestable();
+      await waitFor(startBreathing);
+      expect(GamePreset.isWarmup, isFalse);
+      expect(GamePreset.flag('dim'), isFalse);
+      await t.tap(startBreathing);
+      final practice = find.byKey(const Key('pause-playing'));
+      await waitFor(practice);
+      final shell = t.element(find.byType(GameShell));
+      expect(Theme.of(shell).brightness, baseline);
+      expect(GameShell.auroraFrameOf(shell)?.brightness, baseline);
+      expect(state.get('psygames_theme_override'), theme);
+      await capture('00-breathing-from-catalog');
+      await t.tap(find.byKey(const Key('game-back')));
+      final leave = find.byKey(const Key('pause-leave')).hitTestable();
+      await waitFor(leave);
+      await t.tap(leave);
+      await waitFor(search);
+      expect(Theme.of(t.element(search)).brightness, baseline);
+      expect(appThemeMode(state), themeMode);
+      expect(state.get('psygames_theme_override'), theme);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await t.pump(const Duration(milliseconds: 450));
+
       const picker = ValueKey('native-tab-/warmup-picker');
-      await waitFor(find.byKey(picker));
-      await t.tap(find.byKey(picker));
+      await waitFor(find.byKey(picker).hitTestable());
+      await t.tap(find.byKey(picker).hitTestable());
       final evening = find.byKey(const Key('warmup-card-evening'));
       await waitFor(evening);
       await t.ensureVisible(evening);
-      await t.tap(evening);
+      await waitFor(evening.hitTestable());
+      await t.tap(evening.hitTestable());
       final start = find.byWidgetPredicate(
         (w) =>
             w is FilledButton &&
@@ -283,7 +330,7 @@ void main() {
         final dialog = t.element(find.byType(AlertDialog));
         expect(
           Theme.of(dialog).brightness,
-          dimmed ? Brightness.dark : Brightness.light,
+          dimmed ? Brightness.dark : baseline,
         );
         await t.tap(confirm);
 
@@ -370,9 +417,9 @@ void main() {
       Color? stepSurface() => t
           .widget<Material>(find.byKey(const Key('warmup-step-surface')))
           .color;
-      final lightSurface = appShellTheme(
+      final baselineSurface = appShellTheme(
         state,
-        brightness: Brightness.light,
+        brightness: baseline,
         templateOverride: UiTemplate.aurora,
       ).colorScheme.surface;
       final dimSurface = appShellTheme(
@@ -388,12 +435,14 @@ void main() {
       expect(find.byType(PuzzlesScreen), findsNothing);
       expect(GamePreset.str('mode'), 'forward');
       expect(GamePreset.progressive, isTrue);
-      await playCorsiRound(
-        reverse: true,
-        length: 8,
-        instruction: 'Повторите в обратном порядке',
-        frameName: 'corsi-progressive-backward',
-      );
+      if (!dark) {
+        await playCorsiRound(
+          reverse: true,
+          length: 8,
+          instruction: 'Повторите в обратном порядке',
+          frameName: 'corsi-progressive-backward',
+        );
+      }
 
       final replacedAttempt = GamePreset.str('wuAttempt');
       await t.tap(skip);
@@ -428,9 +477,9 @@ void main() {
       await waitFor(skip);
       expectSameSlot();
       expect(readSessions(state, const {}), isEmpty);
-      expect(gameBrightness(), Brightness.light);
-      expect(stepSurface(), lightSurface);
-      expect(state.get('psygames_theme_override'), 'light');
+      expect(gameBrightness(), baseline);
+      expect(stepSurface(), baselineSurface);
+      expect(state.get('psygames_theme_override'), theme);
       await capture('01-before-breathing');
 
       await skipTo(find.byType(PauseScreen));
@@ -439,7 +488,7 @@ void main() {
       expect(GamePreset.flag('dim'), isTrue);
       expect(gameBrightness(), Brightness.dark);
       expect(stepSurface(), dimSurface);
-      expect(appThemeMode(state), ThemeMode.light);
+      expect(appThemeMode(state), themeMode);
       final phase = find.byKey(const Key('pause-skip'));
       await waitFor(phase);
       await waitFor(find.byKey(const Key('pause-playing')));
@@ -464,10 +513,10 @@ void main() {
       expect(GamePreset.str('wuStep'), '3');
       expect(GamePreset.str('wuRun'), runId);
       expect(GamePreset.flag('dim'), isFalse);
-      expect(gameBrightness(), Brightness.light);
-      expect(stepSurface(), lightSurface);
-      expect(appThemeMode(state), ThemeMode.light);
-      expect(state.get('psygames_theme_override'), 'light');
+      expect(gameBrightness(), baseline);
+      expect(stepSurface(), baselineSurface);
+      expect(appThemeMode(state), themeMode);
+      expect(state.get('psygames_theme_override'), theme);
 
       expect(GamePreset.str('mode'), 'Palisade');
       final semantics = t.ensureSemantics();
@@ -514,12 +563,17 @@ void main() {
       expect(state.get('psygames_puzzles_palisade_stars_nzt48'), stars);
       expect(GamePreset.str('mode'), 'forward');
       expect(GamePreset.isPreset, isTrue);
-      await playCorsiRound(
-        reverse: false,
-        length: 3,
-        instruction: 'Повторите в том же порядке',
-        frameName: '03-after-breathing-corsi-forward',
-      );
+      if (dark) {
+        expect(gameBrightness(), baseline);
+        await capture('03-after-breathing-corsi-forward');
+      } else {
+        await playCorsiRound(
+          reverse: false,
+          length: 3,
+          instruction: 'Повторите в том же порядке',
+          frameName: '03-after-breathing-corsi-forward',
+        );
+      }
       expect(readSessions(state, const {}), isEmpty);
       await t.pumpWidget(const SizedBox());
     },
