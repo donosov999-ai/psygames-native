@@ -280,8 +280,22 @@ void main() {
     // Effects are enabled. The ordinary countdown starts the common map,
     // not the next round itself.
     await t.pump(const Duration(milliseconds: 1750));
-    await t.pumpAndSettle();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 350));
     expect(find.byKey(const Key('level-advance-trail')), findsOneWidget);
+    final openTarget = find.byKey(const Key('level-node-2'));
+    expect(
+      find.descendant(of: openTarget, matching: find.text('2')),
+      findsOneWidget,
+      reason: 'the already unlocked destination is numbered before arrival',
+    );
+    expect(
+      find.descendant(
+        of: openTarget,
+        matching: find.byIcon(Icons.lock_rounded),
+      ),
+      findsNothing,
+    );
     expect(next, 0);
     await t.pump(const Duration(milliseconds: 800));
     await t.pump(const Duration(milliseconds: 1200));

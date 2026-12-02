@@ -577,7 +577,10 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
   }
 
   Widget _nodeAt(int n, Offset at, _MapColors c) {
-    final passed = n <= (widget.advanceFrom == null ? widget.best : _current);
+    // The animation's focus moves from the played level to the next one.
+    // Access already changed when the win was saved; don't draw a false lock
+    // on the destination while Synapse is on its way.
+    final open = n <= widget.best;
     final isCurrent = n == _current;
     final size = isCurrent ? _currentNode : _node;
     final s = (widget.stars[n] ?? 0).clamp(0, 3);
@@ -586,14 +589,14 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
       top: at.dy - size / 2 - 26,
       width: 120,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(height: 24, child: passed && s > 0 ? _StarArc(key: Key('level-stars-$n'), count: s, c: c) : null),
+        SizedBox(height: 24, child: open && s > 0 ? _StarArc(key: Key('level-stars-$n'), count: s, c: c) : null),
         _MapGem(
           level: n,
           colors: c,
           size: size,
-          open: passed,
+          open: open,
           current: isCurrent,
-          onPick: passed && !isCurrent && widget.advanceFrom == null
+          onPick: open && !isCurrent && widget.advanceFrom == null
               ? () => Navigator.of(context).pop(n)
               : null,
         ),

@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/samurai/screen.dart';
 import 'package:psygames_flutter/games/sudoku/level_map.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/games/sudoku/symbols.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -148,9 +149,15 @@ void main() {
   testWidgets('🔴 «Фрактал»: пройденная ступень — переиграть, потолок не тронут', (tester) async {
     await boot(tester, (s) => FractalScreen(state: s),
         {'psygames_sudoku_fractal_level_nzt48': '6', 'psygames_sudoku_fractal_best_nzt48': '9'}, 'tile0');
+    const resume = 'psygames_resume_sudoku_fractal_nzt48';
+    final before = snapshot(resume);
     await openMap(tester);
     await pickNode(tester, 2);
-    expect(snapshot('psygames_resume_sudoku_fractal_nzt48')['level'], 2);
+    final shell = tester.widget<GameShell>(find.byType(GameShell));
+    expect(shell.hud.first.value, '2', reason: 'выбранная ступень на игровом экране');
+    expect(find.byKey(const Key('tile0')), findsOneWidget);
+    expect(snapshot(resume)['level'], 6, reason: 'повтор не затирает личную партию');
+    expect(snapshot(resume)['play'], before['play']);
     // Переигровка живёт в памяти (c3f27cd6): личная ступень, которую берёт зарядка, не опущена.
     expect(state.get('psygames_sudoku_fractal_level_nzt48'), '6', reason: 'личная ступень не опущена');
     expect(state.get('psygames_sudoku_fractal_best_nzt48'), '9', reason: 'потолок не тронут');
@@ -159,9 +166,14 @@ void main() {
   testWidgets('🔴 «Самурай»: пройденная ступень — переиграть, потолок не тронут', (tester) async {
     await boot(tester, (s) => SamuraiScreen(state: s),
         {'psygames_sudoku_samurai_level_nzt48': '5', 'psygames_sudoku_samurai_best_nzt48': '8'}, 'cell_0_0');
+    const resume = 'psygames_resume_sudoku_samurai_nzt48';
+    final before = snapshot(resume);
     await openMap(tester);
     await pickNode(tester, 2);
-    expect(snapshot('psygames_resume_sudoku_samurai_nzt48')['level'], 2, reason: 'раздана доска выбранной ступени');
+    expect(tester.widget<SamuraiField>(find.byType(SamuraiField)).board.level, 2,
+        reason: 'раздана доска выбранной ступени');
+    expect(snapshot(resume)['level'], 5, reason: 'повтор не затирает личную партию');
+    expect(snapshot(resume)['grid'], before['grid']);
     expect(state.get('psygames_sudoku_samurai_level_nzt48'), '5', reason: 'личная ступень не опущена (c3f27cd6)');
     expect(state.get('psygames_sudoku_samurai_best_nzt48'), '8');
   });
