@@ -39,6 +39,7 @@ const countingModeGroups = [
   HubModeGroup(
     'numberRun',
     ['/games/number-run', numberRunFreeRoute],
+    nativeHomes: true,
     modeLabels: {'/games/number-run': 'sudokuModeLevels'},
     modeDescriptions: {'/games/number-run': 'numberRunLevelsHint'},
     unrankedRoutes: {numberRunFreeRoute},

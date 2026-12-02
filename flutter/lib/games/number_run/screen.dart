@@ -20,6 +20,7 @@ import '../../shell/level_result.dart';
 import '../../shell/session_report.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import '../math_slider/model.dart' show numberLocale;
 import '../runner/answer_feedback_adapter.dart';
 import '../runner/road.dart';
@@ -44,11 +45,7 @@ import 'task_cards.dart';
 /// Дорога — вид сверху: ряды едут вниз к числу игрока. Синее прибавляет, красное вычитает,
 /// янтарное — часть ворот «ровно N»; вода — провал (мост и трамплин перекрывают её).
 ///
-/// ⚠️ ОТЛИЧИЯ ОТ ВЕБА, НАЗВАННЫЕ: полноэкранного слоя нет — у Flutter-каркаса его нет ни у
-/// одной игры (решение «полосы телефона прячет каркас» — дело каркаса, а не экрана); карты
-/// уровней нет — ни у одного нативного экрана её нет, уровень ведёт лестница. Причина конца
-/// партии в данных — латиницей (`finished` / `fell`), а не «дошёл / упал»: кириллица только
-/// в видимом тексте.
+/// Настройки и итоги принадлежат каркасу; полотно забега остаётся полноэкранным.
 class NumberRunScreen extends StatefulWidget {
   const NumberRunScreen({super.key, required this.state, this.seed});
 
@@ -226,6 +223,9 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
   double? _dragX;
   double _dragTarget = 0;
   bool _loaded = false;
+  bool _settled = false;
+  bool _countedWin = false;
+  late final bool _chooseModeOnHome;
 
   late final SessionLaunch _sessionLaunch;
 
@@ -234,6 +234,8 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
     super.initState();
     _sessionLaunch = SessionLaunch.capture();
     if (GamePreset.str('runMode') == 'free') _mode = NumberRunMode.free;
+    _chooseModeOnHome =
+        !GamePreset.flag('hubModePicked') && GamePreset.str('runMode').isEmpty;
     _ladder = LevelLadder(gameId: 'number_run', store: SharedLevelStore(widget.state), sessionMode: 'levels');
     _ticker = createTicker(_tick);
     // 3D-сцена грузится, пока человек на настройке: к «Старту» нет голубого экрана ожидания.
@@ -244,13 +246,8 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    setState(() {
-      _loaded = true;
-      _deal();
-    });
-    // Шаг зарядки начинается сам — без «Начать» (проба warmup_step_starts_itself_test,
-    // отчёт Дениса 01.10.2026). Веб-забег так не умел; правило общее для нативных игр.
-    if (GamePreset.autostart || GamePreset.flag('hubModePicked')) _start();
+    setState(() => _loaded = true);
+    if (!showPersonalGameHome(true)) _start();
   }
 
   @override
@@ -261,34 +258,32 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
     super.dispose();
   }
 
-  /// Новая раздача: разбор показывает приёмы на ЭТОЙ дороге, поэтому она строится до старта.
-  void _deal() {
-    LessonUsed.reset();
-    _answerFeedback.clear();
-    _seed = widget.seed != null ? widget.seed! + _games : math.Random().nextInt(1000000);
-    _games += 1;
+  RoadCourse _makeCourse(int seed) {
     final level = _ladder.level;
-    _course = _mode == NumberRunMode.levels
-        ? makeLevel(level, _seed, countingTasksFor(numberLocale(L.locale)), boss: isBossLevel(level))
-        : makeCampaign(_seed);
-    _s = roadInitial(_course!);
-    _phase = _Phase.config;
-    _outcome = null;
-    _finaleT = 0;
+    return _mode == NumberRunMode.levels
+        ? makeLevel(level, seed, countingTasksFor(numberLocale(L.locale)), boss: isBossLevel(level))
+        : makeCampaign(seed);
   }
 
   void _setMode(NumberRunMode m) {
     if (m == _mode || _phase != _Phase.config) return;
-    setState(() {
-      _mode = m;
-      _deal();
-    });
+    LessonUsed.reset();
+    setState(() => _mode = m);
   }
 
   void _start() {
-    if (_phase != _Phase.config || isGameHeld()) return;
+    if (!_loaded || _phase != _Phase.config || isGameHeld()) return;
     setState(() {
-      _s = roadResume(_s!);
+      _ladder.startIndependentAttempt();
+      _answerFeedback.clear();
+      _seed = widget.seed != null ? widget.seed! + _games : math.Random().nextInt(1000000);
+      _games += 1;
+      _course = _makeCourse(_seed);
+      _s = roadResume(roadInitial(_course!));
+      _settled = false;
+      _countedWin = false;
+      _outcome = null;
+      _finaleT = 0;
       _phase = _Phase.running;
     });
     _last = Duration.zero;
@@ -373,9 +368,10 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
       'boss': o.guard != null,
       'guard': o.guard,
     };
+    var counted = false;
     if (o.level != null) {
       if (o.passed) {
-        await _ladder.win(score: o.number, timeSeconds: o.seconds, errors: o.hits + o.mistakes,
+        counted = await _ladder.win(score: o.number, timeSeconds: o.seconds, errors: o.hits + o.mistakes,
             difficulty: 'level-${o.level}', details: details);
       } else {
         await _ladder.fail(score: o.number, timeSeconds: o.seconds, errors: o.hits + o.mistakes,
@@ -397,16 +393,43 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
         details: details,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_outcome, o)) {
+      setState(() {
+        _countedWin = counted;
+        _settled = true;
+      });
+    }
   }
 
-  void _next() {
+  void _next({int? replay, bool start = false}) {
     _ticker.stop();
-    setState(_deal);
+    LessonUsed.reset();
+    _answerFeedback.clear();
+    setState(() {
+      if (replay != null) _ladder.selectForSetup(replay);
+      _phase = _Phase.config;
+      _outcome = null;
+      _course = null;
+      _s = null;
+    });
+    if (start || GamePreset.isWarmup || GamePreset.isTransit) _start();
   }
+
+  Future<void> _pickLevel(int level) async => _next(replay: level);
 
   @override
   Widget build(BuildContext context) {
+    if (_loaded && _phase == _Phase.config) {
+      return GameShell(
+        title: L.t('numberRun'),
+        onLesson: _openLesson,
+        allowPause: false,
+        levelMap: _mode == NumberRunMode.levels,
+        playLevel: _mode == NumberRunMode.levels ? _pickLevel : null,
+        startAction: GameStartAction(key: const Key('nr-start'), onTap: _start),
+        field: (context, h) => _config(),
+      );
+    }
     final course = _course;
     final s = _s;
     if (!_loaded || course == null || s == null) {
@@ -415,7 +438,7 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
     final level = course.format == 'level' ? course.levelId : null;
     return GameShell(
       title: L.t('numberRun'),
-      onLesson: () => openDemoLesson(context, title: L.t('numberRun'), trials: _demoTrials()),
+      onLesson: _openLesson,
       hud: [
         HudItem(label: L.t('score'), value: '${jsRound(s.sum).toInt()}', icon: Icons.trending_up),
         level != null
@@ -431,43 +454,69 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
             if (e.logicalKey == LogicalKeyboardKey.arrowLeft) _lane(-1);
             if (e.logicalKey == LogicalKeyboardKey.arrowRight) _lane(1);
           },
-          child: _phase == _Phase.config ? _config(course) : _play(course, s, h),
+          child: _play(course, s, h),
       ),
-      toolbar: _toolbar(course),
       // Забег — во весь экран: шапки, счётчиков и тулбара нет, пауза плавает внизу (Денис 11.11.2026).
-      fieldOnly: _phase != _Phase.config,
+      fieldOnly: true,
       fieldOnlyPauseBottom: true,
+      levelMap: level != null,
+      playLevel: level != null ? _pickLevel : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _next),
+        if (_phase != _Phase.result)
+          PauseAction(label: L.t('restart'), icon: Icons.refresh,
+            onPressed: () => _next()),
       ],
     );
   }
 
   /// Настройка: во что человек входит — правило, режим, длительность.
-  Widget _config(RoadCourse course) {
+  Widget _config() {
     final text = Theme.of(context).textTheme;
-    final level = course.format == 'level' ? course.levelId : null;
+    final level = _mode == NumberRunMode.levels ? _ladder.level : null;
     final duration = level != null
         ? '${L.t('level')} $level · $numberRunLevelSeconds ${L.t('secShort')}'
             '${isBossLevel(level) ? ' · ${L.t('numberRunGuard')}' : ''}'
         : '$campaignStageCount × $numberRunStageSeconds ${L.t('secShort')} · '
             '${campaignStageCount * numberRunStageSeconds ~/ 60}:'
             '${'${campaignStageCount * numberRunStageSeconds % 60}'.padLeft(2, '0')}';
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(children: [
-        Text(L.t('numberRunRule'), key: const Key('nr-rule'), textAlign: TextAlign.center, style: text.bodyLarge),
-        const SizedBox(height: 14),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      children: [
+        if (level != null)
+          GameSetupLead.ranked(
+            slug: 'number-runner', icon: Icons.directions_car,
+            ladder: _ladder,
+            onPick: (level) => setState(() {
+              if (level != _ladder.level) LessonUsed.reset();
+              _ladder.selectForSetup(level);
+            }),
+          )
+        else
+          const GameSetupLead(slug: 'number-runner', icon: Icons.directions_car),
+        if (_chooseModeOnHome)
+          SegmentedButton<NumberRunMode>(
+            key: const Key('nr-mode'),
+            segments: [
+              ButtonSegment(value: NumberRunMode.levels, label: Text(L.t('sudokuModeLevels'))),
+              ButtonSegment(value: NumberRunMode.free, label: Text(L.t('sudokuModeFree'))),
+            ],
+            selected: {_mode},
+            onSelectionChanged: (v) => _setMode(v.first),
+          )
+        else
+          Text(L.t(level != null ? 'sudokuModeLevels' : 'sudokuModeFree'), style: text.titleLarge),
+        const SizedBox(height: 12),
+        Text(duration, key: const Key('nr-duration'), style: text.titleSmall),
+        const SizedBox(height: 10),
         Text(
           _mode == NumberRunMode.levels
               ? '${L.t('numberRunLevelsHint')} ${L.t('numberRunReserveHint')}'
               : L.t('numberRunMarathonHint'),
-          textAlign: TextAlign.center,
           style: text.bodyMedium,
         ),
-        const SizedBox(height: 10),
-        Text(duration, key: const Key('nr-duration'), style: text.titleSmall),
-      ]),
+        const SizedBox(height: 12),
+        Text(L.t('numberRunRule'), key: const Key('nr-rule'), style: text.bodyLarge),
+      ],
     );
   }
 
@@ -498,7 +547,7 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
               : _phase == _Phase.finale || (_phase == _Phase.result && s.status == RoadStatus.won)
                   ? FinaleView(course: course, value: s.sum, t: _finaleT, done: _phase == _Phase.result)
                   : NumberRoadView(course: course, state: s);
-      final result = _phase == _Phase.result ? _resultWindow() : null;
+      final result = _phase == _Phase.result ? _resultWindow(context) : null;
       return Stack(children: [
         Positioned.fill(child: road),
         Positioned(
@@ -567,45 +616,12 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
     );
   }
 
-  Widget? _toolbar(RoadCourse course) {
-    switch (_phase) {
-      case _Phase.config:
-        return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SegmentedButton<NumberRunMode>(
-              key: const Key('nr-mode'),
-              segments: [
-                ButtonSegment(value: NumberRunMode.levels, label: Text(L.t('sudokuModeLevels'))),
-                ButtonSegment(value: NumberRunMode.free, label: Text(L.t('sudokuModeFree'))),
-              ],
-              selected: {_mode},
-              onSelectionChanged: (v) => _setMode(v.first),
-            ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              key: const Key('nr-start'),
-              onPressed: _start,
-              icon: const Icon(Icons.play_arrow),
-              label: Text(L.t('start')),
-            ),
-          ]),
-        );
-      case _Phase.running:
-      case _Phase.finale:
-      case _Phase.result:
-        // Забег — во весь экран: ряда кнопок и тулбара нет (Денис 11.11.2026). Руль — свайп по дороге
-        // и стрелки клавиатуры; итог — окно поверх дороги ([_resultWindow]).
-        return null;
-    }
-  }
-
   /// ОКНО РЕЗУЛЬТАТА (UI22, лист 03 референса Кодекса): карточка поверх дороги, «Число на финише»
   /// крупно, порог стража или пробитые стены ярлыком. Заголовок, звёзды, кнопки и автопереход — общий
   /// итог каркаса ([LevelResult], задача e90a53d5); игра отдаёт снимок итога. Особый вердикт (страж
   /// пройден, «почти», забег доехал) — строкой в подробностях. «Дальше» сразу ведёт на дорогу
   /// следующей раздачи (раньше — на экран настройки), «Настройки» — туда.
-  Widget? _resultWindow() {
+  Widget? _resultWindow(BuildContext context) {
     final o = _outcome;
     if (o == null) return null;
     final won = o.level == null ? o.reached : o.passed;
@@ -617,6 +633,7 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
                 ? L.t('levelAlmost').replaceAll('{n}', '${o.level}')
                 : null;
     const nb = '\u00a0';
+    final colors = Theme.of(context).colorScheme;
     final threshold = o.guard != null
         ? L.t('numberRunThreshold').replaceAll('{n}', '${o.guard}')
         : (o.reached && o.wallsTotal > 0 ? '${L.t('numberRunWalls')}$nb${o.walls}/${o.wallsTotal}' : null);
@@ -628,48 +645,47 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
     return ConstrainedBox(
       key: const Key('nr-result'),
       constraints: const BoxConstraints(maxWidth: 358),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        decoration: BoxDecoration(
-          color: Nr.ivory,
+      child: Material(
+          color: colors.surface,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Nr.gold, width: 3),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 6))],
-        ),
-        // Карточка светлая при любой теме — итог каркаса рисуется светлой схемой забега.
-        child: Theme(
-          data: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Nr.violet)),
-          child: LevelResult(
+          elevation: 8,
+          child: LevelResult.rankedRound(
             passed: won,
-            level: o.level,
+            countedWin: _countedWin,
+            playedLevel: o.level ?? 1,
+            ladder: _ladder,
+            settled: _settled,
+            personal: o.level != null,
+            reportTitle: o.level == null && o.reached ? L.t('numberRunDone') : null,
             score: stats,
             details: Column(mainAxisSize: MainAxisSize.min, children: [
               if (note != null)
                 Text(note.toUpperCase(),
                     key: const Key('nr-verdict'),
                     textAlign: TextAlign.center,
-                    style: nrText(15, won ? Nr.violet : Nr.navy)),
-              Text(L.t('numberRunFinishNumber').toUpperCase(), textAlign: TextAlign.center, style: nrText(13, Nr.ink)),
+                    style: nrText(15, colors.onSurface)),
+              Text(L.t('numberRunFinishNumber').toUpperCase(), textAlign: TextAlign.center,
+                  style: nrText(13, colors.onSurface)),
               Text(
                 '${o.number}',
                 key: const Key('nr-finish-number'),
                 textAlign: TextAlign.center,
-                style: nrText(56, o.number < 0 ? Nr.red : Nr.blue, height: 1.1).copyWith(
-                  shadows: [Shadow(color: (o.number < 0 ? Nr.red : Nr.blue).withValues(alpha: .35), blurRadius: 14)],
-                ),
+                style: nrText(56, o.number < 0 ? colors.error : colors.primary, height: 1.1),
               ),
               if (threshold != null)
                 KeyedSubtree(key: const Key('nr-threshold'), child: NrTab(threshold, upper: false)),
             ]),
-            onNext: () {
-              _next();
-              _start();
-            },
-            onSettings: _next,
+            next: () => _next(replay: _countedWin ? null : o.level, start: true),
+            settings: () => _next(),
           ),
-        ),
       ),
     );
+  }
+
+  void _openLesson() {
+    // Setup can illustrate a selected rule without creating the player's deal.
+    final example = _course ?? _makeCourse(widget.seed ?? 1);
+    openDemoLesson(context, title: L.t('numberRun'), trials: _demoTrials(example));
   }
 
   /// РАЗБОР — ПРИЁМЫ НА ЭТОЙ ДОРОГЕ. Рисунок шага — ряд самой игры из этой раздачи, а если
@@ -677,8 +693,7 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
   /// уровне встречается: дорога всегда, станции — введённые главами, «Страж» — на его уровне.
   /// Станции называют приём своей игры («Мат. спринт», «Состав числа», «Паттерны»,
   /// «Мат. шкала», «Объём памяти») — тот, что засчитывает её ядро.
-  List<DemoTrial> _demoTrials() {
-    final course = _course!;
+  List<DemoTrial> _demoTrials(RoadCourse course) {
     final level = course.format == 'level' ? course.levelId : 0;
     (RoadRow, RoadCourse)? find(bool Function(RoadRow r) test, int fallbackLevel) {
       for (final r in course.rows) {

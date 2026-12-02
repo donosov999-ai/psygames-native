@@ -136,9 +136,6 @@ void main() {
               findsOneWidget,
             );
             expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
-            if (route == numberRunFreeRoute) {
-              expect(find.byType(LevelSetupTrail), findsNothing);
-            }
             await t.pageBack();
             await t.pumpAndSettle();
           }
@@ -267,7 +264,7 @@ void main() {
       ('/games/number-run', false),
       (numberRunFreeRoute, true),
     ]) {
-      GamePreset.set({...HybridApp.queryOf(route), 'hubModePicked': '1'});
+      GamePreset.set({...HybridApp.queryOf(route), 'hubModePicked': '1', 'auto': '1'});
       final screen = HybridApp.native[HybridApp.routeOf(route)]!(state);
       expect(screen, isA<NumberRunScreen>());
       await t.pumpWidget(MaterialApp(home: screen));
@@ -279,6 +276,32 @@ void main() {
       expect(readout.value.level, startsWith(L.t(isFree ? 'round' : 'level')));
       await t.pumpWidget(const SizedBox());
       await t.pump();
+    }
+  });
+
+  testWidgets('Number Run gear opens that mode without dealing the road', (t) async {
+    addTearDown(GamePreset.clear);
+    for (final (route, ranked) in [
+      ('/games/number-run', true),
+      (numberRunFreeRoute, false),
+    ]) {
+      GamePreset.set({...HybridApp.queryOf(route), 'hubModePicked': '1'});
+      final screen = HybridApp.native[HybridApp.routeOf(route)]!(state);
+      final before = state.snapshot();
+      await t.pumpWidget(MaterialApp(home: screen));
+      await t.pumpAndSettle();
+      expect(find.byType(GameSetupPreview), findsOneWidget);
+      expect(find.byType(LevelSetupTrail), ranked ? findsOneWidget : findsNothing);
+      expect(find.byKey(const Key('nr-mode')), findsNothing);
+      expect(find.byKey(const Key('nr-start')).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('nr-road')), findsNothing);
+      expect(state.snapshot(), before);
+      await t.tap(find.byKey(const Key('nr-start')));
+      await t.pump(const Duration(milliseconds: 30));
+      expect(find.byKey(const Key('nr-road')), findsOneWidget);
+      final sign = t.widget<NumberRunReadoutPanel>(find.byKey(const Key('nr-sign')));
+      expect(sign.value.level, startsWith(L.t(ranked ? 'level' : 'round')));
+      await t.pumpWidget(const SizedBox());
     }
   });
 

@@ -456,21 +456,36 @@ void main() {
           'picker-placement',
         ][index],
       );
-      if (group.titleKey == 'countingBlockEstimate') {
-        await tester.tap(
-          find.byKey(const Key('hub-mode-settings-/games/math-sprint')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
-        expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
-        await frame(tester, hub, 'math-sprint-mode-home');
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-      }
       await tester.tap(find.byTooltip(L.t('back')).hitTestable().first);
       await tester.pumpAndSettle();
     }
     await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
+  testWidgets('capture Number Run native mode homes', (tester) async {
+    for (final (route, name, ranked) in [
+      ('/games/number-run', 'number-run-levels-home', true),
+      (numberRunFreeRoute, 'number-run-free-home', false),
+    ]) {
+      GamePreset.set({...HybridApp.queryOf(route), 'hubModePicked': '1'});
+      final home = await mount(
+        tester,
+        route,
+        (s) => NumberRunScreen(state: s, seed: 1),
+        saves: {
+          'psygames_number_run_level_nzt48': '3',
+          'psygames_number_run_stars_nzt48': '{"1":3,"2":2}',
+        },
+      );
+      expect(find.byKey(const Key('setup-level-trail')), ranked ? findsOneWidget : findsNothing);
+      expect(find.byKey(const Key('nr-start')).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('nr-road')), findsNothing);
+      expect(find.byType(GamePet), findsWidgets);
+      expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+      await frame(tester, home, name);
+      await tester.pumpWidget(const SizedBox());
+    }
     closeCaptureHost();
   });
 

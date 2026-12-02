@@ -20,6 +20,9 @@ import 'package:psygames_flutter/shell/answer_feedback.dart';
 import 'package:psygames_flutter/shell/js_compat.dart' show jsRound;
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,6 +35,7 @@ void main() {
   late List<Map<String, dynamic>> reports;
 
   setUp(() {
+    LevelLadder.newScreen();
     reports = [];
     SessionReport.sink = (json) async => reports.add(jsonDecode(json) as Map<String, dynamic>);
   });
@@ -143,6 +147,12 @@ void main() {
   });
 
   testWidgets('🔴 уровень 1 стрелками: число = ядро на тех же кадрах, финал, итог и запись партии', (tester) async {
+    LevelResult.autoAdvance = true;
+    LevelResult.effects = true;
+    addTearDown(() {
+      LevelResult.autoAdvance = false;
+      LevelResult.effects = false;
+    });
     await open(tester);
     final course = makeLevel(1, seed, countingTasks);
     var finaleFrames = 0;
@@ -174,6 +184,63 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('${SharedState.prefix}number_run_level_nzt48'), o.passed ? '2' : '1');
     expect(o.passed, isTrue, reason: 'автопилот по пути решателя обязан пробить ≥ 5 стен: ${o.walls}');
+    final ladder = LevelLadder.current!;
+    final savedStars = await ladder.stars();
+    expect(savedStars[1], isPositive);
+    expect(ladder.lastUnlock, (from: 1, to: 2, stars: savedStars[1]!));
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.requireCertifiedAdvance, isTrue);
+    expect(result.report, isNull);
+    expect(find.byType(VictoryLevelTrail), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('nr-result')), findsOneWidget);
+    expect(find.byKey(const Key('level-advance-trail')), findsNothing);
+    for (var i = 0; i < 50 && find.byKey(const Key('level-advance-trail')).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.textContaining('1 → 2'), findsOneWidget);
+    expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('level-advance-trail')), findsOneWidget);
+    for (var i = 0; i < 70 && find.byKey(const Key('nr-road')).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byKey(const Key('nr-road')), findsOneWidget);
+    expect(ladder.level, 2);
+    expect(reports, hasLength(1));
+  });
+
+  testWidgets('a solved demonstration run cannot announce a personal unlock', (tester) async {
+    final state = await open(tester);
+    final before = state.snapshot();
+    LessonUsed.mark();
+    final course = makeLevel(1, seed, countingTasks);
+    final shadow = await drive(tester, course);
+    expect(numberRunOutcome(course, shadow).passed, isTrue);
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.report, isNotNull);
+    expect(LevelLadder.current!.lastUnlock, isNull);
+    expect(await LevelLadder.current!.stars(), isEmpty);
+    expect(state.snapshot(), before);
+    expect(reports.single['details']['lesson'], isTrue);
+  });
+
+  testWidgets('replay on the setup trail keeps personal progress and creates no journey', (tester) async {
+    LevelResult.autoAdvance = true;
+    addTearDown(() => LevelResult.autoAdvance = false);
+    final state = await open(tester, level: 4);
+    final trail = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+    trail.onPick(1);
+    await tester.pump();
+    expect(state.get('psygames_number_run_level_nzt48'), '4');
+    final course = makeLevel(1, seed, countingTasks);
+    final shadow = await drive(tester, course);
+    expect(numberRunOutcome(course, shadow).passed, isTrue);
+    expect(state.get('psygames_number_run_level_nzt48'), '4');
+    final ladder = LevelLadder.current!;
+    expect((await ladder.stars())[1], isPositive);
+    expect(ladder.lastUnlock, isNull);
+    expect(find.byKey(const Key('level-result-countdown')), findsNothing);
   });
 
   testWidgets('блиц: компактная отметка рядом с игроком, а движение не ждёт', (tester) async {
@@ -214,7 +281,8 @@ void main() {
     await tester.tap(find.text(L.t('sudokuModeFree')));
     await tester.pump();
     expect(find.textContaining(L.t('numberRunMarathonHint')), findsOneWidget);
-    expect(find.text('1/$campaignStageCount'), findsOneWidget);
+    expect(find.byType(LevelSetupTrail), findsNothing);
+    expect(find.byKey(const Key('nr-duration')), findsOneWidget);
     await tester.tap(find.byKey(const Key('nr-start')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
