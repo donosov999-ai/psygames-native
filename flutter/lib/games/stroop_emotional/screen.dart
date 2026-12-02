@@ -9,11 +9,11 @@ import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
-import '../../shell/level_result.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 import 'words.dart';
@@ -54,6 +54,7 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
   EmoOutcome? _flash;
   Timer? _timer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   @override
@@ -84,12 +85,6 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   void _reset() {
     _timer?.cancel();
     _game = EmoStroopGame(
@@ -103,6 +98,7 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
     _phase = EmoPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -198,16 +194,20 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
     final passed = g.accuracy >= emoPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo, color: const Color(0xFF8E2DE2));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail();
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = EmoPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -219,7 +219,10 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
     if (g == null || w == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final home = showPersonalGameHome(_phase == EmoPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('stroopEmotional'),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
@@ -230,7 +233,6 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
       onLesson: (_game == null || _words == null)
           ? null
           : () => openDemoLesson(context, title: L.t('stroopEmotional'), trials: _demoTrials()),
-      suiteSwitch: _phase == EmoPhase.ready ? SuiteSwitch(route: '/games/stroop-emotional', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -240,11 +242,26 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/stroop-emotional', state: widget.state, ladder: _ladder,
+          iconArt: 'stroop_emotional',
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
@@ -268,35 +285,41 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
   });
 
   final EmoStroopGame game;
   final EmoWords words;
   final EmoPhase phase;
   final EmoOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
     switch (phase) {
       case EmoPhase.ready:
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('stroop2Hint'), textAlign: TextAlign.center),
@@ -321,25 +344,21 @@ class _Field extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center),
             ],
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case EmoPhase.done:
         final threat = game.interferenceThreatMs;
         return SizedBox(
           height: height,
-          child: LevelResult.adapt(
-            LevelOutcomeAdapter(
-              passed: passed,
-              playedLevel: game.level,
-              nextKey: nextLevel == null ? null : const Key('level-next'),
-              playNext: nextLevel == null ? onAgain : onContinue,
-              nextLabel: nextLevel == null
-                  ? L.t('retry')
-                  : L.f('nextLevelBtn', {'n': '$nextLevel'}),
-              auto: nextLevel != null,
-              details: Column(
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -369,7 +388,6 @@ class _Field extends StatelessWidget {
                   BossOutcomeLine(boss),
                 ],
               ),
-            ),
           ),
         );
       case EmoPhase.playing:
@@ -423,25 +441,6 @@ class _Field extends StatelessWidget {
         );
     }
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: Column(mainAxisSize: MainAxisSize.min, children: children),
-            ),
-          ),
-        ),
-      );
 }
 
 /// Четыре кнопки-цвета: ответ — это ЦВЕТ ЧЕРНИЛ.

@@ -10,7 +10,7 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
-import '../../shell/level_result.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
@@ -76,6 +76,7 @@ class _PosnerScreenState extends State<PosnerScreen> {
   PosnerOutcome? _flash;
   Timer? _timer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   @override
@@ -102,12 +103,6 @@ class _PosnerScreenState extends State<PosnerScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   void _reset() {
     _timer?.cancel();
     // Шаг «Оценки» и зарядки задаёт длину партии, как в вебе (`num('trials', p.trials)`).
@@ -119,6 +114,7 @@ class _PosnerScreenState extends State<PosnerScreen> {
     _phase = PosnerPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -200,17 +196,21 @@ class _PosnerScreenState extends State<PosnerScreen> {
     final passed = g.accuracy >= posnerPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo, color: const Color(0xFF3A6186),
           win: () => _ladder.win(details: posnerSessionDetails(g)));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail(details: posnerSessionDetails(g));
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = PosnerPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -219,7 +219,10 @@ class _PosnerScreenState extends State<PosnerScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == PosnerPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
       title: L.t('posner'),
       hud: [
@@ -239,11 +242,25 @@ class _PosnerScreenState extends State<PosnerScreen> {
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/posner', state: widget.state, ladder: _ladder,
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
@@ -328,26 +345,29 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
   });
 
   final PosnerGame game;
   final PosnerPhase phase;
   final PosnerOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -356,7 +376,9 @@ class _Field extends StatelessWidget {
         return SetupScroll(
           height: height,
           onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('posnerHint'), textAlign: TextAlign.center),
@@ -378,17 +400,15 @@ class _Field extends StatelessWidget {
         final effect = game.validityEffectMs;
         return SizedBox(
           height: height,
-          child: LevelResult.adapt(
-            LevelOutcomeAdapter(
-              passed: passed,
-              playedLevel: game.level,
-              nextKey: nextLevel == null ? null : const Key('level-next'),
-              playNext: nextLevel == null ? onAgain : onContinue,
-              nextLabel: nextLevel == null
-                  ? L.t('retry')
-                  : L.f('nextLevelBtn', {'n': '$nextLevel'}),
-              auto: nextLevel != null,
-              details: Column(
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -409,7 +429,6 @@ class _Field extends StatelessWidget {
                   BossOutcomeLine(boss),
                 ],
               ),
-            ),
           ),
         );
       case PosnerPhase.playing:

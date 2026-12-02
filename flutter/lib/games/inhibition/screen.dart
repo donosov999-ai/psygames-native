@@ -19,12 +19,12 @@ import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
-import '../../shell/level_result.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -73,6 +73,7 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
   Timer? _timer;
   Timer? _stopTimer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
   late SubMode _mode;
 
@@ -102,12 +103,6 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   /// Выбор парадигмы — только до начала партии (веб `setSubMode`): режим меняет ПРАВИЛО игры.
   void _pickMode(SubMode m) {
     if (_phase != InhibitionPhase.ready || m == _mode) return;
@@ -124,6 +119,7 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
     _phase = InhibitionPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -209,18 +205,22 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     // Повторной сдачи партии нажатием нет: `press()` после закрытой пробы возвращает null.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo,
           color: const Color(0xFF11998E),
           win: () => _ladder.win(score: g.score, timeSeconds: seconds, errors: errors, mode: _mode.name));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail(score: g.score, timeSeconds: seconds, errors: errors, mode: _mode.name);
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = InhibitionPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -271,7 +271,10 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == InhibitionPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('inhibition'),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
@@ -282,7 +285,6 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
         HudItem(label: L.t('hud_held'), value: '${g.correctRejections}', icon: Icons.pan_tool_outlined),
       ],
       onLesson: () => openDemoLesson(context, title: L.t('inhibition'), trials: _demoTrials()),
-      suiteSwitch: _phase == InhibitionPhase.ready ? SuiteSwitch(route: '/games/inhibition', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -293,11 +295,25 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/inhibition', state: widget.state, ladder: _ladder,
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
@@ -317,12 +333,14 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
   });
 
   final InhibitionGame game;
@@ -330,7 +348,9 @@ class _Field extends StatelessWidget {
   final ValueChanged<SubMode> onMode;
   final InhibitionPhase phase;
   final InhibitionOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
@@ -339,8 +359,7 @@ class _Field extends StatelessWidget {
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
 
   String get _hint => switch (mode) {
         SubMode.goNoGo => L.t('inhibitionGngHint'),
@@ -356,7 +375,9 @@ class _Field extends StatelessWidget {
         return SetupScroll(
           height: height,
           onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             // Парадигма — выбором, как в вебе (`setSubMode`): без него «Торможение» всегда шло как Go/No-Go,
@@ -394,18 +415,16 @@ class _Field extends StatelessWidget {
       case InhibitionPhase.done:
         return SizedBox(
           height: height,
-          child: LevelResult.adapt(
-            LevelOutcomeAdapter(
-              passed: passed,
-              playedLevel: game.level,
-              titleKey: const Key('inhibition-verdict'),
-              nextKey: nextLevel == null ? null : const Key('level-next'),
-              playNext: nextLevel == null ? onAgain : onContinue,
-              nextLabel: nextLevel == null
-                  ? L.t('retry')
-                  : L.f('nextLevelBtn', {'n': '$nextLevel'}),
-              auto: nextLevel != null,
-              details: Column(
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            titleKey: const Key('inhibition-verdict'),
+            details: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -425,7 +444,6 @@ class _Field extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
           ),
         );
       case InhibitionPhase.playing:

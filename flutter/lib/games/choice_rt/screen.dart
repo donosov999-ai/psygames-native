@@ -10,11 +10,11 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_play_surface.dart';
 import '../../shell/l10n.dart';
-import '../../shell/level_result.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 import '../../shell/direction_pad.dart';
@@ -59,6 +59,7 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
   ChoiceOutcome? _flash;
   Timer? _timer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   @override
@@ -85,18 +86,13 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   void _reset() {
     _timer?.cancel();
     _game = ChoiceRtGame(level: _ladder.level, nowMs: widget.clock, rnd: widget.rnd);
     _phase = ChoiceRtPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -180,16 +176,20 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
     final passed = g.accuracy >= choiceRtPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo, color: const Color(0xFFFDC830));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail();
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = ChoiceRtPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -198,7 +198,10 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == ChoiceRtPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       profilePlaySurface: true,
       directionControls: DirectionControlsPreference(
         widget.state, 'choice_rt', defaultVisible: true, requiredForPlay: true,
@@ -214,7 +217,6 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
       onLesson: _game == null
           ? null
           : () => openDemoLesson(context, title: L.t('choiceRt'), trials: _demoTrials(context)),
-      suiteSwitch: _phase == ChoiceRtPhase.ready ? SuiteSwitch(route: '/games/choice-rt', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -223,11 +225,26 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/choice-rt', state: widget.state, ladder: _ladder,
+          iconArt: 'choice_rt',
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
@@ -283,18 +300,22 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
   });
 
   final ChoiceRtGame game;
   final ChoiceRtPhase phase;
   final ChoiceOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
 
   /// Высота поля приходит числом от каркаса.
@@ -303,16 +324,18 @@ class _Field extends StatelessWidget {
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
     switch (phase) {
       case ChoiceRtPhase.ready:
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('choiceRtHint'), textAlign: TextAlign.center),
@@ -328,24 +351,20 @@ class _Field extends StatelessWidget {
             const SizedBox(height: 4),
             Text(L.t('passCorrect80Window'),
                 style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case ChoiceRtPhase.done:
         return SizedBox(
           height: height,
-          child: LevelResult.adapt(
-            LevelOutcomeAdapter(
-              passed: passed,
-              playedLevel: game.level,
-              nextKey: nextLevel == null ? null : const Key('level-next'),
-              playNext: nextLevel == null ? onAgain : onContinue,
-              nextLabel: nextLevel == null
-                  ? L.t('retry')
-                  : L.f('nextLevelBtn', {'n': '$nextLevel'}),
-              auto: nextLevel != null,
-              details: Column(
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -360,7 +379,6 @@ class _Field extends StatelessWidget {
                   BossOutcomeLine(boss),
                 ],
               ),
-            ),
           ),
         );
       case ChoiceRtPhase.playing:
@@ -424,23 +442,6 @@ class _Field extends StatelessWidget {
         );
     }
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      );
 }
 
 /// Крестовина «перевёрнутой Т»: вверх сверху, влево-вниз-вправо снизу.

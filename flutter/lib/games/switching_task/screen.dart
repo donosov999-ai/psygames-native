@@ -20,12 +20,13 @@ import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
-import '../../shell/level_result.dart';
+import '../../shell/attention_game_flow.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -126,6 +127,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
   SwitchOutcome? _flash;
   Timer? _timer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   /// Материал партии: адрес, затем выбор на экране настройки, как у веба.
@@ -166,12 +168,6 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   void _reset() {
     _timer?.cancel();
     // Шаг «Оценки» и зарядки задаёт длину партии, как в вебе (`num('trials', p.trials)`).
@@ -183,6 +179,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
     _phase = SwitchPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -259,17 +256,21 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
     final passed = g.accuracy >= switchingPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «впиши пропуск», потом итог.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.lightning, color: const Color(0xFF7873F5),
           win: () => _ladder.win(details: switchingSessionDetails(g)));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail(details: switchingSessionDetails(g));
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = SwitchPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -279,7 +280,10 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final meta = g.trial == null ? null : taskMeta(_mode, g.trial!.taskIdx);
+    final home = showPersonalGameHome(_phase == SwitchPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'switching_task', level: _ladder.level, state: widget.state, calm: _phase != SwitchPhase.playing),
       title: L.t('switchingTask'),
@@ -295,7 +299,6 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
       onLesson: _game == null
           ? null
           : () => openDemoLesson(context, title: L.t('switchingTask'), trials: _demoTrials()),
-      suiteSwitch: _phase == SwitchPhase.ready ? SuiteSwitch(route: '/games/switching-task', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -305,11 +308,26 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/switching-task', state: widget.state, ladder: _ladder,
+          iconArt: 'switching_task',
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
@@ -329,12 +347,14 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
     required this.onMode,
   });
 
@@ -342,7 +362,9 @@ class _Field extends StatelessWidget {
   final StimMode mode;
   final SwitchPhase phase;
   final SwitchOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
@@ -351,8 +373,7 @@ class _Field extends StatelessWidget {
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
   final ValueChanged<StimMode> onMode;
 
   @override
@@ -364,85 +385,68 @@ class _Field extends StatelessWidget {
         // ⚠️ С выбором материала настройка на 320×568 выше поля на 36–88 px (замер
         // 07.10.2026: ru, de, hi, ar). Поэтому как у «Объёма цифр»: настройки
         // прокручиваются, «Начать» прибита снизу и видна без прокрутки.
-        return SizedBox(
+        return SetupScroll(
           height: height,
-          child: Column(
-            children: [
-              Expanded(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
-                        const SizedBox(height: 8),
-                        // Что показывать — выбор материала, как у веба («Стимул»). Правила
-                        // сразу под ним и меняются вместе с ним: у режима своя пара задач.
-                        Text(L.t('stimulusLabel'), style: Theme.of(context).textTheme.labelLarge),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final m in StimMode.values)
-                              ChoiceChip(
-                                key: Key('switching-mode-${m.name}'),
-                                label: Text(switchModeLabel(m)),
-                                selected: m == mode,
-                                onSelected: (_) => onMode(m),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        // Оба правила режима — до начала: человек не должен узнавать второе
-                        // правило в первой же пробе, где оно стоит денег.
-                        Text(
-                          '${a.cue} → ${a.left}/${a.right}\n${b.cue} → ${b.left}/${b.right}',
-                          key: const Key('switching-rules'),
-                          style: Theme.of(context).textTheme.bodySmall,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(L.t('switchTopBadgeHint'), textAlign: TextAlign.center),
-                        const SizedBox(height: 8),
-                        Text(
-                          L.t('switchLvlParams')
-                              .replaceAll('{n}', '${game.trialsTotal}')
-                              .replaceAll('{p}', '${(switchProb * 100).round()}')
-                              .replaceAll('{w}', (game.params.windowMs / 1000).toStringAsFixed(1)),
-                          style: Theme.of(context).textTheme.bodySmall,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
+          children: [
+            ?setupLead,
+            Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            // Что показывать — выбор материала, как у веба («Стимул»). Правила
+            // сразу под ним и меняются вместе с ним: у режима своя пара задач.
+            Text(L.t('stimulusLabel'), style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 6),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final m in StimMode.values)
+                  ChoiceChip(
+                    key: Key('switching-mode-${m.name}'),
+                    label: Text(switchModeLabel(m)),
+                    selected: m == mode,
+                    onSelected: (_) => onMode(m),
                   ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-                child: FilledButton(onPressed: onStart, child: Text(L.t('start'))),
-              ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // Оба правила режима — до начала: человек не должен узнавать второе
+            // правило в первой же пробе, где оно стоит денег.
+            Text(
+              '${a.cue} → ${a.left}/${a.right}\n${b.cue} → ${b.left}/${b.right}',
+              key: const Key('switching-rules'),
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(L.t('switchTopBadgeHint'), textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(
+              L.t('switchLvlParams')
+                  .replaceAll('{n}', '${game.trialsTotal}')
+                  .replaceAll('{p}', '${(switchProb * 100).round()}')
+                  .replaceAll('{w}', (game.params.windowMs / 1000).toStringAsFixed(1)),
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
         );
       case SwitchPhase.done:
         final cost = game.switchCost;
         final both = game.switchRts.isNotEmpty && game.repeatRts.isNotEmpty;
         return SizedBox(
           height: height,
-          child: LevelResult.adapt(
-            LevelOutcomeAdapter(
-              passed: passed,
-              playedLevel: game.level,
-              nextKey: nextLevel == null ? null : const Key('level-next'),
-              playNext: nextLevel == null ? onAgain : onContinue,
-              nextLabel: nextLevel == null
-                  ? L.t('retry')
-                  : L.f('nextLevelBtn', {'n': '$nextLevel'}),
-              auto: nextLevel != null,
-              details: Column(
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -463,7 +467,6 @@ class _Field extends StatelessWidget {
                   BossOutcomeLine(boss),
                 ],
               ),
-            ),
           ),
         );
       case SwitchPhase.playing:

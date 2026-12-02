@@ -6,6 +6,8 @@ import 'package:psygames_flutter/games/choice_rt/model.dart';
 import 'package:psygames_flutter/games/choice_rt/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -178,6 +180,50 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets('a completed milestone replay earns stars without a boss or a new level', (tester) async {
+    const levelKey = '${SharedState.prefix}choice_rt_level_nzt48';
+    SharedPreferences.setMockInitialValues({levelKey: '4'});
+    state = await SharedState.open();
+    var clock = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: ChoiceRtScreen(state: state, clock: () => clock, rnd: Random(9)),
+    ));
+    await tester.pumpAndSettle();
+    final oldLevel = find.byKey(const Key('level-node-3'));
+    expect(oldLevel.hitTestable(), findsOneWidget);
+    await tester.tap(oldLevel);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L.t('start')));
+    await tester.pump();
+
+    await playClean(tester, () => clock += 460);
+    expect(find.text(L.f('levelDone', {'n': '3'})), findsOneWidget);
+    expect(find.byKey(const Key('boss-round')), findsNothing);
+    expect(find.byKey(const Key('level-next')), findsNothing);
+    expect(find.byKey(const Key('level-advance-trail')), findsNothing);
+    expect(levelStarsOf(state, 'choice_rt')[3], 3);
+    expect(state.get(levelKey), '4');
+  });
+
+  testWidgets('a solved lesson gets a report without a level win or stars', (tester) async {
+    addTearDown(LessonUsed.reset);
+    var clock = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: ChoiceRtScreen(state: state, clock: () => clock, rnd: Random(9)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L.t('start')));
+    await tester.pump();
+    LessonUsed.mark();
+
+    await playClean(tester, () => clock += 460);
+    expect(find.text(L.t('done')), findsOneWidget);
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
+    expect(find.byKey(const Key('level-next')), findsNothing);
+    expect(levelStarsOf(state, 'choice_rt'), isEmpty);
+    expect(state.get('${SharedState.prefix}choice_rt_level_nzt48'), isNot('2'));
+  });
 
   testWidgets('🔴 нажатие на нейтраль — ложная тревога', (tester) async {
     await tester.pumpWidget(MaterialApp(home: ChoiceRtScreen(state: state, rnd: Random(4))));

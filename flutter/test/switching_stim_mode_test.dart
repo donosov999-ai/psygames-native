@@ -8,6 +8,8 @@ import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/setup_controls.dart';
+
 /// «ПЕРЕКЛЮЧЕНИЕ ЗАДАЧ»: МАТЕРИАЛ ПАРТИИ — ИЗ АДРЕСА И С ЭКРАНА НАСТРОЙКИ, КАК У ВЕБА.
 ///
 /// Веб читает `str('stimMode', 'mix')` и даёт выбрать «Что показывать» из четырёх режимов.
@@ -87,7 +89,7 @@ void main() {
     expect(level, findsOneWidget);
     expect(selected(StimMode.mix), isTrue, reason: 'по умолчанию — цифра+буква, как у веба');
 
-    await tester.tap(find.byKey(const Key('switching-mode-letters')));
+    await tapSetupControl(tester, find.byKey(const Key('switching-mode-letters')));
     await tester.pumpAndSettle();
     expect(selected(StimMode.letters), isTrue);
     expect(selected(StimMode.mix), isFalse);
@@ -125,16 +127,27 @@ void main() {
           addTearDown(tester.view.reset);
           await tester.pumpWidget(MaterialApp(home: SwitchingTaskScreen(state: state)));
           await tester.pumpAndSettle();
-          final start = tester.getRect(find.text(L.t('start')));
+          final startButton = find.text(L.t('start'));
+          final start = tester.getRect(startButton);
           expect(start.bottom, lessThanOrEqualTo(size.height), reason: '«Начать» ушла за край');
           for (final m in StimMode.values) {
-            final r = tester.getRect(find.byKey(Key('switching-mode-${m.name}')));
+            final mode = find.byKey(Key('switching-mode-${m.name}'));
+            await tester.ensureVisible(mode);
+            await tester.pump();
+            final r = tester.getRect(mode);
             expect(r.left >= 0 && r.right <= size.width && r.top >= 0 && r.bottom <= start.top, isTrue,
                 reason: '${m.name} за краем или под «Начать»: $r');
+            expect(mode.hitTestable(), findsOneWidget);
+            expect(tester.getRect(startButton), start);
+            expect(startButton.hitTestable(), findsOneWidget);
           }
-          // Правила — то, что обязано быть видно до начала без прокрутки.
-          expect(tester.getRect(find.byKey(const Key('switching-rules'))).bottom, lessThanOrEqualTo(start.top),
+          // Превью и дорожка идут первыми. Правила читаются над закреплённой кнопкой.
+          final rules = find.byKey(const Key('switching-rules'));
+          await tester.ensureVisible(rules);
+          await tester.pump();
+          expect(tester.getRect(rules).bottom, lessThanOrEqualTo(start.top),
               reason: 'правила режима ушли под «Начать»');
+          expect(tester.getRect(startButton), start);
         });
       }
     }

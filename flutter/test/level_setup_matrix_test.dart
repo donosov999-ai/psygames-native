@@ -46,6 +46,16 @@ void main() {
     ('scholars-mate', 'scholars_mate'),
     ('solitaire-chess', 'solitaire_chess'),
     ('knights-queens', 'knights_queens_queens'),
+    ('stroop', 'stroop'),
+    ('stroop-emotional', 'stroop_emotional'),
+    ('simon', 'simon'),
+    ('choice-rt', 'choice_rt'),
+    ('ant', 'ant'),
+    ('inhibition', 'inhibition'),
+    ('go-no-go', 'go_no_go'),
+    ('stop-signal', 'stop_signal'),
+    ('posner', 'posner'),
+    ('switching-task', 'switching_task'),
   ];
 
   for (final (slug, gameId) in routes) {
@@ -109,6 +119,9 @@ void main() {
         'scholars-mate' => 'sm-mode',
         'knights-queens' => 'kq-mode-tour',
         'word-pairs' => 'wp-mode-random',
+        'stroop' => 'stroop-mode-word',
+        'inhibition' => 'inhibition-mode-stop_signal',
+        'switching-task' => 'switching-mode-letters',
         _ => null,
       };
       final startKey = switch (slug) {
@@ -126,6 +139,8 @@ void main() {
       if (const {
         'digit-span', 'memory-matrix', 'corsi', 'n-back', 'reading-span',
         'listening-span', 'ospan', 'mnemonics', 'spatial-span', 'picture-pairs',
+        'stroop', 'stroop-emotional', 'flanker', 'simon', 'choice-rt', 'ant',
+        'inhibition', 'go-no-go', 'stop-signal', 'posner', 'switching-task',
       }.contains(slug) || startKey != null) {
         final preview = find.byType(GameSetupPreview);
         expect(preview, findsOneWidget);

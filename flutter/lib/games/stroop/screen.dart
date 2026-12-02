@@ -9,12 +9,12 @@ import '../../shell/setup_scroll.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
-import '../../shell/level_result.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -80,6 +80,7 @@ class _StroopScreenState extends State<StroopScreen> {
   StroopOutcome? _flash;
   Timer? _window;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   /// Правило партии: из адреса, затем выбор на настройке, как у веба.
@@ -125,6 +126,7 @@ class _StroopScreenState extends State<StroopScreen> {
     _phase = StroopPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   /// Выбор правила — только до начала партии.
@@ -207,20 +209,24 @@ class _StroopScreenState extends State<StroopScreen> {
     final passed = g.accuracy >= stroopPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(
+      final outcome = await BossRound.countedWinThenBoss(
         context,
         _ladder,
         type: BossType.gonogo,
         color: const Color(0xFFFC466B),
       );
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail();
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = StroopPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -231,7 +237,10 @@ class _StroopScreenState extends State<StroopScreen> {
     if (g == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final home = showPersonalGameHome(_phase == StroopPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(
         gameId: 'stroop',
@@ -270,26 +279,31 @@ class _StroopScreenState extends State<StroopScreen> {
               title: L.t('stroop'),
               trials: _demoTrials(),
             ),
-      suiteSwitch: _phase == StroopPhase.ready
-          ? SuiteSwitch(route: '/games/stroop', state: widget.state)
-          : null,
       field: (context, h) => _Field(
         game: g,
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/stroop', state: widget.state, ladder: _ladder,
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onMode: _pickMode,
-        nextLevel:
-            _passed &&
-                !GamePreset.isPreset &&
-                !GamePreset.isTransit &&
-                _ladder.level > g.level
-            ? _ladder.level
-            : null,
         onContinue: () {
           setState(_reset);
           _start();
@@ -334,26 +348,29 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
     required this.onMode,
-    required this.nextLevel,
     required this.onContinue,
   });
 
   final StroopGame game;
   final StroopPhase phase;
   final StroopOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
-  final int? nextLevel;
   final VoidCallback onContinue;
   final ValueChanged<String> onMode;
 
@@ -366,7 +383,9 @@ class _Field extends StatelessWidget {
         return SetupScroll(
           height: height,
           onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text(
               '${L.t('level')} ${game.level}',
               style: Theme.of(context).textTheme.titleLarge,
@@ -421,19 +440,15 @@ class _Field extends StatelessWidget {
         final interference = game.interferenceMs;
         return SizedBox(
           height: height,
-          child: LevelResult.adapt(
-            LevelOutcomeAdapter(
-              passed: passed,
-              playedLevel: game.level,
-              nextKey: nextLevel == null
-                  ? null
-                  : const Key('stroop-next-level'),
-              playNext: nextLevel == null ? onAgain : onContinue,
-              nextLabel: nextLevel == null
-                  ? L.t('retry')
-                  : L.f('nextLevelBtn', {'n': '$nextLevel'}),
-              auto: nextLevel != null,
-              details: Column(
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('stroop-next-level'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -454,7 +469,6 @@ class _Field extends StatelessWidget {
                   BossOutcomeLine(boss),
                 ],
               ),
-            ),
           ),
         );
       case StroopPhase.playing:
