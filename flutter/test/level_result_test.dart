@@ -109,6 +109,7 @@ void main() {
     final log = await pump(t, passed: true, ownedWarmup: true);
     expect(find.byKey(const Key('level-result-countdown')), findsNothing);
     expect(find.byKey(const Key('level-result-next')), findsNothing);
+    expect(find.byKey(const Key('level-result-settings')), findsNothing);
     await t.tap(find.byKey(const Key('level-result')));
     await t.pump(const Duration(seconds: 4));
     expect(log, isEmpty);

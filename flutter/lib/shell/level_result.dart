@@ -676,7 +676,7 @@ class _LevelResultState extends State<LevelResult>
       ),
       primary: _primaryAction(),
       pair: [
-        if (widget.onSettings != null)
+        if (!_warmup && widget.onSettings != null)
           GameResultAction(
             key: widget.settingsKey ?? const Key('level-result-settings'),
             label: widget.settingsLabel ?? L.t('settings'),
@@ -789,7 +789,7 @@ class _LevelResultState extends State<LevelResult>
             const SizedBox(height: 6),
             Row(
               children: [
-                if (widget.onSettings != null)
+                if (!_warmup && widget.onSettings != null)
                   Expanded(
                     child: TextButton.icon(
                       key:
