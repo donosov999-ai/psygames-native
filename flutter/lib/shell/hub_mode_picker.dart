@@ -36,7 +36,7 @@ class HubModePicker extends StatefulWidget {
     required this.initialRoute,
     required this.tabAccent,
     this.openSetup,
-    this.nativeSetup = false,
+    this.nativeSetupRoutes = const {},
     this.quickParams,
   });
 
@@ -47,8 +47,8 @@ class HubModePicker extends StatefulWidget {
   final Future<HubModeHomeChoice?> Function(BuildContext, HubModeOption)?
   openSetup;
 
-  /// The mode route renders its own setup; the gear does not set auto-start.
-  final bool nativeSetup;
+  /// These mode routes render their own setup; other modes can use [openSetup].
+  final Set<String> nativeSetupRoutes;
   final Map<String, String> Function(HubModeOption)? quickParams;
 
   @override
@@ -66,12 +66,12 @@ class _HubModePickerState extends State<HubModePicker> {
       route: mode.route,
       tab: false,
       params: params,
-      resumeMode: widget.nativeSetup ? _selected.route : null,
+      resumeMode: widget.nativeSetupRoutes.contains(mode.route) ? mode.route : null,
     ));
   }
 
   Future<void> _settings(HubModeOption mode) async {
-    if (widget.nativeSetup) {
+    if (widget.nativeSetupRoutes.contains(mode.route)) {
       // Hand the unchanged route to the host without an auto-start preset.
       _start(mode, const {});
       return;
@@ -189,7 +189,7 @@ class _HubModePickerState extends State<HubModePicker> {
                                     : Icons.radio_button_unchecked,
                                 size: 20,
                               ),
-                              if (widget.nativeSetup ||
+                              if (widget.nativeSetupRoutes.contains(mode.route) ||
                                   widget.openSetup != null)
                                 IconButton(
                                   key: ValueKey(

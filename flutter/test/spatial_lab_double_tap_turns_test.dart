@@ -64,7 +64,11 @@ void main() {
       await tester.tap(find.byKey(Key('упражнение-${mode.name}')));
       await tester.pump();
     }
-    await tester.tap(find.byKey(const Key('свободная-игра')));
+    final free = find.byKey(const Key('свободная-игра'));
+    await tester.ensureVisible(free);
+    await tester.tap(free);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('начать-ступень')));
     await tester.pump();
   }
 

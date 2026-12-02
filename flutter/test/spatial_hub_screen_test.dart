@@ -122,13 +122,16 @@ void main() {
         final mode = find.byKey(Key('hub-mode-$route'));
         await tester.ensureVisible(mode);
         final gear = find.byKey(Key('hub-mode-settings-$route'));
-        await tester.tap(gear);
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('hub-mode-home-preview')), findsOneWidget);
-        expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
-        expect(opened, expected, reason: 'setup alone must not open the game');
-        await tester.pageBack();
-        await tester.pumpAndSettle();
+        expect(gear, findsOneWidget);
+        if (!group.nativeHomeRoutes.contains(route)) {
+          await tester.tap(gear);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('hub-mode-home-preview')), findsOneWidget);
+          expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
+          expect(opened, expected, reason: 'setup alone must not open the game');
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        }
         await tester.tap(mode);
         await tester.pumpAndSettle();
         expect(opened, expected, reason: 'selection alone must not open the game');
@@ -142,7 +145,7 @@ void main() {
     expect(state.snapshot(), before, reason: 'choosing modes must not rewrite saves');
   });
 
-  testWidgets('starting free play from setup returns the original route and params', (tester) async {
+  testWidgets('gear sends the exact native lab mode, without quick-starting', (tester) async {
     final nav = GlobalKey<NavigatorState>();
     await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
     final launch = nav.currentState!.push<HubCardTap>(
@@ -157,20 +160,18 @@ void main() {
     });
     await tester.pumpAndSettle();
     const net = '/games/spatial-lab?mode=net';
+    const shift = '/games/spatial-lab?mode=netslide';
     final pipes = find.byKey(const Key('hub-card-$net'));
     await tester.ensureVisible(pipes);
     await tester.tap(pipes);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('hub-mode-settings-$net')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('hub-mode-spatial-free')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('hub-mode-home-start')));
+    await tester.tap(find.byKey(const Key('hub-mode-settings-$shift')));
     await tester.pumpAndSettle();
     final result = await launch;
-    expect(result?.route, net);
+    expect(result?.route, shift);
     expect(result?.groupedMode, isTrue);
-    expect(result?.launchParams, {'auto': '1', 'spatialFree': '1'});
+    expect(result?.launchParams, isEmpty);
+    expect(result?.resumeMode, shift);
     expect(state.get('psygames_spatial_lab_net_level_nzt48'), '3');
   });
 

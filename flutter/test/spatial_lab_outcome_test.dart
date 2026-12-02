@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/spatial_lab/board.dart';
 import 'package:psygames_flutter/games/spatial_lab/deal.dart';
 import 'package:psygames_flutter/games/spatial_lab/screen.dart';
+import 'package:psygames_flutter/games/spatial_lab/twiddle.dart' show BankEntry;
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -16,6 +18,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _seed = 42;
 const _levelKey = 'psygames_spatial_lab_twiddle_level_nzt48';
 const _bestKey = 'psygames_spatial_lab_twiddle_best_nzt48';
+
+final _banks = LabBanks(
+  twiddle: BankEntry.parse(jsonDecode(File('assets/spatial/twiddle-bank.json').readAsStringSync()) as List),
+  sixteen: BankEntry.parse(jsonDecode(File('assets/spatial/sixteen-bank.json').readAsStringSync()) as List),
+);
 
 // The actual generator supplies a solution, but every move is made through the
 // rendered cell and rotation button. No screen state or outcome is injected.
@@ -32,7 +39,7 @@ Future<void> _play(WidgetTester tester, Command command, int width) async {
   await tester.pump();
 }
 
-Future<Command> _solve(WidgetTester tester, int level) async {
+Future<Command> _solve(WidgetTester tester, int level, {bool pending = false}) async {
   final commands = _solution(level);
   expect(commands, isNotEmpty);
   for (final command in commands) {
@@ -40,7 +47,7 @@ Future<Command> _solve(WidgetTester tester, int level) async {
   }
   await tester.pump();
   expect(find.text(L.t('spatialLabSolved')), findsOneWidget);
-  expect(find.byKey(const Key('level-result-next')), findsOneWidget);
+  expect(find.byKey(const Key('level-result-next')), pending ? findsNothing : findsOneWidget);
   return commands.last;
 }
 
@@ -77,7 +84,7 @@ Future<void> _boot(
       home: SpatialLabScreen(
         state: state,
         seed: _seed,
-        banks: LabBanks.empty, // Twiddle L1/L2 and free play need no bank.
+        banks: _banks,
         // Separate cell picks from the intentional double-tap gesture. This
         // clock controls taps only, not reported play time or score.
         now: () => DateTime.utc(2026).add(Duration(seconds: picks++)),
@@ -86,14 +93,19 @@ Future<void> _boot(
   );
   await tester.pump();
   await tester.pump();
-  if (free && GamePreset.isPreset) {
+  final bypass = GamePreset.autostart || GamePreset.isTransit;
+  if (free && bypass) {
     await tester.tap(find.byTooltip(L.t('settings')));
     await tester.pump();
   }
-  if (free || !GamePreset.isPreset) {
-    await tester.tap(
-      find.byKey(Key(free ? 'свободная-игра' : 'начать-ступень')),
-    );
+  if (free) {
+    final toggle = find.byKey(const Key('свободная-игра'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+  }
+  if (free || !bypass) {
+    await tester.tap(find.byKey(const Key('начать-ступень')));
     await tester.pump();
   }
   expect(find.byKey(const Key('состояние')), findsOneWidget);
@@ -249,7 +261,7 @@ void main() {
           await _solve(tester, nextLevel);
           expectResults(
             3,
-            advances ? 4 : 1,
+            advances ? 3 : 1,
             transit: launch == 'transit',
             free: free,
           );
@@ -276,7 +288,7 @@ void main() {
   });
 
   testWidgets(
-    'pending SessionReport: review cannot recredit; Next owns a fresh attempt',
+    'pending SessionReport: review cannot recredit and Next waits for confirmation',
     (tester) async {
       final pending = Completer<void>();
       addTearDown(() {
@@ -287,7 +299,7 @@ void main() {
         if (reports.length == 1) await pending.future;
       };
       await _boot(tester, state, free: false);
-      final last = await _solve(tester, 1);
+      final last = await _solve(tester, 1, pending: true);
       expect(reports, hasLength(1));
       expect(outcomes, isEmpty, reason: 'LevelLadder awaits the session sink');
       expect(state.get(_levelKey), '2');
@@ -301,22 +313,34 @@ void main() {
       );
       expect(outcomes, isEmpty);
       expect(state.get(_levelKey), '2');
+      expect(find.byKey(const Key('level-result-next')), findsNothing);
 
+      pending.complete();
+      await tester.pump();
+      await tester.pump();
+      expectResults(1, 2, transit: false);
       await tester.tap(find.byKey(const Key('level-result-next')));
       await tester.pump();
       await _solve(tester, 2);
       expect(reports, hasLength(2));
-      expect(outcomes, [true]);
       expect(state.get(_levelKey), '3');
-      pending.complete();
-      await tester.pump();
-      await tester.pump();
       expectResults(2, 3, transit: false);
-      // Completion of the old report must not unlock the newly completed deal.
       await _reviewAndResolve(tester, _solution(2).last, 2);
       await tester.pump();
       expectResults(2, 3, transit: false);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('replay can earn stars but cannot advance personal progress', (tester) async {
+    await state.set(_levelKey, '3');
+    await state.set(_bestKey, '3');
+    GamePreset.set({'mode': 'twiddle', 'hubModePicked': '1', 'auto': '1', 'menuReplayLevel': '1'});
+    await _boot(tester, state, free: false);
+    await _solve(tester, 1);
+    expect(state.get(_levelKey), '3');
+    expect(state.get(_bestKey), '3');
+    expect(state.get('psygames_spatial_lab_twiddle_stars_nzt48'), '{"1":3}');
+    expect(LevelLadder.current!.lastUnlock, isNull);
+  });
 }

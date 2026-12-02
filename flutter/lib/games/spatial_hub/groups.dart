@@ -11,6 +11,10 @@ const spatialModeGroups = [
       '/games/spatial-lab?mode=netslide', // 03Б
       '/games/puzzles?mode=Netslide', // 18
     ],
+    nativeHomeRoutes: {
+      '/games/spatial-lab?mode=net',
+      '/games/spatial-lab?mode=netslide',
+    },
     extras: [
       HubCard(
         route: '/games/spatial-lab?mode=netslide',
@@ -31,6 +35,10 @@ const spatialModeGroups = [
       '/games/puzzles?mode=Sixteen', // 20
       '/games/puzzles?mode=Fifteen', // 21
     ],
+    nativeHomeRoutes: {
+      '/games/spatial-lab?mode=twiddle',
+      '/games/spatial-lab?mode=sixteen',
+    },
     extras: [
       HubCard(
         route: '/games/spatial-lab?mode=sixteen',

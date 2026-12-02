@@ -183,7 +183,7 @@ void main() {
       await tester.tap(find.byTooltip(L.t('back')).hitTestable().first);
       await tester.pumpAndSettle();
     }
-    for (final mode in ['net', 'twiddle']) {
+    for (final (mode, level) in [('net', 3), ('netslide', 2), ('twiddle', 4), ('sixteen', 3)]) {
       GamePreset.set({
         'mode': mode,
         'hubModePicked': '1',
@@ -191,13 +191,26 @@ void main() {
       });
       final key = await mount(
         tester,
-        '/games/spatial-lab',
+        '/games/spatial-lab?mode=$mode',
         (s) => SpatialLabScreen(state: s),
+        saves: {
+          'psygames_spatial_lab_${mode}_level_nzt48': '$level',
+          'psygames_spatial_lab_${mode}_stars_nzt48': '{"${level - 1}":3}',
+        },
       );
       expect(find.byKey(const Key('проще')), findsOneWidget);
       expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      expect(find.byKey(Key('lab-preview-$mode-$level')), findsOneWidget);
+      expect(find.byKey(const Key('клетка0')), findsNothing);
       expect(find.byKey(Key('упражнение-$mode')), findsNothing);
+      expect(find.byType(GamePet), findsWidgets);
+      expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+      final start = find.byKey(const Key('начать-ступень'));
+      expect(start.hitTestable(), findsOneWidget);
       await frame(tester, key, 'settings-$mode');
+      await tester.tap(start);
+      await tester.pump();
+      expect(find.byKey(const Key('клетка0')), findsOneWidget);
     }
     GamePreset.set({'hubLevelSetup': '1'});
     final chain = await mount(

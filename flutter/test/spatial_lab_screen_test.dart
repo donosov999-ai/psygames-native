@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/spatial_lab/board.dart';
 import 'package:psygames_flutter/games/spatial_lab/deal.dart';
 import 'package:psygames_flutter/games/spatial_lab/screen.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/games/spatial_lab/twiddle.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -100,7 +101,8 @@ void main() {
     expect(find.text(L.t('spatialLabSolved')), findsOneWidget);
     expect(find.byKey(const Key('level-result-next')), findsOneWidget);
     // Односторонняя лестница: победа поднимает ступень.
-    expect(find.text('2'), findsWidgets, reason: 'уровень вырос до второго');
+    expect(await SharedLevelStore(state).readInt('spatial_lab_twiddle.level'), 2);
+    expect(await SharedLevelStore(state).readStars('spatial_lab_twiddle'), {1: 3});
   });
 
   testWidgets('🔴 «Сеть труб»: ступень собирается решением ядра', (tester) async {
@@ -122,7 +124,10 @@ void main() {
   for (final mode in [LabMode.sixteen, LabMode.netslide]) {
     testWidgets('${mode.name}: отключение кнопок включает свайп и сохраняет партию', (tester) async {
       await boot(tester, size: const Size(360, 640));
-      await tester.tap(find.byKey(Key('упражнение-${mode.name}')));
+      final modeChip = find.byKey(Key('упражнение-${mode.name}'));
+      await Scrollable.ensureVisible(tester.element(modeChip), alignment: 0.5);
+      await tester.pump();
+      await tester.tap(modeChip);
       await tester.pump();
       await tester.tap(find.byKey(const Key('начать-ступень')));
       await tester.pump();
@@ -159,7 +164,12 @@ void main() {
 
   testWidgets('🔴 отмена возвращает поле, а свободная игра не двигает лестницу', (tester) async {
     await boot(tester);
-    await tester.tap(find.byKey(const Key('свободная-игра')));
+    final free = find.byKey(const Key('свободная-игра'));
+    await tester.ensureVisible(free);
+    await tester.tap(free);
+    await tester.pump();
+    expect(find.byKey(const Key('setup-level-trail')), findsNothing);
+    await tester.tap(find.byKey(const Key('начать-ступень')));
     await tester.pump();
     expect(find.text(L.t('spatialFreePlay')), findsOneWidget);
 
@@ -174,12 +184,16 @@ void main() {
     // Свободная раздача лестницу не трогает ни при каком исходе.
     await tester.tap(find.byTooltip(L.t('settings')));
     await tester.pump();
-    expect(find.text('1'), findsWidgets, reason: 'уровень остался первым');
+    expect(find.byKey(const Key('lab-preview-twiddle-0')), findsOneWidget);
+    expect(state.get(SharedState.levelKey('spatial_lab_twiddle', state.activeProfile)) ?? '1', '1');
   });
 
   testWidgets('🔴 доска берёт сторону у поля: на 360×640 всё в кадре', (tester) async {
     await boot(tester, size: const Size(360, 640));
-    await tester.tap(find.byKey(const Key('упражнение-netslide')));
+    final modeChip = find.byKey(const Key('упражнение-netslide'));
+    await Scrollable.ensureVisible(tester.element(modeChip), alignment: 0.5);
+    await tester.pump();
+    await tester.tap(modeChip);
     await tester.pump();
     await tester.tap(find.byKey(const Key('начать-ступень')));
     await tester.pump();
@@ -187,5 +201,37 @@ void main() {
     final r = tester.getRect(find.byKey(const Key('клетка8')));
     expect(r.bottom, lessThanOrEqualTo(640));
     expect(r.right, lessThanOrEqualTo(360));
+  });
+
+  testWidgets('settings show the active board and Start continues the same moves', (tester) async {
+    await boot(tester);
+    final start = find.byKey(const Key('начать-ступень'));
+    final preview = find.byKey(const Key('lab-preview-twiddle-1'));
+    expect(preview, findsOneWidget);
+    expect(find.byKey(const Key('клетка0')), findsNothing);
+    await tester.tap(start);
+    await tester.pump();
+    final deal = createDeal(LabMode.twiddle, 42, level: 1, banks: banks);
+    final solution = deal.task!.solution.single;
+    await play(tester, LabMode.twiddle,
+        Command.block(row: solution.row, col: solution.col, amount: -solution.amount), 3);
+    List<String?> liveBoard() => [
+      for (var i = 0; i < 9; i++)
+        tester.widget<Text>(find.descendant(
+          of: find.byKey(Key('клетка$i')), matching: find.byType(Text),
+        )).data,
+    ];
+    final before = liveBoard();
+    final saveBefore = state.snapshot();
+    await tester.tap(find.byTooltip(L.t('settings')));
+    await tester.pump();
+    expect(preview, findsOneWidget);
+    expect(tester.widgetList<Text>(find.descendant(of: preview, matching: find.byType(Text)))
+        .map((t) => t.data).where((v) => int.tryParse(v ?? '') != null), before);
+    expect(state.snapshot(), saveBefore);
+    await tester.tap(start);
+    await tester.pump();
+    expect(liveBoard(), before);
+    expect(find.byTooltip(L.t('btn_undo')), findsOneWidget);
   });
 }

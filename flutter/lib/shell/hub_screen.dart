@@ -109,6 +109,7 @@ class HubModeGroup {
     this.modeDescriptions = const {},
     this.unrankedRoutes = const {},
     this.nativeHomes = false,
+    this.nativeHomeRoutes = const {},
     this.art = const {},
   });
   final String titleKey;
@@ -118,6 +119,7 @@ class HubModeGroup {
   final Map<String, String> modeDescriptions;
   final Set<String> unrankedRoutes;
   final bool nativeHomes;
+  final Set<String> nativeHomeRoutes;
   final Map<String, String> art;
 }
 
@@ -526,6 +528,7 @@ class _HubScreenState extends State<HubScreen> {
       ];
       _unrankedModes.addAll(group.unrankedRoutes);
       if (group.nativeHomes) _nativeModeRoutes.addAll(group.routes);
+      _nativeModeRoutes.addAll(group.routes.where(group.nativeHomeRoutes.contains));
       _modeArtwork.addAll(group.art);
       final primary = modes.first;
       final representative = HubCard(
@@ -766,8 +769,11 @@ class _HubScreenState extends State<HubScreen> {
     var params = const <String, String>{};
     String? resumeMode;
     final group = _groupMembers[route];
-    final nativeHome = _nativeModeRoutes.contains(route);
     if (group != null) {
+      final nativeHomes = {
+        for (final mode in group)
+          if (_nativeModeRoutes.contains(mode.route)) mode.route,
+      };
       final q = _query.trim().toLowerCase();
       final matched =
           initialModeRoute ??
@@ -786,9 +792,9 @@ class _HubScreenState extends State<HubScreen> {
             title: c.name,
             initialRoute: matched,
             tabAccent: WebTheme.accent(widget.state),
-            nativeSetup: nativeHome,
-            openSetup: widget.modeHomes && !nativeHome ? _openModeHome : null,
-            quickParams: !(widget.modeHomes || nativeHome)
+            nativeSetupRoutes: nativeHomes,
+            openSetup: widget.modeHomes ? _openModeHome : null,
+            quickParams: !(widget.modeHomes || nativeHomes.isNotEmpty)
                 ? null
                 : (mode) => HubModeHome.quickParams(mode, widget.state),
             options: group.map(_modeOption).toList(),
