@@ -25,7 +25,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _capture = ValueKey('victory-profile-capture');
 const _saveFrames = bool.fromEnvironment('PSYGAMES_SAVE_MOBILE_EVIDENCE');
+const _driveBackground = bool.fromEnvironment('PSYGAMES_DRIVE_BACKGROUND');
 Finder _key(String key) => find.byKey(ValueKey(key));
+
+enum _Navigation { back, replay, settings, background }
 
 Future<void> _until(WidgetTester t, bool Function() ready, String why) async {
   final clock = Stopwatch()..start();
@@ -49,6 +52,78 @@ Future<void> _frame(WidgetTester t, String label) async {
   }
 }
 
+Future<void> _backgroundDuringWalk(
+  WidgetTester t,
+  Finder marker,
+  Finder origin,
+) async {
+  var wentAway = false;
+  var returned = false;
+  (Offset, Offset)? frozen;
+  final observer = AppLifecycleListener(
+    onStateChange: (state) {
+      if (!wentAway &&
+          state == AppLifecycleState.inactive &&
+          marker.evaluate().isNotEmpty) {
+        frozen = (t.getCenter(marker), t.getCenter(origin));
+      }
+      if (state == AppLifecycleState.hidden ||
+          state == AppLifecycleState.paused) {
+        wentAway = true;
+      }
+      if (wentAway && state == AppLifecycleState.resumed) returned = true;
+      debugPrint('MOBILE_PROFILE_LIFECYCLE: ${state.name}');
+    },
+  );
+  try {
+    if (_driveBackground) {
+      // The host changes the actual foreground app and restores this instance.
+      // A Flutter binding-only simulator fallback stays usable in normal runs.
+      debugPrint('MOBILE_PROFILE_BACKGROUND_REQUEST');
+      await t.runAsync(() async {
+        final clock = Stopwatch()..start();
+        while (!returned && clock.elapsed < const Duration(seconds: 25)) {
+          await Future<void>.delayed(const Duration(milliseconds: 35));
+        }
+      });
+    } else {
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+      await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
+      for (final s in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+    expect(
+      returned,
+      isTrue,
+      reason: 'observed background and resume in the same app',
+    );
+    expect(frozen, isNotNull);
+    await t.pump();
+    expect(_key('level-advance-trail'), findsOneWidget);
+    expect(_key('kf-board'), findsNothing);
+    final (petAt, nodeAt) = frozen!;
+    expect((t.getCenter(marker) - petAt).distance, lessThan(24));
+    expect(
+      (t.getCenter(origin) - nodeAt).distance,
+      lessThan(24),
+      reason: 'the camera resumes from the part the player actually saw',
+    );
+  } finally {
+    observer.dispose();
+  }
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -57,14 +132,16 @@ void main() {
     await GemPaletteEngine.initialize();
   });
 
-  for (final (profile, reduce) in [
-    ('nzt48', false),
-    ('kids', false),
-    ('kids', true),
+  for (final (profile, reduce, navigation) in [
+    ('nzt48', false, null),
+    ('kids', false, null),
+    ('kids', true, null),
+    for (final mode in _Navigation.values) ('kids', false, mode),
   ]) {
-    testWidgets('phone: $profile shared victory (reduced motion: $reduce)', (
-      t,
-    ) async {
+    final title = navigation == null
+        ? 'phone: $profile shared victory (reduced motion: $reduce)'
+        : 'phone: victory navigation ${navigation.name}';
+    testWidgets(title, (t) async {
       const startLevel = 4;
       const seed = 59;
       final playableLabel = '$profile-${reduce ? 'still' : 'animated'}';
@@ -139,37 +216,85 @@ void main() {
       expect(reports, hasLength(1));
       expect(reports.single['game_type'], 'kids_find');
       expect(reports.single['errors'], 0);
-      await t.pump(const Duration(milliseconds: 420));
-      await _frame(t, '$playableLabel-win');
-
-      await _until(t, () => trail.evaluate().isNotEmpty, 'shared map starts');
-      final synapse = _key('level-map-synapse');
-      final sprite = _key('level-map-synapse-frame-0');
-      await _until(
-        t,
-        () => sprite.evaluate().isNotEmpty,
-        'actual bundled Synapse',
-      );
-      expect(VictoryStyle.of(t.element(synapse)).playful, profile == 'kids');
-      expect(_key('level-stars-4'), findsOneWidget);
-      expect(_key('level-stars-5'), findsNothing);
-      final origin = _key('level-node-4');
-      final destination = _key('level-node-5');
-      Offset relativeTo(Finder f) => t.getCenter(synapse) - t.getCenter(f);
-      if (reduce) {
-        final at = relativeTo(destination);
-        expect(at.dy.abs(), lessThan(18));
-        expect(_key('level-map-synapse-frame-1'), findsNothing);
-        await t.pump(const Duration(milliseconds: 330));
-        expect(relativeTo(destination), at);
-      } else {
+      var opening = '5';
+      if (navigation == _Navigation.settings ||
+          navigation == _Navigation.replay) {
+        if (navigation == _Navigation.replay) {
+          await t.tap(_key('level-result-open-map').hitTestable());
+          await _until(
+            t,
+            () => _key('level-map-play').evaluate().isNotEmpty,
+            'manual map, not the auto-transition',
+          );
+          await t.pump(const Duration(milliseconds: 380));
+          await t.tap(_key('level-node-3').hitTestable());
+          opening = '3';
+        } else {
+          await t.tap(_key('level-result-settings').hitTestable());
+        }
         await _until(
           t,
-          () => relativeTo(origin).dy < -32 && relativeTo(destination).dy > 16,
-          'Synapse travels along the path',
+          () => _key('kf-preview-$opening').evaluate().isNotEmpty,
+          'the requested setup stays visible',
         );
+        await t.pump(const Duration(seconds: 4));
+        expect(_key('kf-board'), findsNothing);
+        expect(trail, findsNothing);
+        await t.tap(start);
+      } else {
+        if (navigation == null) {
+          await t.pump(const Duration(milliseconds: 420));
+          await _frame(t, '$playableLabel-win');
+        }
+
+        await _until(t, () => trail.evaluate().isNotEmpty, 'shared map starts');
+        final synapse = _key('level-map-synapse');
+        final sprite = _key('level-map-synapse-frame-0');
+        await _until(
+          t,
+          () => sprite.evaluate().isNotEmpty,
+          'actual bundled Synapse',
+        );
+        expect(VictoryStyle.of(t.element(synapse)).playful, profile == 'kids');
+        expect(_key('level-stars-4'), findsOneWidget);
+        expect(_key('level-stars-5'), findsNothing);
+        final origin = _key('level-node-4');
+        final destination = _key('level-node-5');
+        Offset relativeTo(Finder f) => t.getCenter(synapse) - t.getCenter(f);
+        if (reduce) {
+          final at = relativeTo(destination);
+          expect(at.dy.abs(), lessThan(18));
+          expect(_key('level-map-synapse-frame-1'), findsNothing);
+          await t.pump(const Duration(milliseconds: 330));
+          expect(relativeTo(destination), at);
+        } else {
+          await _until(
+            t,
+            () =>
+                relativeTo(origin).dy < -32 && relativeTo(destination).dy > 16,
+            'Synapse travels along the path',
+          );
+        }
+        if (navigation == _Navigation.back) {
+          await t.tap(find.byTooltip(L.t('back')).hitTestable());
+          await _until(
+            t,
+            () => trail.evaluate().isEmpty && result.evaluate().isNotEmpty,
+            'Back returns to the saved result',
+          );
+          await t.pump(const Duration(seconds: 4));
+          expect(stars, findsOneWidget);
+          expect(trail, findsNothing);
+          expect(_key('kf-board'), findsNothing);
+          await t.tap(_key('level-result-next').hitTestable());
+        } else if (navigation == _Navigation.background) {
+          await _backgroundDuringWalk(t, synapse, origin);
+          expect(_key('level-stars-4'), findsOneWidget);
+          expect(reports, hasLength(1));
+        } else {
+          await _frame(t, '$playableLabel-trail');
+        }
       }
-      await _frame(t, '$playableLabel-trail');
       final shell = find.byType(GameShell);
       await _until(
         t,
@@ -180,7 +305,7 @@ void main() {
             t
                 .widget<GameShell>(shell)
                 .hud
-                .any((x) => x.label == L.t('level') && x.value == '5'),
+                .any((x) => x.label == L.t('level') && x.value == opening),
         'actual next round begins',
       );
       expect(reports, hasLength(1));
@@ -188,7 +313,7 @@ void main() {
       expect(reopened.get(levelKey), '5');
       expect(jsonDecode(reopened.get(starsKey)!), {'3': 2, '4': 3});
       debugPrint(
-        'MOBILE_PROFILE: $profile reduced=$reduce, five rounds, 4→5, three stars',
+        'MOBILE_PROFILE: $profile reduced=$reduce navigation=${navigation?.name}, five rounds, opened $opening, three saved stars',
       );
       await t.pumpWidget(const SizedBox());
     });

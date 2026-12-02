@@ -702,10 +702,74 @@ void main() {
       );
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await t.pumpAndSettle();
+      expect(find.byKey(_advance), findsOneWidget,
+          reason: 'arrival remains visible after foregrounding');
+      expect(advances, 0);
+      await t.pump(VictoryTrailTiming.destination + const Duration(milliseconds: 50));
+      await t.pumpAndSettle();
       expect(advances, 1);
       expect(find.byKey(_advance), findsNothing);
     });
   }
+
+  testWidgets('Synapse and the camera pause mid-walk in the background', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+    final ladder = LevelLadder(
+      gameId: 'foreground_journey',
+      store: MemoryLevelStore(),
+      lastLevel: 20,
+    );
+    await ladder.load();
+    await ladder.setLevel(10);
+    await ladder.win(report: false, stars: 3);
+    var started = 0;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: LevelResult.adapt(
+        LevelOutcomeAdapter(
+          passed: true,
+          playedLevel: 10,
+          advanceLadder: ladder,
+          playNext: () => started++,
+        ),
+      )),
+    ));
+    await t.tap(find.byKey(const Key('level-result-next')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 350));
+    final marker = find.byKey(const Key('level-map-synapse'));
+    final origin = find.byKey(const Key('level-node-10'));
+    final destination = find.byKey(const Key('level-node-11'));
+    final firstNodePosition = t.getCenter(origin);
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 475));
+    final inFlight = t.getCenter(marker);
+    final scrolled = t.getCenter(origin);
+    expect(scrolled, isNot(firstNodePosition));
+
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    addTearDown(() =>
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    await t.pump(const Duration(seconds: 8));
+    expect(started, 0);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pump();
+    expect(t.getCenter(marker), inFlight);
+    expect(t.getCenter(origin), scrolled);
+    expect(find.byKey(const Key('level-stars-10')), findsOneWidget);
+
+    await t.pump(VictoryTrailTiming.walk);
+    expect((t.getCenter(marker).dy - t.getCenter(destination).dy).abs(), lessThan(18));
+    expect(started, 0, reason: 'the destination holds after arriving');
+    await t.pump(VictoryTrailTiming.destination + const Duration(milliseconds: 50));
+    await t.pumpAndSettle();
+    expect(started, 1);
+    await t.pump(const Duration(seconds: 4));
+    expect(started, 1);
+    expect(await ladder.stars(), {10: 3});
+  });
 
   testWidgets('уменьшение движения: Синапс сразу у 86, звёзды остаются', (
     t,

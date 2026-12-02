@@ -344,13 +344,18 @@ class _MapColors {
   Color get onCurrent => aurora ? p.onPrimary : scheme.onPrimary;
 }
 
-class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
+class _LevelMapState extends State<_LevelMap>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   static const _step = 110.0, _bottomPad = 150.0, _topPad = 150.0, _node = 58.0, _currentNode = 72.0, _gap = 76.0;
   final _scroll = ScrollController();
+  AnimationController? _walk;
   bool _placed = false;
+  bool _positioned = false;
   bool _travel = false;
   bool _arrived = false;
-  bool _advanceWhenResumed = false;
+  bool _foreground = true;
+  bool _routeCurrent = false;
+  bool _finishing = false;
   Timer? _advanceTimer;
   int get _current => _arrived || widget.still
       ? widget.current
@@ -359,47 +364,91 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
   double _scrollTo(int level, double viewport) =>
       (_height - _yOf(level) - viewport / 2).clamp(0.0, _scroll.position.maxScrollExtent);
 
-  void _advance(double viewport) {
-    if (widget.still) {
-      _advanceTimer = Timer(VictoryTrailTiming.destination, _finishAdvance);
+  bool get _canRunJourney =>
+      mounted && _positioned && _foreground && _routeCurrent && !_finishing;
+
+  void _syncJourney() {
+    if (widget.advanceFrom == null) return;
+    if (!_canRunJourney) {
+      _advanceTimer?.cancel();
+      _advanceTimer = null;
+      _walk?.stop(canceled: false);
       return;
     }
-    _advanceTimer = Timer(VictoryTrailTiming.departure, () async {
-      if (!mounted || !_scroll.hasClients) return;
-      setState(() => _travel = true);
-      await _scroll.animateTo(
-        _scrollTo(widget.current, viewport),
-        duration: VictoryTrailTiming.walk,
-        curve: Curves.easeInOutCubic,
-      );
-      if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
-      setState(() => _arrived = true);
-      _advanceTimer = Timer(VictoryTrailTiming.destination, _finishAdvance);
+    if (widget.still || _arrived) {
+      // Waits are restarted if covered: the player always gets a readable
+      // beat at the destination, even after a long interruption.
+      _wait(VictoryTrailTiming.destination, _finishAdvance);
+    } else if (_travel) {
+      final walk = _walk!;
+      if (!walk.isAnimating) walk.forward();
+    } else {
+      _wait(VictoryTrailTiming.departure, () {
+        _travel = true;
+        _walk!.forward();
+      });
+    }
+  }
+
+  void _wait(Duration delay, VoidCallback run) {
+    _advanceTimer ??= Timer(delay, () {
+      _advanceTimer = null;
+      if (_canRunJourney) run();
     });
   }
 
+  void _followWalk() {
+    if (!_canRunJourney || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    final viewport = position.viewportDimension;
+    final from = _scrollTo(widget.advanceFrom!, viewport);
+    final to = _scrollTo(widget.current, viewport);
+    final progress = Curves.easeInOutCubic.transform(_walk!.value);
+    final target = from + (to - from) * progress;
+    if ((position.pixels - target).abs() > .001) position.jumpTo(target);
+  }
+
+  void _walkStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted || _arrived) return;
+    setState(() => _arrived = true);
+    _syncJourney();
+  }
+
   void _finishAdvance() {
-    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
-    final state = WidgetsBinding.instance.lifecycleState;
-    if (state != null && state != AppLifecycleState.resumed) {
-      _advanceWhenResumed = true;
-      return;
-    }
-    _advanceWhenResumed = false;
+    if (!_canRunJourney || ModalRoute.isCurrentOf(context) != true) return;
+    _finishing = true;
     Navigator.of(context).pop(widget.current);
   }
 
   @override
   void initState() {
     super.initState();
-    if (widget.advanceFrom != null) WidgetsBinding.instance.addObserver(this);
+    if (widget.advanceFrom == null) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+    if (!widget.still) {
+      _walk = AnimationController(
+        vsync: this,
+        duration: VictoryTrailTiming.walk,
+        animationBehavior: AnimationBehavior.preserve,
+      )..addListener(_followWalk)
+       ..addStatusListener(_walkStatus);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.advanceFrom == null) return;
+    _routeCurrent = ModalRoute.isCurrentOf(context) == true;
+    _syncJourney();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _advanceWhenResumed) {
-      _finishAdvance();
-    }
+    _foreground = state == AppLifecycleState.resumed;
+    _syncJourney();
   }
 
   int get _last => widget.last < widget.best ? widget.best : widget.last;
@@ -429,6 +478,7 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
   void dispose() {
     if (widget.advanceFrom != null) WidgetsBinding.instance.removeObserver(this);
     _advanceTimer?.cancel();
+    _walk?.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -440,7 +490,8 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
       _scroll.jumpTo(_scrollTo(_current, viewport));
-      if (widget.advanceFrom != null) _advance(viewport);
+      _positioned = true;
+      _syncJourney();
     });
   }
 
@@ -521,10 +572,10 @@ class _LevelMapState extends State<_LevelMap> with WidgetsBindingObserver {
       _at(math.max(from - 1, 1), width), a, b,
       _at(math.min(to + 1, _last), width),
     );
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: _travel ? 1 : 0),
-      duration: VictoryTrailTiming.walk,
-      builder: (_, time, _) {
+    return AnimatedBuilder(
+      animation: _walk!,
+      builder: (_, _) {
+        final time = _walk!.value;
         final t = Curves.easeInOutCubic.transform(time);
         // De Casteljau sampling of the same cubic the map paints underneath.
         final ab = Offset.lerp(a, p, t)!;
