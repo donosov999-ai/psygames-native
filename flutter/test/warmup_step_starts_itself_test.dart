@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/semantic_sort/basket_field.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -102,6 +103,13 @@ void main() {
             await tester.pump();
             final start = find.widgetWithText(FilledButton, L.t('start'));
             if (start.evaluate().isNotEmpty) waits.add(route);
+            if (route == '/games/semantic-sort') {
+              expect(
+                find.byType(SemanticBasketField),
+                findsOneWidget,
+                reason: 'factory workout routes use baskets without mode=',
+              );
+            }
           } catch (err) {
             broke[route] = '$err'.split('\n').first;
           }

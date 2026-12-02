@@ -182,11 +182,17 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
       );
       _bilingual = GamePreset.str(bilingualKey) == '1';
       _wantedSecond = GamePreset.str('lang2', pairFor(_baseLang)[1]);
-      // Existing playlists keep their single-word timing unless they opt into baskets.
       if (GamePreset.autostart) {
-        _mode = GamePreset.str('mode') == 'baskets'
-            ? SemanticPlayMode.baskets
-            : SemanticPlayMode.single;
+        // Most factory and saved playlists only contain the base game route.
+        // A workout without a mode uses the baskets; explicit choices and
+        // the non-workout daily launch keep their existing behaviour.
+        _mode = switch (GamePreset.str('mode')) {
+          'baskets' => SemanticPlayMode.baskets,
+          'single' => SemanticPlayMode.single,
+          _ => GamePreset.isWarmup
+              ? SemanticPlayMode.baskets
+              : SemanticPlayMode.single,
+        };
       } else if (widget.initialMode == null) {
         _mode = widget.state.get(_modePreferenceKey) == 'single'
             ? SemanticPlayMode.single
