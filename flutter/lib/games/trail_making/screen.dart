@@ -64,7 +64,9 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
   double _startedAt = 0;
   double _elapsed = 0;
   bool _passed = false;
-  late final _hubSetup = GamePreset.flag('hubLevelSetup') && !GamePreset.autostart && !GamePreset.isTransit;
+  bool _settled = false;
+  bool _counted = false;
+  late final _hubSetup = showPersonalGameHome(true);
   int? _setupLevel;
   bool _modePractice = false;
   GameTimer? _tick;
@@ -125,6 +127,8 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
       _game = null; // раскладку поставит первый кадр партии — по полю, каким оно будет в игре
       _phase = TrailPhase.playing;
       _passed = false;
+      _settled = false;
+      _counted = false;
       _drag = null;
       _startedAt = _now();
       _elapsed = 0;
@@ -159,12 +163,18 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
     final score = trailScore(seconds, g.errors);
     final time = jsRound(seconds).toInt();
     if (_modePractice) return;
+    var counted = false;
     if (passed) {
-      await _ladder.win(score: score, timeSeconds: time, errors: g.errors, mode: '${_count}n');
+      counted = await _ladder.win(score: score, timeSeconds: time, errors: g.errors, mode: '${_count}n');
     } else {
       await _ladder.fail(score: score, timeSeconds: time, errors: g.errors, mode: '${_count}n');
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_game, g) && _phase == TrailPhase.done) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   void _restart() {
@@ -291,8 +301,7 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
     });
   }
 
-  /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
-  /// Заголовок «Уровень N пройден!» рисует каркас, счёт и ошибки — строкой игры.
+  /// Каркас ведёт к следующей ступени только после засчитанной победы.
   Widget _result() {
     final g = _game!;
     final score = '${L.t('score')}: ${trailScore(_elapsed, g.errors)} · ${L.t('errors')}: ${g.errors}';
@@ -303,11 +312,15 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
         action: GameResultAction(label: L.t('settings'), icon: Icons.tune_rounded, onTap: _restart),
       ));
     }
-    return LevelResult(
+    return LevelResult.rankedRound(
       passed: _passed,
-      level: _level,
+      playedLevel: _level,
+      ladder: _ladder,
+      countedWin: _counted,
+      settled: _settled,
       score: score,
-      onNext: _start,
+      next: _start,
+      settings: _restart,
     );
   }
 

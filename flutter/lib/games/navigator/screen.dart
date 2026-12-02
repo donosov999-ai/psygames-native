@@ -69,7 +69,9 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
   int _level = 1;
   bool _reported = false;
   bool _passed = false;
-  late final _hubSetup = GamePreset.flag('hubLevelSetup') && !GamePreset.autostart && !GamePreset.isTransit;
+  bool _settled = false;
+  bool _counted = false;
+  late final _hubSetup = showPersonalGameHome(true);
   int? _setupLevel;
   bool _modePractice = false;
 
@@ -120,6 +122,8 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     _session = createNavigatorSession(NavigatorSessionConfig(seed: 'navigator-$_level', level: _level, mode: mode));
     _reported = false;
     _passed = false;
+    _settled = false;
+    _counted = false;
   }
 
   void _startHubRound() {
@@ -142,27 +146,35 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     final result = next.result;
     if (next.phase == NavigatorPhase.result && result != null && !_reported) {
       _reported = true;
-      _report(result);
+      unawaited(_report(next, result));
     }
   }
 
   /// Итог уходит в лестницу, а лестница отдаёт партию веб-половине (`SessionReport`).
-  Future<void> _report(NavigatorMetrics m) async {
+  Future<void> _report(NavigatorSession played, NavigatorMetrics m) async {
     _passed = isPassed(m);
     unawaited(_answerFeedback.show('answer', _passed ? 'answer' : null, right: _passed));
     final seconds = jsRound(m.durationMs / 1000).toInt();
     if (_modePractice) return;
+    var counted = false;
     if (_passed) {
-      await _ladder.win(score: m.score, timeSeconds: seconds, errors: m.errors, mode: m.mode.wire);
+      counted = await _ladder.win(score: m.score, timeSeconds: seconds, errors: m.errors, mode: m.mode.wire);
     } else {
       await _ladder.fail(score: m.score, timeSeconds: seconds, errors: m.errors, mode: m.mode.wire);
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_session, played)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   void _restart() {
     _reported = false;
     _passed = false;
+    _settled = false;
+    _counted = false;
     _update((s) => restartNavigatorSession(s, _now()));
   }
 
@@ -314,8 +326,7 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
           ),
         ]);
       case NavigatorPhase.result:
-        // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход — к правилам следующей
-        // партии (уровень уже следующий после победы), как раньше вела кнопка; вид задания — в подробностях.
+        // Переход возможен только после открытия ступени именно этой лестницей.
         final m = session.result!;
         final score = '${L.t('score')}: ${m.score} · ${L.t('errors')}: ${m.errors}';
         if (_modePractice) {
@@ -335,12 +346,16 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
         }
         return SizedBox(
           height: h,
-          child: LevelResult(
+          child: LevelResult.rankedRound(
             passed: _passed,
-            level: _level,
+            playedLevel: _level,
+            ladder: _ladder,
+            countedWin: _counted,
+            settled: _settled,
             score: score,
             details: Text(s.mode(m.mode), textAlign: TextAlign.center),
-            onNext: () => setState(_deal),
+            next: _hubSetup ? _startHubRound : () => setState(_deal),
+            settings: () => setState(_deal),
           ),
         );
       case NavigatorPhase.disposed:

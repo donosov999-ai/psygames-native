@@ -96,6 +96,7 @@ void main() {
   testWidgets('🔴 проход тапами: узлы по порядку в лимите — лестница шагнула, партия ушла в статистику',
       (tester) async {
     await open(tester);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
     await press(tester, 'trail-start');
     final n = nodeCount();
     expect(n, trailLevelParams(1).totalNodes);
@@ -108,6 +109,8 @@ void main() {
     expect(reports.single['game_type'], 'trail_making');
     expect(reports.single['errors'], 0);
     expect(reports.single['mode'], '${n}n');
+    expect(LevelLadder.current?.lastUnlock, (from: 1, to: 2, stars: 3));
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
     expect(await storedLevel(), 2);
     expect(find.byKey(const Key('level-result-next')), findsOneWidget, reason: 'итог — общий каркаса');
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget);

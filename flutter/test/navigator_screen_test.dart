@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/navigator/strings.dart';
 import 'package:psygames_flutter/games/navigator/types.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/lesson_player.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -137,6 +138,7 @@ void main() {
       (tester) async {
     await open(tester);
     expect(shown('nav-rules'), isTrue);
+    expect(shown('setup-level-trail'), isTrue, reason: 'прямой вход тоже показывает главную');
     await toRecall(tester);
     final round = roundFor(1);
     expect(round.mode, NavigatorMode.routeRecall);
@@ -151,10 +153,30 @@ void main() {
     expect(reports.single['game_type'], 'navigator');
     expect(reports.single['mode'], 'route-recall');
     expect(reports.single['errors'], 0);
+    expect(LevelLadder.current?.lastUnlock, (from: 1, to: 2, stars: 3));
+    expect(shown('level-result-stars'), isTrue);
     expect(await storedLevel(), 2, reason: 'пройденная ступень поднимает лестницу');
     expect(find.byKey(const Key('level-result-next')), findsOneWidget, reason: 'итог — общий каркаса');
     await press(tester, 'level-result-next');
-    expect(shown('nav-rules'), isTrue, reason: 'следующая партия начинается с правил');
+    expect(shown('nav-ready'), isTrue, reason: 'следующая ступень начинает изучение без ещё одного нажатия');
+  });
+
+  testWidgets('верный маршрут после разбора не даёт победу и звёзды', (tester) async {
+    await open(tester);
+    await toRecall(tester);
+    LessonUsed.mark();
+    final round = roundFor(1);
+    for (final d in round.routeDirections) {
+      await tester.sendKeyEvent(arrows[rotateCardinal(d, round.mapRotation)]!);
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
+    expect(shown('level-result-stars'), isFalse);
+    expect(shown('level-result-next'), isTrue, reason: 'можно сыграть заново');
+    expect(LevelLadder.current?.lastUnlock, isNull);
+    expect(await storedLevel(), 1);
+    expect(reports, hasLength(1));
   });
 
   testWidgets('🔴 свайп отвечает так же, как клавиша; короткий не засчитан, неверный — лишний шаг', (tester) async {
