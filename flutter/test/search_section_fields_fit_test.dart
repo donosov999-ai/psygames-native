@@ -138,6 +138,8 @@ void main() {
         const startKeys = {
           'math_sprint': 'начать',
           'math_slider': 'game-start',
+          'pattern': 'game-start',
+          'quick_count': 'начать',
           'counter': 'game-start',
           'number_bonds': 'game-start',
           'schulte_table': 'game-start',

@@ -305,6 +305,67 @@ void main() {
     }
   });
 
+  testWidgets('standalone counting cards hand off to their own non-started game homes', (t) async {
+    final launch = await mount(t);
+    final nav = t.state<NavigatorState>(find.byType(Navigator));
+    for (final (route, startKey) in [
+      ('/games/pattern', 'game-start'),
+      ('/games/quick-count', 'начать'),
+    ]) {
+      HubCardTap? choice;
+      unawaited(launch().then((value) => choice = value));
+      await load(t);
+      final card = find.byKey(Key('hub-card-$route'));
+      await t.ensureVisible(card);
+      await t.pumpAndSettle();
+      expect(card.hitTestable(), findsOneWidget);
+      await t.tap(card.hitTestable());
+      await t.pumpAndSettle();
+      await t.runAsync(() async {
+        for (var i = 0; i < 20 && choice == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 12));
+          await t.pump(const Duration(milliseconds: 16));
+        }
+      });
+      expect(choice?.route, route);
+      expect(choice?.launchParams, isEmpty);
+      nav.push(MaterialPageRoute<void>(
+        builder: (_) => HybridApp.native[HybridApp.routeOf(route)]!(state),
+      ));
+      await t.pumpAndSettle();
+      expect(find.byType(GameSetupPreview), findsOneWidget);
+      expect(find.byType(LevelSetupTrail), findsOneWidget);
+      expect(find.byKey(Key(startKey)).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('ряд')), findsNothing);
+      expect(find.byKey(const Key('точка0')), findsNothing);
+      nav.pop();
+      await t.pumpAndSettle();
+    }
+  });
+
+  testWidgets('workout and quick starts bypass both standalone counting homes', (t) async {
+    addTearDown(GamePreset.clear);
+    for (final params in [
+      {'wu': '1', 'trials': '5'},
+      {'auto': '1'},
+    ]) {
+      for (final (route, board) in [
+        ('/games/pattern', 'ряд'),
+        ('/games/quick-count', 'точка0'),
+      ]) {
+        GamePreset.set(params);
+        await t.pumpWidget(MaterialApp(
+          home: HybridApp.native[HybridApp.routeOf(route)]!(state),
+        ));
+        await t.pump();
+        await t.pump();
+        expect(find.byType(GameSetupPreview), findsNothing);
+        expect(find.byKey(Key(board)), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
   testWidgets('a search finds the nested game and reads its own level', (
     t,
   ) async {

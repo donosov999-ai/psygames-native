@@ -320,6 +320,33 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture native pattern and quick count homes', (tester) async {
+    for (final (route, id, keyName, level, stars) in [
+      ('/games/pattern', 'pattern', 'game-start', '4', '{"1":3,"2":3,"3":2}'),
+      ('/games/quick-count', 'quick_count', 'начать', '42', '{"40":3,"41":2}'),
+    ]) {
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[HybridApp.routeOf(route)]!,
+        saves: {
+          'psygames_${id}_level_nzt48': level,
+          'psygames_${id}_stars_nzt48': stars,
+          LevelRules.seenKey('quick_count', 'decoys'): '1',
+        },
+      );
+      expect(find.byKey(Key(keyName)).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      expect(find.byType(GamePet), findsWidgets);
+      expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+      expect(find.byKey(const Key('ряд')), findsNothing);
+      expect(find.byKey(const Key('точка0')), findsNothing);
+      await frame(tester, key, 'setup-$id');
+    }
+    await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
   testWidgets('capture native sum mode homes', (tester) async {
     final hub = await mount(
       tester,

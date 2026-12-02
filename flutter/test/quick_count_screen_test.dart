@@ -7,6 +7,9 @@ import 'package:psygames_flutter/games/quick_count/screen.dart';
 import 'package:psygames_flutter/shell/answer_feedback.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,6 +33,7 @@ void main() {
   var opens = 0;
 
   Future<void> open(WidgetTester tester, {int level = 1, Size? screen, int seed = 5, bool ruleSeen = true}) async {
+    LevelLadder.newScreen();
     // Таймеры пробы — на часах партии (shell/game_clock.dart): в пробе они идут с поддельным временем.
     useFakeGameClock(tester);
     if (screen != null) {
@@ -111,6 +115,33 @@ void main() {
       await playTrial(tester, p);
     }
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'двенадцать из двенадцати — уровень взят');
+    final ladder = LevelLadder.current!;
+    expect(await ladder.stars(), {1: 3});
+    expect(ladder.lastUnlock, (from: 1, to: 2, stars: 3));
+  });
+
+  testWidgets('setup replay of milestone keeps progress, earns stars and skips the boss', (tester) async {
+    const replay = 3;
+    await open(tester, level: 4);
+    final trail = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+    trail.onPick(replay);
+    await tester.pump();
+    final before = state.snapshot();
+    expect(before['psygames_quick_count_level_nzt48'], '4');
+    expect(dotsOnScreen(tester), 0);
+    await tester.tap(find.byKey(const Key('начать')));
+    await tester.pump();
+    for (var i = 0; i < trialsPerRound; i++) {
+      await playTrial(tester, levelParams(replay), correct: i != 0);
+    }
+    final ladder = LevelLadder.current!;
+    expect(ladder.level, 4);
+    expect(await ladder.stars(), {replay: 2});
+    expect(ladder.lastUnlock, isNull);
+    expect(find.byType(LevelResult), findsOneWidget, reason: 'the replay must not open the boss');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump();
+    expect(ladder.level, replay, reason: 'retry keeps the selected replay');
   });
 
   testWidgets('🔴 верный ответ ВСЕГДА есть среди кнопок, и их не больше шести', (tester) async {
@@ -250,8 +281,9 @@ void main() {
 
   testWidgets('🔴 ПОТОЛКА НЕТ: победа на 41-м открывает 42-й, а до 42-го приманок нет', (tester) async {
     // Правило Дениса 06.09.2026. Прежде лестница стояла на 41-м: выше номер не рос вовсе.
+    await tester.runAsync(LevelRules.load);
     final p = levelParams(41);
-    await open(tester, level: 41, seed: 41);
+    await open(tester, level: 41, seed: 41, ruleSeen: false);
     expect(find.byKey(const Key('образец')), findsNothing, reason: 'до 42-го образца цвета нет');
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
@@ -261,6 +293,15 @@ void main() {
     }
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'уровень взят');
     expect(state.get('${SharedState.prefix}quick_count_level_nzt48'), '42', reason: 'лестница не упирается в 41-й');
+    final title = find.text(L.t('lr_quick_count_decoys_title'));
+    expect(title, findsNothing, reason: 'the new rule cannot cover the victory');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pumpAndSettle();
+    expect(title, findsOneWidget);
+    expect(dotsOnScreen(tester), 0);
+    await tester.tap(find.byKey(const Key('level-rule-ok')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('начать')).hitTestable(), findsOneWidget);
   });
 
   testWidgets('🔴 с 42-го серия: своя вспышка одна и цвета образца, приманки другого; счёт — по своим', (tester) async {

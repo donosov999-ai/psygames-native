@@ -4,8 +4,6 @@ import 'puzzle_routes.g.dart';
 /// Composite modes keep their mini-hub; external callers never consult this registry.
 abstract final class StandaloneGameHomes {
   static const counting = {
-    '/games/pattern',
-    '/games/quick-count',
     '/games/puzzles?mode=Mines',
     '/games/puzzles?mode=Range',
     '/games/puzzles?mode=Guess',

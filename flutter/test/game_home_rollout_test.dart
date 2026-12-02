@@ -29,7 +29,11 @@ void main() {
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       final art = await HubArt.load();
-      expect(StandaloneGameHomes.all, hasLength(50));
+      // These render the native setup in the game screen, not a HubModeHome
+      // that would auto-launch a second copy of the same setup.
+      expect(StandaloneGameHomes.all, isNot(contains('/games/pattern')));
+      expect(StandaloneGameHomes.all, isNot(contains('/games/quick-count')));
+      expect(StandaloneGameHomes.all, hasLength(48));
       for (final route in StandaloneGameHomes.all) {
         final url = Uri.parse(route);
         final withLaunch = url
