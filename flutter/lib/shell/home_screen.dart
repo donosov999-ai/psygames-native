@@ -1138,8 +1138,16 @@ class _Resume extends StatelessWidget {
   final ValueChanged<String> onOpen;
   final CatalogKit? kit;
 
+  void _openResume() {
+    final href = _s(b['href']);
+    final uri = Uri.parse(href);
+    onOpen(uri.path == '/games/sudoku'
+        ? uri.replace(queryParameters: {...uri.queryParameters, 'resume': '1'}).toString()
+        : href);
+  }
+
   /// «Аврора» (лист 01, «Продолжить»): значок самой игры вместо квадрата с «play», рамка и
-  /// поверхность шаблона, а не цвет игры. Тот же адрес и та же подпись.
+  /// поверхность шаблона, а не цвет игры. Подпись и маршрут те же, что в классике.
   Widget _aurora(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final text = auroraToken('text', dark: dark)!;
@@ -1159,7 +1167,7 @@ class _Resume extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: const ValueKey('home-resume'),
-            onTap: () => onOpen(_s(b['href'])),
+            onTap: _openResume,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 72),
               child: Padding(
@@ -1204,7 +1212,7 @@ class _Resume extends StatelessWidget {
       child: GestureDetector(
         key: const ValueKey('home-resume'),
         behavior: HitTestBehavior.opaque,
-        onTap: () => onOpen(_s(b['href'])),
+        onTap: _openResume,
         child: Container(
           constraints: const BoxConstraints(minHeight: 68),
           margin: const EdgeInsets.only(bottom: 14),

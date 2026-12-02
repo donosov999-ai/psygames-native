@@ -64,6 +64,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
     this.waitForWin = false,
     this.advanceLadder,
     this.recordedJourney,
+    this.earnedStars,
     super.score,
     super.details,
     super.titleKey,
@@ -88,6 +89,9 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
   /// temporarily supplies the active ladder above this route.
   final LevelLadder? advanceLadder;
   final RecordedLevelJourney? recordedJourney;
+
+  /// Stored stars from a finite ladder, including wins with no new unlock.
+  final int? earnedStars;
 }
 
 /// A completed session or report, not a victory on the level ladder.

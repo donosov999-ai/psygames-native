@@ -81,6 +81,7 @@ class LevelResult extends StatefulWidget {
        requireCertifiedAdvance = false,
        advanceLadder = null,
        recordedJourney = null,
+       earnedStars = null,
        layout = GameOutcomeLayout.screen,
        assert((onNext == null) != (nextUnavailable == null));
 
@@ -104,6 +105,7 @@ class LevelResult extends StatefulWidget {
     this.requireCertifiedAdvance = false,
     this.advanceLadder,
     this.recordedJourney,
+    this.earnedStars,
     this.layout = GameOutcomeLayout.screen,
   });
 
@@ -126,9 +128,11 @@ class LevelResult extends StatefulWidget {
           auto: a.auto && a.passed,
           waitForWin: a.waitForWin,
           requireCertifiedAdvance:
-              a.recordedJourney != null || (a.advanceLadder != null && a.playedLevel != null),
+              a.recordedJourney != null || a.earnedStars != null ||
+              (a.advanceLadder != null && a.playedLevel != null),
           advanceLadder: a.advanceLadder,
           recordedJourney: a.recordedJourney,
+          earnedStars: a.earnedStars,
           layout: a.layout,
         ),
         ReportOutcomeAdapter a => LevelResult._(
@@ -260,6 +264,7 @@ class LevelResult extends StatefulWidget {
   final bool waitForWin;
   final LevelLadder? advanceLadder;
   final RecordedLevelJourney? recordedJourney;
+  final int? earnedStars;
   final GameOutcomeLayout layout;
 
   /// Уровень пройден (иначе — «Ещё раз» на том же).
@@ -591,11 +596,12 @@ class _LevelResultState extends State<LevelResult>
   Widget _starsRow(Color color) {
     final report = widget.report;
     final journey = widget.recordedJourney;
-    if ((journey?.earnedStars ?? report?.awardStars) case final award?) {
+    if ((journey?.earnedStars ?? widget.earnedStars ?? report?.awardStars) case final award?) {
       final stars = award.clamp(0, 3);
       return Text(
         '★' * stars + '☆' * (3 - stars),
-        key: journey?.starsKey ?? report?.starsKey,
+        key: journey?.starsKey ?? report?.starsKey ??
+            (widget.earnedStars == null ? null : const Key('level-result-stars')),
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 34, letterSpacing: 6, color: color),
       );
@@ -694,7 +700,7 @@ class _LevelResultState extends State<LevelResult>
       return null;
     }
     final win = LevelLadder.lastWin.value;
-    if (widget.passed && widget.recordedJourney == null &&
+    if (widget.passed && widget.recordedJourney == null && widget.earnedStars == null &&
         (win == null ||
             win.level != widget.level ||
             win.gameId != _advanceLadder?.gameId)) {
@@ -869,6 +875,8 @@ class _LevelResultState extends State<LevelResult>
             _inlineTitle(context),
         if (widget.score case final score?)
           Text(score, textAlign: TextAlign.center),
+        if (widget.passed && (_unlock == null || _manualAfterMap))
+          _starsRow(GameColors.of(context).reward),
         if (!widget.passed && widget.report == null) ?_encouragement(context),
         ?widget.details,
         if (widget.nextUnavailable case final unavailable?)
@@ -881,7 +889,7 @@ class _LevelResultState extends State<LevelResult>
             if (_unlock == null || _manualAfterMap) _trail(compact: true),
             if (_unlock == null)
               if (_primaryAction() case final action?)
-                if (widget.advanceLadder?.gameId == 'sudoku')
+                if (widget.passed && widget.advanceLadder?.gameId == 'sudoku')
                   TextButton(
                     key: action.key,
                     onPressed: action.onTap,

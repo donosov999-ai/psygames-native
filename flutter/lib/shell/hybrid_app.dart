@@ -287,20 +287,20 @@ class HybridApp extends StatefulWidget {
         '/games/stroop': (s) => StroopScreen(state: s),
         '/games/flanker': (s) => FlankerScreen(state: s),
         '/games/simon': (s) => SimonScreen(state: s),
-        '/games/sudoku': (s) => SudokuScreen(state: s),
+        '/games/sudoku': (s) => SudokuScreen(state: s, showLevelSetup: true),
         // Режимы той же доски: адрес отличается только хвостом, экран — тот же.
-        '/games/sudoku?mode=towers': (s) => SudokuScreen(state: s, mode: SideMode.towers),
-        '/games/sudoku?mode=unequal': (s) => SudokuScreen(state: s, mode: SideMode.unequal),
+        '/games/sudoku?mode=towers': (s) => SudokuScreen(state: s, mode: SideMode.towers, showLevelSetup: true),
+        '/games/sudoku?mode=unequal': (s) => SudokuScreen(state: s, mode: SideMode.unequal, showLevelSetup: true),
         // «Судоку для малышей» (4×4, звери) — только нативно: доски строит junior.dart.
-        '/games/sudoku?mode=junior': (s) => SudokuScreen(state: s, junior: true),
+        '/games/sudoku?mode=junior': (s) => SudokuScreen(state: s, junior: true, showLevelSetup: true),
         // «Киллер» и «Свободно» — режимы переключателя веб-экрана, потерянные при переносе
         // (задача 55b97845): карточки развилки ведут сюда.
-        '/games/sudoku?mode=killer': (s) => SudokuScreen(state: s, mode: SideMode.killer),
-        '/games/sudoku?mode=free': (s) => SudokuScreen(state: s, mode: SideMode.free),
+        '/games/sudoku?mode=killer': (s) => SudokuScreen(state: s, mode: SideMode.killer, showLevelSetup: true),
+        '/games/sudoku?mode=free': (s) => SudokuScreen(state: s, mode: SideMode.free, showLevelSetup: true),
         // «Кошки» (Queens / Star Battle) — первая игра, рождённая сразу нативной:
         // веб-страницы у неё нет вовсе, поэтому перехват не «отнимает» веб-версию,
         // а является единственным входом. Карточку в развилку кладёт координатор.
-        '/games/cats': (s) => CatsScreen(state: s),
+        '/games/cats': (s) => CatsScreen(state: s, showLevelSetup: true),
         // Развилки раздела — на ОБЩЕМ экране каркаса: карточки уже лежат в
         // `assets/hubs.json`, вторая копия начала бы отставать молча.
         '/games/sudoku-hub': (s) => HubScreen(
@@ -1591,7 +1591,6 @@ class _HybridAppState extends State<HybridApp> {
     String route, {
     Map<String, String> query = const {},
     WarmupStepInfo? stepInfo,
-    bool levelSetup = false,
   }) async {
     final game = HybridApp.native[route];
     final settingsOriginTab = NativeTabs.activeTab(_nativeTab ?? _pagePath);
@@ -1603,9 +1602,7 @@ class _HybridAppState extends State<HybridApp> {
         : game != null
             ? (SharedState s) => AuroraGameScope(
                   route: route,
-                  child: levelSetup && route == '/games/sudoku'
-                      ? SudokuScreen(state: s, showLevelSetup: true)
-                      : game(s),
+                  child: game(s),
                 )
             : HybridApp.shell[route];
     if (build == null) return false;
@@ -1800,7 +1797,6 @@ class _HybridAppState extends State<HybridApp> {
           if (route.startsWith('/games/') && nativeNext.startsWith('/games/'))
             'hubLevelSetup': '1',
         },
-        levelSetup: route == '/games/sudoku-hub',
       );
       /*
        * 🔴 ВЕРНУЛСЯ ИЗ ВЫБРАННОГО — СНОВА В ВЫБОР, НАТИВНЫЙ (задача f5025027).

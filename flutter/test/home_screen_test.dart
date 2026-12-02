@@ -110,6 +110,13 @@ void main() {
     }
   });
 
+  testWidgets('«Продолжить: Судоку» открывает партию, а не настройки', (t) async {
+    await mount(t);
+    await scrollTo(t, 'home-resume');
+    await t.tap(key('home-resume'));
+    expect(opened, ['/games/sudoku?resume=1']);
+  });
+
   testWidgets('🔴 «Сегодня»: три строки, ×2, «ещё 1»; блок ведёт в статистику, сумма — в магазин', (t) async {
     await mount(t);
     await scrollTo(t, 'home-today');
