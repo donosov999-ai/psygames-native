@@ -8,6 +8,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/lesson.dart';
@@ -75,6 +76,8 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
   KqCorpus? _corpus;
   String? _error;
   _Phase _phase = _Phase.config;
+  bool _settled = false;
+  bool _counted = false;
   KqRun? _run;
   int _runLevel = 1;
   KqResult? _last;
@@ -101,6 +104,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
       }
       final corpus = widget.corpus ?? await KqCorpus.load();
       if (!mounted) return;
+      _ladder.activateForCurrentScreen();
       setState(() => _corpus = corpus);
       if (GamePreset.autostart) _start();
     } catch (e) {
@@ -189,11 +193,14 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     };
     setState(() {
       _last = r;
+      _settled = false;
+      _counted = false;
       _phase = _Phase.done;
     });
     final difficulty = kqDifficulty(level);
+    var counted = false;
     if (r.passed) {
-      await ladder.win(
+      counted = await ladder.win(
         score: r.solved,
         timeSeconds: seconds,
         errors: r.total - r.solved,
@@ -222,7 +229,12 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
         details: details,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted && _phase == _Phase.done && identical(_last, r)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// 🔴 РАЗБОР — ДО ПАРТИИ: задача — та же, что раздаст «Начать».
@@ -271,8 +283,16 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     }
     final run = _run;
     final playing = _phase == _Phase.playing && run != null;
+    final home = showPersonalGameHome(_phase == _Phase.config);
     return GameShell(
       profilePlaySurface: true,
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('kq-start'), onTap: _start) : null,
+      levelMap: !home,
+      playLevel: (level) async {
+        _ladder.selectForSetup(level);
+        _start();
+      },
       title: L.t('knightsQueens'),
       onLesson: _openLesson,
       hud: [
@@ -294,7 +314,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          _Phase.config => _config(),
+          _Phase.config => _config(home),
           _Phase.playing => run == null ? const SizedBox.shrink() : _play(run, h),
           _Phase.done => _result(),
         },
@@ -350,12 +370,17 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     ]);
   }
 
-  Widget _config() {
+  Widget _config(bool home) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (home)
+            GameSetupLead.ranked(
+              slug: 'knights-queens', icon: Icons.grid_on, ladder: _ladder,
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
           // Режим и «Начать» — сверху: на 320×568 длинное описание уводило кнопку
           // за край, и игра не начиналась без прокрутки (поймано пробой размера).
           SegmentedButton<KqMode>(
@@ -371,7 +396,10 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
               ),
             ],
             selected: {_mode},
-            onSelectionChanged: (s) => setState(() => _mode = s.first),
+            onSelectionChanged: (s) => setState(() {
+              _mode = s.first;
+              _ladder.activateForCurrentScreen();
+            }),
           ),
           const SizedBox(height: 16),
           Text(
@@ -380,7 +408,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
-          FilledButton(
+          if (!home) FilledButton(
             key: const Key('kq-start'),
             onPressed: _start,
             style: FilledButton.styleFrom(
@@ -538,17 +566,22 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
   Widget _result() {
     final r = _last;
     if (r == null) return const SizedBox.shrink();
-    return LevelResult(
+    return LevelResult.rankedRound(
       passed: r.passed,
-      level: GamePreset.isPreset ? null : _runLevel,
+      playedLevel: _runLevel,
+      ladder: _ladder,
+      countedWin: _counted,
+      settled: _settled,
+      personal: r.passed || r.failed,
+      reportTitle: L.t('done'),
       score: '${L.t('hud_correct')}: ${r.solved}/${r.total}',
       details: Text(
         L.f('solClean', {'n': '${r.clean}'}),
         key: const Key('kq-clean'),
         textAlign: TextAlign.center,
       ),
-      onNext: _start,
-      onSettings: () => setState(() => _phase = _Phase.config),
+      next: _start,
+      settings: () => setState(() => _phase = _Phase.config),
     );
   }
 }

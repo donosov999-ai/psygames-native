@@ -32,6 +32,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -87,6 +88,9 @@ class MemoryPalaceScreen extends StatefulWidget {
 class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBindingObserver {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
+  bool _settled = false;
+  bool _counted = false;
+  late final bool _personal = showPersonalGameHome(true);
   MemoryPalaceContent? _content;
   MemoryPalaceSession? _session;
   bool _booting = true;
@@ -138,13 +142,14 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
         MemoryPalaceContent.fromJsonString(await rootBundle.loadString('assets/memory-palace.json'));
     await _ladder.load();
     // Шаг зарядки старую партию не поднимает: она подменила бы уровень шага (как в вебе).
-    final saved = GamePreset.autostart ? null : await _resume.load();
+    final saved = _personal ? await _resume.load(preserveInvalid: true) : null;
     if (!mounted) return;
     final live = memoryPalaceRestore(saved, _now);
     setState(() {
       _content = content;
       _booting = false;
       if (live != null) {
+        _ladder.restoreAttemptLevel(live.level);
         _session = live.session;
         _partyLevel = live.level;
       } else {
@@ -157,6 +162,8 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   void _newRound() {
     final c = _content;
     if (c == null) return;
+    _settled = false;
+    _counted = false;
     _answerFeedback.clear();
     _partyLevel = GamePreset.num('level', _ladder.level).clamp(1, memoryPalaceLevels);
     // Зерно свежее на каждый заход (веб: makeSeed/makeNonce) — повтор раскладки мерил бы узнавание.
@@ -166,6 +173,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   /// Партия изменилась — отложенная запись перезаводится (веб: createPartySaver): подряд идущие
   /// касания дают ОДНУ запись, и пишется ПОСЛЕДНЕЕ состояние, а не первое.
   void _changed() {
+    if (!_personal) return;
     _saveTimer?.cancel();
     // Игровые часы (храповик game_clock_discipline): на паузе запись ждёт, а уход в фон и снос
     // экрана дописывают партию сразу (`didChangeAppLifecycleState`, `dispose`).
@@ -175,6 +183,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   void _flush() {
     _saveTimer?.cancel();
     _saveTimer = null;
+    if (!_personal) return;
     final snap = memoryPalaceSnapshot(_session, _partyLevel, _now);
     if (snap != null) _resume.save(snap);
   }
@@ -187,7 +196,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   /// «Заново» — новая партия со свежим зерном (веб: start()), недоигранная запись стирается.
   void _restart() {
     _saveTimer?.cancel();
-    _resume.clear();
+    if (_personal) unawaited(_resume.clear());
     setState(() {
       _newRound();
       _session?.start(_now);
@@ -197,14 +206,21 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   Future<void> _finish(MemoryPalaceMetrics m) async {
     // Партия доиграна — незаконченной больше нет, иначе «Продолжить» звало бы в закрытый маршрут.
     _saveTimer?.cancel();
-    await _resume.clear();
+    final s = _session;
+    if (_personal) await _resume.clear();
     final seconds = (m.durationMs / 1000).round();
+    var counted = false;
     if (m.passed) {
-      await _ladder.win(score: m.score, timeSeconds: seconds, errors: m.errors, mode: 'level');
+      counted = await _ladder.win(score: m.score, timeSeconds: seconds, errors: m.errors, mode: 'level');
     } else {
       await _ladder.fail(score: m.score, timeSeconds: seconds, errors: m.errors, mode: 'level');
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_session, s)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   void _step(void Function(MemoryPalaceSession s) action) {
@@ -296,8 +312,15 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
         field: (context, h) => const Center(child: CircularProgressIndicator()),
       );
     }
+    final home = _personal && s.phase == MemoryPalacePhase.rules;
     return GameShell(
       title: c.s(L.locale, 'title'),
+      allowPause: !home,
+      startAction: home ? GameStartAction(
+        key: const ValueKey('mp-start'),
+        label: c.s(L.locale, 'start'),
+        onTap: () => _act(() => s.start(_now)),
+      ) : null,
       onLesson: _openLesson,
       hud: [
         HudItem(label: L.t('level'), value: '$_partyLevel', icon: Icons.flag_outlined),
@@ -318,7 +341,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
           onPressed: _restart,
         ),
       ]),
-      toolbar: _toolbar(context, s, c),
+      toolbar: home ? null : _toolbar(context, s, c),
       pauseActions: [
         PauseAction(
           label: c.s(L.locale, 'restart'),
@@ -365,11 +388,21 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
       case MemoryPalacePhase.rules:
         return _Pad(
           height: h,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(c.s(L.locale, 'rulesTitle'), style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(c.s(L.locale, 'rulesBody'), textAlign: TextAlign.center),
-          ]),
+          child: SingleChildScrollView(
+            child: Column(children: [
+              if (_personal)
+                GameSetupLead.ranked(
+                  slug: 'memory-palace', icon: Icons.route_outlined, ladder: _ladder,
+                  onPick: (level) => setState(() {
+                    _ladder.selectForSetup(level);
+                    _newRound();
+                  }),
+                ),
+              Text(c.s(L.locale, 'rulesTitle'), style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(c.s(L.locale, 'rulesBody'), textAlign: TextAlign.center),
+            ]),
+          ),
         );
       case MemoryPalacePhase.route:
         return _Pad(
@@ -433,9 +466,12 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
         final m = s.result!;
         return _Pad(
           height: h,
-          child: LevelResult(
+          child: LevelResult.rankedRound(
             passed: m.passed,
-            level: m.level,
+            playedLevel: m.level,
+            ladder: _ladder,
+            countedWin: _counted,
+            settled: _settled,
             score: '${L.t('score')}: ${m.score}',
             details: Column(mainAxisSize: MainAxisSize.min, children: [
               Text('${c.s(L.locale, 'recallForward')}: ${(m.forwardLocationAccuracy * m.lociCount).round()}/${m.lociCount}',
@@ -443,7 +479,8 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
               Text('${c.s(L.locale, 'recallReverse')}: ${(m.reverseLocationAccuracy * m.lociCount).round()}/${m.lociCount}',
                   textAlign: TextAlign.center),
             ]),
-            onNext: _restart,
+            next: _restart,
+            settings: () => setState(_newRound),
           ),
         );
       default:

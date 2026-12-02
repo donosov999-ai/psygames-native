@@ -40,6 +40,12 @@ void main() {
     ('picture-pairs', 'picture_pairs'),
     ('word-pairs', 'word_pairs'),
     ('lexical-decision', 'lexical_decision'),
+    ('memory-palace', 'memory_palace'),
+    ('faces-names', 'faces_names'),
+    ('chess-blind', 'chess_blind'),
+    ('scholars-mate', 'scholars_mate'),
+    ('solitaire-chess', 'solitaire_chess'),
+    ('knights-queens', 'knights_queens_queens'),
   ];
 
   for (final (slug, gameId) in routes) {
@@ -99,23 +105,38 @@ void main() {
         'mnemonics' => 'mnemonics-level-line',
         'picture-pairs' => 'pp-mode-levels',
         'digit-span' => 'ds-level-what',
+        'chess-blind' => 'cb-assist-board',
+        'scholars-mate' => 'sm-mode',
+        'knights-queens' => 'kq-mode-tour',
+        'word-pairs' => 'wp-mode-random',
         _ => null,
       };
+      final startKey = switch (slug) {
+        'memory-palace' => 'mp-start',
+        'faces-names' => 'fn-start',
+        'word-pairs' => 'wp-start',
+        'find-move' => 'fm-start',
+        'chess-blind' => 'cb-start',
+        'scholars-mate' => 'sm-start',
+        'solitaire-chess' => 'sol-start',
+        'knights-queens' => 'kq-start',
+        _ => null,
+      };
+      final start = startKey == null ? find.text(L.t('start')) : find.byKey(Key(startKey));
       if (const {
         'digit-span', 'memory-matrix', 'corsi', 'n-back', 'reading-span',
         'listening-span', 'ospan', 'mnemonics', 'spatial-span', 'picture-pairs',
-      }.contains(slug)) {
+      }.contains(slug) || startKey != null) {
         final preview = find.byType(GameSetupPreview);
         expect(preview, findsOneWidget);
         expect(t.getRect(preview).bottom, lessThan(t.getRect(trail).top));
-        expect(find.text(L.t('start')).hitTestable(), findsOneWidget);
+        expect(start.hitTestable(), findsOneWidget);
       }
       if (mode != null) {
         final preview = find.byType(GameSetupPreview);
         final setting = find.byKey(Key(mode));
         expect(t.getRect(preview).bottom, lessThan(t.getRect(trail).top));
         expect(t.getRect(trail).bottom, lessThan(t.getRect(setting).top));
-        final start = find.text(L.t('start'));
         expect(start.hitTestable(), findsOneWidget);
         final rect = t.getRect(start);
         await t.ensureVisible(setting);
@@ -138,6 +159,18 @@ void main() {
         isNull,
         reason: 'the selected level is now the active gem',
       );
+      if (slug == 'knights-queens') {
+        expect(LevelLadder.current?.gameId, 'knights_queens_queens');
+        final tour = find.byKey(const Key('kq-mode-tour'));
+        await t.ensureVisible(tour);
+        await t.pumpAndSettle();
+        await t.tap(tour);
+        await t.pumpAndSettle();
+        expect(LevelLadder.current?.gameId, 'knights_queens_tour');
+        expect(find.byKey(const Key('setup-level-stars-1')), findsNothing);
+        expect(state.get(level), '3');
+        expect(state.get(stars), '{"1":3}');
+      }
       if (slug == 'schulte') {
         final free = find.byKey(const Key('schulte-mode-free'));
         await t.ensureVisible(free);

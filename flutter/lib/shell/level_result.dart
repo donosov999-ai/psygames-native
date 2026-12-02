@@ -193,6 +193,7 @@ class LevelResult extends StatefulWidget {
     required VoidCallback next,
     bool settled = true,
     bool personal = true,
+    String? reportTitle,
     String? score,
     Widget? details,
     Key? titleKey,
@@ -226,7 +227,7 @@ class LevelResult extends StatefulWidget {
 
     return LevelResult.adapt(
       ReportOutcomeAdapter(
-        title: passed || !settled ? L.t('done') : L.t('sameLevelRetry'),
+        title: reportTitle ?? (passed || !settled ? L.t('done') : L.t('sameLevelRetry')),
         score: score,
         details: details,
         titleKey: titleKey,

@@ -127,6 +127,12 @@ class LevelLadder {
 
   /// Лестница игры на экране; `null` — у игры нет лестницы или она ещё не загружена.
   static LevelLadder? get current => _active != null && _active!._loadedOn == _screen ? _active : null;
+
+  /// Route the shared HUD and pause map to the selected mode without
+  /// reloading it or resetting its progress and pending replay.
+  void activateForCurrentScreen() {
+    if (_loadedOn == _screen) _active = this;
+  }
   int get failStreak => _failStreak;
 
   /// 🔴 ИСХОД ПАРТИИ — НАРУЖУ, ДЛЯ СТУПЕНИ-ПЕРЕХОДА (задача 4e3d3443).

@@ -520,15 +520,20 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
       ],
       field: (context, h) => switch (_phase) {
         LspanPhase.ready => _Ready(
-          lead: !home ? null : _study
-              ? const GameSetupLead(slug: 'listening-span', icon: Icons.hearing)
-              : GameSetupLead.ranked(
-                  slug: 'listening-span', icon: Icons.hearing, ladder: _ladder,
-                  onPick: (level) => setState(() {
-                    _ladder.selectForSetup(level);
-                    _reset();
-                  }),
-                ),
+          lead: home
+              ? GameSetupLead.ranked(
+                  slug: 'listening-span',
+                  icon: Icons.hearing,
+                  ladder: _ladder,
+                  onPick: (level) {
+                    if (_starting) return;
+                    setState(() {
+                      _ladder.selectForSetup(level);
+                      _reset();
+                    });
+                  },
+                )
+              : null,
           game: g,
           langs: _langs,
           names: _names,

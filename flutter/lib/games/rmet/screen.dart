@@ -19,6 +19,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
@@ -258,8 +259,12 @@ class _RmetScreenState extends State<RmetScreen> {
       );
     }
     final s = _session;
+    final home = showPersonalGameHome(s == null);
     return GameShell(
       title: L.t('rmet'),
+      allowPause: !home,
+      levelMap: false,
+      startAction: home ? GameStartAction(key: const ValueKey('rmet-start'), onTap: _start) : null,
       onLesson: _openLesson,
       hud: [
         HudItem(label: L.t('score'), value: '${s?.hits ?? 0}', icon: Icons.check_circle_outline),
@@ -277,7 +282,7 @@ class _RmetScreenState extends State<RmetScreen> {
       auxRow: AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _start),
       ]),
-      toolbar: _toolbar(context, s),
+      toolbar: home ? null : _toolbar(context, s),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _start),
       ],
@@ -289,9 +294,11 @@ class _RmetScreenState extends State<RmetScreen> {
     if (s == null) {
       return _Pad(
         height: h,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        child: SingleChildScrollView(child: Column(children: [
+          if (showPersonalGameHome(true))
+            const GameSetupLead(slug: 'rmet', icon: Icons.visibility_outlined),
           Text(L.t('rmetDesc'), textAlign: TextAlign.center),
-        ]),
+        ])),
       );
     }
     if (s.finished) {
@@ -302,6 +309,12 @@ class _RmetScreenState extends State<RmetScreen> {
         child: LevelResult.adapt(ReportOutcomeAdapter(
           title: L.t('done'),
           score: '${m.hits}/${m.total}',
+          action: GameResultAction(
+            key: const ValueKey('rmet-again'),
+            label: L.t('retry'),
+            icon: Icons.replay,
+            onTap: _start,
+          ),
           details: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('${(m.accuracy * 100).round()}%', style: Theme.of(context).textTheme.titleLarge),
             if (m.meanRtMs > 0) Text('${(m.meanRtMs / 1000).toStringAsFixed(1)} s'),
@@ -377,16 +390,7 @@ class _RmetScreenState extends State<RmetScreen> {
         ),
       ]);
     }
-    if (s.finished) {
-      return bar([
-        FilledButton.icon(
-          key: const ValueKey('rmet-again'),
-          onPressed: _start,
-          icon: const Icon(Icons.refresh),
-          label: Text(L.t('retry')),
-        ),
-      ]);
-    }
+    if (s.finished) return null;
     if (s.feedback != null) {
       return bar([
         FilledButton.icon(

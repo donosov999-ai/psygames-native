@@ -21,6 +21,8 @@ import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/setup_controls.dart';
+
 void main() {
   late SharedState state;
   late WordPairsContent content;
@@ -162,10 +164,10 @@ void main() {
   testWidgets('🔴 «Перевод» выбирается на настройке, язык — списком, пары — из словаря', (tester) async {
     await boot(tester);
     expect(find.byKey(const ValueKey('wp-mode-random')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('wp-mode-translation')));
+    await tapSetupControl(tester, find.byKey(const ValueKey('wp-mode-translation')));
     await tester.pump();
     expect(find.byKey(const ValueKey('wp-target')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('wp-target')));
+    await tapSetupControl(tester, find.byKey(const ValueKey('wp-target')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('wp-target-ru')), findsNothing, reason: 'язык интерфейса в переводе не предлагается');
     await tester.tap(find.byKey(const ValueKey('wp-target-de')).last);

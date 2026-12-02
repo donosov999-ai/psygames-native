@@ -25,6 +25,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -50,6 +51,8 @@ class FacesNamesScreen extends StatefulWidget {
 class _FacesNamesScreenState extends State<FacesNamesScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
+  bool _settled = false;
+  bool _counted = false;
   FacesNamesLibrary? _lib;
   FacesNamesSession? _session;
   bool _booting = true;
@@ -78,6 +81,7 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
       _lib = lib;
       _booting = false;
       _newRound();
+      if (GamePreset.autostart) _session?.start(_now);
     });
   }
 
@@ -94,19 +98,28 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
   void _newRound() {
     final lib = _lib;
     if (lib == null) return;
+    _settled = false;
+    _counted = false;
     _answerFeedback.clear();
     final level = _roundLevel;
     _session = FacesNamesSession.create(lib, 'faces-names-$level', level);
   }
 
   Future<void> _finish(FacesNamesMetrics m) async {
+    final s = _session;
     final seconds = (m.durationMs / 1000).round();
+    var counted = false;
     if (m.passed) {
-      await _ladder.win(score: m.score, timeSeconds: seconds, errors: m.errors, mode: 'level');
+      counted = await _ladder.win(score: m.score, timeSeconds: seconds, errors: m.errors, mode: 'level');
     } else {
       await _ladder.fail(score: m.score, timeSeconds: seconds, errors: m.errors, mode: 'level');
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_session, s) && s?.phase == FacesNamesPhase.result) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   void _step(void Function(FacesNamesSession s) action) {
@@ -238,8 +251,15 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
       );
     }
     final phase = s.phase;
+    final home = showPersonalGameHome(phase == FacesNamesPhase.rules);
     return GameShell(
       title: lib.s(L.locale, 'title'),
+      allowPause: !home,
+      startAction: home ? GameStartAction(
+        key: const ValueKey('fn-start'),
+        label: lib.s(L.locale, 'start'),
+        onTap: () => setState(() => s.start(_now)),
+      ) : null,
       onLesson: _openLesson,
       hud: [
         HudItem(label: L.t('level'), value: '$_roundLevel', icon: Icons.flag_outlined),
@@ -263,7 +283,7 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
           onPressed: () => setState(() => s.restart(_now)),
         ),
       ]),
-      toolbar: _toolbar(context, s, lib),
+      toolbar: home ? null : _toolbar(context, s, lib),
       pauseActions: [
         PauseAction(
           label: lib.s(L.locale, 'restart'),
@@ -304,16 +324,24 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
     final scheme = Theme.of(context).colorScheme;
     switch (s.phase) {
       case FacesNamesPhase.rules:
-        return _Centered(
-          height: height,
-          children: [
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(children: [
+            if (showPersonalGameHome(true))
+              GameSetupLead.ranked(
+                slug: 'faces-names', icon: Icons.face_outlined, ladder: _ladder,
+                onPick: (level) => setState(() {
+                  _ladder.selectForSetup(level);
+                  _newRound();
+                }),
+              ),
             Text(lib.s(L.locale, 'rulesTitle'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(lib.s(L.locale, 'rulesBody'), textAlign: TextAlign.center),
             const SizedBox(height: 6),
             Text(lib.s(L.locale, 'rulesRecall'),
                 textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
-          ],
+          ]),
         );
       case FacesNamesPhase.study:
         final p = s.currentStudied;
@@ -412,9 +440,12 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
         final m = s.result!;
         return SizedBox(
           height: height.isFinite ? height : null,
-          child: LevelResult(
+          child: LevelResult.rankedRound(
             passed: m.passed,
-            level: m.level,
+            playedLevel: m.level,
+            ladder: _ladder,
+            countedWin: _counted,
+            settled: _settled,
             score: '${L.t('score')}: ${m.score}',
             details: Column(
               mainAxisSize: MainAxisSize.min,
@@ -425,11 +456,11 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
                   Text('${lib.s(L.locale, 'factRecall')}: ${m.factRecallCorrect}/${m.factRecallTotal}'),
               ],
             ),
-            onNext: () => setState(() {
+            next: () => setState(() {
               _newRound();
               _session?.start(_now);
             }),
-            onSettings: () => setState(_newRound),
+            settings: () => setState(_newRound),
           ),
         );
       default:

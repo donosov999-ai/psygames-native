@@ -8,6 +8,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
@@ -139,6 +140,9 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
   int _runLevel = 1;
   ScholarsResult? _last;
   bool _passed = false;
+  bool _settled = false;
+  bool _counted = false;
+  bool _rankedOutcome = false;
   int _starts = 0;
 
   /// Сырые часы: поддельные в пробах, секундомер в приложении.
@@ -277,12 +281,20 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
 
   Future<void> _complete(ScholarsResult r) async {
     final level = _runLevel;
+    final run = _run;
     if (!r.touched) {
       // Подход без единого касания не считается вовсе: назад в настройку.
       setState(() => _phase = _Phase.config);
       return;
     }
     final passed = r.accuracy >= levelThreshold(level, r.total);
+    final rankedMode = _mode == 'levels';
+    final flowStep = _flow && !GamePreset.isPreset
+        ? stepByMedian(r.medianMs, level)
+        : null;
+    final won = _flow ? flowStep == StepMove.up : passed;
+    final lost = _flow ? flowStep == StepMove.down : !passed;
+    final stars = r.solved > 0 ? runStars(r.medianMs, level, r.hints) : 1;
     final mode = _motif != null
         ? 'motif:$_motif'
         : _only == ScholarsKind.sacrifice
@@ -304,61 +316,33 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     // 🔴 «ОБЫЧНО» — ПО ПОСЛЕДНИМ ПЯТИ ПОДХОДАМ СТУПЕНИ, в том же ключе, что пишет
     // веб: одна медиана гуляет ±25 % (замер веба), и без сравнения человек не
     // видит, быстрее ли он стал.
-    if (r.solved > 0 && r.medianMs > 0) {
+    if (rankedMode && showPersonalGameHome(true) && r.solved > 0 && r.medianMs > 0) {
       final recent = [..._recent(level), r.medianMs];
       final kept = recent.sublist(max(0, recent.length - scholarsRecentRuns));
       await widget.state.set(_recentKey(level), jsonEncode(kept));
     }
+    if (!mounted || !identical(_run, run)) return;
     setState(() {
       _last = r;
-      _passed = passed;
+      _passed = won;
+      _settled = false;
+      _counted = false;
+      _rankedOutcome = rankedMode && (won || lost);
       _phase = _Phase.done;
     });
-    if (_flow) {
-      // 🔴 В ПОТОКЕ СТУПЕНЬ ДВИЖЕТСЯ ПО МЕДИАНЕ — той же шкалой, что звёзды.
-      final step = GamePreset.isPreset
-          ? StepMove.stay
-          : stepByMedian(r.medianMs, level);
-      if (step == StepMove.up) {
-        await _ladder.win(
-          score: r.solved,
-          timeSeconds: seconds,
-          errors: r.total - r.solved,
-          mode: mode,
-          difficulty: scholarsDifficulty(level),
-          details: details,
-        );
-      } else if (step == StepMove.down) {
-        await _ladder.fail(
-          score: r.solved,
-          timeSeconds: seconds,
-          errors: r.total - r.solved,
-          mode: mode,
-          difficulty: scholarsDifficulty(level),
-          details: details,
-        );
-      } else {
-        await SessionReport.send(
-          launch: _sessionLaunch,
-          gameType: 'scholars_mate',
-          score: r.solved,
-          timeSeconds: seconds,
-          errors: r.total - r.solved,
-          mode: mode,
-          difficulty: scholarsDifficulty(level),
-          details: details,
-        );
-      }
-    } else if (passed) {
-      await _ladder.win(
+    var counted = false;
+    // У потока результат по медиане; тематическая отработка не меняет ступени.
+    if (rankedMode && won) {
+      counted = await _ladder.win(
         score: r.solved,
         timeSeconds: seconds,
         errors: r.total - r.solved,
         mode: mode,
         difficulty: scholarsDifficulty(level),
         details: details,
+        stars: stars,
       );
-    } else {
+    } else if (rankedMode && lost) {
       await _ladder.fail(
         score: r.solved,
         timeSeconds: seconds,
@@ -367,8 +351,24 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
         difficulty: scholarsDifficulty(level),
         details: details,
       );
+    } else {
+      await SessionReport.send(
+        launch: _sessionLaunch,
+        gameType: 'scholars_mate',
+        score: r.solved,
+        timeSeconds: seconds,
+        errors: r.total - r.solved,
+        mode: mode,
+        difficulty: scholarsDifficulty(level),
+        details: {...details, if (!rankedMode) 'practice': true},
+      );
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_run, run) && _phase == _Phase.done) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// 🔴 РАЗБОР ОТКРЫВАЕТСЯ ДО ПАРТИИ И ДАЖЕ ДО КОРПУСА. Корпус весит 7 МБ и
@@ -418,8 +418,11 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     }
     final run = _run;
     final playing = _phase == _Phase.playing && run != null;
+    final home = showPersonalGameHome(_phase == _Phase.config);
     return GameShell(
       profilePlaySurface: true,
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('sm-start'), onTap: _start) : null,
       title: L.t('scholarsMate'),
       onLesson: _openLesson,
       hud: [
@@ -441,7 +444,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          _Phase.config => _config(corpus),
+          _Phase.config => _config(corpus, home),
           _Phase.playing => run == null ? const SizedBox.shrink() : _play(run, h),
           _Phase.done => _result(),
         },
@@ -489,7 +492,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     return ScholarsKind.values.fold(0, (s, k) => s + c.of(k).length);
   }
 
-  Widget _config(ScholarsCorpus c) {
+  Widget _config(ScholarsCorpus c, bool home) {
     final kinds = kindsOfMode(
       _ladder.level,
       only: _only,
@@ -506,6 +509,11 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (home)
+            _mode == 'levels' ? GameSetupLead.ranked(
+              slug: 'scholars-mate', icon: Icons.emoji_events_outlined, ladder: _ladder,
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ) : const GameSetupLead(slug: 'scholars-mate', icon: Icons.emoji_events_outlined),
           Text(
             L.t('scholarsMateDesc'),
             style: Theme.of(context).textTheme.bodyMedium,
@@ -570,7 +578,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
-          FilledButton(
+          if (!home) FilledButton(
             key: const Key('sm-start'),
             onPressed: _start,
             style: FilledButton.styleFrom(
@@ -738,21 +746,18 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
   Widget _result() {
     final r = _last;
     if (r == null) return const SizedBox.shrink();
-    final stars = r.solved > 0 ? runStars(r.medianMs, _runLevel, r.hints) : 1;
-    return LevelResult(
+    return LevelResult.rankedRound(
       passed: _passed,
-      level: _flow || GamePreset.isPreset ? null : _runLevel,
+      playedLevel: _runLevel,
+      ladder: _ladder,
+      countedWin: _counted,
+      settled: _settled,
+      personal: _rankedOutcome,
+      reportTitle: L.t('done'),
       details: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '★' * stars + '☆' * (3 - stars),
-            key: const Key('sm-stars'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 36, color: Color(0xFFE0A800)),
-          ),
-          const SizedBox(height: 8),
           // 🔴 ГЛАВНАЯ ЦИФРА — МЕДИАНА ВРЕМЕНИ ВЕРНОГО ОТВЕТА, а не доля решённых.
           Text(
             _speedLine(r),
@@ -767,8 +772,8 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
           ),
         ],
       ),
-      onNext: _start,
-      onSettings: () => setState(() => _phase = _Phase.config),
+      next: _start,
+      settings: () => setState(() => _phase = _Phase.config),
     );
   }
 }

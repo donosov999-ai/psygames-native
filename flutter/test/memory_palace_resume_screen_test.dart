@@ -86,15 +86,23 @@ void main() {
         reason: 'поднятая партия сразу показывает выбор ответа');
   });
 
-  testWidgets('шаг зарядки старую партию не поднимает и идёт на уровне шага', (tester) async {
+  testWidgets('шаг зарядки не поднимает и не перезаписывает личную партию', (tester) async {
     final ref = jsonDecode(File('test/fixtures/memory-palace-resume-reference.json').readAsStringSync()) as Map;
     final web = (ref['cases'] as List).cast<Map>().firstWhere((c) => c['name'] == 'study' && c['level'] == 9);
-    await state.set(_key, jsonEncode({'v': 1, 'savedAt': DateTime.now().millisecondsSinceEpoch, 'state': web['snapshot']}));
+    final saved = jsonEncode({'v': 1, 'savedAt': DateTime.now().millisecondsSinceEpoch, 'state': web['snapshot']});
+    await state.set(_key, saved);
     GamePreset.set({'wu': '1', 'level': '5'});
     final s = await boot(tester);
     expect(s.round.seed, isNot(web['seed']));
     expect(s.round.level, 5, reason: 'уровень из адреса важнее сохранённого');
     expect(s.phase, MemoryPalacePhase.route, reason: 'шаг зарядки стартует сам');
+    await tap(tester, 'mp-to-place');
+    await tap(tester, 'item-${s.round.targetItems.first.id}');
+    await tap(tester, 'locus-0');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(state.get(_key), saved);
   });
 
   testWidgets('«Заново» — новая раскладка и запись стёрта; две партии подряд не повторяют раскладку', (tester) async {

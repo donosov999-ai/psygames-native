@@ -18,6 +18,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -57,6 +58,8 @@ class WordPairsScreen extends StatefulWidget {
 class _WordPairsScreenState extends State<WordPairsScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
+  bool _settled = false;
+  bool _counted = false;
   WordPairsContent? _content;
   WordPairsSession? _session;
 
@@ -262,6 +265,8 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     _answerFeedback.clear();
     setState(() {
       _session = session;
+      _settled = false;
+      _counted = false;
       _leftMs = session.memorizeMs;
       _unlimited = preset;
       _practice = study && session.pairs.length < count;
@@ -299,8 +304,9 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         : null;
     if (_recognitionWrites.isNotEmpty) await Future.wait(_recognitionWrites);
     if (!mounted || !identical(_session, s)) return;
+    var counted = false;
     if (s.passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: s.score,
         errors: s.errors,
         mode: mode,
@@ -316,7 +322,12 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         details: details,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_session, s)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   void _tap(void Function(WordPairsSession s) action) {
@@ -450,13 +461,14 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       );
     }
     final s = _session;
+    final home = showPersonalGameHome(s == null);
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'word_pairs', level: _ladder.level, state: widget.state, calm: s == null || s.phase == WordPairsPhase.rules || s.phase == WordPairsPhase.result),
       title: L.t('wordPairs'),
       onLesson: _openLesson,
-      setupLadder: !_study && (s == null || s.phase == WordPairsPhase.rules) ? _ladder : null,
-      onSetupLevelChanged: () => setState(() {}),
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const ValueKey('wp-start'), onTap: _start) : null,
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         if (_practice && s != null)
@@ -488,7 +500,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       auxRow: AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _start),
       ]),
-      toolbar: _toolbar(s),
+      toolbar: home ? null : _toolbar(s),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _start),
       ],
@@ -503,6 +515,15 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         height: h,
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (showPersonalGameHome(true))
+              GameSetupLead.ranked(
+                slug: 'word-pairs',
+                icon: Icons.link,
+                ladder: _ladder,
+                onPick: (level) {
+                  if (!_starting) setState(() => _ladder.selectForSetup(level));
+                },
+              ),
             Text(L.t('desc_word_pairs_rules'), textAlign: TextAlign.center),
             const SizedBox(height: 14),
             Text(L.t('mode'), style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -585,13 +606,16 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     if (s.phase == WordPairsPhase.result) {
       return SizedBox(
         height: h,
-        child: LevelResult(
+        child: LevelResult.rankedRound(
           passed: s.passed,
-          level: _practice ? null : s.level,
-          auto: !_practice,
+          playedLevel: s.level,
+          ladder: _ladder,
+          countedWin: _counted,
+          settled: _settled,
+          personal: !_practice,
           score: '${L.t('errors')}: ${s.errors} · ${L.t('score')}: ${s.score}',
-          onNext: _start,
-          onSettings: () {
+          next: _start,
+          settings: () {
             _timer?.cancel();
             setState(() => _session = null);
           },
