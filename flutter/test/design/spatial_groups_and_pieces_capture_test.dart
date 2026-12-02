@@ -37,6 +37,7 @@ import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
@@ -44,6 +45,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _output = String.fromEnvironment('SPATIAL_GROUP_REVIEW_OUTPUT');
 const _dark = bool.fromEnvironment('SPATIAL_GROUP_REVIEW_DARK');
+const _captureVictorySparks = bool.fromEnvironment('PSYGAMES_CAPTURE_VICTORY_SPARKS');
 
 class _LocalImages extends HttpOverrides {}
 
@@ -770,6 +772,11 @@ void main() {
   });
 
   testWidgets('capture shared Schulte win and Find Differences retry', (tester) async {
+    if (_captureVictorySparks) {
+      final previous = LevelResult.effects;
+      LevelResult.effects = true;
+      addTearDown(() => LevelResult.effects = previous);
+    }
     const schulte = '/games/schulte';
     const fd = '/games/find-differences';
     final table = await mount(tester, schulte, HybridApp.native[schulte]!);
@@ -788,6 +795,14 @@ void main() {
       );
       await tester.tap(cell);
       await tester.pump(const Duration(milliseconds: 150));
+    }
+    if (_captureVictorySparks) {
+      await tester.pump();
+      expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+      for (final (step, delay) in [(1, 200), (2, 220), (3, 220)]) {
+        await tester.pump(Duration(milliseconds: delay));
+        await frame(tester, table, 'schulte-victory-sparks-$step');
+      }
     }
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.descendant(

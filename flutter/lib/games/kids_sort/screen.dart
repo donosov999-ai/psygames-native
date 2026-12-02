@@ -14,7 +14,6 @@ import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
-import '../../shell/level_map.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
@@ -192,7 +191,6 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
       if (s.passed) {
         await (_recordedWin ??= _ladder.win(errors: s.errors));
         if (!mounted || !identical(_session, s)) return;
-        if (!await presentLevelAdvance(context, _ladder)) return;
       } else {
         await _ladder.fail(errors: s.errors);
       }
@@ -367,7 +365,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
                 key: const ValueKey('ks-next'),
                 onTap: _finishing ? null : _next,
                 icon: Icons.arrow_forward,
-                label: '${'★' * s.stars} · ${L.t('level')} ${s.passed ? _ladder.level + 1 : _ladder.level}',
+                label: s.passed ? L.t('nextLabel') : L.t('retry'),
               ),
             ))
           : null,

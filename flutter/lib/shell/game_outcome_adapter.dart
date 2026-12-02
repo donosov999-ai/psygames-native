@@ -61,6 +61,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
     this.settingsKey,
     this.settingsLabel,
     this.auto = true,
+    this.celebrate = true,
     this.waitForWin = false,
     this.advanceLadder,
     this.recordedJourney,
@@ -81,6 +82,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
   final Key? settingsKey;
   final String? settingsLabel;
   final bool auto;
+  final bool celebrate;
 
   /// A provisional victory may render before the ladder confirms its write.
   final bool waitForWin;

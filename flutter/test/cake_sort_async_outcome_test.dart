@@ -141,9 +141,15 @@ void main() {
     expect(LevelLadder.current?.lastUnlock?.to, 2);
     await t.pump(const Duration(milliseconds: 310));
     final map = find.byKey(const Key('level-advance-trail'));
+    expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+    expect(map, findsNothing, reason: 'the shared win stays legible first');
+    for (var i = 0; i < 10 && map.evaluate().isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
     expect(map, findsOneWidget);
     expect(find.byKey(const Key('level-stars-1')), findsOneWidget);
     expect(state.levelWrites, 1);
+    await t.pumpAndSettle();
     final mapScreen = find.ancestor(of: map, matching: find.byType(Scaffold));
     await t.tap(
       find.descendant(
@@ -153,7 +159,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(_board(t).toJson(), completed);
-    await t.tap(_next);
+    await t.tap(find.byKey(const Key('level-result-next')));
     await t.pumpAndSettle();
     expect(map, findsNothing);
     expect(_board(t).toJson(), _levels.byLevel(2).freshBoard().toJson());

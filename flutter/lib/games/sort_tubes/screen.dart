@@ -9,7 +9,6 @@ import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
-import '../../shell/level_map.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/board_solver.dart';
@@ -172,7 +171,7 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
       // Undo may review the same board; only _start creates a fresh claim.
       await (_resultFuture ??= _ladder.win());
       if (!mounted || deal != _deal || !_won) return;
-      if (!await presentLevelAdvance(context, _ladder)) return;
+      if (!await LevelResult.presentSavedUnlock(context, _ladder)) return;
       if (!mounted || deal != _deal || !_won) return;
       setState(() => _start(_set!.byLevel(_ladder.level)));
     } finally {

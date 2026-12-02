@@ -13,10 +13,8 @@ import '../../shell/lesson_player.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_effect_audio.dart';
-import '../../shell/reward_effects.dart';
 import '../../shell/audio_host.dart';
 import '../../shell/level_ladder.dart';
-import '../../shell/level_map.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
@@ -101,7 +99,6 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
   void _feedbackChanged() {
     // Invalidates a pending landing before changing presentation options.
     _motion.cancel();
-    _celebrate = false;
     if (_activeEngine != _feedback.engine) {
       _activeEngine = _feedback.engine;
       final revision = ++_audioRevision;
@@ -120,12 +117,11 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
   }
   int _soundId = 0;
   bool _background = false;
-  bool _celebrate = false;
   bool get _effectsHeld => _background || isGameHeld();
 
   void _syncEffects() {
     unawaited(_audio.suspend(_effectsHeld));
-    if (_effectsHeld) { _motion.cancel(); _celebrate = false; }
+    if (_effectsHeld) _motion.cancel();
     if (mounted) setState(() {});
   }
 
@@ -135,26 +131,20 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
     _syncEffects();
   }
   late final VoidCallback _releaseHoldListener;
-  /// 🔴 СЛЕДУЮЩИЙ УРОВЕНЬ ЕДЕТ САМ (Денис 24.09.2026: «не переходит на
-  /// следующий уровень сам»).
-  ///
-  /// Итог со звёздами показывается 1,4 секунды — столько, чтобы человек увидел
-  /// оценку, — и партия продолжается. Кнопка остаётся для тех, кто не ждёт.
-  ///
-  /// ⚠️ Таймер гасится при уходе с экрана, отмене хода и «начать заново»:
-  /// открытый таймер после размонтирования валит весь прогон проб молча.
-  GameTimer? _autoNext;
+  /// Старое окно отмены последнего хода. Это не время салюта: общие эффекты
+  /// стартуют после подтверждённой записи, а переходом управляет LevelResult.
+  GameTimer? _commitTimer;
 
-  void _scheduleNext() {
-    _autoNext?.cancel();
-    _autoNext = gameTimeout(const Duration(milliseconds: 1400), () {
-      if (mounted && _won) _next();
+  void _scheduleCommit() {
+    _cancelCommit();
+    _commitTimer = gameTimeout(const Duration(milliseconds: 1400), () {
+      if (mounted && _won) unawaited(_settleWin());
     });
   }
 
-  void _cancelNext() {
-    _autoNext?.cancel();
-    _autoNext = null;
+  void _cancelCommit() {
+    _commitTimer?.cancel();
+    _commitTimer = null;
   }
 
   GoodsLevelSet? _set;
@@ -179,18 +169,23 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
   bool _won = false;
   bool _lost = false;
   // Undo reviews a completed attempt; only an explicit new deal resets its
-  // result. The shared future also serializes timer/manual Next.
-  Future<void>? _resultFuture;
+  // result. The shared future also serializes timer/manual submission.
+  Future<bool>? _resultFuture;
   bool _recordedLoss = false;
   bool _reviewAfterLoss = false;
-  bool _nextPending = false;
+  bool _submitting = false;
+  bool _winSettled = false;
+  bool _countedWin = false;
+  int _playedLevel = 1;
+  bool get _owned => GamePreset.isWarmup || GamePreset.isTransit;
+  bool get _undoable => _history.isNotEmpty && (!_won || _resultFuture == null || _recordedLoss);
   int _deal = 0;
   final List<_Snapshot> _history = [];
 
   @override
   void dispose() {
     // Открытый таймер после ухода с экрана валит весь прогон проб молча.
-    _cancelNext();
+    _cancelCommit();
     _releaseHoldListener();
     WidgetsBinding.instance.removeObserver(this);
     _audioRevision++;
@@ -307,7 +302,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
   Future<void> _switchSet(String key) async {
     final sets = _sets;
     if (sets == null || key == _setKey) return;
-    _cancelNext();
+    _cancelCommit();
     _motion.cancel();
     unawaited(_audio.stop());
     final raw = await rootBundle.loadString('assets/levels/${sets.byKey(key).file}');
@@ -326,12 +321,16 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
     _motion.cancel();
     _answerFeedback.clear();
     _audio.reset();
-    _celebrate = false;
+    LessonUsed.reset();
+    _cancelCommit();
     _deal += 1;
     _resultFuture = null;
     _recordedLoss = false;
     _reviewAfterLoss = false;
-    _nextPending = false;
+    _submitting = false;
+    _winSettled = false;
+    _countedWin = false;
+    _playedLevel = _ladder.level;
     _level = level;
     _board = level.freshBoard();
     _obstacles = [...level.obstacles];
@@ -347,29 +346,41 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
   }
 
   void _restart() {
-    _cancelNext();
+    _ladder.restoreAttemptLevel(_playedLevel);
     setState(() => _start(_level!));
   }
 
-  Future<void> _next() async {
-    if (!_won || _nextPending) return;
-    setState(() => _nextPending = true);
-    _cancelNext();
+  Future<void> _settleWin() async {
+    if (!_won || _submitting || _winSettled || _recordedLoss) return;
+    setState(() => _submitting = true);
+    _cancelCommit();
     _motion.cancel();
     unawaited(_audio.stop());
     final deal = _deal;
     try {
-      await _recordResult(true);
+      final counted = await _recordResult(true);
       if (!mounted || deal != _deal || !_won) return;
-      if (!await presentLevelAdvance(context, _ladder)) return;
-      if (!mounted || deal != _deal || !_won) return;
-      setState(() => _start(_set!.byLevel(_ladder.level)));
+      if (counted && !_owned && !_effectsHeld) {
+        _audio.emit(GameSound.victory, 'win:$deal');
+      }
+      setState(() {
+        _winSettled = true;
+        _countedWin = counted;
+      });
     } finally {
-      if (mounted && deal == _deal) setState(() => _nextPending = false);
+      if (mounted && deal == _deal) setState(() => _submitting = false);
     }
   }
 
-  Future<void> _recordResult(bool passed) {
+  void _continue() {
+    if (!_countedWin) {
+      _restart();
+    } else {
+      setState(() => _start(_set!.byLevel(_ladder.level)));
+    }
+  }
+
+  Future<bool> _recordResult(bool passed) {
     final recorded = _resultFuture;
     if (recorded != null) return recorded;
     _recordedLoss = !passed;
@@ -380,8 +391,8 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
     final mode = GamePreset.isPreset ? null : _setKey;
     final difficulty = GamePreset.isPreset ? null : '${level.level}';
     return _resultFuture = passed
-        ? _ladder.win(score: _score, mode: mode, difficulty: difficulty, details: details).then((_) {})
-        : _ladder.fail(score: _score, mode: mode, difficulty: difficulty, details: details);
+        ? _ladder.win(score: _score, mode: mode, difficulty: difficulty, details: details)
+        : _ladder.fail(score: _score, mode: mode, difficulty: difficulty, details: details).then((_) => false);
   }
 
   /// Можно ли трогать нишу. ОДНА проверка и на «взять отсюда», и на «положить сюда»:
@@ -437,7 +448,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
 
   /// Ход: взятый товар уезжает в нишу, ядро разбирает тройки, препятствия стареют.
   void _move(GoodsPick pick, int to) {
-    if (_won || _lost || _nextPending || _motion.busy || _effectsHeld) return;
+    if (_won || _lost || _submitting || _motion.busy || _effectsHeld) return;
     if (!_canDrop(pick, to)) {
       unawaited(_answerFeedback.show('board', null, right: false));
       return;
@@ -459,8 +470,6 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       if (!mounted || deal != _deal || _effectsHeld) return;
       _audio.emit(GameSound.landing, soundToken);
       if (report.clearedTypes.isNotEmpty) _audio.emit(GameSound.group, soundToken);
-      if (_won) _audio.emit(GameSound.victory, soundToken);
-      if (_won && _feedback.rewards) setState(() => _celebrate = true);
       if (!GamePreset.isPreset) {
         unawaited(_answerFeedback.show('board', 'board'));
       }
@@ -506,8 +515,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
 
     if (levelWon(after.cells, level.goal, queueLength: after.queue.length, back: after.back)) {
       _won = true;
-      _celebrate = false; // start only when the accepted move visibly lands
-      _scheduleNext();
+      if (!_recordedLoss) _scheduleCommit();
     } else if (movesExhausted(_moves, level.moveLimit, after.cells, level.goal)) {
       _lost = true;
       // A failed warm-up/transit step is still completed. Keeping it only in
@@ -522,11 +530,10 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
   // где чинить сетку с дырами.
 
   void _undo() {
+    if (!_undoable) return;
     _motion.cancel();
     unawaited(_audio.stop());
-    _celebrate = false;
-    _cancelNext();
-    if (_history.isEmpty) return;
+    _cancelCommit();
     final s = _history.removeLast();
     setState(() {
       _board = s.board;
@@ -540,6 +547,44 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       _lost = false;
       _reviewAfterLoss = _recordedLoss;
     });
+  }
+
+  Widget? _outcome() {
+    if (!_won && !_lost && !_reviewAfterLoss) return null;
+    final score = '${L.t('hud_moves')}: $_moves · ${L.t('score')}: $_score';
+    const layout = GameOutcomeLayout.inline;
+    if (_reviewAfterLoss || (_won && !_winSettled)) {
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        layout: layout,
+        title: _reviewAfterLoss ? L.t('puzzleLossReview') : L.t('done'),
+        score: score,
+        action: _reviewAfterLoss
+            ? (_won || _lost ? GameResultAction(
+                onTap: _restart,
+                icon: Icons.replay,
+                label: _lost ? L.t('outOfMovesRetry') : L.t('retry'),
+              ) : null)
+            : _owned ? null : GameResultAction(
+                key: const Key('goods-confirm-win'),
+                onTap: _submitting ? null : () => unawaited(_settleWin()),
+                icon: Icons.arrow_forward,
+                label: L.t('nextLabel'),
+              ),
+      ));
+    }
+    return LevelResult.rankedRound(
+      layout: layout,
+      passed: _won,
+      countedWin: _countedWin,
+      playedLevel: _playedLevel,
+      ladder: _ladder,
+      celebrate: widget.feedback?.rewards ?? true,
+      score: score,
+      next: _won ? _continue : _restart,
+      nextLabel: _won
+          ? (_countedWin ? null : L.t('retry'))
+          : L.t('outOfMovesRetry'),
+    );
   }
 
   String _goalText(GoodsLevel level) {
@@ -695,7 +740,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
     final progress = goalProgress(board.cells, level.goal);
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
-      levelRule: LevelRuleSpot(gameId: 'goods_sort', level: _ladder.level, state: widget.state, calm: _moves == 0 || _won),
+      levelRule: LevelRuleSpot(gameId: 'goods_sort', level: _playedLevel, state: widget.state, calm: _moves == 0),
       title: _title,
       onLesson: _board == null ? null : _openLesson,
       hud: [
@@ -703,7 +748,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
         // (правило каркаса), и число рядом с партией читалось бы как обещание
         // её засчитать. Так же сделано в вебе — `goods-sort.tsx:2994` и родня.
         if (!GamePreset.isPreset)
-          HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+          HudItem(label: L.t('level'), value: '$_playedLevel', icon: Icons.flag_outlined),
         HudItem(
           label: L.t('hud_moves'),
           value: level.moveLimit > 0 ? '$_moves/${level.moveLimit}' : '$_moves',
@@ -713,7 +758,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
           HudItem(label: L.t('goalLabel'), value: '${progress.done}/${progress.total}', icon: Icons.task_alt),
         HudItem(label: L.t('score'), value: '$_score', icon: Icons.star_outline),
       ],
-      field: (context, h) => Stack(children: [AnswerMark(
+      field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'board',
         child: GoodsField(
@@ -737,11 +782,8 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
           }),
         ),
       ),
-        if (_won && _celebrate && !_effectsHeld && _feedback.rewards)
-          Positioned.fill(child: VictorySparks(key: ValueKey('goods-victory-$_deal'), enabled: true)),
-      ]),
       auxRow: AuxBar(children: [
-        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty ? null : _undo),
+        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _undoable ? _undo : null),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
         // Витрина наборов — одним нажатием ИЗ ПАРТИИ, а не экраном перед игрой.
         AuxAction(
@@ -752,27 +794,11 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
         ),
         AuxAction(icon: Icons.task_alt, label: _goalText(level), onPressed: null),
       ]),
-      toolbar: (_won || _lost || _reviewAfterLoss)
-          ? LevelResult.adapt(ReportOutcomeAdapter(
-              layout: GameOutcomeLayout.inline,
-              title: _reviewAfterLoss ? L.t('puzzleLossReview') : _won ? L.t('done') : L.t('sameLevelRetry'),
-              action: _won
-                  ? GameResultAction(
-                      onTap: _nextPending ? null : _next,
-                      icon: Icons.arrow_forward,
-                      label: _reviewAfterLoss
-                          ? L.t('restart')
-                          : L.f('levelWonNext', {'s': '${starsForMoves(_moves, level.reference)}'}),
-                    )
-                  : _lost
-                      ? GameResultAction(onTap: _restart, icon: Icons.refresh, label: L.t('outOfMovesRetry'))
-                      : null,
-            ))
-          : null,
+      toolbar: _outcome(),
       pauseActions: [
         if (widget.reviewAction != null) widget.reviewAction!,
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
-        if (_history.isNotEmpty) PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
+        if (_undoable) PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
       ],
     );
   }

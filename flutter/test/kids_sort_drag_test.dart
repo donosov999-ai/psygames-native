@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/kids_sort/input_preference.dart';
 import 'package:psygames_flutter/games/kids_sort/model.dart';
 import 'package:psygames_flutter/games/kids_sort/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';

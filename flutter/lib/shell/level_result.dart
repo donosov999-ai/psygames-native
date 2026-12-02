@@ -61,6 +61,58 @@ class LevelResultNotice extends StatelessWidget {
 }
 
 class LevelResult extends StatefulWidget {
+  /// Older undoable boards submit when the player confirms or the grace
+  /// window ends. Even in that flow the shell owns the same confirmed-win
+  /// overlay, sparks, trail, Back behavior and continuation as rankedRound.
+  static Future<bool> presentSavedUnlock(
+    BuildContext context,
+    LevelLadder ladder,
+  ) async {
+    if (!effects ||
+        GamePreset.isWarmup ||
+        GamePreset.isTransit ||
+        !GameShell.permitsVictoryTrail(context)) {
+      return true;
+    }
+    final unlock = ladder.lastUnlock;
+    if (unlock == null) return true;
+    final win = LevelLadder.lastWin.value;
+    if (win?.gameId != ladder.gameId || win?.level != unlock.from) return true;
+    final origin = ModalRoute.of(context);
+    if (origin?.isCurrent == false) return false;
+    if (_presentedByBoard[ladder] == unlock) return true;
+    _presentedByBoard[ladder] = unlock;
+    final completed = await showGeneralDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      barrierColor: Colors.transparent,
+      transitionDuration: Duration.zero,
+      pageBuilder: (routeContext, _, _) => Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: LevelResult.rankedRound(
+              layout: GameOutcomeLayout.inline,
+              passed: true,
+              countedWin: true,
+              playedLevel: unlock.from,
+              ladder: ladder,
+              next: () => Navigator.of(routeContext).pop(true),
+            ),
+          ),
+        ),
+      ),
+    );
+    return completed == true &&
+        context.mounted &&
+        origin?.isCurrent != false &&
+        ladder.lastUnlock == unlock;
+  }
+
+  static final _presentedByBoard =
+      Expando<({int from, int to, int stars})>('board-victory');
+
   const LevelResult({
     super.key,
     required this.passed,
@@ -82,6 +134,7 @@ class LevelResult extends StatefulWidget {
        advanceLadder = null,
        recordedJourney = null,
        earnedStars = null,
+       celebrate = true,
        layout = GameOutcomeLayout.screen,
        assert((onNext == null) != (nextUnavailable == null));
 
@@ -106,6 +159,7 @@ class LevelResult extends StatefulWidget {
     this.advanceLadder,
     this.recordedJourney,
     this.earnedStars,
+    this.celebrate = true,
     this.layout = GameOutcomeLayout.screen,
   });
 
@@ -133,6 +187,7 @@ class LevelResult extends StatefulWidget {
           advanceLadder: a.advanceLadder,
           recordedJourney: a.recordedJourney,
           earnedStars: a.earnedStars,
+          celebrate: a.celebrate,
           layout: a.layout,
         ),
         ReportOutcomeAdapter a => LevelResult._(
@@ -197,6 +252,7 @@ class LevelResult extends StatefulWidget {
     required VoidCallback next,
     bool settled = true,
     bool personal = true,
+    bool celebrate = true,
     GameOutcomeLayout layout = GameOutcomeLayout.screen,
     String? reportTitle,
     String? score,
@@ -217,6 +273,7 @@ class LevelResult extends StatefulWidget {
           layout: layout,
           playedLevel: playedLevel,
           advanceLadder: ladder,
+          celebrate: celebrate,
           playNext: next,
           score: score,
           details: details,
@@ -268,6 +325,7 @@ class LevelResult extends StatefulWidget {
   final LevelLadder? advanceLadder;
   final RecordedLevelJourney? recordedJourney;
   final int? earnedStars;
+  final bool celebrate;
   final GameOutcomeLayout layout;
 
   /// Уровень пройден (иначе — «Ещё раз» на том же).
@@ -671,7 +729,7 @@ class _LevelResultState extends State<LevelResult>
         ),
       );
     }
-    if (!LevelResult.effects) {
+    if (!LevelResult.effects || !widget.celebrate) {
       return Icon(Icons.emoji_events_rounded, size: size, color: won);
     }
     return SizedBox(
@@ -785,13 +843,16 @@ class _LevelResultState extends State<LevelResult>
                 key: const Key('level-victory-overlay'),
                 alignment: Alignment.center,
                 children: [
-                  if (!still)
+                  if (!still && widget.celebrate)
                     SizedBox(
                       width: 230,
                       height: 154,
                       child: Transform.scale(
                         scale: 1.75,
-                        child: const VictorySparks(enabled: true),
+                        child: const VictorySparks(
+                          key: Key('level-result-sparks'),
+                          enabled: true,
+                        ),
                       ),
                     ),
                   ConstrainedBox(
@@ -881,7 +942,7 @@ class _LevelResultState extends State<LevelResult>
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (_unlock == null || _manualAfterMap) _trail(compact: true),
-            if (_unlock == null)
+            if (_unlock == null || _manualAfterMap)
               if (_primaryAction() case final action?)
                 if (widget.passed && widget.advanceLadder?.gameId == 'sudoku')
                   TextButton(

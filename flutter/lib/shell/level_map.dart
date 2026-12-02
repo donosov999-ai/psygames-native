@@ -86,7 +86,7 @@ Future<bool> presentLevelJourney(
 
 /// Present the confirmed unlock once. Returns false if the player backed out
 /// or the origin went away. A later explicit Continue may start without
-/// repeating the animation. Legacy boards call this after writing the win.
+/// repeating the animation. The shared result controller owns this handoff.
 Future<bool> presentLevelAdvance(BuildContext context, LevelLadder ladder) async {
   if (!LevelResult.effects || GamePreset.isWarmup || GamePreset.isTransit) {
     return true;

@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/hanoi/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,8 +57,9 @@ Future<void> _boot(WidgetTester tester, Widget screen, Type boardType) async {
 
 typedef _Move = ({int from, int to});
 
-HanoiState _board(WidgetTester tester) =>
-    tester.widget<HanoiBoard>(find.byType(HanoiBoard)).state;
+HanoiState _board(WidgetTester tester) => tester
+    .widget<HanoiBoard>(find.byType(HanoiBoard, skipOffstage: false))
+    .state;
 
 // A legal model-driven route for the actual three-peg board; no screen
 // callbacks, private State access or fake solved flags.
@@ -98,6 +100,53 @@ void main() {
     SessionReport.sink = null;
     LevelLadder.onOutcome = null;
     GamePreset.clear();
+  });
+
+  testWidgets('a real Hanoi solve shows the shell salute and opens level 2 once', (
+    tester,
+  ) async {
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = false);
+    final state = await SharedState.open();
+    final gate = Completer<void>();
+    final reports = <Map<String, dynamic>>[];
+    SessionReport.sink = (body) async {
+      reports.add(jsonDecode(body) as Map<String, dynamic>);
+      await gate.future;
+    };
+    await _boot(tester, HanoiScreen(state: state), HanoiBoard);
+    await _solve(tester);
+    final solved = _board(tester);
+    final sparks = find.byKey(const Key('level-result-sparks'));
+    final trail = find.byKey(const Key('level-advance-trail'));
+    expect(sparks, findsNothing);
+    expect(reports, isEmpty);
+    await tester.tap(_next);
+    await tester.pump();
+    expect(reports, hasLength(1));
+    expect(sparks, findsNothing);
+    expect(trail, findsNothing);
+    expect(identical(_board(tester), solved), isTrue);
+    gate.complete();
+    for (var i = 0; i < 10 && sparks.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(sparks, findsOneWidget);
+    expect(find.byKey(const Key('level-victory-earned-stars')), findsOneWidget);
+    expect(trail, findsNothing);
+    for (var i = 0; i < 15 && trail.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(trail, findsOneWidget);
+    expect(identical(_board(tester), solved), isTrue);
+    for (var i = 0; i < 30 && identical(_board(tester), solved); i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    expect(trail, findsNothing);
+    expect(_board(tester).toJson(), HanoiState.start(2).toJson());
+    expect(reports, hasLength(1));
+    expect(tester.takeException(), isNull);
   });
 
   for (final delay in ['storage', 'sink']) {

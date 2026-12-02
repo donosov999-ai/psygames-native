@@ -74,6 +74,82 @@ void main() {
   });
   tearDown(() => LevelResult.effects = false);
 
+  test('games do not own the result celebration or level journey', () {
+    final shellOnly = RegExp(
+      r'\b(?:VictorySparks|presentLevelAdvance|presentLevelJourney)\s*\(',
+    );
+    final bypasses = Directory('lib/games')
+        .listSync(recursive: true, followLinks: false)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'))
+        .where((file) => shellOnly.hasMatch(file.readAsStringSync()))
+        .map((file) => file.path)
+        .toList();
+    expect(bypasses, isEmpty);
+  });
+
+  for (final back in [false, true]) {
+    testWidgets('saved board win shares celebration and journey; Back=$back', (
+      t,
+    ) async {
+      final ladder = LevelLadder(
+        gameId: 'legacy_board',
+        store: MemoryLevelStore(),
+        lastLevel: 4,
+      );
+      await ladder.load();
+      final completed = <bool>[];
+      late BuildContext board;
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: Builder(builder: (context) {
+          board = context;
+          return const Text('board');
+        })),
+      ));
+
+      expect(await LevelResult.presentSavedUnlock(board, ladder), isTrue);
+      await t.pump();
+      expect(find.byKey(const Key('level-victory-overlay')), findsNothing);
+      await ladder.win(report: false, errors: 0);
+      final pending = LevelResult.presentSavedUnlock(board, ladder)
+          .then(completed.add);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 350));
+      expect(find.byKey(const Key('level-victory-earned-stars')), findsOneWidget);
+      expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+      expect(find.byKey(_advance), findsNothing);
+      expect(completed, isEmpty);
+      for (var i = 0; i < 10 && find.byKey(_advance).evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      final journey = find.byKey(_advance);
+      expect(journey, findsOneWidget);
+      expect(completed, isEmpty);
+
+      if (back) {
+        Navigator.of(t.element(journey)).pop();
+        await t.pumpAndSettle();
+        await t.pump(const Duration(seconds: 4));
+        expect(completed, isEmpty);
+        expect(find.byKey(const Key('level-victory-overlay')), findsNothing);
+        await t.tap(find.byKey(const Key('level-result-next')));
+      } else {
+        for (var i = 0; i < 30 && completed.isEmpty; i++) {
+          await t.pump(const Duration(milliseconds: 200));
+        }
+      }
+      await t.pumpAndSettle();
+      await pending;
+      expect(completed, [true]);
+      expect(journey, findsNothing);
+      expect(find.byKey(const Key('level-victory-overlay')), findsNothing);
+      expect(await LevelResult.presentSavedUnlock(board, ladder), isTrue);
+      await t.pump();
+      expect(find.byKey(const Key('level-victory-overlay')), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('Судоку: последний ход на 85 → звёзды → тропа → доска 86', (
     t,
   ) async {
