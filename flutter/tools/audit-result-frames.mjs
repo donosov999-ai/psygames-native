@@ -28,18 +28,36 @@ const calls = source => [...source.matchAll(/^\s*'(\/[^']+)':\s*\([^\n]*?\)\s*=>
   .map(([, route, type]) => [route, type]);
 const hybrid = read('lib/shell/hybrid_app.dart').split(' get native =>')[1];
 const registrations = new Map([...calls(hybrid), ...calls(read('lib/shell/puzzle_routes.g.dart'))]);
-const adapterDelegate = new Map([['PauseScreen', 'lib/games/pause/pause_extras.dart']]);
+const standardCall = /\bLevelResult\.(?:adapt|rankedRound|recordedWin)\s*\(/;
+const delegates = new Map([
+  ['PauseResult', 'lib/games/pause/pause_extras.dart'],
+  ['attentionRoundResult', 'lib/shell/attention_game_flow.dart'],
+  ['sudokuFamilyResult', 'lib/games/sudoku/family_flow.dart'],
+]);
+
+function delegatesToStandard(file, body) {
+  if (!file) return false;
+  for (const [, imported] of body.matchAll(/^import ['"]([^'"]+)['"]/gm)) {
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), imported));
+    for (const [call, delegate] of delegates) {
+      if (target === delegate && new RegExp(`\\b${call}\\s*\\(`).test(body) &&
+          standardCall.test(read(delegate))) return true;
+    }
+  }
+  return false;
+}
 
 const counts = new Map();
 const rows = [];
 for (const { number, route, name_ru: name } of canon) {
   const type = registrations.get(route) ?? registrations.get(route.split('?')[0]);
-  const owner = adapterDelegate.get(type) ?? classes.get(type);
+  const owner = classes.get(type);
   const source = sources.get(owner) ?? '';
   const surface = route === '/warmup-night' ? 'program-not-game'
-    : /LevelResult\.adapt\(/.test(source) ? 'adapter-call'
+    : standardCall.test(source) ? 'adapter-call'
       : /\bLevelResult\(/.test(source) ? 'shared-call'
-        : 'needs-review';
+        : delegatesToStandard(owner, source) ? 'adapter-delegate'
+          : 'needs-review';
   counts.set(surface, (counts.get(surface) ?? 0) + 1);
   rows.push([number, surface, route, name, owner ?? '—'].join('  |  '));
 }

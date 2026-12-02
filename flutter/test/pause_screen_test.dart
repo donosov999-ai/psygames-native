@@ -99,6 +99,8 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const Key('pause-done')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+    expect(state.get(SharedState.levelKey('pause', 'nzt48')), '2');
     expect(reports, hasLength(1));
     final r = reports.single;
     expect(r['game_type'], 'pause');
@@ -176,7 +178,10 @@ void main() {
     await tester.pump();
     for (final id in ['breathing', 'eye-gym']) {
       final chip = find.byKey(Key('pause-set-$id'));
-      if (!tester.widget<FilterChip>(chip).selected) await tester.tap(chip);
+      if (!tester.widget<FilterChip>(chip).selected) {
+        await tester.ensureVisible(chip);
+        await tester.tap(chip);
+      }
       await tester.pump();
     }
     await tester.ensureVisible(find.byKey(const Key('pause-minutes-1')));
@@ -200,7 +205,10 @@ void main() {
     await tester.pump();
     for (final id in ['breathing', 'eye-gym']) {
       final chip = find.byKey(Key('pause-set-$id'));
-      if (!tester.widget<FilterChip>(chip).selected) await tester.tap(chip);
+      if (!tester.widget<FilterChip>(chip).selected) {
+        await tester.ensureVisible(chip);
+        await tester.tap(chip);
+      }
       await tester.pump();
     }
     await tester.ensureVisible(find.byKey(const Key('pause-minutes-2')));

@@ -97,6 +97,7 @@ void main() {
     expect(reports, isEmpty, reason: 'за секунду до конца партии ещё нет');
     await at(tester, 3000 + 96000);
     expect(find.byKey(const Key('pause-done')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
     final r = reports.single;
     expect(r['game_type'], 'breathing', reason: 'история дыхания живых игроков не должна оборваться');
     expect(r['score'], 96);
@@ -112,10 +113,12 @@ void main() {
     GamePreset.set({'tech': 'sigh', 'wu': '1'});
     await open(tester);
     expect(find.byKey(const Key('pause-lead')), findsOneWidget);
+    expect(find.byKey(const Key('practice-native-preview')), findsNothing);
     await at(tester, 3000);
     await at(tester, 3000 + 54000);
     expect(reports.single['difficulty'], 'sigh');
     expect(reports.single['time_seconds'], 54);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
   });
 
   testWidgets('Дыхание в зарядке: разные подписи, фаза не пропускает игру', (tester) async {

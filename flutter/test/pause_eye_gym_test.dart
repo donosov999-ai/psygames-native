@@ -13,11 +13,17 @@ import 'package:psygames_flutter/games/pause/eye_gym.dart';
 import 'package:practice_kit/practice_kit.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await L.load('ru');
+  });
   final engine = Practices(jsonDecode(File('../packages/practice_kit/assets/practices.json').readAsStringSync()) as Json);
   final copy = jsonDecode(File('assets/pause/copy.json').readAsStringSync()) as Json;
   late SharedState state;
@@ -62,6 +68,9 @@ void main() {
   int total(List<EyeStep> steps) => steps.fold(0, (a, s) => a + s.dur);
 
   testWidgets('🔴 уровень 1: полный круг, партия под eye_gym как в вебе, уровень → 2', (tester) async {
+    final oldEffects = LevelResult.effects;
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = oldEffects);
     await open(tester);
     await tester.tap(find.byKey(const Key('pause-start')));
     await tester.pump();
@@ -72,6 +81,8 @@ void main() {
     expect(reports, isEmpty);
     await at(tester, sec * 1000);
     expect(find.byKey(const Key('pause-done')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+    expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
     final r = reports.single;
     expect(r['game_type'], 'eye_gym', reason: 'история глаз живых игроков не должна оборваться');
     expect(r['score'], sec);
@@ -81,6 +92,15 @@ void main() {
     expect(r['details'], {'duration_sec': sec, 'steps': 11, 'level': 1});
     expect(state.get('psygames_eye_gym_level_nzt48'), '2');
     expect(state.get('psygames_eye_gym_best_nzt48'), '2');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final map = find.byKey(const Key('level-advance-trail'));
+    expect(map, findsOneWidget);
+    expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    Navigator.of(tester.element(map)).pop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pause-done')), findsOneWidget);
   });
 
   testWidgets('🔴 шаг зарядки wu=1 на пятом уровне: стартует сам и поднимает уровень, как в вебе', (tester) async {
@@ -88,9 +108,11 @@ void main() {
     GamePreset.set({'wu': '1'});
     await open(tester);
     expect(find.byKey(const Key('pause-eye')), findsOneWidget, reason: 'пресет стартует без настройки');
+    expect(find.byKey(const Key('practice-native-preview')), findsNothing);
     await at(tester, total(eyeSteps('full', eyeGymLevel(5).scale)) * 1000);
     expect(reports.single['details']['level'], 5);
     expect(state.get('psygames_eye_gym_level_nzt48'), '6');
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
   });
 
   testWidgets('🔴 свободно: слежение, 5 мин, быстро — уровень в историю не пишется и не двигается', (tester) async {
@@ -98,6 +120,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('pause-eye-road-false')));
     await tester.tap(find.byKey(const Key('pause-eye-road-false')));
     await tester.pump();
+    expect(find.byKey(const Key('setup-level-trail')), findsNothing);
     await tester.ensureVisible(find.byKey(const Key('pause-eye-mode-pursuit')));
     await tester.tap(find.byKey(const Key('pause-eye-mode-pursuit')));
     await tester.ensureVisible(find.byKey(const Key('pause-eye-scale-1.7')));
@@ -115,23 +138,28 @@ void main() {
     expect((r['details'] as Map).containsKey('level'), isFalse,
         reason: 'свободная партия на медленных настройках занижала бы уровень при восстановлении');
     expect(state.get('psygames_eye_gym_level_nzt48'), isNull);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
   });
 
   testWidgets('🔴 переиграть третий при лучшем десятом — прогресс не сбит', (tester) async {
     await boot({'flutter.psygames_eye_gym_level_nzt48': '10', 'flutter.psygames_eye_gym_best_nzt48': '10'});
     await open(tester);
     // Тропинка открыта на текущем (10-м) — к 3-му её листают, как пальцем.
-    await tester.ensureVisible(find.byKey(const Key('pause-eye-level')));
+    final map = find.byKey(const Key('setup-level-trail'));
+    final level3 = find.byKey(const Key('level-node-3')).hitTestable();
+    await tester.ensureVisible(map);
     await tester.dragUntilVisible(
-        find.byKey(const Key('pause-eye-level-3')), find.byKey(const Key('pause-eye-level')), const Offset(120, 0));
+        level3, map, const Offset(120, 0));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('pause-eye-level-3')));
+    await tester.tap(level3);
     await tester.pump();
+    expect(state.get('psygames_eye_gym_level_nzt48'), '10', reason: 'выбор до старта не меняет сохранение');
     await tester.tap(find.byKey(const Key('pause-start')));
     await tester.pump();
     await at(tester, total(eyeSteps('full', eyeGymLevel(3).scale)) * 1000);
     expect(reports.single['details']['level'], 3);
     expect(state.get('psygames_eye_gym_level_nzt48'), '10');
+    expect(find.text(L.t('retry')), findsOneWidget);
   });
 
   testWidgets('отдых: пальминг — тёмное поле с ладонями, а не точка', (tester) async {
@@ -156,7 +184,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.pause).first);
     await tester.pumpAndSettle();
     await at(tester, 65000);
-    await tester.tap(find.text('exitConfirmStay'));
+    await tester.tap(find.byKey(const Key('pause-resume')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     now = 66000;

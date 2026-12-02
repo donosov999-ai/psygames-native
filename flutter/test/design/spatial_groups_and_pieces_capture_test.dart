@@ -416,6 +416,27 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture the three practice homes', (tester) async {
+    for (final (slug, id) in const [
+      ('pause', 'pause'),
+      ('breathing', 'breathing'),
+      ('eye-gym', 'eye_gym'),
+    ]) {
+      final route = '/games/$slug';
+      final key = await mount(tester, route, HybridApp.native[route]!, saves: {
+        'psygames_${id}_level_nzt48': '4',
+        'psygames_${id}_stars_nzt48': '{"2":2,"3":3}',
+      });
+      expect(find.byKey(const Key('practice-native-preview')), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-stars-3')), findsOneWidget);
+      expect(find.byKey(const Key('pause-start')).hitTestable(), findsOneWidget);
+      await frame(tester, key, 'setup-$slug');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture native pattern and quick count homes', (tester) async {
     for (final (route, id, keyName, level, stars) in [
       ('/games/pattern', 'pattern', 'game-start', '4', '{"1":3,"2":3,"3":2}'),
