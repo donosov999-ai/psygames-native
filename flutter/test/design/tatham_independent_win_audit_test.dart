@@ -24,6 +24,8 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 part 'tatham_independent_win_moves.dart';
+part 'tatham_independent_board_moves.dart';
+part 'tatham_independent_grid_moves.dart';
 
 const _output = String.fromEnvironment('PSYGAMES_TATHAM_WIN_OUTPUT');
 const _seed = 20261011;
@@ -58,6 +60,15 @@ const _modes = [
   'Net',
   'Magnets',
   'Bridges',
+  'Mines',
+  'Map',
+  'Train Tracks',
+  'Untangle',
+  'Pegs',
+  'Flood',
+  'Same Game',
+  'Inertia',
+  'Netslide',
 ];
 
 typedef _Move = ({Offset at, int? digit, bool secondary, Offset? to});
@@ -413,11 +424,23 @@ void main() {
         final initial = oracle.draw();
         final before = PuzzleFrame.parse(initial);
         final List<_Move> moves;
+        var directions = <String>[];
         if ({'Fifteen', 'Twiddle', 'Sixteen'}.contains(mode)) {
           // Decode the starting permutation; target order is defined by the
           // rules. No engine solver is needed for these three mechanics.
           moves = _permutationMoves(mode, before);
+        } else if (mode == 'Pegs') {
+          moves = _pegMoves(before);
+        } else if (mode == 'Flood') {
+          moves = _floodMoves(before);
+        } else if (mode == 'Same Game') {
+          moves = _sameGameMoves(before);
+        } else if (mode == 'Inertia') {
+          directions = _inertiaDirections(oracle);
+          moves = [];
         } else {
+          // Mines plants its deterministic layout at the first safe click.
+          if (mode == 'Mines') oracle.tap(120, 120);
           expect(oracle.solve(), isTrue);
           // Some solvers paint hints or reveal the board rather than win.
           if (!{
@@ -426,6 +449,7 @@ void main() {
             'Flip',
             'Guess',
             'Black Box',
+            'Mines',
           }.contains(mode)) {
             expect(oracle.status, 1);
           }
@@ -446,6 +470,11 @@ void main() {
             'Net' => _netMoves(before, answer),
             'Magnets' => _magnetMoves(answer),
             'Bridges' => _bridgeMoves(before, answer),
+            'Mines' => _mineMoves(answer),
+            'Map' => _mapMoves(before, answer),
+            'Train Tracks' => _trackMoves(before, answer),
+            'Untangle' => _untangleMoves(before, answer),
+            'Netslide' => _netslideMoves(before, answer),
             'Solo' ||
             'Towers' ||
             'Unequal' ||
@@ -454,7 +483,7 @@ void main() {
             _ => _other(mode, answer),
           };
         }
-        expect(moves, isNotEmpty);
+        expect(moves.isNotEmpty || directions.isNotEmpty, isTrue);
 
         final levelKey = 'psygames_${config.levelKey}_level_nzt48';
         final starsKey = 'psygames_${config.levelKey}_stars_nzt48';
@@ -516,6 +545,12 @@ void main() {
         final second = find
             .byKey(const Key('puzzle-second-action'))
             .hitTestable();
+        for (final direction in directions) {
+          final button = find.byKey(Key('cursor-$direction')).hitTestable();
+          expect(button, findsOneWidget);
+          await t.tap(button);
+          await t.pump();
+        }
         var isSecondary = false;
         for (final move in moves) {
           if (engine.status == 1) break; // Some engines accept unmarked blanks.
