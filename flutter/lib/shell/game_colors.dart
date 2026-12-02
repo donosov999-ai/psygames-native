@@ -444,6 +444,10 @@ class ChromePilot {
   static const programSeamLight = Color(0xFFFFF5E3);
   static const materializationGlowDark = Color(0xFF75DFFF);
   static const materializationGlowLight = Color(0xFF3075B5);
+  static const victorySparkGlint = Color(0xFFFFDF7B);
+  static const victorySparkPlayfulGlint = Color(0xFFFFEFAC);
+  static const victorySparkEdge = Color(0xFF9B5514);
+  static const victorySparkRay = Color(0xFFD68A1C);
 
   /// Fixed high-contrast ink and backplates for text over Aurora artwork.
   static const readableInk = Color(0xFFFFF7EB);

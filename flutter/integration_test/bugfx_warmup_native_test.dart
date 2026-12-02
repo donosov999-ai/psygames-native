@@ -47,7 +47,7 @@ void main() {
           ),
           home: ValueListenableBuilder<int>(
             valueListenable: step,
-            builder: (_, idx, __) => WarmupStepFrame(
+            builder: (_, idx, _) => WarmupStepFrame(
               key: ValueKey(idx),
               info: owner,
               onSkip: () {

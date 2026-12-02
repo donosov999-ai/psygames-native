@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'game_colors.dart';
+
 /// Decorative variants of a single victory. Progress, rewards, timing and
 /// navigation belong to the ladder/result, never to the profile's look.
 class VictoryStyle extends ThemeExtension<VictoryStyle> {
@@ -10,7 +12,7 @@ class VictoryStyle extends ThemeExtension<VictoryStyle> {
   final bool playful;
   int get sparkCount => playful ? 20 : 16;
   Color get sparkGlint =>
-      playful ? const Color(0xffffefac) : const Color(0xffffdf7b);
+      playful ? ChromePilot.victorySparkPlayfulGlint : ChromePilot.victorySparkGlint;
 
   /// A small hop during departure, within the existing walk duration.
   double synapseLift(double walkProgress) {

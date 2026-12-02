@@ -37,6 +37,7 @@ void main() {
     '/games/switching-task': 'switching_task',
     '/games/visual-search': 'visual_search',
   };
+  const startsBeforeRule = {'mahjong': 'mahjong-start', 'ospan': 'ospan-start'};
 
   setUpAll(() async {
     await L.load('ru');
@@ -67,6 +68,15 @@ void main() {
       expect(build, isNotNull, reason: '${e.key} нет в карте перехвата');
 
       await tester.pumpWidget(MaterialApp(home: build!(state)));
+      if (startsBeforeRule[e.value] case final key?) {
+        final start = find.byKey(Key(key)).hitTestable();
+        for (var i = 0; i < 40 && start.evaluate().isEmpty; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(start, findsOneWidget);
+        await tester.tap(start);
+      }
       // Экраны грузят свои ассеты уровней НАСТОЯЩИМ вводом-выводом (у «Пробирок» банк за
       // 50 КБ уходит в compute), поддельное время пробы его не ждёт: без runAsync пять
       // экранов из 16 так и стояли на загрузке, и перепись видела «правило не передано».

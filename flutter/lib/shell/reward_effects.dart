@@ -72,9 +72,9 @@ class _Sparks extends FlameGame {
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 1.4
-      ..color = const Color(0xff9b5514).withValues(alpha: opacity * .85);
+      ..color = ChromePilot.victorySparkEdge.withValues(alpha: opacity * .85);
     final rays = Paint()
-      ..color = const Color(0xffd68a1c).withValues(alpha: opacity * .7)
+      ..color = ChromePilot.victorySparkRay.withValues(alpha: opacity * .7)
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 2;
     final origin = Offset(size.x / 2, size.y / 2);

@@ -3083,7 +3083,9 @@ class _Toolbar extends StatelessWidget {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         if (boss != null) BossOutcomeLine(boss),
       ]);
-      return LevelResult.adapt(!owned && (playedLevel != null || lost && repeat == null)
+      // Adaptive retry must retain its same-template action even when the
+      // generated board carries a source level from the fixed ladder.
+      return LevelResult.adapt(!owned && repeat == null && (playedLevel != null || lost)
           ? LevelOutcomeAdapter(
               passed: won, playedLevel: playedLevel, layout: GameOutcomeLayout.inline,
               advanceLadder: advanceLadder,

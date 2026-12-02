@@ -92,8 +92,9 @@ void main() {
       expect(t.widget<GameSetupPreview>(preview).art, endsWith('/$art.webp'));
       expect(find.byKey(const Key('cell_0_0')), findsNothing);
       expect(trail, ranked ? findsOneWidget : findsNothing);
-      if (ranked)
+      if (ranked) {
         expect(t.getBottomLeft(preview).dy, lessThan(t.getTopLeft(trail).dy));
+      }
       expect(find.byKey(start).hitTestable(), findsOneWidget);
       expect(state.snapshot(), before);
     });

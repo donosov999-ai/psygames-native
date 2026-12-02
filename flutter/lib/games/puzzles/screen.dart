@@ -126,6 +126,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 
   /// Ступень, на которой розданы доска и партия: после победы лестница уже шагнула.
   int _dealLevel = 1;
+  final _attemptTime = GameAttemptTime();
 
   /*
    * 🔴 ТЕНЬ ГЕНЕРАТОРА НА ВСЕ 42 РЕЖИМА (звено 2 цепочки генератора, задача 543d853c).
@@ -300,6 +301,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       _shadow?.recordDeal(level: _dealLevel, given: _given!, pool: _genPool, mode: Leniency.normal);
     }
     final ok = engine.start(_gameIndex, step.params, widget.seed ?? DateTime.now().millisecondsSinceEpoch % 100000);
+    if (ok) _attemptTime.restart();
     // Новая доска — незаконченный жест прошлой не держит ввод: иначе следующее нажатие
     // отбрасывалось бы (`_press` ждёт `_pointer == null`).
     _pointer = null;
@@ -380,6 +382,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   /// Конец партии: одна запись на исход — с тем, что в вебе (`puzzles.tsx`): тип
   /// `puzzles`, режим, трудность `<режим>-<ступень>`, решатель в подробностях.
   void _finish({required bool won}) {
+    _attemptTime.stop();
+    final timeSeconds = _attemptTime.seconds;
     // Плеер разбора и полный показ решения не один сценарий: полный показ
     // останавливает попытку до этой точки.
     final assisted = LessonUsed.inRound;
@@ -391,11 +395,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     final difficulty = '${_mode.engineName}-$_dealLevel';
     if (won) {
       final attempt = _eventId;
-      unawaited(_ladder.win(difficulty: difficulty, details: details).then((counted) {
+      unawaited(_ladder.win(timeSeconds: timeSeconds, difficulty: difficulty, details: details).then((counted) {
         if (mounted && attempt == _eventId) setState(() => _countedWin = counted);
       }));
     } else {
-      unawaited(_ladder.fail(difficulty: difficulty, details: details));
+      unawaited(_ladder.fail(timeSeconds: timeSeconds, difficulty: difficulty, details: details));
     }
     final given = _given;
     if (given != null && !GamePreset.isPreset) {

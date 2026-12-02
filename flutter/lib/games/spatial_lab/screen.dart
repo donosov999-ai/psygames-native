@@ -11,6 +11,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
@@ -98,6 +99,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
   bool _outcomeRecorded = false;
   bool _outcomeSettled = false;
   bool _countedWin = false;
+  final _attemptTime = GameAttemptTime();
 
   /// Последнее нажатие по клетке: что выбрано и когда. Нужно только двойному нажатию.
   int? _lastTapTarget;
@@ -174,6 +176,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     LessonUsed.reset();
     seed ??= widget.seed ?? _random.nextInt(0xffffffff);
     final deal = createDeal(_mode, seed, level: level, banks: _banks);
+    _attemptTime.restart();
     setState(() {
       _deal = deal;
       _selection = deal.selection;
@@ -207,10 +210,12 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     // Свободная победа тоже отправляет партию и исход, но не двигает лестницу.
     if (_won && !_outcomeRecorded) {
       _outcomeRecorded = true;
+      _attemptTime.stop();
       final playedLevel = deal.task?.level ?? 0;
       final freePlay = playedLevel == 0;
       final ladder = _ladder;
       unawaited(ladder.win(
+        timeSeconds: _attemptTime.seconds,
         advance: playedLevel > 0,
         difficulty: freePlay ? 'free' : null,
         details: freePlay ? {'freePlay': true} : {'level': playedLevel},
@@ -332,6 +337,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
 
   void _startFromSetup() {
     if (_resumeDeal) {
+      _attemptTime.resume();
       setState(() => _phase = LabPhase.playing);
     } else {
       _request(_freeSelected ? 0 : _chosenLevel);
@@ -340,6 +346,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
 
   void _openSetup() {
     final level = _deal?.task?.level ?? 0;
+    _attemptTime.stop();
     setState(() {
       _phase = LabPhase.config;
       _freeSelected = _deal != null && level == 0;

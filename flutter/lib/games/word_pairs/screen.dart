@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/setup_scroll.dart';
@@ -67,6 +68,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   WordPairsSession? get session => _session;
   bool _booting = true;
   int _leftMs = 0;
+  final _attemptTime = GameAttemptTime();
   Timer? _timer;
   bool _starting = false;
   bool _practice = false;
@@ -263,6 +265,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       session = built.session;
     }
     _answerFeedback.clear();
+    _attemptTime.restart();
     setState(() {
       _session = session;
       _settled = false;
@@ -293,6 +296,8 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   }
 
   Future<void> _finish(WordPairsSession s) async {
+    _attemptTime.stop();
+    final timeSeconds = _attemptTime.seconds;
     final practice = _practice;
     final mode = _mode;
     final details = _study
@@ -308,6 +313,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     if (s.passed) {
       counted = await _ladder.win(
         score: s.score,
+        timeSeconds: timeSeconds,
         errors: s.errors,
         mode: mode,
         advance: !practice,
@@ -316,6 +322,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     } else {
       await _ladder.fail(
         score: s.score,
+        timeSeconds: timeSeconds,
         errors: s.errors,
         mode: mode,
         advance: !practice,

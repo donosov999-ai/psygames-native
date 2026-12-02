@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/spatial_lab/board.dart';
 import 'package:psygames_flutter/games/spatial_lab/deal.dart';
 import 'package:psygames_flutter/games/spatial_lab/screen.dart';
 import 'package:psygames_flutter/games/spatial_lab/twiddle.dart' show BankEntry;
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -40,6 +41,7 @@ Future<void> _play(WidgetTester tester, Command command, int width) async {
 }
 
 Future<Command> _solve(WidgetTester tester, int level, {bool pending = false}) async {
+  await tester.pump(const Duration(seconds: 2));
   final commands = _solution(level);
   expect(commands, isNotEmpty);
   for (final command in commands) {
@@ -79,6 +81,9 @@ Future<void> _boot(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   var picks = 0;
+  final previousClock = gameWallMs;
+  gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
+  addTearDown(() => gameWallMs = previousClock);
   await tester.pumpWidget(
     MaterialApp(
       home: SpatialLabScreen(
@@ -190,8 +195,8 @@ void main() {
       expect(report['score'], 0, reason: 'do not invent a score');
       expect(
         report['time_seconds'],
-        0,
-        reason: 'no duration is measured by this screen',
+        greaterThanOrEqualTo(2),
+        reason: 'the actual attempt duration is recorded in every launch path',
       );
       if (transit) {
         expect(report['details']['ladderGame'], 'sudoku');

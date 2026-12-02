@@ -84,6 +84,9 @@ void main() {
       expect(find.descendant(of: chip(route), matching: find.text(L.t(key))), findsOneWidget, reason: route);
     }
     expect(tester.widget<ChoiceChip>(chip('/games/memory-matrix')).selected, isTrue);
+    await tester.ensureVisible(chip('/games/corsi'));
+    await tester.pump();
+    expect(chip('/games/corsi').hitTestable(), findsOneWidget);
     await tester.tap(chip('/games/corsi'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -97,6 +100,9 @@ void main() {
     final s = await state(positions: all);
     final result = await open(tester, () => CorsiScreen(state: s));
     expect(tester.widget<ChoiceChip>(chip('/games/corsi')).selected, isTrue);
+    await tester.ensureVisible(chip('/games/memory-matrix'));
+    await tester.pump();
+    expect(chip('/games/memory-matrix').hitTestable(), findsOneWidget);
     await tester.tap(chip('/games/memory-matrix'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));

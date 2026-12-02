@@ -653,7 +653,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
 
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень, свои
   /// показатели партии (время, наклон, виды заданий) — в подробностях. Отработка одного вида лестницы
-  /// не двигает: итог — «Готово!» без номера уровня, «дальше» — та же отработка ещё раз.
+  /// не двигает: итог — «Готово!» без номера уровня, «ещё раз» повторяет ту же отработку.
   Widget _result(BuildContext context, double height) {
     final hits = _records.where((r) => r.correct).length;
     final slope = angleResponseSlope(_records);
@@ -668,7 +668,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
         playedLevel: _attemptLevel,
         ladder: _ladder,
         personal: _practice == null,
-        nextLabel: _practice != null ? L.t('nextLabel') : null,
+        nextLabel: _practice != null ? L.t('retry') : null,
         score: '${L.t('hud_correct')}: $hits/$_trials',
         details: Column(
           mainAxisSize: MainAxisSize.min,

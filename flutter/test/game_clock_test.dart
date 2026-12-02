@@ -40,6 +40,24 @@ void main() {
     expect(heldTotalMs(), 4000);
   });
 
+  test('attempt time counts only play, excluding shell holds and local settings', () {
+    final time = GameAttemptTime()..restart();
+    fakeNow += 1250;
+    final release = holdGame();
+    fakeNow += 5000;
+    release();
+    time.stop();
+    fakeNow += 7000;
+    time.resume();
+    fakeNow += 900;
+    time.stop();
+    fakeNow += 3000;
+    expect(time.elapsedMs, 2150);
+    expect(time.seconds, 3);
+    time.restart();
+    expect(time.elapsedMs, 0);
+  });
+
   testWidgets('таймер партии на паузе не стреляет и после неё дожидается остатка', (tester) async {
     gameWallMs = () => fakeNow;
     var fired = 0;

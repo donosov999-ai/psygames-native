@@ -88,7 +88,9 @@ void main() {
       await t.scrollUntilVisible(key('home-resume'), 200, scrollable: find.descendant(of: key('home-list'), matching: find.byType(Scrollable)).first);
       expect(find.descendant(of: key('home-resume'), matching: find.byType(Image)), findsWidgets);
       await t.tap(key('home-resume'));
-      expect(opened.removeLast(), resume['href']);
+      final destination = Uri.parse(opened.removeLast());
+      expect(destination.path, Uri.parse(resume['href'] as String).path);
+      expect(destination.queryParameters['resume'], '1');
       await t.scrollUntilVisible(key('home-settings'), -200, scrollable: find.descendant(of: key('home-list'), matching: find.byType(Scrollable)).first);
     }
 

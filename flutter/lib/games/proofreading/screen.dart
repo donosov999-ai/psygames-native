@@ -489,6 +489,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
       settled: _outcomeReady,
       playedLevel: played,
       ladder: _ladder,
+      reportTitle: GamePreset.isWarmup ? L.t('done') : null,
       titleKey: const Key('proof-verdict'),
       next: () {
         if (passed && _ladder.lastUnlock?.from != played) {

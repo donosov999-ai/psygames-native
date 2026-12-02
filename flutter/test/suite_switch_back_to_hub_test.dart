@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/span_hub/screen.dart';
+import 'package:psygames_flutter/games/corsi/screen.dart';
+import 'package:psygames_flutter/games/memory_matrix/screen.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -13,12 +15,8 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 
 import 'hybrid_overlay_route_repro_test.dart' show FakeController, FakeWebViewPlatform, resetHarnessSingletons;
 
-/// 🔴 ПЛАШКИ НАБОРА — ЗАМЕНА ЭКРАНА: ОДНО «НАЗАД» ВЕДЁТ В РАЗВИЛКУ (задача a0fd8105).
-///
-/// Замер раздела «Объём памяти» 08.10 (2.56.20): развилка → «Позиции» → плашки «Corsi», «Matrix», «Corsi»,
-/// «Matrix» → «назад» — пять нажатий, каждая плашка ложилась в историю. Задумано (PR #204): переход плашкой —
-/// замена, как `router.replace` веба. Проба идёт через настоящую оболочку (`HybridApp`): suite_switch_test
-/// проверяет только `pop(HubCardTap)`, до каркаса он не доходит — поэтому дефект и прошёл.
+/// The real shell preserves the Positions picker when returning from any mode.
+/// One more Back returns to the parent hub without stacking prior modes.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late AssetServer server;
@@ -56,9 +54,7 @@ void main() {
     }
   }
 
-  Finder chip(String route) => find.byKey(Key('suite-mode-$route'));
-
-  testWidgets('🔴 развилка → «Позиции» → три плашки → одно «назад» — снова развилка', (t) async {
+  testWidgets('«Позиции»: режим → назад в мини-хаб → назад в раздел', (t) async {
     t.view.physicalSize = const Size(780, 1600);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
@@ -81,21 +77,31 @@ void main() {
     await t.ensureVisible(matrixCard);
     await t.pump(const Duration(milliseconds: 100));
     await t.tap(matrixCard);
-    await until(t, () => chip('/games/corsi').evaluate().isNotEmpty);
-
-    for (final route in ['/games/corsi', '/games/memory-matrix', '/games/corsi']) {
-      // Переход живой: пока старый экран уезжает, плашек на экране две — ждём, когда останется один экран.
-      await until(t, () => chip(route).evaluate().length == 1);
-      await t.ensureVisible(chip(route));
-      await t.tap(chip(route));
-      await until(t, () => chip(route).evaluate().length == 1 && t.widget<ChoiceChip>(chip(route)).selected);
-      expect(t.widget<ChoiceChip>(chip(route)).selected, isTrue, reason: 'открыт $route');
+    final picker = find.byKey(const Key('hub-mode-play'));
+    final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+    for (final (route, screen) in [
+      ('/games/corsi', CorsiScreen),
+      ('/games/memory-matrix', MemoryMatrixScreen),
+      ('/games/corsi', CorsiScreen),
+    ]) {
+      final settings = find.byKey(Key('hub-mode-settings-$route'));
+      await until(t, () => settings.hitTestable().evaluate().isNotEmpty);
+      expect(settings.hitTestable(), findsOneWidget);
+      await t.tap(settings.hitTestable());
+      await until(t, () => find.byType(screen).evaluate().isNotEmpty);
+      await t.pump(const Duration(milliseconds: 350));
+      expect(find.byType(screen), findsOneWidget);
+      nav.pop();
+      await until(t, () => picker.hitTestable().evaluate().isNotEmpty &&
+          find.byType(screen).evaluate().isEmpty);
+      expect(picker.hitTestable(), findsOneWidget, reason: 'возвращаемся в тот же выбор режима');
+      expect(find.byType(screen), findsNothing, reason: 'игровые экраны не копятся');
     }
 
-    t.state<NavigatorState>(find.byType(Navigator).first).pop();
-    await until(t, () => chip('/games/corsi').evaluate().isEmpty);
+    nav.pop();
+    await until(t, () => picker.evaluate().isEmpty);
     await t.pump(const Duration(milliseconds: 300));
-    expect(chip('/games/corsi'), findsNothing, reason: 'после одного «назад» игр набора на экране нет');
-    expect(find.byType(SpanHubScreen), findsOneWidget, reason: 'одно «назад» — в развилку');
+    expect(picker, findsNothing);
+    expect(find.byType(SpanHubScreen), findsOneWidget);
   });
 }

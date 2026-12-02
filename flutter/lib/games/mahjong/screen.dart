@@ -198,8 +198,8 @@ class _MahjongScreenState extends State<MahjongScreen>
         widget.state.get(key) != raw) {
       return false;
     }
-    final stamp = DateTime.now()
-        .microsecondsSinceEpoch; // wall-clock: recovery snapshot identity
+    // Keep this identity independent of the paused gameplay clock.
+    final stamp = DateTime.now().microsecondsSinceEpoch; // wall-clock: recovery snapshot identity
     final backup = '${key}_backup_$stamp';
     await widget.state.set(backup, raw);
     if (!mounted ||

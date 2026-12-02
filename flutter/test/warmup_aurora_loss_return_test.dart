@@ -122,7 +122,8 @@ void main() {
 
   testWidgets('квадрат, 6 циклов: «Цикл n/N» в счётчиках, итог — звёзды, подход, время; звёзды — на тропинку', (tester) async {
     await open(tester, PauseFlavor.breathing);
-    expect(find.byKey(const Key('pause-breath-trail-1')), findsOneWidget, reason: 'тропинка подходов на настройке');
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget, reason: 'общая тропинка подходов на настройке');
+    expect(find.byKey(const Key('level-node-1')), findsOneWidget);
     await tester.tap(find.byKey(const Key('pause-start')));
     await tester.pump();
     await at(tester, 3000 + 20000);
@@ -130,18 +131,20 @@ void main() {
     await at(tester, 3000 + 96000);
     expect(find.byKey(const Key('pause-done')), findsOneWidget);
     expect(find.descendant(
-      of: find.byKey(const Key('pause-done')),
+      of: find.byKey(const Key('level-result-stars')),
       matching: find.byIcon(Icons.star_rounded),
     ), findsNWidgets(3));
-    expect(find.text(L.t('brDoneTitle')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-title')), findsOneWidget);
     expect(find.byKey(const Key('pause-breath-run')), findsOneWidget);
     expect(sound.played.last, BreathCue.win, reason: 'подход кончается звуком победы, а не тишиной');
     await tester.pump();
-    expect(find.text('🔥1'), findsOneWidget, reason: 'серия дней в итоге');
+    expect(find.textContaining('🔥1'), findsOneWidget, reason: 'серия дней в итоге');
     expect(jsonDecode(state.get('${SharedState.prefix}breathing_stars_${state.activeProfile}')!), {'1': 3});
-    await tester.tap(find.byKey(const Key('pause-again')));
-    await tester.pump();
-    expect(find.byKey(const Key('pause-breath-trail-stars-1')), findsOneWidget);
+    final settings = find.byKey(const Key('level-result-settings'));
+    await tester.ensureVisible(settings);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
   });
 
   testWidgets('гимнастика: тропинка 15 узлов — пройденные открыты, дальше замок; итог со звёздами', (tester) async {
@@ -150,15 +153,15 @@ void main() {
     });
     state = await SharedState.open();
     await open(tester, PauseFlavor.eyeGym);
-    expect(find.byKey(const Key('pause-eye-level-1')), findsOneWidget);
-    expect(find.byKey(const Key('pause-eye-level-2')), findsOneWidget);
-    expect(find.byIcon(Icons.lock_outline), findsWidgets, reason: 'непройденные — под замком, путь виден целиком');
+    expect(find.byKey(const Key('level-node-1')), findsOneWidget);
+    expect(find.byKey(const Key('level-node-2')), findsOneWidget);
+    expect(find.byIcon(Icons.lock_rounded), findsWidgets, reason: 'непройденные — под замком');
     await tester.tap(find.byKey(const Key('pause-start')));
     await tester.pump();
     await at(tester, 60 * 60 * 1000);
     expect(find.byKey(const Key('pause-done')), findsOneWidget);
     expect(find.descendant(
-      of: find.byKey(const Key('pause-done')),
+      of: find.byKey(const Key('level-result-stars')),
       matching: find.byIcon(Icons.star_rounded),
     ), findsNWidgets(3));
     expect(find.byKey(const Key('pause-eye-level')), findsOneWidget);

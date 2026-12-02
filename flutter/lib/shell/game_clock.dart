@@ -97,6 +97,34 @@ int gameNow() {
 /// Сколько всего простояли на паузе, мс — для отладки и проб.
 int heldTotalMs() => _pausedTotal + (_pausedAt != null ? gameWallMs() - _pausedAt! : 0);
 
+/// Time actually spent on an attempt. The shell's pause and lifecycle holds
+/// are inherited; a screen can additionally stop it while showing local setup.
+class GameAttemptTime {
+  int? _startedAt;
+  int _playedMs = 0;
+
+  void restart() {
+    _playedMs = 0;
+    _startedAt = gameNow();
+  }
+
+  void resume() => _startedAt ??= gameNow();
+
+  void stop() {
+    _playedMs = elapsedMs;
+    _startedAt = null;
+  }
+
+  int get elapsedMs {
+    final start = _startedAt;
+    if (start == null) return _playedMs;
+    final delta = gameNow() - start;
+    return _playedMs + (delta > 0 ? delta : 0);
+  }
+
+  int get seconds => (elapsedMs + 999) ~/ 1000;
+}
+
 /// Таймер партии. `cancel()` — как у `Timer`; повторный вызов ничего не делает.
 class GameTimer {
   GameTimer._(Duration period, this._fn, this._repeat)

@@ -20,8 +20,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 /// однажды окажется занят чужой программой, и приложение встретит человека
 /// белым экраном.
 class AssetServer {
-  AssetServer._(this._server, this.port, {bool offlineTest = false})
-      : _offlineTest = offlineTest;
+  AssetServer._(this._server, this.port, {this._offlineTest = false});
 
   /*
    * 🔴 iOS ОТБИРАЕТ СЛУШАЮЩИЙ СОКЕТ У ПРИЛОЖЕНИЯ В ФОНЕ — СЕРВЕР ОБЯЗАН ПОДНИМАТЬСЯ ЗАНОВО.

@@ -15,6 +15,7 @@ import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/sprite_atlas.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -519,6 +520,9 @@ void main() {
         });
         if (replay) GamePreset.set({'menuReplayLevel': '1'});
         final state = await SharedState.open();
+        final previousClock = gameWallMs;
+        gameWallMs = () => t.binding.clock.now().millisecondsSinceEpoch;
+        addTearDown(() => gameWallMs = previousClock);
         final brightness = order.isEven ? Brightness.light : Brightness.dark;
         final board = find.byKey(const Key('board'));
         await t.runAsync(() async {
@@ -544,6 +548,7 @@ void main() {
         });
         await t.pump();
         expect(board, findsOneWidget);
+        await t.pump(const Duration(seconds: 2));
         final engine = PuzzlesScreen.debugEngine!;
         expect(engine.status, 0);
         expect(
@@ -620,6 +625,7 @@ void main() {
         }
         expect(reports, hasLength(1));
         expect(reports.single['mode'], mode);
+        expect(reports.single['time_seconds'], greaterThanOrEqualTo(2));
         expect(reports.single['details'], containsPair('solver_used', false));
         final overlay = find.byKey(const Key('level-victory-overlay'));
         final trail = find.byKey(const Key('level-advance-trail'));
