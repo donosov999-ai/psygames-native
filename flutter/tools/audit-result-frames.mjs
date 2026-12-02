@@ -2,6 +2,8 @@
 // From flutter/: node tools/audit-result-frames.mjs [--check]
 // For the current catalog use --inventory <unfiltered first-frame audit.json>.
 // Optionally pair it with --tatham <verified solution audit.json>.
+// --tatham-wins <independent wins.json> distinguishes played outcomes from
+// source-only coverage. It doesn't replace the separate solution audit.
 // --json [--output path] emits a machine-readable review matrix; the first
 // frame and solution review don't prove a played-through win.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -111,13 +113,13 @@ function assertUnfilteredInventory() {
 const formerNames = new Map(canon.map(card => [card.route, card.name_ru]));
 if (runtime) assertUnfilteredInventory();
 const tatham = new Map();
+const tathamModes = new Set(Object.keys(JSON.parse(read('assets/puzzles/modes.json'))));
 const tathamFile = option('--tatham');
 if (tathamFile) {
-  const modes = new Set(Object.keys(JSON.parse(read('assets/puzzles/modes.json'))));
   const rows = JSON.parse(readFileSync(path.resolve(tathamFile), 'utf8'));
   if (!Array.isArray(rows)) throw new Error('--tatham expects a Tatham solution audit JSON array');
   for (const row of rows) {
-    if (!modes.has(row.mode) || tatham.has(row.mode)) {
+    if (!tathamModes.has(row.mode) || tatham.has(row.mode)) {
       issues.push(`Unknown or duplicate Tatham evidence: ${row.mode}`);
       continue;
     }
@@ -130,8 +132,38 @@ if (tathamFile) {
     }
     tatham.set(row.mode, row);
   }
-  for (const mode of modes) {
+  for (const mode of tathamModes) {
     if (!tatham.has(mode)) issues.push(`Missing verified Tatham evidence: ${mode}`);
+  }
+}
+const playedTatham = new Map();
+const winsFile = option('--tatham-wins');
+if (winsFile) {
+  if (!runtime) throw new Error('--tatham-wins requires the current --inventory');
+  const wins = JSON.parse(readFileSync(path.resolve(winsFile), 'utf8'));
+  if (!Array.isArray(wins)) throw new Error('--tatham-wins expects an independent-win audit JSON array');
+  for (const row of wins) {
+    const unlock = row.scenario === 'unlock';
+    const replay = row.scenario === 'replay';
+    const scenarios = playedTatham.get(row.mode) ?? new Map();
+    if (!tathamModes.has(row.mode) || scenarios.has(row.scenario) ||
+        (!unlock && !replay) || !Number.isInteger(row.seed) ||
+        !['light', 'dark'].includes(row.brightness) ||
+        !Number.isInteger(row.engineMoves) || row.engineMoves < 1 ||
+        !Number.isInteger(row.earnedStars) || row.earnedStars < 1 || row.earnedStars > 3 ||
+        row.savedLevel !== 2 || row.sharedVictory !== true ||
+        row.synapseTrail !== unlock || row.nextBoard !== true ||
+        row.solverUsedOnLiveBoard !== false) {
+      issues.push(`Invalid or duplicated independent Tatham win: ${row.mode}/${row.scenario}`);
+      continue;
+    }
+    scenarios.set(row.scenario, row);
+    playedTatham.set(row.mode, scenarios);
+  }
+  for (const mode of tathamModes) {
+    if (!playedTatham.get(mode)?.has('unlock')) {
+      issues.push(`No independent Tatham unlock verified: ${mode}`);
+    }
   }
 }
 const entries = runtime
@@ -172,13 +204,17 @@ for (const { number, route, name, frame } of entries) {
     ? new URL(dispatch, 'http://localhost').searchParams.get('mode') ?? 'Unruly'
     : null;
   const solution = tatham.get(tathamMode);
+  const played = playedTatham.get(tathamMode);
   counts.set(surface, (counts.get(surface) ?? 0) + 1);
   rows.push({
     number, route, name, dispatch, screen: type, source: owner,
     surface, delegates: delegated, mechanisms,
     entryEvidence: frame?.surface ?? 'not-checked',
     origins: frame?.origins,
-    outcomeEvidence: 'source-only',
+    outcomeEvidence: played?.has('unlock') ? {
+      method: 'native-widget-controls',
+      scenarios: [...played.values()],
+    } : 'source-only',
     ...(solution ? {
       solutionEvidence: {
         mode: tathamMode,
