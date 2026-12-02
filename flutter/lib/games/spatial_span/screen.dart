@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
+import '../../shell/lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -45,6 +46,8 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
   /// «Пробный заход» (веб `practice_run`): партия, которая не записывается никуда.
   late final PracticeRun _practice = PracticeRun(widget.state);
   bool _ready = false;
+  bool _settled = false;
+  bool _counted = false;
 
   SpatialSpanGame? _game;
   Phase _phase = Phase.ready;
@@ -94,6 +97,9 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
     _after?.cancel();
     _answerFeedback.clear();
     setState(() {
+      _settled = false;
+      _counted = false;
+      LessonUsed.reset();
       _game = SpatialSpanGame(level: _ladder.level, random: widget.random);
       _phase = Phase.ready;
       _lit = -1;
@@ -179,16 +185,22 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
       _lit = -1;
     });
     // ⚠️ ПРОБНЫЙ ЗАХОД РАЗБИРАЕТСЯ ПЕРВЫМ (веб `settlePracticeRun`): уровень не трогаем ни вверх, ни вниз.
-    if (await _practice.settle()) {
-      if (mounted) setState(() {});
-      return;
+    final practice = await _practice.settle();
+    if (!identical(_game, g)) return;
+    var counted = false;
+    if (!practice) {
+      if (g.passed) {
+        counted = await _ladder.win();
+      } else {
+        await _ladder.fail();
+      }
     }
-    if (g.passed) {
-      await _ladder.win();
-    } else {
-      await _ladder.fail();
+    if (mounted && identical(_game, g)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
     }
-    if (mounted) setState(() {});
   }
 
   /// Заголовок один на экран и на разбор. Все подписи экрана — из общего с вебом словаря
@@ -301,13 +313,16 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
   /// «Дальше» — новая партия и сразу показ ряда (раньше кнопка вела на «Начать»).
   Widget _result(SpatialSpanGame g) {
     final span = '${L.t('hud_span')}: ${g.span}';
-    return LevelResult(
+    return LevelResult.rankedRound(
       passed: g.passed,
-      // Пробный заход уровень не двигает — итог без «Уровень N пройден» и «Ур. N+1».
-      level: _practice.used ? null : g.level,
+      playedLevel: g.level,
+      ladder: _ladder,
+      countedWin: _counted,
+      settled: _settled,
+      personal: !_practice.used,
       score: g.passed ? span : '$span / ${g.params.startSpan}',
       details: PracticeRunSpent(controller: _practice),
-      onNext: () {
+      next: () {
         _restart();
         _start();
       },

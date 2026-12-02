@@ -80,6 +80,7 @@ class LevelResult extends StatefulWidget {
        waitForWin = false,
        requireCertifiedAdvance = false,
        advanceLadder = null,
+       recordedJourney = null,
        layout = GameOutcomeLayout.screen,
        assert((onNext == null) != (nextUnavailable == null));
 
@@ -102,6 +103,7 @@ class LevelResult extends StatefulWidget {
     this.waitForWin = false,
     this.requireCertifiedAdvance = false,
     this.advanceLadder,
+    this.recordedJourney,
     this.layout = GameOutcomeLayout.screen,
   });
 
@@ -124,8 +126,9 @@ class LevelResult extends StatefulWidget {
           auto: a.auto && a.passed,
           waitForWin: a.waitForWin,
           requireCertifiedAdvance:
-              a.advanceLadder != null && a.playedLevel != null,
+              a.recordedJourney != null || (a.advanceLadder != null && a.playedLevel != null),
           advanceLadder: a.advanceLadder,
+          recordedJourney: a.recordedJourney,
           layout: a.layout,
         ),
         ReportOutcomeAdapter a => LevelResult._(
@@ -178,6 +181,75 @@ class LevelResult extends StatefulWidget {
     );
   }
 
+  /// Complete a round against its own ladder. A correct answer and a recorded
+  /// personal win are different events; neither pending writes nor an owned
+  /// workout may start the level journey.
+  factory LevelResult.rankedRound({
+    Key? key,
+    required bool passed,
+    required bool countedWin,
+    required int playedLevel,
+    required LevelLadder ladder,
+    required VoidCallback next,
+    bool settled = true,
+    bool personal = true,
+    String? score,
+    Widget? details,
+    Key? titleKey,
+    Key? nextKey,
+    String? nextLabel,
+    VoidCallback? settings,
+    Key? settingsKey,
+    String? settingsLabel,
+  }) {
+    final owned = GamePreset.isWarmup || GamePreset.isTransit;
+    final ranked = settled && personal && !owned && (!passed || countedWin);
+    if (ranked) {
+      return LevelResult.adapt(
+        LevelOutcomeAdapter(
+          passed: passed,
+          playedLevel: playedLevel,
+          advanceLadder: ladder,
+          playNext: next,
+          score: score,
+          details: details,
+          titleKey: titleKey,
+          nextKey: nextKey,
+          nextLabel: nextLabel,
+          settings: settings,
+          settingsKey: settingsKey,
+          settingsLabel: settingsLabel,
+        ),
+        key: key,
+      );
+    }
+
+    return LevelResult.adapt(
+      ReportOutcomeAdapter(
+        title: passed || !settled ? L.t('done') : L.t('sameLevelRetry'),
+        score: score,
+        details: details,
+        titleKey: titleKey,
+        action: settled ? GameResultAction(
+          key: nextKey ?? const Key('level-result-next'),
+          label: nextLabel ?? (owned && passed ? L.t('nextLabel') : L.t('retry')),
+          icon: Icons.replay,
+          onTap: next,
+        ) : null,
+        moreActions: [
+          if (settled && !owned && settings != null)
+            GameResultAction(
+              key: settingsKey ?? const Key('level-result-settings'),
+              label: settingsLabel ?? L.t('settings'),
+              icon: Icons.tune_rounded,
+              onTap: settings,
+            ),
+        ],
+      ),
+      key: key,
+    );
+  }
+
   final ReportOutcomeAdapter? report;
   final bool requireCertifiedAdvance;
   final Key? titleKey;
@@ -186,6 +258,7 @@ class LevelResult extends StatefulWidget {
   final String? settingsLabel;
   final bool waitForWin;
   final LevelLadder? advanceLadder;
+  final RecordedLevelJourney? recordedJourney;
   final GameOutcomeLayout layout;
 
   /// Уровень пройден (иначе — «Ещё раз» на том же).
@@ -235,13 +308,13 @@ class LevelResult extends StatefulWidget {
 class _LevelResultState extends State<LevelResult>
     with SingleTickerProviderStateMixin {
   bool get _inlinePlay => widget.layout == GameOutcomeLayout.inline;
+  Duration get _resultDuration =>
+      _canTravel && (_inlinePlay || _recordedUnlock?.from == widget.level)
+        ? VictoryTrailTiming.result
+        : (widget.passed ? LevelResult.winDelay : LevelResult.failDelay);
   late final AnimationController _countdown = AnimationController(
     vsync: this,
-    duration:
-        _canTravel &&
-            (_inlinePlay || _advanceLadder?.lastUnlock?.from == widget.level)
-        ? VictoryTrailTiming.result
-        : (widget.passed ? LevelResult.winDelay : LevelResult.failDelay),
+    duration: _resultDuration,
   );
   bool _gone = false;
   bool _manualAfterMap = false;
@@ -251,6 +324,8 @@ class _LevelResultState extends State<LevelResult>
   final _victoryPortal = OverlayPortalController()..show();
   LevelLadder? get _advanceLadder =>
       widget.advanceLadder ?? LevelLadder.current;
+  ({int from, int to, int stars})? get _recordedUnlock =>
+      widget.recordedJourney?.unlock ?? _advanceLadder?.lastUnlock;
   bool get _canTravel =>
       LevelResult.effects &&
       widget.passed &&
@@ -260,10 +335,10 @@ class _LevelResultState extends State<LevelResult>
       !GamePreset.isTransit;
 
   ({int from, int to, int stars})? get _unlock {
-    final unlock = _advanceLadder?.lastUnlock;
+    final unlock = _recordedUnlock;
     return _canTravel &&
             unlock?.from == widget.level &&
-            GameShell.permitsVictoryTrail(context)
+            (widget.recordedJourney != null || GameShell.permitsVictoryTrail(context))
         ? unlock
         : null;
   }
@@ -284,7 +359,7 @@ class _LevelResultState extends State<LevelResult>
       !GamePreset.isWarmup &&
       (!result.requireCertifiedAdvance || !GamePreset.isTransit) &&
       (!result.requireCertifiedAdvance ||
-          _advanceLadder?.lastUnlock?.from == result.level);
+          _recordedUnlock?.from == result.level);
 
   bool get _auto =>
       !_manualAfterMap &&
@@ -352,6 +427,7 @@ class _LevelResultState extends State<LevelResult>
   }
 
   void _resumeCountdown() {
+    _countdown.duration = _resultDuration;
     if (!_auto || isGameHeld() || !_resultRouteCurrent) {
       _countdown.stop();
     } else if (!_gone && !_countdown.isAnimating && _countdown.value < 1) {
@@ -375,6 +451,14 @@ class _LevelResultState extends State<LevelResult>
     _countdown.stop();
     final ladder = _advanceLadder;
     final unlock = _unlock;
+    final journey = widget.recordedJourney;
+    if (journey != null &&
+        identical(action, widget.onNext) &&
+        unlock != null &&
+        !_manualAfterMap) {
+      unawaited(_advanceRecorded(journey));
+      return;
+    }
     if (ladder != null &&
         identical(action, widget.onNext) &&
         unlock != null &&
@@ -383,6 +467,25 @@ class _LevelResultState extends State<LevelResult>
       return;
     }
     action();
+  }
+
+  Future<void> _advanceRecorded(RecordedLevelJourney journey) async {
+    final arrived = await presentLevelJourney(
+      context,
+      unlock: journey.unlock,
+      best: journey.to,
+      last: journey.last,
+      stars: journey.stars,
+    );
+    if (!mounted) return;
+    if (arrived && _unlock == journey.unlock) {
+      widget.onNext?.call();
+    } else {
+      setState(() {
+        _gone = false;
+        _manualAfterMap = true;
+      });
+    }
   }
 
   Future<void> _advance(
@@ -418,6 +521,26 @@ class _LevelResultState extends State<LevelResult>
   Widget _trail({bool compact = false}) {
     if (!widget.passed || widget.level == null || GamePreset.isWarmup) {
       return const SizedBox.shrink();
+    }
+    final journey = widget.recordedJourney;
+    if (journey != null) {
+      final pick = journey.onPick;
+      if (pick == null) return const SizedBox.shrink();
+      return Padding(
+        padding: EdgeInsets.only(top: compact ? 0 : 8),
+        child: VictoryLevelTrail(
+          played: journey.from,
+          current: journey.to,
+          stars: journey.earnedStars,
+          openMap: () => _openMap(() async {
+            final level = await showLevelMap(
+              context, current: journey.to, best: journey.to,
+              last: journey.last, stars: journey.stars,
+            );
+            if (mounted && level != null) pick(level);
+          }),
+        ),
+      );
     }
     return ValueListenableBuilder<({String gameId, int level, int stars})?>(
       valueListenable: LevelLadder.lastWin,
@@ -456,7 +579,7 @@ class _LevelResultState extends State<LevelResult>
       (widget.passed
           ? (widget.level == null ||
                     (widget.requireCertifiedAdvance &&
-                        _advanceLadder?.lastUnlock?.from != widget.level)
+                        _recordedUnlock?.from != widget.level)
                 ? L.t('nextLabel')
                 : '${L.t('nextLabel')} · ${L.t('label_level_short')} ${widget.level! + 1}')
           : L.t('retry'));
@@ -466,11 +589,12 @@ class _LevelResultState extends State<LevelResult>
   /// победа записана. Нет засчитанной победы этого уровня (разбор, переигровка) — строки нет.
   Widget _starsRow(Color color) {
     final report = widget.report;
-    if (report?.awardStars case final award?) {
+    final journey = widget.recordedJourney;
+    if ((journey?.earnedStars ?? report?.awardStars) case final award?) {
       final stars = award.clamp(0, 3);
       return Text(
         '★' * stars + '☆' * (3 - stars),
-        key: report!.starsKey,
+        key: journey?.starsKey ?? report?.starsKey,
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 34, letterSpacing: 6, color: color),
       );
@@ -569,7 +693,7 @@ class _LevelResultState extends State<LevelResult>
       return null;
     }
     final win = LevelLadder.lastWin.value;
-    if (widget.passed &&
+    if (widget.passed && widget.recordedJourney == null &&
         (win == null ||
             win.level != widget.level ||
             win.gameId != _advanceLadder?.gameId)) {

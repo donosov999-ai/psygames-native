@@ -80,6 +80,8 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
   MnemoPhase _phase = MnemoPhase.setup;
   bool _levelRun = false;
   bool _resultReady = false;
+  bool _counted = false;
+  int _runToken = 0;
   int _runLevel = 1;
   List<String> _items = const [];
   List<String> _shuffled = const [];
@@ -193,6 +195,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
   void _start({required bool byLevel, int? count}) {
     final c = _content;
     if (c == null) return;
+    _runToken++;
     _feedbackTimer?.cancel();
     _answerFeedback.clear();
     final level = _ladder.level;
@@ -328,6 +331,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     required String difficulty,
     required int total,
   }) async {
+    final token = _runToken;
     _clock?.cancel();
     setState(() {
       _passed = passed;
@@ -336,10 +340,11 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
       _phase = MnemoPhase.result;
     });
     final details = {'level': _runLevel, 'hits': score, 'errors': _errors, 'item_count': total};
+    var counted = false;
     if (_levelRun || GamePreset.isPreset) {
       // Пресет и партия с разбором лестницу не двигают — это решает сама лестница.
       if (passed) {
-        await _ladder.win(
+        counted = await _ladder.win(
             score: score, timeSeconds: seconds, errors: _errors, mode: _mode, difficulty: difficulty, details: details);
       } else {
         await _ladder.fail(score: score, timeSeconds: seconds, errors: _errors, mode: _mode);
@@ -358,8 +363,11 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
         details: details,
       );
     }
-    if (mounted && _phase == MnemoPhase.result) {
-      setState(() => _resultReady = true);
+    if (mounted && _phase == MnemoPhase.result && token == _runToken) {
+      setState(() {
+        _counted = counted;
+        _resultReady = true;
+      });
     }
   }
 
@@ -789,21 +797,20 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
         ),
       );
     }
-    return LevelResult.adapt(
-      LevelOutcomeAdapter(
+    return LevelResult.rankedRound(
         passed: _passed,
+        countedWin: _counted,
         playedLevel: _runLevel,
+        ladder: _ladder,
         nextKey: const ValueKey('mnemonics-start'),
         titleKey: const ValueKey('mnemonics-result'),
         score: score,
         details: details,
-        playNext: startLevel,
-        nextLabel: _passed && _ladder.level <= _runLevel ? L.t('retry') : null,
-        auto: _passed && _ladder.level > _runLevel,
+        next: startLevel,
+        nextLabel: _passed && _ladder.lastUnlock?.from != _runLevel ? L.t('retry') : null,
         settings: settings,
         settingsKey: const ValueKey('mnemonics-setup'),
         settingsLabel: L.t('mode'),
-      ),
     );
   }
 

@@ -52,6 +52,7 @@ class CorsiScreen extends StatefulWidget {
 
 class _CorsiScreenState extends State<CorsiScreen> {
   late LevelLadder _ladder;
+  bool _counted = false;
 
   /// «Пробный заход» (веб `practice_run`): партия, которая не записывается никуда.
   late final PracticeRun _practice = PracticeRun(widget.state);
@@ -104,6 +105,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
   }
 
   void _reset() {
+    _counted = false;
     _timer?.cancel();
     _answerFeedback.clear();
     // В шаге зарядки и «Оценки» правила задаёт шаг: длина ряда, темп и направление
@@ -236,7 +238,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
       });
       return;
     }
-    if (!mounted) return;
+    if (!mounted || !identical(_game, g)) return;
     /*
      * 🔴 МЕТКИ ПАРТИИ — КАК У ВЕБ-ЭКРАНА, А В ШАГЕ «ОЦЕНКИ» — МЕТКИ ШАГА.
      * «Оценка» опознаёт партию по difficulty и mode ДОСЛОВНО (sessionFitsStep,
@@ -258,18 +260,23 @@ class _CorsiScreenState extends State<CorsiScreen> {
     // не принимает (_tap ждёт Feedback.none), а «спокойного момента» для правила
     // уровня ещё нет — карточка правила не встанет поверх боя.
     bool? boss;
+    var counted = false;
     if (g.passed) {
       boss = await BossRound.winThenBoss(context, _ladder,
           type: BossType.counting,
           color: const Color(0xFF0083B0),
-          win: () => _ladder.win(score: g.score, timeSeconds: seconds, errors: g.errors,
-              mode: mode, difficulty: difficulty, details: details));
+          win: () async {
+            counted = await _ladder.win(score: g.score, timeSeconds: seconds, errors: g.errors,
+                mode: mode, difficulty: difficulty, details: details);
+            return counted;
+          });
     } else {
       await _ladder.fail(score: g.score, timeSeconds: seconds, errors: g.errors,
           mode: mode, difficulty: difficulty, details: details);
     }
-    if (!mounted) return;
+    if (!mounted || !identical(_game, g)) return;
     setState(() {
+      _counted = counted;
       _phase = Phase.done;
       _feedback = Feedback.none;
       _lit = null;
@@ -359,11 +366,12 @@ class _CorsiScreenState extends State<CorsiScreen> {
   /// автоперехода, а под ним — доска с номерами ряда, чтобы ответ можно было разглядеть.
   Widget _result(CorsiGame g, double h) => SizedBox(
         height: h,
-        child: LevelResult(
+        child: LevelResult.rankedRound(
           passed: g.passed && !_revealed,
-          // Пробный заход уровень не двигает — итог без «Уровень N пройден» и «Ур. N+1».
-          level: GamePreset.isPreset || _practice.used ? null : g.level,
-          auto: !_revealed,
+          playedLevel: g.level,
+          ladder: _ladder,
+          countedWin: _counted,
+          personal: !_revealed && !GamePreset.isPreset && !_practice.used,
           score: _revealed
               ? null
               : '${L.t('score')}: ${g.score} · ${L.t('time')}: ${_seconds ~/ 60}:${(_seconds % 60).toString().padLeft(2, '0')}'
@@ -388,11 +396,11 @@ class _CorsiScreenState extends State<CorsiScreen> {
                 ),
             ],
           ),
-          onNext: () {
+          next: () {
             setState(_reset);
             _start();
           },
-          onSettings: () => setState(_reset),
+          settings: () => setState(_reset),
         ),
       );
 }

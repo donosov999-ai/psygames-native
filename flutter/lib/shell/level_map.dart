@@ -49,6 +49,41 @@ abstract final class VictoryTrailTiming {
   static const destination = Duration(milliseconds: 1400);
 }
 
+/// One animation and lifecycle path for every confirmed step, including
+/// finite ladders whose progress is stored outside LevelLadder.
+Future<bool> presentLevelJourney(
+  BuildContext context, {
+  required ({int from, int to, int stars}) unlock,
+  required int best,
+  required int last,
+  required Map<int, int> stars,
+  bool open = false,
+  List<LevelSector>? sectors,
+}) async {
+  final origin = ModalRoute.of(context);
+  if (origin?.isCurrent == false) return false;
+  final release = holdGame();
+  try {
+    final destination = await showLevelMap(
+      context,
+      current: unlock.to,
+      best: best,
+      last: last,
+      open: open,
+      stars: {
+        ...stars,
+        if ((stars[unlock.from] ?? 0) < unlock.stars) unlock.from: unlock.stars,
+      },
+      sectors: sectors,
+      advanceFrom: unlock.from,
+    );
+    return context.mounted && origin?.isCurrent != false &&
+        destination == unlock.to;
+  } finally {
+    release();
+  }
+}
+
 /// Present the confirmed unlock once. Returns false if the player backed out
 /// or the origin went away. A later explicit Continue may start without
 /// repeating the animation. Legacy boards call this after writing the win.
@@ -70,28 +105,22 @@ Future<bool> presentLevelAdvance(BuildContext context, LevelLadder ladder) async
   _shownUnlocks[ladder] = unlock;
   _presentingUnlock[ladder] = true;
   final open = ladder.lastLevel == null && ladder.maxLevel >= 999;
-  final release = holdGame();
   try {
-    final destination = await showLevelMap(
+    final arrived = await presentLevelJourney(
       context,
-      current: unlock.to,
+      unlock: unlock,
       best: ladder.best,
       last: ladder.lastLevel ?? (open ? ladder.best + 3 : ladder.maxLevel),
       open: open,
-      stars: {
-        ...stars,
-        if ((stars[unlock.from] ?? 0) < unlock.stars) unlock.from: unlock.stars,
-      },
+      stars: stars,
       sectors: ladder.sectors,
-      advanceFrom: unlock.from,
     );
     return context.mounted &&
         (route?.isCurrent ?? true) &&
-        destination == unlock.to &&
+        arrived &&
         ladder.lastUnlock == unlock;
   } finally {
     _presentingUnlock[ladder] = null;
-    release();
   }
 }
 

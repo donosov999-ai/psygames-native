@@ -122,6 +122,7 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
   /// Номер прогона озвучки: сброс, уход с экрана и «Показать решение» его меняют, и
   /// оставшийся цикл озвучки тихо выходит, а не открывает ввод в чужую партию.
   int _runId = 0;
+  bool _counted = false;
   GameTimer? _timer;
   int? _startedAt;
 
@@ -210,6 +211,7 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
   }
 
   void _reset() {
+    _counted = false;
     _runId++;
     _timer?.cancel();
     _voice?.cancel();
@@ -431,8 +433,9 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
       'errors': g.errors,
       'target_lang': _target,
     };
+    var counted = false;
     if (g.passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: score,
         advance: !practice,
         timeSeconds: seconds,
@@ -452,7 +455,12 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
         details: details,
       );
     }
-    if (mounted) setState(() => _phase = LspanPhase.done);
+    if (_alive(completedRun)) {
+      setState(() {
+        _counted = counted;
+        _phase = LspanPhase.done;
+      });
+    }
   }
 
   /// «Показать решение»: озвучка обрывается, сетка показывает порядок услышанных;
@@ -563,17 +571,19 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
         ),
         // Итог — общий каркаса ([LevelResult], задача e90a53d5): «дальше» сразу начинает новую партию
         // (раньше кнопка уводила на экран старта); «Настройки» — экран старта с выбором языка.
-        LspanPhase.done => LevelResult(
+        LspanPhase.done => LevelResult.rankedRound(
           passed: g.passed,
-          level: practice ? null : g.level,
-          auto: !practice,
+          playedLevel: g.level,
+          ladder: _ladder,
+          countedWin: _counted,
+          personal: !practice,
           score:
               '${L.t('hud_span')}: $span · ${L.t('hud_errors')}: ${g.errors}',
-          onNext: () {
+          next: () {
             setState(_reset);
             _start();
           },
-          onSettings: () => setState(_reset),
+          settings: () => setState(_reset),
         ),
         LspanPhase.revealed => _Recall(game: g, onTap: (_) {}, revealed: true),
       },

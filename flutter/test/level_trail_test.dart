@@ -397,6 +397,89 @@ void main() {
     });
   }
 
+  testWidgets('a finite legacy save uses the same Synapse journey once', (t) async {
+    final oldAuto = LevelResult.autoAdvance;
+    LevelResult.autoAdvance = true;
+    addTearDown(() => LevelResult.autoAdvance = oldAuto);
+    var started = 0;
+    await t.pumpWidget(MaterialApp(
+      home: GameShell(
+        title: 'Kids',
+        levelMap: false,
+        field: (_, h) => SizedBox(
+          height: h,
+          child: LevelResult.adapt(LevelOutcomeAdapter(
+            passed: true,
+            playedLevel: 1,
+            recordedJourney: const RecordedLevelJourney(
+              from: 1, to: 2, last: 5, earnedStars: 3, stars: {1: 3},
+            ),
+            playNext: () => started++,
+          )),
+        ),
+      ),
+    ));
+    expect(find.byKey(const Key('level-result-countdown')), findsOneWidget);
+    await t.pump(VictoryTrailTiming.result - const Duration(milliseconds: 50));
+    expect(find.byKey(_advance), findsNothing);
+    expect(started, 0);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pumpAndSettle();
+    expect(find.byKey(_advance), findsOneWidget);
+    expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    expect(started, 0);
+    await t.pump(VictoryTrailTiming.departure);
+    await t.pump(VictoryTrailTiming.walk);
+    await t.pump(VictoryTrailTiming.destination + const Duration(milliseconds: 100));
+    await t.pumpAndSettle();
+    expect(started, 1);
+    expect(find.byKey(_advance), findsNothing);
+    await t.pump(const Duration(seconds: 4));
+    expect(started, 1);
+  });
+
+  testWidgets('a pending round becomes a timed journey only after its own saved win', (t) async {
+    final oldAuto = LevelResult.autoAdvance;
+    LevelResult.autoAdvance = true;
+    addTearDown(() => LevelResult.autoAdvance = oldAuto);
+    final ladder = LevelLadder(gameId: 'pending_memory', store: MemoryLevelStore(), lastLevel: 5);
+    await ladder.load();
+    var started = 0;
+    final committed = ValueNotifier(false);
+    addTearDown(committed.dispose);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: ValueListenableBuilder<bool>(
+        valueListenable: committed,
+        builder: (_, ready, _) => LevelResult.rankedRound(
+          passed: true,
+          playedLevel: 1,
+          ladder: ladder,
+          countedWin: ready,
+          settled: ready,
+          next: () => started++,
+        ),
+      )),
+    ));
+    await t.pump(const Duration(seconds: 4));
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
+    expect(find.byKey(const Key('level-result-next')), findsNothing);
+    expect(started, 0);
+    await ladder.win(report: false);
+    committed.value = true;
+    await t.pump();
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    await t.pump(VictoryTrailTiming.result - const Duration(milliseconds: 50));
+    expect(find.byKey(_advance), findsNothing);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump();
+    expect(find.byKey(_advance), findsOneWidget);
+    expect(started, 0);
+    Navigator.of(t.element(find.byKey(_advance))).pop();
+    await t.pumpAndSettle();
+    expect(find.byKey(_advance), findsNothing);
+    expect(started, 0, reason: 'Back cancels the just-opened journey');
+  });
+
   for (final layout in GameOutcomeLayout.values) {
     testWidgets('общая карта вне Судоку: $layout, без автозапуска в фоне', (
       t,

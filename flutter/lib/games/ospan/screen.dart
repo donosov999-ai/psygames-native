@@ -51,6 +51,7 @@ class _OspanScreenState extends State<OspanScreen> {
   int _mathErrors = 0;
   int _recallErrors = 0;
   bool _won = false;
+  bool _counted = false;
 
   /// Сыгранный уровень — для общего итога: после победы лестница уже на следующем.
   int _levelPlayed = 1;
@@ -125,6 +126,7 @@ class _OspanScreenState extends State<OspanScreen> {
     _mathErrors = 0;
     _recallErrors = 0;
     _won = false;
+    _counted = false;
     _phase = _Phase.equation;
     _eq = makeEquation(_params.mathLoad, _params.hardMath, _rng);
   }
@@ -188,8 +190,9 @@ class _OspanScreenState extends State<OspanScreen> {
       ),
     );
     _shadow.outcome(passed: passed, errors: errors + _mathErrors);
+    var counted = false;
     if (passed) {
-      await _ladder.win();
+      counted = await _ladder.win();
     } else {
       await _ladder.fail();
     }
@@ -197,6 +200,7 @@ class _OspanScreenState extends State<OspanScreen> {
     setState(() {
       _recallErrors = errors;
       _won = passed;
+      _counted = counted;
       _levelPlayed = played;
       _phase = _Phase.result;
     });
@@ -307,14 +311,16 @@ class _OspanScreenState extends State<OspanScreen> {
           child: AnswerMark(
             feedback: _answerFeedback,
             value: 'answer',
-            child: LevelResult(
+            child: LevelResult.rankedRound(
               passed: _won,
-              level: _levelPlayed,
+              playedLevel: _levelPlayed,
+              ladder: _ladder,
+              countedWin: _counted,
               score: _won
                   ? L.f('ospanResultWin', {'n': '${_letters.length}'})
                   : L.f('ospanResultFail', {'n': '$_recallErrors'}),
               details: field,
-              onNext: () => setState(_reset),
+              next: () => setState(_reset),
             ),
           ),
         );

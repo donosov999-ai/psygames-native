@@ -11,6 +11,7 @@ import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -146,6 +147,8 @@ void main() {
     expect(find.byKey(const Key('pp-kids-up')), findsOneWidget, reason: 'объявлена новая ступень');
     expect(state.get(kidsKey), '1', reason: 'ступень сохранена у профиля');
     expect(state.get(kidsStarsKey), '{"1":3}', reason: 'звёзды записаны для пройденной ступени');
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.recordedJourney?.unlock, (from: 1, to: 2, stars: 3));
     expect(state.get(levelKey), '5', reason: 'лестница уровней не тронута');
     expect(state.get(resumeKey), isNull, reason: 'снимком «Малыши» не пишутся');
     final s = sent.single;
@@ -155,7 +158,7 @@ void main() {
     expect(d['ideal_moves'], moves, reason: 'стратегия пробы — ровно эталон');
     expect(d['efficiency'], 1.0);
 
-    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.tap(find.byKey(const Key('level-result-settings')));
     await tester.pump();
     expect(tester.widget<Text>(find.byKey(const Key('pp-kids-step'))).data,
         L.t('pairsKidsStep').replaceAll('{n}', '2').replaceAll('{m}', '${pairsKidsSteps.length}').replaceAll('{p}', '8'));
@@ -170,6 +173,7 @@ void main() {
     expect(state.get(kidsKey), '1');
     expect(state.get(kidsStarsKey), '{"1":3}');
     expect(find.byKey(const Key('pp-kids-up')), findsNothing);
+    expect(tester.widget<LevelResult>(find.byType(LevelResult)).recordedJourney, isNull);
     await leave(tester);
   });
 

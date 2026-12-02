@@ -581,9 +581,12 @@ void main() {
       await tester.pump();
       expect(
         find.text(L.t('levelDone').replaceAll('{n}', '12')),
-        findsOneWidget,
-        reason: 'итог — общий каркаса',
+        findsNothing,
+        reason: 'результат шага не объявляет личную победу',
       );
+      expect(find.byKey(const Key('level-result')), findsOneWidget);
+      expect(find.byKey(const Key('level-result-countdown')), findsNothing);
+      expect(find.byKey(const Key('level-result-stars')), findsNothing);
       expect(backend.langs.toSet(), {'de-DE'}, reason: 'язык — из шага');
       expect(sent.single['details'], {
         'level': 12,

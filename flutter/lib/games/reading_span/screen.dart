@@ -67,6 +67,8 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
 
   late LevelLadder _ladder;
+  bool _settled = false;
+  bool _counted = false;
   late final double Function() _rng = widget.rng ?? Random().nextDouble;
   final _input = TextEditingController();
   List<RspanSentence> _pool = const [];
@@ -123,6 +125,8 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
   /// Правила партии: по уровню, а в шаге зарядки — по шагу (размер набора — желание шага,
   /// но не выше освоенного + 1, правило `capPresetByLevel`; удержания в шаге нет).
   void _reset() {
+    _settled = false;
+    _counted = false;
     _timer?.cancel();
     _answerFeedback.clear();
     final p = RspanLevelParams.of(_ladder.level, _pool.length);
@@ -214,8 +218,9 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
       'recalled': g.hits,
       'expected': g.recall!.expected.join(' '),
     };
+    var counted = false;
     if (g.passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: g.score,
         timeSeconds: seconds,
         errors: g.errors,
@@ -233,7 +238,12 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
         details: details,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_game, g) && _phase == RspanPhase.done) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// «Показать решение»: весь набор с последними словами по порядку и пометкой смысла;
@@ -330,12 +340,15 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
           child: AnswerMark(
             feedback: _answerFeedback,
             value: 'answer',
-            child: LevelResult(
+            child: LevelResult.rankedRound(
               passed: g!.passed,
-              level: g.level,
+              playedLevel: g.level,
+              ladder: _ladder,
+              countedWin: _counted,
+              settled: _settled,
               details: _Done(game: g, levelNow: _ladder.level),
               // Сразу в следующий круг; на «Начать» — только если ждёт карточка нового правила уровня.
-              onNext: () {
+              next: () {
                 setState(_reset);
                 if (!LevelRules.cardDue(
                   widget.state,

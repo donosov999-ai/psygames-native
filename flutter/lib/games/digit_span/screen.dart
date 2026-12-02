@@ -101,6 +101,8 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
 
   final Map<String, LevelLadder> _ladders = {};
   LevelLadder? _ladder;
+  bool _settled = false;
+  bool _counted = false;
   VoiceLayer? _voice;
   VoiceBlock? _block;
   DsStrings _ds = DsStrings.empty;
@@ -213,6 +215,8 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
   }
 
   void _reset() {
+    _settled = false;
+    _counted = false;
     _runId++;
     _cancelTimers();
     _voice?.cancel();
@@ -371,9 +375,10 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     // ⚠️ ПРОБНЫЙ ЗАХОД РАЗБИРАЕТСЯ ПЕРВЫМ (веб `settlePracticeRun`): уровень не трогаем ни вверх, ни вниз,
     // отчёта, звёзд и рекорда не остаётся нигде.
     if (await _practice.settle()) {
-      if (mounted) setState(() {});
+      if (mounted && identical(_s, s)) setState(() => _settled = true);
       return;
     }
+    if (!identical(_s, s)) return;
     // Метки и details — как пишет веб-экран (`saveSession` в digit-span.tsx).
     final labels = sessionLabels(
         isPreset: s.isPreset, diff: GamePreset.str('diff', 'medium'), direction: s.direction, finalLength: s.seqLen);
@@ -385,22 +390,28 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       'direction': s.direction.name,
       'delivery': _playDelivery.name,
     };
+    var counted = false;
     if (s.passed) {
-      await ladder.win(
+      counted = await ladder.win(
           score: s.score, timeSeconds: seconds, errors: s.errors, mode: labels.mode, difficulty: labels.difficulty, details: details);
     } else {
       await ladder.fail(
           score: s.score, timeSeconds: seconds, errors: s.errors, mode: labels.mode, difficulty: labels.difficulty, details: details);
     }
     // Рекорд пишется локально тем же ключом, что у веба; отправка в общую таблицу — общий слой.
-    if (_counts) {
+    if (_counts && identical(_s, s)) {
       final best = int.tryParse(widget.state.get(dsPersonalBestKey) ?? '');
       if (best == null || s.maxSpan > best) {
         await widget.state.set(dsPersonalBestKey, '${s.maxSpan}');
         _storedBest = s.maxSpan;
       }
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_s, s)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// «Показать решение»: ряд раскрыт, партия кончается без зачёта и без записи.
@@ -524,11 +535,13 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     final revealed = _phase == DsPhase.revealed;
     return SizedBox(
       height: h,
-      child: LevelResult(
+      child: LevelResult.rankedRound(
         passed: !revealed && s.passed,
-        // Пробный заход уровень не двигает — итог без «Уровень N пройден» и «Ур. N+1».
-        level: GamePreset.isPreset || _practice.used ? null : s.level,
-        auto: !revealed,
+        playedLevel: s.level,
+        ladder: _ladder!,
+        countedWin: _counted,
+        settled: _settled || revealed,
+        personal: !revealed && !s.isPreset && !_practice.used,
         score: revealed ? null : '${L.t('hud_span')}: ${s.maxSpan} · ${L.t('errors')}: ${s.errors}',
         details: Column(mainAxisSize: MainAxisSize.min, children: [
           PracticeRunSpent(controller: _practice),
@@ -544,11 +557,11 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
           ),
         ),
         ]),
-        onNext: () {
+        next: () {
           setState(_reset);
           unawaited(_start());
         },
-        onSettings: () => setState(_reset),
+        settings: () => setState(_reset),
       ),
     );
   }

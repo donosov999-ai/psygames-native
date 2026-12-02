@@ -27,6 +27,28 @@ sealed class GameOutcomeAdapter {
 
 typedef LevelResultUnavailable = ({String message, String? detail});
 
+/// A confirmed unlock from an existing finite ladder with its own save format.
+/// Only create it after recording both the stars and the newly opened step.
+final class RecordedLevelJourney {
+  const RecordedLevelJourney({
+    required this.from,
+    required this.to,
+    required this.last,
+    required this.earnedStars,
+    required this.stars,
+    this.starsKey,
+    this.onPick,
+  }) : assert(to == from + 1), assert(to <= last);
+
+  final int from, to, last, earnedStars;
+  final Map<int, int> stars;
+  final Key? starsKey;
+  final ValueChanged<int>? onPick;
+
+  ({int from, int to, int stars}) get unlock =>
+      (from: from, to: to, stars: earnedStars);
+}
+
 final class LevelOutcomeAdapter extends GameOutcomeAdapter {
   const LevelOutcomeAdapter({
     required this.passed,
@@ -41,6 +63,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
     this.auto = true,
     this.waitForWin = false,
     this.advanceLadder,
+    this.recordedJourney,
     super.score,
     super.details,
     super.titleKey,
@@ -64,6 +87,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
   /// Keeps the result tied to its own ladder while another game (e.g. a boss)
   /// temporarily supplies the active ladder above this route.
   final LevelLadder? advanceLadder;
+  final RecordedLevelJourney? recordedJourney;
 }
 
 /// A completed session or report, not a victory on the level ladder.

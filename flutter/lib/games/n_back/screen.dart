@@ -116,6 +116,7 @@ class _NBackScreenState extends State<NBackScreen> {
   int _trials = nbDefaultTrials;
   int _playedLevel = 1;
   bool _outcomeReady = false;
+  bool _counted = false;
   int _showMs = 700;
   int _gapMs = 1100;
   bool _lit = false;
@@ -282,6 +283,7 @@ class _NBackScreenState extends State<NBackScreen> {
     setState(() {
       _phase = NbPhase.done;
       _outcomeReady = false;
+      _counted = false;
       _lit = false;
       _readout = NbReadout(
         accuracy: g.accuracy,
@@ -321,20 +323,25 @@ class _NBackScreenState extends State<NBackScreen> {
         'combined_accuracy': g.combinedAccuracy,
       },
     };
-    Future<bool> win() => _ladder.win(
-        score: g.score, timeSeconds: seconds, errors: g.errors, mode: mode, difficulty: difficulty, details: details);
+    var counted = false;
+    Future<bool> win() async {
+      counted = await _ladder.win(
+          score: g.score, timeSeconds: seconds, errors: g.errors, mode: mode, difficulty: difficulty, details: details);
+      return counted;
+    }
     if (g.passed) {
       final boss = await BossRound.winThenBoss(context, _ladder, type: BossType.counting, color: _accent, win: win);
-      if (mounted && _phase == NbPhase.done) {
+      if (mounted && identical(_game, g) && _phase == NbPhase.done) {
         setState(() {
           _boss = boss;
+          _counted = counted;
           _outcomeReady = true;
         });
       }
     } else {
       await _ladder.fail(
           score: g.score, timeSeconds: seconds, errors: g.errors, mode: mode, difficulty: difficulty, details: details);
-      if (mounted && _phase == NbPhase.done) {
+      if (mounted && identical(_game, g) && _phase == NbPhase.done) {
         setState(() => _outcomeReady = true);
       }
     }
@@ -397,9 +404,8 @@ class _NBackScreenState extends State<NBackScreen> {
           strings: _strings,
           boss: _boss,
           playedLevel: _playedLevel,
-          nextLevel: !GamePreset.isWarmup && g.passed && _ladder.level > _playedLevel
-              ? _ladder.level
-              : null,
+          ladder: _ladder,
+          counted: _counted,
           passed: g.passed,
           ready: _outcomeReady,
           onAgain: () => setState(_reset),
@@ -675,7 +681,8 @@ class _Done extends StatelessWidget {
     required this.strings,
     required this.boss,
     required this.playedLevel,
-    required this.nextLevel,
+    required this.ladder,
+    required this.counted,
     required this.passed,
     required this.ready,
     required this.onAgain,
@@ -686,7 +693,8 @@ class _Done extends StatelessWidget {
   final NbStrings strings;
   final bool? boss;
   final int playedLevel;
-  final int? nextLevel;
+  final LevelLadder ladder;
+  final bool counted;
   final bool passed;
   final bool ready;
   final VoidCallback onAgain;
@@ -723,17 +731,17 @@ class _Done extends StatelessWidget {
             BossOutcomeLine(boss),
           ],
     );
-    return LevelResult.adapt(
-      !ready || GamePreset.isWarmup
-          ? ReportOutcomeAdapter(title: L.t('done'), details: details)
-          : LevelOutcomeAdapter(
-              passed: passed,
-              playedLevel: playedLevel,
-              playNext: nextLevel == null ? onAgain : onNext,
-              nextLabel: nextLevel == null ? L.t('restart') : L.f('nextLevelBtn', {'n': '$nextLevel'}),
-              auto: nextLevel != null,
-              details: details,
-            ),
+    final unlock = ladder.lastUnlock;
+    final advanced = counted && unlock?.from == playedLevel;
+    return LevelResult.rankedRound(
+      passed: passed,
+      countedWin: counted,
+      playedLevel: playedLevel,
+      ladder: ladder,
+      settled: ready,
+      next: advanced ? onNext : onAgain,
+      nextLabel: advanced ? L.f('nextLevelBtn', {'n': '${unlock!.to}'}) : L.t('retry'),
+      details: details,
     );
   }
 }

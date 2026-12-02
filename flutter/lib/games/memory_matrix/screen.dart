@@ -66,6 +66,8 @@ class MemoryMatrixScreen extends StatefulWidget {
 
 class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   late LevelLadder _ladder;
+  bool _settled = false;
+  bool _counted = false;
   late double Function() _rng;
 
   late final _answerFeedback = AnswerFeedback(widget.state);
@@ -140,6 +142,8 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   }
 
   void _reset() {
+    _settled = false;
+    _counted = false;
     _cancelTimers();
     _answerFeedback.clear();
     _level = MatrixLevel(level: _ladder.level, mode: _mode, gridSize: _gridSize, preset: GamePreset.isPreset);
@@ -257,14 +261,20 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
     final difficulty = '${g.gridSize}x${g.gridSize}';
     final mode = '${mmTotalRounds}r';
     final details = <String, Object?>{'level': g.level, 'hits': g.hits, 'finalRound': g.round};
+    var counted = false;
     if (g.passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
           score: g.score, timeSeconds: seconds, errors: g.errors, mode: mode, difficulty: difficulty, details: details);
     } else {
       await _ladder.fail(
           score: g.score, timeSeconds: seconds, errors: g.errors, mode: mode, difficulty: difficulty, details: details);
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_level, g) && _phase == MmPhase.done) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// «Показать решение»: раунд раскрыт, партия кончается без зачёта.
@@ -417,16 +427,20 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   /// (раньше кнопка уводила на экран старта), «Настройки» — экран старта с выбором режима. Разбор
   /// последнего раунда (пропущенные и лишние клетки) — в подробностях. Шаг зарядки зачёта не имеет:
   /// итог — «Готово!» без номера уровня, а не «Промах» при нуле ошибок (сверка веб → натив 02.10).
-  Widget _result(MatrixLevel g, double h) => LevelResult(
+  Widget _result(MatrixLevel g, double h) => LevelResult.rankedRound(
         passed: g.preset || g.passed,
-        level: g.preset ? null : g.level,
+        playedLevel: g.level,
+        ladder: _ladder,
+        countedWin: _counted,
+        settled: _settled,
+        personal: !g.preset,
         score: '${L.t('hud_correct')}: ${g.hits} · ${L.t('hud_errors')}: ${g.errors}',
         details: MatrixGridView(gridSize: g.gridSize, side: min(h * 0.4, 240), stateOf: (i) => _cellState(g, i)),
-        onNext: () {
+        next: () {
           setState(_reset);
           _start();
         },
-        onSettings: () => setState(_reset),
+        settings: () => setState(_reset),
       );
 
   /// Состояние клетки — одно слово, как у веб-`FlashCell`.

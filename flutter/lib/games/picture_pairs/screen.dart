@@ -134,6 +134,9 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   final Map<int, int> _kidsBestStars = {};
   int? _kidsStars;
   bool _kidsUp = false;
+  RecordedLevelJourney? _kidsJourney;
+  bool _settled = false;
+  bool _counted = false;
 
   /// Ступень «Малышей» хранится у профиля — как уровень лестницы.
   String get _kidsKey => 'psygames_picture_pairs_kids_step_${widget.state.activeProfile}';
@@ -250,6 +253,8 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   }
 
   void _reset() {
+    _settled = false;
+    _counted = false;
     _timer?.cancel();
     _answerFeedback.clear();
     _botTimer?.cancel();
@@ -303,6 +308,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                 : PairsGame(level: _ladder.level, rnd: _rnd);
     _kidsStars = null;
     _kidsUp = false;
+    _kidsJourney = null;
     if (_duelMode) _duel = PairsDuel(game: _game!, bot: PairsBot(_botLevel, rnd: _rnd));
     _phase = Phase.ready;
     _locked = false;
@@ -565,7 +571,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     );
   }
 
-  void _win() {
+  Future<void> _win() async {
     final g = _game!;
     _stopClock();
     final elapsed = _elapsed;
@@ -575,7 +581,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     _clearPersonalResume();
     setState(() => _phase = Phase.won);
     if (_kidsMode) {
-      _winKids(g, seconds);
+      await _winKids(g, seconds);
       return;
     }
     if (_free) {
@@ -604,7 +610,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
       return;
     }
     // Метки уровня — как веб `advanceLevel`: lvl<N>, game и details уровня.
-    _ladder.win(
+    final counted = await _ladder.win(
       score: g.score(seconds),
       timeSeconds: seconds,
       errors: g.errors,
@@ -612,27 +618,58 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
       difficulty: 'lvl${g.level}',
       details: {'level': g.level, 'moves': g.moves, 'pairs': g.groups, 'photo_memory_mode': g.cfg.photo, ..._memoryDetails(g)},
     );
+    if (mounted && identical(_game, g)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// «Малыши»: звёзды по эффективности, ступень — вперёд с двух звёзд. Лестницу не двигает.
-  void _winKids(PairsGame g, int seconds) {
+  Future<void> _winKids(PairsGame g, int seconds) async {
     final played = _kidsPlayedStep;
     final stars = pairsKidsStars(g.efficiency);
-    final counted = _personal && !LessonUsed.inRound;
+    final lesson = LessonUsed.inRound;
+    final counted = _personal && !lesson;
     final next = counted && played == _kidsStep ? pairsKidsNextStep(played, stars) : _kidsStep;
     final advanced = next > _kidsStep;
-    setState(() {
-      _kidsStars = counted ? stars : null;
-      _kidsUp = advanced;
-      _kidsStep = next;
-      _kidsPick = null;
-    });
+    final updatedStars = {..._kidsBestStars};
+    var recorded = false;
     if (counted) {
-      _kidsBestStars[played + 1] = max(stars, _kidsBestStars[played + 1] ?? 0);
-      unawaited(widget.state.set(_kidsStarsKey, jsonEncode({
-        for (final e in _kidsBestStars.entries) '${e.key}': e.value,
-      })));
-      if (advanced) unawaited(widget.state.set(_kidsKey, '$next'));
+      updatedStars[played + 1] = max(stars, updatedStars[played + 1] ?? 0);
+      try {
+        await widget.state.set(_kidsStarsKey, jsonEncode({
+          for (final e in updatedStars.entries) '${e.key}': e.value,
+        }));
+        if (advanced) await widget.state.set(_kidsKey, '$next');
+        recorded = true;
+      } catch (_) {
+        // An unsuccessful write cannot open a stage or display earned stars.
+      }
+    }
+    if (mounted && identical(_game, g)) {
+      setState(() {
+        _settled = true;
+        _kidsStars = recorded ? stars : null;
+        _kidsUp = recorded && advanced;
+        _kidsPick = null;
+        if (recorded) {
+          _kidsStep = next;
+          _kidsBestStars.addAll(updatedStars);
+        }
+        if (_kidsUp) {
+          _kidsJourney = RecordedLevelJourney(
+            from: played + 1,
+            to: next + 1,
+            last: pairsKidsSteps.length,
+            earnedStars: stars,
+            stars: Map.unmodifiable(updatedStars),
+            starsKey: const Key('pp-kids-stars'),
+            onPick: _pickKidsLevel,
+          );
+        }
+      });
     }
     unawaited(
       SessionReport.send(
@@ -648,12 +685,20 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
           'pairs': g.groups,
           'twins': pairsKidsSteps[played].twins,
           'moves': g.moves,
-          'stars': stars,
-          if (!counted && LessonUsed.inRound) 'lesson': true,
+          if (recorded) 'stars': stars,
+          if (lesson) 'lesson': true,
           ..._memoryDetails(g),
         },
       ),
     );
+  }
+
+  void _pickKidsLevel(int level) {
+    if (level < 1 || level > _kidsStep + 1) return;
+    setState(() {
+      _kidsPick = level - 1;
+      _reset();
+    });
   }
 
   /// Метрики памяти MindLab (задача cd9685ec) — только нативные: веб их не считает.
@@ -692,6 +737,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     final home = showPersonalGameHome(_phase == Phase.ready);
     return GameShell(
       allowPause: !home,
+      levelMap: _mode == PairsMode.levels,
       startAction: home ? GameStartAction(key: const Key('pp-start'), onTap: _start) : null,
       title: L.t('picturePairs'),
       onLesson: () => openDemoLesson(context, title: L.t('picturePairs'), trials: pairsLessonTrials(theme)),
@@ -726,10 +772,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                   PairsMode.kids => LevelSetupTrail(
                     current: _kidsPlayedStep + 1, best: _kidsStep + 1,
                     last: pairsKidsSteps.length, stars: _kidsBestStars,
-                    onPick: (n) => setState(() {
-                      _kidsPick = n - 1;
-                      _reset();
-                    }),
+                    onPick: _pickKidsLevel,
                   ),
                   _ => null,
                 },
@@ -815,10 +858,8 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5). Свои строки партии — счёт дуэли, звёзды
   /// «Малышей», сравнение с идеальной памятью — в подробностях. «Дальше» ведёт, как и раньше, на экран
   /// старта новой раздачи: правило следующего уровня и ступень «Малышей» объявляются там, ДО показа карт.
-  Widget _result(BuildContext context, PairsGame g, PairsDuel? duel) => LevelResult(
-        passed: true,
-        level: _mode == PairsMode.levels ? g.level : null,
-        details: Column(
+  Widget _result(BuildContext context, PairsGame g, PairsDuel? duel) {
+    final details = Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Дуэль — счёт сторон; одиночная партия — сравнение с идеальной памятью на том
@@ -838,17 +879,6 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                 style: Theme.of(context).textTheme.titleMedium,
               )
             else ...[
-              if (_kidsStars != null)
-                Semantics(
-                  label: L.t('pairsKidsStars').replaceAll('{n}', '${_kidsStars!}'),
-                  excludeSemantics: true,
-                  child: Text(
-                    '${'★' * _kidsStars!}${'☆' * (3 - _kidsStars!)}',
-                    key: const Key('pp-kids-stars'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 32, color: Color(0xFFF59E0B)),
-                  ),
-                ),
               Text(
                 L.t('pairsIdealMoves').replaceAll('{n}', '${g.idealMoves}'),
                 key: const Key('pp-ideal'),
@@ -866,9 +896,45 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                 ),
             ],
           ],
+        );
+    if (_mode != PairsMode.levels) {
+      final journey = _kidsJourney;
+      if (journey != null) {
+        return LevelResult.adapt(LevelOutcomeAdapter(
+          passed: true,
+          playedLevel: journey.from,
+          recordedJourney: journey,
+          details: details,
+          playNext: () {
+            _restart();
+            _start();
+          },
+          settings: _restart,
+        ));
+      }
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        title: L.t('done'),
+        details: details,
+        awardStars: _kidsStars,
+        starsKey: const Key('pp-kids-stars'),
+        action: _kidsMode && !_settled ? null : GameResultAction(
+          key: const Key('level-result-next'),
+          label: L.t('sdkNewGame'),
+          icon: Icons.replay,
+          onTap: _restart,
         ),
-        onNext: _restart,
-      );
+      ));
+    }
+    return LevelResult.rankedRound(
+      passed: true,
+      countedWin: _counted,
+      playedLevel: g.level,
+      ladder: _ladder,
+      settled: _settled,
+      details: details,
+      next: _restart,
+    );
+  }
 }
 
 /// Экран перед партией: выбор «уровни / свободно», затем уровень с его правилом или
