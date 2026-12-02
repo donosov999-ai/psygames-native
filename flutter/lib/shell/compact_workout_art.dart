@@ -258,15 +258,27 @@ class ConfirmedProgramReveal extends StatelessWidget {
       valueListenable: TabChromeHost.route,
       builder: (context, route, _) {
         // Dispose outgoing transitions on exit; never resume an obsolete model.
-        if (route != null && route != '/warmup-picker') return child;
+        if (!enabled || (route != null && route != '/warmup-picker')) {
+          return child;
+        }
         return AnimatedSwitcher(
-          duration: enabled ? const Duration(milliseconds: 200) : Duration.zero,
+          duration: const Duration(milliseconds: 200),
           switchInCurve: Curves.easeOut,
           layoutBuilder: (current, previous) => Stack(
             alignment: Alignment.topCenter,
             children: [
               ...previous.map(
-                (w) => Positioned.fill(child: IgnorePointer(child: w)),
+                // Only the confirmed program sets height. The old card
+                // keeps its natural height and fades behind the Stack clip;
+                // a shorter choice must not squeeze its outgoing Column.
+                (w) => Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: ExcludeFocus(child: ExcludeSemantics(child: w)),
+                  ),
+                ),
               ),
               ?current,
             ],

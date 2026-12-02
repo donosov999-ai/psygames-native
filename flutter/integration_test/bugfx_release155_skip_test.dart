@@ -57,6 +57,15 @@ void main() {
             'nzt48': {
               'сетка': {
                 '$day': {
+                  if (!_release155)
+                    'утро': {
+                      '5': [
+                        ..._programme,
+                        ..._programme,
+                        ..._programme,
+                        ..._programme,
+                      ],
+                    },
                   'вечер': {'5': _programme},
                 },
               },
@@ -70,12 +79,15 @@ void main() {
       await t.pumpWidget(
         MaterialApp(
           theme: appShellTheme(state, templateOverride: UiTemplate.aurora),
-          // Isolate the transport test from the legacy plan-card reveal,
-          // which animates between programs of different heights.
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: true),
-            child: child!,
-          ),
+          // Isolate the historical transport test from the old broken
+          // card reveal. The current app is exercised with normal motion.
+          builder: _release155
+              ? (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(disableAnimations: true),
+                  child: child!,
+                )
+              : null,
           home: HybridApp(state: state, server: server),
         ),
       );
@@ -108,6 +120,16 @@ void main() {
           .hitTestable();
       await waitFor(picker);
       await t.tap(picker);
+      if (!_release155) {
+        final morning = find.byKey(const Key('warmup-card-morning'));
+        await waitFor(morning.hitTestable());
+        await t.tap(morning.hitTestable());
+        await waitFor(find.byKey(const Key('workout-step-7')));
+        final y = t.getTopLeft(morning).dy;
+        for (final id in ['day', 'evening', 'night']) {
+          expect(t.getTopLeft(find.byKey(Key('warmup-card-$id'))).dy, y);
+        }
+      }
       final evening = find.byKey(const Key('warmup-card-evening'));
       await waitFor(evening);
       await t.ensureVisible(evening);
@@ -117,6 +139,15 @@ void main() {
           (w) => w is WorkoutTimeGem && w.id == 'evening' && w.selected,
         ),
       );
+      if (!_release155) {
+        for (var n = 0; n < 6; n++) {
+          await t.pump(const Duration(milliseconds: 45));
+          expect(t.takeException(), isNull);
+        }
+        expect(find.byKey(const Key('workout-step-1')), findsOneWidget);
+        expect(find.byKey(const Key('workout-step-2')), findsNothing);
+        expect(find.byKey(const Key('warmup-details-morning')), findsNothing);
+      }
       final start = find
           .byWidgetPredicate(
             (w) =>

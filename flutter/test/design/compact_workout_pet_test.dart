@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/pilot_press_response.dart';
 import 'package:psygames_flutter/shell/pet_screen.dart';
 import 'package:psygames_flutter/shell/screen_ui.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -50,6 +51,7 @@ void main() {
     double scale = 1,
     Brightness brightness = Brightness.dark,
     bool rtl = false,
+    bool reduceMotion = true,
   }) async {
     t.view.physicalSize = Size(width, 1200);
     t.view.devicePixelRatio = 1;
@@ -64,7 +66,7 @@ void main() {
           data: MediaQueryData(
             size: Size(width, 1200),
             textScaler: TextScaler.linear(scale),
-            disableAnimations: true,
+            disableAnimations: reduceMotion,
           ),
           child: Directionality(
             textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -217,6 +219,52 @@ void main() {
       );
     }
   }
+  testWidgets(
+    'Switching workout programs preserves the new card and excludes the outgoing one',
+    (t) async {
+      Map<String, Object?> programme(String selection) {
+        final model = fixture('warmup_model_from_screen_en.json');
+        for (final item in model['slots'] as List) {
+          final slot = item as Map;
+          final id = slot['key'] as String;
+          slot['on'] = id == selection;
+          slot['stepTiles'] = [
+            for (var n = 0; n < (id == 'morning' ? 8 : 2); n++)
+              {'title': '$id exercise $n', 'route': '/games/corsi'},
+          ];
+        }
+        return model;
+      }
+
+      WarmupUi.picker.value = programme('morning');
+      await mount(t, const WarmupPickerScreen(), reduceMotion: false);
+      final outline = key('workout-connected-program');
+      final tall = t.getSize(outline).height;
+
+      js.clear();
+      await t.tap(key('warmup-card-day'));
+      expect(js.single, contains('picker.pick("day")'));
+      expect(key('warmup-details-morning'), findsOneWidget);
+
+      WarmupUi.picker.value = programme('day');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      expect(t.takeException(), isNull);
+      expect(t.getSize(outline).height, lessThan(tall));
+      final previous = find.byKey(const ValueKey<String>('morning'));
+      expect(key('warmup-details-morning'), findsOneWidget);
+      expect(find.ancestor(of: previous, matching: find.byType(ExcludeSemantics)), findsWidgets);
+      expect(key('warmup-details-day'), findsOneWidget);
+      expect(t.getRect(find.text('day exercise 1')).bottom, lessThan(t.getRect(outline).bottom));
+
+      await t.pumpAndSettle();
+      expect(key('warmup-details-morning'), findsNothing);
+      expect(key('warmup-details-day'), findsOneWidget);
+      expect(key('warmup-picker-start').hitTestable(), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+    skip: !uiMotionPilot,
+  );
   testWidgets(
     'Night restrictions and confirmed programme selection retain model authority',
     (t) async {
