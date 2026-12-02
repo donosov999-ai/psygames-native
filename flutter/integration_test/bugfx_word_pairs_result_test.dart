@@ -132,12 +132,20 @@ void main() {
         final confirm = _key('skip-step-confirm');
         final bridgeStart = _key('warmup-bridge-web-start').hitTestable();
 
-        Future<void> waitForStep(int index, {String? sameRun}) async {
+        Future<void> waitForStep(
+          int index, {
+          String? sameRun,
+          bool noStepCount = false,
+        }) async {
           final label = find.byWidgetPredicate(
             (w) =>
                 w is Text &&
                 w.key == const Key('warmup-position') &&
-                (w.data?.endsWith('${index + 1}/${steps.length}') ?? false),
+                (noStepCount
+                    ? w.data == '🌙 ${L.t('complexEvening')}' ||
+                          w.data == '⚡ ${L.t('complexWarmup')}'
+                    : w.data?.endsWith('${index + 1}/${steps.length}') ??
+                          false),
           );
           final end = DateTime.now().add(const Duration(seconds: 25));
           bool ready() =>
@@ -167,15 +175,21 @@ void main() {
           await t.pump(const Duration(milliseconds: 450));
         }
 
-        Future<void> askSkip({bool last = false, bool twice = false}) async {
+        Future<void> askSkip({
+          bool last = false,
+          bool twice = false,
+          bool noStepCount = false,
+        }) async {
           await waitFor(skip.hitTestable());
           await t.tap(skip.hitTestable());
           await waitFor(confirm);
-          if (last) {
+          if (last || noStepCount) {
             expect(
               find.descendant(
                 of: confirm,
-                matching: find.text(L.t('warmupFinish')),
+                matching: find.text(
+                  noStepCount ? L.t('skip') : L.t('warmupFinish'),
+                ),
               ),
               findsOneWidget,
             );
@@ -209,6 +223,7 @@ void main() {
         final evening = _key('warmup-card-evening');
         await waitFor(evening);
         await t.ensureVisible(evening);
+        await waitFor(evening.hitTestable());
         await t.tap(evening.hitTestable());
         final chosenEvening = template == UiTemplate.aurora
             ? find.byWidgetPredicate(
@@ -229,13 +244,39 @@ void main() {
         );
         await t.pump(const Duration(milliseconds: 450));
         await waitFor(start.hitTestable());
+        if (heldSave) {
+          // Withhold only display metadata for the first native step.
+          // The real workout provider still validates and applies skip.
+          final muted = await js('''(function(){
+            var actual = window.__psyWarmupHost;
+            if (!actual || typeof actual.info !== 'function') return false;
+            Object.defineProperty(window, '__psyWarmupHost', {
+              configurable: true,
+              get: function() {
+                if (!actual || actual.owner()?.step_idx > 0) return actual;
+                return Object.assign({}, actual, {info: function() {
+                  var o = actual.owner();
+                  if (o && o.step_idx === 0) {
+                    window.__bugfxMissingInfo = true;
+                    return null;
+                  }
+                  return actual.info.apply(actual, arguments);
+                }});
+              },
+              set: function(next) { actual = next; }
+            });
+            return true;
+          })()''');
+          expect(accepted(muted), isTrue);
+        }
         await t.tap(start.hitTestable());
-        await waitForStep(0);
+        await waitForStep(0, noStepCount: heldSave);
+        if (heldSave) await waitForJs('window.__bugfxMissingInfo');
         final run = GamePreset.str('wuRun');
         expect(run, isNotEmpty);
         for (var index = 0; index < startIndex; index++) {
           final previous = GamePreset.str('wuAttempt');
-          await askSkip();
+          await askSkip(noStepCount: index == 0);
           await waitForStep(index + 1, sameRun: run);
           expect(GamePreset.str('wuAttempt'), isNot(previous));
         }

@@ -380,8 +380,11 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
                 FilledButton(
                   key: const Key('skip-step-confirm'),
                   onPressed: () => answer(_StepAction.skip),
-                  child: Text(i != null && i.total > 0 && i.idx + 1 == i.total
-                      ? L.t('warmupFinish') : L.t('warmupNextGame')),
+                  child: Text(i == null || i.total <= 0
+                      ? L.t('skip')
+                      : i.idx + 1 >= i.total
+                          ? L.t('warmupFinish')
+                          : L.t('warmupNextGame')),
                 ),
               ],
             );

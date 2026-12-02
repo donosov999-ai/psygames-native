@@ -187,6 +187,30 @@ void main() {
       expect(find.textContaining('/'), findsNothing);
     });
 
+    testWidgets('без числа шагов пропуск не обещает открыть следующую игру', (tester) async {
+      const owner = WarmupOwner('run', 7, 'attempt');
+      final info = ValueNotifier<WarmupStepInfo?>(
+        const WarmupStepInfo(idx: 7, total: 0, title: '', owner: owner),
+      );
+      addTearDown(info.dispose);
+      var requests = 0;
+      await tester.pumpWidget(MaterialApp(home: WarmupStepFrame(
+        info: info,
+        validateSkip: (snapshot) => snapshot?.owner == owner,
+        onSkip: () { requests++; return true; },
+        child: game(),
+      )));
+      await tester.tap(find.byKey(const Key('warmup-skip-step')));
+      await tester.pumpAndSettle();
+      final confirm = find.byKey(const Key('skip-step-confirm'));
+      expect(find.descendant(of: confirm, matching: find.text(L.t('skip'))), findsOneWidget);
+      expect(find.text(L.t('warmupNextGame')), findsNothing);
+      expect(find.text(L.t('warmupFinish')), findsNothing);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(requests, 1);
+    });
+
     testWidgets('⏭ переспрашивает: «Отмена» — остаёмся, «Пропустить» — пропуск', (tester) async {
       var skips = 0;
       final note = ValueNotifier<WarmupStepInfo?>(const WarmupStepInfo(idx: 1, total: 5, title: 'Пары слов'));
