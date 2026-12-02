@@ -8,6 +8,7 @@ import '../../shell/game_colors.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -16,6 +17,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/swipe_select.dart';
 import 'model.dart';
 
@@ -64,7 +66,10 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
   ({Set<int> missed, Set<int> extras})? _graded;
   int _levelNo = 1;
   // Часы партии (lib/shell/game_clock.dart): стоят под паузой, разбором и в фоне.
-  int _startedMs = gameNow();
+  int _startedMs = 0;
+  bool _ready = false;
+  bool _settled = false;
+  bool _countedWin = false;
 
   /// Время раунда (с L12): сколько секунд осталось; `null` — раунд без времени.
   int? _left;
@@ -84,17 +89,22 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    setState(_deal);
+    setState(() {
+      _ready = true;
+      if (!showPersonalGameHome(true)) _deal();
+    });
   }
 
   void _deal() {
-    // Новая раздача — снова зачётная: отметку разбора снимает новая партия.
-    LessonUsed.reset();
+    _ladder.startIndependentAttempt();
+    _answerFeedback.clear();
     _tick?.cancel();
     _levelNo = _ladder.level;
     _round = TraitRound.deal(_levelNo, _rnd);
     _selected.clear();
     _graded = null;
+    _settled = false;
+    _countedWin = false;
     _startedMs = gameNow();
     _left = traitLevelFor(_levelNo).seconds;
     if (_left != null) {
@@ -118,7 +128,7 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
   }
 
   void _toggle(int i) {
-    if (_checked) return;
+    if (_checked || isGameHeld()) return;
     setState(() {
       if (!_selected.remove(i)) _selected.add(i);
     });
@@ -137,7 +147,7 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
   /// Проверка по кнопке или по концу времени: тогда проверяется то, что успел отметить.
   Future<void> _check({bool timeUp = false}) async {
     final round = _round;
-    if (round == null || _checked || (_selected.isEmpty && !timeUp)) return;
+    if (round == null || _checked || isGameHeld() || (_selected.isEmpty && !timeUp)) return;
     _tick?.cancel();
     final g = round.grade(_selected);
     setState(() => _graded = g);
@@ -157,22 +167,43 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
       if (traitLevelFor(_levelNo).seconds != null) 'seconds': traitLevelFor(_levelNo).seconds,
       if (timeUp) 'time_up': true,
     };
+    var counted = false;
     if (errors == 0) {
-      await _ladder.win(errors: 0, timeSeconds: seconds, score: 100, details: details);
+      counted = await _ladder.win(errors: 0, timeSeconds: seconds, score: 100, details: details);
     } else {
       await _ladder.fail(errors: errors, timeSeconds: seconds, details: details);
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(round, _round)) {
+      setState(() {
+        _countedWin = counted;
+        _settled = true;
+      });
+    }
   }
 
-  void _next() => setState(_deal);
+  void _restart({bool play = false, int? level}) => setState(() {
+    if (level != null) _ladder.selectForSetup(level);
+    LessonUsed.reset();
+    if (play || !showPersonalGameHome(true)) {
+      _deal();
+    } else {
+      _tick?.cancel();
+      _answerFeedback.clear();
+      _round = null;
+    }
+  });
+
+  void _next() {
+    final unlocked = _countedWin && _ladder.lastUnlock?.from == _levelNo;
+    _restart(play: true, level: unlocked ? null : _levelNo);
+  }
 
   /*
    * РАЗБОР — ПРИЁМ, А НЕ ОТВЕТ: «смотри только на один признак». Шаги отмечают
    * нужные карточки по одной в порядке чтения, последний — «пройди поле ещё раз».
    */
-  Future<void> _openLesson() async {
-    final round = _round;
+  Future<void> _openLesson({TraitRound? example}) async {
+    final round = example ?? _round;
     if (round == null) return;
     final label = traitLabel(round.trait, round.value);
     final order = round.target.toList()..sort();
@@ -206,7 +237,7 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
         text: L.t('teachTraitCheck'),
       ),
     ];
-    LessonUsed.mark();
+    if (example == null) LessonUsed.mark();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: L.t('monsterTraits'),
@@ -223,16 +254,59 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
     ));
   }
 
+  Widget _setup() {
+    final current = _ladder.level;
+    final params = traitLevelFor(current);
+    // Neither monster mode persists a partially played round. Show a separate
+    // ungraded sample of the selected level, never the player's next deal.
+    final example = TraitRound.deal(current, math.Random(9721 + current));
+    return GameShell(
+      title: L.t('monsterTraits'),
+      allowPause: false,
+      onLesson: () => _openLesson(example: example),
+      startAction: GameStartAction(onTap: () => setState(_deal)),
+      field: (context, h) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          GameSetupLead.ranked(
+            slug: 'monster-traits',
+            icon: Icons.search,
+            preview: FittedBox(
+              key: ValueKey('mt-preview-$current'),
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  _Prompt(round: example),
+                  _Grid(
+                    round: example, selected: const {}, graded: null,
+                    maxW: 340, maxH: 140,
+                  ),
+                ]),
+              ),
+            ),
+            ladder: _ladder,
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
+          Text(L.t('monsterTraitsDesc'), style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 8),
+          Text('${L.t('kidsSortCards')}: ${params.cards}'),
+          if (params.seconds case final seconds?) Text('${L.t('time')}: $seconds ${L.t('secShort')}'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final round = _round;
-    if (round == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
+    if (round == null) return _setup();
     final g = _graded;
     return GameShell(
       title: L.t('monsterTraits'),
       onLesson: _checked ? null : _openLesson,
+      allowPause: !_checked || GamePreset.isWarmup,
+      playLevel: (level) async => _restart(level: level),
       hud: [
         HudItem(label: L.t('level'), value: '$_levelNo', icon: Icons.flag_outlined),
         if (_left != null) HudItem(label: L.t('time'), value: '$_left', icon: Icons.timer_outlined),
@@ -248,15 +322,19 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
         child: g != null
           ? SizedBox(
               height: h,
-              child: LevelResult(
+              child: LevelResult.rankedRound(
                 passed: _won,
-                level: _levelNo,
+                countedWin: _countedWin,
+                playedLevel: _levelNo,
+                ladder: _ladder,
+                settled: _settled,
                 score: '${L.t('mtMissed')}: ${g.missed.length} · ${L.t('mtExtra')}: ${g.extras.length}',
                 details: LayoutBuilder(
                   builder: (context, c) =>
                       _Grid(round: round, selected: _selected, graded: g, maxW: c.maxWidth, maxH: h * 0.45),
                 ),
-                onNext: _next,
+                next: _next,
+                settings: _restart,
               ),
             )
           : Column(
@@ -299,7 +377,7 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
               ),
             ),
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_deal)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart(play: true, level: _levelNo)),
       ],
     );
   }

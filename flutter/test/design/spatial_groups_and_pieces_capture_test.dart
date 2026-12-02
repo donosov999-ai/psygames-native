@@ -715,6 +715,35 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture three passive search mode homes', (tester) async {
+    for (final (route, id, preview, startId, running, level) in const [
+      ('/games/monster-traits', 'monster_traits', 'mt', 'game-start', 'mt-check', 8),
+      ('/games/monster-traits?mode=missing', 'monster_traits_missing', 'mm', 'game-start', 'mm-hand', 5),
+      ('/games/search-runner', 'search_runner', 'runner', 'runner-start', 'runner-road', 7),
+    ]) {
+      final key = await mount(
+        tester, route, HybridApp.native[route]!,
+        saves: {
+          'psygames_${id}_level_nzt48': '$level',
+          'psygames_${id}_stars_nzt48': '{"${level - 2}":3,"${level - 1}":2}',
+        },
+      );
+      final start = find.byKey(Key(startId)).hitTestable();
+      expect(start, findsOneWidget);
+      expect(find.byKey(Key('$preview-preview-$level')), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      expect(find.byKey(Key(running)), findsNothing);
+      expect(find.byType(GamePet), findsWidgets);
+      expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+      await frame(tester, key, '$id-home');
+      await tester.tap(start);
+      await tester.pump();
+      expect(find.byKey(Key(running)), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture Search hub, picker and original entries', (
     tester,
   ) async {

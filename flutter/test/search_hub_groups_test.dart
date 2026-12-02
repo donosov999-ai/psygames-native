@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/proofreading/screen.dart';
 import 'package:psygames_flutter/games/schulte/series_screen.dart';
 import 'package:psygames_flutter/games/search_hub/groups.dart';
 import 'package:psygames_flutter/games/search_hub/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -17,6 +18,7 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  tearDown(GamePreset.clear);
   const hub = '/games/search-hub';
   final modes = searchModeGroups.single.routes;
   late Set<String> originalRoutes;
@@ -112,26 +114,39 @@ void main() {
               findsOneWidget,
             );
           }
-          await t.tap(find.byKey(Key('hub-mode-settings-$route')));
+          final settings = profile == 'nzt48';
+          await t.tap(find.byKey(settings
+              ? Key('hub-mode-settings-$route')
+              : const Key('hub-mode-play')));
           await t.pumpAndSettle();
-          expect(
-            find.byKey(const Key('hub-mode-home-preview')),
-            findsOneWidget,
+          final launched = (await result)!;
+          expect(launched.route, route);
+          expect(launched.groupedMode, isTrue);
+          expect(launched.resumeMode, route);
+          expect(launched.launchParams, settings ? isEmpty : {'auto': '1'});
+          GamePreset.set(launched.launchParams);
+          nav.currentState!.push<void>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[route]!(state)),
           );
-          final trail = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
-          expect(trail.current, route == modes.first ? 3 : 7);
-          if (profile == 'nzt48') {
-            await t.tap(find.byKey(const Key('hub-mode-home-start')));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 350));
+          final play = find.byKey(const Key('game-start')).hitTestable();
+          final check = find.byKey(Key(route == modes.first ? 'mt-check' : 'mm-hand'));
+          if (settings) {
+            final level = route == modes.first ? 3 : 7;
+            final trail = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+            expect(trail.current, level);
+            expect(find.byKey(Key('${route == modes.first ? 'mt' : 'mm'}-preview-$level')), findsOneWidget);
+            expect(check, findsNothing);
+            await t.tap(play);
+            await t.pump();
           } else {
-            await t.pageBack();
-            await t.pumpAndSettle();
-            await t.tap(find.byKey(const Key('hub-mode-play')));
+            expect(play, findsNothing);
           }
+          expect(check, findsOneWidget);
+          nav.currentState!.pop();
           await t.pumpAndSettle();
-          final launched = await result;
-          expect(launched?.route, route);
-          expect(launched?.groupedMode, isTrue);
-          expect(launched?.launchParams, {'auto': '1'});
+          GamePreset.clear();
         }
         expect(
           state.snapshot(),
@@ -190,4 +205,26 @@ void main() {
       expect(HybridApp.queryOf(proof), containsPair('series', '1'));
     },
   );
+
+  testWidgets('charge launch opens each original game without the gear or a start screen', (t) async {
+    final state = await makeState('kids');
+    final routes = [
+      (modes.first, 'mt-check'),
+      (modes.last, 'mm-hand'),
+      ('/games/search-runner', 'runner-road'),
+    ];
+    for (final (base, fieldKey) in routes) {
+      final uri = Uri.parse(base);
+      final route = uri.replace(queryParameters: {...uri.queryParameters, 'wu': '1'}).toString();
+      GamePreset.set(HybridApp.queryOf(route));
+      final native = HybridApp.native[HybridApp.routeOf(route)]!;
+      await t.pumpWidget(MaterialApp(home: native(state)));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const Key('game-start')), findsNothing, reason: route);
+      expect(find.byKey(const Key('runner-start')), findsNothing, reason: route);
+      expect(find.byKey(Key(fieldKey)), findsOneWidget, reason: route);
+      await t.pumpWidget(const SizedBox());
+    }
+  });
 }

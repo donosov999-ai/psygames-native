@@ -51,6 +51,8 @@ void main() {
 
     testWidgets('«Найди признак» $tag, 15 карточек: последняя выше кнопки «Проверить»', (tester) async {
       await open(tester, size, '/games/monster-traits', {'psygames_monster_traits_level_kids': '9'});
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
       noError(tester);
       final last = traitCardsFor(9) - 1;
       final card = rectOf(tester, 'mt-card-$last');

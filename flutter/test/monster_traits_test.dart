@@ -111,11 +111,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
+    Future<void> start(WidgetTester tester) async {
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('game-start')));
+      await settle(tester);
+    }
+
     testWidgets('🔴 отметил ровно всех с признаком — победа, партия записана с разбором', (tester) async {
       final state = await fresh();
       useFakeGameClock(tester);
       await tester.pumpWidget(MaterialApp(home: MonsterTraitsScreen(state: state, seed: 5)));
-      await settle(tester);
+      await start(tester);
       final round = TraitRound.deal(1, Random(5));
       expect(find.text(traitLabel(round.trait, round.value)), findsOneWidget, reason: 'признак не назван');
       for (final i in round.target) {
@@ -138,7 +144,7 @@ void main() {
       final state = await fresh();
       useFakeGameClock(tester);
       await tester.pumpWidget(MaterialApp(home: MonsterTraitsScreen(state: state, seed: 5)));
-      await settle(tester);
+      await start(tester);
       final round = TraitRound.deal(1, Random(5));
       final wrong = [for (var i = 0; i < round.cards.length; i++) if (!round.target.contains(i)) i].first;
       await tester.tap(find.byKey(ValueKey('mt-card-$wrong')));
@@ -167,6 +173,11 @@ void main() {
       useFakeGameClock(tester);
       await tester.pumpWidget(MaterialApp(home: MonsterTraitsScreen(state: state, seed: 3)));
       await settle(tester);
+      expect(find.byKey(const Key('mt-preview-12')), findsOneWidget);
+      expect(find.byKey(const Key('mt-check')), findsNothing);
+      await tester.pump(const Duration(seconds: 45));
+      expect(reports, isEmpty, reason: 'время до нажатия «Начать» не засчитывается');
+      await start(tester);
       expect(find.text('40'), findsOneWidget, reason: 'на табло нет 40 секунд');
       await tester.pump(const Duration(seconds: 39));
       expect(reports, isEmpty, reason: 'раунд кончился раньше 40 с');
@@ -184,7 +195,7 @@ void main() {
       final state = await freshAt(11);
       useFakeGameClock(tester);
       await tester.pumpWidget(MaterialApp(home: MonsterTraitsScreen(state: state, seed: 3)));
-      await settle(tester);
+      await start(tester);
       await tester.pump(const Duration(seconds: 60));
       expect(reports, isEmpty);
       expect(find.byKey(const ValueKey('mt-check')), findsOneWidget);
@@ -195,7 +206,7 @@ void main() {
         final state = await freshAt(level);
         useFakeGameClock(tester);
         await tester.pumpWidget(MaterialApp(home: MonsterTraitsScreen(key: UniqueKey(), state: state, seed: 7)));
-        await settle(tester);
+        await start(tester);
         final round = TraitRound.deal(level, Random(7));
         expect(tester.widget<Text>(find.byKey(const ValueKey('mt-joint'))).data, L.t(joint), reason: 'L$level');
         expect(find.text(traitLabel(round.trait2!, round.value2!)), findsOneWidget, reason: 'L$level: второй признак не назван');
@@ -218,7 +229,7 @@ void main() {
         final state = await freshAt(level);
         useFakeGameClock(tester);
         await tester.pumpWidget(MaterialApp(home: MonsterTraitsScreen(key: UniqueKey(), state: state, seed: 11)));
-        await settle(tester);
+        await start(tester);
         final r = TraitRound.deal(level, Random(11));
         await tester.tap(find.byKey(const Key('game-lesson')));
         await settle(tester);
@@ -246,7 +257,7 @@ void main() {
       final state = await freshAt(16);
       useFakeGameClock(tester);
       await tester.pumpWidget(MaterialApp(home: MonsterTraitsScreen(state: state, seed: 2)));
-      await settle(tester);
+      await start(tester);
       final field = tester.getRect(find.byKey(const Key('game-field')));
       final prompt = tester.getRect(find.byKey(const ValueKey('mt-prompt')));
       expect(prompt.top >= field.top - 0.5, isTrue);
@@ -262,7 +273,7 @@ void main() {
       final state = await fresh();
       useFakeGameClock(tester);
       await tester.pumpWidget(MaterialApp(home: MonsterTraitsScreen(state: state, seed: 9)));
-      await settle(tester);
+      await start(tester);
       final round = TraitRound.deal(1, Random(9));
       await tester.tap(find.byKey(const Key('game-lesson')));
       await settle(tester);

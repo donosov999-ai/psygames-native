@@ -100,7 +100,7 @@ void main() {
       return SharedState.open();
     }
 
-    Future<void> open(WidgetTester tester, {int level = 1, int seed = 5, Size? screen}) async {
+    Future<void> open(WidgetTester tester, {int level = 1, int seed = 5, Size? screen, bool start = true}) async {
       if (screen != null) {
         tester.view.devicePixelRatio = 1.0;
         tester.view.physicalSize = screen;
@@ -111,6 +111,10 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: MonsterMissingScreen(key: UniqueKey(), state: state, seed: seed)));
       await tester.pump();
       await tester.pump();
+      if (start) {
+        await tester.tap(find.byKey(const Key('game-start')));
+        await tester.pump();
+      }
     }
 
     /// Одна проба: дождаться конца показа, выбрать [pick] среди вариантов, проверить.
@@ -158,7 +162,13 @@ void main() {
     });
 
     testWidgets('🔴 показ длится ровно столько, сколько велит ступень; потом рука без убранного', (tester) async {
-      await open(tester, level: 7, seed: 3);
+      await open(tester, level: 7, seed: 3, start: false);
+      expect(find.byKey(const Key('mm-preview-7')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 15));
+      expect(find.byKey(const Key('mm-hand')), findsNothing, reason: 'превью не тратит время показа');
+      expect(find.byKey(const Key('mm-option-0')), findsNothing);
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
       final r = MissingRound.deal(7, Random(3));
       final ms = missingLevelFor(7).studyMs;
       expect(find.byKey(const ValueKey('mm-hand')), findsOneWidget);

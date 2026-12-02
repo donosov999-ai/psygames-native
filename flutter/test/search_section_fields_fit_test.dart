@@ -145,6 +145,8 @@ void main() {
           'sdmt': 'начать',
           'set_game': 'game-start',
           'kids_find': 'game-start',
+          'monster_traits': 'game-start',
+          'search_runner': 'runner-start',
           'counter': 'game-start',
           'number_bonds': 'game-start',
           'schulte_table': 'game-start',

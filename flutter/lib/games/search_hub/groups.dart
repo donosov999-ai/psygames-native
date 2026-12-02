@@ -6,5 +6,5 @@ const searchModeGroups = [
   HubModeGroup('searchGroupMonsters', [
     '/games/monster-traits',
     '/games/monster-traits?mode=missing',
-  ]),
+  ], nativeHomes: true),
 ];

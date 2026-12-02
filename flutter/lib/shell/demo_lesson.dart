@@ -222,9 +222,10 @@ Future<void> openDemoLesson(
   BuildContext context, {
   required String title,
   required List<DemoTrial> trials,
+  bool markRound = true,
 }) {
   if (trials.isEmpty) return Future<void>.value();
-  LessonUsed.mark();
+  if (markRound) LessonUsed.mark();
   return Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => LessonPlayerScreen(
       title: title,
