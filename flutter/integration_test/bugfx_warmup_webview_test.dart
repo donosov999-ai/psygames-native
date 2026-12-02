@@ -238,16 +238,34 @@ void workoutProbe(bool dark) {
       await waitFor(search);
       await t.enterText(search, '/games/breathing');
       await t.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      // On Android the IME is a separate surface: wait for it to clear before
+      // measuring or tapping the bottom action in the opened game.
+      await t.pump(const Duration(milliseconds: 450));
       final breathRow = find
           .byKey(const Key('catalog-row-/games/breathing'))
           .hitTestable();
       await waitFor(breathRow);
       await t.tap(breathRow);
-      final startBreathing = find.byKey(const Key('pause-start')).hitTestable();
+      final startBreathing = find
+          .byWidgetPredicate(
+            (w) =>
+                w is FilledButton &&
+                w.key == const Key('pause-start') &&
+                w.onPressed != null,
+          )
+          .hitTestable();
       await waitFor(startBreathing);
+      await t.pump(const Duration(milliseconds: 500));
       expect(GamePreset.isWarmup, isFalse);
       expect(GamePreset.flag('dim'), isFalse);
       await t.tap(startBreathing);
+      await t.pump(const Duration(milliseconds: 150));
+      expect(
+        t.state<PauseScreenState>(find.byType(PauseScreen)).phase,
+        PausePhase.playing,
+        reason: 'the catalogue Start actually began the practice',
+      );
       final practice = find.byKey(const Key('pause-playing'));
       await waitFor(practice);
       final shell = t.element(find.byType(GameShell));
@@ -305,8 +323,32 @@ void workoutProbe(bool dark) {
       expect(runId, isNotEmpty);
       expect(attemptId, isNotEmpty);
       final skip = find.byKey(const Key('warmup-skip-step'));
-      final position = t.getCenter(skip);
       final pause = find.byKey(const Key('game-pause'));
+      Future<void> waitForSettledSlots() async {
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        (Offset, Offset)? previous;
+        var stableFrames = 0;
+        while (DateTime.now().isBefore(deadline)) {
+          if (skip.evaluate().length == 1 && pause.evaluate().length == 1) {
+            final route = ModalRoute.of(t.element(skip));
+            if (route?.isCurrent == true &&
+                route?.animation?.status == AnimationStatus.completed) {
+              final current = (t.getCenter(skip), t.getCenter(pause));
+              stableFrames = current == previous ? stableFrames + 1 : 0;
+              if (stableFrames >= 2) return;
+              previous = current;
+            } else {
+              stableFrames = 0;
+              previous = null;
+            }
+          }
+          await t.pump(const Duration(milliseconds: 60));
+        }
+        fail('workout footer did not settle on the active game route');
+      }
+
+      await waitForSettledSlots();
+      final position = t.getCenter(skip);
       final pausePosition = t.getCenter(pause);
       void expectSameSlot() {
         expect(
@@ -324,7 +366,11 @@ void workoutProbe(bool dark) {
       final confirm = find.byKey(const Key('skip-step-confirm'));
       final bridgeStart = find.byKey(const Key('warmup-bridge-web-start'));
 
-      Future<void> skipTo(Finder next, {bool dimmed = false}) async {
+      Future<void> skipTo(
+        Finder next, {
+        bool dimmed = false,
+        bool measureSlots = true,
+      }) async {
         await t.tap(skip);
         await waitFor(confirm);
         final dialog = t.element(find.byType(AlertDialog));
@@ -353,9 +399,10 @@ void workoutProbe(bool dark) {
           await t.tap(bridgeStart.hitTestable());
         }
         await waitFor(next);
-        await waitFor(skip);
-        await t.pump(const Duration(milliseconds: 600));
-        expectSameSlot();
+        if (measureSlots) {
+          await waitForSettledSlots();
+          expectSameSlot();
+        }
       }
 
       Future<void> playCorsiRound({
@@ -368,7 +415,13 @@ void workoutProbe(bool dark) {
         final board = find.byType(CorsiBoardView);
         await waitFor(prompt);
         expect(t.widget<Text>(prompt).data, instruction);
-        final geometry = t.getRect(board);
+        final shell = find.descendant(
+          of: find.byType(CorsiScreen),
+          matching: find.byType(GameShell),
+        );
+        Rect localBoard() => t.getRect(board).shift(-t.getTopLeft(shell));
+        final geometry = localBoard().topLeft;
+        final boardSize = t.getSize(board);
         Finder block(int n) => find.byKey(Key('corsi-block-$n'));
         bool glowing(int n) {
           final context = t.element(block(n));
@@ -380,7 +433,7 @@ void workoutProbe(bool dark) {
         int? previous;
         for (
           var i = 0;
-          i < 170 && t.widget<InkWell>(block(0)).onTap == null;
+          i < 300 && t.widget<InkWell>(block(0)).onTap == null;
           i++
         ) {
           final glow = [
@@ -392,12 +445,16 @@ void workoutProbe(bool dark) {
             observed.add(glow.single);
           }
           previous = glow.firstOrNull;
-          await t.pump(const Duration(milliseconds: 60));
+          await t.pump(const Duration(milliseconds: 35));
         }
         expect(observed, hasLength(length));
-        expect(t.getRect(board), geometry);
+        expect(localBoard().topLeft.dx, closeTo(geometry.dx, .1));
+        expect(localBoard().topLeft.dy, closeTo(geometry.dy, .1));
+        expect(t.getSize(board), boardSize);
         expect(t.widget<Text>(prompt).data, instruction);
         expect(t.widget<InkWell>(block(0)).onTap, isNotNull);
+        await waitForSettledSlots();
+        expectSameSlot();
         if (frameName != null) await capture(frameName);
         final sequence = reverse ? observed.reversed : observed;
         for (final n in sequence) {
@@ -428,11 +485,13 @@ void workoutProbe(bool dark) {
         templateOverride: UiTemplate.aurora,
       ).colorScheme.surface;
 
-      await skipTo(find.byType(CorsiScreen));
+      // The first flash can occur before a forced 600 ms geometry delay.
+      // Observe from the first rendered board and measure steady chrome
+      // after recall instead.
+      await skipTo(find.byType(CorsiScreen), measureSlots: dark);
       expect(GamePreset.str('wuRun'), runId);
       expect(GamePreset.str('wuStep'), '1');
       expect(GamePreset.str('wuAttempt'), isNot(attemptId));
-      expect(find.byType(PuzzlesScreen), findsNothing);
       expect(GamePreset.str('mode'), 'forward');
       expect(GamePreset.progressive, isTrue);
       if (!dark) {
@@ -443,6 +502,7 @@ void workoutProbe(bool dark) {
           frameName: 'corsi-progressive-backward',
         );
       }
+      expect(find.byType(PuzzlesScreen), findsNothing);
 
       final replacedAttempt = GamePreset.str('wuAttempt');
       await t.tap(skip);
@@ -474,7 +534,7 @@ void workoutProbe(bool dark) {
         'Boolean(window.__psyWarmupHost.skip($oldOwner))',
       );
       expect(stale == false || stale == 'false', isTrue);
-      await waitFor(skip);
+      await waitForSettledSlots();
       expectSameSlot();
       expect(readSessions(state, const {}), isEmpty);
       expect(gameBrightness(), baseline);
@@ -555,7 +615,7 @@ void workoutProbe(bool dark) {
       }
       expect(engine.statePos, greaterThan(basePos));
       semantics.dispose();
-      await skipTo(find.byType(CorsiScreen));
+      await skipTo(find.byType(CorsiScreen), measureSlots: dark);
       expect(GamePreset.str('wuStep'), '4');
       expect(GamePreset.str('wuRun'), runId);
       expect(GamePreset.str('wuAttempt'), isNot(palisadeAttempt));
