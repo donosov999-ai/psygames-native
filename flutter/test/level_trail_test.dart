@@ -17,7 +17,7 @@ import 'package:psygames_flutter/shell/game_pet.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
-import 'package:psygames_flutter/shell/level_map.dart' show VictoryTrailTiming;
+import 'package:psygames_flutter/shell/level_map.dart' show LevelSetupTrail, VictoryTrailTiming;
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/reward_effects.dart';
 import 'package:psygames_flutter/shell/resume_store.dart';
@@ -328,6 +328,11 @@ void main() {
       }
     });
     final stars = find.byKey(const Key('setup-level-stars-85'));
+    final preview = find.byKey(const Key('sudoku-setup-preview'));
+    final trail = find.byType(LevelSetupTrail);
+    final difficulty = find.byType(ChoiceChip).first;
+    expect(t.getBottomLeft(preview).dy, lessThan(t.getTopLeft(trail).dy));
+    expect(t.getBottomLeft(trail).dy, lessThan(t.getTopLeft(difficulty).dy));
     expect(
       find.descendant(of: stars, matching: find.byIcon(Icons.star_rounded)),
       findsNWidgets(3),
@@ -354,7 +359,7 @@ void main() {
     ('переигровка', 'sudoku', true, 100),
     ('последняя ступень', 'math_sprint', false, 85),
   ]) {
-    testWidgets('$description: следующая партия без задержки', (t) async {
+    testWidgets('$description: нет автоматического перехода и ложной разблокировки', (t) async {
       final ladder = LevelLadder(
         gameId: game,
         store: MemoryLevelStore(),
@@ -374,7 +379,7 @@ void main() {
               LevelOutcomeAdapter(
                 passed: true,
                 playedLevel: level,
-                auto: false,
+                advanceLadder: ladder,
                 playNext: () => advances++,
                 layout: GameOutcomeLayout.inline,
               ),
@@ -382,6 +387,9 @@ void main() {
           ),
         ),
       );
+      await t.pump(const Duration(seconds: 5));
+      expect(advances, 0);
+      expect(find.byKey(_advance), findsNothing);
       await t.tap(find.byKey(const Key('level-result-next')));
       await t.pump();
       expect(advances, 1);

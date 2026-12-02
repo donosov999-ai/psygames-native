@@ -72,6 +72,8 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   int _hits = 0;
   int _errors = 0;
   bool _won = false;
+  bool _countedWin = false;
+  int _run = 0;
 
   /// Сыгранный уровень — для итога (после победы лестница уже на следующем).
   int _levelPlayed = 1;
@@ -121,6 +123,8 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
     _hits = 0;
     _errors = 0;
     _won = false;
+    _countedWin = false;
+    _run += 1;
     _phase = _Phase.playing;
     // С 32-го раундов в среднем больше (ось без предела, model.dart). Шаг зарядки — прежняя
     // длина: пресет лестницу не двигает, а бюджет шага рассчитан на неё.
@@ -201,19 +205,24 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   Future<void> _advance() async {
     if (!mounted) return;
     if (_round >= _trials) {
+      final run = _run;
       final passed = _errors <= vsErrorsAllowed;
       _levelPlayed = _ladder.level;
       // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
       bool? boss;
+      var counted = false;
       if (passed) {
         boss = await BossRound.winThenBoss(context, _ladder,
-            type: BossType.counting, color: const Color(0xFF536976));
+            type: BossType.counting,
+            color: const Color(0xFF536976),
+            win: () async => counted = await _ladder.win());
       } else {
         await _ladder.fail();
       }
-      if (!mounted) return;
+      if (!mounted || _run != run) return;
       setState(() {
         _won = passed;
+        _countedWin = counted;
         _boss = boss;
         _phase = _Phase.result;
       });
@@ -425,13 +434,28 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   }
 
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
-  Widget _result() => LevelResult(
-        passed: _won,
-        level: _levelPlayed,
-        score: '$_hits/$_trials · ${L.t('errors')} $_errors',
-        details: BossOutcomeLine(_boss),
-        onNext: () => setState(_reset),
+  Widget _result() {
+    final score = '$_hits/$_trials · ${L.t('errors')} $_errors';
+    final details = BossOutcomeLine(_boss);
+    if (_won) {
+      return LevelResult.recordedWin(
+        counted: _countedWin,
+        playedLevel: _levelPlayed,
+        ladder: _ladder,
+        score: score,
+        details: details,
+        next: () => setState(_reset),
       );
+    }
+    return LevelResult.adapt(LevelOutcomeAdapter(
+      passed: false,
+      playedLevel: _levelPlayed,
+      advanceLadder: _ladder,
+      score: score,
+      details: details,
+      playNext: () => setState(_reset),
+    ));
+  }
 
   Widget _toolbar(BuildContext context) {
     final text = Theme.of(context).textTheme;

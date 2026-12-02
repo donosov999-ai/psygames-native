@@ -23,6 +23,7 @@ import 'chrome_art.dart';
 import 'game_clock.dart';
 import 'game_colors.dart';
 import 'game_outcome_adapter.dart';
+import 'game_pet.dart';
 import 'game_preset.dart';
 import 'game_shell.dart';
 import 'l10n.dart';
@@ -77,6 +78,7 @@ class LevelResult extends StatefulWidget {
        settingsKey = null,
        settingsLabel = null,
        waitForWin = false,
+       requireCertifiedAdvance = false,
        advanceLadder = null,
        layout = GameOutcomeLayout.screen,
        assert((onNext == null) != (nextUnavailable == null));
@@ -98,6 +100,7 @@ class LevelResult extends StatefulWidget {
     this.settingsLabel,
     this.report,
     this.waitForWin = false,
+    this.requireCertifiedAdvance = false,
     this.advanceLadder,
     this.layout = GameOutcomeLayout.screen,
   });
@@ -118,8 +121,10 @@ class LevelResult extends StatefulWidget {
           onSettings: a.settings,
           settingsKey: a.settingsKey,
           settingsLabel: a.settingsLabel,
-          auto: a.auto,
+          auto: a.auto && a.passed,
           waitForWin: a.waitForWin,
+          requireCertifiedAdvance:
+              a.advanceLadder != null && a.playedLevel != null,
           advanceLadder: a.advanceLadder,
           layout: a.layout,
         ),
@@ -135,7 +140,46 @@ class LevelResult extends StatefulWidget {
         ),
       };
 
+  /// For board games that save the player's win on the last move. A round
+  /// with help or owned by another flow may never announce a personal unlock.
+  factory LevelResult.recordedWin({
+    Key? key,
+    required bool counted,
+    required int playedLevel,
+    required LevelLadder ladder,
+    required VoidCallback next,
+    String? score,
+    Widget? details,
+  }) {
+    final owned = GamePreset.isWarmup || GamePreset.isTransit;
+    return LevelResult.adapt(
+      counted && !owned
+          ? LevelOutcomeAdapter(
+              passed: true,
+              playedLevel: playedLevel,
+              advanceLadder: ladder,
+              score: score,
+              details: details,
+              playNext: next,
+            )
+          : ReportOutcomeAdapter(
+              title: L.t('done'),
+              score: score,
+              details: details,
+              action: owned
+                  ? null
+                  : GameResultAction(
+                      label: L.t('retry'),
+                      icon: Icons.replay,
+                      onTap: next,
+                    ),
+            ),
+      key: key,
+    );
+  }
+
   final ReportOutcomeAdapter? report;
+  final bool requireCertifiedAdvance;
   final Key? titleKey;
   final Key? nextKey;
   final Key? settingsKey;
@@ -193,7 +237,8 @@ class _LevelResultState extends State<LevelResult>
   bool get _inlinePlay => widget.layout == GameOutcomeLayout.inline;
   late final AnimationController _countdown = AnimationController(
     vsync: this,
-    duration: _canTravel &&
+    duration:
+        _canTravel &&
             (_inlinePlay || _advanceLadder?.lastUnlock?.from == widget.level)
         ? VictoryTrailTiming.result
         : (widget.passed ? LevelResult.winDelay : LevelResult.failDelay),
@@ -236,7 +281,10 @@ class _LevelResultState extends State<LevelResult>
       _winReady(result) &&
       result.auto &&
       LevelResult.autoAdvance &&
-      !GamePreset.isWarmup;
+      !GamePreset.isWarmup &&
+      (!result.requireCertifiedAdvance || !GamePreset.isTransit) &&
+      (!result.requireCertifiedAdvance ||
+          _advanceLadder?.lastUnlock?.from == result.level);
 
   bool get _auto =>
       !_manualAfterMap &&
@@ -293,7 +341,12 @@ class _LevelResultState extends State<LevelResult>
   }
 
   void _onWinRecorded() {
-    if (!mounted || (!widget.waitForWin && !_canTravel)) return;
+    if (!mounted ||
+        (!widget.waitForWin &&
+            !_canTravel &&
+            !widget.requireCertifiedAdvance)) {
+      return;
+    }
     _resumeCountdown();
     setState(() {});
   }
@@ -317,7 +370,7 @@ class _LevelResultState extends State<LevelResult>
   /// Один уход с итога: автопереход, тап и кнопка не срабатывают дважды.
   void _go(VoidCallback? action) {
     if (_gone || _mapOpen || action == null || !mounted) return;
-    if (_unlock != null && ModalRoute.of(context)?.isCurrent == false) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
     _gone = true;
     _countdown.stop();
     final ladder = _advanceLadder;
@@ -401,7 +454,9 @@ class _LevelResultState extends State<LevelResult>
   String get _primaryLabel =>
       widget.nextLabel ??
       (widget.passed
-          ? (widget.level == null
+          ? (widget.level == null ||
+                    (widget.requireCertifiedAdvance &&
+                        _advanceLadder?.lastUnlock?.from != widget.level)
                 ? L.t('nextLabel')
                 : '${L.t('nextLabel')} · ${L.t('label_level_short')} ${widget.level! + 1}')
           : L.t('retry'));
@@ -451,7 +506,35 @@ class _LevelResultState extends State<LevelResult>
       );
     }
     if (!widget.passed) {
-      return Icon(Icons.replay_circle_filled_rounded, size: size, color: lost);
+      final state = PetHost.state;
+      final origin = PetHost.origin;
+      final fallback = Icon(
+        Icons.replay_circle_filled_rounded,
+        size: size,
+        color: lost,
+      );
+      if (state == null || origin == null || !GamePet.enabled(state)) {
+        return fallback;
+      }
+      final url = GamePet.frameUrl(origin, state, PetMood.bad);
+      return SizedBox.square(
+        key: const Key('level-result-retry-synapse'),
+        dimension: size,
+        child: HeaderPetFace(
+          frame: url,
+          frameless: true,
+          child: PetHost.retryingImage(
+            origin,
+            url,
+            (key) => Image.network(
+              url,
+              key: key,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback,
+            ),
+          ),
+        ),
+      );
     }
     if (!LevelResult.effects) {
       return Icon(Icons.emoji_events_rounded, size: size, color: won);
@@ -474,6 +557,31 @@ class _LevelResultState extends State<LevelResult>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget? _encouragement(BuildContext context) {
+    if (widget.report != null ||
+        widget.level == null ||
+        GamePreset.isWarmup ||
+        GamePreset.isTransit) {
+      return null;
+    }
+    final win = LevelLadder.lastWin.value;
+    if (widget.passed &&
+        (win == null ||
+            win.level != widget.level ||
+            win.gameId != _advanceLadder?.gameId)) {
+      return null;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        widget.passed ? L.t('levelResultPraise') : L.t('levelResultSupport'),
+        key: const Key('level-result-encouragement'),
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyMedium,
       ),
     );
   }
@@ -574,6 +682,11 @@ class _LevelResultState extends State<LevelResult>
                                 fontSize: 17,
                               ),
                             ),
+                            Text(
+                              L.t('levelResultPraise'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white),
+                            ),
                             const SizedBox(height: 4),
                             Semantics(
                               key: const Key('level-victory-earned-stars'),
@@ -671,6 +784,7 @@ class _LevelResultState extends State<LevelResult>
       board: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          ?_encouragement(context),
           _trail(),
           ?widget.details,
           if (widget.nextUnavailable case final unavailable?)
@@ -771,6 +885,7 @@ class _LevelResultState extends State<LevelResult>
                 textAlign: TextAlign.center,
               ),
             ],
+            ?_encouragement(context),
             _trail(),
             if (widget.report case final report? when report.stats.isNotEmpty)
               _classicStats(report.stats, roles.reward),

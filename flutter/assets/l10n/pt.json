@@ -1193,6 +1193,8 @@
 "levelDownRetry":"Desce para o nível {n} — de novo…",
 "levelMap":"Mapa de níveis",
 "levelOfMax":"Nível {n}/{max}",
+"levelResultPraise":"Muito bem!",
+"levelResultSupport":"Vá com calma e tente de novo.",
 "levelSector1":"Aquecimento",
 "levelSector10":"Acima das nuvens",
 "levelSector2":"Trilha",

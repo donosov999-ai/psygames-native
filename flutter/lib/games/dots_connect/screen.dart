@@ -40,6 +40,8 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   DotsGame? _game;
   DotsGame? _solutionPreview;
   bool _won = false;
+  bool? _countedWin;
+  int? _playedAt;
 
   /// Текст партии — из словаря модуля веба (`assets/l10n/dots-connect.json`): «Покрытие» есть
   /// только у этой игры, в общем словаре его нет.
@@ -68,15 +70,19 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   void _restart() => setState(() {
         LessonUsed.reset();
         _ladder.startIndependentAttempt();
+        _countedWin = null;
+        _playedAt = null;
         _game = DotsGame(_set!.byLevel(_playLevel));
         _solutionPreview = null;
         _won = false;
       });
 
-  Future<void> _next() async {
-    if (!_won || _solutionPreview != null) return;
-    await _ladder.win();
-    if (mounted) _restart();
+  Future<void> _finish(DotsGame game, Future<void> feedback) async {
+    final counted = await _ladder.win();
+    await feedback;
+    if (mounted && identical(game, _game) && _won) {
+      setState(() => _countedWin = counted);
+    }
   }
 
   void _showSolution() {
@@ -91,9 +97,13 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   }
 
   void _check() {
-    if (_solutionPreview == null && _game!.isWon && !_won) {
-      unawaited(_answerFeedback.show('answer', 'answer'));
-      setState(() => _won = true);
+    final game = _game;
+    if (_solutionPreview == null && game != null && game.isWon && !_won) {
+      setState(() {
+        _playedAt = _playLevel;
+        _won = true;
+      });
+      unawaited(_finish(game, _answerFeedback.show('answer', 'answer')));
     }
   }
 
@@ -156,24 +166,24 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
       // собирал уровень, и искать заново нечего.
       onLesson: level.solution.isEmpty ? null : _openLesson,
       hud: [
-        HudItem(label: L.t('level'), value: '$_playLevel', icon: Icons.flag_outlined),
+        HudItem(label: L.t('level'), value: '${_playedAt ?? _playLevel}', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(
             label: strings.t('hudCoverage'),
             value: '${(preview ?? game).filledCells}/${level.playableCells}',
             icon: Icons.grid_4x4),
       ],
-      // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень. Решённая
-      // доска остаётся под итогом — только смотреть. Победа в лестницу пишется, как и раньше, при переходе.
+      // Victory is recorded before presenting Next; the shared shell owns the trail.
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
-        child: _won
+        child: _countedWin != null
           ? SizedBox(
               height: h,
-              child: LevelResult(
-                passed: true,
-                level: _playLevel,
+              child: LevelResult.recordedWin(
+                counted: _countedWin!,
+                playedLevel: _playedAt!,
+                ladder: _ladder,
                 score: '${strings.t('hudCoverage')}: ${game.filledCells}/${level.playableCells}',
                 details: SizedBox(
                   height: h * 0.45,
@@ -181,7 +191,7 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
                     child: DotsBoard(level: level, game: game, fieldHeight: h * 0.45, onChanged: () {}),
                   ),
                 ),
-                onNext: _next,
+                next: _restart,
               ),
             )
           : preview != null
@@ -197,18 +207,18 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
                 onRetry: _restart,
               ),
             )
-          : DotsBoard(
+          : IgnorePointer(ignoring: _won, child: DotsBoard(
               level: level,
               game: game,
               fieldHeight: h,
               onChanged: _check,
-            ),
+            )),
         ),
       auxRow: AuxBar(children: [
         AuxAction(
           icon: Icons.undo,
           label: L.t('btn_undo'),
-          onPressed: preview != null || game.paths.isEmpty
+          onPressed: _won || preview != null || game.paths.isEmpty
               ? null
               : () => setState(() => game.clearPath(game.paths.keys.last)),
         ),

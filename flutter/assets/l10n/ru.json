@@ -1193,6 +1193,8 @@
 "levelDownRetry":"Уровень ниже — {n}. Ещё раз…",
 "levelMap":"Карта уровней",
 "levelOfMax":"Уровень {n}/{max}",
+"levelResultPraise":"Отлично!",
+"levelResultSupport":"Не спеши. Попробуй ещё раз.",
 "levelSector1":"Разминка",
 "levelSector10":"Заоблачье",
 "levelSector2":"Тропа",

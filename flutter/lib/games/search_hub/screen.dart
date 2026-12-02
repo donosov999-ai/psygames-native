@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
 import 'groups.dart';
 
@@ -28,5 +29,8 @@ class SearchHubScreen extends StatelessWidget {
     isNative: isNative,
     modeGroups: searchModeGroups,
     modeHomes: true,
+    // Keep Schulte and proofreading's existing mode selectors and Mahjong's
+    // personal-resume path until their own setup adapters are migrated.
+    standaloneHomes: StandaloneGameHomes.search,
   );
 }

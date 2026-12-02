@@ -1214,6 +1214,8 @@ const t: Record<string, string> = {
   "eyeBreakTitle": "护眼小憩",
   "eyeBreakHint": "远眺，眨眨眼。让眼睛歇一歇——你已连玩 10 关。",
   "levelDone": "第 {n} 关通过！",
+  "levelResultPraise": "做得好！",
+  "levelResultSupport": "别着急，再试一次。",
   "levelAlmost": "第 {n} 关——差一点！",
   "cleanRunBadge": "🔥 连续 {n} 关全对",
   "levelStarting": "第 {n} 关启动中…",

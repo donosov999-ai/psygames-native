@@ -1193,6 +1193,8 @@
 "levelDownRetry":"Zurück auf Level {n} — noch mal …",
 "levelMap":"Levelkarte",
 "levelOfMax":"Level {n}/{max}",
+"levelResultPraise":"Gut gemacht!",
+"levelResultSupport":"Nimm dir Zeit und versuch es noch einmal.",
 "levelSector1":"Aufwärmen",
 "levelSector10":"Über den Wolken",
 "levelSector2":"Pfad",

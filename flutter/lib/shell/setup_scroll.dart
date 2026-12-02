@@ -7,6 +7,34 @@ import 'package:flutter/material.dart';
 
 import 'l10n.dart';
 
+/// Static pre-game art. Opening setup must never mount a live game preview.
+class GameSetupPreview extends StatelessWidget {
+  const GameSetupPreview({super.key, required this.art, required this.fallback});
+
+  final String? art;
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: SizedBox(
+      width: double.infinity,
+      height: 146,
+      child: Center(
+        child: art == null
+            ? fallback
+            : Image.asset(
+                art!,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => fallback,
+              ),
+      ),
+    ),
+  );
+}
+
 class SetupScroll extends StatelessWidget {
   const SetupScroll({super.key, required this.height, required this.children, required this.onStart});
 

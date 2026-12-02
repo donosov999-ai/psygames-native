@@ -89,6 +89,31 @@ void main() {
     expect(log, ['next']);
   });
 
+  testWidgets('shared defeat encourages a manual retry without fake stars', (t) async {
+    final ladder = LevelLadder(gameId: 'test', store: MemoryLevelStore());
+    await ladder.load();
+    var retries = 0;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: LevelResult.adapt(LevelOutcomeAdapter(
+          passed: false,
+          playedLevel: 1,
+          advanceLadder: ladder,
+          score: '8 / 12',
+          playNext: () => retries++,
+        )),
+      ),
+    ));
+    expect(find.text(L.t('levelResultSupport')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-leave')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    await t.pump(const Duration(seconds: 5));
+    expect(retries, 0);
+    await t.tap(find.byKey(const Key('level-result-next')));
+    await t.pump();
+    expect(retries, 1);
+  });
+
   testWidgets('тап по итогу — сразу, не дожидаясь отсчёта', (t) async {
     final log = await pump(t, passed: true);
     await t.tap(find.byKey(const Key('level-result-score')));

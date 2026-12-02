@@ -43,6 +43,7 @@ class _SubmarinesScreenState extends State<SubmarinesScreen> {
   int _levelNo = 1;
   bool _over = false;
   bool _won = false;
+  bool _countedWin = false;
 
   /// Исход записан лестницей — можно показать итог: до того он не знает, взят ли уровень.
   bool _settled = false;
@@ -79,6 +80,7 @@ class _SubmarinesScreenState extends State<SubmarinesScreen> {
     _board = SubBoard.deal(_levelNo, _rnd);
     _over = false;
     _won = false;
+    _countedWin = false;
     _settled = false;
     _startedMs = gameNow();
   }
@@ -116,8 +118,9 @@ class _SubmarinesScreenState extends State<SubmarinesScreen> {
     unawaited(
       _answerFeedback.show('answer', passed ? 'answer' : null, right: passed),
     );
+    var counted = false;
     if (passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: score,
         timeSeconds: seconds,
         errors: misses,
@@ -131,9 +134,10 @@ class _SubmarinesScreenState extends State<SubmarinesScreen> {
         details: details,
       );
     }
-    if (!mounted) return;
+    if (!mounted || !identical(b, _board)) return;
     setState(() {
       _won = passed;
+      _countedWin = counted;
       _settled = true;
     });
   }
@@ -230,13 +234,28 @@ class _SubmarinesScreenState extends State<SubmarinesScreen> {
 
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
   /// Раскрытый флот остаётся виден — уменьшенной доской в подробностях итога.
-  Widget _result(SubBoard b, double h) => LevelResult(
-    passed: _won,
-    level: _levelNo,
-    score: '${L.t('subShots')} ${b.sea.shots.length}/${b.budget}',
-    details: SizedBox(height: math.min(h * 0.42, 260), child: _sea(b)),
-    onNext: () => setState(_newLevel),
-  );
+  Widget _result(SubBoard b, double h) {
+    final score = '${L.t('subShots')} ${b.sea.shots.length}/${b.budget}';
+    final details = SizedBox(height: math.min(h * 0.42, 260), child: _sea(b));
+    if (_won) {
+      return LevelResult.recordedWin(
+        counted: _countedWin,
+        playedLevel: _levelNo,
+        ladder: _ladder,
+        score: score,
+        details: details,
+        next: () => setState(_newLevel),
+      );
+    }
+    return LevelResult.adapt(LevelOutcomeAdapter(
+      passed: false,
+      playedLevel: _levelNo,
+      advanceLadder: _ladder,
+      score: score,
+      details: details,
+      playNext: () => setState(_newLevel),
+    ));
+  }
 }
 
 enum _Art { parity, finish, heat }

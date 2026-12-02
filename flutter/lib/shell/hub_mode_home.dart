@@ -9,10 +9,13 @@ import '../games/puzzles/ladder.dart';
 import '../games/traffic_jam/screen.dart' show loadTrafficJamBank;
 import 'aurora_glass.dart';
 import 'chrome_art.dart';
+import 'game_pet.dart';
 import 'game_shell.dart' show GameExit, GameHeaderBug;
 import 'hub_mode_picker.dart';
 import 'l10n.dart';
 import 'level_map.dart';
+import 'level_rules.dart';
+import 'setup_scroll.dart';
 import 'shared_level_store.dart';
 import 'shared_state.dart';
 import 'tab_chrome.dart';
@@ -62,6 +65,7 @@ class _HubModeHomeState extends State<HubModeHome> {
   bool get _hasKidsInput => _route.path == '/games/kids-sort';
   bool get _hasGoodsSet => _route.path == '/games/goods-sort';
   late final _goods = _loadGoods();
+  late final _sharedRules = LevelRules.load();
 
   Future<({GoodsSets sets, int reached, String current})?> _loadGoods() async {
     try {
@@ -171,24 +175,12 @@ class _HubModeHomeState extends State<HubModeHome> {
   Widget _preview(BuildContext context) {
     final theme = Theme.of(context);
     final art = _mode.art;
-    return Card(
+    return GameSetupPreview(
       key: const Key('hub-mode-home-preview'),
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: 146,
-        child: Center(
-          child: HubModeHome._hasDuration(_mode)
-              ? Text('37 + 23 = ?', style: theme.textTheme.headlineLarge)
-              : art == null
-              ? Icon(_mode.icon, size: 56)
-              : Image.asset(
-                  art,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => Icon(_mode.icon, size: 56),
-                ),
-        ),
-      ),
+      art: art,
+      fallback: HubModeHome._hasDuration(_mode)
+          ? Text('37 + 23 = ?', style: theme.textTheme.headlineLarge)
+          : Icon(_mode.icon, size: 56),
     );
   }
 
@@ -225,6 +217,56 @@ class _HubModeHomeState extends State<HubModeHome> {
     },
   );
 
+  Widget _levelTrail() => FutureBuilder(
+    future: _progress,
+    builder: (context, snapshot) {
+      final progress = snapshot.data;
+      if (progress == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: LevelSetupTrail(
+          current: _selectedLevel ?? progress.current,
+          best: progress.best,
+          last: progress.last,
+          stars: progress.stars,
+          onPick: (value) => setState(() => _selectedLevel = value),
+        ),
+      );
+    },
+  );
+
+  Widget _selectedLevelRules() => FutureBuilder(
+    future: _progress,
+    builder: (context, progress) {
+      final level = _selectedLevel ?? progress.data?.current;
+      final key = _mode.levelKey;
+      if (level == null || key == null) return const SizedBox.shrink();
+      return FutureBuilder(
+        future: _sharedRules,
+        builder: (context, _) {
+          final rule = LevelRules.activeKey(key, level);
+          if (rule == null || !LevelRules.hasText(key, rule)) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            key: const Key('hub-mode-selected-level-rule'),
+            padding: const EdgeInsets.only(top: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  L.t(LevelRules.textKey(key, rule, 'title')),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Text(L.t(LevelRules.textKey(key, rule, 'rule'))),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -256,6 +298,7 @@ class _HubModeHomeState extends State<HubModeHome> {
             title: _mode.name,
             leading: back,
             maxTitleLines: 1,
+            petKey: const Key('hub-mode-home-synapse'),
             trailingAction: Row(
               mainAxisSize: MainAxisSize.min,
               children: [?rules, ?bug],
@@ -272,11 +315,8 @@ class _HubModeHomeState extends State<HubModeHome> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (aurora) ...[
-                    Text(_mode.name, style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 12),
-                  ],
                   _preview(context),
+                  if (_mode.levelKey != null && !_spatialFree) _levelTrail(),
                   if (_mode.description.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(_mode.description),
@@ -335,23 +375,8 @@ class _HubModeHomeState extends State<HubModeHome> {
                           setState(() => _spatialFree = value),
                     ),
                   ],
-                  if (!_spatialFree) const SizedBox(height: 18),
-                  if (!_spatialFree)
-                    FutureBuilder(
-                      future: _progress,
-                      builder: (context, snapshot) {
-                        final progress = snapshot.data;
-                        if (progress == null) return const SizedBox.shrink();
-                        return LevelSetupTrail(
-                          current: _selectedLevel ?? progress.current,
-                          best: progress.best,
-                          last: progress.last,
-                          stars: progress.stars,
-                          onPick: (value) =>
-                              setState(() => _selectedLevel = value),
-                        );
-                      },
-                    ),
+                  if (_mode.levelKey != null && !_spatialFree)
+                    _selectedLevelRules(),
                 ],
               ),
             ),
@@ -398,7 +423,19 @@ class _HubModeHomeState extends State<HubModeHome> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              actions: [?rules, ?bug],
+              actions: [
+                if (PetHost.ready && GamePet.enabled(widget.state))
+                  GamePet(
+                    key: const Key('hub-mode-home-synapse'),
+                    state: widget.state,
+                    origin: PetHost.origin!,
+                    size: GamePet.headerSize,
+                    focusFace: true,
+                    framelessFace: true,
+                  ),
+                ?rules,
+                ?bug,
+              ],
             ),
       body: aurora
           ? DecoratedBox(

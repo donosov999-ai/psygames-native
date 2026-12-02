@@ -6,6 +6,9 @@ import 'catalog.dart';
 import 'design_template.dart';
 import 'catalog_kit.dart';
 import 'game_tile.dart';
+import 'hub_art.dart';
+import 'hub_mode_home.dart';
+import 'hub_mode_picker.dart';
 import 'hub_screen.dart';
 import 'profile_order.dart';
 import 'playing_affinity.dart';
@@ -13,6 +16,7 @@ import 'l10n.dart';
 import 'profiles.dart';
 import 'recent_plays.dart';
 import 'shared_state.dart';
+import 'standalone_game_homes.dart';
 import 'tab_chrome.dart';
 import 'web_theme.dart';
 
@@ -39,6 +43,7 @@ class CatalogScreen extends StatefulWidget {
     this.initialFilter,
     this.embedded = false,
     this.onOpen,
+    this.standaloneGameHomes = false,
   });
 
   final SharedState state;
@@ -55,6 +60,7 @@ class CatalogScreen extends StatefulWidget {
 
   /// Кто открывает игру. Нет — экран снимается и отдаёт маршрут наверх ([HubCardTap]).
   final void Function(String route)? onOpen;
+  final bool standaloneGameHomes;
 
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
@@ -67,6 +73,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   CatalogFilter? _filter;
   final _search = TextEditingController();
   final _list = ScrollController();
+  bool _openingSetup = false;
   ({String profile, String? sessions, String? launches})? _usage;
 
   void _onHistory() {
@@ -123,8 +130,52 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   String? _iconFile(CatalogEntry e) => _kit!.iconFile(e);
 
-  void _open(CatalogEntry e) {
-    _openRoute(e.route);
+  Future<void> _open(CatalogEntry e) async {
+    if (!widget.standaloneGameHomes ||
+        e.hub ||
+        !StandaloneGameHomes.all.contains(e.route)) {
+      _openRoute(e.route);
+      return;
+    }
+    if (_openingSetup) return;
+    _openingSetup = true;
+    try {
+      Map<String, dynamic> art = const {};
+      try {
+        art = await HubArt.load();
+      } catch (_) {
+        // A missing art index must not remove an entry point.
+      }
+      if (!mounted) return;
+      final result = await Navigator.of(context).push<HubModeHomeChoice>(
+        MaterialPageRoute(
+          builder: (context) => HubModeHome(
+            state: widget.state,
+            mode: (
+              route: e.route,
+              name: e.name,
+              description: e.desc,
+              art: HubArt.resolve(art, e.route, Theme.of(context).brightness),
+              icon: hubIcon(e.icon),
+              level: null,
+              levelKey: StandaloneGameHomes.levelKey(e.route),
+            ),
+          ),
+        ),
+      );
+      if (!mounted || result == null) return;
+      if (result.tab case final tab?) {
+        _openRoute(tab);
+      } else {
+        final uri = Uri.parse(e.route);
+        _openRoute(uri.replace(queryParameters: {
+          ...uri.queryParameters,
+          ...result.params,
+        }).toString());
+      }
+    } finally {
+      _openingSetup = false;
+    }
   }
 
   void _openRoute(String route) {

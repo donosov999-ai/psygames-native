@@ -1931,28 +1931,13 @@ class _SudokuScreenState extends State<SudokuScreen> {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: math.max(0, height - 36)),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Column(children: [
-                Text(L.t('sudokuDesc'), textAlign: TextAlign.center),
-                const SizedBox(height: 18),
-                SetupChoice<SudokuRoad>(
-                  label: L.t('difficultyLabel'),
-                  options: [
-                    for (final option in SudokuRoad.values)
-                      (option, L.t(sudokuRoadNameKey(option)), 'setup-road-${option.name}'),
-                  ],
-                  value: road,
-                  onPick: (option) {
-                    if (_startingFromSetup) return;
-                    setState(() {
-                      _setupRoad = option;
-                      _setupPick = null;
-                    });
-                  },
-                ),
-              ]),
+              GameSetupPreview(
+                key: const Key('sudoku-setup-preview'),
+                art: 'assets/hub_art/${Theme.of(context).brightness.name}/sudoku.webp',
+                fallback: const Icon(Icons.grid_on, size: 56),
+              ),
               Padding(
                 padding: const EdgeInsets.only(top: 18),
                 child: FutureBuilder<Map<int, int>>(
@@ -1969,6 +1954,24 @@ class _SudokuScreenState extends State<SudokuScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: 18),
+              SetupChoice<SudokuRoad>(
+                label: L.t('difficultyLabel'),
+                options: [
+                  for (final option in SudokuRoad.values)
+                    (option, L.t(sudokuRoadNameKey(option)), 'setup-road-${option.name}'),
+                ],
+                value: road,
+                onPick: (option) {
+                  if (_startingFromSetup) return;
+                  setState(() {
+                    _setupRoad = option;
+                    _setupPick = null;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              Text(L.t('sudokuDesc'), textAlign: TextAlign.center),
             ],
           ),
         ),

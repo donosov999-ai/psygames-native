@@ -144,6 +144,7 @@ import '../games/rhythm_pitch/screen.dart';
 import 'catalog.dart';
 import 'catalog_screen.dart';
 import 'hub_screen.dart';
+import 'standalone_game_homes.dart';
 import 'warmup_bridge.dart';
 import 'warmup_step_bridge.dart';
 import 'warmup_owner.dart';
@@ -308,6 +309,7 @@ class HybridApp extends StatefulWidget {
               icon: Icons.apps,
               gradient: const [Color(0xFF3B2F7A), Color(0xFF5B4D9E)],
               isNative: native.containsKey,
+              standaloneHomes: StandaloneGameHomes.sudoku,
             ),
         '/games/sudoku-samurai': (s) => SamuraiScreen(state: s),
         '/games/sudoku-fractal': (s) => FractalScreen(state: s),
@@ -1921,6 +1923,7 @@ class _HybridAppState extends State<HybridApp> {
                 initialQuery: _catalogQuery,
                 initialFilter: _catalogFilter,
                 onOpen: _openFromCatalog,
+                standaloneGameHomes: true,
               )
             else
               const SizedBox.shrink(),

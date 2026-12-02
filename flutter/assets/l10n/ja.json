@@ -1193,6 +1193,8 @@
 "levelDownRetry":"レベル {n} に下がってもう一度…",
 "levelMap":"レベルマップ",
 "levelOfMax":"レベル {n}/{max}",
+"levelResultPraise":"よくできました！",
+"levelResultSupport":"焦らず、もう一度やってみよう。",
 "levelSector1":"ウォームアップ",
 "levelSector10":"雲の上",
 "levelSector2":"小道",

@@ -1392,6 +1392,8 @@ const t: Record<string, string> = {
   "eyeBreakTitle": "눈 휴식",
   "eyeBreakHint": "먼 곳을 보고 눈을 깜빡이세요. 10레벨 연속 플레이 중 — 눈을 쉬게 해 주세요.",
   "levelDone": "레벨 {n} 클리어!",
+  "levelResultPraise": "잘했어요!",
+  "levelResultSupport": "천천히 다시 해 보세요.",
   "levelAlmost": "레벨 {n} — 아쉬워요!",
   "cleanRunBadge": "🔥 무실수 {n}연속",
   "levelStarting": "레벨 {n} 시작 중…",

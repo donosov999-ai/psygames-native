@@ -1193,6 +1193,8 @@
 "levelDownRetry":"降到第 {n} 关——再来一次…",
 "levelMap":"关卡地图",
 "levelOfMax":"关卡 {n}/{max}",
+"levelResultPraise":"做得好！",
+"levelResultSupport":"别着急，再试一次。",
 "levelSector1":"热身",
 "levelSector10":"云端",
 "levelSector2":"小径",

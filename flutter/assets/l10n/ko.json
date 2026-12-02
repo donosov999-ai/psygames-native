@@ -1193,6 +1193,8 @@
 "levelDownRetry":"레벨 {n}로 내려가요 — 한 번 더…",
 "levelMap":"레벨 지도",
 "levelOfMax":"레벨 {n}/{max}",
+"levelResultPraise":"잘했어요!",
+"levelResultSupport":"천천히 다시 해 보세요.",
 "levelSector1":"워밍업",
 "levelSector10":"구름 위",
 "levelSector2":"오솔길",

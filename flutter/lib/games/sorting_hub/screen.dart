@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
 
 /// РАЗВИЛКА «СОРТИРОВКА» — тонкий маршрут поверх общего хаба, как в вебе.
@@ -19,20 +20,7 @@ class SortingHubScreen extends StatelessWidget {
 
   // Keep the registered card/engine identities. Entry homes don't regroup
   // the exercises or touch routes that the workout host calls directly.
-  static const homeRoutes = {
-    '/games/goods-sort',
-    '/games/water-sort',
-    '/games/ball-sort',
-    '/games/nut-sort',
-    '/games/cake-sort',
-    '/games/pizza-sort',
-    '/games/hanoi',
-    '/games/tower-london',
-    '/games/puzzles?mode=Flood',
-    '/games/puzzles?mode=Same%20Game',
-    '/games/animal-queue',
-    '/games/kids-sort',
-  };
+  static const homeRoutes = StandaloneGameHomes.sorting;
 
   @override
   Widget build(BuildContext context) => HubScreen(

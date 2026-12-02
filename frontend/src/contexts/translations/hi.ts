@@ -1217,6 +1217,8 @@ const t: Record<string, string> = {
   "eyeBreakTitle": "आंखों का विराम",
   "eyeBreakHint": "दूर देखें, पलकें झपकाएं। आंखों को आराम दें — आप लगातार 10 स्तर खेल चुके हैं।",
   "levelDone": "स्तर {n} पूरा!",
+  "levelResultPraise": "बहुत बढ़िया!",
+  "levelResultSupport": "आराम से फिर कोशिश करें।",
   "levelAlmost": "स्तर {n} — लगभग!",
   "cleanRunBadge": "🔥 {n} क्लीन की सीरीज़",
   "levelStarting": "स्तर {n} शुरू हो रहा है…",

@@ -1214,6 +1214,8 @@ const t: Record<string, string> = {
   "eyeBreakTitle": "Pausa para os olhos",
   "eyeBreakHint": "Olhe para longe, pisque. Deixe os olhos descansarem — você já jogou 10 níveis seguidos.",
   "levelDone": "Nível {n} concluído!",
+  "levelResultPraise": "Muito bem!",
+  "levelResultSupport": "Vá com calma e tente de novo.",
   "levelAlmost": "Nível {n} — quase!",
   "cleanRunBadge": "🔥 Série de {n} limpos",
   "levelStarting": "Iniciando o nível {n}…",

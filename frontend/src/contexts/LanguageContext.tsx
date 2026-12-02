@@ -3246,6 +3246,8 @@ const translations: Translations = {
   eyeBreakTitle: { ru: 'Передышка для глаз', en: 'Eye break' },
   eyeBreakHint: { ru: 'Посмотри вдаль, поморгай. Дай глазам отдохнуть от азарта — играешь 10-й уровень подряд.', en: 'Look into the distance, blink. Let your eyes rest — you’ve played 10 levels in a row.' },
   levelDone: { ru: 'Уровень {n} пройден!', en: 'Level {n} done!' },
+  levelResultPraise: { ru: 'Отлично!', en: 'Well done!' },
+  levelResultSupport: { ru: 'Не спеши. Попробуй ещё раз.', en: 'Take your time and try again.' },
   // Числовой забег (перенос LOCAL 0.4 от psygames-codex-mac, 12.09.2026).
   numberRun: { ru: 'Числовой забег', en: 'Number Run' },
   numberRunRule: {

@@ -1193,6 +1193,8 @@
 "levelDownRetry":"Down to level {n} — retry…",
 "levelMap":"Level map",
 "levelOfMax":"Level {n}/{max}",
+"levelResultPraise":"Well done!",
+"levelResultSupport":"Take your time and try again.",
 "levelSector1":"Warm-up",
 "levelSector10":"Above the Clouds",
 "levelSector2":"Trail",

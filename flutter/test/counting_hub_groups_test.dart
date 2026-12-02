@@ -159,11 +159,20 @@ void main() {
       await t.tap(gear);
       await t.pumpAndSettle();
       expect(find.byType(MathSprintScreen), findsNothing);
-      expect(find.text('37 + 23 = ?'), findsOneWidget);
+      final preview = find.byKey(const Key('hub-mode-home-preview'));
+      final image = t.widget<Image>(
+        find.descendant(of: preview, matching: find.byType(Image)),
+      );
+      expect((image.image as AssetImage).assetName, endsWith('/math-sprint.webp'));
+      final trail = find.byType(LevelSetupTrail);
+      final duration = find.byKey(const Key('hub-mode-duration-30'));
+      expect(t.getBottomLeft(preview).dy, lessThan(t.getTopLeft(trail).dy));
+      expect(t.getBottomLeft(trail).dy, lessThan(t.getTopLeft(duration).dy));
       expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).stars, {
         1: 3,
       });
-      await t.tap(find.byKey(const Key('hub-mode-duration-30')));
+      await t.ensureVisible(duration);
+      await t.tap(duration);
       await t.pageBack();
       await t.pumpAndSettle();
       expect(t.widget<ListTile>(options).selected, isTrue);

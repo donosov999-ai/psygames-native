@@ -113,6 +113,13 @@ void main() {
           board.onChanged();
         }
         await tester.pump();
+        if (dots) {
+          expect(reports, hasLength(1), reason: 'winning is saved at the last move');
+          await tester.pump(const Duration(milliseconds: 650));
+          await tester.pump();
+          expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+          expect(find.byKey(const Key('level-result-encouragement')), findsOneWidget);
+        }
         expect(find.byType(LevelResult), findsOneWidget);
         await tester.tap(find.byKey(const Key('level-result-next')));
         await tester.pumpAndSettle();

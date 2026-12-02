@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
 import 'groups.dart';
 
@@ -28,6 +29,7 @@ class CountingHubScreen extends StatelessWidget {
     isNative: isNative,
     modeGroups: countingModeGroups,
     modeHomes: true,
+    standaloneHomes: StandaloneGameHomes.counting,
     sections: countingSections,
     otherSectionTitle: 'countingBlockOther',
   );
