@@ -333,6 +333,59 @@ describe('щит серии: чинит серию, а не кошелёк', () 
     const before = await getTokens(pid);
     await repairCheckInStreak(pid);
     expect(await getTokens(pid)).toBe(before);
+    const stored = JSON.parse((await AsyncStorage.getItem('psygames_streak_v1'))!);
+    expect(stored[pid].awardedToday).toBe(15);
+  });
+
+  it('параллельные открытия главной начисляют и записывают бонус один раз', async () => {
+    const pid = 'checkin-parallel';
+    const before = await getTokens(pid);
+    const results = await Promise.all([
+      dailyCheckIn(pid), dailyCheckIn(pid), dailyCheckIn('another-profile'),
+    ]);
+    expect(results.map((result) => result.awarded)).toEqual([15, 0, 15]);
+    expect(await getTokens(pid)).toBe(before + 15);
+    const stored = JSON.parse((await AsyncStorage.getItem('psygames_streak_v1'))!);
+    expect(stored[pid].awardedToday).toBe(15);
+    expect(stored['another-profile'].awardedToday).toBe(15);
+  });
+
+  it('сбой кошелька не показывает бонус и не забирает следующий шанс', async () => {
+    const pid = 'checkin-wallet-fail';
+    const before = await getTokens(pid);
+    const setItem = jest.mocked(AsyncStorage.setItem);
+    const save = setItem.getMockImplementation()!;
+    setItem.mockImplementation(async (key, value) => {
+      if (key === 'psygames_tokens_v1') throw new Error('test wallet write failure');
+      return save(key, value);
+    });
+    try {
+      expect((await dailyCheckIn(pid)).isNew).toBe(false);
+      expect(await getTokens(pid)).toBe(before);
+      const saved = JSON.parse((await AsyncStorage.getItem('psygames_streak_v1')) ?? '{}');
+      expect(saved[pid]).toBeUndefined();
+    } finally { setItem.mockImplementation(save); }
+    expect(await dailyCheckIn(pid)).toEqual({ streak: 1, awarded: 15, isNew: true });
+    expect(await getTokens(pid)).toBe(before + 15);
+  });
+
+  it('сбой сохранения квитанции после кошелька не выдаёт второй бонус', async () => {
+    const pid = 'checkin-receipt-fail';
+    const before = await getTokens(pid);
+    const setItem = jest.mocked(AsyncStorage.setItem);
+    const save = setItem.getMockImplementation()!;
+    setItem.mockImplementation(async (key, value) => {
+      if (key === 'psygames_streak_v1') throw new Error('test receipt write failure');
+      return save(key, value);
+    });
+    try {
+      expect((await dailyCheckIn(pid)).isNew).toBe(false);
+      expect(await getTokens(pid)).toBe(before + 15);
+    } finally { setItem.mockImplementation(save); }
+    const result = await dailyCheckIn(pid);
+    expect(result).toEqual({ streak: 1, awarded: 15, isNew: true });
+    expect(await getTokens(pid)).toBe(before + 15);
+    expect((await dailyCheckIn(pid)).isNew).toBe(false);
   });
 
   it('целую серию чинить нечего — щит нечего тратить', async () => {

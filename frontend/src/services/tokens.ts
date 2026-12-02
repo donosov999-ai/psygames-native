@@ -3,29 +3,44 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const KEY = 'psygames_tokens_v1';
-let cache: Record<string, number> | null = null;
+type Wallet = Record<string, number>;
+let cache: Wallet | null = null;
+let walletWrites = Promise.resolve();
 
-async function load(): Promise<Record<string, number>> {
-  if (cache) return cache;
-  try {
-    const raw = await AsyncStorage.getItem(KEY);
-    cache = raw ? (JSON.parse(raw) as Record<string, number>) : {};
-  } catch { cache = {}; }
-  return cache;
+async function readWallet(): Promise<Wallet> {
+  const raw = await AsyncStorage.getItem(KEY);
+  const data = raw === null ? {} : JSON.parse(raw);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Invalid wallet data');
+  }
+  return data as Wallet;
+}
+
+function editWallet<T>(edit: (wallet: Wallet) => { changed: boolean; value: T }): Promise<T> {
+  const pending = walletWrites.then(async () => {
+    // Read again: Flutter can also have written this shared key.
+    const wallet = await readWallet();
+    const result = edit(wallet);
+    if (result.changed) await AsyncStorage.setItem(KEY, JSON.stringify(wallet));
+    cache = wallet;
+    return result.value;
+  });
+  walletWrites = pending.then(() => {}, () => {});
+  return pending;
 }
 
 export async function getTokens(profileId: string): Promise<number> {
-  const c = await load();
-  return c[profileId] ?? 0;
+  try { cache = await readWallet(); } catch { /* use the last valid snapshot */ }
+  return cache?.[profileId] ?? 0;
 }
 
 export async function addTokens(profileId: string, delta: number): Promise<number> {
   if (!profileId || !delta) return getTokens(profileId);
-  const c = await load();
-  const next = Math.max(0, (c[profileId] ?? 0) + Math.round(delta));
-  c[profileId] = next;
-  AsyncStorage.setItem(KEY, JSON.stringify(c)).catch(() => {});
-  return next;
+  return editWallet((wallet) => {
+    const next = Math.max(0, (wallet[profileId] ?? 0) + Math.round(delta));
+    wallet[profileId] = next;
+    return { changed: true, value: next };
+  }).catch(() => getTokens(profileId));
 }
 
 // Сколько токенов даёт сессия: счёт (победа) добавляет, ошибки штрафуют — но НИКОГДА
@@ -76,10 +91,12 @@ export function comboBonus(results: { score: number; errors: number }[]): { bonu
 // Потратить токены (покупка косметики). false если не хватает — баланс НЕ уходит в минус.
 export async function spendTokens(profileId: string, cost: number): Promise<boolean> {
   if (!profileId || cost <= 0) return true;
-  const cur = await getTokens(profileId);
-  if (cur < cost) return false;
-  await addTokens(profileId, -cost);
-  return true;
+  return editWallet((wallet) => {
+    const cur = wallet[profileId] ?? 0;
+    if (cur < cost) return { changed: false, value: false };
+    wallet[profileId] = Math.max(0, cur + Math.round(-cost));
+    return { changed: true, value: true };
+  }).catch(() => false);
 }
 
 // ── Уровень профиля от накопленных токенов (геймификация T1) — токены теперь ЧТО-ТО дают ──
@@ -111,7 +128,7 @@ export function checkInAward(streak: number): number {
 
 /** Оборванная серия: что именно потеряно и в какой день это обнаружено. */
 export interface BrokenStreak { len: number; at: string }
-interface StreakRec { last: string; streak: number; broken?: BrokenStreak }
+interface StreakRec { last: string; streak: number; awardedToday?: number; broken?: BrokenStreak }
 
 /**
  * Сколько очков стоит оборванная серия — максимум, который может вернуть «Щит серии».
@@ -144,14 +161,45 @@ export function checkInStreakMaxLoss(award: (streak: number) => number = checkIn
  * (`repairCheckInStreak`). Успешное продолжение серии `broken` стирает — иначе
  * щит однажды восстановил бы серию, оборванную полгода назад.
  */
-export async function dailyCheckIn(profileId: string): Promise<{ streak: number; awarded: number; isNew: boolean }> {
+let checkIns = Promise.resolve();
+
+function editStreak<T>(work: () => Promise<T>): Promise<T> {
+  const pending = checkIns.then(work);
+  checkIns = pending.then(() => {}, () => {});
+  return pending;
+}
+
+export function dailyCheckIn(profileId: string): Promise<{ streak: number; awarded: number; isNew: boolean }> {
+  // Home can refocus before an earlier check-in is saved. Every profile
+  // shares the same storage record, so serialize the read and write as a unit.
+  return editStreak(() => recordCheckIn(profileId));
+}
+
+async function creditCheckIn(profileId: string, today: Date, awarded: number): Promise<void> {
+  // Store the receipt marker in the SAME value as the balance. Existing
+  // Flutter/legacy readers look up the profile's number, so their format is
+  // unchanged. If publishing the streak receipt failed, a retry repairs it
+  // without depositing the award again.
+  const marker = `@daily-checkin:${profileId}`;
+  const stamp = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+  await editWallet((wallet) => {
+    if (wallet[marker] === stamp) return { changed: false, value: undefined };
+    wallet[profileId] = Math.max(0, (wallet[profileId] ?? 0) + awarded);
+    wallet[marker] = stamp;
+    return { changed: true, value: undefined };
+  });
+}
+
+async function recordCheckIn(profileId: string): Promise<{ streak: number; awarded: number; isNew: boolean }> {
+  if (!profileId) return { streak: 0, awarded: 0, isNew: false };
   try {
     const raw = await AsyncStorage.getItem(STREAK_KEY);
     const data: Record<string, StreakRec> = raw ? JSON.parse(raw) : {};
     const rec: StreakRec = data[profileId] || { last: '', streak: 0 };
-    const today = dayStr(new Date());
+    const now = new Date();
+    const today = dayStr(now);
     if (rec.last === today) return { streak: rec.streak, awarded: 0, isNew: false };
-    const y = new Date(); y.setDate(y.getDate() - 1);
+    const y = new Date(now.getTime()); y.setDate(y.getDate() - 1);
     const continued = rec.last === dayStr(y);
     const streak = continued ? rec.streak + 1 : 1;                // вчера → продолжаем, иначе сброс
     const awarded = checkInAward(streak);
@@ -159,9 +207,9 @@ export async function dailyCheckIn(profileId: string): Promise<{ streak: number;
     const broken: BrokenStreak | undefined = continued
       ? rec.broken
       : (rec.streak >= 2 ? { len: rec.streak, at: today } : undefined);
-    data[profileId] = broken ? { last: today, streak, broken } : { last: today, streak };
-    AsyncStorage.setItem(STREAK_KEY, JSON.stringify(data)).catch(() => {});
-    await addTokens(profileId, awarded);
+    await creditCheckIn(profileId, now, awarded);
+    data[profileId] = { last: today, streak, awardedToday: awarded, ...(broken ? { broken } : {}) };
+    await AsyncStorage.setItem(STREAK_KEY, JSON.stringify(data));
     return { streak, awarded, isNew: true };
   } catch { return { streak: 0, awarded: 0, isNew: false }; }
 }
@@ -194,7 +242,11 @@ export async function checkInStreakRepairable(profileId: string, now: Date = new
  * ⚠️ ЩИТ ВОЗВРАЩАЕТ СЕРИЮ, А НЕ ДЕНЬГИ. Сегодняшний бонус уже начислен по сброшенной
  * серии и не пересчитывается: иначе щит стал бы способом купить очки за очки.
  */
-export async function repairCheckInStreak(profileId: string, now: Date = new Date()): Promise<StreakRepair> {
+export function repairCheckInStreak(profileId: string, now: Date = new Date()): Promise<StreakRepair> {
+  return editStreak(() => repairStoredStreak(profileId, now));
+}
+
+async function repairStoredStreak(profileId: string, now: Date): Promise<StreakRepair> {
   const miss: StreakRepair = { ok: false, streak: 0, restoredFrom: 0, reason: 'intact' };
   if (!profileId) return miss;
   try {
@@ -208,7 +260,8 @@ export async function repairCheckInStreak(profileId: string, now: Date = new Dat
     // Оборванная серия + сегодняшний день: человек тренировался broken.len дней,
     // пропустил один и пришёл сегодня — честное продолжение это broken.len + 1.
     const streak = broken.len + 1;
-    data[profileId] = { last: rec.last, streak };
+    const { broken: _, ...receipt } = rec;
+    data[profileId] = { ...receipt, streak };
     await AsyncStorage.setItem(STREAK_KEY, JSON.stringify(data));
     return { ok: true, streak, restoredFrom: broken.len, reason: 'restored' };
   } catch { return miss; }

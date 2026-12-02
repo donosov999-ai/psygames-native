@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -21,6 +22,8 @@ import 'l10n.dart';
 import 'ion_icon.dart';
 import 'main_tab_backdrop.dart';
 import 'profiles.dart';
+import 'recent_plays.dart';
+import 'game_pet.dart' show GamePet;
 import 'screen_ui.dart';
 import 'shared_state.dart';
 import 'stats_model.dart' show cssUpper;
@@ -41,7 +44,7 @@ import 'weekly_rhythm.dart';
 /// 🔴 ВАРИАНТ Б (задача d6a60b02, шаг 7б): модель Главная считает САМА — входы из общей памяти
 /// (`home_inputs.dart`), сборка — `home_model.dart`, пересчёт по каждой записи в память. Страницу
 /// не ждёт. От модели веба (`services/homeModel.ts` → [ScreenUi]) берутся только события, хозяин
-/// которых пока веб: тосты бонуса входа, ставки и «Уровень N!», «есть обновление», облик питомца из
+/// которых пока веб: тосты ставки и «Уровень N!», «есть обновление», облик питомца из
 /// канала. Свой расчёт не удался — показывается модель веба, как раньше.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -100,7 +103,7 @@ List<_M> _list(Object? v) => v is List ? [for (final x in v) _map(x)] : const []
 String _s(Object? v) => v == null ? '' : '$v';
 double _d(Object? v, [double f = 0]) => v is num ? v.toDouble() : f;
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   CatalogKit? _kit;
 
   // ── Своя модель (вариант Б) ──
@@ -121,16 +124,18 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _kit = widget.kit;
     if (_kit == null) {
       CatalogKit.load().then((k) {
         if (mounted) setState(() => _kit = k);
       }).catchError((Object _) {});
     }
+    // History and the daily receipt are local even when the main model
+    // falls back to WebView. Keep them live in either mode.
+    widget.state.writes.addListener(_onWrite);
+    widget.state.addListener(_onProfile);
     if (widget.ownModel) {
-      widget.state.writes.addListener(_onWrite);
-      // Смена профиля и темы — сразу (на них перестраивается всё приложение).
-      widget.state.addListener(_onProfile);
       Future.wait([
         HomeInputsData.load(),
         HomeData.load(),
@@ -149,11 +154,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.state.writes.removeListener(_onWrite);
     widget.state.removeListener(_onProfile);
     _debounce?.cancel();
     _shown.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !widget.active) return;
+    _onProfile();
+    _act('refresh');
   }
 
   void _onWrite() {
@@ -193,6 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
         language: widget.state.language,
         colors: colors,
         winW: w,
+        reviewSavedGoal: true,
       );
       _memoKey = key;
       final model = withPageEvents(buildHomeModel(inputs, data.home), page);
@@ -228,6 +242,79 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       child: Text(L.t('rhythmReviewLegacy')),
+    );
+  }
+
+  List<Widget> _welcome(_M model) {
+    final catalog = _kit?.catalog;
+    final plays = catalog == null ? null : RecentPlays.read(widget.state, catalog);
+    final local = HomeScreen.wall(HomeScreen.now());
+    final date = '${local.year}-${local.month}-${local.day}';
+    final profile = widget.state.activeProfile;
+    Object? award;
+    try {
+      final receipt = _map(_map(jsonDecode(widget.state.get('psygames_streak_v1') ?? '{}'))[profile]);
+      if (receipt['last'] == date) award = receipt['awardedToday'];
+    } on FormatException {
+      // Old or unreadable local data must not fabricate a reward.
+    }
+    return [
+      if (award is int && award > 0) _loginBonus(model, award, plays),
+      if (plays != null)
+        RecentPlaysStrip(
+          key: const ValueKey('home-recently-played'),
+          games: plays.latest,
+          onOpen: widget.onOpen,
+        ),
+    ];
+  }
+
+  Widget _loginBonus(_M model, int award, RecentPlays? plays) {
+    final pet = GamePet.enabled(widget.state)
+        ? PetSpec.fromJson(_map(model['header'])['pet'])
+        : null;
+    final favourite = plays?.favourite;
+    return Card(
+      key: const ValueKey('home-login-bonus'),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (pet != null)
+                  PetFrames(spec: pet, origin: widget.origin, size: 44, still: true)
+                else
+                  const Icon(Icons.card_giftcard),
+                const SizedBox(width: 8),
+                Expanded(child: Text(
+                  L.f('homeLoginBonus', {'n': '$award'}),
+                  style: Theme.of(context).textTheme.titleSmall,
+                )),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  key: const ValueKey('home-login-workout'),
+                  onPressed: () => widget.onTab('/warmup-picker'),
+                  icon: const Icon(Icons.bolt_outlined),
+                  label: Text(L.t('warmupPickerTitle')),
+                ),
+                if (favourite != null)
+                  TextButton(
+                    key: const ValueKey('home-login-favourite'),
+                    onPressed: () => widget.onOpen(favourite.route),
+                    child: Text(L.f('homePlayFavourite', {'game': favourite.name})),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -318,6 +405,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       // счётчиков. Данные — те же `header` и карточка `warmup`; Classic — без изменений.
                       if (aurora) ..._auroraList(context, m, top!)
                       else ...[
+                        ..._welcome(m),
                         ?_coachTasks(),
                         for (final b in _list(m['blocks'])) _block(context, b),
                         WeeklyRhythmCard(state: widget.state),
@@ -328,7 +416,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ]),
             ),
-            if (_map(toasts['streak']).isNotEmpty) _toast(76, _map(toasts['streak']), emoji: '🎁'),
             if (_map(toasts['wager']).isNotEmpty) _toast(122, _map(toasts['wager'])),
             if (_map(toasts['levelUp']).isNotEmpty) _levelUp(_map(toasts['levelUp'])),
           ])),
@@ -385,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Widget> _auroraList(BuildContext context, _M m, AuroraHomeTop top) {
     const order = ['search', 'resume', '#stats', 'goal', 'today', 'reco', 'practices', 'favourites', 'ladder', 'chest', 'allForks'];
     final blocks = _list(m['blocks']);
-    final out = <Widget>[...top.modeAndUpdate(context), ?_auroraHero(m), ?_coachTasks()];
+    final out = <Widget>[...top.modeAndUpdate(context), ?_auroraHero(m), ..._welcome(m), ?_coachTasks()];
     final used = <int>{};
     for (final k in order) {
       if (k == '#stats') {

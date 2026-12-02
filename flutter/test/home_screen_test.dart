@@ -200,6 +200,55 @@ void main() {
     expect(key('goal-sheet'), findsNothing);
   });
 
+  testWidgets('Синапс показывает реальное начисление; действия ведут к зарядке и в любимую игру', (t) async {
+    final oldNow = HomeScreen.now;
+    final oldWall = HomeScreen.wall;
+    HomeScreen.now = () => DateTime.utc(2026, 12, 2).millisecondsSinceEpoch;
+    HomeScreen.wall = (ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    addTearDown(() {
+      HomeScreen.now = oldNow;
+      HomeScreen.wall = oldWall;
+    });
+    final profile = state.activeProfile;
+    await state.set('psygames_streak_v1', jsonEncode({profile: {
+      'last': '2026-12-2', 'streak': 2, 'awardedToday': 20,
+    }}));
+    await state.set('psygames_sessions', jsonEncode([
+      {'profile_id': profile, 'game_type': 'corsi', 'timestamp': '2026-12-01T10:00:00Z'},
+      {'profile_id': profile, 'game_type': 'math_sprint', 'timestamp': '2026-11-30T10:00:00Z'},
+      {'profile_id': profile, 'game_type': 'corsi', 'timestamp': '2026-11-29T10:00:00Z'},
+    ]));
+    await mount(t);
+    expect(key('goal-sheet'), findsNothing);
+    expect(find.text('Бонус за вход: +20 ⭐'), findsOneWidget);
+    expect(key('recent-/games/corsi'), findsOneWidget);
+    await t.tap(key('home-login-workout'));
+    await t.tap(key('home-login-favourite'));
+    expect(tabs, ['/warmup-picker']);
+    expect(opened, ['/games/corsi']);
+  });
+
+  testWidgets('Главная обновляет историю после новой сыгранной партии', (t) async {
+    await mount(t);
+    expect(find.text('Недавно сыгранные'), findsNothing);
+    final mode = key('recent-/games/sudoku?mode=junior');
+    await state.set('psygames_sessions', jsonEncode([
+      {
+        'profile_id': state.activeProfile,
+        'game_type': 'sudoku',
+        'mode': 'junior-2',
+        'timestamp': '2026-12-01T10:00:00Z',
+        'passed': false,
+      },
+    ]));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Недавно сыгранные'), findsOneWidget);
+    expect(mode, findsOneWidget);
+    expect(key('recent-/games/sudoku'), findsNothing);
+    await t.tap(mode);
+    expect(opened, ['/games/sudoku?mode=junior']);
+  });
+
   testWidgets('модели ещё нет — значок загрузки, а не пустой экран', (t) async {
     await t.pumpWidget(MaterialApp(
       home: HomeScreen(state: state, origin: '', onOpen: opened.add, onTab: tabs.add, onSwitcher: () {}, kit: null, ownModel: false),

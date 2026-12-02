@@ -73,6 +73,51 @@ void main() {
   });
 
   group('модель', () {
+    testWidgets('история под поиском берётся из партий, а не из открытий и рекомендаций', (t) async {
+      final routes = <String>[];
+      final id = state.activeProfile;
+      await state.set('psygames_sessions', jsonEncode([
+        {'profile_id': id, 'game_type': 'math_sprint', 'timestamp': '2026-11-30T11:00:00Z'},
+        {'profile_id': id, 'game_type': 'puzzles', 'mode': 'Bridges', 'timestamp': '2026-12-01T11:00:00Z'},
+        {'profile_id': id, 'game_type': 'anagrams_square', 'timestamp': '2026-11-29T11:00:00Z'},
+        {'profile_id': id, 'game_type': 'sudoku', 'timestamp': '2026-12-02T11:00:00Z', 'details': {'lesson': true}},
+        {'profile_id': 'chess', 'game_type': 'corsi', 'timestamp': '2026-12-02T12:00:00Z'},
+      ]));
+      await state.set('psygames_play_affinity_v1_$id', '[["/games/sudoku",1796130000000]]');
+      await _open(t, CatalogScreen(state: state, catalog: _catalog(), onOpen: routes.add, embedded: true));
+      final search = find.byKey(const ValueKey('catalog-search'));
+      final bridge = find.byKey(const ValueKey('recent-/games/puzzles?mode=Bridges'));
+      final math = find.byKey(const ValueKey('recent-/games/math-sprint'));
+      expect(t.getTopLeft(search).dy, lessThan(t.getTopLeft(bridge).dy));
+      final filter = find.byKey(const ValueKey('catalog-filter'));
+      expect(t.getBottomLeft(bridge).dy, lessThan(t.getTopLeft(filter).dy));
+      expect(find.byType(ActionChip).evaluate().take(2).map((e) => e.widget.key),
+          [const ValueKey('recent-/games/puzzles?mode=Bridges'), const ValueKey('recent-/games/math-sprint')]);
+      expect(math, findsOneWidget);
+      expect(find.byKey(const ValueKey('recent-/games/anagrams?mode=square')), findsOneWidget);
+      expect(find.byKey(const ValueKey('recent-/games/sudoku')), findsNothing);
+      expect(find.byKey(const ValueKey('recent-/games/corsi')), findsNothing);
+      await t.tap(bridge);
+      expect(routes, ['/games/puzzles?mode=Bridges']);
+      await _type(t, const ValueKey('catalog-search'), 'Sudoku');
+      expect(bridge, findsNothing);
+      await t.tap(find.byKey(const ValueKey('catalog-search-clear')));
+      await t.pump();
+      expect(bridge, findsOneWidget);
+      await state.set('psygames_active_profile', 'chess');
+      await t.pump();
+      expect(bridge, findsNothing);
+      expect(find.byKey(const ValueKey('recent-/games/corsi')), findsOneWidget);
+      final searchY = t.getTopLeft(search).dy;
+      await t.drag(find.byKey(const ValueKey('catalog-list')), const Offset(0, -350));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(search).dy, searchY);
+      final list = t.widget<ListView>(find.byKey(const ValueKey('catalog-list')));
+      expect(list.controller!.offset, greaterThan(0));
+      await _type(t, const ValueKey('catalog-search'), '/games/word-pairs');
+      expect(list.controller!.offset, 0);
+      expect(find.byKey(const ValueKey('catalog-row-/games/word-pairs')).hitTestable(), findsOneWidget);
+    });
     for (final (profile, route) in [
       ('chess', '/games/chess-hub'),
       ('vasilyeva', '/games/search-hub'),

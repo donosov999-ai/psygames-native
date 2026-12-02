@@ -66,7 +66,7 @@ void main() {
 
   test('🔴 знакомство не пройдено — окна цели нет (веб в этом случае уводит на /onboarding); старая отметка — пройдено', () async {
     final f = obj('test/fixtures/home_inputs_rich.json');
-    Future<Object?> sheetWith(Map<String, Object> storage) async {
+    Future<Object?> sheetWith(Map<String, Object> storage, {bool review = false}) async {
       SharedPreferences.setMockInitialValues(storage);
       final state = await SharedState.open();
       lang('ru');
@@ -79,12 +79,18 @@ void main() {
         language: 'ru',
         colors: const {},
         winW: 750,
+        reviewSavedGoal: review,
       );
       return inp['goalSheet'];
     }
 
     final storage = (f['storage']! as Map).cast<String, Object>();
-    expect(await sheetWith(storage), isNotNull, reason: 'отметка выбора есть — окно по поводу «неделя прошла»');
+    expect(await sheetWith(storage), isNotNull, reason: 'знакомство пройдено и две недели истекли');
+    final recent = {...storage, 'psygames_streak_goal_asked_nzt48': '2026-9-25'};
+    expect(await sheetWith(recent), isNull, reason: '13 дней ещё рано');
+    expect(await sheetWith(recent, review: true), isNotNull, reason: 'свою цель можно открыть вручную');
+    expect(await sheetWith({...recent}..remove('psygames_streak_goal_nzt48')), isNull,
+        reason: 'даже если не выбрали срок, недавнее предложение не повторяется');
     final notPicked = {...storage}..remove('psygames_onboarding_picked_nzt48');
     expect(await sheetWith(notPicked), isNull);
     expect(await sheetWith({...notPicked, 'psygames_onboarded': 'true'}), isNotNull, reason: 'старая отметка без новых — знакомство пройдено');

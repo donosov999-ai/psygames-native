@@ -35,6 +35,7 @@ class CatalogEntry {
     required this.descKey,
     required this.icon,
     this.id,
+    this.sessionType,
     this.skillKey,
     this.category,
     this.hub = false,
@@ -54,6 +55,7 @@ class CatalogEntry {
 
   /// `id` записи `GAMES`; у карточки, которой там нет, — `null`.
   final String? id;
+  final String? sessionType;
   final String? skillKey;
   final String? category;
 
@@ -182,6 +184,7 @@ class Catalog {
       for (final g in (catalog['games'] as List).cast<Map<String, dynamic>>())
         CatalogEntry(
           id: g['id'] as String,
+          sessionType: g['sessionType'] as String?,
           route: g['route'] as String,
           nameKey: g['nameKey'] as String? ?? '',
           descKey: g['descKey'] as String? ?? '',

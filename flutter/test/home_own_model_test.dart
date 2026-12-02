@@ -85,14 +85,15 @@ void main() {
     expect(key('goal-sheet'), findsNothing);
   });
 
-  testWidgets('события страницы — поверх своей модели: тост бонуса входа', (t) async {
+  testWidgets('устаревший тост не дублирует запись о бонусе входа', (t) async {
     await mount(t);
     ScreenUi.model(HomeScreen.route).value = {
       'toasts': {'streak': {'text': '+25 ⭐', 'bg': '#ef4444', 'fg': '#2b0c0c'}},
       'header': {'update': null},
     };
     await t.pump();
-    expect(find.text('+25 ⭐'), findsOneWidget);
+    expect(find.text('+25 ⭐'), findsNothing);
+    expect(key('home-login-bonus'), findsNothing, reason: 'нет начисления в общей памяти');
     // Своё остаётся своим: очки — из памяти, а не из страницы (в ней их нет вовсе).
     expect(find.descendant(of: key('home-tokens'), matching: find.text('${(rich['input']! as Map)['tokens']}')), findsOneWidget);
   });

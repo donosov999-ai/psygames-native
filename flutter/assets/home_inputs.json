@@ -767,7 +767,7 @@
    14,
    30
   ],
-  "askEveryDays": 7,
+  "askEveryDays": 14,
   "streakCountsFrom": 2,
   "maxLen": 90,
   "exampleKeys": [

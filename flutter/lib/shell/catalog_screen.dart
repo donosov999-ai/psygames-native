@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'main_tab_backdrop.dart';
 
 import 'catalog.dart';
@@ -10,6 +11,7 @@ import 'profile_order.dart';
 import 'playing_affinity.dart';
 import 'l10n.dart';
 import 'profiles.dart';
+import 'recent_plays.dart';
 import 'shared_state.dart';
 import 'tab_chrome.dart';
 import 'web_theme.dart';
@@ -48,7 +50,7 @@ class CatalogScreen extends StatefulWidget {
   /// Готовый каталог — для проб; в приложении грузится из ассетов.
   final Catalog? catalog;
 
-  /// Вкладка оболочки: без верхней панели, заголовок — в прокрутке, как на вебе.
+  /// Вкладка оболочки: с закреплённым поиском под верхней панелью.
   final bool embedded;
 
   /// Кто открывает игру. Нет — экран снимается и отдаёт маршрут наверх ([HubCardTap]).
@@ -64,12 +66,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String _query = '';
   CatalogFilter? _filter;
   final _search = TextEditingController();
+  final _list = ScrollController();
   ({String profile, String? sessions, String? launches})? _usage;
 
   void _onHistory() {
     final s = widget.state;
-    final next = (profile: s.activeProfile, sessions: s.get('psygames_sessions'),
-      launches: s.get('psygames_play_affinity_v1_${s.activeProfile}'));
+    final next = (
+      profile: s.activeProfile,
+      sessions: s.get('psygames_sessions'),
+      launches: s.get('psygames_play_affinity_v1_${s.activeProfile}'),
+    );
     if (next == _usage) return;
     _usage = next;
     if (mounted) setState(() {});
@@ -94,6 +100,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   void dispose() {
     widget.state.writes.removeListener(_onHistory);
     _search.dispose();
+    _list.dispose();
     super.dispose();
   }
 
@@ -117,11 +124,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String? _iconFile(CatalogEntry e) => _kit!.iconFile(e);
 
   void _open(CatalogEntry e) {
+    _openRoute(e.route);
+  }
+
+  void _openRoute(String route) {
     final open = widget.onOpen;
     if (open != null) {
-      open(e.route);
+      open(route);
     } else {
-      Navigator.of(context).pop(HubCardTap(e.route));
+      Navigator.of(context).pop(HubCardTap(route));
     }
   }
 
@@ -133,15 +144,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final web = WebTheme.of(context);
     final body = c == null
         ? const Center(child: CircularProgressIndicator())
-        : ListView(
-            key: const ValueKey('catalog-list'),
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (widget.embedded && !_aurora)
                 Padding(
-                  // Заголовок вкладки — как `app/games.tsx`: 24/800, сверху 8, снизу 14.
-                  padding: const EdgeInsets.only(top: 8, bottom: 14),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
                   child: Text(
                     L.t('tabGames'),
                     style: TextStyle(
@@ -150,36 +158,36 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       color: web.text,
                     ),
                   ),
-                )
-              else
-                const SizedBox(height: 8),
-              TextField(
-                key: const ValueKey('catalog-search'),
-                controller: _search,
-                // Поле — как единственное поле поиска веба (`HomeCatalogSearch.tsx`), не Material.
-                style: WebTheme.fieldText(context),
-                textInputAction: TextInputAction.search,
-                decoration: WebTheme.field(
-                  context,
-                  hint: L.t('catalogSearch'),
-                  suffix: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          key: const ValueKey('catalog-search-clear'),
-                          tooltip: L.t('clear'),
-                          icon: Icon(Icons.close, color: web.textSecondary),
-                          onPressed: () => setState(() {
-                            _search.clear();
-                            _query = '';
-                          }),
-                        ),
                 ),
-                onChanged: (v) => setState(() => _query = v),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  widget.embedded && !_aurora ? 0 : 8,
+                  16,
+                  8,
+                ),
+                child: _searchBox(context),
               ),
-              const SizedBox(height: 8),
-              _filterField(c),
-              const SizedBox(height: 12),
-              if (_searching) _flat(c) else _sections(c),
+              Expanded(
+                child: ListView(
+                  key: const ValueKey('catalog-list'),
+                  controller: _list,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    if (!_searching)
+                      RecentPlaysStrip(
+                        key: const ValueKey('catalog-recently-played'),
+                        games: RecentPlays.read(widget.state, c).latest,
+                        onOpen: _openRoute,
+                      ),
+                    _filterField(c),
+                    const SizedBox(height: 12),
+                    if (_searching) _flat(c) else _sections(c),
+                  ],
+                ),
+              ),
             ],
           );
     // Вкладка без своего Scaffold — поле ввода всё равно обязано стоять на Material.
@@ -198,10 +206,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       title: L.t('tabGames'),
                       subtitle: L
                           .t('catalogGamesModes')
-                          .replaceAll(
-                            '{n}',
-                            '${_gamesAndModes(c)}',
-                          ),
+                          .replaceAll('{n}', '${_gamesAndModes(c)}'),
                       subtitleKey: const ValueKey('catalog-count'),
                       settingsKey: const ValueKey('catalog-settings'),
                       onOpen: widget.onOpen,
@@ -217,6 +222,40 @@ class _CatalogScreenState extends State<CatalogScreen> {
       appBar: AppBar(title: Text(L.t('tabGames'))),
       body: body,
     );
+  }
+
+  Widget _searchBox(BuildContext context) => TextField(
+    key: const ValueKey('catalog-search'),
+    controller: _search,
+    style: WebTheme.fieldText(context),
+    textInputAction: TextInputAction.search,
+    decoration: WebTheme.field(
+      context,
+      hint: L.t('catalogSearch'),
+      suffix: _query.isEmpty
+          ? null
+          : IconButton(
+              key: const ValueKey('catalog-search-clear'),
+              tooltip: L.t('clear'),
+              icon: Icon(
+                Icons.close,
+                color: WebTheme.of(context).textSecondary,
+              ),
+              onPressed: () {
+                _search.clear();
+                _changeQuery('');
+              },
+            ),
+    ),
+    onChanged: _changeQuery,
+  );
+
+  void _changeQuery(String value) {
+    if (_query == value) return;
+    // The pinned field can be changed even deep down the catalogue. Show
+    // the first match instead of keeping the scroll offset of the old list.
+    if (_list.hasClients) _list.jumpTo(0);
+    setState(() => _query = value);
   }
 
   bool get _aurora =>
@@ -385,9 +424,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final preferredGames = ProfileOrder.rankedGames(widget.state.activeProfile);
     final affinity = PlayingAffinity.from(widget.state);
     final hubScores = affinity.hubs(c);
-    int activity(CatalogEntry e) => e.hub
-        ? (hubScores[e.route] ?? 0)
-        : affinity.score(e.route, e.id);
+    int activity(CatalogEntry e) =>
+        e.hub ? (hubScores[e.route] ?? 0) : affinity.score(e.route, e.id);
     final preferredCategories = [
       for (final route in preferredHubs)
         for (final g in shown)
@@ -395,7 +433,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
     ];
     final categories = PlayingAffinity.promote(
       ProfileOrder.first(c.categories, preferredCategories, (cat) => cat.id),
-      (cat) => shown.where((e) => e.category == cat.id)
+      (cat) => shown
+          .where((e) => e.category == cat.id)
           .fold(0, (int top, e) => activity(e) > top ? activity(e) : top),
     );
     List<CatalogEntry> inCategory(String id) => PlayingAffinity.promote([
@@ -413,8 +452,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     var entryIndex = 0;
     final entryOrder = <CatalogEntry, int>{
       for (final cat in categories)
-        for (final g in inCategory(cat.id))
-          g: entryIndex++,
+        for (final g in inCategory(cat.id)) g: entryIndex++,
     };
     return Column(
       key: const ValueKey('catalog-sections'),
@@ -432,11 +470,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     cat,
                     shown.where((g) => g.category == cat.id).length,
                   ),
-                  _grid(
-                    inCategory(cat.id),
-                    v.hubCount,
-                    entryOrder,
-                  ),
+                  _grid(inCategory(cat.id), v.hubCount, entryOrder),
                 ],
               ),
             ),
@@ -482,7 +516,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
     if (_query.trim().isEmpty && _filter?.value == CatalogFilter.hubsValue) {
       final scores = PlayingAffinity.from(widget.state).hubs(c);
       found = PlayingAffinity.promote(
-        ProfileOrder.first(sorted, ProfileOrder.hubs(widget.state.activeProfile), (card) => card.route),
+        ProfileOrder.first(
+          sorted,
+          ProfileOrder.hubs(widget.state.activeProfile),
+          (card) => card.route,
+        ),
         (card) => scores[card.route] ?? 0,
       );
     }

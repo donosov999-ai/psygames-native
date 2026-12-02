@@ -3106,6 +3106,9 @@ const translations: Translations = {
   unitMinShort: { ru: 'м', en: 'm' },
   allGames: { ru: 'Все игры', en: 'All games' },
   homeQuickAccess: { ru: 'Быстрый доступ', en: 'Quick access' },
+  homeRecentlyPlayed: { ru: 'Недавно сыгранные', en: 'Recently played', es: 'Jugados recientemente', de: 'Zuletzt gespielt', zh: '最近玩过', hi: 'हाल ही में खेले गए', pt: 'Jogados recentemente', fr: 'Joués récemment', it: 'Giocati di recente', ja: '最近プレイしたゲーム', ko: '최근에 플레이한 게임', ar: 'ألعاب لعبتها مؤخراً' },
+  homeLoginBonus: { ru: 'Бонус за вход: +{n} ⭐', en: 'Daily login bonus: +{n} ⭐', es: 'Bono diario de acceso: +{n} ⭐', de: 'Täglicher Anmeldebonus: +{n} ⭐', zh: '每日登录奖励：+{n} ⭐', hi: 'दैनिक लॉगिन बोनस: +{n} ⭐', pt: 'Bónus diário de acesso: +{n} ⭐', fr: 'Bonus de connexion du jour : +{n} ⭐', it: 'Bonus di accesso giornaliero: +{n} ⭐', ja: 'ログインボーナス：+{n} ⭐', ko: '일일 접속 보너스: +{n} ⭐', ar: 'مكافأة الدخول اليومية: +{n} ⭐' },
+  homePlayFavourite: { ru: 'Сыграть снова: {game}', en: 'Play again: {game}', es: 'Volver a jugar: {game}', de: 'Erneut spielen: {game}', zh: '再玩一次：{game}', hi: 'फिर खेलें: {game}', pt: 'Jogar de novo: {game}', fr: 'Rejouer : {game}', it: 'Gioca di nuovo: {game}', ja: 'もう一度プレイ：{game}', ko: '다시 플레이: {game}', ar: 'العب مجدداً: {game}' },
   totalPlayedCompleted: { ru: 'Всего сыграно: {n} игр (завершённых)', en: 'Total played: {n} games (completed)' },
   tokensLabel: { ru: 'Очки', en: 'Tokens' },
   // 🔴 ПОДПИСЬ НАЗЫВАЕТ ТО, ЧТО СЧИТАЕТ. Замер 23.09.2026 по отзыву с кадром

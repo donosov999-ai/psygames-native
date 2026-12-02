@@ -200,34 +200,6 @@
     "hidden": 0
    }
   ],
-  "goalSheet": {
-   "line": "You made it! Set the next one? 🎉",
-   "petState": {
-    "kind": "frames",
-    "uris": [
-     "/assets/images/pet/cat/cheer0.webp",
-     "/assets/images/pet/cat/cheer1.webp",
-     "/assets/images/pet/cat/cheer2.webp",
-     "/assets/images/pet/cat/cheer3.webp",
-     "/assets/images/pet/cat/cheer4.webp",
-     "/assets/images/pet/cat/cheer5.webp",
-     "/assets/images/pet/cat/cheer6.webp"
-    ],
-    "frames": 7,
-    "tickMs": 74,
-    "accessory": null
-   },
-   "options": [
-    7,
-    14,
-    30
-   ],
-   "chosen": 14,
-   "whyKey": "goalSuggest_best_streak",
-   "basis": 7,
-   "games": 0,
-   "tokens": 0,
-   "streak": 7
-  }
+  "goalSheet": null
  }
 }
