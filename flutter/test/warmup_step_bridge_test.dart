@@ -152,7 +152,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: WarmupStepFrame(
           info: note,
-          onSkip: () => skips += 1,
+          onSkip: () { skips++; return true; },
           child: game(),
         ),
       ));
@@ -190,7 +190,7 @@ void main() {
       var skips = 0;
       final note = ValueNotifier<WarmupStepInfo?>(const WarmupStepInfo(idx: 1, total: 5, title: 'Пары слов'));
       await tester.pumpWidget(MaterialApp(
-        home: WarmupStepFrame(info: note, onSkip: () => skips += 1, child: game()),
+        home: WarmupStepFrame(info: note, onSkip: () { skips++; return true; }, child: game()),
       ));
       await tester.tap(find.byKey(const Key('warmup-skip-step')));
       await tester.pumpAndSettle();
@@ -215,7 +215,7 @@ void main() {
       addTearDown(info.dispose);
       await tester.pumpWidget(MaterialApp(home: WarmupStepFrame(
         info: info, child: game(),
-        onSkip: () => skips++,
+        onSkip: () { skips++; return true; },
         onReplace: (actual) async { expect(actual, owner); attempts++; return false; },
       )));
       await tester.tap(find.byKey(const Key('warmup-skip-step')));
@@ -231,32 +231,76 @@ void main() {
       expect(skips, 1);
     });
 
-    testWidgets('Aurora on a narrow phone keeps Skip alongside Pause in the game footer', (tester) async {
+    testWidgets('Aurora keeps Pause and Skip fixed with or without game actions and over fullscreen fields', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 568);
       addTearDown(tester.view.reset);
       final info = ValueNotifier<WarmupStepInfo?>(const WarmupStepInfo(idx: 0, total: 8, title: 'Pairs'));
       addTearDown(info.dispose);
-      await tester.pumpWidget(MaterialApp(
+      Future<void> show({Widget? aux, bool fieldOnly = false}) => tester.pumpWidget(MaterialApp(
         theme: applyUiTemplate(classicShellTheme(Brightness.dark), UiTemplate.aurora),
-        home: WarmupStepFrame(info: info, onSkip: () {}, child: GameShell(
+        home: WarmupStepFrame(info: info, onSkip: () => true, child: GameShell(
           title: 'Game',
           field: (_, _) => const SizedBox.expand(),
-          auxRow: const AuxBar(children: [
-            AuxAction(icon: Icons.lightbulb_outline, label: 'Hint'),
-            AuxAction(icon: Icons.undo, label: 'Undo'),
-            AuxAction(icon: Icons.palette, label: 'Color'),
-          ]),
+          auxRow: aux, fieldOnly: fieldOnly,
         )),
       ));
+      await show();
       await tester.pumpAndSettle();
-      final footer = find.byKey(const Key('game-bar-aurora'));
       final pause = find.byKey(const Key('game-pause'));
       final skip = find.byKey(const Key('warmup-skip-step'));
+      final pausePosition = tester.getCenter(pause).dx;
+      final skipPosition = tester.getCenter(skip).dx;
+      expect(skipPosition - pausePosition, closeTo(56, 0.01));
+      await show(aux: const AuxBar(children: [
+        AuxAction(icon: Icons.lightbulb_outline, label: 'Hint'),
+        AuxAction(icon: Icons.undo, label: 'Undo'),
+        AuxAction(icon: Icons.palette, label: 'Color'),
+        AuxAction(icon: Icons.edit, label: 'Notes'),
+      ]));
+      await tester.pumpAndSettle();
+      final footer = find.byKey(const Key('game-bar-aurora'));
       expect(find.descendant(of: footer, matching: skip), findsOneWidget);
-      expect(tester.getCenter(pause).dx, lessThan(tester.getCenter(skip).dx));
+      expect(tester.getCenter(pause).dx, closeTo(pausePosition, 0.01));
+      expect(tester.getCenter(skip).dx, closeTo(skipPosition, 0.01));
       expect(find.descendant(of: skip, matching: find.text(L.t('skip'))), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await show(fieldOnly: true);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(pause).dx, closeTo(pausePosition, 0.01));
+      expect(tester.getCenter(skip).dx, closeTo(skipPosition, 0.01));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Classic has one Pause, with Skip immediately to its right', (tester) async {
+      await frame(tester, null);
+      final pause = find.byKey(const Key('warmup-footer-pause'));
+      final skip = find.byKey(const Key('warmup-skip-step'));
+      expect(find.byTooltip(L.t('teachPause')), findsNothing);
+      expect(tester.getTopLeft(pause).dx, 12);
+      expect(tester.getTopRight(pause).dx, tester.getTopLeft(skip).dx);
+    });
+
+    testWidgets('rejected skip keeps the current game open and lets the player retry', (tester) async {
+      final info = ValueNotifier<WarmupStepInfo?>(const WarmupStepInfo(idx: 0, total: 3, title: 'Галактики'));
+      addTearDown(info.dispose);
+      var attempts = 0;
+      await tester.pumpWidget(MaterialApp(home: WarmupStepFrame(
+        info: info,
+        child: game(),
+        onSkip: () async => ++attempts == 2,
+      )));
+      await tester.tap(find.byKey(const Key('warmup-skip-step')));
+      await tester.pumpAndSettle();
+      final confirm = find.byKey(const Key('skip-step-confirm'));
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('skip-step-failed')), findsOneWidget);
+      expect(find.text('ИГРА'), findsOneWidget);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(attempts, 2);
+      expect(confirm, findsNothing);
     });
   });
 }

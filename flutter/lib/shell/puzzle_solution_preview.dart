@@ -34,10 +34,23 @@ class PuzzleSolutionRetry extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    key: const Key('puzzle-solution-retry'),
-    icon: const Icon(Icons.refresh),
-    label: Text(L.t('restart')),
-    onPressed: onRetry,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          L.t('fractalSolutionUsed'),
+          style: Theme.of(context).textTheme.bodySmall,
+          textAlign: TextAlign.center,
+        ),
+        OutlinedButton.icon(
+          key: const Key('puzzle-solution-retry'),
+          icon: const Icon(Icons.refresh),
+          label: Text(L.t('sdkStartOver')),
+          onPressed: onRetry,
+        ),
+      ],
+    ),
   );
 }

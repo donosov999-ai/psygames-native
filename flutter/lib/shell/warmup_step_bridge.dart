@@ -289,8 +289,8 @@ class WarmupStepInfo {
 /// `warmup-skip-step` ⏭ с вопросом «Пропустить: <игра>?»), а нативный экран лежит
 /// ПОВЕРХ страницы — и в нативном шаге не было ни номера, ни пропуска. Отчёт
 /// игрока 08.09: «Я 7 таблиц решил, сколько ещё?». Оболочка оборачивает экран шага
-/// этой рамкой сама: каркас игры (`GameShell`) не трогается, и рамка одна на все
-/// нативные игры. Пропуск ведёт туда же, куда веб-⏭ (`skipCurrent`).
+/// этой рамкой сама; `GameShell` ставит действие рядом с паузой. Пропуск ведёт
+/// туда же, куда веб-⏭ (`skipCurrent`).
 class WarmupSkipScope extends InheritedWidget {
   const WarmupSkipScope({super.key, required this.onSkip, required super.child});
 
@@ -312,7 +312,8 @@ class WarmupStepFrame extends StatefulWidget {
   /// Пусто, пока веб не ответил: полоска уже стоит, номер приходит следом —
   /// чтобы экран игры не прыгал вниз через мгновение после открытия.
   final ValueListenable<WarmupStepInfo?> info;
-  final VoidCallback onSkip;
+  /// True only when the owner of the workout accepted the transition.
+  final FutureOr<bool> Function() onSkip;
   final bool Function(WarmupStepInfo?)? validateSkip;
   final Future<bool> Function(WarmupOwner)? onReplace;
   final Widget child;
@@ -322,6 +323,7 @@ class WarmupStepFrame extends StatefulWidget {
 }
 
 enum _StepAction { skip, replace }
+enum _StepIssue { replacement, skip }
 
 class _WarmupStepFrameState extends State<WarmupStepFrame> {
   bool _asking = false;
@@ -331,25 +333,27 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
     _asking = true;
     final i = widget.info.value;
     final pause = holdGame();
-    bool unavailable = false;
+    _StepIssue? issue;
     try {
       while (mounted) {
         final choice = await showDialog<_StepAction>(
           context: context,
           builder: (c) => AlertDialog(
             title: Text(L.t('skipStep'), key: const Key('skip-step-title')),
-            content: unavailable
-                ? Text(L.t('warmupNoReplacement'), key: const Key('skip-step-no-replacement'))
-                : i != null && i.title.isNotEmpty
-                    ? Text(i.title, key: const Key('skip-step-body'))
-                    : null,
+            content: switch (issue) {
+              _StepIssue.replacement => Text(L.t('warmupNoReplacement'), key: const Key('skip-step-no-replacement')),
+              _StepIssue.skip => Text(L.t('warmupSkipFailed'), key: const Key('skip-step-failed')),
+              null => i != null && i.title.isNotEmpty
+                  ? Text(i.title, key: const Key('skip-step-body'))
+                  : null,
+            },
             actions: [
               TextButton(
                 key: const Key('skip-step-stay'),
                 onPressed: () => Navigator.of(c).pop(),
                 child: Text(L.t('btn_cancel')),
               ),
-              if (!unavailable && i?.owner != null && widget.onReplace != null)
+              if (issue != _StepIssue.replacement && i?.owner != null && widget.onReplace != null)
                 TextButton(
                   key: const Key('skip-step-replace'),
                   onPressed: () => Navigator.of(c).pop(_StepAction.replace),
@@ -365,10 +369,14 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
           ),
         );
         if (!mounted || choice == null || !(widget.validateSkip?.call(i) ?? true)) return;
-        if (choice == _StepAction.skip) { widget.onSkip(); return; }
-        if (await widget.onReplace!(i!.owner!)) return;
+        if (choice == _StepAction.skip) {
+          if (await widget.onSkip()) return;
+          issue = _StepIssue.skip;
+        } else {
+          if (await widget.onReplace!(i!.owner!)) return;
+          issue = _StepIssue.replacement;
+        }
         if (!mounted || !(widget.validateSkip?.call(i) ?? true)) return;
-        unavailable = true;
       }
     } finally {
       pause();

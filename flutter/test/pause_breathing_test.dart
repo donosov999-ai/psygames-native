@@ -59,7 +59,9 @@ void main() {
     if (info != null) addTearDown(info.dispose);
     await tester.pumpWidget(MaterialApp(
       theme: skipGame == null ? null : applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora),
-      home: info == null ? screen : WarmupStepFrame(info: info, onSkip: skipGame!, child: screen),
+      home: info == null ? screen : WarmupStepFrame(
+        info: info, onSkip: () { skipGame!(); return true; }, child: screen,
+      ),
     ));
     await tester.pump();
     await tester.pump();

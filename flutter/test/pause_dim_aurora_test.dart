@@ -16,6 +16,7 @@ import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
+import 'package:psygames_flutter/shell/crystal_palette.dart';
 
 void main() {
   final engine = Practices(
@@ -39,15 +40,25 @@ void main() {
     SessionReport.sink = null;
   });
 
-  Future<BuildContext> open(WidgetTester tester, {required bool aurora}) async {
+  Future<BuildContext> open(
+    WidgetTester tester, {
+    required bool aurora,
+    Brightness brightness = Brightness.light,
+    bool dim = true,
+    bool warmup = false,
+  }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    GamePreset.set({'dim': '1'});
-    final base = classicShellTheme(Brightness.light);
+    GamePreset.set({
+      if (dim) 'dim': '1',
+      if (warmup) ...{'wu': '1', 'tech': 'calm478', 'quiet': '1'},
+    });
+    final theme = appShellTheme(state, brightness: brightness,
+        templateOverride: aurora ? UiTemplate.aurora : UiTemplate.classic);
     await tester.pumpWidget(
       MaterialApp(
-        theme: aurora ? applyUiTemplate(base, UiTemplate.aurora) : base,
+        theme: theme,
         // Как в приложении: рамку игры отдаёт AuroraGameScope (без него рамка берётся из Theme и совпадает).
         home: AuroraGameScope(
           route: '/games/breathing',
@@ -64,7 +75,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    return tester.element(find.byKey(const Key('pause-config')));
+    return tester.element(find.byType(GameShell));
   }
 
   testWidgets(
@@ -93,4 +104,30 @@ void main() {
     expect(Theme.of(ctx).brightness, Brightness.dark);
     expect(ChromeArt.aurora(ctx), isFalse);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('breathing respects $brightness in catalog and ordinary workouts; dim uses dark roles locally', (tester) async {
+      for (final warmup in [false, true]) {
+        await tester.pumpWidget(const SizedBox());
+        final ctx = await open(tester, aurora: true, dim: false, warmup: warmup, brightness: brightness);
+        expect(Theme.of(ctx).brightness, brightness);
+        expect(GameShell.auroraFrameOf(ctx)!.brightness, brightness);
+      }
+
+      await tester.pumpWidget(const SizedBox());
+      final ctx = await open(tester, aurora: true, warmup: true, brightness: brightness);
+      final frame = GameShell.auroraFrameOf(ctx)!;
+      final expected = appShellTheme(state, brightness: Brightness.dark, templateOverride: UiTemplate.aurora);
+      expect(frame.colorScheme.surface, expected.colorScheme.surface);
+      expect(frame.colorScheme.onSurface, expected.colorScheme.onSurface);
+      expect(frame.extension<CrystalPalette>()?.recipe.id, expected.extension<CrystalPalette>()?.recipe.id);
+      expect(Theme.of(ctx).brightness, Brightness.dark);
+      expect(state.get('psygames_theme_override'), isNull);
+      // Same app afterwards: no night theme leaks to the catalog entry.
+      await tester.pumpWidget(const SizedBox());
+      final next = await open(tester, aurora: true, dim: false, brightness: brightness);
+      expect(GameShell.auroraFrameOf(next)!.brightness, brightness);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 }

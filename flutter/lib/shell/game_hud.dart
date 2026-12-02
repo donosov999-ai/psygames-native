@@ -17,12 +17,17 @@ class HudItem {
     this.icon,
     this.priority,
     this.widthSample,
+    this.displayValue,
   });
 
   final String label;
   final String value;
   final IconData? icon;
   final HudPriority? priority;
+
+  /// Optional compact visual value. The full value stays in semantics,
+  /// details, tooltips and bugFX context.
+  final String? displayValue;
 
   /// Stable widest value for this round, not the current counter value.
   final String? widthSample;
@@ -56,6 +61,7 @@ class _GameHudState extends State<GameHud> {
 
   String _sample(HudItem item) {
     if (item.widthSample case final sample?) return sample;
+    if (item.displayValue case final compact?) return compact;
     if (item.label == L.t('round') || item.label == L.t('level')) {
       return '88/88';
     }
@@ -259,7 +265,7 @@ class _GameHudState extends State<GameHud> {
                               ],
                               Flexible(
                                 child: Text(
-                                  items[i].value,
+                                  items[i].displayValue ?? items[i].value,
                                   style: style,
                                   maxLines: 1,
                                   softWrap: false,

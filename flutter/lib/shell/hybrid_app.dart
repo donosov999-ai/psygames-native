@@ -1434,16 +1434,17 @@ class _HybridAppState extends State<HybridApp> {
   }
 
   /// ⏭ нативного шага — туда же, куда веб-⏭: `skipCurrent` веба.
-  Future<void> _skipNativeStep(Route<dynamic> page, WarmupOwner? owner) async {
-    if (!_ownsWarmupPage(page, owner)) return;
+  Future<bool> _skipNativeStep(Route<dynamic> page, WarmupOwner? owner) async {
+    if (!_ownsWarmupPage(page, owner)) return false;
     try {
       final accepted = await _c.runJavaScriptReturningResult(
         'Boolean(window.__psyWarmupHost?.skip?.(${jsonEncode(owner!.toJson())}))',
       );
-      if ((accepted == true || accepted == 'true') && _ownsWarmupPage(page, owner)) {
-        _closeNativeBecausePageMoved();
-      }
+      if (accepted != true && accepted != 'true') return false;
+      if (_ownsWarmupPage(page, owner)) _closeNativeBecausePageMoved();
+      return true;
     } catch (_) { /* Keep the original step open so the user can retry. */ }
+    return false;
   }
 
   /// One issued attempt, not an index/time debounce shared between different runs.

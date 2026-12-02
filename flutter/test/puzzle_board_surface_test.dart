@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/board_surface.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
+import 'package:psygames_flutter/shell/game_colors.dart';
 
 double contrast(Color a, Color b) {
   final x = a.computeLuminance() + .05;
@@ -48,6 +49,17 @@ void main() {
         expect(contrast(colors[blankId]!, colors[unmarkedId]!), greaterThan(1.4));
         expect(contrast(colors[unmarkedId]!, colors[filledId]!), greaterThan(4.5));
       }
+    }
+  });
+
+  test('Nonogram grid has 3:1 contrast on blank and unmarked cells in both themes', () {
+    for (final brightness in Brightness.values) {
+      final paper = brightness == Brightness.dark
+          ? Color.lerp(Colors.white, GameColors.auroraDark.link, .13)!
+          : GameColors.crystalBoard(GameColors.auroraLight, brightness).cell;
+      final colors = puzzleBoardSurface('Pattern', paper, brightness);
+      expect(contrast(colors[5]!, colors[1]!), greaterThanOrEqualTo(3));
+      expect(contrast(colors[5]!, colors[4]!), greaterThanOrEqualTo(3));
     }
   });
 

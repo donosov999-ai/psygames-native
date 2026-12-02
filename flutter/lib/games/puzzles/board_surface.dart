@@ -40,7 +40,11 @@ Map<int, Color> puzzleBoardSurface(
     'Mines' => {0: paper, 1: tint, 21: ridge},
     'Pattern' => {
       0: paper, 1: paper, 2: puzzleInk.onCell, 3: puzzleInk.onCell,
-      4: undecided, 5: ridge, 6: puzzleInk.selected,
+      4: undecided,
+      // Paper and undecided fill are both light even under night chrome.
+      // Keep boundaries darker than either so an empty grid stays legible.
+      5: Color.lerp(paper, puzzleInk.onCell, .70)!,
+      6: puzzleInk.selected,
       7: puzzleInk.wrong, 8: puzzleInk.link,
     },
     'Mosaic' => {

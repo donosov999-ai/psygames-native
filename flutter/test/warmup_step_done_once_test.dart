@@ -44,6 +44,37 @@ void main() {
   });
   tearDown(() async => server.stop());
 
+  testWidgets('native Skip retries a rejected owner request and closes only the accepted step', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var skipCalls = 0;
+    web.reply = (js) async => js.contains('?.skip?.(') ? ++skipCalls == 2 : 'null';
+    await tester.pumpWidget(MaterialApp(navigatorObservers: [trace], home: HybridApp(state: state, server: server)));
+    await tester.pump(const Duration(milliseconds: 400));
+    final page = web.controllers.first;
+    page.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}/games/sdmt?wu=1&wuRun=local&wuStep=2&wuAttempt=old'});
+    for (var i = 0; i < 20; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(find.byType(SdmtScreen), findsOneWidget);
+    final confirm = find.byKey(const Key('skip-step-confirm'));
+    await tester.tap(find.byKey(const Key('warmup-skip-step')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(confirm);
+    for (var i = 0; i < 5; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(find.byKey(const Key('skip-step-failed')), findsOneWidget);
+    expect(find.byType(SdmtScreen), findsOneWidget);
+    await tester.tap(confirm);
+    for (var i = 0; i < 5; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(skipCalls, 2);
+    expect(page.js.where((js) => js.contains('?.skip?.(')).every((js) =>
+        js.contains('"run_id":"local"') && js.contains('"attempt_id":"old"')), isTrue);
+    expect(find.byType(SdmtScreen), findsNothing);
+    page.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}/games/switching-task?wu=1&wuRun=local&wuStep=3&wuAttempt=new'});
+    for (var i = 0; i < 20; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(find.byType(SwitchingTaskScreen), findsOneWidget);
+    expect(find.byType(SdmtScreen), findsNothing);
+  });
+
   testWidgets('replacement mounts one new game on the same step and rejects the old completion', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

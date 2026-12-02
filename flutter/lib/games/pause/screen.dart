@@ -30,10 +30,12 @@ import 'package:practice_kit/practice_kit.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/app_haptics.dart';
+import '../../shell/app_theme.dart' show appShellTheme;
 import '../../shell/audio_host.dart' show appSoundOn;
 import '../../shell/aux_action.dart';
 import '../../shell/aurora_scope.dart' show AuroraFrame;
-import '../../shell/chrome_art.dart';
+import '../../shell/crystal_palette.dart';
+import '../../shell/design_template.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -1104,14 +1106,20 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     // шапка и нижняя панель оставались светлыми золотыми на чёрном поле (кадр с эмулятора 12.11.2026,
     // `~/Documents/TeamOps/psygames-warmup/dim-aurora-20261112/`). Поэтому тёмной делаем и рамку.
     if (!_dim) return shell;
-    ThemeData darkOf(ThemeData t) =>
-        t.copyWith(brightness: Brightness.dark, colorScheme: t.colorScheme.copyWith(brightness: Brightness.dark));
-    final fieldTheme = ChromeArt.aurora(context)
-        ? darkOf(Theme.of(context))
-        : ThemeData(brightness: Brightness.dark, colorSchemeSeed: const Color(0xff4ca1af));
     final auroraFrame = GameShell.auroraFrameOf(context);
+    // Changing only Brightness leaves light ColorScheme roles (and text)
+    // under dark chrome. Rebuild the dark roles, retaining the chosen crystal.
+    final nightFrame = auroraFrame == null ? null : appShellTheme(
+      widget.state,
+      brightness: Brightness.dark,
+      templateOverride: UiTemplate.aurora,
+      crystalOverride: auroraFrame.extension<CrystalPalette>(),
+    );
+    final fieldTheme = Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora
+        ? nightFrame!
+        : ThemeData(brightness: Brightness.dark, colorSchemeSeed: const Color(0xff4ca1af));
     final themed = Theme(data: fieldTheme, child: shell);
-    return auroraFrame == null ? themed : AuroraFrame(theme: darkOf(auroraFrame), child: themed);
+    return nightFrame == null ? themed : AuroraFrame(theme: nightFrame, child: themed);
   }
 }
 

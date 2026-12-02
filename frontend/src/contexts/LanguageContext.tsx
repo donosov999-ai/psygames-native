@@ -1291,6 +1291,7 @@ const translations: Translations = {
    */
   puzzleDragHint: { ru: '↔ Здесь тянут пальцем, а не касаются', en: '↔ Drag here instead of tapping' },
   puzzleHudLevel: { ru: 'Ступень', en: 'Step' },
+  puzzlePalisadeBoardHud: { ar: '{w}×{h}، كل منطقة {size} خلايا', de: '{w}×{h}, Bereiche mit je {size} Feldern', en: '{w}×{h}, regions of {size} cells', es: '{w}×{h}, regiones de {size} celdas', fr: '{w}×{h}, zones de {size} cases', hi: '{w}×{h}, हर क्षेत्र में {size} खाने', it: '{w}×{h}, regioni da {size} celle', ja: '{w}×{h}、各領域は{size}マス', ko: '{w}×{h}, 영역당 {size}칸', pt: '{w}×{h}, regiões de {size} células', ru: '{w}×{h}, области по {size} клеток', zh: '{w}×{h}，每个区域 {size} 格' },
   puzzleHudBoard: { ru: 'Доска', en: 'Board' },
   puzzleNextLevel: { ru: 'Следующая ступень', en: 'Next step' },
   puzzleRoundLost: { ru: "Попытка не пройдена. Начните новую или отмените ход для разбора.", en: "Attempt not passed. Start again or undo a move to review." },
@@ -2979,6 +2980,7 @@ const translations: Translations = {
   skipStep:          { ru: 'Пропустить игру', en: 'Skip this game' },
   warmupReplaceGame: { ru: 'Другая игра', en: 'Another game' },
   warmupNoReplacement: { ru: 'Нет другой игры этого класса.', en: 'No other game of this type is available.' },
+  warmupSkipFailed: { ar: 'تعذّر تخطّي اللعبة. حاول مرة أخرى.', de: 'Das Spiel konnte nicht übersprungen werden. Versuche es erneut.', en: 'Couldn’t skip this game. Try again.', es: 'No se pudo saltar el juego. Inténtalo de nuevo.', fr: 'Impossible de passer ce jeu. Réessayez.', hi: 'इस खेल को छोड़ा नहीं जा सका। फिर से कोशिश करें।', it: 'Impossibile saltare il gioco. Riprova.', ja: 'このゲームをスキップできませんでした。もう一度お試しください。', ko: '이 게임을 건너뛸 수 없습니다. 다시 시도해 주세요.', pt: 'Não foi possível pular este jogo. Tente novamente.', ru: 'Не удалось пропустить игру. Попробуйте ещё раз.', zh: '无法跳过此游戏。请重试。' },
   stopComplex:       { ru: 'Остановить', en: 'Stop the set' },
   warmupStopAsk:     { ru: 'Остановить зарядку? Сыграно {n} из {m}', en: 'Stop the warm-up? Played {n} of {m}' },
   warmupStopKeep:    { ru: 'Продолжить зарядку', en: 'Keep going' },

@@ -1587,7 +1587,7 @@ export default function GameShell({
 
       {wuStep ? (
         <View testID="warmup-footer-actions" style={{
-          flexDirection: 'row', justifyContent: 'center', gap: 18, paddingTop: 4,
+          direction: 'ltr', flexDirection: 'row', justifyContent: 'flex-start', paddingLeft: 12, paddingTop: 4,
           paddingBottom: Math.max(insets.bottom, 6), zIndex: 81, backgroundColor: colors.background,
         }}>
           {([
@@ -1597,12 +1597,12 @@ export default function GameShell({
             ['warmup-skip-step', 'play-skip-forward', t('skip'), wuSkip],
           ] as const).map(([id, icon, label, onPress]) => (
             <TouchableOpacity key={id} testID={id} accessibilityRole="button"
-              accessibilityLabel={label} onPress={onPress} style={{ alignItems: 'center', minWidth: 64 }}>
+              accessibilityLabel={label} onPress={onPress} style={{ alignItems: 'center', width: id === 'warmup-footer-pause' ? 68 : 72 }}>
               <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary,
                 alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={icon} size={22} color="#fff" />
               </View>
-              <Text style={{ color: colors.text, fontWeight: '700' }}>{label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.text, fontWeight: '700' }}>{label}</Text>
             </TouchableOpacity>
           ))}
         </View>

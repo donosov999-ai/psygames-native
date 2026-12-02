@@ -256,6 +256,7 @@ class GameShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     feedbackState = _feedbackState();
+    final warmupSkip = WarmupSkipScope.of(context);
     // «Об игре» в паузе берёт таблицу из ассета — загрузить заранее, к нажатию паузы она готова.
     GameAboutData.ensureLoaded().ignore();
     if (fieldOnly && fieldOnlyPauseBottom) {
@@ -271,7 +272,7 @@ class GameShell extends StatelessWidget {
           ),
           SafeArea(child: Stack(children: [
             Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
-            Positioned(left: 16, bottom: 10, child: _fieldOnlyControls(context)),
+            _positionFieldOnlyFooter(context, warmupSkip),
           ])),
         ]))),
       );
@@ -287,8 +288,8 @@ class GameShell extends StatelessWidget {
               ),
             ),
             Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
-            if (fieldOnlyPauseBottom || WarmupSkipScope.of(context) != null)
-              Positioned(left: 16, bottom: 10, child: _fieldOnlyControls(context))
+            if (warmupSkip != null)
+              _positionFieldOnlyFooter(context, warmupSkip)
             else
               Positioned(top: 8, right: 12, child: _fieldOnlyPause(context)),
           ]),
@@ -349,7 +350,7 @@ class GameShell extends StatelessWidget {
               onRules: intermission ? null : onRules ?? _rulesByRoute(context),
               onLesson: intermission ? null : onLesson,
               onLevelMap: _levelMapEntry(context),
-              onPause: allowPause && !intermission ? () => _pause(context) : null,
+              onPause: allowPause && !intermission && warmupSkip == null ? () => _pause(context) : null,
               // Отзыв из игры — значком в шапке, а не только пунктом паузы (задача e780e5b0):
               // нативная игра закрывает плавающую веб-кнопку, и 2.56.11 не давал написать вовсе.
               onFeedback: intermission ? null : GameExit.feedback,
@@ -381,10 +382,13 @@ class GameShell extends StatelessWidget {
                   child: _GameStartTile(action: action),
                 ),
               ),
-            if (WarmupSkipScope.of(context) case final skip?)
-              Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 4),
-                child: _classicWarmupControls(context, skip),
+            if (warmupSkip case final skip?)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: _classicWarmupControls(context, skip),
+                ),
               ),
           ],
         );
@@ -401,21 +405,25 @@ class GameShell extends StatelessWidget {
     );
   }
 
-  Widget _fieldOnlyControls(BuildContext context) {
-    final skip = WarmupSkipScope.of(context);
-    final pause = _fieldOnlyPause(context);
-    if (skip == null) return pause;
-    final tile = _warmupSkipTile(skip);
+  Widget _positionFieldOnlyFooter(BuildContext context, VoidCallback? skip) {
+    if (skip == null) return Positioned(left: 16, bottom: 10, child: _fieldOnlyPause(context));
     final frame = auroraFrameOf(context);
-    if (frame == null) return _classicWarmupControls(context, skip);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        pause,
-        Text(L.t('teachPause'), style: const TextStyle(fontWeight: FontWeight.w700)),
-      ]),
-      const SizedBox(width: 8),
-      SizedBox(width: 78, child: Theme(data: frame, child: tile)),
-    ]);
+    return Positioned(
+      left: 0, right: 0, bottom: 0,
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        child: frame == null
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: _classicWarmupControls(context, skip),
+              )
+            : Theme(data: frame, child: _AuroraGameBar(
+                onPause: () => _pause(context),
+                onSkip: skip,
+                controlsOnly: true,
+              )),
+      ),
+    );
   }
 
   Widget _classicWarmupControls(BuildContext context, VoidCallback skip) {
@@ -432,15 +440,21 @@ class GameShell extends StatelessWidget {
                   decoration: const BoxDecoration(color: pauseYellow, shape: BoxShape.circle),
                   child: Icon(icon, color: onPauseYellow),
                 ),
-                Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
               ]),
             ),
           )),
         );
-    return Wrap(textDirection: TextDirection.ltr, alignment: WrapAlignment.start, spacing: 12, children: [
-      tile(const Key('warmup-footer-pause'), Icons.pause_rounded, L.t('teachPause'), () => _pause(context)),
-      tile(const Key('warmup-skip-step'), Icons.skip_next_rounded, L.t('skip'), skip),
-    ]);
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+        SizedBox(width: 68, child: tile(const Key('warmup-footer-pause'), Icons.pause_rounded, L.t('teachPause'), () => _pause(context))),
+        SizedBox(width: 72, child: tile(const Key('warmup-skip-step'), Icons.skip_next_rounded, L.t('skip'), skip)),
+      ]),
+    );
   }
 
   /// Круглая пауза режима [fieldOnly]: в «Авроре» — золотая сфера нижнего ряда, иначе — жёлтый круг.
@@ -1387,7 +1401,7 @@ class _Header extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
         child: Row(
           children: [
-            IconButton(
+            if (onPause != null) IconButton(
               onPressed: onPause,
               icon: const Icon(Icons.pause),
               tooltip: L.t('teachPause'),
@@ -1686,13 +1700,14 @@ class _AuroraHelpMenu extends StatelessWidget {
 /// «Пауза» занимает фиксированный левый слот; кнопки игры делят место справа.
 /// подписи под кругами. Пятивкладочной панели оболочки поверх игры нет.
 class _AuroraGameBar extends StatelessWidget {
-  const _AuroraGameBar({required this.onPause, this.onSkip, this.aux, this.jewelPause = false, this.start, this.showPause = true});
+  const _AuroraGameBar({required this.onPause, this.onSkip, this.aux, this.jewelPause = false, this.start, this.showPause = true, this.controlsOnly = false});
   final VoidCallback onPause;
   final VoidCallback? onSkip;
   final Widget? aux;
   final bool jewelPause;
   final GameStartAction? start;
   final bool showPause;
+  final bool controlsOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -1749,24 +1764,24 @@ class _AuroraGameBar extends StatelessWidget {
       padding: m.barPadding,
       decoration: AuroraGlass.chrome(dark, radius: 24),
       child: LayoutBuilder(builder: (context, box) {
-        // Reserve the same jewel size as Start, even on the narrow SRS panel.
-        // The left slot stays fixed when buttons appear or disappear.
-        final pauseWidth = m.compact ? 56.0 : 68.0;
+        // Pause and workout Skip keep their slots independently of game actions.
+        // Only the game's auxiliary buttons share the remaining width.
+        final actionWidth = m.compact ? 56.0 : 68.0;
         if (!showPause && play != null && aux == null && skip == null) {
           return Center(child: SizedBox(width: 72, child: play));
         }
         return Row(
           key: items == null ? null : const Key('aux-bar-aurora'),
+          mainAxisSize: controlsOnly ? MainAxisSize.min : MainAxisSize.max,
           textDirection: TextDirection.ltr,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (showPause) SizedBox(width: pauseWidth, child: pause),
+            if (showPause || skip != null) SizedBox(width: actionWidth, child: pause),
+            if (skip != null) SizedBox(width: actionWidth, child: skip),
             if (items != null) ...[
-              if (skip != null) Expanded(child: Center(child: skip)),
               for (final c in items) Expanded(child: Center(child: c)),
               if (play != null) Expanded(child: Center(child: play)),
             ] else ...[
-              if (skip != null) SizedBox(width: 72, child: skip),
               Expanded(child: aux ?? const SizedBox.shrink()),
               if (play != null) SizedBox(width: 72, child: play),
             ],

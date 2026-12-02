@@ -313,7 +313,6 @@ class _CorsiScreenState extends State<CorsiScreen> {
                 feedback: _feedback,
                 lit: _lit,
                 revealed: _revealed,
-                height: h,
                 onStart: _start,
                 onTap: _tap,
                 // Набор «Позиции»: плашки Матрица · Корси · Наоборот (веб GameSuiteSwitch).
@@ -371,7 +370,6 @@ class _CorsiScreenState extends State<CorsiScreen> {
                     feedback: _feedback,
                     lit: _lit,
                     revealed: true,
-                    height: h * 0.5,
                     onStart: _start,
                     onTap: (_) {},
                   ),
@@ -395,7 +393,6 @@ class _Board extends StatelessWidget {
     required this.feedback,
     required this.lit,
     required this.revealed,
-    required this.height,
     required this.onStart,
     required this.onTap,
     this.suiteSwitch,
@@ -407,7 +404,6 @@ class _Board extends StatelessWidget {
   final Feedback feedback;
   final int? lit;
   final bool revealed;
-  final double height;
   final VoidCallback onStart;
   final void Function(int) onTap;
 
@@ -426,7 +422,7 @@ class _Board extends StatelessWidget {
           children: [
             ?suiteSwitch,
             Text(
-              game.params.reverse ? L.t('reproduceBackward') : L.t('reproduceForward'),
+              _direction(),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
@@ -439,26 +435,51 @@ class _Board extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, c) {
-        // 🔴 Доска влезает целиком: масштаб берётся от МЕНЬШЕГО из ширины и высоты
-        // поля. Подпись фазы занимает свою строку и в этот расчёт не лезет.
-        const captionH = 34.0;
+        // The direction is visible before the first flash. Keep the same
+        // space above the board on recall so the positions don't move.
+        final showing = phase == Phase.show || phase == Phase.hold;
+        final styles = Theme.of(context).textTheme;
         return Column(
           children: [
-            SizedBox(
-              height: captionH,
-              child: Center(child: Text(_caption(), style: Theme.of(context).textTheme.bodyMedium)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (phase != Phase.done)
+                  Visibility(
+                    visible: showing,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: Text(L.t('memorize'), style: styles.bodyMedium, maxLines: 1),
+                  ),
+                Text(
+                  phase == Phase.done ? L.t('puzzleShowSolution') : _direction(),
+                  key: const Key('corsi-direction-prompt'),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: styles.titleSmall,
+                ),
+              ]),
             ),
-            CorsiBoardView(
-              width: c.maxWidth - 24,
-              height: height - captionH,
-              block: (i, side) => _Block(
-                index: i,
-                game: game,
-                phase: phase,
-                feedback: feedback,
-                lit: lit,
-                order: revealed ? game.expected.indexOf(i) + 1 : 0,
-                onTap: onTap,
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, field) => Align(
+                  alignment: Alignment.topCenter,
+                  child: CorsiBoardView(
+                    width: max(0.0, c.maxWidth - 24),
+                    height: field.maxHeight,
+                    block: (i, side) => _Block(
+                      index: i,
+                      game: game,
+                      phase: phase,
+                      feedback: feedback,
+                      lit: lit,
+                      order: revealed ? game.expected.indexOf(i) + 1 : 0,
+                      onTap: onTap,
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -467,13 +488,8 @@ class _Board extends StatelessWidget {
     );
   }
 
-  String _caption() {
-    if (phase == Phase.show) return L.t('memorize');
-    if (phase == Phase.hold) return L.t('memorize');
-    // Доска после партии видна только под итогом, когда ответ подсмотрен (см. `_result`).
-    if (phase == Phase.done) return L.t('puzzleShowSolution');
-    return game.params.reverse ? L.t('reproduceBackward') : L.t('reproduceForward');
-  }
+  String _direction() =>
+      game.params.reverse ? L.t('reproduceBackward') : L.t('reproduceForward');
 }
 
 class _Block extends StatelessWidget {
@@ -557,7 +573,7 @@ class CorsiBoardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scale = (width / corsiBoardWidth).clamp(0.1, height / corsiBoardHeight);
+    final scale = max(0.0, min(width / corsiBoardWidth, height / corsiBoardHeight));
     final side = 60 * scale;
     return SizedBox(
       width: corsiBoardWidth * scale,

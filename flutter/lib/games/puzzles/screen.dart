@@ -347,7 +347,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     setState(() {
       _frame = frame;
       _spriteStamps = puzzleSpriteStamps(frame, _mode.engineName);
-      if (_mode.engineName == 'Undead' || _mode.engineName == 'Dominosa') {
+      // Rectangles has a decorative ¾-tile C border on each side. Trim that
+      // whitespace once, keeping the outer grid and the same hit transform.
+      if (const {'Undead', 'Dominosa', 'Rectangles'}.contains(_mode.engineName)) {
         _viewport ??= puzzleInkBounds(frame, _size);
       }
       _status = engine.statusText;
@@ -662,6 +664,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     // Ступень РАЗДАЧИ, а не лестницы: победа поднимает лестницу сразу, и шапка с выбором масштаба
     // брали бы следующую доску над решённой (тот же дефект, что [_endLevel] у соседей, 21.10).
     final step = _steps[(_dealLevel - 1).clamp(0, _steps.length - 1)];
+    final region = _mode.engineName == 'Palisade'
+        ? RegExp(r'^([0-9]+)x([0-9]+)n([0-9]+)$').firstMatch(step.params)
+        : null;
     final directions = _mode.arrows
         ? DirectionControlsPreference(widget.state, _mode.levelKey, defaultVisible: _mode.directionControlsDefault)
         : null;
@@ -705,8 +710,22 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
           ? null
           : () => showGameRules(context, title: _mode.title, ruleKey: _mode.rulesKey!),
       hud: [
-        HudItem(label: L.t('puzzleHudLevel'), value: '$_dealLevel/${_steps.length}', widthSample: '88/88', icon: Icons.trending_up),
-        HudItem(label: L.t('puzzleHudBoard'), value: stepTitle(step), widthSample: stepTitle(step), icon: Icons.grid_on),
+        HudItem(
+          label: L.t('puzzleHudLevel'),
+          value: '$_dealLevel/${_steps.length}',
+          widthSample: '88/88',
+          icon: Icons.trending_up,
+          priority: HudPriority.essential,
+        ),
+        HudItem(
+          label: L.t('puzzleHudBoard'),
+          value: region == null ? stepTitle(step) : L.f('puzzlePalisadeBoardHud', {
+            'w': region[1]!, 'h': region[2]!, 'size': region[3]!,
+          }),
+          displayValue: region == null ? null : '${region[1]}×${region[2]} · ${region[3]}',
+          widthSample: region == null ? stepTitle(step) : null,
+          icon: Icons.grid_on,
+        ),
       ],
       field: (context, height) {
         if (_failure != null) return Center(child: Text(_failure!));
