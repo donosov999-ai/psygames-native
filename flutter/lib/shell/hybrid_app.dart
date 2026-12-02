@@ -410,6 +410,10 @@ class HybridApp extends StatefulWidget {
               icon: Icons.psychology_alt,
               gradient: const [Color(0xFF7C3AED), Color(0xFFEC4899)],
               isNative: native.containsKey,
+              nativeModeSuites: const {
+                'suite_stroop', 'suite_arrows', 'suite_stream',
+                'suite_inhibition', 'suite_decisions',
+              },
             ),
         '/games/iowa': (s) => IowaScreen(state: s),
         '/games/prl': (s) => PrlScreen(state: s),
@@ -1591,11 +1595,13 @@ class _HybridAppState extends State<HybridApp> {
     String route, {
     Map<String, String> query = const {},
     WarmupStepInfo? stepInfo,
+    String? resumeHubMode,
+    bool fromNativeModePicker = false,
   }) async {
     final game = HybridApp.native[route];
     final settingsOriginTab = NativeTabs.activeTab(_nativeTab ?? _pagePath);
     // Игра без отметки готовности остаётся в классической теме и под «Авророй» — см. [AuroraGameScope].
-    final build = route == '/settings'
+    final nativeBuilder = route == '/settings'
         ? (SharedState s) => SettingsScreen(state: s, cloudPilot: widget.cloudPilot,
             originTab: settingsOriginTab, origin: widget.server.origin,
             onFeedback: () => unawaited(_openFeedback('/settings')))
@@ -1605,10 +1611,19 @@ class _HybridAppState extends State<HybridApp> {
                   child: game(s),
                 )
             : HybridApp.shell[route];
-    if (build == null) return false;
-    if (game != null) {
+    if (nativeBuilder == null) return false;
+    Widget build(SharedState state) {
+      final screen = nativeBuilder(state);
+      return resumeHubMode == null
+          ? screen
+          : HubModeResume(route: resumeHubMode, child: screen);
+    }
+    if (game != null && (!fromNativeModePicker || query['auto'] == '1')) {
+      final launchQuery = fromNativeModePicker
+          ? (Map<String, String>.of(query)..remove('auto'))
+          : query;
       unawaited(rememberGameLaunch(
-        widget.state, Uri(path: route, queryParameters: query),
+        widget.state, Uri(path: route, queryParameters: launchQuery),
       ).catchError((Object _) {}));
     }
     _openedRoute = route;
@@ -1790,6 +1805,7 @@ class _HybridAppState extends State<HybridApp> {
     if (nativeNext != null && (HybridApp.native.containsKey(nativeNext) || HybridApp.shell.containsKey(nativeNext))) {
       final cameBack = await _openNative(
         nativeNext,
+        fromNativeModePicker: result.resumeMode != null,
         query: {
           ...HybridApp.queryOf(next),
           ...result.launchParams,
@@ -1809,7 +1825,13 @@ class _HybridAppState extends State<HybridApp> {
       // Плашка набора и смена режима — ЗАМЕНА экрана (a0fd8105): закрыли новый — возвращаемся туда, откуда
       // открыли прежний (развилка снова откроется в своём кадре), а не в прежнюю игру.
       if (result.replace) return cameBack;
-      if (mounted && cameBack) return _openNative(route, query: query);
+      if (mounted && cameBack) {
+        return _openNative(
+          route,
+          query: query,
+          resumeHubMode: result.resumeMode,
+        );
+      }
       return false;
     }
     await _c.loadRequest(Uri.parse('${widget.server.origin}$next'));

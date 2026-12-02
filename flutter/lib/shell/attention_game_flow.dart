@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'game_preset.dart';
 import 'l10n.dart';
 import 'level_ladder.dart';
 import 'level_result.dart';
@@ -44,7 +45,8 @@ class AttentionHomeLead extends StatelessWidget {
             ladder: ranked,
             onPick: onPick,
           ),
-        SuiteSwitch(route: route, state: state),
+        if (!GamePreset.flag('hubModePicked'))
+          SuiteSwitch(route: route, state: state),
       ],
     );
   }

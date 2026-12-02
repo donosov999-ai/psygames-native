@@ -52,6 +52,7 @@ class HubScreen extends StatefulWidget {
     this.sections = const [],
     this.otherSectionTitle,
     this.modeHomes = false,
+    this.nativeModeSuites = const {},
     this.standaloneHomes = const {},
   });
 
@@ -84,6 +85,11 @@ class HubScreen extends StatefulWidget {
   /// each original card. The same hub search also sees the nested modes.
   final List<HubModeGroup> modeGroups;
   final bool modeHomes;
+
+  /// Families from the canonical suite registry whose members render their
+  /// actual setup themselves. Used only when entering through this hub.
+  final Set<String> nativeModeSuites;
+
   /// Only the hub button uses these homes. The game routes still open
   /// directly from workouts, history, deep links and ladder crossovers.
   final Set<String> standaloneHomes;
@@ -283,6 +289,7 @@ class _HubScreenState extends State<HubScreen> {
   bool _adaptiveOrder = true;
   final _groupMembers = <String, List<HubCard>>{};
   final _groupRepresentatives = <String, HubCard>{};
+  final _nativeSuiteRoutes = <String>{};
   final _unrankedModes = <String>{};
   Map<String, dynamic> _icons = const {};
   Map<String, dynamic> _hubArt = const {};
@@ -481,10 +488,18 @@ class _HubScreenState extends State<HubScreen> {
     );
     final j = jsonDecode(raw) as Map<String, dynamic>;
     final cards = _visibleFor(_cardsFor(j), j);
+    final suites = await GameSuites.load();
+    Catalog? catalog;
+    try {
+      catalog = await Catalog.load();
+    } catch (_) {
+      // Cards and suite labels are independently bundled.
+    }
     final allModes = <String, HubCard>{
       for (final card in cards) card.route: card,
     };
-    for (final group in widget.modeGroups) {
+    final nativeGroups = _nativeGroups(suites, catalog, allModes);
+    for (final group in [...widget.modeGroups, ...nativeGroups]) {
       final byRoute = {
         for (final extra in group.extras) extra.route: extra,
         ...allModes,
@@ -552,17 +567,13 @@ class _HubScreenState extends State<HubScreen> {
       final id = c.levelKey ?? StandaloneGameHomes.levelKey(c.route);
       // Reading a hub must not claim LevelLadder.current or clear a game's
       // lesson marker: those belong to the actual attempt, not its card.
-      _levels[c.route] = (await progress.readInt('$id.level') ?? 1).clamp(1, 999);
+      _levels[c.route] = (await progress.readInt('$id.level') ?? 1).clamp(
+        1,
+        999,
+      );
     }
     // Наборы игр: карточка набора называет свои режимы, иначе за «Решения» не видно ни PRL, ни
     // Iowa, ни BART (отчёт 13.11: BART в «Конфликте внимания» не нашли).
-    final suites = await GameSuites.load();
-    Catalog? catalog;
-    try {
-      catalog = await Catalog.load();
-    } catch (_) {
-      // Нет каталога — развилка без поиска, как прежде.
-    }
     if (!mounted) return;
     // 🔴 КЛЮЧ СЛОВАРЯ ПРЕЖДЕ ТЕКСТА: `meta` несёт ключи, снятые с веб-экрана
     // развилки (embed-hubs.mjs), а русский текст — только запасной путь для
@@ -583,6 +594,60 @@ class _HubScreenState extends State<HubScreen> {
       _footnote = tr('footnoteKey', meta?['footnote'] as String?);
       _pick = tr('pickKey', j['pick'] as String? ?? _pick);
     });
+    final resume = context.getInheritedWidgetOfExactType<HubModeResume>();
+    final mode = resume?.route;
+    if (mode != null && _nativeSuiteRoutes.contains(mode)) {
+      final group = _groupRepresentatives[mode];
+      if (group != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+            _openCard(group, initialModeRoute: mode);
+          }
+        });
+      }
+    }
+  }
+
+  List<HubModeGroup> _nativeGroups(
+    List<GameSuite> suites,
+    Catalog? catalog,
+    Map<String, HubCard> cards,
+  ) {
+    final definitions = {
+      for (final entry in catalog?.games ?? const <CatalogEntry>[])
+        entry.route: entry,
+    };
+    final groups = <HubModeGroup>[];
+    for (final suite in suites) {
+      if (!widget.nativeModeSuites.contains(suite.id)) continue;
+      final modes = Profiles.allProfilesAllGames
+          ? suite.modes
+          : GameSuites.openModes(widget.state, suite);
+      if (modes.length < 2 ||
+          !modes.any((mode) => cards.containsKey(mode.route))) {
+        continue;
+      }
+      _nativeSuiteRoutes.addAll(modes.map((mode) => mode.route));
+      groups.add(
+        HubModeGroup(
+          suite.titleKey,
+          [for (final mode in modes) mode.route],
+          modeLabels: {for (final mode in modes) mode.route: mode.labelKey},
+          extras: [
+            for (final mode in modes)
+              if (!cards.containsKey(mode.route))
+                HubCard(
+                  route: mode.route,
+                  icon: definitions[mode.route]?.icon ?? 'extension-puzzle',
+                  nameKey: definitions[mode.route]?.nameKey ?? mode.labelKey,
+                  descKey: definitions[mode.route]?.descKey ?? '',
+                  type: null,
+                ),
+          ],
+        ),
+      );
+    }
+    return groups;
   }
 
   /// Подпись карточки. У карточки набора ([GameSuites]) вторая строка — ЕГО РЕЖИМЫ («Правило
@@ -663,11 +728,14 @@ class _HubScreenState extends State<HubScreen> {
   HubModeOption _modeOption(HubCard card) {
     final ranked = !_unrankedModes.contains(card.route);
     final brightness = Theme.of(context).brightness;
+    final modeIcon = hubIconFile(_icons, card);
     return (
       route: card.route,
       name: card.name,
       description: card.desc,
-      art: HubArt.resolve(_hubArt, card.route, brightness),
+      art:
+          HubArt.resolve(_hubArt, card.route, brightness) ??
+          (modeIcon == null ? null : 'assets/game_icons/$modeIcon'),
       icon: hubIcon(card.icon),
       level: ranked ? _levels[card.route] ?? 1 : null,
       levelKey: ranked
@@ -685,29 +753,34 @@ class _HubScreenState extends State<HubScreen> {
     ),
   );
 
-  Future<void> _openCard(HubCard c) async {
+  Future<void> _openCard(HubCard c, {String? initialModeRoute}) async {
     var route = c.route;
     var params = const <String, String>{};
+    String? resumeMode;
     final group = _groupMembers[route];
+    final nativeHome = _nativeSuiteRoutes.contains(route);
     if (group != null) {
       final q = _query.trim().toLowerCase();
-      final matched = q.isEmpty
-          ? c.route
-          : group
-                .firstWhere(
-                  (mode) => mode.name.toLowerCase().contains(q),
-                  orElse: () =>
-                      group.firstWhere(_shows, orElse: () => group.first),
-                )
-                .route;
+      final matched =
+          initialModeRoute ??
+          (q.isEmpty
+              ? c.route
+              : group
+                    .firstWhere(
+                      (mode) => mode.name.toLowerCase().contains(q),
+                      orElse: () =>
+                          group.firstWhere(_shows, orElse: () => group.first),
+                    )
+                    .route);
       final selected = await Navigator.of(context).push<HubModeChoice>(
         MaterialPageRoute(
           builder: (_) => HubModePicker(
             title: c.name,
             initialRoute: matched,
             tabAccent: WebTheme.accent(widget.state),
-            openSetup: widget.modeHomes ? _openModeHome : null,
-            quickParams: !widget.modeHomes
+            nativeSetup: nativeHome,
+            openSetup: widget.modeHomes && !nativeHome ? _openModeHome : null,
+            quickParams: !(widget.modeHomes || nativeHome)
                 ? null
                 : (mode) => HubModeHome.quickParams(mode, widget.state),
             options: group.map(_modeOption).toList(),
@@ -721,6 +794,7 @@ class _HubScreenState extends State<HubScreen> {
       }
       route = selected.route;
       params = selected.params;
+      resumeMode = selected.resumeMode;
     } else if (widget.standaloneHomes.contains(route) ||
         (widget.onCardTap == null && StandaloneGameHomes.isTathamCard(route))) {
       final selected = await _openModeHome(context, _modeOption(c));
@@ -735,7 +809,12 @@ class _HubScreenState extends State<HubScreen> {
       widget.onCardTap!(route);
     } else {
       Navigator.of(context).pop(
-        HubCardTap(route, groupedMode: group != null, launchParams: params),
+        HubCardTap(
+          route,
+          groupedMode: group != null,
+          resumeMode: resumeMode,
+          launchParams: params,
+        ),
       );
     }
   }
@@ -1307,10 +1386,14 @@ class HubCardTap {
     this.replace = false,
     this.tab = false,
     this.groupedMode = false,
+    this.resumeMode,
     this.launchParams = const {},
   });
   final String route;
   final bool groupedMode;
+
+  /// Selection to restore in the picker after the native game route closes.
+  final String? resumeMode;
   final Map<String, String> launchParams;
 
   /// A tab selection closes the nested hub; it must not reopen on game return.
@@ -1320,4 +1403,14 @@ class HubCardTap {
   /// закрыв новый экран, человек возвращается туда, откуда открыл ПРЕЖНИЙ, — в развилку, а не в прежнюю игру
   /// (задача a0fd8105: пять «назад» из «Позиций» после четырёх плашек).
   final bool replace;
+}
+
+/// Navigation-only state; never becomes a game preset or a stored preference.
+class HubModeResume extends InheritedWidget {
+  const HubModeResume({super.key, required this.route, required super.child});
+
+  final String route;
+
+  @override
+  bool updateShouldNotify(HubModeResume oldWidget) => route != oldWidget.route;
 }

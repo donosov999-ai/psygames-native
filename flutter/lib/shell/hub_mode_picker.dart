@@ -8,7 +8,12 @@ import 'l10n.dart';
 import 'native_tabs.dart';
 import 'tab_chrome.dart';
 
-typedef HubModeChoice = ({String route, bool tab, Map<String, String> params});
+typedef HubModeChoice = ({
+  String route,
+  bool tab,
+  Map<String, String> params,
+  String? resumeMode,
+});
 typedef HubModeHomeChoice = ({String? tab, Map<String, String> params});
 
 typedef HubModeOption = ({
@@ -31,6 +36,7 @@ class HubModePicker extends StatefulWidget {
     required this.initialRoute,
     required this.tabAccent,
     this.openSetup,
+    this.nativeSetup = false,
     this.quickParams,
   });
 
@@ -40,6 +46,9 @@ class HubModePicker extends StatefulWidget {
   final Color tabAccent;
   final Future<HubModeHomeChoice?> Function(BuildContext, HubModeOption)?
   openSetup;
+
+  /// The mode route renders its own setup; the gear does not set auto-start.
+  final bool nativeSetup;
   final Map<String, String> Function(HubModeOption)? quickParams;
 
   @override
@@ -53,11 +62,20 @@ class _HubModePickerState extends State<HubModePicker> {
   );
 
   void _start(HubModeOption mode, Map<String, String> params) {
-    Navigator.of(context)
-        .pop<HubModeChoice>((route: mode.route, tab: false, params: params));
+    Navigator.of(context).pop<HubModeChoice>((
+      route: mode.route,
+      tab: false,
+      params: params,
+      resumeMode: widget.nativeSetup ? _selected.route : null,
+    ));
   }
 
   Future<void> _settings(HubModeOption mode) async {
+    if (widget.nativeSetup) {
+      // Hand the unchanged route to the host without an auto-start preset.
+      _start(mode, const {});
+      return;
+    }
     final choice = await widget.openSetup!(context, mode);
     if (!mounted || choice == null) return;
     if (choice.tab case final tab?) {
@@ -67,9 +85,12 @@ class _HubModePickerState extends State<HubModePicker> {
     }
   }
 
-  void _openTab(String route) =>
-      Navigator.of(context)
-          .pop<HubModeChoice>((route: route, tab: true, params: const {}));
+  void _openTab(String route) => Navigator.of(context).pop<HubModeChoice>((
+    route: route,
+    tab: true,
+    params: const {},
+    resumeMode: null,
+  ));
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +103,7 @@ class _HubModePickerState extends State<HubModePicker> {
     final report = GameExit.feedback;
     final bug = report == null ? null : GameHeaderBug(onPressed: report);
     final back = IconButton(
+      key: const Key('hub-mode-back'),
       tooltip: L.t('back'),
       icon: const Icon(Icons.arrow_back),
       onPressed: () => Navigator.of(context).pop(),
@@ -163,7 +185,8 @@ class _HubModePickerState extends State<HubModePicker> {
                                     : Icons.radio_button_unchecked,
                                 size: 20,
                               ),
-                              if (widget.openSetup != null)
+                              if (widget.nativeSetup ||
+                                  widget.openSetup != null)
                                 IconButton(
                                   key: ValueKey(
                                     'hub-mode-settings-${mode.route}',
