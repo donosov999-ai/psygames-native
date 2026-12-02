@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/math_sprint/model.dart';
 import 'package:psygames_flutter/games/math_sprint/screen.dart';
+import 'package:psygames_flutter/shell/game_hud.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -58,6 +59,14 @@ void main() {
   String taskOnScreen(WidgetTester tester) =>
       tester.widget<Text>(find.byKey(const Key('задача'))).data ?? '';
 
+  void expectTimeStripPlacement(WidgetTester tester, Finder strip) {
+    final bounds = tester.getRect(strip);
+    expect(bounds.height, 22);
+    expect(bounds.top, tester.getRect(find.byType(GameHud)).bottom);
+    expect(bounds.bottom, tester.getRect(find.byKey(const Key('game-field'))).top);
+    expect(find.descendant(of: strip, matching: find.byType(Text)), findsNothing);
+  }
+
   testWidgets('a workout uses only its own duration, without a home or preference write', (tester) async {
     for (final (address, shown) in [(null, 60), (45, 45)]) {
       GamePreset.set({'wu': '1', if (address != null) 'duration': '$address'});
@@ -65,8 +74,9 @@ void main() {
       expect(find.byType(GameSetupPreview), findsNothing);
       expect(find.byKey(const Key('начать')), findsNothing);
       expect(find.byKey(const Key('клавиатура')), findsOneWidget);
-      expect(tester.widget<GameTimeStrip>(find.byKey(const Key('game-time-strip'))).progress.totalMs,
-          shown * 1000);
+      final strip = find.byKey(const Key('game-time-strip'));
+      expect(tester.widget<GameTimeStrip>(strip).progress.totalMs, shown * 1000);
+      expectTimeStripPlacement(tester, strip);
       expect(find.text('$shown ${L.t('secShort')}'), findsOneWidget);
       expect(state.get('psygames_math_sprint_duration_nzt48'), '90');
     }
@@ -98,10 +108,7 @@ void main() {
     await tester.pump();
     GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
     expect(progress().elapsedMs, 0);
-    expect(tester.getRect(strip).height, 22);
-    expect(tester.getRect(strip).bottom,
-        lessThanOrEqualTo(tester.getRect(find.byKey(const Key('game-field'))).top));
-    expect(find.descendant(of: strip, matching: find.byType(Text)), findsNothing);
+    expectTimeStripPlacement(tester, strip);
     await tester.pump(const Duration(seconds: 2));
     expect(progress().fraction, closeTo(0.20, 0.01));
     final semantics = tester.widget<Semantics>(

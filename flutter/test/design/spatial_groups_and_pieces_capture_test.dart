@@ -29,14 +29,17 @@ import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_hud.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_pet.dart';
 import 'package:psygames_flutter/shell/game_shell.dart' show GameExit;
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _output = String.fromEnvironment('SPATIAL_GROUP_REVIEW_OUTPUT');
@@ -364,6 +367,11 @@ void main() {
 
   testWidgets('capture the Math Sprint timer strip in both themes', (tester) async {
     const route = '/games/math-sprint';
+    final strip = find.byKey(const Key('game-time-strip'));
+    void expectPlacement() {
+      expect(tester.getRect(strip).top, tester.getRect(find.byType(GameHud)).bottom);
+      expect(tester.getRect(strip).bottom, tester.getRect(find.byKey(const Key('game-field'))).top);
+    }
     for (final brightness in Brightness.values) {
       final key = await mount(tester, route, HybridApp.native[route]!, brightness: brightness);
       expect(find.byKey(const Key('sprint-preview-1')), findsOneWidget);
@@ -373,8 +381,8 @@ void main() {
       await tester.tap(find.byKey(const Key('начать')));
       await tester.pump();
       await tester.pump(const Duration(seconds: 32));
-      final strip = find.byKey(const Key('game-time-strip'));
       expect(strip, findsOneWidget);
+      expectPlacement();
       expect(find.text('28 ${L.t('secShort')}'), findsOneWidget);
       expect(find.text('0/12'), findsOneWidget);
       expect(find.byType(GamePet), findsWidgets);
@@ -390,6 +398,20 @@ void main() {
       await tester.pump();
       await frame(tester, key, 'sprint-time-${brightness.name}');
       await tester.pumpWidget(const SizedBox());
+
+      GamePreset.set({'wu': '1', 'duration': '45'});
+      final workoutKey = await mount(
+        tester, route,
+        (state) => WarmupSkipScope(onSkip: () {}, child: HybridApp.native[route]!(state)),
+        brightness: brightness,
+      );
+      expect(find.byKey(const Key('начать')), findsNothing);
+      expect(find.byKey(const Key('warmup-skip-step')), findsOneWidget);
+      expect(tester.widget<GameTimeStrip>(strip).progress.totalMs, 45000);
+      expectPlacement();
+      await frame(tester, workoutKey, 'sprint-time-workout-${brightness.name}');
+      await tester.pumpWidget(const SizedBox());
+      GamePreset.clear();
     }
     closeCaptureHost();
   });

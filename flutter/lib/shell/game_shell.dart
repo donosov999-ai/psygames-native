@@ -363,8 +363,8 @@ class GameShell extends StatelessWidget {
               levelRuleTitle: hasRule ? L.t(LevelRules.textKey(spot.gameId, ruleKey, 'title')) : null,
               onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
             ),
-            _timeStrip(),
             _practiceHud(),
+            _timeStrip(),
             Expanded(
               // Ключ нужен пробам: по нему меряется, вписалась ли доска в поле.
               // Без него проверить это снаружи нечем — `Wrap` и `Stack` о
