@@ -70,6 +70,8 @@ void main() {
       );
       await t.pump();
       await t.pump();
+      await t.tap(find.byKey(const Key('game-start')));
+      await t.pump();
       final b = FindBoard.deal(1, Random(3));
       await t.tap(find.byKey(ValueKey('kf-item-${b.target == 0 ? 1 : 0}')));
       await t.pump(const Duration(milliseconds: 400));

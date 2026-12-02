@@ -592,6 +592,32 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture passive Kids Find level preview', (tester) async {
+    const route = '/games/kids-find';
+    final key = await mount(
+      tester,
+      route,
+      HybridApp.native[route]!,
+      saves: {
+        'psygames_kids_find_level_nzt48': '3',
+        'psygames_kids_find_stars_nzt48': '{"1":3,"2":2}',
+      },
+    );
+    final start = find.byKey(const Key('game-start')).hitTestable();
+    expect(start, findsOneWidget);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('kf-preview-3')), findsOneWidget);
+    expect(find.byKey(const Key('kf-board')), findsNothing);
+    expect(find.byType(GamePet), findsWidgets);
+    expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+    await frame(tester, key, 'kids-find-home');
+    await tester.tap(start);
+    await tester.pump();
+    expect(find.byKey(const Key('kf-board')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
   testWidgets('capture shared Schulte win and Find Differences retry', (tester) async {
     const schulte = '/games/schulte';
     const fd = '/games/find-differences';

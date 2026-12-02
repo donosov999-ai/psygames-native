@@ -14,7 +14,8 @@ import 'level_map.dart';
 bool showPersonalGameHome(bool ready) =>
     ready && !GamePreset.autostart && !GamePreset.isTransit;
 
-/// Static pre-game art. Opening setup must never mount a live game preview.
+/// A pre-game surface for passive native previews or catalog artwork.
+/// A preview must render data only; never mount a live game here.
 class GameSetupPreview extends StatelessWidget {
   const GameSetupPreview({super.key, required this.art, required this.fallback});
 
@@ -42,7 +43,7 @@ class GameSetupPreview extends StatelessWidget {
   );
 }
 
-/// Common opening of a native game home: static art, then the real level map.
+/// Common opening of a native game home: preview, then the real level map.
 /// A free mode keeps its preview but supplies no trail.
 class GameSetupLead extends StatelessWidget {
   const GameSetupLead({
@@ -50,6 +51,7 @@ class GameSetupLead extends StatelessWidget {
     required this.slug,
     required this.icon,
     this.art,
+    this.preview,
     this.trail,
   });
 
@@ -58,6 +60,7 @@ class GameSetupLead extends StatelessWidget {
     required String slug,
     required IconData icon,
     String? art,
+    Widget? preview,
     required LevelLadder ladder,
     required ValueChanged<int> onPick,
   }) => GameSetupLead(
@@ -65,12 +68,14 @@ class GameSetupLead extends StatelessWidget {
     slug: slug,
     icon: icon,
     art: art,
+    preview: preview,
     trail: LadderSetupTrail(ladder: ladder, current: ladder.level, onPick: onPick),
   );
 
   final String slug;
   final IconData icon;
   final String? art;
+  final Widget? preview;
   final Widget? trail;
 
   @override
@@ -80,8 +85,10 @@ class GameSetupLead extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GameSetupPreview(
-          art: art ?? 'assets/hub_art/$mode/$slug.webp',
-          fallback: Icon(icon, size: 44),
+          art: preview == null ? art ?? 'assets/hub_art/$mode/$slug.webp' : null,
+          fallback: preview == null
+              ? Icon(icon, size: 44)
+              : IgnorePointer(child: preview!),
         ),
         if (trail != null) ...[const SizedBox(height: 12), trail!],
         const SizedBox(height: 16),

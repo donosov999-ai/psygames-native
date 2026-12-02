@@ -9,9 +9,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/kids_find/model.dart';
 import 'package:psygames_flutter/games/kids_find/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,6 +23,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => L.load('ru'));
   tearDown(() {
+    GamePreset.clear();
     LessonUsed.reset();
     SessionReport.sink = null;
   });
@@ -92,7 +95,7 @@ void main() {
   group('экран', () {
     late List<Map<String, dynamic>> reports;
 
-    Future<void> open(WidgetTester tester, {int level = 1, int seed = 5, Size? screen}) async {
+    Future<SharedState> open(WidgetTester tester, {int level = 1, int seed = 5, Size? screen, bool start = true}) async {
       if (screen != null) {
         tester.view.devicePixelRatio = 1.0;
         tester.view.physicalSize = screen;
@@ -100,6 +103,7 @@ void main() {
       }
       SharedPreferences.setMockInitialValues({
         if (level != 1) '${SharedState.prefix}kids_find_level_nzt48': '$level',
+        if (level != 1) '${SharedState.prefix}kids_find_best_nzt48': '$level',
       });
       reports = [];
       SessionReport.sink = (json) async => reports.add(jsonDecode(json) as Map<String, dynamic>);
@@ -108,6 +112,11 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: KidsFindScreen(key: UniqueKey(), state: state, seed: seed)));
       await tester.pump();
       await tester.pump();
+      if (start) {
+        await tester.tap(find.byKey(const Key('game-start')));
+        await tester.pump();
+      }
+      return state;
     }
 
     Future<void> tapItem(WidgetTester tester, int i) async {
@@ -116,7 +125,7 @@ void main() {
     }
 
     testWidgets('🔴 пять досок нажатием на другую — ступень взята, партия записана с осями', (tester) async {
-      await open(tester, level: 4, seed: 9);
+      final state = await open(tester, level: 4, seed: 9);
       final rnd = Random(9);
       for (var k = 0; k < findBoards; k++) {
         final b = FindBoard.deal(4, rnd);
@@ -130,6 +139,34 @@ void main() {
       expect(d['axis'], 'shape');
       expect(d['side'], 3);
       expect(reports.single['errors'], 0);
+      expect(await SharedLevelStore(state).readStars('kids_find'), {4: 3});
+    });
+
+    testWidgets('превью текущего уровня без таймера; выбор другого меняет поле, но не сохранение', (tester) async {
+      final state = await open(tester, level: 16, start: false, screen: const Size(390, 844));
+      final start = find.byKey(const Key('game-start'));
+      expect(find.byKey(const Key('kf-preview-16')), findsOneWidget);
+      expect(find.byKey(const Key('kf-board')), findsNothing);
+      await tester.pump(const Duration(seconds: 30));
+      expect(reports, isEmpty);
+      final trail = find.byKey(const Key('setup-level-trail'));
+      final prev = find.descendant(of: trail, matching: find.text('15')).hitTestable();
+      await tester.tap(prev);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('kf-preview-15')), findsOneWidget);
+      expect(state.get('${SharedState.prefix}kids_find_level_nzt48'), '16');
+      await tester.tap(start);
+      await tester.pump();
+      expect(find.byKey(const Key('kf-preview-15')), findsNothing);
+      expect(find.byKey(const Key('kf-board')), findsOneWidget);
+      expect(find.byIcon(Icons.timer_outlined), findsNothing, reason: 'уровень 15 ещё без таймера');
+    });
+
+    testWidgets('зарядка запускает поле, минуя главную', (tester) async {
+      GamePreset.set({'wu': '1'});
+      await open(tester, start: false);
+      expect(find.byKey(const Key('kf-board')), findsOneWidget);
+      expect(find.byKey(const Key('game-start')), findsNothing);
     });
 
     testWidgets('🔴 промах не кончает доску: ошибка считается, другая ищется дальше; две — провал', (tester) async {
