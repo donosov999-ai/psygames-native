@@ -60,7 +60,7 @@ void main() {
       expect(countingModeGroups.expand((g) => g.routes).toSet(), hasLength(14));
       for (final group in countingModeGroups) {
         for (final route in group.routes) {
-          final chosen = launch();
+          var chosen = launch();
           await load(t);
           expect(
             find.byWidgetPredicate(
@@ -111,16 +111,28 @@ void main() {
           }
           await t.tap(find.byKey(Key('hub-mode-settings-$route')));
           await t.pumpAndSettle();
-          expect(
-            find.byKey(const Key('hub-mode-home-preview')),
-            findsOneWidget,
-          );
-          expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
-          if (route == numberRunFreeRoute) {
-            expect(find.byType(LevelSetupTrail), findsNothing);
+          if (group.nativeHomes) {
+            final setup = await chosen;
+            expect(setup?.route, route);
+            expect(setup?.launchParams, isEmpty);
+            expect(setup?.resumeMode, group.routes.first);
+            chosen = launch();
+            await load(t);
+            await t.ensureVisible(groupCard);
+            await t.tap(groupCard);
+            await t.pumpAndSettle();
+          } else {
+            expect(
+              find.byKey(const Key('hub-mode-home-preview')),
+              findsOneWidget,
+            );
+            expect(find.byKey(const Key('hub-mode-home-start')), findsOneWidget);
+            if (route == numberRunFreeRoute) {
+              expect(find.byType(LevelSetupTrail), findsNothing);
+            }
+            await t.pageBack();
+            await t.pumpAndSettle();
           }
-          await t.pageBack();
-          await t.pumpAndSettle();
           await t.tap(mode);
           await t.pumpAndSettle();
           await t.tap(find.byKey(const Key('hub-mode-play')));

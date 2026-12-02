@@ -16,6 +16,8 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart' show showPersonalGameHome;
+import '../counting_common/mode_setup.dart';
 import '../../shell/suite_switch.dart' show SuiteModeAction;
 import '../counter/model.dart' show counterLevelParams, makeCounterRound;
 import '../counter/screen.dart' show CounterField, CounterFeedback;
@@ -74,6 +76,8 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
   /// Уровень, который играется в этой партии: после победы лестница уже на следующем.
   int _levelPlayed = 1;
   bool _ready = false;
+  bool _home = false;
+  bool _countedWin = false;
   _Phase _phase = _Phase.banner;
   int _leftMs = 0;
   GameTimer? _tick;
@@ -100,12 +104,15 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      _home = showPersonalGameHome(true);
+      if (!_home) _reset();
       _ready = true;
     });
   }
 
   void _reset() {
+    _home = false;
+    _countedWin = false;
     // Новая партия — снова зачётная (договор shell/lesson.dart).
     LessonUsed.reset();
     _tick?.cancel();
@@ -245,15 +252,19 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
     if (_round >= _cfg.rounds) {
       final passed = _hits >= _cfg.passNeed;
       bool? boss;
+      var counted = false;
       if (passed) {
-        boss = await BossRound.winThenBoss(context, _ladder,
+        final win = await BossRound.countedWinThenBoss(context, _ladder,
             type: BossType.counting, color: GameColors.of(context).selected);
+        counted = win.counted;
+        boss = win.boss;
       } else {
         await _ladder.fail();
       }
       if (!mounted) return;
       setState(() {
         _won = passed;
+        _countedWin = counted;
         _boss = boss;
         _phase = _Phase.result;
       });
@@ -298,6 +309,22 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_home) {
+      final cfg = mixedLevelParams(_ladder.level);
+      return CountingModeSetup(
+        title: _title,
+        mode: L.t('suiteModeMixed'),
+        slug: 'counter',
+        icon: Icons.shuffle,
+        ladder: _ladder,
+        rules: L.t('sumMixedRuleChanges'),
+        summary: '${L.t('hud_trials')}: ${cfg.rounds} · ${L.t('suiteModeSpeed')}: '
+            '${countingRoundTime(cfg.speed.roundLimitMs)}',
+        onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+        onStart: () => setState(_reset),
+        onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+      );
+    }
     final deal = _deal!;
     final timed = _cfg.limitMs(_rule) > 0;
     return GameShell(
@@ -369,12 +396,20 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
 
   /// Итог — общий каркаса ([LevelResult]): автопереход — сразу новая партия (после победы лестница уже
   /// на следующем уровне).
-  Widget _result() => LevelResult(
+  Widget _result() => LevelResult.rankedRound(
         passed: _won,
-        level: _levelPlayed,
+        countedWin: _countedWin,
+        playedLevel: _levelPlayed,
+        ladder: _ladder,
         score: '$_hits/${_cfg.rounds} · ${L.t('errors')} $_errors · ${L.t('hud_missed')} $_timeouts',
         details: BossOutcomeLine(_boss),
-        onNext: () => setState(_reset),
+        next: () => setState(() {
+          if (!_countedWin || _ladder.lastUnlock?.from != _levelPlayed) {
+            _ladder.selectForSetup(_levelPlayed);
+          }
+          _reset();
+        }),
+        settings: () => setState(() => _home = true),
       );
 
   Widget _toolbar(BuildContext context) {

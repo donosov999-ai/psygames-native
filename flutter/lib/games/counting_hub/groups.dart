@@ -9,8 +9,14 @@ const countingModeGroups = [
   HubModeGroup(
     'suiteSum',
     ['/games/counter', '/games/number-bonds', sumMixedRoute],
+    nativeHomes: true,
     modeLabels: {'/games/counter': 'suiteModeSpeed'},
-    modeDescriptions: {'/games/counter': 'counterIntroDesc'},
+    modeDescriptions: {
+      '/games/counter': 'counterHint',
+      '/games/number-bonds': 'numberBondsDesc',
+      sumMixedRoute: 'sumMixedRuleChanges',
+    },
+    art: {'/games/number-bonds': 'assets/game_icons/number_bonds.webp'},
     extras: [
       HubCard(
         route: '/games/number-bonds',

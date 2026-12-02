@@ -18,6 +18,8 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart' show showPersonalGameHome;
+import '../counting_common/mode_setup.dart';
 import '../../shell/suite_switch.dart' show SuiteModeAction;
 import '../sum_mixed/route.dart' show sumMixedMode;
 import '../sum_mixed/target_display.dart';
@@ -69,6 +71,8 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
   /// Итог боя с боссом после этой партии; `null` — боя не было (веб: `bossWon`).
   bool? _boss;
   bool _ready = false;
+  bool _home = false;
+  bool _countedWin = false;
   _Phase _phase = _Phase.playing;
   int _leftMs = 0;
   GameTimer? _tick;
@@ -98,12 +102,15 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      _home = showPersonalGameHome(true);
+      if (!_home) _reset();
       _ready = true;
     });
   }
 
   void _reset() {
+    _home = false;
+    _countedWin = false;
     // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
     // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
     // сброса один открытый разбор выключал бы рост уровня во всех играх.
@@ -197,15 +204,19 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
         _shadow.outcome(passed: passed, errors: _errors);
         // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
         bool? boss;
+        var counted = false;
         if (passed) {
-          boss = await BossRound.winThenBoss(context, _ladder,
+          final win = await BossRound.countedWinThenBoss(context, _ladder,
               type: BossType.counting, color: const Color(0xFF36D1DC));
+          counted = win.counted;
+          boss = win.boss;
         } else {
           await _ladder.fail();
         }
         if (!mounted) return;
         setState(() {
           _won = passed;
+          _countedWin = counted;
           _boss = boss;
           _phase = _Phase.result;
         });
@@ -242,6 +253,22 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_home) {
+      final cfg = levelParams(_ladder.level);
+      return CountingModeSetup(
+        title: _title,
+        mode: L.t('suiteModeComposition'),
+        slug: 'counter',
+        icon: Icons.add_circle_outline,
+        ladder: _ladder,
+        rules: L.t('numberBondsDesc'),
+        summary: '${L.t('hud_trials')}: ${cfg.trials} · ${L.t('time')}: '
+            '${cfg.windowMs > 0 ? countingRoundTime(cfg.windowMs) : '—'}',
+        onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+        onStart: () => setState(_reset),
+        onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+      );
+    }
     final p = _puzzle!;
     return GameShell(
       title: _title,
@@ -260,14 +287,22 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
       field: (context, h) => _phase == _Phase.result
           ? SizedBox(
               height: h,
-              child: LevelResult(
+              child: LevelResult.rankedRound(
                 passed: _won,
-                level: _levelPlayed,
+                countedWin: _countedWin,
+                playedLevel: _levelPlayed,
+                ladder: _ladder,
                 score: _won
                     ? L.f('nbResultWin', {'hits': '$_hits', 'errors': '$_errors'})
                     : L.f('nbResultFail', {'errors': '$_errors', 'max': '$bondsErrorsAllowed'}),
                 details: BossOutcomeLine(_boss),
-                onNext: () => setState(_reset),
+                next: () => setState(() {
+                  if (!_countedWin || _ladder.lastUnlock?.from != _levelPlayed) {
+                    _ladder.selectForSetup(_levelPlayed);
+                  }
+                  _reset();
+                }),
+                settings: () => setState(() => _home = true),
               ),
             )
           : AnswerMark(

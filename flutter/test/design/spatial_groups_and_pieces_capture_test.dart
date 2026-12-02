@@ -294,12 +294,53 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture native sum mode homes', (tester) async {
+    final hub = await mount(
+      tester,
+      '/games/counting-hub',
+      (s) => CountingHubScreen(state: s),
+    );
+    final card = find.byKey(const Key('hub-card-/games/counter'));
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('hub-mode-play')), findsOneWidget);
+    await frame(tester, hub, 'sum-picker');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    for (final (route, id, label) in [
+      ('/games/counter', 'counter', 'suiteModeSpeed'),
+      ('/games/number-bonds', 'number_bonds', 'suiteModeComposition'),
+      (sumMixedRoute, 'sum_mixed', 'suiteModeMixed'),
+    ]) {
+      GamePreset.set({...HybridApp.queryOf(route), 'hubModePicked': '1'});
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[HybridApp.routeOf(route)]!,
+        saves: {
+          'psygames_${id}_level_nzt48': '4',
+          'psygames_${id}_stars_nzt48': '{"1":3,"2":3,"3":2}',
+        },
+      );
+      expect(find.text(L.t(label)), findsOneWidget);
+      expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
+      expect(find.byType(CounterField), findsNothing);
+      expect(find.byType(BondsField), findsNothing);
+      await frame(tester, key, 'setup-$id');
+    }
+    await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
   testWidgets('capture nested counting modes', (tester) async {
     final composition = await mount(
       tester,
       '/games/number-bonds',
       (s) => NumberBondsScreen(state: s, rnd: Random(12).nextDouble),
     );
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
     expect(find.byType(BondsField), findsOneWidget);
     await frame(tester, composition, 'number-bonds');
 
@@ -308,6 +349,8 @@ void main() {
       sumMixedRoute,
       (s) => SumMixedScreen(state: s, rnd: Random(12).nextDouble),
     );
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
     final field = find.byWidgetPredicate(
       (w) => w is CounterField || w is BondsField,
     );

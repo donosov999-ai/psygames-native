@@ -35,6 +35,10 @@ void main() {
     ));
     await tester.pump();
     await tester.pump();
+    final start = find.byKey(const Key('game-start'));
+    expect(start.hitTestable(), findsOneWidget);
+    await tester.tap(start);
+    await tester.pump();
   }
 
   int targetOnScreen(WidgetTester tester) =>
