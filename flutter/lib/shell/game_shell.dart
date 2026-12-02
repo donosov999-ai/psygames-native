@@ -420,6 +420,7 @@ class GameShell extends StatelessWidget {
             : Theme(data: frame, child: _AuroraGameBar(
                 onPause: () => _pause(context),
                 onSkip: skip,
+                jewelPause: auroraJewelPause,
                 controlsOnly: true,
               )),
       ),
@@ -1714,6 +1715,10 @@ class _AuroraGameBar extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final p = ChromePalette.of(dark);
     final m = ChromeMetrics.of(context);
+    // Theme/locale font metrics must not shift the common hit targets,
+    // including when a single breathing step temporarily switches theme.
+    final captionHeight = onSkip == null ? null
+        : MediaQuery.textScalerOf(context).scale(m.barLabel) * 1.4;
     final pause = Semantics(
       button: true,
       label: L.t('gamePauseOpen'),
@@ -1725,29 +1730,34 @@ class _AuroraGameBar extends StatelessWidget {
         // Круг — по ширине колонки (до 62, пилот Codex); у игры с набором камней — нарисованная пауза.
         child: LayoutBuilder(builder: (context, box) {
           final size = box.maxWidth.isFinite ? m.circleFor(box.maxWidth) : m.barCircle;
-          return Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              key: const Key('game-pause'),
-              decoration: jewelPause ? null : AuroraGlass.pause(dark),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: onPause,
-                  child: SizedBox(
-                    width: size,
-                    height: size,
-                    child: jewelPause
-                        ? Image.asset('assets/aurora_game_chrome/sudoku_buttons/${dark ? 'dark' : 'light'}_pause.webp')
-                        : Icon(Icons.pause_rounded, size: size * 0.56, color: p.onPrimary),
-                  ),
-                ),
+          final hit = Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onPause,
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: jewelPause
+                    ? Image.asset('assets/aurora_game_chrome/sudoku_buttons/${dark ? 'dark' : 'light'}_pause.webp')
+                    : Icon(Icons.pause_rounded, size: size * 0.56, color: p.onPrimary),
               ),
             ),
+          );
+          final finish = jewelPause ? null : AuroraGlass.pause(dark);
+          const pauseKey = Key('game-pause');
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            if (captionHeight != null && finish != null)
+              DecoratedBox(key: pauseKey, decoration: finish, child: hit)
+            else
+              Container(key: pauseKey, decoration: finish, child: hit),
             SizedBox(height: m.compact ? 3 : 5),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(L.t('teachPause'), maxLines: 1, style: TextStyle(fontSize: m.barLabel, height: 1.1, color: p.text)),
+            SizedBox(
+              height: captionHeight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(L.t('teachPause'), maxLines: 1, style: TextStyle(fontSize: m.barLabel, height: 1.1, color: p.text)),
+              ),
             ),
           ]);
         }),
@@ -1756,7 +1766,7 @@ class _AuroraGameBar extends StatelessWidget {
     // Кнопки игры из её AuxBar — в те же равные колонки, что и пауза (реф: пять равных колонок).
     final items = aux is AuxBar ? (aux! as AuxBar).auroraChildren
         : aux == null && onSkip != null ? const <Widget>[] : null;
-    final skip = onSkip == null ? null : _warmupSkipTile(onSkip!);
+    final skip = onSkip == null ? null : _warmupSkipTile(onSkip!, captionHeight!);
     final play = start == null ? null : _GameStartTile(action: start!, aurora: true);
     return Container(
       key: const Key('game-bar-aurora'),
@@ -1774,7 +1784,9 @@ class _AuroraGameBar extends StatelessWidget {
           key: items == null ? null : const Key('aux-bar-aurora'),
           mainAxisSize: controlsOnly ? MainAxisSize.min : MainAxisSize.max,
           textDirection: TextDirection.ltr,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          // A taller game action can increase the row upwards. In a workout
+          // the common controls must still anchor to the same bottom edge.
+          crossAxisAlignment: skip == null ? CrossAxisAlignment.start : CrossAxisAlignment.end,
           children: [
             if (showPause || skip != null) SizedBox(width: actionWidth, child: pause),
             if (skip != null) SizedBox(width: actionWidth, child: skip),
@@ -1792,11 +1804,12 @@ class _AuroraGameBar extends StatelessWidget {
   }
 }
 
-Widget _warmupSkipTile(VoidCallback skip) => AuxAction(
+Widget _warmupSkipTile(VoidCallback skip, double captionHeight) => AuxAction(
   key: const Key('warmup-skip-step'),
   icon: Icons.skip_next_rounded,
   label: L.t('skip'),
   onPressed: skip,
+  auroraCaptionHeight: captionHeight,
 );
 
 /// A fixed-size play jewel, visually distinct from the yellow Pause jewel.

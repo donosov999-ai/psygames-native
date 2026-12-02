@@ -237,12 +237,12 @@ void main() {
       addTearDown(tester.view.reset);
       final info = ValueNotifier<WarmupStepInfo?>(const WarmupStepInfo(idx: 0, total: 8, title: 'Pairs'));
       addTearDown(info.dispose);
-      Future<void> show({Widget? aux, bool fieldOnly = false}) => tester.pumpWidget(MaterialApp(
-        theme: applyUiTemplate(classicShellTheme(Brightness.dark), UiTemplate.aurora),
+      Future<void> show({Widget? aux, bool fieldOnly = false, bool jewelPause = true, Brightness brightness = Brightness.light}) => tester.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(classicShellTheme(brightness), UiTemplate.aurora),
         home: WarmupStepFrame(info: info, onSkip: () => true, child: GameShell(
           title: 'Game',
           field: (_, _) => const SizedBox.expand(),
-          auxRow: aux, fieldOnly: fieldOnly,
+          auxRow: aux, fieldOnly: fieldOnly, auroraJewelPause: jewelPause,
         )),
       ));
       await show();
@@ -251,6 +251,8 @@ void main() {
       final skip = find.byKey(const Key('warmup-skip-step'));
       final pausePosition = tester.getCenter(pause).dx;
       final skipPosition = tester.getCenter(skip).dx;
+      final pauseHeightPosition = tester.getCenter(pause).dy;
+      final skipHeightPosition = tester.getCenter(skip).dy;
       expect(skipPosition - pausePosition, closeTo(56, 0.01));
       await show(aux: const AuxBar(children: [
         AuxAction(icon: Icons.lightbulb_outline, label: 'Hint'),
@@ -265,10 +267,16 @@ void main() {
       expect(tester.getCenter(skip).dx, closeTo(skipPosition, 0.01));
       expect(find.descendant(of: skip, matching: find.text(L.t('skip'))), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await show(aux: const SizedBox(height: 92), brightness: Brightness.dark, jewelPause: false);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(pause).dy, closeTo(pauseHeightPosition, 0.01));
+      expect(tester.getCenter(skip).dy, closeTo(skipHeightPosition, 0.01));
       await show(fieldOnly: true);
       await tester.pumpAndSettle();
       expect(tester.getCenter(pause).dx, closeTo(pausePosition, 0.01));
       expect(tester.getCenter(skip).dx, closeTo(skipPosition, 0.01));
+      expect(tester.getCenter(pause).dy, closeTo(pauseHeightPosition, 0.01));
+      expect(tester.getCenter(skip).dy, closeTo(skipHeightPosition, 0.01));
       expect(tester.takeException(), isNull);
     });
 

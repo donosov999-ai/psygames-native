@@ -3,13 +3,18 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:practice_kit/practice_kit.dart' show StepNowPanel;
 import 'package:psygames_flutter/games/corsi/screen.dart';
+import 'package:psygames_flutter/games/memory_matrix/screen.dart';
+import 'package:psygames_flutter/games/pause/screen.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
+import 'package:psygames_flutter/shell/compact_workout_art.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_rules.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
@@ -35,15 +40,26 @@ const _steps = [
   {
     'game_id': 'breathing',
     'game_route': '/games/breathing',
-    'settings': {'tech': 'calm478', 'dim': '1'},
+    'settings': {'tech': 'calm478', 'dim': '1', 'level': 1},
     'est_duration_sec': 75,
+  },
+];
+
+const _alternateEvening = [
+  // Memory Matrix and Corsi share the visual-memory skill and memory
+  // category. Their measured durations also fit the replacement window.
+  {
+    'game_id': 'memory_matrix',
+    'game_route': '/games/memory-matrix',
+    'mode': '3x3',
+    'est_duration_sec': 45,
   },
 ];
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
-    'a real workout skips Galaxies exactly once without recording a game',
+    'real workout: skip Galaxies, replace Corsi, advance a breathing phase',
     (t) async {
       final server = await AssetServer.startOfflineTest();
       addTearDown(server.stop);
@@ -54,6 +70,7 @@ void main() {
             'embed the web build before running the native integration test',
       );
       final embeddedVersion = await server.fingerprint();
+      final today = DateTime.now().weekday % 7;
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
         'psygames_first_run_done': '1',
@@ -67,7 +84,7 @@ void main() {
               'сетка': {
                 for (var day = 0; day < 7; day++)
                   '$day': {
-                    'вечер': {'5': _steps},
+                    'вечер': {'5': day == today ? _steps : _alternateEvening},
                   },
               },
             },
@@ -128,8 +145,19 @@ void main() {
       await waitFor(evening);
       await t.ensureVisible(evening);
       await t.tap(evening);
-      await t.pump(const Duration(milliseconds: 500));
-      await t.tap(find.byKey(const Key('warmup-picker-start')));
+      final start = find.byWidgetPredicate(
+        (w) =>
+            w is FilledButton &&
+            w.key == const Key('warmup-picker-start') &&
+            w.onPressed != null,
+      );
+      await waitFor(
+        find.byWidgetPredicate(
+          (w) => w is WorkoutTimeGem && w.id == 'evening' && w.selected,
+        ),
+      );
+      await waitFor(start);
+      await t.tap(start);
       await waitFor(
         find.byType(PuzzlesScreen),
         reason: 'the first step is the actual native game',
@@ -148,40 +176,107 @@ void main() {
       expect(runId, isNotEmpty);
       expect(attemptId, isNotEmpty);
       final skip = find.byKey(const Key('warmup-skip-step'));
-      final x = t.getCenter(skip).dx;
-      await t.tap(skip);
-      final confirm = find.byKey(const Key('skip-step-confirm'));
-      await waitFor(confirm);
-      await t.tap(confirm);
-
-      // The real browser workout presents the next exercise. Press Start, not
-      // "skip next"; that intentional action would advance a second step.
-      final bridgeStart = find.byKey(const Key('warmup-bridge-web-start'));
-      final nextGame = find.byType(CorsiScreen);
-      final bridgeDeadline = DateTime.now().add(const Duration(seconds: 20));
-      while (bridgeStart.evaluate().isEmpty && nextGame.evaluate().isEmpty) {
-        final failure = find.byKey(const Key('skip-step-failed'));
+      final position = t.getCenter(skip);
+      final pause = find.byKey(const Key('game-pause'));
+      final pausePosition = t.getCenter(pause);
+      void expectSameSlot() {
         expect(
-          failure,
-          findsNothing,
-          reason: 'the real workout accepted the owner',
+          (t.getCenter(skip) - position).distance,
+          lessThan(.1),
+          reason: 'Skip: $position → ${t.getRect(skip)}',
         );
-        await t.pump(const Duration(milliseconds: 100));
-        if (DateTime.now().isAfter(bridgeDeadline)) {
-          fail('neither the bridge nor the next native game opened');
+        expect(
+          (t.getCenter(pause) - pausePosition).distance,
+          lessThan(.1),
+          reason: 'Pause: $pausePosition → ${t.getRect(pause)}',
+        );
+      }
+
+      final confirm = find.byKey(const Key('skip-step-confirm'));
+      final bridgeStart = find.byKey(const Key('warmup-bridge-web-start'));
+
+      Future<void> skipTo(Finder next) async {
+        await t.tap(skip);
+        await waitFor(confirm);
+        await t.tap(confirm);
+
+        // Press Start on the intermission, not "skip next"; that action
+        // intentionally advances a second step.
+        final bridgeDeadline = DateTime.now().add(const Duration(seconds: 20));
+        while (bridgeStart.evaluate().isEmpty && next.evaluate().isEmpty) {
+          expect(
+            find.byKey(const Key('skip-step-failed')),
+            findsNothing,
+            reason: 'the real workout accepted the owner',
+          );
+          await t.pump(const Duration(milliseconds: 100));
+          if (DateTime.now().isAfter(bridgeDeadline)) {
+            fail('neither the bridge nor the next game opened');
+          }
         }
+        if (bridgeStart.evaluate().isNotEmpty) {
+          await t.tap(bridgeStart);
+        }
+        await waitFor(next);
+        await waitFor(skip);
+        await t.pump(const Duration(milliseconds: 600));
+        expectSameSlot();
       }
-      if (bridgeStart.evaluate().isNotEmpty) {
-        await t.tap(bridgeStart);
-      }
-      await waitFor(nextGame);
+
+      await skipTo(find.byType(CorsiScreen));
       expect(GamePreset.str('wuRun'), runId);
       expect(GamePreset.str('wuStep'), '1');
       expect(GamePreset.str('wuAttempt'), isNot(attemptId));
       expect(find.byType(PuzzlesScreen), findsNothing);
-      await waitFor(skip);
+
+      final replacedAttempt = GamePreset.str('wuAttempt');
+      await t.tap(skip);
+      final replace = find.byKey(const Key('skip-step-replace'));
+      await waitFor(replace);
+      await t.tap(replace);
+      await waitFor(find.byType(MemoryMatrixScreen));
       await t.pump(const Duration(milliseconds: 600));
-      expect(t.getCenter(skip).dx, closeTo(x, .1));
+      expect(find.byType(CorsiScreen), findsNothing);
+      expect(GamePreset.str('wuRun'), runId);
+      expect(GamePreset.str('wuStep'), '1');
+      expect(GamePreset.str('wuAttempt'), isNot(replacedAttempt));
+      final oldOwner = jsonEncode({
+        'run_id': runId,
+        'step_idx': 1,
+        'attempt_id': replacedAttempt,
+      });
+      final stale = await HybridApp.runJs?.call(
+        'Boolean(window.__psyWarmupHost.skip($oldOwner))',
+      );
+      expect(stale == false || stale == 'false', isTrue);
+      await waitFor(skip);
+      expectSameSlot();
+      expect(readSessions(state, const {}), isEmpty);
+
+      await skipTo(find.byType(PauseScreen));
+      expect(GamePreset.str('wuRun'), runId);
+      expect(GamePreset.str('wuStep'), '2');
+      expect(GamePreset.flag('dim'), isTrue);
+      final shell = t.element(find.byType(GameShell));
+      expect(GameShell.auroraFrameOf(shell)?.brightness, Brightness.dark);
+      final phase = find.byKey(const Key('pause-skip'));
+      await waitFor(phase);
+      await waitFor(find.byKey(const Key('pause-playing')));
+      Object? currentCue() => t
+          .widget<StepNowPanel>(find.byType(StepNowPanel))
+          .cues
+          .single['stepId'];
+      final beforeCue = currentCue();
+      expect(beforeCue, isNotNull);
+      final breathAttempt = GamePreset.str('wuAttempt');
+      await t.tap(phase);
+      await t.pump(const Duration(milliseconds: 600));
+      expect(confirm, findsNothing);
+      expect(find.byType(PauseScreen), findsOneWidget);
+      expect(GamePreset.str('wuRun'), runId);
+      expect(GamePreset.str('wuStep'), '2');
+      expect(GamePreset.str('wuAttempt'), breathAttempt);
+      expect(currentCue(), isNot(beforeCue));
       expect(readSessions(state, const {}), isEmpty);
       await t.pumpWidget(const SizedBox());
     },
