@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/corsi/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
@@ -58,7 +59,19 @@ void main() {
         await tester.pump();
         final prompt = find.byKey(const Key('corsi-direction-prompt'));
         final board = find.byType(CorsiBoardView);
-        expect(tester.widget<Text>(prompt).data, expected);
+        void expectPrompt() {
+          expect(tester.widget<Text>(prompt).data, expected);
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: prompt, matching: find.byType(RichText)),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse);
+          expect(
+            tester.getRect(prompt).bottom,
+            lessThan(tester.getRect(board).top),
+          );
+        }
+
+        expectPrompt();
         expect(find.byKey(const Key('warmup-skip-step')), findsOneWidget);
         final initial = tester.getRect(board);
         Finder block(int index) => find.byKey(Key('corsi-block-$index'));
@@ -81,7 +94,7 @@ void main() {
           lastFlash = lit.firstOrNull;
           await tester.pump(const Duration(milliseconds: 80));
         }
-        expect(tester.widget<Text>(prompt).data, expected);
+        expectPrompt();
         expect(
           tester.getRect(board),
           initial,

@@ -151,6 +151,9 @@ import 'game_pet.dart';
 import 'tab_chrome.dart';
 import 'session_report.dart';
 import 'game_preset.dart';
+import 'app_theme.dart';
+import 'crystal_palette.dart';
+import 'design_template.dart';
 import 'game_rules.dart';
 import 'level_transition.dart';
 import 'game_shell.dart';
@@ -1646,7 +1649,7 @@ class _HybridAppState extends State<HybridApp> {
         // 🔴 Экран-вкладка (`/warmup-picker`), открытый со страницы (карточка «Зарядка» на главной),
         // ложится маршрутом поверх корневого Scaffold — и нижние вкладки пропадали (Кодекс 31.10,
         // лаборатория aurora-chrome-parallel). Такой странице — своя полоса вкладок.
-        builder: (_) => step == null
+        builder: (pageContext) => step == null
             ? _tabsReady && NativeTabs.tabs.any((t) => t.route == route)
                 ? Scaffold(
                     body: MainTabBackdrop(
@@ -1668,6 +1671,15 @@ class _HybridAppState extends State<HybridApp> {
                     : RestartScope(builder: (_) => build(widget.state))
             : WarmupStepFrame(
                 info: step,
+                chromeTheme: route == '/games/breathing' &&
+                        (query['dim'] == '1' || query['dim'] == 'true')
+                    ? appShellTheme(
+                        widget.state,
+                        brightness: Brightness.dark,
+                        templateOverride: Theme.of(pageContext).extension<UiTemplateTheme>()?.template,
+                        crystalOverride: Theme.of(pageContext).extension<CrystalPalette>(),
+                      )
+                    : null,
                 onSkip: () => _skipNativeStep(page, _openedWarmupOwner),
                 onReplace: (owner) => _replaceNativeStep(page, owner),
                 validateSkip: (info) => _ownsWarmupPage(page, info?.owner),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/aux_action.dart';
@@ -203,6 +204,49 @@ void main() {
       await tester.tap(find.byKey(const Key('skip-step-confirm')));
       await tester.pumpAndSettle();
       expect(skips, 1);
+    });
+
+    testWidgets('night chrome ends with the route and never overrides the game theme', (tester) async {
+      final info = ValueNotifier<WarmupStepInfo?>(
+        const WarmupStepInfo(idx: 1, total: 3, title: 'Дыхание', evening: true),
+      );
+      addTearDown(info.dispose);
+      final light = classicShellTheme(Brightness.light);
+      final dark = classicShellTheme(Brightness.dark);
+      Future<void> show({ThemeData? override}) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: light,
+          builder: (_, child) => AppStatusBarStyle(child: child!),
+          home: WarmupStepFrame(
+            chromeTheme: override,
+            info: info,
+            onSkip: () => true,
+            child: game(),
+          ),
+        ));
+        await tester.pumpAndSettle();
+      }
+
+      final surface = find.byKey(const Key('warmup-step-surface'));
+      final skip = find.byKey(const Key('warmup-skip-step'));
+      Iterable<Brightness?> statusStyles() => tester
+          .widgetList<AnnotatedRegion<SystemUiOverlayStyle>>(
+            find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+          )
+          .map((region) => region.value.statusBarIconBrightness);
+
+      await show(override: dark);
+      expect(tester.widget<Material>(surface).color, dark.colorScheme.surface);
+      expect(Theme.of(tester.element(find.byType(GameShell))).brightness, Brightness.light);
+      expect(statusStyles(), [Brightness.dark, Brightness.light]);
+      await tester.tap(skip);
+      await tester.pumpAndSettle();
+      expect(Theme.of(tester.element(find.byType(AlertDialog))).brightness, Brightness.dark);
+      await tester.tap(find.byKey(const Key('skip-step-stay')));
+      await tester.pumpAndSettle();
+      await show();
+      expect(tester.widget<Material>(surface).color, light.colorScheme.surface);
+      expect(statusStyles(), [Brightness.dark]);
     });
 
     testWidgets('no same-class replacement leaves the last step open and still skippable', (tester) async {

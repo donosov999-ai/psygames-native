@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'shared_state.dart';
 import 'app_look.dart';
@@ -59,5 +60,27 @@ ThemeMode appThemeMode(SharedState state) {
           }.contains(state.activeProfile)
           ? ThemeMode.dark
           : ThemeMode.light;
+  }
+}
+
+/// Default for screens without an AppBar. A scoped route can use the same
+/// wrapper with its own brightness; popping it exposes the app default again.
+class AppStatusBarStyle extends StatelessWidget {
+  const AppStatusBarStyle({super.key, required this.child, this.brightness});
+
+  final Widget child;
+  final Brightness? brightness;
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = brightness ?? Theme.of(context).brightness;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarBrightness: mode,
+        statusBarIconBrightness:
+            mode == Brightness.dark ? Brightness.light : Brightness.dark,
+      ),
+      child: child,
+    );
   }
 }

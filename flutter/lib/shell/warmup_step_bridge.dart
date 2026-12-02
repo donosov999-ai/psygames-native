@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
 import 'game_clock.dart';
 import 'l10n.dart';
 import 'warmup_owner.dart';
@@ -306,8 +307,12 @@ class WarmupSkipScope extends InheritedWidget {
 class WarmupStepFrame extends StatefulWidget {
   const WarmupStepFrame({
     super.key, required this.info, required this.onSkip, required this.child,
-    this.validateSkip, this.onReplace,
+    this.validateSkip, this.onReplace, this.chromeTheme,
   });
+
+  /// Optional theme for this step's shared header and actions. The game and
+  /// the rest of the app retain their own themes.
+  final ThemeData? chromeTheme;
 
   /// Пусто, пока веб не ответил: полоска уже стоит, номер приходит следом —
   /// чтобы экран игры не прыгал вниз через мгновение после открытия.
@@ -338,35 +343,39 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
       while (mounted) {
         final choice = await showDialog<_StepAction>(
           context: context,
-          builder: (c) => AlertDialog(
-            title: Text(L.t('skipStep'), key: const Key('skip-step-title')),
-            content: switch (issue) {
-              _StepIssue.replacement => Text(L.t('warmupNoReplacement'), key: const Key('skip-step-no-replacement')),
-              _StepIssue.skip => Text(L.t('warmupSkipFailed'), key: const Key('skip-step-failed')),
-              null => i != null && i.title.isNotEmpty
-                  ? Text(i.title, key: const Key('skip-step-body'))
-                  : null,
-            },
-            actions: [
-              TextButton(
-                key: const Key('skip-step-stay'),
-                onPressed: () => Navigator.of(c).pop(),
-                child: Text(L.t('btn_cancel')),
-              ),
-              if (issue != _StepIssue.replacement && i?.owner != null && widget.onReplace != null)
+          builder: (c) {
+            final dialog = AlertDialog(
+              title: Text(L.t('skipStep'), key: const Key('skip-step-title')),
+              content: switch (issue) {
+                _StepIssue.replacement => Text(L.t('warmupNoReplacement'), key: const Key('skip-step-no-replacement')),
+                _StepIssue.skip => Text(L.t('warmupSkipFailed'), key: const Key('skip-step-failed')),
+                null => i != null && i.title.isNotEmpty
+                    ? Text(i.title, key: const Key('skip-step-body'))
+                    : null,
+              },
+              actions: [
                 TextButton(
-                  key: const Key('skip-step-replace'),
-                  onPressed: () => Navigator.of(c).pop(_StepAction.replace),
-                  child: Text(L.t('warmupReplaceGame')),
+                  key: const Key('skip-step-stay'),
+                  onPressed: () => Navigator.of(c).pop(),
+                  child: Text(L.t('btn_cancel')),
                 ),
-              FilledButton(
-                key: const Key('skip-step-confirm'),
-                onPressed: () => Navigator.of(c).pop(_StepAction.skip),
-                child: Text(i != null && i.total > 0 && i.idx + 1 == i.total
-                    ? L.t('warmupFinish') : L.t('warmupNextGame')),
-              ),
-            ],
-          ),
+                if (issue != _StepIssue.replacement && i?.owner != null && widget.onReplace != null)
+                  TextButton(
+                    key: const Key('skip-step-replace'),
+                    onPressed: () => Navigator.of(c).pop(_StepAction.replace),
+                    child: Text(L.t('warmupReplaceGame')),
+                  ),
+                FilledButton(
+                  key: const Key('skip-step-confirm'),
+                  onPressed: () => Navigator.of(c).pop(_StepAction.skip),
+                  child: Text(i != null && i.total > 0 && i.idx + 1 == i.total
+                      ? L.t('warmupFinish') : L.t('warmupNextGame')),
+                ),
+              ],
+            );
+            final theme = widget.chromeTheme;
+            return theme == null ? dialog : Theme(data: theme, child: dialog);
+          },
         );
         if (!mounted || choice == null || !(widget.validateSkip?.call(i) ?? true)) return;
         if (choice == _StepAction.skip) {
@@ -386,8 +395,10 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
+    final chrome = widget.chromeTheme;
+    final scheme = (chrome ?? Theme.of(context)).colorScheme;
+    final body = Material(
+      key: const Key('warmup-step-surface'),
       color: scheme.surface,
       child: Column(children: [
         SafeArea(
@@ -395,7 +406,9 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
           child: ValueListenableBuilder<WarmupStepInfo?>(
             valueListenable: widget.info,
             builder: (context, i, _) {
-              final accent = i?.evening == true ? const Color(0xFF7C3AED) : const Color(0xFFF59E0B);
+              final accent = chrome != null && scheme.brightness == Brightness.dark
+                  ? scheme.onSurface
+                  : i?.evening == true ? const Color(0xFF7C3AED) : const Color(0xFFF59E0B);
               final pos = i == null || i.total < 2 ? '' : ' · ${(i.idx + 1).clamp(1, i.total)}/${i.total}';
               return SizedBox(
                 height: 36,
@@ -421,6 +434,10 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
           child: MediaQuery.removePadding(context: context, removeTop: true, child: widget.child),
         )),
       ]),
+    );
+    return chrome == null ? body : AppStatusBarStyle(
+      brightness: chrome.brightness,
+      child: body,
     );
   }
 }

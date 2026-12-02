@@ -1,8 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:practice_kit/practice_kit.dart' show StepNowPanel;
 import 'package:psygames_flutter/games/corsi/screen.dart';
 import 'package:psygames_flutter/games/memory_matrix/screen.dart';
@@ -43,7 +47,19 @@ const _steps = [
     'settings': {'tech': 'calm478', 'dim': '1', 'level': 1},
     'est_duration_sec': 75,
   },
+  {
+    'game_id': 'corsi',
+    'game_route': '/games/corsi',
+    'mode': 'forward',
+    // A deliberately fixed step uses mode and startLen, not the current
+    // training ladder. The earlier Corsi step exercises the progressive path.
+    'settings': {'startLen': 3, 'level': 1},
+    'est_duration_sec': 45,
+  },
 ];
+
+const _capture = bool.fromEnvironment('PSY_BUGFX_CAPTURE_FRAMES');
+const _captureOrigin = String.fromEnvironment('PSY_BUGFX_CAPTURE_ORIGIN');
 
 const _alternateEvening = [
   // Memory Matrix and Corsi share the visual-memory skill and memory
@@ -59,7 +75,7 @@ const _alternateEvening = [
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
-    'real workout: skip Galaxies, replace Corsi, advance a breathing phase',
+    'real workout: skip, replace, play Corsi in both directions and scope night dimming',
     (t) async {
       final server = await AssetServer.startOfflineTest();
       addTearDown(server.stop);
@@ -73,10 +89,12 @@ void main() {
       final today = DateTime.now().weekday % 7;
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
+        'psygames_theme_override': 'light',
         'psygames_first_run_done': '1',
         'psygames_onboarding_picked_free': '1',
         'psygames_onboarding_picked_nzt48': '1',
         'psygames_embedded_build': embeddedVersion,
+        'psygames_corsi_level_nzt48': '12',
         'language': 'ru',
         'psygames_playlists_override': jsonEncode({
           'профили': {
@@ -95,10 +113,67 @@ void main() {
       await L.load('ru');
       await GameRules.load();
       await LevelRules.load();
+      final captureKey = GlobalKey();
+      Future<void> capture(String name) async {
+        if (!_capture) return;
+        final directory = await getApplicationDocumentsDirectory();
+        final output = await Directory('${directory.path}/bugfx-night-frames')
+            .create();
+        final frame =
+            captureKey.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await frame.toImage(pixelRatio: 2);
+        try {
+          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          final bytes = png.buffer.asUint8List(
+            png.offsetInBytes,
+            png.lengthInBytes,
+          );
+          if (_captureOrigin.isEmpty) {
+            await File('${output.path}/$name.png')
+                .writeAsBytes(bytes, flush: true);
+          } else {
+            // `flutter test` may remove the simulator app during teardown.
+            // For retained test artifacts, write only to an explicit local sink.
+            final uri = Uri.parse('$_captureOrigin/$name.png');
+            expect(uri.scheme, 'http');
+            expect(uri.host, '127.0.0.1');
+            final http = HttpClient();
+            try {
+              final request = await http.postUrl(uri);
+              request.headers.contentType = ContentType('image', 'png');
+              request.add(bytes);
+              final response = await request.close();
+              await response.drain<void>();
+              expect(response.statusCode, HttpStatus.created);
+            } finally {
+              http.close(force: true);
+            }
+          }
+        } finally {
+          image.dispose();
+        }
+      }
+
       await t.pumpWidget(
-        MaterialApp(
-          theme: appShellTheme(state, templateOverride: UiTemplate.aurora),
-          home: HybridApp(state: state, server: server),
+        RepaintBoundary(
+          key: captureKey,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            builder: (_, child) => AppStatusBarStyle(child: child!),
+            themeMode: appThemeMode(state),
+            theme: appShellTheme(
+              state,
+              brightness: Brightness.light,
+              templateOverride: UiTemplate.aurora,
+            ),
+            darkTheme: appShellTheme(
+              state,
+              brightness: Brightness.dark,
+              templateOverride: UiTemplate.aurora,
+            ),
+            home: HybridApp(state: state, server: server),
+          ),
         ),
       );
 
@@ -114,7 +189,7 @@ void main() {
                 'warmup:typeof window.__psyWarmupHost, ready:document.readyState})',
               )
               .timeout(const Duration(seconds: 3));
-          fail('${reason ?? finder.description}; WebView: $web');
+          fail('${reason ?? finder.toString()}; WebView: $web');
         }
         expect(finder, findsOneWidget, reason: reason);
       }
@@ -195,9 +270,14 @@ void main() {
       final confirm = find.byKey(const Key('skip-step-confirm'));
       final bridgeStart = find.byKey(const Key('warmup-bridge-web-start'));
 
-      Future<void> skipTo(Finder next) async {
+      Future<void> skipTo(Finder next, {bool dimmed = false}) async {
         await t.tap(skip);
         await waitFor(confirm);
+        final dialog = t.element(find.byType(AlertDialog));
+        expect(
+          Theme.of(dialog).brightness,
+          dimmed ? Brightness.dark : Brightness.light,
+        );
         await t.tap(confirm);
 
         // Press Start on the intermission, not "skip next"; that action
@@ -223,11 +303,89 @@ void main() {
         expectSameSlot();
       }
 
+      Future<void> playCorsiRound({
+        required bool reverse,
+        required int length,
+        required String instruction,
+        String? frameName,
+      }) async {
+        final prompt = find.byKey(const Key('corsi-direction-prompt'));
+        final board = find.byType(CorsiBoardView);
+        await waitFor(prompt);
+        expect(t.widget<Text>(prompt).data, instruction);
+        final geometry = t.getRect(board);
+        Finder block(int n) => find.byKey(Key('corsi-block-$n'));
+        bool glowing(int n) {
+          final context = t.element(block(n));
+          return context.findAncestorWidgetOfExactType<Material>()?.color ==
+              Theme.of(context).colorScheme.primary;
+        }
+
+        final observed = <int>[];
+        int? previous;
+        for (
+          var i = 0;
+          i < 170 && t.widget<InkWell>(block(0)).onTap == null;
+          i++
+        ) {
+          final glow = [
+            for (var n = 0; n < 9; n++)
+              if (glowing(n)) n,
+          ];
+          expect(glow.length, lessThanOrEqualTo(1));
+          if (glow.isNotEmpty && glow.single != previous) {
+            observed.add(glow.single);
+          }
+          previous = glow.firstOrNull;
+          await t.pump(const Duration(milliseconds: 60));
+        }
+        expect(observed, hasLength(length));
+        expect(t.getRect(board), geometry);
+        expect(t.widget<Text>(prompt).data, instruction);
+        expect(t.widget<InkWell>(block(0)).onTap, isNotNull);
+        if (frameName != null) await capture(frameName);
+        final sequence = reverse ? observed.reversed : observed;
+        for (final n in sequence) {
+          await t.tap(block(n));
+          await t.pump();
+        }
+        expect(
+          glowing(sequence.last),
+          isTrue,
+          reason: 'the observed sequence must be accepted in the advertised direction',
+        );
+      }
+
+      Brightness? gameBrightness() =>
+          GameShell.auroraFrameOf(t.element(find.byType(GameShell)))
+              ?.brightness;
+      Color? stepSurface() => t
+          .widget<Material>(find.byKey(const Key('warmup-step-surface')))
+          .color;
+      final lightSurface = appShellTheme(
+        state,
+        brightness: Brightness.light,
+        templateOverride: UiTemplate.aurora,
+      ).colorScheme.surface;
+      final dimSurface = appShellTheme(
+        state,
+        brightness: Brightness.dark,
+        templateOverride: UiTemplate.aurora,
+      ).colorScheme.surface;
+
       await skipTo(find.byType(CorsiScreen));
       expect(GamePreset.str('wuRun'), runId);
       expect(GamePreset.str('wuStep'), '1');
       expect(GamePreset.str('wuAttempt'), isNot(attemptId));
       expect(find.byType(PuzzlesScreen), findsNothing);
+      expect(GamePreset.str('mode'), 'forward');
+      expect(GamePreset.progressive, isTrue);
+      await playCorsiRound(
+        reverse: true,
+        length: 8,
+        instruction: 'Повторите в обратном порядке',
+        frameName: 'corsi-progressive-backward',
+      );
 
       final replacedAttempt = GamePreset.str('wuAttempt');
       await t.tap(skip);
@@ -252,13 +410,18 @@ void main() {
       await waitFor(skip);
       expectSameSlot();
       expect(readSessions(state, const {}), isEmpty);
+      expect(gameBrightness(), Brightness.light);
+      expect(stepSurface(), lightSurface);
+      expect(state.get('psygames_theme_override'), 'light');
+      await capture('01-before-breathing');
 
       await skipTo(find.byType(PauseScreen));
       expect(GamePreset.str('wuRun'), runId);
       expect(GamePreset.str('wuStep'), '2');
       expect(GamePreset.flag('dim'), isTrue);
-      final shell = t.element(find.byType(GameShell));
-      expect(GameShell.auroraFrameOf(shell)?.brightness, Brightness.dark);
+      expect(gameBrightness(), Brightness.dark);
+      expect(stepSurface(), dimSurface);
+      expect(appThemeMode(state), ThemeMode.light);
       final phase = find.byKey(const Key('pause-skip'));
       await waitFor(phase);
       await waitFor(find.byKey(const Key('pause-playing')));
@@ -268,6 +431,7 @@ void main() {
           .single['stepId'];
       final beforeCue = currentCue();
       expect(beforeCue, isNotNull);
+      await capture('02-night-breathing');
       final breathAttempt = GamePreset.str('wuAttempt');
       await t.tap(phase);
       await t.pump(const Duration(milliseconds: 600));
@@ -277,6 +441,23 @@ void main() {
       expect(GamePreset.str('wuStep'), '2');
       expect(GamePreset.str('wuAttempt'), breathAttempt);
       expect(currentCue(), isNot(beforeCue));
+      expect(readSessions(state, const {}), isEmpty);
+      await skipTo(find.byType(CorsiScreen), dimmed: true);
+      expect(GamePreset.str('wuStep'), '3');
+      expect(GamePreset.str('wuRun'), runId);
+      expect(GamePreset.flag('dim'), isFalse);
+      expect(gameBrightness(), Brightness.light);
+      expect(stepSurface(), lightSurface);
+      expect(appThemeMode(state), ThemeMode.light);
+      expect(state.get('psygames_theme_override'), 'light');
+      expect(GamePreset.str('mode'), 'forward');
+      expect(GamePreset.isPreset, isTrue);
+      await playCorsiRound(
+        reverse: false,
+        length: 3,
+        instruction: 'Повторите в том же порядке',
+        frameName: '03-after-breathing-corsi-forward',
+      );
       expect(readSessions(state, const {}), isEmpty);
       await t.pumpWidget(const SizedBox());
     },
