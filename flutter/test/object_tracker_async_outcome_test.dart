@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/object_tracker/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -67,6 +68,11 @@ Future<void> boot(WidgetTester tester, SharedState state) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(home: ObjectTrackerScreen(state: state)));
   await tester.pumpAndSettle();
+  final start = find.byKey(const Key('game-start'));
+  if (start.evaluate().isNotEmpty) {
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+  }
   expect(find.byKey(const Key('поехали')), findsOneWidget);
 }
 
@@ -171,7 +177,7 @@ void main() {
           final round = generateObjectTrackerRound('object-tracker-1', 1);
           expect(
             tester.widget<Text>(find.byKey(const Key('level-result-score'))).data,
-            L.f(passed ? 'trkResultWin' : 'trkResultFail', {
+            L.f('trkResultWin', {
               'hits': passed ? '${round.targetCount}' : '0',
               'total': '${round.targetCount}',
               'extra': passed ? '0' : '1',
@@ -244,6 +250,24 @@ void main() {
       );
     }
   }
+
+  testWidgets('an explicit play level cannot overwrite the personal tracker ladder', (tester) async {
+    GamePreset.set({'auto': '1', 'level': '2'});
+    final state = await SharedState.open();
+    var reports = 0;
+    SessionReport.sink = (_) async { reports += 1; };
+    await boot(tester, state);
+    await selectRound(tester, passed: true);
+    await tester.tap(find.byKey(const Key('готово')));
+    await tester.pumpAndSettle();
+    final outcome = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(outcome.report, isNotNull);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    expect(LevelLadder.current!.lastUnlock, isNull);
+    expect(await LevelLadder.current!.stars(), isEmpty);
+    expect(state.get('psygames_object_tracker_level_nzt48'), '1');
+    expect(reports, 1);
+  });
 
   testWidgets('unmounted screen ignores delayed completion', (tester) async {
     final state = await SharedState.open();

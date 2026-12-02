@@ -4,11 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
-import '../../shell/aux_action.dart';
 import '../../shell/l10n.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
@@ -17,6 +17,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'model.dart';
 
 /// «SDMT: символ→цифра» на общем каркасе: легенда сверху, значок посередине,
@@ -41,7 +42,7 @@ class SdmtScreen extends StatefulWidget {
   State<SdmtScreen> createState() => _SdmtScreenState();
 }
 
-enum _Phase { ready, playing, result }
+enum _Phase { ready, playing, settling, result }
 
 /// Значки берутся по силуэту, а не по красоте: огонь и каплю на 22 точках
 /// путали, поэтому вместо огня — месяц.
@@ -70,6 +71,8 @@ class _SdmtScreenState extends State<SdmtScreen> {
   double _left = 0;
   int _elapsedMs = 0;
   bool _won = false;
+  bool _countedWin = false;
+  int _attempt = 0;
 
   /// Сыгранный уровень — для итога (после победы лестница уже на следующем).
   int _levelPlayed = 1;
@@ -78,7 +81,7 @@ class _SdmtScreenState extends State<SdmtScreen> {
   bool? _boss;
   bool _ready = false;
   _Phase _phase = _Phase.ready;
-  Timer? _tick;
+  GameTimer? _tick;
 
   @override
   void initState() {
@@ -111,7 +114,7 @@ class _SdmtScreenState extends State<SdmtScreen> {
     // (`sdmt.tsx`: `useAutostartWhenReady(() => autostart && lvl.loaded, …)`):
     // запуск только ПОСЛЕ загрузки уровня, иначе партия ушла бы с первого.
     // Один раз, при открытии: «Начать заново» после этого — снова ручное.
-    if (GamePreset.autostart) _start();
+    if (!showPersonalGameHome(true)) _start();
   }
 
   int get _duration => widget.seconds ?? _params.durationSec;
@@ -120,10 +123,8 @@ class _SdmtScreenState extends State<SdmtScreen> {
   String get _hitsText => _params.targetHits > 0 ? '$_hits/${_params.targetHits}' : '$_hits';
 
   void _reset() {
-    // Новая партия — снова зачётная. Отметку «разбор смотрели» ставит плеер, а
-    // снимать её обязана новая раздача (договор shell/lesson.dart): без этого
-    // один открытый разбор навсегда выключал бы рост уровня — отметка общая.
-    LessonUsed.reset();
+    _attempt += 1;
+    _answerFeedback.clear();
     _tick?.cancel();
     _params = levelParams(_ladder.level);
     // ШАГ ЗАРЯДКИ — СВОЙ ЗАМЕР: длительность шага (`?duration=`, 60 по умолчанию), классические 9
@@ -131,24 +132,46 @@ class _SdmtScreenState extends State<SdmtScreen> {
     // темп на параметрах личного уровня (50 или 45 с, другой набор символов), и замер шага не
     // сравнивался с вебом (сторож каркаса 44f7e4e0, задача 50139f1d).
     if (GamePreset.isPreset) {
-      _params = SdmtParams(durationSec: GamePreset.num('duration', 60), symbolCount: 9, targetHits: 0);
+      _params = SdmtParams(durationSec: math.max(1, GamePreset.num('duration', 60)), symbolCount: 9, targetHits: 0);
     }
-    // Легенда перемешивается на КАЖДУЮ партию: заученная превращает пробу
-    // скорости обработки в замер моторики.
-    _keymap = buildKeymap(_params.symbolCount, _rng);
-    _stim = _keymap[(_rng() * _keymap.length).floor()].sym;
+    _keymap = const [];
+    _stim = '';
     _hits = 0;
     _errors = 0;
     _elapsedMs = 0;
     _left = _duration.toDouble();
     _won = false;
+    _countedWin = false;
+    _boss = null;
     _phase = _Phase.ready;
   }
 
+  void _restart({bool play = false, int? level}) {
+    setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      LessonUsed.reset();
+      _reset();
+    });
+    if (play || GamePreset.isWarmup || GamePreset.isTransit) _start();
+  }
+
+  void _next() {
+    final newlyUnlocked = _countedWin && _ladder.lastUnlock?.from == _levelPlayed;
+    _restart(play: true, level: newlyUnlocked ? null : _levelPlayed);
+  }
+
   void _start() {
-    setState(() => _phase = _Phase.playing);
-    _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (!mounted) return;
+    if (_phase != _Phase.ready) return;
+    _ladder.startIndependentAttempt();
+    setState(() {
+      // A fresh legend only after Start; no time to memorize this mapping
+      // before the timed processing-speed task starts.
+      _keymap = buildKeymap(_params.symbolCount, _rng);
+      _stim = _keymap[(_rng() * _keymap.length).floor()].sym;
+      _phase = _Phase.playing;
+    });
+    _tick = gameInterval(const Duration(milliseconds: 100), () {
+      if (!mounted || _phase != _Phase.playing) return;
       _elapsedMs += 100;
       setState(() => _left = math.max(0, _duration - _elapsedMs / 1000));
       if (_left <= 0) _finish();
@@ -156,7 +179,7 @@ class _SdmtScreenState extends State<SdmtScreen> {
   }
 
   void _press(int digit) {
-    if (_phase != _Phase.playing) return;
+    if (_phase != _Phase.playing || isGameHeld()) return;
     final entry = _keymap.firstWhere((k) => k.sym == _stim);
     final right = entry.digit == digit;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
@@ -183,6 +206,9 @@ class _SdmtScreenState extends State<SdmtScreen> {
       };
 
   Future<void> _finish() async {
+    if (_phase != _Phase.playing) return;
+    final attempt = _attempt;
+    setState(() => _phase = _Phase.settling);
     _tick?.cancel();
     final total = _hits + _errors;
     final accuracy = total > 0 ? _hits / total : 0.0;
@@ -192,17 +218,21 @@ class _SdmtScreenState extends State<SdmtScreen> {
     _levelPlayed = _ladder.level;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final result = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.counting,
           color: const Color(0xFF0F2027),
-          win: () => _ladder.win(details: details));
+          win: () => _ladder.win(details: details, stars: LevelLadder.starsForErrors(_errors)));
+      counted = result.counted;
+      boss = result.boss;
     } else {
       await _ladder.fail(details: details);
     }
-    if (!mounted) return;
+    if (!mounted || attempt != _attempt) return;
     setState(() {
       _won = passed;
+      _countedWin = counted;
       _boss = boss;
       _phase = _Phase.result;
     });
@@ -238,15 +268,45 @@ class _SdmtScreenState extends State<SdmtScreen> {
     ];
   }
 
+  void _openLesson() => openDemoLesson(context, title: L.t('sdmt'), trials: _demoTrials());
+
+  Widget _setup() => GameShell(
+    title: L.t('sdmt'),
+    allowPause: false,
+    startAction: GameStartAction(key: const Key('начать'), onTap: _start),
+    onLesson: _openLesson,
+    field: (context, h) => ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      children: [
+        GameSetupLead.ranked(
+          slug: 'sdmt',
+          icon: Icons.pin_outlined,
+          ladder: _ladder,
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ),
+        Text(L.t('sdmtDesc'), style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Text('${L.t('time')}: $_duration ${L.t('secShort')}'),
+        if (_params.targetHits > 0) Text('${L.t('goalLabel')}: ${_params.targetHits}'),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_phase == _Phase.ready) return _setup();
     final size = MediaQuery.sizeOf(context);
     final layout = sdmtLayout(size.width, size.height);
     return GameShell(
       title: L.t('sdmt'),
-      onLesson: () => openDemoLesson(context, title: L.t('sdmt'), trials: _demoTrials()),
-      hud: [
+      onLesson: _openLesson,
+      allowPause: _phase == _Phase.playing || GamePreset.isWarmup,
+      playLevel: (level) async => _restart(level: level),
+      hud: _phase != _Phase.result ? [
         HudItem(
           label: L.t('level'),
           value: '${_ladder.level}',
@@ -268,7 +328,7 @@ class _SdmtScreenState extends State<SdmtScreen> {
           icon: Icons.check_circle_outline,
         ),
         HudItem(label: L.t('hud_errors'), value: '$_errors', icon: Icons.error_outline),
-      ],
+      ] : const [],
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -278,27 +338,15 @@ class _SdmtScreenState extends State<SdmtScreen> {
               keymap: _keymap,
               stim: _stim,
               layout: layout,
-              playing: _phase == _Phase.playing,
               height: h,
             ),
         ),
-      auxRow: AuxBar(
-        children: [
-          AuxAction(
-            // Тот же обработчик, что «Заново» в паузе — под «Авророй» только в паузе.
-            inPause: true,
-            icon: Icons.refresh,
-            label: L.t('restart'),
-            onPressed: () => setState(_reset),
-          ),
-        ],
-      ),
-      toolbar: _toolbar(context, layout),
+      toolbar: _phase == _Phase.playing ? _toolbar(context, layout) : null,
       pauseActions: [
         PauseAction(
           label: L.t('restart'),
           icon: Icons.refresh,
-          onPressed: () => setState(_reset),
+          onPressed: () => _restart(),
         ),
       ],
     );
@@ -309,46 +357,21 @@ class _SdmtScreenState extends State<SdmtScreen> {
   Widget _result() {
     final total = _hits + _errors;
     final accuracy = total > 0 ? (_hits / total * 100).round() : 0;
-    return LevelResult(
+    return LevelResult.rankedRound(
       passed: _won,
-      level: _levelPlayed,
+      countedWin: _countedWin,
+      playedLevel: _levelPlayed,
+      ladder: _ladder,
       score: _won
           ? '$_hitsText · $accuracy%'
           : '$_hitsText · $accuracy% < ${(sdmtAccuracyToPass * 100).round()}%',
       details: BossOutcomeLine(_boss),
-      onNext: () {
-        setState(_reset);
-        _start();
-      },
+      next: _next,
+      settings: () => _restart(),
     );
   }
 
   Widget _toolbar(BuildContext context, SdmtLayout layout) {
-    final text = Theme.of(context).textTheme;
-    if (_phase == _Phase.ready) {
-      return Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '$_duration · ${L.t('sdmtDesc')}',
-              style: text.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              key: const Key('начать'),
-              onPressed: _start,
-              icon: const Icon(Icons.play_arrow),
-              label: Text(L.t('start')),
-            ),
-          ],
-        ),
-      );
-    }
-    // Итог партии — на поле ([_result]), полоса под ним пустая.
-    if (_phase == _Phase.result) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       // ⚠️ CENTER ОБЯЗАТЕЛЕН. Каркас отдаёт полосе ЖЁСТКУЮ ширину, и SizedBox внутри
@@ -391,14 +414,12 @@ class _Field extends StatelessWidget {
     required this.keymap,
     required this.stim,
     required this.layout,
-    required this.playing,
     required this.height,
   });
 
   final List<KeyMap> keymap;
   final String stim;
   final SdmtLayout layout;
-  final bool playing;
   final double height;
 
   @override
@@ -467,17 +488,6 @@ class _Field extends StatelessWidget {
               color: scheme.primary,
             ),
           ),
-          if (!playing) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: layout.fieldW,
-              child: Text(
-                L.t('sdmtDesc'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
         ],
       ),
       ),

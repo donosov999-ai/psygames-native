@@ -12,8 +12,6 @@ abstract final class StandaloneGameHomes {
   static const search = {
     '/games/visual-search',
     '/games/hidden-character',
-    '/games/object-tracker',
-    '/games/sdmt',
     '/games/set-game',
     '/games/kids-find',
     '/games/search-runner',

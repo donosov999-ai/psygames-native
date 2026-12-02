@@ -34,7 +34,9 @@ void main() {
       expect(StandaloneGameHomes.all, isNot(contains('/games/pattern')));
       expect(StandaloneGameHomes.all, isNot(contains('/games/quick-count')));
       expect(StandaloneGameHomes.all, isNot(contains('/games/find-differences')));
-      expect(StandaloneGameHomes.all, hasLength(47));
+      expect(StandaloneGameHomes.all, isNot(contains('/games/object-tracker')));
+      expect(StandaloneGameHomes.all, isNot(contains('/games/sdmt')));
+      expect(StandaloneGameHomes.all, hasLength(45));
       for (final route in StandaloneGameHomes.all) {
         final url = Uri.parse(route);
         final withLaunch = url

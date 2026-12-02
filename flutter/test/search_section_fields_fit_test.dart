@@ -141,6 +141,8 @@ void main() {
           'pattern': 'game-start',
           'quick_count': 'начать',
           'find_differences': 'game-start',
+          'object_tracker': 'game-start',
+          'sdmt': 'начать',
           'counter': 'game-start',
           'number_bonds': 'game-start',
           'schulte_table': 'game-start',

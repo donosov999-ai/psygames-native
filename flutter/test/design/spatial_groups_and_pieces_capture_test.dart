@@ -626,6 +626,39 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture Object Tracker and SDMT native setup', (tester) async {
+    for (final (route, id, startKey) in [
+      ('/games/object-tracker', 'object_tracker', 'game-start'),
+      ('/games/sdmt', 'sdmt', 'начать'),
+    ]) {
+      final home = await mount(
+        tester,
+        route,
+        HybridApp.native[route]!,
+        saves: {
+          'psygames_${id}_level_nzt48': '3',
+          'psygames_${id}_stars_nzt48': '{"1":3,"2":2}',
+        },
+      );
+      final start = find.byKey(Key(startKey));
+      expect(start.hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      expect(find.byType(GamePet), findsWidgets);
+      expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+      expect(find.byKey(const Key('легенда')), findsNothing);
+      expect(find.byKey(const Key('шарик0')), findsNothing);
+      if (id == 'object_tracker') {
+        expect(find.byKey(const Key('tracker-gentle-toggle')).hitTestable(), findsOneWidget);
+      }
+      await frame(tester, home, 'setup-$id');
+      await tester.tap(start);
+      await tester.pump();
+      expect(find.byKey(Key(id == 'object_tracker' ? 'поехали' : 'легенда')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture Search hub, picker and original entries', (
     tester,
   ) async {
