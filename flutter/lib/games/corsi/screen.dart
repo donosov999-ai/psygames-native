@@ -327,7 +327,9 @@ class _CorsiScreenState extends State<CorsiScreen> {
                 onStart: _start,
                 onTap: _tap,
                 // Набор «Позиции»: плашки Матрица · Корси · Наоборот (веб GameSuiteSwitch).
-                suiteSwitch: SuiteSwitch(route: '/games/corsi', state: widget.state),
+                suiteSwitch: GamePreset.flag('hubModePicked')
+                    ? null
+                    : SuiteSwitch(route: '/games/corsi', state: widget.state),
                 practice: GamePreset.isPreset ? null : _practice,
                 lead: home ? GameSetupLead.ranked(
                   slug: 'corsi', art: 'assets/game_thumbs/corsi.webp',

@@ -518,7 +518,8 @@ class _Ready extends StatelessWidget {
                 children: [
                   ?lead,
                   // Набор «Позиции»: плашки Матрица · Корси · Наоборот (веб GameSuiteSwitch).
-                  SuiteSwitch(route: '/games/memory-matrix', state: state),
+                  if (!GamePreset.flag('hubModePicked'))
+                    SuiteSwitch(route: '/games/memory-matrix', state: state),
                   if (lead == null) const Icon(Icons.grid_view_rounded, size: 48, color: mmSeries1Color),
                   const SizedBox(height: 8),
                   Text(L.t('memoryMatrixDesc'), textAlign: TextAlign.center, style: text.titleMedium),

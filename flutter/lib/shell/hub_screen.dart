@@ -606,7 +606,7 @@ class _HubScreenState extends State<HubScreen> {
     });
     final resume = context.getInheritedWidgetOfExactType<HubModeResume>();
     final mode = resume?.route;
-    if (mode != null && _nativeModeRoutes.contains(mode)) {
+    if (mode != null) {
       final group = _groupRepresentatives[mode];
       if (group != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {

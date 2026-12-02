@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/spatial_hub/screen.dart';
-import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap;
+import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap, HubModeResume;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -145,7 +145,7 @@ void main() {
     expect(state.snapshot(), before, reason: 'choosing modes must not rewrite saves');
   });
 
-  testWidgets('gear sends the exact native lab mode, without quick-starting', (tester) async {
+  testWidgets('native gear opens its own mode and restores a checked Tatham mode', (tester) async {
     final nav = GlobalKey<NavigatorState>();
     await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
     final launch = nav.currentState!.push<HubCardTap>(
@@ -161,9 +161,12 @@ void main() {
     await tester.pumpAndSettle();
     const net = '/games/spatial-lab?mode=net';
     const shift = '/games/spatial-lab?mode=netslide';
+    const checked = '/games/puzzles?mode=Net';
     final pipes = find.byKey(const Key('hub-card-$net'));
     await tester.ensureVisible(pipes);
     await tester.tap(pipes);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hub-mode-$checked')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('hub-mode-settings-$shift')));
     await tester.pumpAndSettle();
@@ -171,8 +174,28 @@ void main() {
     expect(result?.route, shift);
     expect(result?.groupedMode, isTrue);
     expect(result?.launchParams, isEmpty);
-    expect(result?.resumeMode, shift);
+    expect(result?.resumeMode, checked);
     expect(state.get('psygames_spatial_lab_net_level_nzt48'), '3');
+    final reopened = nav.currentState!.push<HubCardTap>(MaterialPageRoute(
+      builder: (_) => HubModeResume(
+        route: result!.resumeMode!,
+        child: SpatialHubScreen(state: state),
+      ),
+    ));
+    await tester.runAsync(() async {
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        if (find.byKey(const Key('hub-mode-$checked')).evaluate().isNotEmpty) break;
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(tester.widget<ListTile>(find.byKey(const Key('hub-mode-$checked'))).selected, isTrue);
+    await tester.tap(find.byKey(const Key('hub-mode-back')));
+    await tester.pumpAndSettle();
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(await reopened, isNull);
   });
 
   testWidgets('search finds a grouped mode and preselects its original route', (tester) async {

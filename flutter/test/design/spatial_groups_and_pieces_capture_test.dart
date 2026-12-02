@@ -416,6 +416,40 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture the Positions mini-hub', (tester) async {
+    const route = '/games/span';
+    const allModes = ['/games/memory-matrix', '/games/corsi', '/games/spatial-span'];
+    final key = await mount(tester, route, HybridApp.native[route]!, saves: {
+      'psygames_memory_matrix_level_nzt48': '3',
+      'psygames_corsi_level_nzt48': '4',
+      'psygames_spatial_span_level_nzt48': '2',
+    });
+    final card = find.byKey(Key('hub-card-${allModes.first}'));
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 24));
+      }
+    });
+    for (final mode in allModes) {
+      expect(find.byKey(Key('hub-mode-settings-$mode')), findsOneWidget);
+    }
+    expect(find.byKey(const Key('hub-mode-synapse')), findsOneWidget);
+    expect(find.descendant(
+      of: find.byKey(const Key('hub-mode-synapse')),
+      matching: find.byType(GamePet),
+    ), findsOneWidget);
+    expect(find.byKey(const Key('hub-mode-play')), findsOneWidget);
+    await frame(tester, key, 'positions-mode-picker');
+    await tester.pumpWidget(const SizedBox());
+    // The local test HTTP connection can retain a keepalive timer for the pet.
+    await tester.pump(const Duration(seconds: 16));
+    closeCaptureHost();
+  });
+
   testWidgets('capture the three practice homes', (tester) async {
     for (final (slug, id) in const [
       ('pause', 'pause'),

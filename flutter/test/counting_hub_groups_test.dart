@@ -202,8 +202,10 @@ void main() {
         ));
         await t.pumpAndSettle();
         expect(find.byType(MathSprintScreen), findsOneWidget);
-        expect(t.widget<GameSetupPreview>(preview).art, endsWith('/math-sprint.webp'));
-        expect(find.byKey(const Key('задача')), findsNothing);
+        expect(t.widget<GameSetupPreview>(preview).art, isNull);
+        expect(find.byKey(const Key('sprint-preview-4')), findsOneWidget);
+        expect(find.descendant(of: preview, matching: find.byKey(const Key('задача'))),
+            findsOneWidget, reason: 'the pregame example is visible only in the passive preview');
         expect(find.byKey(const Key('клавиатура')), findsNothing);
       }
 
@@ -229,6 +231,8 @@ void main() {
           matching: find.text('2'),
         ),
       );
+      await t.pump();
+      expect(find.byKey(const Key('sprint-preview-2')), findsOneWidget);
       await t.tap(start);
       await t.pumpAndSettle();
       expect(find.byKey(const Key('задача')), findsOneWidget);

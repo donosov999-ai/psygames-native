@@ -61,19 +61,22 @@ class _HubModePickerState extends State<HubModePicker> {
     orElse: () => widget.options.first,
   );
 
-  void _start(HubModeOption mode, Map<String, String> params) {
+  void _start(HubModeOption mode, Map<String, String> params, {String? checkedRoute}) {
     Navigator.of(context).pop<HubModeChoice>((
       route: mode.route,
       tab: false,
       params: params,
-      resumeMode: widget.nativeSetupRoutes.contains(mode.route) ? mode.route : null,
+      resumeMode: widget.nativeSetupRoutes.contains(mode.route)
+          ? checkedRoute ?? mode.route
+          : null,
     ));
   }
 
   Future<void> _settings(HubModeOption mode) async {
     if (widget.nativeSetupRoutes.contains(mode.route)) {
       // Hand the unchanged route to the host without an auto-start preset.
-      _start(mode, const {});
+      // The gear opens this mode, but doesn't move the checkmark in the picker.
+      _start(mode, const {}, checkedRoute: _selected.route);
       return;
     }
     final choice = await widget.openSetup!(context, mode);

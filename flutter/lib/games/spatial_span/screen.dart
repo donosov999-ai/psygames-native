@@ -264,7 +264,8 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
                 const SizedBox(height: 8),
                 Text('${L.t('lengthLabel')}: ${g.params.startSpan}'),
                 PracticeRunSwitch(controller: _practice),
-                SuiteSwitch(route: '/games/spatial-span', state: widget.state),
+                if (!GamePreset.flag('hubModePicked'))
+                  SuiteSwitch(route: '/games/spatial-span', state: widget.state),
               ]),
             )
           : _phase == Phase.done
