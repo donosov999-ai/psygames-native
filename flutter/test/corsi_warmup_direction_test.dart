@@ -15,10 +15,12 @@ void main() {
 
   for (final (language, mode, expected) in [
     ('ru', 'forward', 'Повторите в том же порядке'),
+    ('ru', 'backward', 'Повторите в обратном порядке'),
+    ('en', 'forward', 'Reproduce in same order'),
     ('en', 'backward', 'Reproduce in reverse order'),
   ]) {
     testWidgets(
-      'Corsi workout $language/$mode: direction before flash and on recall',
+      'Corsi workout $language/$mode: read the flashes and complete a round',
       (tester) async {
         tester.view.physicalSize = const Size(320, 568);
         tester.view.devicePixelRatio = 1;
@@ -59,14 +61,43 @@ void main() {
         expect(tester.widget<Text>(prompt).data, expected);
         expect(find.byKey(const Key('warmup-skip-step')), findsOneWidget);
         final initial = tester.getRect(board);
-        for (var i = 0; i < 9; i++) {
-          await tester.pump(const Duration(milliseconds: 450));
+        Finder block(int index) => find.byKey(Key('corsi-block-$index'));
+        bool isHighlighted(int index) {
+          final context = tester.element(block(index));
+          final face = context.findAncestorWidgetOfExactType<Material>();
+          return face?.color == Theme.of(context).colorScheme.primary;
+        }
+
+        final seen = <int>[];
+        int? lastFlash;
+        for (var i = 0; i < 50; i++) {
+          if (tester.widget<InkWell>(block(0)).onTap != null) break;
+          final lit = [
+            for (var index = 0; index < 9; index++)
+              if (isHighlighted(index)) index,
+          ];
+          expect(lit.length, lessThanOrEqualTo(1));
+          if (lit.isNotEmpty && lit.single != lastFlash) seen.add(lit.single);
+          lastFlash = lit.firstOrNull;
+          await tester.pump(const Duration(milliseconds: 80));
         }
         expect(tester.widget<Text>(prompt).data, expected);
         expect(
           tester.getRect(board),
           initial,
           reason: 'phase must not move any memorized tile',
+        );
+        expect(seen, hasLength(3));
+        expect(tester.widget<InkWell>(block(0)).onTap, isNotNull);
+        final answer = mode == 'backward' ? seen.reversed : seen;
+        for (final index in answer) {
+          await tester.tap(block(index));
+          await tester.pump();
+        }
+        expect(
+          isHighlighted(answer.last),
+          isTrue,
+          reason: 'the game accepted the observed order',
         );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
