@@ -13,6 +13,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/voice.dart';
@@ -150,6 +151,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   bool _finishing = false;
   bool _hasNext = false;
   int? _completedLevel;
+  bool _countedWin = false;
   int? _nextReviewAt;
   WordPronunciations _ipa = const {};
   VoiceLayer? _voice;
@@ -635,7 +637,11 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     }
   }
 
-  Future<void> _showResult({int? completedLevel, required bool hasNext}) async {
+  Future<void> _showResult({
+    int? completedLevel,
+    required bool hasNext,
+    bool countedWin = false,
+  }) async {
     final stats = await Future.wait([
       for (final lang in _langsInPlay) _engineFor(lang).getStats(),
     ]);
@@ -647,6 +653,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       _nextReviewAt = next;
       _hasNext = hasNext;
       _completedLevel = completedLevel;
+      _countedWin = countedWin;
       _phase = VocabPhase.result;
     });
   }
@@ -917,17 +924,21 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     _finishing = true;
     try {
       final played = _runs.level;
-      await _recordRound(played);
+      final counted = await _recordRound(played);
       if (!mounted) return;
       final next = await _buildSessionQueue();
       if (!mounted) return;
-      await _showResult(completedLevel: played, hasNext: next.cards.isNotEmpty);
+      await _showResult(
+        completedLevel: played,
+        hasNext: next.cards.isNotEmpty,
+        countedWin: counted,
+      );
     } finally {
       _finishing = false;
     }
   }
 
-  Future<void> _recordRound(int doneRun) async {
+  Future<bool> _recordRound(int doneRun) {
     // 🔴 ОТЧЁТ О ПАРТИИ — ОДИН, И ШЛЁТ ЕГО ЛЕСТНИЦА. `LevelLadder.win()` сама
     // отдаёт партию в веб-половину (шаг зарядки, статистика, токены, серия дней).
     // Первая редакция слала ещё и свой отчёт — проба поймала ДВЕ партии на одну
@@ -939,7 +950,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     //
     // Поля `details` — те же, что пишет веб-версия, до имени. `passed` не пишем
     // НАМЕРЕННО, как и веб: провала у подхода нет.
-    await _runs.win(
+    return _runs.win(
       score: _correct,
       timeSeconds: ((_now - _startMs) / 1000).round(),
       errors: _wrong,
@@ -968,6 +979,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
 
   Widget _result(double height) {
     final completed = _completedLevel;
+    final owned = GamePreset.isWarmup || GamePreset.isTransit;
     final unavailable = _hasNext
         ? null
         : (
@@ -985,7 +997,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     );
     final score =
         '${L.t('hud_correct')}: $_correct · ${L.t('hud_errors')}: $_wrong';
-    if (completed == null || _newLearned.isEmpty) {
+    if (completed == null || !_countedWin || owned) {
       return SizedBox(
         height: height,
         child: LevelResult.adapt(
@@ -995,7 +1007,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
             details: unavailable?.detail == null
                 ? null
                 : Text(unavailable!.detail!),
-            action: _hasNext
+            action: owned ? null : _hasNext
                 ? GameResultAction(
                     key: const Key('level-result-next'),
                     label: L.t('exitConfirmStay'),
@@ -1003,7 +1015,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
                     onTap: _start,
                   )
                 : settings,
-            moreActions: _hasNext ? [settings] : const [],
+            moreActions: !owned && _hasNext ? [settings] : const [],
           ),
         ),
       );
@@ -1026,8 +1038,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
                 ),
           playNext: _hasNext ? _start : null,
           unavailable: unavailable,
-          nextLabel: _runs.level > completed
-              ? '${L.t('sdkNextLevel')} · ${_runs.level}'
+          nextLabel: _runs.lastUnlock?.from == completed
+              ? '${L.t('sdkNextLevel')} · ${_runs.lastUnlock!.to}'
               : L.t('retry'),
           settings: openSettings,
         ),
@@ -1169,6 +1181,13 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
           type: MaterialType.transparency,
           child: _Config(
             height: h,
+            lead: !_autostart && !GamePreset.isTransit
+                ? const GameSetupLead(
+                    slug: 'vocab-srs',
+                    icon: Icons.style_outlined,
+                    art: 'assets/game_icons/vocab_srs.webp',
+                  )
+                : null,
             langs: _langs,
             targetLang: _targetLang,
             newLimit: _newLimit,
@@ -1216,7 +1235,6 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
                   )
                 : null,
             learningStatus: _learningStatus,
-            runs: _runs.level,
             bilingual: _bilingual,
             autoPronounce: _autoPronounce,
             pronounceBoth: _pronounceBoth,
@@ -1309,12 +1327,12 @@ class SharedDeckStore implements DeckStore {
 class _Config extends StatelessWidget {
   const _Config({
     required this.height,
+    required this.lead,
     required this.langs,
     required this.targetLang,
     required this.newLimit,
     required this.direction,
     required this.stats,
-    required this.runs,
     required this.bilingual,
     required this.autoPronounce,
     required this.pronounceBoth,
@@ -1335,6 +1353,7 @@ class _Config extends StatelessWidget {
   });
 
   final double height;
+  final Widget? lead;
   final List<String> langs;
   final String targetLang;
   final Widget? anchorPicker;
@@ -1343,7 +1362,6 @@ class _Config extends StatelessWidget {
   final int newLimit;
   final VocabDirection direction;
   final SrsStats? stats;
-  final int runs;
   final bool bilingual;
   final bool autoPronounce;
   final bool pronounceBoth;
@@ -1372,6 +1390,7 @@ class _Config extends StatelessWidget {
         key: const Key('vocab-settings-scroll'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          ?lead,
           Text(L.t('vocabSrs'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(

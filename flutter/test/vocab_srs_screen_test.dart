@@ -19,7 +19,9 @@ import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_pet.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
+import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -30,6 +32,11 @@ class _CaptureHttp extends HttpOverrides {}
 
 Future<void> showSetting(WidgetTester tester, Finder setting) async {
   if (setting.hitTestable().evaluate().isNotEmpty) return;
+  if (setting.evaluate().isNotEmpty) {
+    await tester.ensureVisible(setting);
+    await tester.pumpAndSettle();
+    if (setting.hitTestable().evaluate().isNotEmpty) return;
+  }
   await tester.scrollUntilVisible(
     setting.hitTestable(),
     100,
@@ -564,11 +571,20 @@ void main() {
     await tester.pumpAndSettle();
     // Замер 17.09.2026 по веб-версии: сетка из 11 кнопок занимала 277 px и
     // уводила экран настроек на полтора экрана вниз (задача a0ae517f).
-    expect(find.byKey(const Key('vocab-lang')), findsOneWidget);
-    expect(
-      find.byType(DropdownButtonFormField<String>),
-      findsNWidgets(languageLearningPilot ? 2 : 1),
-    );
+    final study = find.byKey(const Key('vocab-lang'));
+    final translation = find.byKey(const Key('vocab-anchor'));
+    await showSetting(tester, study);
+    expect(find.descendant(
+      of: study, matching: find.byType(DropdownButtonFormField<String>),
+    ), findsOneWidget);
+    if (languageLearningPilot) {
+      await showSetting(tester, translation);
+      expect(find.descendant(
+        of: translation, matching: find.byType(DropdownButtonFormField<String>),
+      ), findsOneWidget);
+    } else {
+      expect(translation, findsNothing);
+    }
   });
 
   testWidgets(
@@ -677,6 +693,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('SRS retains the result of a lesson but shows no personal victory', (
+    tester,
+  ) async {
+    addTearDown(LessonUsed.reset);
+    await tester.pumpWidget(app(clock: () => 1000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vocab-start')));
+    await tester.pumpAndSettle();
+    LessonUsed.mark();
+    for (var i = 0; i < vocab.length; i++) {
+      await answerRight(tester, () {});
+    }
+    expect(tester.widget<LevelResult>(find.byType(LevelResult)).report, isNotNull);
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
+    expect(state.get('psygames_vocab_srs_level_nzt48'), isNot('2'));
+    expect(state.get('psygames_vocab_srs_stars_nzt48'), isNull);
+  });
 
   String expectBilingualQuestion(WidgetTester tester) {
     final english = tester
@@ -891,17 +925,22 @@ void main() {
         )
         .initialValue;
     Future<void> pick(String field, String lang) async {
-      await tester.tap(find.byKey(Key(field)));
+      final target = find.byKey(Key(field));
+      await showSetting(tester, target);
+      await tester.tap(target);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(Key('$field-$lang')).last,
-        warnIfMissed: false,
-      );
+      final option = find.byKey(Key('$field-$lang')).last;
+      await tester.ensureVisible(option);
+      await tester.pumpAndSettle();
+      final row = find.ancestor(of: option, matching: find.byType(InkWell)).first;
+      expect(row.hitTestable(), findsOneWidget);
+      await tester.tap(row);
       await tester.pumpAndSettle();
     }
 
     await open();
     await pick('vocab-lang', 'es');
+    await showSetting(tester, find.byKey(const Key('vocab-bilingual')));
     await tester.tap(find.byKey(const Key('vocab-bilingual')));
     await tester.pumpAndSettle();
     await pick('vocab-lang2', 'de');
@@ -923,8 +962,11 @@ void main() {
 
     await prefs.reload();
     await open();
-    expect(bilingual(), isTrue);
+    await showSetting(tester, find.byKey(const Key('vocab-lang')));
     expect(selectedLang('vocab-lang'), 'es');
+    await showSetting(tester, find.byKey(const Key('vocab-bilingual')));
+    expect(bilingual(), isTrue);
+    await showSetting(tester, find.byKey(const Key('vocab-lang2')));
     expect(selectedLang('vocab-lang2'), 'de');
     if (!languageLearningPilot) {
       await showSetting(tester, find.byKey(const Key('vocab-limit-20')));
@@ -1118,6 +1160,8 @@ void main() {
         final pause = find.byKey(const Key('game-pause'));
         final bilingual = find.byKey(const Key('vocab-bilingual'));
         final bar = find.byKey(const Key('game-bar-aurora'));
+        final preview = find.byType(GameSetupPreview);
+        expect(preview, findsOneWidget);
         final faceRect = tester.getRect(face);
         expect(faceRect.width, closeTo(faceRect.height, 0.1));
         expect(faceRect.width, inInclusiveRange(48.0, 54.0));
@@ -1162,7 +1206,7 @@ void main() {
 
       Future<void> tap(String key) async {
         final control = find.byKey(Key(key));
-        await tester.ensureVisible(control);
+        await showSetting(tester, control);
         await tester.tap(control);
         await tester.pumpAndSettle();
       }
@@ -1170,6 +1214,7 @@ void main() {
       String word(String key) =>
           tester.widget<Text>(find.byKey(Key(key))).data!;
       await reopen();
+      await showSetting(tester, find.byKey(const Key('vocab-auto-pronounce')));
       expect(
         tester
             .widget<SwitchListTile>(
@@ -1181,6 +1226,7 @@ void main() {
       await tap('vocab-bilingual');
       await tap('vocab-auto-pronounce');
       await reopen();
+      await showSetting(tester, find.byKey(const Key('vocab-pronounce-primary')));
       expect(
         tester
             .widget<ChoiceChip>(
@@ -1195,6 +1241,7 @@ void main() {
       await reopen();
       await tap('vocab-pronounce-both');
       await reopen();
+      await showSetting(tester, find.byKey(const Key('vocab-pronounce-both')));
       expect(
         tester
             .widget<ChoiceChip>(find.byKey(const Key('vocab-pronounce-both')))
@@ -1219,6 +1266,7 @@ void main() {
       expect(backend.words, isEmpty);
       GamePreset.clear();
       await reopen();
+      await showSetting(tester, find.byKey(const Key('vocab-pronounce-both')));
       expect(
         tester
             .widget<ChoiceChip>(find.byKey(const Key('vocab-pronounce-both')))
@@ -1239,6 +1287,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await showSetting(tester, find.byKey(const Key('vocab-auto-pronounce')));
     await tester.tap(find.byKey(const Key('vocab-auto-pronounce')));
     await tester.pumpAndSettle();
     await showSetting(tester, find.byKey(const Key('vocab-dir-recall')));
