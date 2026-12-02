@@ -149,6 +149,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('replaying Hanoi 1 keeps the saved level 2 and still shows the earned win', (
+    tester,
+  ) async {
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = false);
+    SharedPreferences.setMockInitialValues({
+      'psygames_hanoi_level_nzt48': '2',
+      'psygames_hanoi_best_nzt48': '2',
+    });
+    GamePreset.set({'menuReplayLevel': '1'});
+    final state = await SharedState.open();
+    final reports = <String>[];
+    SessionReport.sink = (report) async => reports.add(report);
+    await _boot(tester, HanoiScreen(state: state), HanoiBoard);
+    expect(LevelLadder.current!.isReplay, isTrue);
+    await _solve(tester);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    await tester.tap(_next);
+    await tester.pumpAndSettle();
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+    expect(find.byKey(const Key('level-advance-trail')), findsNothing);
+    expect(find.byKey(const Key('level-result-open-map')), findsNothing);
+    expect(state.get(SharedState.levelKey('hanoi', state.activeProfile)), '2');
+    await tester.pump(const Duration(seconds: 5));
+    expect(_board(tester).solved, isTrue);
+    final next = find.byKey(const Key('level-result-next'));
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(_board(tester).toJson(), HanoiState.start(2).toJson());
+    expect(reports, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
   for (final delay in ['storage', 'sink']) {
     for (final action in ['manual', 'timer', 'restart', 'undo', 'dispose']) {
       testWidgets('hanoi $delay: $action owns exactly one outcome and board', (
@@ -238,9 +274,9 @@ void main() {
           }
           final count = action == 'restart' ? 2 : 1;
           expect(
-            find.text(L.f('nextLevelBtn', {'n': '${count + 1}'})),
+            find.descendant(of: _next, matching: find.text(L.t('exitConfirmStay'))),
             findsOneWidget,
-            reason: 'Next names the actual next board after Restart or recorded Undo',
+            reason: 'the pending result never promises an unsaved destination',
           );
           await tester.tap(_next);
           await tester.pumpAndSettle();

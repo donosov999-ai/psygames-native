@@ -64,54 +64,85 @@ class LevelResult extends StatefulWidget {
   /// Older undoable boards submit when the player confirms or the grace
   /// window ends. Even in that flow the shell owns the same confirmed-win
   /// overlay, sparks, trail, Back behavior and continuation as rankedRound.
-  static Future<bool> presentSavedUnlock(
+  static Future<bool> presentSavedBoardWin(
     BuildContext context,
-    LevelLadder ladder,
-  ) async {
-    if (!effects ||
+    LevelLadder ladder, {
+    required bool counted,
+    String? score,
+  }) async {
+    if (!counted ||
+        !effects ||
         GamePreset.isWarmup ||
         GamePreset.isTransit ||
         !GameShell.permitsVictoryTrail(context)) {
       return true;
     }
+    final win = ladder.lastSavedWin;
+    if (win == null) return true;
     final unlock = ladder.lastUnlock;
-    if (unlock == null) return true;
-    final win = LevelLadder.lastWin.value;
-    if (win?.gameId != ladder.gameId || win?.level != unlock.from) return true;
     final origin = ModalRoute.of(context);
     if (origin?.isCurrent == false) return false;
-    if (_presentedByBoard[ladder] == unlock) return true;
-    _presentedByBoard[ladder] = unlock;
+    if (identical(_presentedByBoard[ladder], win)) return true;
+    _presentedByBoard[ladder] = win;
+    final theme = GameShell.auroraFrameOf(context) ?? Theme.of(context);
     final completed = await showGeneralDialog<bool>(
       context: context,
       useRootNavigator: false,
       barrierColor: Colors.transparent,
       transitionDuration: Duration.zero,
-      pageBuilder: (routeContext, _, _) => Material(
-        type: MaterialType.transparency,
-        child: SafeArea(
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: LevelResult.rankedRound(
-              layout: GameOutcomeLayout.inline,
-              passed: true,
-              countedWin: true,
-              playedLevel: unlock.from,
-              ladder: ladder,
-              next: () => Navigator.of(routeContext).pop(true),
-            ),
-          ),
-        ),
-      ),
+      pageBuilder: (routeContext, _, _) {
+        final result = LevelResult.adapt(LevelOutcomeAdapter(
+          layout: unlock == null ? GameOutcomeLayout.screen : GameOutcomeLayout.inline,
+          passed: true,
+          playedLevel: win.level,
+          earnedStars: win.stars,
+          advanceLadder: ladder,
+          score: score,
+          nextLabel: unlock != null
+              ? null
+              : L.t(ladder.level == win.level ? 'retry' : 'exitConfirmStay'),
+          leave: () => Navigator.of(routeContext).pop(false),
+          playNext: () => Navigator.of(routeContext).pop(true),
+        ));
+        return Theme(
+          data: theme,
+          child: unlock == null
+              ? Scaffold(body: SafeArea(child: result))
+              : Material(
+                  type: MaterialType.transparency,
+                  child: SafeArea(
+                    child: Align(alignment: Alignment.bottomCenter, child: result),
+                  ),
+                ),
+        );
+      },
     );
-    return completed == true &&
-        context.mounted &&
-        origin?.isCurrent != false &&
-        ladder.lastUnlock == unlock;
+    if (!context.mounted || origin?.isCurrent == false) return false;
+    if (completed == false) GameShell.leaveFrom(context);
+    return completed == true && identical(ladder.lastSavedWin, win);
   }
 
-  static final _presentedByBoard =
-      Expando<({int from, int to, int stars})>('board-victory');
+  static final _presentedByBoard = Expando<SavedLevelWin>('board-victory');
+
+  /// Solved shape, not yet a recorded win: no level, reward or unlock claim.
+  factory LevelResult.pendingBoard({
+    String? score,
+    Key? titleKey,
+    Key? confirmKey,
+    VoidCallback? confirm,
+    bool showAction = true,
+  }) => LevelResult.adapt(ReportOutcomeAdapter(
+    layout: GameOutcomeLayout.inline,
+    title: L.t('done'),
+    titleKey: titleKey,
+    score: score,
+    action: showAction ? GameResultAction(
+      key: confirmKey,
+      icon: Icons.arrow_forward,
+      label: L.t('exitConfirmStay'),
+      onTap: confirm,
+    ) : null,
+  ));
 
   const LevelResult({
     super.key,
@@ -125,6 +156,7 @@ class LevelResult extends StatefulWidget {
     this.onSettings,
     this.auto = true,
   }) : report = null,
+       onLeave = null,
        titleKey = null,
        nextKey = null,
        settingsKey = null,
@@ -148,6 +180,7 @@ class LevelResult extends StatefulWidget {
     this.score,
     this.details,
     this.onSettings,
+    this.onLeave,
     this.auto = true,
     this.titleKey,
     this.nextKey,
@@ -177,6 +210,7 @@ class LevelResult extends StatefulWidget {
           nextKey: a.nextKey,
           titleKey: a.titleKey,
           onSettings: a.settings,
+          onLeave: a.leave,
           settingsKey: a.settingsKey,
           settingsLabel: a.settingsLabel,
           auto: a.auto && a.passed,
@@ -352,6 +386,7 @@ class LevelResult extends StatefulWidget {
 
   /// Вернуться к настройке игры. `null` — у игры её нет, кнопки нет.
   final VoidCallback? onSettings;
+  final VoidCallback? onLeave;
 
   /// Игра может отключить автопереход (например, итог серии, где «дальше» уводит из игры).
   final bool auto;
@@ -589,6 +624,9 @@ class _LevelResultState extends State<LevelResult>
     if (!widget.passed || widget.level == null || GamePreset.isWarmup) {
       return const SizedBox.shrink();
     }
+    if (widget.requireCertifiedAdvance && _recordedUnlock?.from != widget.level) {
+      return const SizedBox.shrink();
+    }
     final journey = widget.recordedJourney;
     if (journey != null) {
       final pick = journey.onPick;
@@ -655,7 +693,8 @@ class _LevelResultState extends State<LevelResult>
 
   /// Звёзды ЭТОЙ партии — из последней засчитанной победы на экране ([LevelLadder.lastWin]). Итог может
   /// открыться раньше, чем игра засчитает победу (у «Шульте» — так): строка подписана и появится, когда
-  /// победа записана. Нет засчитанной победы этого уровня (разбор, переигровка) — строки нет.
+  /// победа записана. Незачётная попытка звёзд не показывает; самостоятельная
+  /// переигровка может заработать звёзды без открытия нового уровня.
   Widget _starsRow(Color color) {
     final report = widget.report;
     final journey = widget.recordedJourney;
@@ -883,6 +922,12 @@ class _LevelResultState extends State<LevelResult>
                               textAlign: TextAlign.center,
                               style: const TextStyle(color: Colors.white),
                             ),
+                            if (widget.score case final score?)
+                              Text(
+                                score,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white),
+                              ),
                             const SizedBox(height: 4),
                             LevelAwardStars(
                               key: const Key('level-victory-earned-stars'),
@@ -913,6 +958,14 @@ class _LevelResultState extends State<LevelResult>
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (LevelResult.effects &&
+            widget.passed &&
+            _unlock == null &&
+            !_manualAfterMap &&
+            (widget.earnedStars != null ||
+                _advanceLadder?.lastSavedWin?.level == widget.level) &&
+            widget.level != null)
+          _badge(42, GameColors.of(context).reward, GameColors.of(context).muted),
         if (_unlock == null || _manualAfterMap)
           if (!widget.passed && widget.report == null)
             Row(
@@ -929,7 +982,11 @@ class _LevelResultState extends State<LevelResult>
           else
             _inlineTitle(context),
         if (widget.score case final score?)
-          Text(score, textAlign: TextAlign.center),
+          Text(
+            score,
+            key: const Key('level-result-score'),
+            textAlign: TextAlign.center,
+          ),
         if (widget.passed && (_unlock == null || _manualAfterMap))
           _starsRow(GameColors.of(context).reward),
         if (!widget.passed && widget.report == null) ?_encouragement(context),
@@ -1044,7 +1101,7 @@ class _LevelResultState extends State<LevelResult>
           key: const Key('level-result-leave'),
           label: L.t('pauseExitGame'),
           icon: Icons.exit_to_app,
-          onTap: () => GameShell.leaveFrom(context),
+          onTap: widget.onLeave ?? () => GameShell.leaveFrom(context),
         ),
   );
 

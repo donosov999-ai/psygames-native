@@ -162,15 +162,20 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
     setState(() => _start(_level!));
   }
 
+  String get _moveScore => '${L.t('hud_moves')}: $_moves';
+
   Future<void> _next() async {
     if (!_won || _nextPending) return;
     setState(() => _nextPending = true);
     _cancelNext();
     final generation = _generation;
     try {
-      await (_resultFuture ??= _ladder.win());
+      final counted = await (_resultFuture ??= _ladder.win());
       if (!mounted || generation != _generation || !_won) return;
-      if (!await LevelResult.presentSavedUnlock(context, _ladder)) return;
+      final mayContinue = await LevelResult.presentSavedBoardWin(
+        context, _ladder, counted: counted, score: _moveScore,
+      );
+      if (!mayContinue) return;
       if (!mounted || generation != _generation || !_won) return;
       setState(() => _start(_set!.byLevel(_ladder.level)));
     } finally {
@@ -302,9 +307,6 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
     if (level == null || board == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    // Эталон ходов: точный минимум, если он посчитан при сборке уровня, иначе
-    // длина известного пути, иначе измеренная формула (см. `referenceFor`).
-    final stars = starsFor(_moves, level.circles, level.min, level.path);
     final left = board.plates.fold<int>(0, (n, p) => n + p.length) +
         board.queue.fold<int>(0, (n, p) => n + p.length);
     final stuck = !_won && !board.hasAnyMove;
@@ -361,15 +363,10 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _won
-          ? LevelResult.adapt(ReportOutcomeAdapter(
-              layout: GameOutcomeLayout.inline,
-              title: L.t('done'),
-              action: GameResultAction(
-                onTap: _nextPending ? null : _next,
-                icon: Icons.arrow_forward,
-                label: L.f('levelWonNext', {'s': '$stars'}),
-              ),
-            ))
+          ? LevelResult.pendingBoard(
+              score: _moveScore,
+              confirm: _nextPending ? null : _next,
+            )
           // ТУПИК — ЭТО ПРОВАЛ УРОВНЯ, А НЕ НЕУДОБСТВО: из расклада без ходов
           // выйти можно только отменой или заново, и об этом надо сказать вслух.
           : stuck

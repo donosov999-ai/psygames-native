@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:psygames_flutter/games/hanoi/board.dart';
+import 'package:psygames_flutter/games/hanoi/model.dart';
+import 'package:psygames_flutter/games/hanoi/screen.dart';
 import 'package:psygames_flutter/games/math_sprint/model.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
@@ -53,6 +56,69 @@ int _answer(String display) {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('phone: Hanoi replay earns stars without a new level', (t) async {
+    const level = 'psygames_hanoi_level_nzt48';
+    const best = 'psygames_hanoi_best_nzt48';
+    const reward = 'psygames_hanoi_stars_nzt48';
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': 'nzt48',
+      'psygames_sound_enabled': 'false',
+      'language': 'ru',
+      level: '2',
+      best: '2',
+    });
+    final state = await SharedState.open();
+    await L.load('ru');
+    await LevelRules.load();
+    GamePreset.set({'menuReplayLevel': '1'});
+    addTearDown(GamePreset.clear);
+    await t.pumpWidget(MaterialApp(
+      theme: appShellTheme(state, templateOverride: UiTemplate.aurora),
+      home: HanoiScreen(state: state),
+    ));
+    final board = find.byType(HanoiBoard, skipOffstage: false);
+    await _see(t, _key('peg-0').hitTestable(), 'the replay field opens');
+    final gotIt = find.text(L.t('ctaGotIt')).hitTestable();
+    if (gotIt.evaluate().isNotEmpty) {
+      await t.tap(gotIt);
+      await t.pumpAndSettle();
+    }
+    for (final (from, to) in [
+      (0, 2), (0, 1), (2, 1), (0, 2), (1, 0), (1, 2), (0, 2),
+    ]) {
+      await t.tap(_key('peg-$from').hitTestable());
+      await t.pump();
+      await t.tap(_key('peg-$to').hitTestable());
+      await t.pump();
+    }
+    expect(t.widget<HanoiBoard>(board).state.solved, isTrue);
+    expect(_key('level-result-stars'), findsNothing);
+    expect(_key('level-result-sparks'), findsNothing);
+    expect(state.get(reward), isNull);
+    final confirm = find.widgetWithIcon(FilledButton, Icons.arrow_forward).hitTestable();
+    await t.tap(confirm);
+    final stars = _key('level-result-stars');
+    await _see(t, stars, 'the saved replay is presented as a personal victory');
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(_key('level-result-sparks'), findsOneWidget);
+    expect(state.get(level), '2');
+    expect(state.get(best), '2');
+    expect(jsonDecode(state.get(reward)!), {'1': 3});
+    await t.pump(const Duration(seconds: 2));
+    expect(_key('level-advance-trail'), findsNothing);
+    expect(_key('level-result-open-map'), findsNothing);
+    expect(t.widget<HanoiBoard>(board).state.solved, isTrue);
+    await t.tap(_key('level-result-next').hitTestable());
+    await _until(
+      t,
+      () => stars.evaluate().isEmpty && !t.widget<HanoiBoard>(board).state.solved,
+      'only the explicit Continue returns to level 2',
+    );
+    expect(t.widget<HanoiBoard>(board).state.toJson(), HanoiState.start(2).toJson());
+    debugPrint('MOBILE_OUTCOME: Hanoi replay stars saved; no unlock, Continue returns to level 2');
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'phone: saved win and Synapse, timed retry, non-counting puzzle review',
     (t) async {

@@ -40,11 +40,14 @@ void main() {
     await store.writing.future;
     expect(await store.readInt('save_test.level'), 2);
     expect(ladder.lastUnlock, isNull);
+    expect(ladder.lastSavedWin, isNull);
     expect(LevelLadder.lastWin.value, isNull);
     store.finishWrite.complete();
     expect(await win, isTrue);
     expect(await store.readStars('save_test'), {1: 3});
     expect(ladder.lastUnlock, (from: 1, to: 2, stars: 3));
+    expect(ladder.lastSavedWin?.level, 1);
+    expect(ladder.lastSavedWin?.stars, 3);
     expect(LevelLadder.lastWin.value, (gameId: 'save_test', level: 1, stars: 3));
   });
 
@@ -63,6 +66,7 @@ void main() {
     expect(await pending, isTrue);
     expect(await oldStore.readStars('old'), {1: 3});
     expect(old.lastUnlock, isNull);
+    expect(old.lastSavedWin, isNull);
     expect(LevelLadder.lastWin.value?.gameId, 'current');
   });
 

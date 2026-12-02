@@ -162,6 +162,8 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
     setState(() => _start(_level!));
   }
 
+  String get _moveScore => '${L.t('hud_moves')}: $_moves';
+
   Future<void> _next() async {
     if (!_won || _nextPending) return;
     final deal = _deal;
@@ -169,9 +171,12 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
     setState(() => _nextPending = true);
     try {
       // Undo may review the same board; only _start creates a fresh claim.
-      await (_resultFuture ??= _ladder.win());
+      final counted = await (_resultFuture ??= _ladder.win());
       if (!mounted || deal != _deal || !_won) return;
-      if (!await LevelResult.presentSavedUnlock(context, _ladder)) return;
+      final mayContinue = await LevelResult.presentSavedBoardWin(
+        context, _ladder, counted: counted, score: _moveScore,
+      );
+      if (!mayContinue) return;
       if (!mounted || deal != _deal || !_won) return;
       setState(() => _start(_set!.byLevel(_ladder.level)));
     } finally {
@@ -346,7 +351,6 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final collected = field.doneCount();
-    final stars = starsFor(_moves, level.reference, level.level);
 
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
@@ -424,15 +428,10 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _won
-          ? LevelResult.adapt(ReportOutcomeAdapter(
-              layout: GameOutcomeLayout.inline,
-              title: L.t('done'),
-              action: GameResultAction(
-                onTap: _nextPending ? null : _next,
-                icon: Icons.arrow_forward,
-                label: L.f('levelWonNext', {'s': '$stars'}),
-              ),
-            ))
+          ? LevelResult.pendingBoard(
+              score: _moveScore,
+              confirm: _nextPending ? null : _next,
+            )
           : null,
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),

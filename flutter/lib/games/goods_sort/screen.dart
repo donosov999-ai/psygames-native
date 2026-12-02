@@ -553,24 +553,25 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
     if (!_won && !_lost && !_reviewAfterLoss) return null;
     final score = '${L.t('hud_moves')}: $_moves · ${L.t('score')}: $_score';
     const layout = GameOutcomeLayout.inline;
-    if (_reviewAfterLoss || (_won && !_winSettled)) {
+    if (_reviewAfterLoss) {
       return LevelResult.adapt(ReportOutcomeAdapter(
         layout: layout,
-        title: _reviewAfterLoss ? L.t('puzzleLossReview') : L.t('done'),
+        title: L.t('puzzleLossReview'),
         score: score,
-        action: _reviewAfterLoss
-            ? (_won || _lost ? GameResultAction(
+        action: _won || _lost ? GameResultAction(
                 onTap: _restart,
                 icon: Icons.replay,
                 label: _lost ? L.t('outOfMovesRetry') : L.t('retry'),
-              ) : null)
-            : _owned ? null : GameResultAction(
-                key: const Key('goods-confirm-win'),
-                onTap: _submitting ? null : () => unawaited(_settleWin()),
-                icon: Icons.arrow_forward,
-                label: L.t('nextLabel'),
-              ),
+              ) : null,
       ));
+    }
+    if (_won && !_winSettled) {
+      return LevelResult.pendingBoard(
+        score: score,
+        showAction: !_owned,
+        confirmKey: const Key('goods-confirm-win'),
+        confirm: _submitting ? null : () => unawaited(_settleWin()),
+      );
     }
     return LevelResult.rankedRound(
       layout: layout,

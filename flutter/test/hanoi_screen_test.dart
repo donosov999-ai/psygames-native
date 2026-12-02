@@ -105,10 +105,10 @@ void main() {
       await _tapMove(tester, m[0], m[1]);
     }
     expect(_pegs(tester)[2].length, 3, reason: 'башня собрана на последнем стержне');
-    final result = tester.widget<Text>(find.byKey(const ValueKey('hanoi-result')));
+    final result = tester.widget<Text>(find.byKey(const Key('level-result-score')));
     expect(result.data, contains('7'), reason: 'сколько ходов сделано');
-    expect(result.data, contains('★'), reason: 'и сколько звёзд');
-    expect(find.textContaining('уровень 2'), findsOneWidget, reason: 'и какой уровень дальше');
+    expect(result.data, isNot(contains('★')), reason: 'победа ещё не записана');
+    expect(find.textContaining('уровень 2'), findsNothing, reason: 'открытие ещё не подтверждено');
   });
 
   testWidgets('🔴 итог НЕОПТИМАЛЬНОЙ партии называет и ходы, и минимум', (tester) async {
@@ -125,10 +125,10 @@ void main() {
       await _tapMove(tester, m[0], m[1]);
     }
     expect(_pegs(tester)[2].length, 3);
-    final result = tester.widget<Text>(find.byKey(const ValueKey('hanoi-result')));
+    final result = tester.widget<Text>(find.byKey(const Key('level-result-score')));
     expect(result.data, contains('9'), reason: 'сделано девять ходов');
     expect(result.data, contains('7'), reason: 'и назван минимум — семь');
-    expect(result.data, contains('★'));
+    expect(result.data, isNot(contains('★')));
   });
 
   testWidgets('🔴 СЛЕДУЮЩИЙ УРОВЕНЬ ЕДЕТ САМ, без нажатия (Денис 24.09.2026)', (tester) async {

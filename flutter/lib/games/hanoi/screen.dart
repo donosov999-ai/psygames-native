@@ -192,15 +192,21 @@ class _HanoiScreenState extends State<HanoiScreen> {
     setState(() => _start(level: _playedLevel));
   }
 
+  String _moveScore(HanoiState board) =>
+      '${L.t('hud_moves')}: $_moves / ${frameStewart(board.discs, board.pegs.length)}';
+
   Future<void> _next() async {
     if (!_won || _nextPending) return;
     setState(() => _nextPending = true);
     _cancelNext();
     final generation = _generation;
     try {
-      await (_resultFuture ??= _ladder.win());
+      final counted = await (_resultFuture ??= _ladder.win());
       if (!mounted || generation != _generation || !_won) return;
-      if (!await LevelResult.presentSavedUnlock(context, _ladder)) return;
+      final mayContinue = await LevelResult.presentSavedBoardWin(
+        context, _ladder, counted: counted, score: _moveScore(_board!),
+      );
+      if (!mayContinue) return;
       if (!mounted || generation != _generation || !_won) return;
       setState(_start);
     } finally {
@@ -333,7 +339,6 @@ class _HanoiScreenState extends State<HanoiScreen> {
     // мимо лестницы, и шапка показывала бы ЧУЖИЕ диски и чужой минимум ходов
     // при верной доске на экране.
     final min = frameStewart(board.discs, board.pegs.length);
-    final stars = hanoiStars(_moves, min);
 
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
@@ -453,18 +458,11 @@ class _HanoiScreenState extends State<HanoiScreen> {
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _won
-          ? LevelResult.adapt(ReportOutcomeAdapter(
-              layout: GameOutcomeLayout.inline,
-              title: _moves == min
-                  ? L.f('hanoiWonMin', {'m': '$_moves', 's': '$stars'})
-                  : L.f('hanoiWon', {'m': '$_moves', 'min': '$min', 's': '$stars'}),
+          ? LevelResult.pendingBoard(
+              score: _moveScore(board),
               titleKey: const ValueKey('hanoi-result'),
-              action: GameResultAction(
-                onTap: _nextPending ? null : _next,
-                icon: Icons.arrow_forward,
-                label: L.f('nextLevelBtn', {'n': '${_ladder.level + (_resultFuture == null ? 1 : 0)}'}),
-              ),
-            ))
+              confirm: _nextPending ? null : _next,
+            )
           : null,
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),

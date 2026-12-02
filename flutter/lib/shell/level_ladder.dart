@@ -9,6 +9,14 @@ import 'lesson.dart';
 import 'session_report.dart';
 import '../synapse/synapse_feed.dart';
 
+/// Identity of one saved personal victory, distinct even on the same board.
+final class SavedLevelWin {
+  const SavedLevelWin({required this.level, required this.stars});
+
+  final int level;
+  final int stars;
+}
+
 /// Лестница уровней игры — перенос хука usePersistentLevel из React-версии.
 ///
 /// 🔴 ОДНО ОТЛИЧИЕ ОТ ОРИГИНАЛА, И ОНО НАМЕРЕННОЕ. В React-версии достигнутое
@@ -90,6 +98,9 @@ class LevelLadder {
   ({int from, int to, int stars})? _lastUnlock;
   ({int from, int to, int stars})? get lastUnlock =>
       _loadedOn == _screen ? _lastUnlock : null;
+  SavedLevelWin? _lastSavedWin;
+  SavedLevelWin? get lastSavedWin =>
+      _loadedOn == _screen ? _lastSavedWin : null;
 
   /*
    * 🔴 ПЕРЕИГРОВКА НЕ ПИШЕТ ЛИЧНЫЙ УРОВЕНЬ (задача c3f27cd6, 12.11.2026).
@@ -159,6 +170,7 @@ class LevelLadder {
 
   Future<void> load() async {
     _lastUnlock = null;
+    _lastSavedWin = null;
     _active = this;
     _loadedOn = _screen;
     _launchParams = GamePreset.params;
@@ -285,6 +297,7 @@ class LevelLadder {
     final before = level;
     final bestBefore = _best;
     _lastUnlock = null;
+    _lastSavedWin = null;
     // Переигровка пройденного: звёзды за сыгранный уровень пишутся, достигнутое не двигается — следующая
     // ступень после выбранной всё равно не выше достигнутой. Раунд кончился — выбор снимается.
     final replay = _picked != null;
@@ -347,10 +360,12 @@ class LevelLadder {
         return false;
       }
       if (stillHere()) {
+        final saved = SavedLevelWin(level: before, stars: earned.clamp(1, 3));
+        _lastSavedWin = saved;
         if (unlocked != null) {
-          _lastUnlock = (from: before, to: unlocked, stars: earned.clamp(1, 3));
+          _lastUnlock = (from: before, to: unlocked, stars: saved.stars);
         }
-        lastWin.value = (gameId: gameId, level: before, stars: earned.clamp(1, 3));
+        lastWin.value = (gameId: gameId, level: saved.level, stars: saved.stars);
       }
     }
     return counted;

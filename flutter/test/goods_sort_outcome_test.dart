@@ -182,6 +182,8 @@ void main() {
   }
 
   testWidgets('a confirmed win below the best continues without a false unlock', (tester) async {
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = false);
     final state = await SharedState.open();
     await state.set('psygames_goods_sort_level_nzt48', '1');
     await boot(tester, state);
@@ -190,6 +192,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.get('psygames_goods_sort_best_nzt48'), '16');
     expect(state.get('psygames_goods_sort_level_nzt48'), '2');
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-open-map')), findsNothing);
     expect(find.byKey(const Key('level-advance-trail')), findsNothing);
     await tester.tap(find.byKey(const Key('level-result-next')));
     await tester.pumpAndSettle();

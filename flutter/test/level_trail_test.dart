@@ -17,7 +17,7 @@ import 'package:psygames_flutter/shell/game_pet.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
-import 'package:psygames_flutter/shell/level_map.dart' show LevelSetupTrail, VictoryTrailTiming;
+import 'package:psygames_flutter/shell/level_map.dart' show LevelAwardStars, LevelSetupTrail, VictoryTrailTiming;
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/reward_effects.dart';
 import 'package:psygames_flutter/shell/resume_store.dart';
@@ -107,11 +107,11 @@ void main() {
         })),
       ));
 
-      expect(await LevelResult.presentSavedUnlock(board, ladder), isTrue);
+      expect(await LevelResult.presentSavedBoardWin(board, ladder, counted: true), isTrue);
       await t.pump();
       expect(find.byKey(const Key('level-victory-overlay')), findsNothing);
-      await ladder.win(report: false, errors: 0);
-      final pending = LevelResult.presentSavedUnlock(board, ladder)
+      final counted = await ladder.win(report: false, errors: 0);
+      final pending = LevelResult.presentSavedBoardWin(board, ladder, counted: counted)
           .then(completed.add);
       await t.pump();
       await t.pump(const Duration(milliseconds: 350));
@@ -143,12 +143,102 @@ void main() {
       expect(completed, [true]);
       expect(journey, findsNothing);
       expect(find.byKey(const Key('level-victory-overlay')), findsNothing);
-      expect(await LevelResult.presentSavedUnlock(board, ladder), isTrue);
+      expect(await LevelResult.presentSavedBoardWin(board, ladder, counted: counted), isTrue);
       await t.pump();
       expect(find.byKey(const Key('level-victory-overlay')), findsNothing);
       expect(t.takeException(), isNull);
     });
   }
+
+  for (final replay in [false, true]) {
+    testWidgets('a saved ${replay ? 'replay' : 'last level'} celebrates without an unlock', (
+      t,
+    ) async {
+      final ladder = LevelLadder(
+        gameId: 'finite_board',
+        store: MemoryLevelStore(),
+        lastLevel: 4,
+        maxLevel: 4,
+      );
+      await ladder.load();
+      await ladder.setLevel(4);
+      if (replay) await ladder.pick(2);
+      final played = ladder.level;
+      final counted = await ladder.win(report: false, stars: 2);
+      expect(counted, isTrue);
+      expect(ladder.lastUnlock, isNull);
+      expect(ladder.best, 4);
+      expect(ladder.level, 4);
+      expect((await ladder.stars())[played], 2);
+      late BuildContext board;
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: Builder(builder: (context) {
+          board = context;
+          return const Text('board');
+        })),
+      ));
+
+      final completed = <bool>[];
+      final pending = LevelResult.presentSavedBoardWin(board, ladder, counted: counted)
+          .then(completed.add);
+      await t.pump();
+      expect(find.text(L.f('levelDone', {'n': '$played'})), findsOneWidget);
+      final stars = find.byKey(const Key('level-result-stars'));
+      expect(t.widget<LevelAwardStars>(stars).earned, 2);
+      expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+      expect(find.byKey(const Key('level-result-open-map')), findsNothing);
+      await t.pump(const Duration(seconds: 5));
+      expect(find.byKey(_advance), findsNothing);
+      expect(completed, isEmpty);
+      final next = find.byKey(const Key('level-result-next'));
+      expect(find.descendant(
+        of: next,
+        matching: find.text(L.t(replay ? 'exitConfirmStay' : 'retry')),
+      ), findsOneWidget);
+      await t.ensureVisible(next);
+      await t.tap(next);
+      await t.pumpAndSettle();
+      await pending;
+      expect(completed, [true]);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Leave on the completed board result closes the actual game', (
+    t,
+  ) async {
+    final ladder = LevelLadder(
+      gameId: 'finished_board',
+      store: MemoryLevelStore(),
+      maxLevel: 1,
+    );
+    await ladder.load();
+    final counted = await ladder.win(report: false);
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(
+      navigatorKey: nav,
+      home: const Scaffold(body: Text('hub')),
+    ));
+    late BuildContext board;
+    nav.currentState!.push<void>(MaterialPageRoute(
+      builder: (context) {
+        board = context;
+        return const Scaffold(body: Text('finished board'));
+      },
+    ));
+    await t.pumpAndSettle();
+    final pending = LevelResult.presentSavedBoardWin(board, ladder, counted: counted);
+    await t.pumpAndSettle();
+    final leave = find.byKey(const Key('level-result-leave'));
+    await t.ensureVisible(leave);
+    await t.tap(leave);
+    await t.pumpAndSettle();
+    expect(await pending, isFalse);
+    expect(find.text('finished board'), findsNothing);
+    expect(find.text('hub'), findsOneWidget);
+    expect((await ladder.stars())[1], 3);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('Судоку: последний ход на 85 → звёзды → тропа → доска 86', (
     t,

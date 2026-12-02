@@ -45,7 +45,7 @@ const calls = source => [...source.matchAll(/^\s*'(\/[^']+)':\s*\([^\n]*?\)\s*=>
   .map(([, route, type]) => [route, type]);
 const hybrid = read('lib/shell/hybrid_app.dart').split(' get native =>')[1];
 const registrations = new Map([...calls(hybrid), ...calls(read('lib/shell/puzzle_routes.g.dart'))]);
-const standardCall = /\bLevelResult\.(?:adapt|rankedRound|recordedWin)\s*\(/;
+const standardCall = /\bLevelResult\.(?:adapt|rankedRound|recordedWin|presentSavedBoardWin)\s*\(/;
 const delegates = new Map([
   ['PauseResult', 'lib/games/pause/pause_extras.dart'],
   ['attentionRoundResult', 'lib/shell/attention_game_flow.dart'],
@@ -162,6 +162,7 @@ for (const { number, route, name, frame } of entries) {
   const mechanisms = [
     [/\bLevelResult\.rankedRound\s*\(/, 'ranked-round'],
     [/\bLevelResult\.recordedWin\s*\(/, 'recorded-win'],
+    [/\bLevelResult\.presentSavedBoardWin\s*\(/, 'saved-board-win'],
     [/\bLevelOutcomeAdapter\s*\(/, 'level-adapter'],
     [/\bReportOutcomeAdapter\s*\(/, 'neutral-report-adapter'],
     [/\bPuzzleSolutionRetry\s*\(/, 'solution-review-retry'],

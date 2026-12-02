@@ -58,6 +58,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
     this.nextLabel,
     this.nextKey,
     this.settings,
+    this.leave,
     this.settingsKey,
     this.settingsLabel,
     this.auto = true,
@@ -79,6 +80,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
   final String? nextLabel;
   final Key? nextKey;
   final VoidCallback? settings;
+  final VoidCallback? leave;
   final Key? settingsKey;
   final String? settingsLabel;
   final bool auto;
