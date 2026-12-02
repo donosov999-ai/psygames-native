@@ -12,6 +12,8 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/answer_controls.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -67,7 +69,8 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
   bool? _boss;
   bool _ready = false;
   _Phase _phase = _Phase.ready;
-  Timer? _tick;
+  GameTimer? _tick;
+  int _startedMs = 0;
   int _elapsedMs = 0;
 
   /// Тень генератора уровней (звено 4, задача 4e584381): раздача на старте, исход до лестницы.
@@ -144,13 +147,12 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       unawaited(_saveDuration());
     }
     _elapsedMs = 0;
-    // ⚠️ Прошедшее копится ЦЕЛЫМИ миллисекундами, а остаток считается вычитанием
-    // один раз. Складывать по 0,1 в double — копить ошибку: «2 с» показывались
-    // как «3 с» на третьей секунде. Часами (Stopwatch) мерить тоже нельзя: они
-    // идут по настоящему времени, а на паузе экран обязан замирать вместе с игрой.
-    _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (!mounted) return;
-      _elapsedMs += 100;
+    _startedMs = gameNow();
+    // Both the HUD and the strip read the same active time. The shell's Pause,
+    // lesson and application lifecycle hold these clocks together.
+    _tick = gameInterval(const Duration(milliseconds: 100), () {
+      if (!mounted || _phase != _Phase.playing) return;
+      _elapsedMs = (gameNow() - _startedMs).clamp(0, _seconds * 1000);
       setState(() => _left = math.max(0, _seconds - _elapsedMs / 1000));
       if (_left <= 0) _finish();
     });
@@ -222,7 +224,11 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       counted = win.counted;
       boss = win.boss;
     } else {
-      await _ladder.fail();
+      await _ladder.fail(
+        score: _score,
+        errors: _errors,
+        timeSeconds: (_elapsedMs / 1000).round(),
+      );
     }
     if (!mounted) return;
     setState(() {
@@ -289,6 +295,14 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
         title: _title,
         slug: 'math-sprint',
         icon: Icons.calculate_outlined,
+        preview: Center(
+          key: ValueKey('sprint-preview-${_ladder.level}'),
+          child: _Field(
+            problem: generateSprintProblem(_ladder.level, createRng('setup|${_ladder.level}')),
+            typed: '',
+            height: 146,
+          ),
+        ),
         ladder: _ladder,
         rules: L.t('mathSprintIntroDesc'),
         summary: L.f('sprintReadyHint', {'n': '$_seconds'}),
@@ -319,7 +333,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
         ],
         levelRule: LevelRuleSpot(gameId: 'math_sprint', level: _ladder.level, state: widget.state, calm: true),
         onPick: (level) => setState(() => _ladder.selectForSetup(level)),
-        onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+        onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials(), markRound: false),
         startKey: const Key('начать'),
         onStart: _start,
       );
@@ -328,12 +342,20 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'math_sprint', level: _ladder.level, state: widget.state, calm: _phase != _Phase.playing),
       title: _title,
+      timeProgress: _phase == _Phase.playing
+          ? GameTimeProgress(elapsedMs: _elapsedMs, totalMs: _seconds * 1000)
+          : null,
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(label: L.t('timeLeftLabel'), value: '${_left.ceil()} ${L.t('secShort')}', icon: Icons.timer_outlined),
-        HudItem(label: L.t('hud_correct'), value: '$_correct/$sprintCorrectToPass', icon: Icons.check_circle_outline),
+        HudItem(
+          label: L.t('hud_correct'),
+          value: '$_correct/$sprintCorrectToPass',
+          widthSample: '$sprintCorrectToPass/$sprintCorrectToPass',
+          icon: Icons.check_circle_outline,
+        ),
         HudItem(label: L.t('score'), value: '$_score', icon: Icons.star_outline),
         HudItem(label: L.t('errors'), value: '$_errors', icon: Icons.error_outline),
         if (_streak >= 3) HudItem(label: L.t('hud_streak'), value: '$_streak', icon: Icons.local_fire_department_outlined),

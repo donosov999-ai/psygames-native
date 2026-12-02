@@ -1,10 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/math_sprint/model.dart';
 import 'package:psygames_flutter/games/math_sprint/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,7 +26,10 @@ void main() {
 
   late SharedState state;
   var opens = 0;
-  tearDown(GamePreset.clear);
+  tearDown(() {
+    GamePreset.clear();
+    SessionReport.sink = null;
+  });
 
   Future<void> open(WidgetTester tester,
       {int level = 1, Size? screen, String seed = 'проба', int seconds = sprintSeconds, int? savedSeconds}) async {
@@ -58,6 +65,8 @@ void main() {
       expect(find.byType(GameSetupPreview), findsNothing);
       expect(find.byKey(const Key('начать')), findsNothing);
       expect(find.byKey(const Key('клавиатура')), findsOneWidget);
+      expect(tester.widget<GameTimeStrip>(find.byKey(const Key('game-time-strip'))).progress.totalMs,
+          shown * 1000);
       expect(find.text('$shown ${L.t('secShort')}'), findsOneWidget);
       expect(state.get('psygames_math_sprint_duration_nzt48'), '90');
     }
@@ -75,6 +84,62 @@ void main() {
     }
     if (settle) await tester.pump(const Duration(milliseconds: 650));
   }
+
+  testWidgets('the timer strip is above the field and the clock freezes in the real pause menu', (tester) async {
+    await open(tester, seconds: 10, screen: const Size(320, 568));
+    final strip = find.byKey(const Key('game-time-strip'), skipOffstage: false);
+    final start = find.byKey(const Key('начать'));
+    expect(find.byKey(const Key('sprint-preview-1')), findsOneWidget);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(strip, findsNothing);
+    expect(find.byKey(const Key('клавиатура')), findsNothing);
+    await tester.pump(const Duration(seconds: 15));
+    await tester.tap(start);
+    await tester.pump();
+    GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
+    expect(progress().elapsedMs, 0);
+    expect(tester.getRect(strip).height, 22);
+    expect(tester.getRect(strip).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byKey(const Key('game-field'))).top));
+    expect(find.descendant(of: strip, matching: find.byType(Text)), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(progress().fraction, closeTo(0.20, 0.01));
+    final semantics = tester.widget<Semantics>(
+      find.descendant(of: strip, matching: find.byType(Semantics)).first,
+    );
+    expect(semantics.properties.value, '8 ${L.t('secShort')}');
+    await tester.tap(find.byTooltip(L.t('teachPause')));
+    await tester.pumpAndSettle();
+    final before = progress().elapsedMs;
+    await tester.pump(const Duration(seconds: 3));
+    expect(progress().elapsedMs, before);
+    await tester.tap(find.byKey(const Key('pause-resume')));
+    await tester.pumpAndSettle();
+    expect(progress().remainingSeconds, 8);
+    await tester.pump(const Duration(seconds: 9));
+    expect(strip, findsNothing);
+    expect(find.byKey(const Key('level-result')), findsOneWidget);
+  });
+
+  testWidgets('eleven correct and zero errors still miss the speed goal; history keeps actual stats', (tester) async {
+    final reports = <Map<String, dynamic>>[];
+    SessionReport.sink = (json) async => reports.add(jsonDecode(json) as Map<String, dynamic>);
+    final rnd = createRng('speed goal');
+    await open(tester, seed: 'speed goal', seconds: 15);
+    await tester.tap(find.byKey(const Key('начать')));
+    await tester.pump();
+    for (var i = 0; i < sprintCorrectToPass - 1; i++) {
+      await type(tester, generateSprintProblem(1, rnd).answer);
+    }
+    expect(find.text('11/12'), findsOneWidget);
+    final score = [for (var i = 1; i <= 11; i++) pointsForStreak(i)].reduce((a, b) => a + b);
+    await tester.pump(const Duration(seconds: 15));
+    expect(find.text(L.t('retry')), findsOneWidget);
+    expect(find.text(L.f('sprintResultFail', {'correct': '11', 'need': '12'})), findsOneWidget);
+    final report = reports.single;
+    expect((report['score'], report['time_seconds'], report['errors']), (score, 15, 0));
+    expect(state.get(SharedState.levelKey('math_sprint', state.activeProfile)) ?? '1', '1');
+  });
 
   testWidgets('🔴 партия играется клавишами: двенадцать верных берут уровень', (tester) async {
     // Та же раздача, что у экрана: одно зерно, один генератор.

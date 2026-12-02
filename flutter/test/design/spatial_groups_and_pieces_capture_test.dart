@@ -82,6 +82,7 @@ void main() {
     String route,
     Widget Function(SharedState) build, {
     Map<String, Object> saves = const {},
+    Brightness? brightness,
   }) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
@@ -126,7 +127,7 @@ void main() {
             debugShowCheckedModeBanner: false,
             theme: appShellTheme(
               state,
-              brightness: _dark ? Brightness.dark : Brightness.light,
+              brightness: brightness ?? (_dark ? Brightness.dark : Brightness.light),
             ),
             home: route.endsWith('-hub')
                 ? build(state)
@@ -330,6 +331,38 @@ void main() {
       await frame(tester, key, 'setup-$slug');
     }
     await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
+  testWidgets('capture the Math Sprint timer strip in both themes', (tester) async {
+    const route = '/games/math-sprint';
+    for (final brightness in Brightness.values) {
+      final key = await mount(tester, route, HybridApp.native[route]!, brightness: brightness);
+      expect(find.byKey(const Key('sprint-preview-1')), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      expect(find.byKey(const Key('game-time-strip')), findsNothing);
+      await frame(tester, key, 'sprint-setup-${brightness.name}');
+      await tester.tap(find.byKey(const Key('начать')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 32));
+      final strip = find.byKey(const Key('game-time-strip'));
+      expect(strip, findsOneWidget);
+      expect(find.text('28 ${L.t('secShort')}'), findsOneWidget);
+      expect(find.text('0/12'), findsOneWidget);
+      expect(find.byType(GamePet), findsWidgets);
+      expect(find.byKey(const Key('game-feedback')), findsOneWidget);
+      expect(find.byKey(const Key('клавиатура')), findsOneWidget);
+      final pauseImage = find.descendant(
+        of: find.byKey(const Key('game-pause')), matching: find.byType(Image),
+      );
+      await tester.runAsync(() => precacheImage(
+        tester.widget<Image>(pauseImage).image,
+        tester.element(pauseImage),
+      ));
+      await tester.pump();
+      await frame(tester, key, 'sprint-time-${brightness.name}');
+      await tester.pumpWidget(const SizedBox());
+    }
     closeCaptureHost();
   });
 

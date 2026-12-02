@@ -6,7 +6,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/setup_scroll.dart';
 
-/// A mode home uses only the selected level's rules. It never deals a board.
+/// A mode home can render a passive example; it never begins a live attempt.
 class CountingModeSetup extends StatelessWidget {
   const CountingModeSetup({
     super.key,
@@ -20,6 +20,7 @@ class CountingModeSetup extends StatelessWidget {
     required this.onStart,
     this.onLesson,
     this.art,
+    this.preview,
     this.mode,
     this.settings = const [],
     this.startKey = const Key('game-start'),
@@ -34,6 +35,7 @@ class CountingModeSetup extends StatelessWidget {
   final VoidCallback onStart;
   final VoidCallback? onLesson;
   final String? art;
+  final Widget? preview;
   final List<Widget> settings;
   final Key startKey;
   final LevelRuleSpot? levelRule;
@@ -52,6 +54,7 @@ class CountingModeSetup extends StatelessWidget {
           slug: slug,
           icon: icon,
           art: art,
+          preview: preview,
           ladder: ladder,
           onPick: onPick,
         ),

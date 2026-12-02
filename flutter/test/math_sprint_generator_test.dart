@@ -137,8 +137,12 @@ void main() {
     await tester.tap(find.byKey(const Key('level-result-next')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.byKey(const Key('level-advance-trail')), findsOneWidget);
+    final map = find.byKey(const Key('level-advance-trail'));
+    expect(map, findsOneWidget);
     expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    // Close the route using Navigator so the shared clock hold is released.
+    Navigator.of(tester.element(map)).pop();
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

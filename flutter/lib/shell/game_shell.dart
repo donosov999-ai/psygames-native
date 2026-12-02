@@ -24,6 +24,7 @@ import 'game_preset.dart';
 import 'warmup_owner.dart';
 import 'warmup_step_bridge.dart';
 import 'lesson.dart';
+import 'game_time_strip.dart';
 
 export 'centered_game_field.dart' show CenteredGameField;
 export 'game_hud.dart' show HudItem, HudPriority;
@@ -54,6 +55,7 @@ class GameShell extends StatelessWidget {
     required this.field,
     this.hud = const [],
     this.hudTrailing,
+    this.timeProgress,
     this.auxRow,
     this.suiteSwitch,
     this.toolbar,
@@ -101,6 +103,9 @@ class GameShell extends StatelessWidget {
 
   /// Fixed HUD slot for game-specific presentation of shared answer feedback.
   final Widget? hudTrailing;
+
+  /// Optional progress of this attempt's clock, rendered once below the HUD.
+  final GameTimeProgress? timeProgress;
 
   /// Ряд служебных значков ПОД полем (AuxBar).
   final Widget? auxRow;
@@ -358,6 +363,7 @@ class GameShell extends StatelessWidget {
               levelRuleTitle: hasRule ? L.t(LevelRules.textKey(spot.gameId, ruleKey, 'title')) : null,
               onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
             ),
+            _timeStrip(),
             _practiceHud(),
             Expanded(
               // Ключ нужен пробам: по нему меряется, вписалась ли доска в поле.
@@ -404,6 +410,14 @@ class GameShell extends StatelessWidget {
         ),
       )),
     );
+  }
+
+  Widget _timeStrip() {
+    final progress = timeProgress;
+    if (intermission || progress == null || progress.totalMs <= 0) {
+      return const SizedBox.shrink();
+    }
+    return GameTimeStrip(key: const Key('game-time-strip'), progress: progress);
   }
 
   Widget _positionFieldOnlyFooter(BuildContext context, VoidCallback? skip) {
@@ -585,6 +599,7 @@ class GameShell extends StatelessWidget {
       chrome(header),
       if (hud.isNotEmpty || hudTrailing != null)
         chrome(GameHud(items: hud, aurora: true, trailing: hudTrailing)),
+      chrome(_timeStrip()),
       Expanded(
         key: const Key('game-field'),
         child: ColoredBox(
