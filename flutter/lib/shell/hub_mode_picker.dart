@@ -167,6 +167,10 @@ class _HubModePickerState extends State<HubModePicker> {
                                       mode.art!,
                                       fit: BoxFit.cover,
                                       excludeFromSemantics: true,
+                                      frameBuilder: (_, child, frame, sync) =>
+                                          sync || frame != null
+                                          ? child
+                                          : Icon(mode.icon),
                                       errorBuilder: (_, _, _) =>
                                           Icon(mode.icon),
                                     ),

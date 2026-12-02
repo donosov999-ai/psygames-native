@@ -305,6 +305,12 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('hub-mode-play')), findsOneWidget);
+    await tester.runAsync(() async {
+      for (var i = 0; i < 12; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    });
     await frame(tester, hub, 'sum-picker');
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
