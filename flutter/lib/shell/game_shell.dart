@@ -31,10 +31,11 @@ export 'game_hud.dart' show HudItem, HudPriority;
 /// Present only in a manual pre-game phase. A null callback keeps it visibly
 /// disabled while preparing; an absent action does not reserve space.
 class GameStartAction {
-  const GameStartAction({required this.onTap, this.key = const Key('game-start')});
+  const GameStartAction({required this.onTap, this.key = const Key('game-start'), this.label});
 
   final VoidCallback? onTap;
   final Key key;
+  final String? label;
 }
 
 /// Каркас игрового экрана — перенос GameShell из React-версии PsyGames.
@@ -1825,7 +1826,7 @@ class _GameStartTile extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = ChromePalette.of(theme.brightness == Brightness.dark);
     final metrics = ChromeMetrics.of(context);
-    final label = L.t('start');
+    final label = action.label ?? L.t('start');
     final enabled = action.onTap != null;
     final foreground = aurora ? palette.text : theme.colorScheme.onSurface;
     return Semantics(

@@ -16,9 +16,11 @@ import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/resume_store.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'model.dart';
@@ -69,7 +71,12 @@ class _MahjongScreenState extends State<MahjongScreen>
   MahjongLayouts? _layouts;
   LevelLayout? _picked;
   String? _tileArt;
-  bool _preserveResume = false;
+  late bool _settingUp = _personal;
+  int? _setupLevel;
+  MahjongResume? _savedAttempt;
+  String? _setupSnapshot;
+  bool _resumeSelected = false;
+  bool _starting = false;
   MahjongExtent? _frame;
   int _pairsTotal = 0;
   int _score = 0, _levelBaseScore = 0;
@@ -93,6 +100,7 @@ class _MahjongScreenState extends State<MahjongScreen>
   int _shufflesUsed = 0;
   int _undosUsed = 0;
   bool _won = false;
+  bool? _countedWin;
   Timer? _blockersTimer;
 
   /// Уровень раздачи — для итога: после победы лестница уже на следующем.
@@ -146,38 +154,30 @@ class _MahjongScreenState extends State<MahjongScreen>
       'assets/levels/mahjong_layouts.json',
     );
     final tileArt = await _loadTileArt();
-    final saved = _personal
-        ? MahjongResume.read(await _resume.load(preserveInvalid: true))
-        : null;
+    if (_personal) await _readSetupSnapshot();
     if (!mounted) return;
     _tileArt = tileArt;
     _layouts = MahjongLayouts.fromJson(raw);
-    // Do not change the selected or attained level to accommodate a stale
-    // snapshot. Keep an unrecognised existing slot intact.
-    final restore = saved != null;
-    if (restore) _ladder.restoreAttemptLevel(saved.level);
-    _preserveResume =
-        _personal &&
-        !restore &&
-        widget.state.get(
-              '${SharedState.prefix}resume_mahjong_${widget.state.activeProfile}',
-            ) !=
-            null;
     setState(() {
-      _deal(generate: !restore);
-      if (restore) _restore(saved);
+      if (!_personal) _deal();
     });
-    if (_preserveResume) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _offerNewAfterUnknownSave();
-      });
-    }
   }
 
-  Future<void> _offerNewAfterUnknownSave() async {
-    final startNew = await showDialog<bool>(
+  String get _resumeKey =>
+      '${SharedState.prefix}resume_mahjong_${widget.state.activeProfile}';
+
+  Future<void> _readSetupSnapshot() async {
+    final raw = widget.state.get(_resumeKey);
+    final saved = MahjongResume.read(await _resume.load(preserveInvalid: true));
+    if (!mounted) return;
+    _setupSnapshot = raw;
+    _savedAttempt = saved;
+    _resumeSelected = saved != null;
+  }
+
+  Future<bool> _confirmNewBoard(String key, String raw) async {
+    final confirmed = await showDialog<bool>(
       context: context,
-      barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: Text(L.t('sudokuSupportSavedTitle')),
         actions: [
@@ -192,21 +192,67 @@ class _MahjongScreenState extends State<MahjongScreen>
         ],
       ),
     );
-    if (!mounted) return;
-    if (startNew != true) {
-      Navigator.maybePop(context);
-      return;
+    if (!mounted ||
+        confirmed != true ||
+        key != _resumeKey ||
+        widget.state.get(key) != raw) {
+      return false;
     }
-    final key =
-        '${SharedState.prefix}resume_mahjong_${widget.state.activeProfile}';
-    final raw = widget.state.get(key);
-    if (raw == null) return;
-    final stamp = DateTime.now().microsecondsSinceEpoch; // wall-clock: recovery snapshot identity
+    final stamp = DateTime.now()
+        .microsecondsSinceEpoch; // wall-clock: recovery snapshot identity
     final backup = '${key}_backup_$stamp';
     await widget.state.set(backup, raw);
-    if (widget.state.get(backup) != raw) return;
+    if (!mounted ||
+        key != _resumeKey ||
+        widget.state.get(backup) != raw ||
+        widget.state.get(key) != raw) {
+      return false;
+    }
     await _resume.clear();
-    _preserveResume = false;
+    return mounted && key == _resumeKey && widget.state.get(key) == null;
+  }
+
+  Future<void> _startFromSetup() async {
+    if (!_settingUp || _starting) return;
+    final slot = _resumeKey;
+    final raw = widget.state.get(slot);
+    if (raw != _setupSnapshot) {
+      await _readSetupSnapshot();
+      if (mounted) setState(() {});
+      return;
+    }
+    final saved = _resumeSelected ? _savedAttempt : null;
+    if (saved == null && raw != null) {
+      setState(() => _starting = true);
+      bool confirmed;
+      try {
+        confirmed = await _confirmNewBoard(slot, raw);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text(L.t('msg_backup_create_failed'))),
+          );
+        }
+        confirmed = false;
+      } finally {
+        if (mounted) setState(() => _starting = false);
+      }
+      if (!mounted || !confirmed) return;
+    }
+    setState(() {
+      _settingUp = false;
+      _setupSnapshot = null;
+      _savedAttempt = null;
+      if (saved != null) {
+        _ladder.restoreAttemptLevel(saved.level);
+        _deal(generate: false);
+        _restore(saved);
+      } else {
+        _ladder.selectForSetup(_setupLevel ?? _ladder.level);
+        _deal();
+      }
+      _setupLevel = null;
+    });
   }
 
   Future<String?> _loadTileArt() async {
@@ -252,6 +298,7 @@ class _MahjongScreenState extends State<MahjongScreen>
     _shufflesUsed = 0;
     _undosUsed = 0;
     _won = false;
+    _countedWin = null;
     _dirty = false;
     _levelBaseScore = _score;
     _settling = false;
@@ -291,12 +338,7 @@ class _MahjongScreenState extends State<MahjongScreen>
   }
 
   void _flush() {
-    if (!_personal ||
-        _preserveResume ||
-        !_dirty ||
-        _won ||
-        _timedOut ||
-        _settling) {
+    if (!_personal || _settingUp || !_dirty || _won || _timedOut || _settling) {
       return;
     }
     final remaining = [
@@ -334,7 +376,7 @@ class _MahjongScreenState extends State<MahjongScreen>
   }
 
   Future<void> _clearResume() async {
-    if (_personal && !_preserveResume) await _resume.clear();
+    if (_personal && !_settingUp) await _resume.clear();
   }
 
   /// First touch starts the clock. Only timed levels need to repaint each tick.
@@ -396,7 +438,7 @@ class _MahjongScreenState extends State<MahjongScreen>
     try {
       await _clearResume().catchError((Object _) {});
       if (passed) {
-        await _ladder.win(
+        _countedWin = await _ladder.win(
           score: _score,
           timeSeconds: seconds ~/ 1000,
           errors: _errors,
@@ -620,6 +662,142 @@ class _MahjongScreenState extends State<MahjongScreen>
   /// Заголовок один на экран и на разбор: вторая строка — второй долг подписей.
   String get _title => L.t('mahjong');
 
+  int get _chosenSetupLevel =>
+      (_resumeSelected ? _savedAttempt?.level : null) ??
+      _setupLevel ??
+      _ladder.level;
+
+  Widget _setupHome() {
+    final chosen = _chosenSetupLevel;
+    final cfg = mahjongLevel(chosen);
+    final limit = GamePreset.isCalm ? null : mahjongTimeLimitSec(chosen);
+    final layers = switch (cfg.layers) {
+      2 => L.t('lr_mahjong_layers2_title'),
+      3 => L.t('lr_mahjong_layers3_title'),
+      4 => L.t('lr_mahjong_layers4_title'),
+      _ => L.t('lr_mahjong_layers5_title'),
+    };
+    final saved = _savedAttempt;
+    final visibleSave = _resumeSelected ? saved : null;
+    final secondsLeft = limit == null
+        ? null
+        : max(0, limit.ceil() - (visibleSave?.elapsedMs ?? 0) ~/ 1000);
+    final shuffles = shufflesLeft(cfg.shuffles, visibleSave?.shufflesUsed ?? 0);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GameSetupLead(
+            slug: 'mahjong',
+            icon: Icons.layers_outlined,
+            trail: LadderSetupTrail(
+              ladder: _ladder,
+              current: chosen,
+              onPick: (level) {
+                if (_starting) return;
+                setState(() {
+                  _setupLevel = level;
+                  _resumeSelected = false;
+                });
+              },
+            ),
+          ),
+          if (saved != null) ...[
+            Text(
+              L.t('sudokuSupportSavedTitle'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Align(
+              child: OutlinedButton(
+                key: Key(
+                  _resumeSelected
+                      ? 'mahjong-new-choice'
+                      : 'mahjong-resume-choice',
+                ),
+                onPressed: _starting
+                    ? null
+                    : () => setState(() => _resumeSelected = !_resumeSelected),
+                child: Text(
+                  _resumeSelected ? L.t('sdkNewGame') : L.t('exitConfirmStay'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${L.t('level')} ${saved.level} · ${L.t('label_found')}: ${saved.matched}/${saved.pairsTotal}',
+              key: const Key('mahjong-saved-progress'),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+          ] else if (_setupSnapshot != null)
+            Text(L.t('sudokuSupportSavedTitle'), textAlign: TextAlign.center),
+          Text(
+            '${L.t('level')} $chosen · $layers',
+            key: const Key('mahjong-level-settings'),
+            textAlign: TextAlign.center,
+          ),
+          Text(
+            '${L.t('pairsDuelPairs')}: ${visibleSave?.pairsTotal ?? cfg.pairs}'
+            ' · ${L.t('mjShufflesLeft')}: ${shuffles < 0 ? '∞' : shuffles}'
+            '${secondsLeft == null ? '' : ' · ${L.t('time')}: ${_mmss(secondsLeft)}'}',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(L.t('mahjongIntroDesc'), textAlign: TextAlign.center),
+        ],
+      ),
+    );
+  }
+
+  void _backToSetup() {
+    if (!_personal || _settling) return;
+    setState(() {
+      if (!_won || _playedLesson) _score = _levelBaseScore;
+      _setupLevel = _ladder.level;
+      _resumeSelected = false;
+      _dirty = false;
+      _settingUp = true;
+    });
+  }
+
+  Widget _result() {
+    final score = _won
+        ? '${L.f('mjCleared', {'errors': '$_errors'})} · ${L.t('score')}: $_score'
+        : L.f('mjTimeUp', {'limit': _mmss(_limitSec!.round())});
+    if (_settling ||
+        (_won &&
+            (_countedWin != true ||
+                GamePreset.isWarmup ||
+                GamePreset.isTransit))) {
+      final owned = GamePreset.isWarmup || GamePreset.isTransit;
+      return LevelResult.adapt(
+        ReportOutcomeAdapter(
+          title: L.t('done'),
+          score: score,
+          action: _settling || owned
+              ? null
+              : GameResultAction(
+                  label: L.t('retry'),
+                  icon: Icons.replay,
+                  onTap: _restart,
+                ),
+        ),
+      );
+    }
+    return LevelResult.adapt(
+      LevelOutcomeAdapter(
+        passed: _won,
+        playedLevel: _levelPlayed,
+        advanceLadder: _ladder,
+        score: score,
+        playNext: _restart,
+        settings: _personal ? _backToSetup : null,
+      ),
+    );
+  }
+
   List<int>? _freePair() {
     final free = freeFlags(_tiles, _alive);
     final seen = <int, int>{};
@@ -675,7 +853,23 @@ class _MahjongScreenState extends State<MahjongScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_layouts == null || _tiles.isEmpty) {
+    if (_layouts == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_settingUp) {
+      return GameShell(
+        title: _title,
+        allowPause: false,
+        profilePlaySurface: true,
+        startAction: GameStartAction(
+          key: const Key('mahjong-start'),
+          label: _resumeSelected ? L.t('exitConfirmStay') : null,
+          onTap: _starting ? null : _startFromSetup,
+        ),
+        field: (context, h) => SizedBox(height: h, child: _setupHome()),
+      );
+    }
+    if (_tiles.isEmpty) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final left = shufflesLeft(_cfg.shuffles, _shufflesUsed);
@@ -724,23 +918,12 @@ class _MahjongScreenState extends State<MahjongScreen>
             widthSample: '88:88',
           ),
       ],
-      // Итог — общий каркаса ([LevelResult], задача e90a53d5): собрал доску — автопереход на следующий
-      // уровень, время вышло — «Ещё раз» на том же. Настройки у маджонга нет.
+      // Синапс идёт дальше только после подтверждённого открытия уровня.
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
         child: _won || _timedOut
-            ? SizedBox(
-                height: h,
-                child: LevelResult(
-                  passed: _won,
-                  level: _levelPlayed,
-                  score: _won
-                      ? '${L.f('mjCleared', {'errors': '$_errors'})} · ${L.t('score')}: $_score'
-                      : L.f('mjTimeUp', {'limit': _mmss(_limitSec!.round())}),
-                  onNext: _restart,
-                ),
-              )
+            ? SizedBox(height: h, child: _result())
             : MahjongBoard(
                 tiles: _tiles,
                 alive: _alive,

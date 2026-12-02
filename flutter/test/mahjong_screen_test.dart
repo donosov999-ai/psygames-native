@@ -10,10 +10,12 @@ import 'package:psygames_flutter/games/mahjong/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/resume_store.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// ПАРТИЯ ИГРАЕТСЯ НАЖАТИЯМИ ПО ПЛИТКАМ, а не вызовом правил.
@@ -34,7 +36,13 @@ void main() {
   /// и потому может сыграть её нажатиями, а не пересказом правил.
   const seed = 7;
 
-  Future<void> reopen(WidgetTester tester, {int rngSeed = seed}) async {
+  final setupStart = find.byKey(const Key('mahjong-start'));
+
+  Future<void> reopen(
+    WidgetTester tester, {
+    int rngSeed = seed,
+    bool start = true,
+  }) async {
     await tester.runAsync(() async {
       await tester.pumpWidget(
         MaterialApp(
@@ -44,16 +52,24 @@ void main() {
       for (var i = 0; i < 60; i += 1) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 20));
-        if (find.byKey(const Key('плитка0')).evaluate().isNotEmpty) break;
+        if (setupStart.evaluate().isNotEmpty ||
+            find.byKey(const Key('плитка0')).evaluate().isNotEmpty) {
+          break;
+        }
       }
     });
     await tester.pump();
+    if (start && setupStart.evaluate().isNotEmpty) {
+      await tester.tap(setupStart);
+      await tester.pump();
+    }
   }
 
   Future<void> open(
     WidgetTester tester, {
     int level = 1,
     Map<String, String> saves = const {},
+    bool start = true,
   }) async {
     SharedPreferences.setMockInitialValues({
       if (level != 1) '${SharedState.prefix}mahjong_level_nzt48': '$level',
@@ -72,7 +88,7 @@ void main() {
     });
     state = await SharedState.open();
     // Ресурс раскладок читается с диска — ждём по-настоящему, как в пробе «Одной линии».
-    await reopen(tester);
+    await reopen(tester, start: start);
   }
 
   /// Живые плитки на экране: индекс → подпись.
@@ -89,9 +105,16 @@ void main() {
     return out;
   }
 
+  void enableAutoAdvance() {
+    final old = LevelResult.autoAdvance;
+    LevelResult.autoAdvance = true;
+    addTearDown(() => LevelResult.autoAdvance = old);
+  }
+
   testWidgets('🔴 доска разбирается нажатиями: пара за парой до конца уровня', (
     tester,
   ) async {
+    enableAutoAdvance();
     // Та же раздача, что у экрана: одно зерно, один алгоритм. Порядок снятия из
     // раздачи — это готовое решение доски; проба играет его ТЫЧКАМИ по плиткам.
     final layouts = MahjongLayouts.fromJson(
@@ -136,6 +159,8 @@ void main() {
       reason: 'итог — общий каркаса',
     );
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-countdown')), findsOneWidget);
+    expect(state.get('psygames_mahjong_level_nzt48'), '2');
   });
 
   testWidgets('🔴 занятую плитку снять нельзя — она остаётся на доске', (
@@ -261,6 +286,103 @@ void main() {
     }
   }
 
+  testWidgets('главная не трогает таймер; Продолжить берёт точную доску', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    gameWallMs = () => t.binding.clock.now().millisecondsSinceEpoch;
+    addTearDown(() => gameWallMs = () => DateTime.now().millisecondsSinceEpoch);
+    final snapshot = webSave({
+      'level': 29,
+      'matched': 1,
+      'pairsTotal': 2,
+      'score': 20,
+      'elapsed': 899,
+      'errors': 2,
+      'shufflesUsed': 0,
+      'tiles': [
+        {'id': 2, 'x': 0, 'y': 0, 'layer': 0, 'symbol': 17},
+        {'id': 3, 'x': 2, 'y': 0, 'layer': 0, 'symbol': 17},
+      ],
+    });
+    final reports = <String>[];
+    SessionReport.sink = (v) async => reports.add(v);
+    await open(t, level: 29, saves: {resumeKey: snapshot}, start: false);
+    await t.pump(const Duration(seconds: 3));
+    final preview = find.byType(GameSetupPreview);
+    final trail = find.byKey(const Key('setup-level-trail'));
+    final settings = find.byKey(const Key('mahjong-level-settings'));
+    expect(t.getRect(preview).bottom, lessThan(t.getRect(trail).top));
+    expect(t.getRect(trail).bottom, lessThan(t.getRect(settings).top));
+    expect(find.text(L.t('exitConfirmStay')).hitTestable(), findsOneWidget);
+    expect(tilesOnScreen(t), isEmpty);
+    expect(state.get(resumeKey), snapshot);
+    expect(reports, isEmpty);
+
+    await t.tap(setupStart);
+    await t.pump();
+    expect(tilesOnScreen(t).length, 2);
+    expect(find.text('1/2'), findsOneWidget);
+    expect(find.text('0:01'), findsOneWidget);
+    expect(trail, findsNothing);
+    expect(state.get(resumeKey), snapshot);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'смена ступени и отмена старта оставляют сохранение без изменений',
+    (t) async {
+      final snapshot = webSave({
+        'level': 2,
+        'matched': 0,
+        'pairsTotal': 1,
+        'elapsed': 6,
+        'score': 0,
+        'errors': 0,
+        'shufflesUsed': 0,
+        'tiles': [
+          {'id': 0, 'x': 0, 'y': 0, 'layer': 0, 'symbol': 1},
+          {'id': 1, 'x': 2, 'y': 0, 'layer': 0, 'symbol': 1},
+        ],
+      });
+      await open(
+        t,
+        level: 2,
+        saves: {resumeKey: snapshot, 'psygames_mahjong_stars_nzt48': '{"1":2}'},
+        start: false,
+      );
+      expect(find.text(L.t('exitConfirmStay')).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
+      await t.tap(find.byKey(const Key('level-node-1')));
+      await t.pump();
+      expect(find.text(L.t('start')).hitTestable(), findsOneWidget);
+      expect(state.get(resumeKey), snapshot);
+      await t.tap(setupStart);
+      await t.pumpAndSettle();
+      await t.tap(find.text(L.t('btn_cancel')));
+      await t.pumpAndSettle();
+      expect(setupStart, findsOneWidget);
+      expect(tilesOnScreen(t), isEmpty);
+      expect(state.get(resumeKey), snapshot);
+      expect(state.get('psygames_mahjong_level_nzt48'), '2');
+      expect(state.get('psygames_mahjong_stars_nzt48'), '{"1":2}');
+
+      await t.tap(setupStart);
+      await t.pumpAndSettle();
+      await t.tap(find.text(L.t('sudokuSupportRestart')));
+      await t.pumpAndSettle();
+      expect(tilesOnScreen(t).length, mahjongLevel(1).pairs * 2);
+      final backups = state.snapshot().keys.where(
+        (k) => k.startsWith('${resumeKey}_backup_'),
+      );
+      expect(backups, hasLength(1));
+      expect(state.get(backups.single), snapshot);
+      expect(state.get('psygames_mahjong_level_nzt48'), '2');
+    },
+  );
+
   testWidgets(
     'снять пару → отменить → снять → выйти → та же доска, счёт и бюджет',
     (t) async {
@@ -342,7 +464,10 @@ void main() {
         'field_from_future_version': 'keep',
       }, version: 9);
       await open(t, saves: {resumeKey: original});
-      expect(find.text(L.t('sudokuSupportSavedTitle')), findsOneWidget);
+      expect(
+        find.widgetWithText(AlertDialog, L.t('sudokuSupportSavedTitle')),
+        findsOneWidget,
+      );
       await t.tap(find.text(L.t('sudokuSupportRestart')));
       await t.pumpAndSettle();
       await t.runAsync(
@@ -369,6 +494,7 @@ void main() {
       GamePreset.set({'wu': '1', 'calm': '1'});
       addTearDown(GamePreset.clear);
       await reopen(t);
+      expect(setupStart, findsNothing, reason: 'зарядка запускается сразу');
       final another = tilesOnScreen(t).entries
           .firstWhere((e) => e.value.contains('свободна'))
           .key;
@@ -496,6 +622,7 @@ void main() {
   testWidgets('разобранная партия после повторного входа не засчитывается', (
     t,
   ) async {
+    enableAutoAdvance();
     final snapshot = webSave({
       'level': 1,
       'matched': 0,
@@ -516,6 +643,34 @@ void main() {
     expect(state.get('psygames_mahjong_level_nzt48'), isNull);
     expect(state.get('psygames_mahjong_stars_nzt48'), isNull);
     expect(state.get(resumeKey), isNull);
+    expect(find.byKey(const Key('level-result-countdown')), findsNothing);
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
+  });
+
+  testWidgets('победа в переигровке не запускает переход на новую ступень', (
+    t,
+  ) async {
+    enableAutoAdvance();
+    final snapshot = webSave({
+      'level': 1,
+      'matched': 0,
+      'pairsTotal': 1,
+      'elapsed': 6,
+      'score': 0,
+      'errors': 0,
+      'shufflesUsed': 0,
+      'tiles': [
+        {'id': 0, 'x': 0, 'y': 0, 'layer': 0, 'symbol': 1},
+        {'id': 1, 'x': 2, 'y': 0, 'layer': 0, 'symbol': 1},
+      ],
+    });
+    await open(t, level: 2, saves: {resumeKey: snapshot});
+    await removePair(t, [0, 1]);
+    await t.pump();
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(find.byKey(const Key('level-result-countdown')), findsNothing);
+    expect(state.get('psygames_mahjong_level_nzt48'), '2');
+    expect(state.get('psygames_mahjong_stars_nzt48'), '{"1":3}');
   });
 
   testWidgets(

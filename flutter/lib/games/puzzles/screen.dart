@@ -949,7 +949,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       advanceLadder: _ladder,
       nextKey: const Key('next'),
       playNext: _deal,
-      nextLabel: advanced ? L.t('puzzleNextLevel') : L.t('nextLabel'),
+      nextLabel: advanced ? L.t('puzzleNextLevel') : null,
       auto: advanced,
     ));
   }
