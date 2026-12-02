@@ -11,13 +11,13 @@ import 'hub_mode_home.dart';
 import 'hub_mode_picker.dart';
 import 'native_tabs.dart';
 import 'tab_chrome.dart';
-import 'level_ladder.dart';
 import 'shared_level_store.dart';
 import 'l10n.dart';
 import 'profiles.dart';
 import 'profile_order.dart';
 import 'playing_affinity.dart';
 import 'shared_state.dart';
+import 'standalone_game_homes.dart';
 import 'suite_switch.dart';
 import 'web_theme.dart';
 
@@ -542,19 +542,17 @@ class _HubScreenState extends State<HubScreen> {
 
     // Уровень каждой игры — из ОБЩЕЙ памяти, той же, что у веб-половины: на
     // карточке видно, где человек остановился, без захода в игру.
+    final progress = SharedLevelStore(widget.state);
     for (final c in allModes.values) {
       // 🔴 КЛЮЧ УРОВНЯ БЕРЁТСЯ ИЗ ДАННЫХ, А АДРЕС — ТОЛЬКО ЗАПАСНОЙ ВАРИАНТ.
       // Вывод ключа из адреса верен для 110 карточек из 113 и ВРЁТ для трёх:
       // Шульте пишет уровень как `schulte_table`, два режима «Лаборатории» —
       // с суффиксом режима. Человеку на девятом уровне развилка показывала
       // «ур. 1» — замер 23.09.2026 пробой развилок «Поиска» и «Счёта».
-      final id = c.levelKey ?? c.route.split('/').last.replaceAll('-', '_');
-      final ladder = LevelLadder(
-        gameId: id,
-        store: SharedLevelStore(widget.state),
-      );
-      await ladder.load();
-      _levels[c.route] = ladder.level;
+      final id = c.levelKey ?? StandaloneGameHomes.levelKey(c.route);
+      // Reading a hub must not claim LevelLadder.current or clear a game's
+      // lesson marker: those belong to the actual attempt, not its card.
+      _levels[c.route] = (await progress.readInt('$id.level') ?? 1).clamp(1, 999);
     }
     // Наборы игр: карточка набора называет свои режимы, иначе за «Решения» не видно ни PRL, ни
     // Iowa, ни BART (отчёт 13.11: BART в «Конфликте внимания» не нашли).
@@ -673,7 +671,7 @@ class _HubScreenState extends State<HubScreen> {
       icon: hubIcon(card.icon),
       level: ranked ? _levels[card.route] ?? 1 : null,
       levelKey: ranked
-          ? card.levelKey ?? Uri.parse(card.route).pathSegments.last.replaceAll('-', '_')
+          ? card.levelKey ?? StandaloneGameHomes.levelKey(card.route)
           : null,
     );
   }
@@ -723,7 +721,8 @@ class _HubScreenState extends State<HubScreen> {
       }
       route = selected.route;
       params = selected.params;
-    } else if (widget.standaloneHomes.contains(route)) {
+    } else if (widget.standaloneHomes.contains(route) ||
+        (widget.onCardTap == null && StandaloneGameHomes.isTathamCard(route))) {
       final selected = await _openModeHome(context, _modeOption(c));
       if (selected == null || !mounted) return;
       if (selected.tab case final tab?) {

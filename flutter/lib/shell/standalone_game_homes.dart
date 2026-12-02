@@ -1,3 +1,5 @@
+import 'puzzle_routes.g.dart';
+
 /// Exact personal entry routes reviewed for a standalone pre-game home.
 /// Composite modes keep their mini-hub; external callers never consult this registry.
 abstract final class StandaloneGameHomes {
@@ -77,6 +79,21 @@ abstract final class StandaloneGameHomes {
     ...sudoku,
     ...sorting,
   };
+
+  static final _puzzleRoutes = puzzleRoutes().keys.toSet();
+
+  /// Bundled puzzle cards are generated from the same modes as native routes.
+  /// Do not match launch/preset URLs here: only manual catalogue card routes.
+  static bool isTathamCard(String route) {
+    final uri = Uri.parse(route);
+    final mode = uri.queryParameters['mode'];
+    return uri.path == '/games/puzzles' &&
+        uri.queryParameters.length == 1 &&
+        mode != null &&
+        _puzzleRoutes.contains(
+          '/games/puzzles?mode=${Uri.encodeComponent(mode)}',
+        );
+  }
 
   static String levelKey(String route) {
     final uri = Uri.parse(route);

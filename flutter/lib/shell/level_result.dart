@@ -728,14 +728,23 @@ class _LevelResultState extends State<LevelResult>
       mainAxisSize: MainAxisSize.min,
       children: [
         if (_unlock == null || _manualAfterMap)
-          Text(
-            _title,
-            key: widget.titleKey ?? const Key('level-result-title'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
+          if (!widget.passed && widget.report == null)
+            Row(
+              children: [
+                _badge(
+                  32,
+                  GameColors.of(context).reward,
+                  GameColors.of(context).muted,
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: _inlineTitle(context)),
+              ],
+            )
+          else
+            _inlineTitle(context),
         if (widget.score case final score?)
           Text(score, textAlign: TextAlign.center),
+        if (!widget.passed && widget.report == null) ?_encouragement(context),
         ?widget.details,
         if (widget.nextUnavailable case final unavailable?)
           LevelResultNotice(unavailable: unavailable),
@@ -755,6 +764,8 @@ class _LevelResultState extends State<LevelResult>
                   )
                 else
                   _classicAction(action, primary: true),
+            if (!widget.passed && widget.report == null && !_warmup)
+              _classicAction(_exitAction(context), primary: false),
             for (final action
                 in widget.report?.moreActions ?? <GameResultAction>[])
               _classicAction(action, primary: false),
@@ -764,6 +775,13 @@ class _LevelResultState extends State<LevelResult>
           _progress(Theme.of(context).colorScheme.primary),
       ],
     ),
+  );
+
+  Widget _inlineTitle(BuildContext context) => Text(
+    _title,
+    key: widget.titleKey ?? const Key('level-result-title'),
+    textAlign: TextAlign.center,
+    style: Theme.of(context).textTheme.titleSmall,
   );
 
   Widget _aurora(BuildContext context) {

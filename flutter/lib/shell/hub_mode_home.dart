@@ -6,9 +6,11 @@ import '../games/goods_sort/sets.dart';
 import '../games/kids_sort/input_preference.dart';
 import '../games/puzzles/engine.dart';
 import '../games/puzzles/ladder.dart';
+import '../games/puzzles/step_title.dart';
 import '../games/traffic_jam/screen.dart' show loadTrafficJamBank;
 import 'aurora_glass.dart';
 import 'chrome_art.dart';
+import 'direction_pad.dart';
 import 'game_pet.dart';
 import 'game_shell.dart' show GameExit, GameHeaderBug;
 import 'hub_mode_picker.dart';
@@ -59,6 +61,7 @@ class _HubModeHomeState extends State<HubModeHome> {
   bool _starting = false;
   bool _spatialFree = false;
   bool? _kidsDrag;
+  bool? _puzzleDirections;
   String? _goodsSet;
   late final _route = Uri.parse(_mode.route);
   bool get _hasSpatialFree => _route.path == '/games/spatial-lab';
@@ -85,15 +88,26 @@ class _HubModeHomeState extends State<HubModeHome> {
     }
   }
 
-  Future<({int current, int best, int last, Map<int, int> stars})?>
+  Future<
+    ({
+      int current,
+      int best,
+      int last,
+      Map<int, int> stars,
+      List<PuzzleStep> steps,
+      DirectionControlsPreference? directions,
+    })?
+  >
   _load() async {
     final key = _mode.levelKey;
     if (key == null) return null;
-    final current = await _store.readInt('$key.level') ?? 1;
-    final best = math.max(
+    var current = await _store.readInt('$key.level') ?? 1;
+    var best = math.max(
       1,
       math.max(current, await _store.readInt('$key.best') ?? 1),
     );
+    var steps = const <PuzzleStep>[];
+    DirectionControlsPreference? directions;
     var last = math.min(999, best + 4);
     if (_hasSpatialFree) {
       last = 50;
@@ -112,13 +126,34 @@ class _HubModeHomeState extends State<HubModeHome> {
         await PuzzleModes.load();
         final mode = PuzzleModes.all[_route.queryParameters['mode']];
         if (mode != null) {
+          if (mode.arrows) {
+            directions = DirectionControlsPreference(
+              widget.state,
+              mode.levelKey,
+              defaultVisible: mode.directionControlsDefault,
+            );
+          }
+          // Preview the same progress that launch will migrate; do not write
+          // anything merely because the player opened and closed this page.
+          if (mode.legacyLevelKey case final legacy?) {
+            current = math.max(
+              current,
+              await _store.readInt('$legacy.level') ?? 1,
+            );
+            best = math.max(
+              best,
+              math.max(current, await _store.readInt('$legacy.best') ?? 1),
+            );
+            last = best;
+          }
           if (mode.steps.isNotEmpty) {
-            last = mode.steps.length;
+            steps = mode.steps;
           } else {
             final engine = TathamEngine.openPlatform();
             final index = engine.indexOf(mode.engineName);
-            if (index >= 0) last = resolveSteps(mode, engine, index).length;
+            if (index >= 0) steps = resolveSteps(mode, engine, index);
           }
+          if (steps.isNotEmpty) last = steps.length;
         }
       } catch (_) {
         // The game itself owns the engine and will report any startup error.
@@ -129,6 +164,8 @@ class _HubModeHomeState extends State<HubModeHome> {
       best: best.clamp(1, last),
       last: last,
       stars: await _store.readStars(key),
+      steps: steps,
+      directions: directions,
     );
   }
 
@@ -146,6 +183,9 @@ class _HubModeHomeState extends State<HubModeHome> {
       }
     }
     try {
+      if (_puzzleDirections case final visible?) {
+        await (await _progress)?.directions?.setVisible(visible);
+      }
       if (_kidsDrag case final drag?) {
         await widget.state.set(
           kidsInputKey(widget.state),
@@ -241,11 +281,17 @@ class _HubModeHomeState extends State<HubModeHome> {
       final level = _selectedLevel ?? progress.data?.current;
       final key = _mode.levelKey;
       if (level == null || key == null) return const SizedBox.shrink();
+      final steps = progress.data?.steps ?? const <PuzzleStep>[];
+      final puzzleStep = level >= 1 && level <= steps.length
+          ? steps[level - 1]
+          : null;
+      final directions = progress.data?.directions;
       return FutureBuilder(
         future: _sharedRules,
         builder: (context, _) {
           final rule = LevelRules.activeKey(key, level);
-          if (rule == null || !LevelRules.hasText(key, rule)) {
+          final hasRule = rule != null && LevelRules.hasText(key, rule);
+          if (!hasRule && puzzleStep == null && directions == null) {
             return const SizedBox.shrink();
           }
           return Padding(
@@ -254,11 +300,28 @@ class _HubModeHomeState extends State<HubModeHome> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  L.t(LevelRules.textKey(key, rule, 'title')),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                Text(L.t(LevelRules.textKey(key, rule, 'rule'))),
+                if (puzzleStep != null)
+                  Text(
+                    '${L.t('puzzleHudBoard')}: ${stepTitle(puzzleStep)}',
+                    key: const Key('hub-mode-selected-puzzle-board'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                if (rule != null && hasRule) ...[
+                  Text(
+                    L.t(LevelRules.textKey(key, rule, 'title')),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(L.t(LevelRules.textKey(key, rule, 'rule'))),
+                ],
+                if (directions != null)
+                  CheckboxListTile(
+                    key: const Key('hub-mode-puzzle-directions'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(L.t('directionPadShow')),
+                    value: _puzzleDirections ?? directions.visible,
+                    onChanged: (value) =>
+                        setState(() => _puzzleDirections = value),
+                  ),
               ],
             ),
           );

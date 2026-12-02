@@ -107,6 +107,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   ({int w, int h}) _size = (w: 0, h: 0);
   String _status = '';
   bool _won = false;
+  bool? _countedWin;
   String? _failure;
 
   /// Нужна панель восстановления: явный статус −1 («Заливка», «Угадай код»)
@@ -281,6 +282,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     final at = (_ladder.level - 1).clamp(0, _steps.length - 1);
     final step = _steps[at];
     _solverUsed = false;
+    _countedWin = null;
     _ladder.startIndependentAttempt();
     _lost = false;
     _resultRecorded = false;
@@ -378,7 +380,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     };
     final difficulty = '${_mode.engineName}-$_dealLevel';
     if (won) {
-      unawaited(_ladder.win(difficulty: difficulty, details: details));
+      final attempt = _eventId;
+      unawaited(_ladder.win(difficulty: difficulty, details: details).then((counted) {
+        if (mounted && attempt == _eventId) setState(() => _countedWin = counted);
+      }));
     } else {
       unawaited(_ladder.fail(difficulty: difficulty, details: details));
     }
@@ -888,11 +893,26 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   }
 
   Widget _outcomeBar() {
+    final owned = GamePreset.isWarmup || GamePreset.isTransit;
     if (_lost) {
       final moves = RegExp(r'(\d+)\s*/\s*(\d+)').firstMatch(_status);
       final summary = _mode.engineName == 'Flood' && moves != null
           ? L.f('puzzleFloodLimit', {'moves': moves.group(1)!, 'limit': moves.group(2)!})
           : L.t('puzzleRoundLost');
+      if (!owned) {
+        return LevelResult.adapt(
+          key: const Key('puzzle-loss'),
+          LevelOutcomeAdapter(
+            passed: false,
+            playedLevel: _dealLevel,
+            advanceLadder: _ladder,
+            layout: GameOutcomeLayout.inline,
+            score: summary,
+            nextKey: const Key('puzzle-retry'),
+            playNext: _deal,
+          ),
+        );
+      }
       return LevelResult.adapt(
         key: const Key('puzzle-loss'),
         ReportOutcomeAdapter(
@@ -907,27 +927,29 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
         ),
       );
     }
-    if (_reviewAfterLoss || GamePreset.isWarmup) {
+    if (_reviewAfterLoss || owned || _countedWin == false) {
+      final retry = _reviewAfterLoss || !owned;
       return LevelResult.adapt(ReportOutcomeAdapter(
         layout: GameOutcomeLayout.inline,
         title: _reviewAfterLoss ? L.t('puzzleLossReview') : L.t('done'),
         action: GameResultAction(
           key: const Key('next'),
-          label: _reviewAfterLoss ? L.t('retry') : L.t('puzzleNextLevel'),
+          label: retry ? L.t('retry') : L.t('puzzleNextLevel'),
           icon: Icons.arrow_forward,
           onTap: _deal,
         ),
       ));
     }
-    final advanced = _ladder.level > _dealLevel;
+    if (_countedWin == null) return const SizedBox.shrink();
+    final advanced = _ladder.lastUnlock?.from == _dealLevel;
     return LevelResult.adapt(LevelOutcomeAdapter(
       layout: GameOutcomeLayout.inline,
       passed: true,
       playedLevel: _dealLevel,
+      advanceLadder: _ladder,
       nextKey: const Key('next'),
       playNext: _deal,
-      nextLabel: advanced ? L.t('puzzleNextLevel') : L.t('retry'),
-      waitForWin: advanced,
+      nextLabel: advanced ? L.t('puzzleNextLevel') : L.t('nextLabel'),
       auto: advanced,
     ));
   }

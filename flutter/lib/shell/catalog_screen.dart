@@ -133,7 +133,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Future<void> _open(CatalogEntry e) async {
     if (!widget.standaloneGameHomes ||
         e.hub ||
-        !StandaloneGameHomes.all.contains(e.route)) {
+        !(StandaloneGameHomes.all.contains(e.route) ||
+            StandaloneGameHomes.isTathamCard(e.route))) {
       _openRoute(e.route);
       return;
     }
