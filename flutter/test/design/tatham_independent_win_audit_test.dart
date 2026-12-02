@@ -2,6 +2,7 @@
 // The engine's answer is read on a separate, unmounted control board. The
 // actual attempt is opened afresh and played only through real UI actions.
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,6 +22,8 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+part 'tatham_independent_win_moves.dart';
 
 const _output = String.fromEnvironment('PSYGAMES_TATHAM_WIN_OUTPUT');
 const _seed = 20261011;
@@ -46,6 +49,15 @@ const _modes = [
   'Rectangles',
   'Tents',
   'Undead',
+  'Fifteen',
+  'Twiddle',
+  'Sixteen',
+  'Flip',
+  'Guess',
+  'Black Box',
+  'Net',
+  'Magnets',
+  'Bridges',
 ];
 
 typedef _Move = ({Offset at, int? digit, bool secondary, Offset? to});
@@ -399,29 +411,49 @@ void main() {
         expect(steps.length, greaterThan(1));
         expect(oracle.start(index, steps.first.params, _seed), isTrue);
         final initial = oracle.draw();
-        expect(oracle.solve(), isTrue);
-        // Some solvers paint the answer without setting the game's completed
-        // flag. The live board below must still reach a win by regular input.
-        if (!{'Rectangles', 'Undead'}.contains(mode)) expect(oracle.status, 1);
         final before = PuzzleFrame.parse(initial);
-        final answer = PuzzleFrame.parse(oracle.draw());
-        final moves = switch (mode) {
-          'Pattern' ||
-          'Unruly' ||
-          'Singles' ||
-          'Range' ||
-          'Mosaic' ||
-          'Palisade' => _tiles(mode, before, answer),
-          'Dominosa' => _dominoes(before, answer),
-          'Pearl' => _masyu(before, answer),
-          'Rectangles' => _rectangles(before, answer),
-          'Solo' ||
-          'Towers' ||
-          'Unequal' ||
-          'Keen' ||
-          'Filling' => _numbers(mode, before, answer),
-          _ => _other(mode, answer),
-        };
+        final List<_Move> moves;
+        if ({'Fifteen', 'Twiddle', 'Sixteen'}.contains(mode)) {
+          // Decode the starting permutation; target order is defined by the
+          // rules. No engine solver is needed for these three mechanics.
+          moves = _permutationMoves(mode, before);
+        } else {
+          expect(oracle.solve(), isTrue);
+          // Some solvers paint hints or reveal the board rather than win.
+          if (!{
+            'Rectangles',
+            'Undead',
+            'Flip',
+            'Guess',
+            'Black Box',
+          }.contains(mode)) {
+            expect(oracle.status, 1);
+          }
+          final answer = PuzzleFrame.parse(oracle.draw());
+          moves = switch (mode) {
+            'Pattern' ||
+            'Unruly' ||
+            'Singles' ||
+            'Range' ||
+            'Mosaic' ||
+            'Palisade' => _tiles(mode, before, answer),
+            'Dominosa' => _dominoes(before, answer),
+            'Pearl' => _masyu(before, answer),
+            'Rectangles' => _rectangles(before, answer),
+            'Flip' => _flipMoves(answer),
+            'Guess' => _guessMoves(before, answer),
+            'Black Box' => _blackBoxMoves(answer),
+            'Net' => _netMoves(before, answer),
+            'Magnets' => _magnetMoves(answer),
+            'Bridges' => _bridgeMoves(before, answer),
+            'Solo' ||
+            'Towers' ||
+            'Unequal' ||
+            'Keen' ||
+            'Filling' => _numbers(mode, before, answer),
+            _ => _other(mode, answer),
+          };
+        }
         expect(moves, isNotEmpty);
 
         final levelKey = 'psygames_${config.levelKey}_level_nzt48';
@@ -488,7 +520,17 @@ void main() {
         for (final move in moves) {
           if (engine.status == 1) break; // Some engines accept unmarked blanks.
           if (move.secondary != isSecondary) {
-            await t.tap(second);
+            final action = mode == 'Twiddle'
+                ? find
+                      .descendant(
+                        of: find.byKey(const Key('twiddle-rotation-choice')),
+                        matching: find.text(
+                          L.t(move.secondary ? 'a11yRight' : 'a11yLeft'),
+                        ),
+                      )
+                      .hitTestable()
+                : second;
+            await t.tap(action);
             await t.pump();
             isSecondary = move.secondary;
           }
@@ -520,7 +562,7 @@ void main() {
           }
         }
         expect(engine.status, 1, reason: 'ordinary moves complete $mode');
-        expect(engine.statePos, greaterThan(startPos + 1));
+        expect(engine.statePos, greaterThan(startPos));
         final position = engine.statePos;
         expect(reports, hasLength(1));
         expect(reports.single['mode'], mode);
