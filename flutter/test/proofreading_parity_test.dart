@@ -140,6 +140,8 @@ void main() {
       await L.load('en');
       await tester.pumpWidget(MaterialApp(home: ProofreadingScreen(state: state, rnd: Random(7), clock: fakeClock(tester))));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('proof-script')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('proof-script')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('proof-script-hiragana')).last);
@@ -256,7 +258,12 @@ void main() {
           await tester.pumpAndSettle();
           final start = tester.getRect(find.text(L.t('start')));
           expect(start.bottom, lessThanOrEqualTo(size.height), reason: '«Начать» ушла за край');
-          final pick = tester.getRect(find.byKey(const Key('proof-script')));
+          final script = find.byKey(const Key('proof-script'));
+          await tester.ensureVisible(script);
+          await tester.pump();
+          expect(script.hitTestable(), findsOneWidget);
+          expect(tester.getRect(find.text(L.t('start'))), start, reason: '«Начать» сдвинулась при прокрутке');
+          final pick = tester.getRect(script);
           expect(pick.top >= 0 && pick.bottom <= start.top && pick.right <= size.width, isTrue,
               reason: 'выбор письменности за краем или под «Начать»: $pick');
         });

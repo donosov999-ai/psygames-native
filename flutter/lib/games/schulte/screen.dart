@@ -14,6 +14,7 @@ import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/preset_cap.dart';
@@ -404,14 +405,25 @@ class _SchulteScreenState extends State<SchulteScreen> {
   /// ЭКРАН НАСТРОЙКИ: «Уровни / Свободно» (образец — `prl/screen.dart`, виджеты каркаса
   /// `SetupScroll`/`SetupChoice`). «Уровни» — прежнее: правило ступени и дверь серии. «Свободно» —
   /// все ручные модификации веба, каждая подписью, а не номером ступени.
-  Widget _setupPanel(double height, SchulteGame g) {
+  Widget _setupPanel(double height, SchulteGame g, bool personalSetup) {
     final text = Theme.of(context).textTheme;
     final cfg = _cfg;
     final small = text.bodySmall;
     return SetupScroll(
       height: height,
       onStart: _start,
+      shellOwnsStart: personalSetup,
       children: [
+        if (personalSetup)
+          GameSetupLead(
+            slug: 'schulte',
+            icon: Icons.grid_on,
+            trail: _isFree ? null : LadderSetupTrail(
+              ladder: _ladder,
+              current: _ladder.level,
+              onPick: (level) => _setup(() => _ladder.selectForSetup(level)),
+            ),
+          ),
         SetupChoice<bool>(
           label: L.t('mode'),
           options: [
@@ -534,9 +546,10 @@ class _SchulteScreenState extends State<SchulteScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final personalSetup = _phase == _Phase.ready && !GamePreset.autostart && !GamePreset.isTransit;
     return GameShell(
-      setupLadder: _phase == _Phase.ready && !_isFree ? _ladder : null,
-      onSetupLevelChanged: () => _setup(() {}),
+      allowPause: !personalSetup,
+      startAction: personalSetup ? GameStartAction(onTap: _start) : null,
       title: _title,
       // «Свободно» — партия не по лестнице: ни карты уровней, ни «проще / сложнее» в паузе (каркас сам
       // убирает их при `levelMap: false`) — выбор двигал бы лестницу, по которой эта партия не идёт.
@@ -575,7 +588,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
             door: GamePreset.isPreset || _isFree
                 ? null
                 : SchulteSeriesDoor(state: widget.state, ladderSize: g.params.gridSize),
-            setup: GamePreset.isPreset ? null : (h) => _setupPanel(h, g),
+            setup: GamePreset.isPreset ? null : (h) => _setupPanel(h, g, personalSetup),
             ),
           );
         }

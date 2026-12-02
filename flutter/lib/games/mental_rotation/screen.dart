@@ -13,10 +13,12 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'formation.dart';
 import 'geometry.dart';
 import 'memory.dart';
@@ -351,13 +353,17 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final hits = _records.where((r) => r.correct).length;
     final task = _task;
+    final personalSetup = _phase == Phase.config && !GamePreset.autostart && !GamePreset.isTransit;
 
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'mental_rotation', level: _ladder.level, state: widget.state, calm: _phase != Phase.playing),
       title: _title,
-      setupLadder: _phase == Phase.config && _chosenKind == null ? _ladder : null,
-      onSetupLevelChanged: () => setState(() {}),
+      allowPause: !personalSetup,
+      startAction: personalSetup
+          ? GameStartAction(key: const Key('начать'), onTap: _startRun)
+          : null,
+      levelMap: _chosenKind == null,
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
       onRules: () => _showRules(context),
       hud: _phase == Phase.playing
@@ -383,7 +389,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          Phase.config => _config(context, h),
+          Phase.config => _config(context, h, personalSetup),
           Phase.playing =>
             task == null
                 ? const SizedBox.shrink()
@@ -426,7 +432,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
             )
           : null,
       toolbar: switch (_phase) {
-        Phase.config => Padding(
+        Phase.config => personalSetup ? null : Padding(
           padding: const EdgeInsets.all(12),
           child: FilledButton.icon(
             key: const Key('начать'),
@@ -465,11 +471,21 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
 
   // ─── настройка ──────────────────────────────────────────────────────────
 
-  Widget _config(BuildContext context, double height) {
+  Widget _config(BuildContext context, double height, bool personalSetup) {
     final scheme = Theme.of(context).colorScheme;
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (personalSetup)
+          GameSetupLead(
+            slug: 'mental-rotation',
+            icon: Icons.view_in_ar_outlined,
+            trail: _chosenKind != null ? null : LadderSetupTrail(
+              ladder: _ladder,
+              current: _ladder.level,
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
+          ),
         Text('${L.t('level')} ${_ladder.level}', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
         Text(levelSummary(_ladder.level), style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -536,7 +552,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
               ),
           ],
         ),
-      ],
+      ]),
     );
   }
 

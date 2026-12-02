@@ -35,13 +35,52 @@ class GameSetupPreview extends StatelessWidget {
   );
 }
 
+/// Common opening of a native game home: static art, then the real level map.
+/// A free mode keeps its preview but supplies no trail.
+class GameSetupLead extends StatelessWidget {
+  const GameSetupLead({
+    super.key,
+    required this.slug,
+    required this.icon,
+    this.art,
+    this.trail,
+  });
+
+  final String slug;
+  final IconData icon;
+  final String? art;
+  final Widget? trail;
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = Theme.of(context).brightness.name;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GameSetupPreview(
+          art: art ?? 'assets/hub_art/$mode/$slug.webp',
+          fallback: Icon(icon, size: 44),
+        ),
+        if (trail != null) ...[const SizedBox(height: 12), trail!],
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+}
+
 class SetupScroll extends StatelessWidget {
-  const SetupScroll({super.key, required this.height, required this.children, required this.onStart});
+  const SetupScroll({
+    super.key, required this.height, required this.children, required this.onStart,
+    this.shellOwnsStart = false,
+  });
 
   /// Высота поля — числом от каркаса.
   final double height;
   final List<Widget> children;
   final VoidCallback? onStart;
+
+  /// Newer homes use the common fixed start action from `GameShell`.
+  final bool shellOwnsStart;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -55,7 +94,7 @@ class SetupScroll extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
+          if (!shellOwnsStart) Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
             child: FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ),

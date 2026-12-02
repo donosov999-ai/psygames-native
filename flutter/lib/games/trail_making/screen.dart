@@ -330,6 +330,16 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_hubSetup)
+                GameSetupLead(
+                  slug: 'trail-making',
+                  icon: Icons.polyline_outlined,
+                  trail: LadderSetupTrail(
+                    ladder: _ladder,
+                    current: selected,
+                    onPick: (n) => setState(() => _setupLevel = n),
+                  ),
+                ),
               Text('${L.t('level')} $selected',
                   style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
@@ -364,12 +374,6 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
                   const SizedBox(height: 6),
                   Text(L.t('abName_practice_run'), key: const Key('trail-setup-practice')),
                 ],
-                const SizedBox(height: 18),
-                LadderSetupTrail(
-                  ladder: _ladder,
-                  current: selected,
-                  onPick: (n) => setState(() => _setupLevel = n),
-                ),
               ],
             ],
           ),

@@ -8,6 +8,7 @@ import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -25,6 +26,9 @@ void main() {
     ('story-recall', 'story_recall'),
     ('phoneme-pairs', 'phoneme_pairs'),
     ('schulte', 'schulte_table'),
+    ('proofreading', 'proofreading'),
+    ('navigator', 'navigator'),
+    ('trail-making', 'trail_making'),
     ('picture-pairs', 'picture_pairs'),
     ('word-pairs', 'word_pairs'),
     ('lexical-decision', 'lexical_decision'),
@@ -75,6 +79,29 @@ void main() {
       expect(trail, findsOneWidget);
       expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
       expect(t.widget<ListView>(trail).scrollDirection, Axis.horizontal);
+      final mode = switch (slug) {
+        'mental-rotation' => 'вид-заданий',
+        'schulte' => 'schulte-mode-levels',
+        'proofreading' => 'proof-script',
+        'navigator' => 'nav-setup-mode-route-recall',
+        'trail-making' => 'trail-setup-mode-a',
+        _ => null,
+      };
+      if (mode != null) {
+        final preview = find.byType(GameSetupPreview);
+        final setting = find.byKey(Key(mode));
+        expect(t.getRect(preview).bottom, lessThan(t.getRect(trail).top));
+        expect(t.getRect(trail).bottom, lessThan(t.getRect(setting).top));
+        final start = find.text(L.t('start'));
+        expect(start.hitTestable(), findsOneWidget);
+        final rect = t.getRect(start);
+        await t.ensureVisible(setting);
+        await t.pumpAndSettle();
+        expect(setting.hitTestable(), findsOneWidget);
+        expect(t.getRect(start), rect, reason: 'Start stays pinned while settings scroll');
+        await t.ensureVisible(trail);
+        await t.pumpAndSettle();
+      }
       await t.tap(find.byKey(const Key('level-node-1')));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
@@ -88,6 +115,17 @@ void main() {
         isNull,
         reason: 'the selected level is now the active gem',
       );
+      if (slug == 'schulte') {
+        final free = find.byKey(const Key('schulte-mode-free'));
+        await t.ensureVisible(free);
+        await t.pumpAndSettle();
+        await t.tap(free);
+        await t.pumpAndSettle();
+        expect(find.byType(GameSetupPreview), findsOneWidget);
+        expect(trail, findsNothing, reason: 'Free mode has no fictitious level ladder');
+        expect(state.get(level), '3');
+        expect(state.get(stars), '{"1":3}');
+      }
     });
   }
 }

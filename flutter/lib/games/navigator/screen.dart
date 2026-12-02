@@ -242,6 +242,15 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                GameSetupLead(
+                  slug: 'navigator',
+                  icon: Icons.explore_outlined,
+                  trail: LadderSetupTrail(
+                    ladder: _ladder,
+                    current: selected,
+                    onPick: (n) => setState(() => _setupLevel = n),
+                  ),
+                ),
                 Text(s.t('rulesBody'), textAlign: TextAlign.center),
                 const SizedBox(height: 18),
                 SetupChoice<NavigatorMode>(
@@ -265,12 +274,6 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
                   const SizedBox(height: 6),
                   Text(L.t('abName_practice_run'), key: const Key('nav-setup-practice'), textAlign: TextAlign.center),
                 ],
-                const SizedBox(height: 18),
-                LadderSetupTrail(
-                  ladder: _ladder,
-                  current: selected,
-                  onPick: (n) => setState(() => _setupLevel = n),
-                ),
               ],
             ),
           );

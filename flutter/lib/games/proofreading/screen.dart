@@ -32,6 +32,8 @@ import '../../shell/hud_time.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/tap_latency.dart';
@@ -529,8 +531,12 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     final readyFw = _phase == ProofPhase.ready && !letters;
     final limit = fw?.timeLimitSec ?? (readyFw ? fillwordsLevel(_ladder.level).timeLimitSec : g.params.timeLimitSec);
     final left = (limit - elapsed).clamp(0, limit.toDouble());
+    final personalSetup = _phase == ProofPhase.ready && !GamePreset.autostart && !GamePreset.isTransit;
+    final canStart = !readyFw || _fwPuzzle != null;
     return GameShell(
       title: L.t('proofreading'),
+      allowPause: !personalSetup,
+      startAction: personalSetup ? GameStartAction(onTap: canStart ? _start : null) : null,
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         // Шаг зарядки идёт без лимита — в шапке прошедшее время, как у веба.
@@ -569,6 +575,19 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
               boss: _boss,
               height: h,
               script: _script,
+              setupLead: !personalSetup ? null : GameSetupLead(
+                slug: 'proofreading',
+                art: proofModeThumb(_task, widget.state.activeProfile),
+                icon: Icons.manage_search,
+                trail: LadderSetupTrail(
+                  ladder: _ladder,
+                  current: _ladder.level,
+                  onPick: (level) => setState(() {
+                    _ladder.selectForSetup(level);
+                    _reset();
+                  }),
+                ),
+              ),
               setup: _SetupChoice(
                 task: _task,
                 fwAvailable: _fwAvailable,
@@ -678,6 +697,7 @@ class _Field extends StatelessWidget {
     required this.boss,
     required this.height,
     required this.script,
+    required this.setupLead,
     required this.setup,
     required this.onScript,
     required this.onStart,
@@ -696,6 +716,7 @@ class _Field extends StatelessWidget {
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
   final String script;
+  final Widget? setupLead;
   final _SetupChoice setup;
   final ValueChanged<String> onScript;
   final VoidCallback onStart;
@@ -827,6 +848,7 @@ class _Field extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    ?setupLead,
                     Text('${L.t('level')} ${game.level}', style: text.titleLarge),
                     const SizedBox(height: 8),
                     Text(fillwords && fws != null ? fws.rules : L.t('proofreadingDesc'),
@@ -978,7 +1000,7 @@ class _Field extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
+          if (setupLead == null) Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
             // Филворды ждут словаря: «Начать» раньше него дало бы буквы вместо слов.
             child: FilledButton(

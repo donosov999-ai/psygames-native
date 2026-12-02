@@ -161,12 +161,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> tapSetting(WidgetTester tester, String key) async {
+      final setting = find.byKey(Key(key));
+      await tester.ensureVisible(setting);
+      await tester.pump();
+      await tester.tap(setting, warnIfMissed: true);
+    }
+
     Future<void> pickFillwords(WidgetTester tester) async {
-      await tester.tap(find.byKey(const Key('proof-task-fillwords')));
+      await tapSetting(tester, 'proof-task-fillwords');
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 50));
-        final start = tester.widget<FilledButton>(find.widgetWithText(FilledButton, L.t('start')));
-        if (start.onPressed != null) return;
+        final start = tester.widget<Semantics>(find.byKey(const Key('game-start')));
+        if (start.properties.enabled == true) return;
       }
       fail('словарь не загрузился — «Начать» не включилась');
     }
@@ -298,7 +305,7 @@ void main() {
     testWidgets('🔴 «Список слов» переживает выход (ключ веба) и показывает слова сбоку, найденное вычеркнуто', (tester) async {
       await open(tester, seed: 25);
       await pickFillwords(tester);
-      await tester.tap(find.byKey(const Key('proof-fw-words')));
+      await tapSetting(tester, 'proof-fw-words');
       await tester.pumpAndSettle();
       expect(state.get(proofWordListKey), '1', reason: 'выбор не записан ключом веба');
       await tester.pumpWidget(const SizedBox());
@@ -319,7 +326,7 @@ void main() {
     testWidgets('«Только прямые» — поле без диагоналей (то же ядро, другое правило линии)', (tester) async {
       await open(tester, seed: 26);
       await pickFillwords(tester);
-      await tester.tap(find.byKey(const Key('proof-fw-straight')));
+      await tapSetting(tester, 'proof-fw-straight');
       await tester.pumpAndSettle();
       await tester.tap(find.text(L.t('start')));
       await tester.pump();
@@ -344,6 +351,8 @@ void main() {
           await tester.pumpAndSettle();
           final task = find.byKey(const Key('proof-task-fillwords'));
           if (task.evaluate().isNotEmpty) {
+            await tester.ensureVisible(task);
+            await tester.pump();
             await tester.tap(task);
             for (var i = 0; i < 20; i++) {
               await tester.pump(const Duration(milliseconds: 50));

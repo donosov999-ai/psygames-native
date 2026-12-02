@@ -57,6 +57,14 @@ void main() {
     return n;
   }
 
+  Future<void> tapSetting(WidgetTester tester, String key) async {
+    final control = find.byKey(Key(key));
+    await tester.ensureVisible(control);
+    await tester.pump();
+    expect(control.hitTestable(), findsOneWidget);
+    await tester.tap(control);
+  }
+
   /// Один ответ: тычок в первый вариант. Возвращает `true`, если экран признал ответ верным.
   Future<bool> answer(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('вариант0')));
@@ -86,7 +94,7 @@ void main() {
     expect(mrWord('optionCorrect'), 'верный ответ', reason: 'словарь модуля загружен, а не голые ключи');
     expect(find.text('Уровень 1'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('заданий5')));
+    await tapSetting(tester, 'заданий5');
     await tester.pump();
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
@@ -113,7 +121,7 @@ void main() {
     // «верный вариант — это НЕверный» первую пробу не покраснила, эту — краснит.
     const seed = 'проба-вращение';
     await boot(tester, rng: createRng(seed));
-    await tester.tap(find.byKey(const Key('заданий5')));
+    await tapSetting(tester, 'заданий5');
     await tester.pump();
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
@@ -147,7 +155,7 @@ void main() {
   testWidgets('🔴 заведомо неверный вариант открывает разбор, а не засчитывается', (tester) async {
     const seed = 'проба-промах';
     await boot(tester, rng: createRng(seed));
-    await tester.tap(find.byKey(const Key('заданий5')));
+    await tapSetting(tester, 'заданий5');
     await tester.pump();
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
@@ -172,13 +180,15 @@ void main() {
     '🔴 отработка одного вида: выбор списком, свой уровень, уровень игрока не двигается',
     (tester) async {
       await boot(tester);
-      await tester.tap(find.byKey(const Key('вид-заданий')));
+      await tapSetting(tester, 'вид-заданий');
       await tester.pump();
       expect(find.byKey(const Key('список-видов')), findsOneWidget);
 
       // «Сечение» открывается только с 24-го уровня, но выбрать его можно с первого:
       // решение Дениса 17.09.2026 — «режимы для ротации, чтобы доступны были те новые».
       // Список из двенадцати строк прокручивается внутри себя — до последнего вида доходим им же.
+      await tester.ensureVisible(find.byKey(const Key('список-видов')));
+      await tester.pump();
       await tester.scrollUntilVisible(
         find.byKey(const Key('kind-oblique')),
         80,
@@ -191,13 +201,14 @@ void main() {
       await tester.tap(find.byKey(const Key('kind-oblique')));
       await tester.pump();
       expect(find.byKey(const Key('про-отработку')), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-trail')), findsNothing);
       expect(
         find.textContaining('задания уровня 24'),
         findsOneWidget,
         reason: 'задания строятся не ниже порога вида, а не первого уровня',
       );
 
-      await tester.tap(find.byKey(const Key('заданий5')));
+      await tapSetting(tester, 'заданий5');
       await tester.pump();
       await tester.tap(find.byKey(const Key('начать')));
       await tester.pump();
@@ -238,7 +249,7 @@ void main() {
   testWidgets('🔴 поле не ездит: до ответа, на разборе и в следующем раунде — те же места', (tester) async {
     const seed = 'проба-промах';
     await boot(tester, size: const Size(360, 640), rng: createRng(seed));
-    await tester.tap(find.byKey(const Key('заданий5')));
+    await tapSetting(tester, 'заданий5');
     await tester.pump();
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
