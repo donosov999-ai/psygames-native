@@ -160,6 +160,7 @@ void main() {
   group('«Шкала» ?trials', () {
     /// Тренировочный вопрос в счёт не идёт: подтвердить, «дальше» — и счётчик заданий виден.
     Future<String> afterTraining(WidgetTester tester) async {
+      await start(tester);
       await tester.tap(find.byKey(const Key('подтвердить')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('дальше')));
@@ -196,6 +197,7 @@ void main() {
   group('«Состав числа» ?trials', () {
     testWidgets('🔴 шаг зарядки — своё число задач (по умолчанию 8), вне шага — по уровню', (tester) async {
       await open(tester, (s) => NumberBondsScreen(state: s, rnd: createRng('probe')));
+      await start(tester);
       expect(hud(tester, Icons.repeat), '1/6', reason: 'L1 без шага — шесть задач уровня');
 
       GamePreset.set({'wu': '1', 'trials': '3'});

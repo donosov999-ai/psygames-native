@@ -55,7 +55,7 @@ const countingModeGroups = [
   HubModeGroup('countingBlockEstimate', [
     '/games/math-slider', // 02
     '/games/math-sprint', // 04
-  ]),
+  ], nativeHomes: true),
   HubModeGroup('countingGroupShade', [
     '/games/puzzles?mode=Mosaic', // 08
     '/games/puzzles?mode=Pattern', // 09 (Nonogram)

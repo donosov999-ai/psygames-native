@@ -253,6 +253,8 @@ void main() {
       ),
     ]) {
       final key = await mount(tester, '/games/$route', build);
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
       await frame(tester, key, route);
     }
     for (final mode in ['Tents', 'Undead']) {
@@ -289,6 +291,30 @@ void main() {
         }
       }
       await frame(tester, key, mode.toLowerCase());
+    }
+    await tester.pumpWidget(const SizedBox());
+    closeCaptureHost();
+  });
+
+  testWidgets('capture native estimation homes', (tester) async {
+    for (final (slug, id, keyName) in [
+      ('math-slider', 'math_slider', 'game-start'),
+      ('math-sprint', 'math_sprint', 'начать'),
+    ]) {
+      final route = '/games/$slug';
+      GamePreset.set({'hubModePicked': '1'});
+      final key = await mount(
+        tester, route, HybridApp.native[route]!,
+        saves: {
+          'psygames_${id}_level_nzt48': '2',
+          'psygames_${id}_stars_nzt48': '{"1":3}',
+        },
+      );
+      expect(find.byKey(Key(keyName)).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      expect(find.byKey(const Key('клавиатура')), findsNothing);
+      expect(find.byKey(const Key('шкала')), findsNothing);
+      await frame(tester, key, 'setup-$slug');
     }
     await tester.pumpWidget(const SizedBox());
     closeCaptureHost();

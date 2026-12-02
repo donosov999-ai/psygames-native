@@ -153,6 +153,8 @@ void main() {
     ));
     await tester.pump();
     await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
     return state;
   }
 
@@ -257,6 +259,8 @@ void main() {
       home: NumberBondsScreen(state: state, rnd: bonds.createRng('протяжка')),
     ));
     await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pump();
     // Две соседние фишки в одной строке.
     int? i;

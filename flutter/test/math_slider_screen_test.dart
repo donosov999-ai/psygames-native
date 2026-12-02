@@ -4,7 +4,10 @@ import 'package:psygames_flutter/games/math_slider/model.dart';
 import 'package:psygames_flutter/games/math_slider/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// ответ, проба знает из той же раздачи по зерну — уровень задаёт зерно
 /// `math-slider-<уровень>`, поэтому доска у экрана и у пробы одна.
 void main() {
+  tearDown(GamePreset.clear);
   setUpAll(() async {
     // Подписи — из общего словаря, как в приложении (экран переведён на L.t, задача 4b6f863e).
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -41,6 +45,8 @@ void main() {
         ),
         home: MathSliderScreen(state: state),
       ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('game-start')));
       await tester.pumpAndSettle();
       final scale = find.byKey(const Key('шкала'));
       final estimate = find.byKey(const Key('slider-estimate-value'));
@@ -81,6 +87,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, {int level = 1}) async {
+    LevelLadder.newScreen();
     SharedPreferences.setMockInitialValues({
       if (level != 1) '${SharedState.prefix}math_slider_level_nzt48': '$level',
     });
@@ -88,6 +95,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: MathSliderScreen(state: state)));
     await tester.pump();
     await tester.pump();
+    if (!GamePreset.autostart) {
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
+    }
   }
 
   double estimateOnScreen(WidgetTester tester) {
@@ -162,6 +173,29 @@ void main() {
 
     expect(find.byKey(const Key('level-result-score')), findsOneWidget, reason: 'итог — общий каркаса');
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget, reason: 'точность ≥ 90% — уровень взят');
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.advanceLadder!.lastUnlock, (from: 1, to: 2, stars: 3));
+    expect(state.get('psygames_math_slider_level_nzt48'), '2');
+  });
+
+  testWidgets('a different level specified in a direct link cannot advance the personal ladder', (tester) async {
+    GamePreset.set({'auto': '1', 'level': '1', 'trials': '1'});
+    await open(tester, level: 4);
+    expect(find.byKey(const Key('game-start')), findsNothing);
+    final training = generateTrainingQuestion('math-slider-1');
+    final trial = generateMathSliderQuestions('math-slider-1', 1, 1).single;
+    for (final question in [training, trial]) {
+      await dragTo(tester, question.scale, question.answer);
+      await tester.tap(find.byKey(const Key('подтвердить')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('дальше')));
+      await tester.pump();
+    }
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.report, isNotNull);
+    expect(state.get('psygames_math_slider_level_nzt48'), '4');
+    expect(state.get('psygames_math_slider_stars_nzt48'), isNull);
+    expect(find.byKey(const Key('level-advance-trail')), findsNothing);
   });
 
   testWidgets('🔴 куда бы ни попал палец, оценка прилипает к шагу шкалы', (tester) async {

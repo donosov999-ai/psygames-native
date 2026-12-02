@@ -16,7 +16,9 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart' show showPersonalGameHome;
 import '../counting_common/generator_shadow.dart';
+import '../counting_common/mode_setup.dart';
 import 'model.dart';
 
 /// «Математическая шкала» на общем каркасе — первая перенесённая игра с
@@ -54,6 +56,9 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
   double _estimate = 0;
   bool _touched = false;
   bool _won = false;
+  bool _countedWin = false;
+  bool _home = false;
+  bool _useLaunchLevel = true;
 
   /// Уровень раздачи — для итога: после победы лестница уже на следующем.
   int _levelPlayed = 1;
@@ -94,7 +99,8 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      _home = showPersonalGameHome(true);
+      if (!_home) _reset();
       _ready = true;
     });
   }
@@ -108,7 +114,8 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
   /// пытается взять максимум. Веб делает ровно так (`math-slider.tsx`:
   /// `num('level', lvl.level)`), и от этого же уровня строит зерно. Лестница при
   /// этом не двигается — это держит каркас.
-  int get _playLevel => GamePreset.num('level', _ladder.level);
+  int get _playLevel =>
+      _useLaunchLevel ? GamePreset.num('level', _ladder.level) : _ladder.level;
 
   String get _seed => 'math-slider-$_playLevel';
 
@@ -122,6 +129,8 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
   }
 
   void _reset() {
+    _home = false;
+    _countedWin = false;
     // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
     // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
     // сброса один открытый разбор выключал бы рост уровня во всех играх.
@@ -221,14 +230,19 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
     }
     final won = _accuracy >= passAccuracy;
     _shadow.outcome(passed: won, errors: _outside);
+    // A one-off level from a deep link cannot advance a different personal
+    // step. Workout results still belong to their own existing ladder.
+    final advance = GamePreset.isWarmup || _levelPlayed == _ladder.level;
+    var counted = false;
     if (won) {
-      await _ladder.win();
+      counted = await _ladder.win(advance: advance);
     } else {
-      await _ladder.fail();
+      await _ladder.fail(advance: advance);
     }
     if (!mounted) return;
     setState(() {
       _won = won;
+      _countedWin = counted;
       _phase = _Phase.result;
     });
   }
@@ -269,6 +283,24 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
     if (!_ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    if (_home) {
+      return CountingModeSetup(
+        title: _title,
+        slug: 'number-line',
+        icon: Icons.straighten,
+        ladder: _ladder,
+        rules: L.t('mathSliderDesc'),
+        summary: '${L.t('hud_trials')}: ${_trialCount.clamp(1, 20)}',
+        onPick: (level) => setState(() {
+          _useLaunchLevel = false;
+          _ladder.selectForSetup(level);
+        }),
+        onStart: () => setState(_reset),
+        onLesson: () => openDemoLesson(
+          context, title: _title, trials: _demoTrials(),
+        ),
+      );
+    }
     final q = _question;
     return GameShell(
       title: _title,
@@ -307,9 +339,11 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
       field: (context, h) => _phase == _Phase.result
           ? SizedBox(
               height: h,
-              child: LevelResult(
+              child: LevelResult.rankedRound(
                 passed: _won,
-                level: _levelPlayed,
+                countedWin: _countedWin,
+                playedLevel: _levelPlayed,
+                ladder: _ladder,
                 score: _won
                     ? L.f('sliderResultWin', {
                         'p': '${(_accuracy * 100).round()}',
@@ -318,7 +352,15 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
                         'p': '${(_accuracy * 100).round()}',
                         'need': '${(passAccuracy * 100).round()}',
                       }),
-                onNext: () => setState(_reset),
+                next: () => setState(() {
+                  if (_countedWin && _ladder.lastUnlock?.from == _levelPlayed) {
+                    _useLaunchLevel = false;
+                  } else {
+                    _ladder.selectForSetup(_levelPlayed);
+                  }
+                  _reset();
+                }),
+                settings: () => setState(() => _home = true),
               ),
             )
           : AnswerMark(

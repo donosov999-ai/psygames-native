@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/aurora_glass.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
@@ -17,8 +18,11 @@ import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import '../counting_common/generator_shadow.dart';
+import '../counting_common/mode_setup.dart';
 import 'model.dart';
+import 'preferences.dart';
 
 /// «Спринт» на общем каркасе: минута на счёт, ответ набирается цифрами.
 ///
@@ -70,15 +74,20 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
   late final LadderShadow _shadow =
       LadderShadow(widget.state, gameId: 'math_sprint', stepKeys: sprintStepKeys);
 
-  /// Длительность раунда — из адреса (`?duration=`), иначе постоянная экрана. Веб читает её
-  /// ВСЕГДА, не только в шаге зарядки (`math-sprint.tsx:112`, `:178`): у него это начальное значение
-  /// выбора «Длительность». Без этого натив молча держал 60 с (сторож каркаса 44f7e4e0, задача 50139f1d).
-  int get _seconds => GamePreset.num('duration', widget.seconds);
+  // An explicit step duration wins over personal preferences. A bare workout
+  // or transit keeps its original default without changing the saved choice.
+  late int _seconds;
+  bool _durationEdited = false;
 
   @override
   void initState() {
     super.initState();
     _rng = widget.rnd ?? math.Random().nextDouble;
+    final fallback = GamePreset.isWarmup || GamePreset.isTransit
+        ? widget.seconds
+        : savedSprintDuration(widget.state, fallback: widget.seconds);
+    final requested = GamePreset.num('duration', fallback);
+    _seconds = requested > 0 ? requested : fallback;
     _ladder = LevelLadder(gameId: 'math_sprint', store: SharedLevelStore(widget.state), maxLevel: 999);
     _boot();
   }
@@ -98,7 +107,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       _ready = true;
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (GamePreset.autostart) _start();
+    if (!showPersonalGameHome(true)) _start();
   }
 
   void _reset() {
@@ -118,13 +127,22 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
     _won = false;
     _countedWin = false;
     _left = _seconds.toDouble();
-    _problem = generateSprintProblem(_ladder.level, _rng);
+    _problem = null;
   }
 
   void _start() {
+    if (_phase != _Phase.ready) return;
     _levelPlayed = _ladder.level;
     _shadow.deal(_ladder.level);
-    setState(() => _phase = _Phase.playing);
+    setState(() {
+      _problem = generateSprintProblem(_levelPlayed, _rng);
+      _left = _seconds.toDouble();
+      _phase = _Phase.playing;
+    });
+    if (_durationEdited && showPersonalGameHome(true)) {
+      _durationEdited = false;
+      unawaited(_saveDuration());
+    }
     _elapsedMs = 0;
     // ⚠️ Прошедшее копится ЦЕЛЫМИ миллисекундами, а остаток считается вычитанием
     // один раз. Складывать по 0,1 в double — копить ошибку: «2 с» показывались
@@ -136,6 +154,14 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       setState(() => _left = math.max(0, _seconds - _elapsedMs / 1000));
       if (_left <= 0) _finish();
     });
+  }
+
+  Future<void> _saveDuration() async {
+    try {
+      await widget.state.set(sprintDurationKey(widget.state), '$_seconds');
+    } catch (error) {
+      debugPrint('[MathSprint] Duration not saved: ${error.runtimeType}');
+    }
   }
 
   void _press(String key) {
@@ -186,16 +212,15 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
     bool? boss;
     var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final win = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.completeline, color: const Color(0xFFFC4A1A),
-          win: () async {
-            counted = await _ladder.win(
-              score: _score,
-              errors: _errors,
-              timeSeconds: (_elapsedMs / 1000).round(),
-            );
-            return counted;
-          });
+          win: () => _ladder.win(
+            score: _score,
+            errors: _errors,
+            timeSeconds: (_elapsedMs / 1000).round(),
+          ));
+      counted = win.counted;
+      boss = win.boss;
     } else {
       await _ladder.fail();
     }
@@ -213,29 +238,37 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
   String get _title => L.t('mathSprint');
 
   void _again() {
+    if (!_countedWin || _ladder.lastUnlock?.from != _levelPlayed) {
+      _ladder.selectForSetup(_levelPlayed);
+    }
     setState(_reset);
     _start();
+  }
+
+  void _restart() {
+    if (showPersonalGameHome(true)) {
+      setState(_reset);
+    } else {
+      _again();
+    }
   }
 
   Widget _outcome() {
     final score = _won
         ? L.f('sprintResultWin', {'correct': '$_correct', 'score': '$_score', 'streak': '$_bestStreak'})
         : L.f('sprintResultFail', {'correct': '$_correct', 'need': '$sprintCorrectToPass'});
-    if ((_won && !_countedWin) || GamePreset.isWarmup) {
-      return LevelResult.adapt(ReportOutcomeAdapter(
-        title: L.t('done'),
-        score: '${L.t('hud_correct')}: $_correct/$sprintCorrectToPass · ${L.t('score')}: $_score',
-        action: GameResultAction(label: L.t('retry'), icon: Icons.refresh, onTap: _again),
-      ));
-    }
-    return LevelResult.adapt(LevelOutcomeAdapter(
+    return LevelResult.rankedRound(
       passed: _won,
+      countedWin: _countedWin,
       playedLevel: _levelPlayed,
-      advanceLadder: _ladder,
-      score: score,
+      ladder: _ladder,
+      score: GamePreset.isWarmup || GamePreset.isTransit || (_won && !_countedWin)
+          ? '${L.t('hud_correct')}: $_correct/$sprintCorrectToPass · ${L.t('score')}: $_score'
+          : score,
       details: BossOutcomeLine(_boss),
-      playNext: _again,
-    ));
+      next: _again,
+      settings: () => setState(_reset),
+    );
   }
 
   /// Разбор объясняет ПРИЁМ: верный ответ человек и так увидит по итогу раунда,
@@ -247,12 +280,54 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_phase == _Phase.ready) {
+      final frame = GameShell.auroraFrameOf(context);
+      final chrome = frame == null
+          ? null
+          : AuroraGlass.palette(frame.brightness == Brightness.dark);
+      return CountingModeSetup(
+        title: _title,
+        slug: 'math-sprint',
+        icon: Icons.calculate_outlined,
+        ladder: _ladder,
+        rules: L.t('mathSprintIntroDesc'),
+        summary: L.f('sprintReadyHint', {'n': '$_seconds'}),
+        settings: [
+          Text(L.t('duration'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final value in sprintDurations)
+                ChoiceChip(
+                  key: ValueKey('hub-mode-duration-$value'),
+                  label: Text('$value ${L.t('seconds')}'),
+                  selected: _seconds == value,
+                  selectedColor: chrome?.primaryBottom,
+                  checkmarkColor: chrome?.onPrimary,
+                  labelStyle: _seconds == value && chrome != null
+                      ? TextStyle(color: chrome.onPrimary)
+                      : null,
+                  onSelected: (_) => setState(() {
+                    _seconds = value;
+                    _durationEdited = true;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        levelRule: LevelRuleSpot(gameId: 'math_sprint', level: _ladder.level, state: widget.state, calm: true),
+        onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+        onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+        startKey: const Key('начать'),
+        onStart: _start,
+      );
+    }
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'math_sprint', level: _ladder.level, state: widget.state, calm: _phase != _Phase.playing),
       title: _title,
-      setupLadder: _phase == _Phase.ready ? _ladder : null,
-      onSetupLevelChanged: () => setState(_reset),
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
@@ -276,33 +351,16 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
               child: _Field(problem: _problem!, typed: _typed, height: h),
             ),
       auxRow: AuxBar(children: [
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
+        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _phase == _Phase.result ? null : _toolbar(context),
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
       ],
     );
   }
 
   Widget _toolbar(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    if (_phase == _Phase.ready) {
-      return Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(L.f('sprintReadyHint', {'n': '$_seconds'}), style: text.bodyMedium),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            key: const Key('начать'),
-            onPressed: _start,
-            icon: const Icon(Icons.play_arrow),
-            label: Text(L.t('start')),
-          ),
-        ]),
-      );
-    }
-
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '−', '0', '⌫'];
     return AnswerInputWidth(
       child: Padding(

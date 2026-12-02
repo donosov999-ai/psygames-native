@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/counter/screen.dart';
 import 'package:psygames_flutter/games/find_differences/screen.dart';
@@ -76,16 +77,28 @@ final screens = <String, ({String levelKey, int level, Widget Function(SharedSta
 /// переполнение «шкалы» (8 px) осталось.
 List<(Rect, String)> boxesUnder(WidgetTester tester, Finder root) {
   final out = <(Rect, String)>[];
-  void walk(Element el) {
+  void walk(Element el, Rect? clip) {
     final ro = el.renderObject;
+    var childClip = clip;
     if (ro is RenderBox && ro.attached && ro.hasSize && !ro.size.isEmpty) {
       final rect = MatrixUtils.transformRect(ro.getTransformTo(null), Offset.zero & ro.size);
-      out.add((rect, el.widget.runtimeType.toString()));
+      final visible = clip?.intersect(rect) ?? rect;
+      if (!visible.isEmpty) out.add((visible, el.widget.runtimeType.toString()));
+      // Scrolled-out positions on a level trail are intentionally outside
+      // the viewport. Keep measuring raw bounds elsewhere so an unclipped
+      // game board can still fail the test.
+      final widget = el.widget;
+      if ((widget is SingleChildScrollView && widget.clipBehavior != Clip.none) ||
+          (ro is RenderViewport && ro.clipBehavior != Clip.none) ||
+          (ro is RenderShrinkWrappingViewport && ro.clipBehavior != Clip.none) ||
+          (ro is RenderClipRect && ro.clipBehavior != Clip.none)) {
+        childClip = visible;
+      }
     }
-    el.visitChildren(walk);
+    el.visitChildren((child) => walk(child, childClip));
   }
 
-  tester.element(root).visitChildren(walk);
+  tester.element(root).visitChildren((child) => walk(child, null));
   return out;
 }
 
@@ -122,6 +135,28 @@ void main() {
           }
         });
         await tester.pump();
+        const startKeys = {
+          'math_sprint': 'начать',
+          'math_slider': 'game-start',
+          'counter': 'game-start',
+          'number_bonds': 'game-start',
+          'schulte_table': 'game-start',
+          'mahjong': 'mahjong-start',
+          'ospan': 'ospan-start',
+        };
+        if (startKeys[cfg.levelKey] case final key?) {
+          await tester.pumpAndSettle();
+          final ruleOk = find.byKey(const Key('level-rule-ok')).hitTestable();
+          if (ruleOk.evaluate().isNotEmpty) {
+            await tester.tap(ruleOk);
+            await tester.pumpAndSettle();
+          }
+          final start = find.byKey(Key(key));
+          expect(start.hitTestable(), findsOneWidget, reason: entry.key);
+          await tester.tap(start);
+          await tester.pump();
+          expect(start, findsNothing, reason: '${entry.key}: must measure the board, not setup');
+        }
 
         final fieldFinder = find.byKey(const Key('game-field'));
         if (fieldFinder.evaluate().isEmpty) {

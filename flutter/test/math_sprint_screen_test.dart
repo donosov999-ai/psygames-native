@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/math_sprint/model.dart';
 import 'package:psygames_flutter/games/math_sprint/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,9 +22,10 @@ void main() {
 
   late SharedState state;
   var opens = 0;
+  tearDown(GamePreset.clear);
 
   Future<void> open(WidgetTester tester,
-      {int level = 1, Size? screen, String seed = 'проба', int seconds = sprintSeconds}) async {
+      {int level = 1, Size? screen, String seed = 'проба', int seconds = sprintSeconds, int? savedSeconds}) async {
     if (screen != null) {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = screen;
@@ -30,6 +33,7 @@ void main() {
     }
     SharedPreferences.setMockInitialValues({
       if (level != 1) '${SharedState.prefix}math_sprint_level_nzt48': '$level',
+      if (savedSeconds != null) 'psygames_math_sprint_duration_nzt48': '$savedSeconds',
     });
     state = await SharedState.open();
     await tester.pumpWidget(MaterialApp(
@@ -46,6 +50,18 @@ void main() {
 
   String taskOnScreen(WidgetTester tester) =>
       tester.widget<Text>(find.byKey(const Key('задача'))).data ?? '';
+
+  testWidgets('a workout uses only its own duration, without a home or preference write', (tester) async {
+    for (final (address, shown) in [(null, 60), (45, 45)]) {
+      GamePreset.set({'wu': '1', if (address != null) 'duration': '$address'});
+      await open(tester, savedSeconds: 90);
+      expect(find.byType(GameSetupPreview), findsNothing);
+      expect(find.byKey(const Key('начать')), findsNothing);
+      expect(find.byKey(const Key('клавиатура')), findsOneWidget);
+      expect(find.text('$shown ${L.t('secShort')}'), findsOneWidget);
+      expect(state.get('psygames_math_sprint_duration_nzt48'), '90');
+    }
+  });
 
   /// Набирает число клавишами — ровно так, как человек.
   Future<void> type(WidgetTester tester, int value, {bool settle = true}) async {

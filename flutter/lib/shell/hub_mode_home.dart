@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../games/goods_sort/sets.dart';
 import '../games/kids_sort/input_preference.dart';
+import '../games/math_sprint/model.dart' show sprintSeconds;
+import '../games/math_sprint/preferences.dart';
 import '../games/puzzles/engine.dart';
 import '../games/puzzles/ladder.dart';
 import '../games/puzzles/step_title.dart';
@@ -30,23 +32,14 @@ class HubModeHome extends StatefulWidget {
   final HubModeOption mode;
   final SharedState state;
 
-  static const _durations = [30, 60, 90];
-
-  static bool _hasDuration(HubModeOption mode) =>
-      mode.route == '/games/math-sprint';
-
-  static String _durationKey(SharedState state) =>
-      'psygames_math_sprint_duration_${state.activeProfile}';
-
-  static int _duration(SharedState state) {
-    final value = int.tryParse(state.get(_durationKey(state)) ?? '');
-    return _durations.contains(value) ? value! : 60;
-  }
-
   static Map<String, String> quickParams(
     HubModeOption mode,
     SharedState state,
-  ) => {'auto': '1', if (_hasDuration(mode)) 'duration': '${_duration(state)}'};
+  ) => {
+    'auto': '1',
+    if (mode.route == '/games/math-sprint')
+      'duration': '${savedSprintDuration(state, fallback: sprintSeconds)}',
+  };
 
   @override
   State<HubModeHome> createState() => _HubModeHomeState();
@@ -55,7 +48,6 @@ class HubModeHome extends StatefulWidget {
 class _HubModeHomeState extends State<HubModeHome> {
   HubModeOption get _mode => widget.mode;
   late final SharedLevelStore _store = SharedLevelStore(widget.state);
-  late int _duration = HubModeHome._duration(widget.state);
   late final _progress = _load();
   int? _selectedLevel;
   bool _starting = false;
@@ -172,16 +164,6 @@ class _HubModeHomeState extends State<HubModeHome> {
   Future<void> _start() async {
     if (_starting) return;
     setState(() => _starting = true);
-    if (HubModeHome._hasDuration(_mode)) {
-      try {
-        await widget.state.set(
-          HubModeHome._durationKey(widget.state),
-          '$_duration',
-        );
-      } catch (_) {
-        // A storage failure must not stop the explicitly requested round.
-      }
-    }
     try {
       if (_puzzleDirections case final visible?) {
         await (await _progress)?.directions?.setVisible(visible);
@@ -204,7 +186,6 @@ class _HubModeHomeState extends State<HubModeHome> {
       tab: null,
       params: {
         'auto': '1',
-        if (HubModeHome._hasDuration(_mode)) 'duration': '$_duration',
         if (_spatialFree) 'spatialFree': '1',
         if (!_spatialFree && _selectedLevel != null)
           'menuReplayLevel': '$_selectedLevel',
@@ -213,14 +194,11 @@ class _HubModeHomeState extends State<HubModeHome> {
   }
 
   Widget _preview(BuildContext context) {
-    final theme = Theme.of(context);
     final art = _mode.art;
     return GameSetupPreview(
       key: const Key('hub-mode-home-preview'),
       art: art,
-      fallback: HubModeHome._hasDuration(_mode)
-          ? Text('37 + 23 = ?', style: theme.textTheme.headlineLarge)
-          : Icon(_mode.icon, size: 56),
+      fallback: Icon(_mode.icon, size: 56),
     );
   }
 
@@ -383,24 +361,6 @@ class _HubModeHomeState extends State<HubModeHome> {
                   if (_mode.description.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(_mode.description),
-                  ],
-                  if (HubModeHome._hasDuration(_mode)) ...[
-                    const SizedBox(height: 18),
-                    Text(L.t('duration'), style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final value in HubModeHome._durations)
-                          ChoiceChip(
-                            key: ValueKey('hub-mode-duration-$value'),
-                            label: Text('$value ${L.t('seconds')}'),
-                            selected: _duration == value,
-                            onSelected: (_) =>
-                                setState(() => _duration = value),
-                          ),
-                      ],
-                    ),
                   ],
                   if (_hasGoodsSet) ...[
                     const SizedBox(height: 18),

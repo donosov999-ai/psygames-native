@@ -158,6 +158,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: KeyedSubtree(key: ValueKey('открытие${opens += 1}'), child: screen(state))));
     await tester.pump();
     await tester.pump();
+    if (const {'counter', 'number_bonds', 'math_slider', 'ospan'}.contains(game)) {
+      expect(GeneratorStore(state, gameId: game).shadowLog(), isEmpty);
+      await tester.tap(find.byKey(Key(game == 'ospan' ? 'ospan-start' : 'game-start')));
+      await tester.pump();
+    }
   }
 
   /// Раздача при открытии: одна строка тени, шаблон — ступень этого уровня.

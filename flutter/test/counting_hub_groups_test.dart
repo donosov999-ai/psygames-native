@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
@@ -6,10 +8,12 @@ import 'package:psygames_flutter/games/math_sprint/screen.dart';
 import 'package:psygames_flutter/games/number_run/readout.dart';
 import 'package:psygames_flutter/games/number_run/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
-import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap;
+import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap, HubModeResume;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,14 +33,19 @@ void main() {
     state = await SharedState.open();
   });
 
-  Future<Future<HubCardTap?> Function()> mount(WidgetTester t) async {
+  Future<Future<HubCardTap?> Function({String? resumeMode})> mount(WidgetTester t) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final nav = GlobalKey<NavigatorState>();
     await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
-    return () => nav.currentState!.push<HubCardTap>(
-      MaterialPageRoute(builder: (_) => CountingHubScreen(state: state)),
+    return ({String? resumeMode}) => nav.currentState!.push<HubCardTap>(
+      MaterialPageRoute(builder: (_) {
+        final hub = CountingHubScreen(state: state);
+        return resumeMode == null
+            ? hub
+            : HubModeResume(route: resumeMode, child: hub);
+      }),
     );
   }
 
@@ -156,27 +165,52 @@ void main() {
     (t) async {
       addTearDown(GamePreset.clear);
       final launch = await mount(t);
-      final chosen = launch();
-      await load(t);
       const slide = '/games/math-slider';
       const sprint = '/games/math-sprint';
       final family = find.byKey(const Key('hub-card-$slide'));
-      await t.ensureVisible(family);
-      await t.tap(family);
-      await t.pumpAndSettle();
       final options = find.byKey(const Key('hub-mode-$slide'));
       final gear = find.byKey(const Key('hub-mode-settings-$sprint'));
-      expect(t.widget<ListTile>(options).selected, isTrue);
-      final start = find.byKey(const Key('hub-mode-home-start'));
-      await t.tap(gear);
-      await t.pumpAndSettle();
-      expect(find.byType(MathSprintScreen), findsNothing);
-      final preview = find.byKey(const Key('hub-mode-home-preview'));
-      final image = t.widget<Image>(
-        find.descendant(of: preview, matching: find.byType(Image)),
-      );
-      expect((image.image as AssetImage).assetName, endsWith('/math-sprint.webp'));
+      final start = find.byKey(const Key('начать'));
+      final preview = find.byType(GameSetupPreview);
       final trail = find.byType(LevelSetupTrail);
+      final nav = t.state<NavigatorState>(find.byType(Navigator));
+      Future<void> openSprint({String? resumeMode}) async {
+        HubCardTap? chosen;
+        unawaited(launch(resumeMode: resumeMode).then((value) => chosen = value));
+        await load(t);
+        if (resumeMode == null) {
+          await t.ensureVisible(family);
+          await t.tap(family);
+          await t.pumpAndSettle();
+        }
+        expect(t.widget<ListTile>(options).selected, isTrue);
+        expect(gear.hitTestable(), findsOneWidget);
+        await t.tap(gear.hitTestable());
+        await t.pumpAndSettle();
+        await t.runAsync(() async {
+          for (var i = 0; i < 20 && chosen == null; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 12));
+            await t.pump(const Duration(milliseconds: 20));
+          }
+        });
+        expect(chosen, isNotNull, reason: 'gear returns the selected native setup');
+        final result = chosen!;
+        expect(result.route, sprint);
+        expect(result.launchParams, isEmpty);
+        expect(result.resumeMode, slide);
+        LevelLadder.newScreen();
+        GamePreset.set({'hubModePicked': '1'});
+        nav.push<void>(MaterialPageRoute(
+          builder: (_) => HybridApp.native[result.route]!(state),
+        ));
+        await t.pumpAndSettle();
+        expect(find.byType(MathSprintScreen), findsOneWidget);
+        expect(t.widget<GameSetupPreview>(preview).art, endsWith('/math-sprint.webp'));
+        expect(find.byKey(const Key('задача')), findsNothing);
+        expect(find.byKey(const Key('клавиатура')), findsNothing);
+      }
+
+      await openSprint();
       final duration = find.byKey(const Key('hub-mode-duration-30'));
       expect(t.getBottomLeft(preview).dy, lessThan(t.getTopLeft(trail).dy));
       expect(t.getBottomLeft(trail).dy, lessThan(t.getTopLeft(duration).dy));
@@ -185,13 +219,13 @@ void main() {
       });
       await t.ensureVisible(duration);
       await t.tap(duration);
-      await t.pageBack();
+      nav.pop();
       await t.pumpAndSettle();
-      expect(t.widget<ListTile>(options).selected, isTrue);
       expect(state.get('psygames_math_sprint_duration_nzt48'), isNull);
-      await t.tap(gear);
-      await t.pumpAndSettle();
+      await openSprint(resumeMode: slide);
+      await t.ensureVisible(find.byKey(const Key('hub-mode-duration-90')));
       await t.tap(find.byKey(const Key('hub-mode-duration-90')));
+      expect(state.get('psygames_math_sprint_duration_nzt48'), isNull);
       await t.tap(
         find.descendant(
           of: find.byKey(const Key('setup-level-trail')),
@@ -200,18 +234,19 @@ void main() {
       );
       await t.tap(start);
       await t.pumpAndSettle();
-      final result = await chosen;
-      expect(result?.route, sprint);
-      expect(result?.launchParams, {
-        'auto': '1',
-        'duration': '90',
-        'menuReplayLevel': '2',
-      });
+      expect(find.byKey(const Key('задача')), findsOneWidget);
+      expect(find.byKey(const Key('клавиатура')), findsOneWidget);
+      expect(find.text('90 ${L.t('secShort')}'), findsOneWidget);
+      expect(LevelLadder.current!.level, 2);
       expect(state.get('psygames_math_sprint_level_nzt48'), '4');
       expect(state.get('psygames_math_sprint_stars_nzt48'), '{"1":3}');
       expect(state.get('psygames_math_sprint_duration_nzt48'), '90');
+      nav.pop();
+      await t.pumpAndSettle();
+      GamePreset.clear();
 
-      final quick = launch();
+      HubCardTap? quick;
+      unawaited(launch().then((value) => quick = value));
       await load(t);
       await t.ensureVisible(family);
       await t.tap(family);
@@ -220,7 +255,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('hub-mode-play')));
       await t.pumpAndSettle();
-      expect((await quick)?.launchParams, {'auto': '1', 'duration': '90'});
+      expect(quick?.launchParams, {'auto': '1', 'duration': '90'});
     },
   );
 
