@@ -26,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 part 'tatham_independent_win_moves.dart';
 part 'tatham_independent_board_moves.dart';
 part 'tatham_independent_grid_moves.dart';
+part 'tatham_independent_win_fixtures.dart';
 
 const _output = String.fromEnvironment('PSYGAMES_TATHAM_WIN_OUTPUT');
 const _seed = 20261011;
@@ -69,6 +70,9 @@ const _modes = [
   'Same Game',
   'Inertia',
   'Netslide',
+  'Cube',
+  'Slide',
+  'Sokoban',
 ];
 
 typedef _Move = ({Offset at, int? digit, bool secondary, Offset? to});
@@ -391,6 +395,12 @@ void main() {
     );
     await L.load('ru');
     await PuzzleModes.load();
+    expect(
+      _modes.toSet(),
+      PuzzleModes.all.keys.toSet(),
+      reason: 'exercise every shipped Tatham mode, not a stale subset',
+    );
+    expect(_modes.length, PuzzleModes.all.length, reason: 'no duplicate modes');
   });
   tearDown(() {
     SessionReport.sink = null;
@@ -425,7 +435,13 @@ void main() {
         final before = PuzzleFrame.parse(initial);
         final List<_Move> moves;
         var directions = <String>[];
-        if ({'Fifteen', 'Twiddle', 'Sixteen'}.contains(mode)) {
+        final fixture = _winFixtures[mode];
+        if (fixture != null) {
+          expect(steps.first.params, fixture.params);
+          expect(_seed, _fixtureSeed);
+          moves = fixture.moves;
+          directions = fixture.directions;
+        } else if ({'Fifteen', 'Twiddle', 'Sixteen'}.contains(mode)) {
           // Decode the starting permutation; target order is defined by the
           // rules. No engine solver is needed for these three mechanics.
           moves = _permutationMoves(mode, before);
@@ -599,6 +615,9 @@ void main() {
         expect(engine.status, 1, reason: 'ordinary moves complete $mode');
         expect(engine.statePos, greaterThan(startPos));
         final position = engine.statePos;
+        if (fixture != null) {
+          expect(position - startPos, moves.length + directions.length);
+        }
         expect(reports, hasLength(1));
         expect(reports.single['mode'], mode);
         expect(reports.single['details'], containsPair('solver_used', false));
