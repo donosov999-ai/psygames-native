@@ -10,6 +10,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../languages/bilingual.dart';
@@ -85,6 +86,7 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
   int _windowMs = 0;
   int _levelPlayed = 1;
   bool _passed = false;
+  bool _countedWin = false;
   Timer? _deadline;
   Timer? _advance;
 
@@ -270,6 +272,7 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
       _picked = null;
       _correct = 0;
       _errors = 0;
+      _countedWin = false;
       _hits = _falseAlarms = _misses = _rejections = _timeouts = 0;
       _rtSum = _rtCount = 0;
       _levelPlayed = ladder.level;
@@ -414,14 +417,16 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
     final mode = '${_normPlay ? 'norm' : 'lvl'}$_levelPlayed';
     final diff = '$_target · $total';
     final ladder = _normPlay ? _normLadder : _ladder;
+    var counted = false;
     if (passed) {
-      await ladder.win(score: _correct, timeSeconds: secs, errors: _errors, mode: mode, difficulty: diff, details: details);
+      counted = await ladder.win(score: _correct, timeSeconds: secs, errors: _errors, mode: mode, difficulty: diff, details: details);
     } else {
       await ladder.fail(score: _correct, timeSeconds: secs, errors: _errors, mode: mode, difficulty: diff, details: details);
     }
     if (mounted) {
       setState(() {
         _passed = passed;
+        _countedWin = counted;
         _phase = LdPhase.result;
       });
     }
@@ -469,13 +474,16 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
       return GameShell(title: L.t('lexicalDecision'), field: (c, h) => const Center(child: CircularProgressIndicator()));
     }
     final t = _phase == LdPhase.playing ? _trials[_idx] : null;
+    final home = showPersonalGameHome(_phase == LdPhase.config);
     // Метка языка нужна везде, где язык выбран НЕ человеком на этом экране:
     // в билингво и в шаге зарядки (замечание Дениса 10.09.2026).
     final showLang = (_bilingual && !_normPlay) || GamePreset.isPreset;
     return GameShell(
       title: L.t('lexicalDecision'),
-      setupLadder: _phase == LdPhase.config ? _lad : null,
-      onSetupLevelChanged: () => setState(() {}),
+      allowPause: !home,
+      startAction: home
+          ? GameStartAction(key: const Key('ld-start'), onTap: _start)
+          : null,
       onBack: () => Navigator.of(context).maybePop(),
       onLesson: () => openDemoLesson(context, title: L.t('lexicalDecision'), trials: _demoTrials()),
       hud: t == null
@@ -492,7 +500,7 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
               HudItem(label: L.t('hud_errors'), value: '$_errors', icon: Icons.close),
             ],
       field: (context, h) => switch (_phase) {
-        LdPhase.config => _config(context, h),
+        LdPhase.config => _config(context, h, shellOwnsStart: home),
         LdPhase.playing => _prompt(context, h, t!, showLang),
         LdPhase.result => _result(context, h),
       },
@@ -500,16 +508,26 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
     );
   }
 
-  Widget _config(BuildContext context, double h) {
+  Widget _config(BuildContext context, double h, {required bool shellOwnsStart}) {
     final p = ldLevelParams(_lad.level);
     final langs = _langs;
     final seconds = [for (final l in langs) if (l != _target) l];
     final theme = Theme.of(context);
     return SizedBox(
       height: h,
-      child: ListView(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+          if (shellOwnsStart)
+            GameSetupLead.ranked(
+              slug: 'lexical-decision',
+              icon: Icons.rule_outlined,
+              art: 'assets/game_icons/lexical_decision.webp',
+              ladder: _lad,
+              onPick: (level) => setState(() => _lad.selectForSetup(level)),
+            ),
           Text(L.t('lexicalDecision'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(L.t('lexicalDecisionDesc'), style: theme.textTheme.bodySmall),
@@ -584,16 +602,15 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
             Center(
               child: TextButton(
                 key: const Key('ld-reset-level'),
-                onPressed: () async {
-                  await _lad.setLevel(1);
-                  if (mounted) setState(() {});
-                },
+                onPressed: () => setState(() => _lad.selectForSetup(1)),
                 child: Semantics(label: L.t('a11yResetLevel'), child: const Text('↺ 1')),
               ),
             ),
           const SizedBox(height: 16),
-          FilledButton(key: const Key('ld-start'), onPressed: _start, child: Text(L.t('start'))),
-        ],
+          if (!shellOwnsStart)
+            FilledButton(key: const Key('ld-start'), onPressed: _start, child: Text(L.t('start'))),
+          ],
+        ),
       ),
     );
   }
@@ -654,16 +671,24 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
   Widget _result(BuildContext context, double h) {
     final mean = _rtCount > 0 ? (_rtSum / _rtCount).round() : null;
+    final ladder = _normPlay ? _normLadder : _ladder;
     return SizedBox(
       height: h,
-      child: LevelResult(
+      child: LevelResult.rankedRound(
         passed: _passed,
-        level: _levelPlayed,
+        countedWin: _countedWin,
+        playedLevel: _levelPlayed,
+        ladder: ladder,
         score: '${L.t('hud_correct')}: $_correct / ${_trials.length} · ${L.t('hud_errors')}: $_errors',
         details: Text(mean == null ? '${L.t('meanReaction')}: —' : '${L.t('meanReaction')}: $mean ${L.t('msShort')}',
             textAlign: TextAlign.center),
-        onNext: _start,
-        onSettings: () => setState(() => _phase = LdPhase.config),
+        next: () {
+          if (!_countedWin || ladder.lastUnlock?.from != _levelPlayed) {
+            ladder.selectForSetup(_levelPlayed);
+          }
+          unawaited(_start());
+        },
+        settings: () => setState(() => _phase = LdPhase.config),
       ),
     );
   }

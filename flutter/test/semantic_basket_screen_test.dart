@@ -9,6 +9,8 @@ import 'package:psygames_flutter/games/languages/lang_picker.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/restart_scope.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -90,6 +92,24 @@ void main() {
       expect(state.get(SharedState.levelKey('semantic_sort', 'nzt48')), '2');
     },
   );
+
+  testWidgets('a perfect board after a lesson does not earn a personal win', (t) async {
+    addTearDown(LessonUsed.reset);
+    await t.pumpWidget(app());
+    await t.pumpAndSettle();
+    LessonUsed.mark();
+    final p = party(t);
+    for (final id in p.visibleIds.toList()) {
+      await place(t, id, p.rounds[id].correctCat);
+    }
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('level-result-score')), findsOneWidget);
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
+    expect(reports.single['details']['lesson'], isTrue);
+    expect(levelStarsOf(state, 'semantic_sort'), isEmpty);
+    expect(state.get(SharedState.levelKey('semantic_sort', 'nzt48')), isNot('2'));
+  });
 
   testWidgets(
     'wrong basket returns card; repeated correction does not become 100%',
@@ -233,7 +253,11 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text(L.t('semanticBasketMode')), findsOneWidget);
       expect(find.text(L.t('semanticBasketHelp')), findsOneWidget);
-      await t.tap(find.byKey(const Key('semantic-mode')));
+      final mode = find.byKey(const Key('semantic-mode'));
+      await t.ensureVisible(mode);
+      await t.pumpAndSettle();
+      expect(mode.hitTestable(), findsOneWidget);
+      await t.tap(mode);
       await t.pumpAndSettle();
       await t.tap(find.text(L.t('semanticSingleMode')).last);
       await t.pumpAndSettle();

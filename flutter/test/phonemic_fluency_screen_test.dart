@@ -6,6 +6,8 @@ import 'package:psygames_flutter/games/phonemic_fluency/screen.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,6 +48,8 @@ void main() {
     var now = 1000;
     if (languageLearningPilot) GamePreset.set({'pfMode': 'letter'});
     await boot(tester, () => now);
+    expect(find.byType(GameSetupPreview), findsOneWidget);
+    expect(find.byType(LevelSetupTrail), findsNothing, reason: 'a run counter is not a difficulty ladder');
     await tester.tap(find.byKey(const Key('pf-start')));
     await tester.pump();
     final letter = tester.widget<Text>(find.byKey(const Key('pf-letter'))).data!;
@@ -61,6 +65,8 @@ void main() {
     now += 20000;
     await tester.pump(const Duration(seconds: 60));
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'итог — общий каркаса');
+    expect(find.text(L.t('done')), findsOneWidget);
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
     expect(sent, hasLength(1));
     final s = sent.single;
     expect(s['game_type'], 'phonemic_fluency');
@@ -79,16 +85,26 @@ void main() {
     if (languageLearningPilot) GamePreset.set({'pfMode': 'letter'});
     await boot(tester, () => 1000);
     // Язык выбирается выпадающей строкой (общий LangDropdown): открыть, выбрать пункт.
-    await tester.tap(find.byKey(const Key('pf-lang')));
+    final language = find.byKey(const Key('pf-lang'));
+    await tester.ensureVisible(language);
+    await tester.pumpAndSettle();
+    expect(language.hitTestable(), findsOneWidget);
+    await tester.tap(language);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const Key('pf-lang-en')).last);
+    final option = find.byKey(const Key('pf-lang-en')).last;
+    await tester.ensureVisible(option);
+    await tester.pump();
+    final row = find.ancestor(of: option, matching: find.byType(InkWell)).first;
+    expect(row.hitTestable(), findsOneWidget);
+    await tester.tap(row);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
-    expect(state.get('psygames_phonemic_fluency_wordlang_nzt48'), 'en');
+    expect(state.get('psygames_phonemic_fluency_wordlang_nzt48'), isNull);
     await tester.tap(find.byKey(const Key('pf-start')));
     await tester.pump();
     expect(tester.widget<Text>(find.byKey(const Key('pf-letter'))).data, 'F');
+    expect(state.get('psygames_phonemic_fluency_wordlang_nzt48'), 'en');
   });
 
   testWidgets('шаг зарядки: сам стартует, язык и длительность из адреса', (tester) async {
@@ -147,7 +163,11 @@ void main() {
     tester,
   ) async {
     await boot(tester, () => 1000);
-    await tester.tap(find.byKey(const Key('pf-letter-mode')));
+    final letterMode = find.byKey(const Key('pf-letter-mode'));
+    await tester.ensureVisible(letterMode);
+    await tester.pumpAndSettle();
+    expect(letterMode.hitTestable(), findsOneWidget);
+    await tester.tap(letterMode);
     await tester.pumpAndSettle();
     final start = find.byKey(const Key('pf-start'));
     await tester.ensureVisible(start);

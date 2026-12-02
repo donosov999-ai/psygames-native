@@ -11,6 +11,7 @@ import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../languages/json_asset.dart';
@@ -74,6 +75,8 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
   int _hits1 = 0;
   int _hits2 = 0;
   int _levelPlayed = 1;
+  bool _settled = false;
+  bool _countedWin = false;
 
   int get _now => (widget.clock ?? () => DateTime.now().millisecondsSinceEpoch)();
   String get _lang => _study ? _studyLanguage : widget.state.language;
@@ -197,6 +200,8 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
         _hits1 = 0;
         _hits2 = 0;
         _mathScore = 0;
+        _settled = false;
+        _countedWin = false;
         _levelPlayed = _ladder.level;
       });
       _runPhase(
@@ -278,7 +283,7 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
       _phase = StoryPhase.result;
     });
     // `passed` веб не пишет НАМЕРЕННО: провала нет, уровень засчитан завершением.
-    await _ladder.win(
+    final counted = await _ladder.win(
       score: ((_hits1 + hits) * 50).round(),
       timeSeconds: 0,
       errors: total - hits,
@@ -299,7 +304,12 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
     for (final card in recalledCards) {
       await _learning.answerForm((lang: lang, id: card), true);
     }
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        _settled = true;
+        _countedWin = counted;
+      });
+    }
   }
 
   /// Разбор до партии: рассказ целиком и то, что засчитывается, — ключевые детали.
@@ -336,10 +346,13 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
     }
     final isDistractor = _phase == StoryPhase.distractor1 || _phase == StoryPhase.distractor2;
     final isRecall = _phase == StoryPhase.recall1 || _phase == StoryPhase.recall2;
+    final home = showPersonalGameHome(_phase == StoryPhase.config);
     return GameShell(
       title: L.t('story'),
-      setupLadder: _phase == StoryPhase.config ? _ladder : null,
-      onSetupLevelChanged: () => setState(() {}),
+      allowPause: !home,
+      startAction: home
+          ? GameStartAction(key: const Key('story-start'), onTap: _start)
+          : null,
       onBack: () => Navigator.of(context).maybePop(),
       onLesson: () => openDemoLesson(context, title: L.t('story'), trials: _demoTrials()),
       hud: switch (_phase) {
@@ -360,7 +373,7 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          StoryPhase.config => _config(context, h),
+          StoryPhase.config => _config(context, h, shellOwnsStart: home),
           StoryPhase.reading => _reading(context, h),
           StoryPhase.distractor1 || StoryPhase.distractor2 => _distractor(context, h),
           StoryPhase.recall1 || StoryPhase.recall2 => _recallField(context, h),
@@ -404,13 +417,21 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
         ]),
       );
 
-  Widget _config(BuildContext context, double h) {
+  Widget _config(BuildContext context, double h, {required bool shellOwnsStart}) {
     final theme = Theme.of(context);
     return SizedBox(
       height: h,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          if (shellOwnsStart)
+            GameSetupLead.ranked(
+              slug: 'story-recall',
+              icon: Icons.menu_book_outlined,
+              art: 'assets/game_icons/story_recall.webp',
+              ladder: _ladder,
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
           Text(L.t('story'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(L.t('storyDesc'), style: theme.textTheme.bodySmall),
@@ -440,12 +461,14 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
             style: theme.textTheme.titleMedium,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 16),
-          FilledButton(
-            key: const Key('story-start'),
-            onPressed: _start,
-            child: Text(L.t('start')),
-          ),
+          if (!shellOwnsStart) ...[
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('story-start'),
+              onPressed: _start,
+              child: Text(L.t('start')),
+            ),
+          ],
         ],
       ),
     );
@@ -552,15 +575,23 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
     final total = _keywordCount;
     return SizedBox(
       height: h,
-      child: LevelResult(
+      child: LevelResult.rankedRound(
         passed: true,
-        level: _levelPlayed,
+        settled: _settled,
+        countedWin: _countedWin,
+        playedLevel: _levelPlayed,
+        ladder: _ladder,
         details: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('${L.t('storyImmediate')}: $_hits1 / $total', key: const Key('story-hits1'), textAlign: TextAlign.center),
           Text('${L.t('storyDelayed')}: $_hits2 / $total', key: const Key('story-hits2'), textAlign: TextAlign.center),
         ]),
-        onNext: _start,
-        onSettings: () => setState(() => _phase = StoryPhase.config),
+        next: () {
+          if (!_countedWin || _ladder.lastUnlock?.from != _levelPlayed) {
+            _ladder.selectForSetup(_levelPlayed);
+          }
+          unawaited(_start());
+        },
+        settings: () => setState(() => _phase = StoryPhase.config),
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/lexical_decision/model.dart';
 import 'package:psygames_flutter/games/lexical_decision/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,6 +78,27 @@ void main() {
   }
 
   String shown(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('ld-word'))).data!;
+
+  Future<void> openTargetMenu(WidgetTester tester) async {
+    final target = find.byKey(const Key('ld-lang'));
+    await tester.ensureVisible(target);
+    await tester.pump();
+    expect(target.hitTestable(), findsOneWidget);
+    await tester.tap(target);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
+  }
+
+  Future<void> pickTarget(WidgetTester tester, String lang) async {
+    await openTargetMenu(tester);
+    final option = find.byKey(Key('ld-lang-$lang')).last;
+    await tester.ensureVisible(option);
+    await tester.pump();
+    final row = find.ancestor(of: option, matching: find.byType(InkWell)).first;
+    expect(row.hitTestable(), findsOneWidget);
+    await tester.tap(row);
+    await tester.pump(const Duration(milliseconds: 650));
+  }
 
   testWidgets('🔴 все верно в окно — уровень пройден и партия ушла одним отчётом', (tester) async {
     final sent = <Map<String, dynamic>>[];
@@ -175,9 +197,7 @@ void main() {
   testWidgets('в выборе — только языки с псевдословами, и свой среди них', (tester) async {
     await boot(tester, () => 1000);
     // Выбор — выпадающей строкой: состав пунктов виден в открытом списке.
-    await tester.tap(find.byKey(const Key('ld-lang')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 650));
+    await openTargetMenu(tester);
     expect(find.byKey(const Key('ld-lang-en')), findsWidgets);
     expect(find.byKey(const Key('ld-lang-es')), findsWidgets);
     expect(find.byKey(const Key('ld-lang-fr')), languageLearningPilot ? findsWidgets : findsNothing);
@@ -190,13 +210,7 @@ void main() {
     SessionReport.sink = (j) async => sent.add(jsonDecode(j) as Map<String, dynamic>);
     var now = 1000;
     await boot(tester, () => now);
-    await tester.tap(find.byKey(const Key('ld-lang')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 650));
-    final russian = find.byKey(const Key('ld-lang-ru')).last;
-    await tester.ensureVisible(russian);
-    await tester.tap(russian);
-    await tester.pump(const Duration(milliseconds: 650));
+    await pickTarget(tester, 'ru');
     await tester.tap(find.byKey(const Key('ld-start')));
     await tester.pump();
     final total = languageLearningPilot ? dailyWordLimit * 2 : ldLevelParams(1).trials;
@@ -224,14 +238,6 @@ void main() {
   final ns = nsFormsFromJson(jsonDecode(File('assets/vocab/nonstandard-forms.json').readAsStringSync()) as Map);
   Set<String> norms(String lang) => {for (final x in ns[lang]!) x.norm};
   Set<String> forms(String lang) => {for (final x in ns[lang]!) x.form};
-
-  Future<void> pickTarget(WidgetTester tester, String lang) async {
-    await tester.tap(find.byKey(const Key('ld-lang')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 650));
-    await tester.tap(find.byKey(Key('ld-lang-$lang')).last);
-    await tester.pump(const Duration(milliseconds: 650));
-  }
 
   /// Партия «По норме?» целиком: [wrongOn] — номер пробы, где ответить неверно (разбор на ошибке).
   Future<List<String>> playNorm(WidgetTester tester, String lang, int Function() tick, {int wrongOn = -1}) async {
@@ -276,7 +282,11 @@ void main() {
     await boot(tester, () => now);
     await pickTarget(tester, 'en');
     expect(find.byKey(const Key('ld-mode-norm')), findsOneWidget, reason: 'у английского данные есть');
-    await tester.tap(find.byKey(const Key('ld-mode-norm')));
+    final mode = find.byKey(const Key('ld-mode-norm'));
+    await tester.ensureVisible(mode);
+    await tester.pump();
+    expect(mode.hitTestable(), findsOneWidget);
+    await tester.tap(mode);
     await tester.pump();
     expect(find.byKey(const Key('ld-mode-norm-desc')), findsOneWidget);
     expect(find.byKey(const Key('ld-bilingual')), findsNothing, reason: 'норма у каждого языка своя');
@@ -298,7 +308,11 @@ void main() {
     var now = 1000;
     await boot(tester, () => now);
     await pickTarget(tester, 'ru');
-    await tester.tap(find.byKey(const Key('ld-mode-norm')));
+    final mode = find.byKey(const Key('ld-mode-norm'));
+    await tester.ensureVisible(mode);
+    await tester.pump();
+    expect(mode.hitTestable(), findsOneWidget);
+    await tester.tap(mode);
     await tester.pump();
     await tester.tap(find.byKey(const Key('ld-start')));
     await tester.pump();
@@ -306,6 +320,34 @@ void main() {
     expect(texts.any((w) => forms('ru').contains(w)), isTrue);
     expect(state.get(SharedState.levelKey('lexical_decision_norm', 'nzt48')), '2', reason: 'лестница «По норме?»');
     expect(state.get(SharedState.levelKey('lexical_decision', 'nzt48')), isNot('2'), reason: 'классическая не тронута');
+  });
+
+  testWidgets('word and norm settings display their own saved levels and stars', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'language': 'ru',
+      'psygames_active_profile': 'nzt48',
+      'psygames_lexical_decision_level_nzt48': '3',
+      'psygames_lexical_decision_stars_nzt48': '{"1":2}',
+      'psygames_lexical_decision_norm_level_nzt48': '6',
+      'psygames_lexical_decision_norm_stars_nzt48': '{"1":3}',
+    });
+    state = await SharedState.open();
+    final before = state.snapshot();
+    await boot(tester, () => 1000);
+    await tester.pumpAndSettle();
+    final trail = find.byType(LevelSetupTrail);
+    expect(tester.widget<LevelSetupTrail>(trail).current, 3);
+    expect(tester.widget<LevelSetupTrail>(trail).stars, {1: 2});
+
+    final norm = find.byKey(const Key('ld-mode-norm'));
+    await tester.ensureVisible(norm);
+    await tester.pump();
+    expect(norm.hitTestable(), findsOneWidget);
+    await tester.tap(norm);
+    await tester.pumpAndSettle();
+    expect(tester.widget<LevelSetupTrail>(trail).current, 6);
+    expect(tester.widget<LevelSetupTrail>(trail).stars, {1: 3});
+    expect(state.snapshot(), before, reason: 'opening and changing the mode may not overwrite progress');
   });
 
   testWidgets('у языка без данных режима «По норме?» нет', (tester) async {
@@ -326,7 +368,11 @@ void main() {
   testWidgets('разбор до партии в режиме «По норме?» — ненормативная форма с нормой, потом сама норма', (tester) async {
     await boot(tester, () => 1000);
     await pickTarget(tester, 'ru');
-    await tester.tap(find.byKey(const Key('ld-mode-norm')));
+    final norm = find.byKey(const Key('ld-mode-norm'));
+    await tester.ensureVisible(norm);
+    await tester.pump();
+    expect(norm.hitTestable(), findsOneWidget);
+    await tester.tap(norm);
     await tester.pump();
     await tester.tap(find.byKey(const Key('game-lesson')));
     await tester.pump();

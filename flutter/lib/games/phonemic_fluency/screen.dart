@@ -11,6 +11,7 @@ import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../languages/json_asset.dart';
@@ -60,6 +61,8 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
       GamePreset.str('pfMode') != 'letter';
   bool _settingMode = false;
   bool _starting = false;
+  bool _settled = false;
+  final _languageDrafts = <bool, String>{};
   String? _runId;
   final _formWrites = <Future<void>>[];
 
@@ -139,6 +142,8 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
     final target = GamePreset.str('targetLang', '');
     final languages = _availableLanguages;
     if (languages.contains(target)) return target;
+    final draft = _languageDrafts[_study];
+    if (languages.contains(draft)) return draft!;
     if (languages.contains(saved)) return saved!;
     return phonemicDefaultWordLang(widget.state.language, languages);
   }
@@ -158,13 +163,19 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
     }
   }
 
-  Future<void> _pickWordLang(String lang) async {
+  void _pickWordLang(String lang) {
     if (_settingMode || _starting) return;
     setState(() {
       _wordLang = lang;
+      _languageDrafts[_study] = lang;
       if (!_pool.contains(_letter)) _letter = '';
     });
-    await widget.state.set(_study ? _studyLangKey : _wordLangKey, lang);
+  }
+
+  Future<void> _saveLanguageDraft() async {
+    if (GamePreset.autostart || _languageDrafts[_study] != _wordLang) return;
+    await widget.state.set(_study ? _studyLangKey : _wordLangKey, _wordLang);
+    _languageDrafts.remove(_study);
   }
 
   Future<void> _start() async {
@@ -185,6 +196,8 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
         if (!ready || !mounted) return;
         _runId = learningWorkoutId(GamePreset.flag('bilingual'));
         final practice = fluency.prepare(_wordLang, _learning, runId: _runId);
+        await _saveLanguageDraft();
+        if (!mounted) return;
         _beginRound(topic: practice);
       } else {
         final pool = _pool;
@@ -192,6 +205,8 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
         final letter = _autoPick
             ? pool[(_rng() * pool.length).floor()]
             : (_letter.isNotEmpty ? _letter : pool.first);
+        await _saveLanguageDraft();
+        if (!mounted) return;
         _beginRound(letter: letter);
       }
     } finally {
@@ -209,6 +224,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
       _formWrites.clear();
       _said.clear();
       _remaining = _duration;
+      _settled = false;
       _runPlayed = _activeRuns.level;
       _startMs = start;
       _phase = PhonemicPhase.playing;
@@ -308,7 +324,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
       },
     );
     await Future.wait([submission, ..._formWrites]);
-    if (mounted) setState(() {});
+    if (mounted) setState(() => _settled = true);
   }
 
   String _topicName(String topic) => switch (topic) {
@@ -350,8 +366,14 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
       return GameShell(title: L.t('phonemic'), field: (c, h) => const Center(child: CircularProgressIndicator()));
     }
     final valid = _said.where((w) => w.valid).length;
+    final home = showPersonalGameHome(_phase == PhonemicPhase.config);
     return GameShell(
       title: L.t('phonemic'),
+      levelMap: false,
+      allowPause: !home,
+      startAction: home
+          ? GameStartAction(key: const Key('pf-start'), onTap: _settingMode ? null : _start)
+          : null,
       onBack: () => Navigator.of(context).maybePop(),
       onLesson: () => openDemoLesson(context, title: L.t('phonemic'), trials: _demoTrials()),
       hud: _phase == PhonemicPhase.playing
@@ -364,7 +386,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          PhonemicPhase.config => _config(context, h),
+          PhonemicPhase.config => _config(context, h, shellOwnsStart: home),
           PhonemicPhase.playing => _playing(context, h),
           PhonemicPhase.result => _result(context, h, valid),
         },
@@ -380,13 +402,23 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
         onSelected: (_) => onTap(),
       );
 
-  Widget _config(BuildContext context, double h) {
+  Widget _config(BuildContext context, double h, {required bool shellOwnsStart}) {
     final theme = Theme.of(context);
     return SizedBox(
       height: h,
-      child: ListView(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        children: [
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+          if (shellOwnsStart)
+            const GameSetupLead(
+              slug: 'phonemic-fluency',
+              icon: Icons.record_voice_over_outlined,
+              art: 'assets/game_icons/phonemic_fluency.webp',
+            ),
           Text(L.t('phonemic'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(L.t('phonemicDesc'), style: theme.textTheme.bodySmall),
@@ -468,13 +500,17 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
             const SizedBox(height: 8),
             Text(L.t('phonemicRules'), style: theme.textTheme.bodySmall),
           ],
-          const SizedBox(height: 16),
-          FilledButton(
-            key: const Key('pf-start'),
-            onPressed: _start,
-            child: Text(L.t('start')),
+          if (!shellOwnsStart) ...[
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('pf-start'),
+              onPressed: _start,
+              child: Text(L.t('start')),
+            ),
+          ],
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -604,16 +640,28 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
     ),
   );
 
-  /// Итог — общий каркаса ([LevelResult], задача e90a53d5): провала нет, подход засчитан завершением —
-  /// автопереход сразу в следующую партию (🔴 Денис 12.11: «Дальше» после уровня — партия, не настройки).
+  /// Completed attempts have a durable counter, but it does not unlock
+  /// difficulty. Show the measured words without promising a new level.
   Widget _result(BuildContext context, double h, int valid) => SizedBox(
         height: h,
-        child: LevelResult(
-          passed: true,
-          level: _runPlayed,
+        child: LevelResult.adapt(ReportOutcomeAdapter(
+          title: L.t('done'),
           score: '${L.t('hud_words')}: $valid',
-          onNext: _start,
-          onSettings: () => setState(() => _phase = PhonemicPhase.config),
-        ),
+          action: _settled && !GamePreset.isWarmup && !GamePreset.isTransit ? GameResultAction(
+            key: const Key('level-result-next'),
+            label: L.t('retry'),
+            icon: Icons.replay,
+            onTap: _start,
+          ) : null,
+          moreActions: [
+            if (_settled && !GamePreset.isWarmup && !GamePreset.isTransit)
+              GameResultAction(
+                key: const Key('level-result-settings'),
+                label: L.t('settings'),
+                icon: Icons.tune_rounded,
+                onTap: () => setState(() => _phase = PhonemicPhase.config),
+              ),
+          ],
+        )),
       );
 }

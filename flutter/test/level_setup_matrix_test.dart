@@ -62,6 +62,8 @@ void main() {
     ('bart', 'bart'),
     ('roll-and-bank', 'roll_and_bank'),
     ('targets', 'targets'),
+    ('semantic-sort', 'semantic_sort'),
+    ('cloze', 'cloze'),
   ];
 
   for (final (slug, gameId) in routes) {
@@ -131,6 +133,9 @@ void main() {
         'prl' => 'prl-mode-free',
         'roll-and-bank' => 'rb-setup-goal',
         'targets' => 'targets-mode-joker',
+        'semantic-sort' => 'semantic-mode',
+        'cloze' => 'cloze-lang',
+        'lexical-decision' => 'ld-lang',
         _ => null,
       };
       final startKey = switch (slug) {
@@ -142,6 +147,10 @@ void main() {
         'scholars-mate' => 'sm-start',
         'solitaire-chess' => 'sol-start',
         'knights-queens' => 'kq-start',
+        'semantic-sort' => 'semantic-start',
+        'cloze' => 'cloze-start',
+        'lexical-decision' => 'ld-start',
+        'story-recall' => 'story-start',
         _ => null,
       };
       final start = startKey == null ? find.text(L.t('start')) : find.byKey(Key(startKey));

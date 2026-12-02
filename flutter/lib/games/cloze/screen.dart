@@ -11,6 +11,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/voice.dart';
@@ -95,6 +96,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
   int _levelPlayed = 1;
   int _secondsLeft = 0;
   bool _passed = false;
+  bool _countedWin = false;
   Timer? _deadline;
   Timer? _tick;
   int _run = 0;
@@ -270,6 +272,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
       _voiceMessage = null;
       _correct = 0;
       _errors = 0;
+      _countedWin = false;
       _rtSum = 0;
       _levelPlayed = _ladder.level;
       _timeLimitMs = GamePreset.isPreset || _recall ? 0 : p.timeLimitMs;
@@ -470,8 +473,9 @@ class _ClozeScreenState extends State<ClozeScreen> {
     final secs = (max(0, _now - _startMs - _reviewMs) / 1000).round();
     final mode = GamePreset.isPreset ? 'preset' : 'lvl$_levelPlayed';
     final diff = '$_targetLang · $total';
+    var counted = false;
     if (passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: score,
         timeSeconds: secs,
         errors: errors,
@@ -492,6 +496,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
     if (mounted) {
       setState(() {
         _passed = passed;
+        _countedWin = counted;
         _phase = ClozePhase.result;
         _finishing = false;
         _reviewOpenedAtMs = null;
@@ -543,8 +548,13 @@ class _ClozeScreenState extends State<ClozeScreen> {
     }
     final r = _phase == ClozePhase.playing ? _rounds[_idx] : null;
     final reviewing = r != null && _reviewOpenedAtMs != null;
+    final home = showPersonalGameHome(_phase == ClozePhase.config);
     return GameShell(
       title: L.t('cloze'),
+      allowPause: !home,
+      startAction: home
+          ? GameStartAction(key: const Key('cloze-start'), onTap: _start)
+          : null,
       onBack: () {
         _stopVoice();
         Navigator.of(context).maybePop();
@@ -583,7 +593,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
                 ),
             ],
       field: (context, h) => switch (_phase) {
-        ClozePhase.config => _config(context, h),
+        ClozePhase.config => _config(context, h, shellOwnsStart: home),
         ClozePhase.playing =>
           reviewing ? _review(context, h, r) : _phrase(context, h, r!),
         ClozePhase.result => _result(context, h),
@@ -603,7 +613,11 @@ class _ClozeScreenState extends State<ClozeScreen> {
     );
   }
 
-  Widget _config(BuildContext context, double h) {
+  Widget _config(
+    BuildContext context,
+    double h, {
+    required bool shellOwnsStart,
+  }) {
     final p = clozeLevelParams(_ladder.level);
     final langs = _langs;
     final seconds = [
@@ -612,80 +626,99 @@ class _ClozeScreenState extends State<ClozeScreen> {
     ];
     return SizedBox(
       height: h,
-      child: ListView(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        children: [
-          Text(L.t('cloze'), style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text(L.t('clozeDesc'), style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 12),
-          Text(
-            '${L.t('level')} ${_ladder.level}',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          Text(
-            L
-                .t('clozeLvlParams')
-                .replaceAll('{n}', '${p.rounds}')
-                .replaceAll(
-                  '{w}',
-                  (p.timeLimitMs / 1000).toStringAsFixed(
-                    p.timeLimitMs % 1000 == 0 ? 0 : 1,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (shellOwnsStart)
+                GameSetupLead.ranked(
+                  slug: 'cloze',
+                  icon: Icons.edit_note_outlined,
+                  art: 'assets/game_icons/cloze.webp',
+                  ladder: _ladder,
+                  onPick: (level) =>
+                      setState(() => _ladder.selectForSetup(level)),
+                ),
+              Text(L.t('cloze'), style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                L.t('clozeDesc'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '${L.t('level')} ${_ladder.level}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(
+                L
+                    .t('clozeLvlParams')
+                    .replaceAll('{n}', '${p.rounds}')
+                    .replaceAll(
+                      '{w}',
+                      (p.timeLimitMs / 1000).toStringAsFixed(
+                        p.timeLimitMs % 1000 == 0 ? 0 : 1,
+                      ),
+                    ),
+                key: const Key('cloze-level-params'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              Text(L.t('language')),
+              const SizedBox(height: 6),
+              LangDropdown(
+                key: const Key('cloze-lang'),
+                keyPrefix: 'cloze-lang',
+                langs: langs,
+                value: _targetLang,
+                label: _names.name,
+                onChanged: (v) => setState(() => _targetLang = v),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                key: const Key('cloze-bilingual'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(L.t('bilingualMode')),
+                subtitle: Text(
+                  _names.bilingualDesc(_targetLang, _second),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                value: _bilingual,
+                onChanged: (v) => setState(() => _bilingual = v),
+              ),
+              if (_bilingual)
+                LangDropdown(
+                  key: const Key('cloze-lang2'),
+                  keyPrefix: 'cloze-lang2',
+                  langs: seconds,
+                  value: _second,
+                  label: _names.name,
+                  onChanged: (v) => setState(() => _wantedSecond = v),
+                ),
+              const SizedBox(height: 24),
+              if (_pilot)
+                Material(
+                  type: MaterialType.transparency,
+                  child: SwitchListTile(
+                    key: const Key('cloze-recall'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(L.t('pgStudyTypeTheAnswer')),
+                    value: _recall,
+                    onChanged: (value) => setState(() => _recall = value),
                   ),
                 ),
-            key: const Key('cloze-level-params'),
-            style: Theme.of(context).textTheme.bodySmall,
+              if (!shellOwnsStart)
+                FilledButton(
+                  key: const Key('cloze-start'),
+                  onPressed: _start,
+                  child: Text(L.t('start')),
+                ),
+            ],
           ),
-          const SizedBox(height: 16),
-          Text(L.t('language')),
-          const SizedBox(height: 6),
-          LangDropdown(
-            key: const Key('cloze-lang'),
-            keyPrefix: 'cloze-lang',
-            langs: langs,
-            value: _targetLang,
-            label: _names.name,
-            onChanged: (v) => setState(() => _targetLang = v),
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            key: const Key('cloze-bilingual'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(L.t('bilingualMode')),
-            subtitle: Text(
-              _names.bilingualDesc(_targetLang, _second),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            value: _bilingual,
-            onChanged: (v) => setState(() => _bilingual = v),
-          ),
-          if (_bilingual)
-            LangDropdown(
-              key: const Key('cloze-lang2'),
-              keyPrefix: 'cloze-lang2',
-              langs: seconds,
-              value: _second,
-              label: _names.name,
-              onChanged: (v) => setState(() => _wantedSecond = v),
-            ),
-          const SizedBox(height: 24),
-          if (_pilot)
-            Material(
-              type: MaterialType.transparency,
-              child: SwitchListTile(
-                key: const Key('cloze-recall'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(L.t('pgStudyTypeTheAnswer')),
-                value: _recall,
-                onChanged: (value) => setState(() => _recall = value),
-              ),
-            ),
-          FilledButton(
-            key: const Key('cloze-start'),
-            onPressed: _start,
-            child: Text(L.t('start')),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -707,9 +740,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              _recall
-                  ? L.t('pgStudyTypeTheMissingWord')
-                  : L.t('clozeHint'),
+              _recall ? L.t('pgStudyTypeTheMissingWord') : L.t('clozeHint'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -779,13 +810,20 @@ class _ClozeScreenState extends State<ClozeScreen> {
   /// 🔴 Денис 12.11: «Дальше» после уровня — сразу следующая партия, не настройки.
   Widget _result(BuildContext context, double h) => SizedBox(
     height: h,
-    child: LevelResult(
+    child: LevelResult.rankedRound(
       passed: _passed,
-      level: _levelPlayed,
+      countedWin: _countedWin,
+      playedLevel: _levelPlayed,
+      ladder: _ladder,
       score:
           '${L.t('hud_correct')}: $_correct / ${_rounds.length} · ${L.t('hud_errors')}: $_errors',
-      onNext: _start,
-      onSettings: () => setState(() => _phase = ClozePhase.config),
+      next: () {
+        if (!_countedWin || _ladder.lastUnlock?.from != _levelPlayed) {
+          _ladder.selectForSetup(_levelPlayed);
+        }
+        unawaited(_start());
+      },
+      settings: () => setState(() => _phase = ClozePhase.config),
     ),
   );
 
