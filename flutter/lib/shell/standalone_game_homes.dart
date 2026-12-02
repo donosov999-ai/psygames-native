@@ -76,19 +76,31 @@ abstract final class StandaloneGameHomes {
   /// Do not match launch/preset URLs here: only manual catalogue card routes.
   static bool isTathamCard(String route) {
     final uri = Uri.parse(route);
+    if (uri.path != '/games/puzzles') return false;
+    if (uri.query.isEmpty) return true; // the existing catalogue alias
     final mode = uri.queryParameters['mode'];
-    return uri.path == '/games/puzzles' &&
-        uri.queryParameters.length == 1 &&
+    return uri.queryParameters.length == 1 &&
         mode != null &&
         _puzzleRoutes.contains(
           '/games/puzzles?mode=${Uri.encodeComponent(mode)}',
         );
   }
 
+  /// The registered bare URL plays Unruly. Its home must use exactly the same
+  /// rules, artwork and preferences as the explicit mode, without adding a card.
+  static const puzzleAlias = '/games/puzzles';
+  static const puzzleAliasMode = 'Unruly';
+
+  static String? puzzleMode(String route) {
+    final uri = Uri.parse(route);
+    if (uri.path != puzzleAlias) return null;
+    return uri.queryParameters['mode'] ?? puzzleAliasMode;
+  }
+
   static String levelKey(String route) {
     final uri = Uri.parse(route);
-    final mode = uri.queryParameters['mode'];
-    if (uri.path == '/games/puzzles' && mode != null) {
+    final mode = puzzleMode(route);
+    if (mode != null) {
       return 'puzzles_${mode.toLowerCase().replaceAll(RegExp(r'\s+'), '_')}';
     }
     return uri.pathSegments.last.replaceAll('-', '_');

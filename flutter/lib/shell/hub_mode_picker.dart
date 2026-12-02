@@ -66,7 +66,7 @@ class _HubModePickerState extends State<HubModePicker> {
       route: mode.route,
       tab: false,
       params: params,
-      resumeMode: widget.nativeSetupRoutes.contains(mode.route)
+      resumeMode: widget.nativeSetupRoutes.contains(mode.route) || params['auto'] == '1'
           ? checkedRoute ?? mode.route
           : null,
     ));
@@ -84,7 +84,7 @@ class _HubModePickerState extends State<HubModePicker> {
     if (choice.tab case final tab?) {
       _openTab(tab);
     } else {
-      _start(mode, choice.params);
+      _start(mode, choice.params, checkedRoute: _selected.route);
     }
   }
 

@@ -22,6 +22,7 @@ import 'level_rules.dart';
 import 'setup_scroll.dart';
 import 'shared_level_store.dart';
 import 'shared_state.dart';
+import 'standalone_game_homes.dart';
 import 'tab_chrome.dart';
 
 /// A read-only entry screen. It never creates the underlying game widget,
@@ -116,7 +117,7 @@ class _HubModeHomeState extends State<HubModeHome> {
       last = best;
       try {
         await PuzzleModes.load();
-        final mode = PuzzleModes.all[_route.queryParameters['mode']];
+        final mode = PuzzleModes.all[StandaloneGameHomes.puzzleMode(_mode.route)];
         if (mode != null) {
           if (mode.arrows) {
             directions = DirectionControlsPreference(

@@ -20,6 +20,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 typedef _IntF = Int32 Function();
 typedef _IntD = int Function();
@@ -100,6 +101,11 @@ class TathamEngine {
   /// `build/tatham`, на настольных сборках — рядом с приложением.
   static TathamEngine open(String path) => TathamEngine._(DynamicLibrary.open(path));
 
+  /// Widget tests run under flutter_tester, not the packaged app. They can
+  /// use the real host library without changing the app bundle lookup.
+  @visibleForTesting
+  static String? debugLibraryPath;
+
   /// ОТКРЫТЬ ТАК, КАК ТРЕБУЕТ ПЛОЩАДКА. Телефоны упаковывают C по-разному, и это
   /// не деталь сборки, а разное место, откуда берутся символы.
   ///
@@ -119,17 +125,23 @@ class TathamEngine {
   static TathamEngine openPlatform({String? path}) {
     if (Platform.isIOS) return TathamEngine._(DynamicLibrary.process());
     if (Platform.isAndroid) return TathamEngine._(DynamicLibrary.open('libtatham.so'));
+    String? testPath;
+    assert(() {
+      testPath = debugLibraryPath;
+      return true;
+    }());
+    final resolved = path ?? testPath;
     // 🔴 macOS — `.dylib` в самом приложении: Contents/Frameworks/ рядом с Contents/MacOS/<бинарник>.
     // Кладёт её туда tool/build_macos_app.sh. Без этой строки экран головоломок на маке падал
     // «нужен путь» — путь передают только пробы (01.10.2026).
-    if (Platform.isMacOS && path == null) {
+    if (Platform.isMacOS && resolved == null) {
       final macos = File(Platform.resolvedExecutable).parent;
       return open('${macos.parent.path}/Frameworks/$libraryName');
     }
-    if (path == null) {
+    if (resolved == null) {
       throw ArgumentError('на настольной сборке нужен путь к $libraryName');
     }
-    return open(path);
+    return open(resolved);
   }
 
   /// Сколько игр в сборке. Веб-сборка возит те же 42.

@@ -156,7 +156,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
               route: e.route,
               name: e.name,
               description: e.desc,
-              art: HubArt.resolve(art, e.route, Theme.of(context).brightness),
+              art: HubArt.resolve(
+                art,
+                e.route == StandaloneGameHomes.puzzleAlias
+                    ? '${StandaloneGameHomes.puzzleAlias}?mode=${StandaloneGameHomes.puzzleAliasMode}'
+                    : e.route,
+                Theme.of(context).brightness,
+              ),
               icon: hubIcon(e.icon),
               level: null,
               levelKey: StandaloneGameHomes.levelKey(e.route),

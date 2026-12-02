@@ -80,22 +80,31 @@ void main() {
       final routes = HybridApp.native.keys
           .where(StandaloneGameHomes.isTathamCard)
           .toSet();
-      expect(routes, hasLength(42));
+      expect(routes, hasLength(43), reason: '42 named routes and the existing Unruly alias');
       expect(
-        routes.map((route) => Uri.parse(route).queryParameters['mode']).toSet(),
+        routes.map(StandaloneGameHomes.puzzleMode).toSet(),
         PuzzleModes.all.keys.toSet(),
       );
       for (final route in routes) {
-        final mode = PuzzleModes.all[Uri.parse(route).queryParameters['mode']]!;
+        final mode = PuzzleModes.all[StandaloneGameHomes.puzzleMode(route)]!;
         expect(StandaloneGameHomes.levelKey(route), mode.levelKey);
         for (final brightness in Brightness.values) {
           expect(
-            HubArt.resolve(art, route, brightness),
+            HubArt.resolve(
+              art,
+              route == StandaloneGameHomes.puzzleAlias
+                  ? '/games/puzzles?mode=Unruly'
+                  : route,
+              brightness,
+            ),
             isNotNull,
             reason: route,
           );
         }
-        expect(StandaloneGameHomes.isTathamCard('$route&wu=1'), isFalse);
+        final uri = Uri.parse(route);
+        expect(StandaloneGameHomes.isTathamCard(uri.replace(queryParameters: {
+          ...uri.queryParameters, 'wu': '1',
+        }).toString()), isFalse);
       }
       expect(
         StandaloneGameHomes.isTathamCard('/games/puzzles?mode=Unknown'),
