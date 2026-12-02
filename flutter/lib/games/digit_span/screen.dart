@@ -13,6 +13,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -207,7 +208,6 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
 
   Future<void> _chooseDelivery(Delivery d) async {
     _delivery = d;
-    if (!GamePreset.isWarmup) unawaited(widget.state.set(dsDeliveryKey(widget.state.activeProfile), d.name));
     await _useLadder();
     if (mounted) setState(_reset);
   }
@@ -232,6 +232,9 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     _block = await _voice!.blockedReason(L.locale);
     await _useLadder();
     if (!mounted || _phase != DsPhase.ready) return;
+    if (showPersonalGameHome(true)) {
+      unawaited(widget.state.set(dsDeliveryKey(widget.state.activeProfile), _delivery.name));
+    }
     final isPreset = GamePreset.isPreset;
     final effLevel = isPreset ? 1 : _ladder!.level;
     final p = LevelParams.of(effLevel);
@@ -429,12 +432,14 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     final record = hudRecord(_storedBest, s?.maxSpan ?? 0, s != null && _counts);
     final calm = _phase == DsPhase.ready || _phase == DsPhase.done || _phase == DsPhase.revealed;
     final playing = _phase == DsPhase.showing || _phase == DsPhase.input;
+    final home = showPersonalGameHome(_phase == DsPhase.ready);
+    void start() => unawaited(_start());
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх показа.
       levelRule: LevelRuleSpot(gameId: 'digit_span', level: ladder.level, state: widget.state, calm: calm),
       title: L.t('digitSpan'),
-      setupLadder: _phase == DsPhase.ready ? ladder : null,
-      onSetupLevelChanged: () => setState(_reset),
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('ds-start'), onTap: start) : null,
       onLesson: () => openDemoLesson(context, title: L.t('digitSpan'), trials: digitSpanLessonTrials()),
       hud: [
         HudItem(label: L.t('level'), value: '${ladder.level}', icon: Icons.flag_outlined),
@@ -447,6 +452,13 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       ],
       field: (context, h) => switch (_phase) {
         DsPhase.ready => _Ready(
+            lead: home ? GameSetupLead.ranked(
+              slug: 'digit-span', icon: Icons.dialpad, ladder: ladder,
+              onPick: (level) => setState(() {
+                ladder.selectForSetup(level);
+                _reset();
+              }),
+            ) : null,
             practice: _practice,
             ds: _ds,
             level: ladder.level,
@@ -462,7 +474,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
             onPace: (v) => setState(() => _pace = v),
             onDir: (v) => setState(() => _presetDir = v),
             onLen: (v) => setState(() => _presetLen = v),
-            onStart: () => unawaited(_start()),
+            onStart: start,
           ),
         DsPhase.showing => _Showing(
             height: h,
@@ -561,6 +573,7 @@ class _Ready extends StatelessWidget {
     required this.onDir,
     required this.onLen,
     required this.onStart,
+    this.lead,
   });
 
   final PracticeRun practice;
@@ -579,6 +592,7 @@ class _Ready extends StatelessWidget {
   final ValueChanged<Direction> onDir;
   final ValueChanged<int> onLen;
   final VoidCallback onStart;
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -601,8 +615,8 @@ class _Ready extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.dialpad, size: 44, color: _accent),
-                  const SizedBox(height: 8),
+                  lead ?? const Icon(Icons.dialpad, size: 44, color: _accent),
+                  if (lead == null) const SizedBox(height: 8),
                   Text(L.t('digitSpanDesc'), textAlign: TextAlign.center, style: text.titleMedium),
                   if (!preset) ...[
                     const SizedBox(height: 8),
@@ -693,7 +707,7 @@ class _Ready extends StatelessWidget {
           ),
         ),
         // «Начать» прибита под настройками и видна без прокрутки (веб: GameSetupBar).
-        Padding(
+        if (lead == null) Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
           child: FilledButton(key: const Key('ds-start'), onPressed: onStart, child: Text(L.t('start'))),
         ),

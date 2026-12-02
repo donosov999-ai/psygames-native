@@ -4,6 +4,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/picture_pairs/model.dart';
 import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
@@ -26,6 +28,7 @@ void main() {
   const resumeKey = 'psygames_resume_picture_pairs_nzt48';
   const levelKey = 'psygames_picture_pairs_level_nzt48';
   const kidsKey = 'psygames_picture_pairs_kids_step_nzt48';
+  const kidsStarsKey = 'psygames_picture_pairs_kids_stars_nzt48';
 
   setUpAll(() async => L.load('ru'));
 
@@ -127,7 +130,7 @@ void main() {
   testWidgets('🔴 «Малыши»: ступень 1 — 4 пары без показа и без часов; идеальная игра — три звезды и ступень 2',
       (tester) async {
     await boot(tester);
-    await tester.tap(find.text(L.t('pairsModeKids')));
+    await tapSetupControl(tester, find.text(L.t('pairsModeKids')));
     await tester.pump();
     expect(tester.widget<Text>(find.byKey(const Key('pp-kids-step'))).data,
         L.t('pairsKidsStep').replaceAll('{n}', '1').replaceAll('{m}', '${pairsKidsSteps.length}').replaceAll('{p}', '4'));
@@ -142,6 +145,7 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('pp-kids-stars'))).data, '★★★');
     expect(find.byKey(const Key('pp-kids-up')), findsOneWidget, reason: 'объявлена новая ступень');
     expect(state.get(kidsKey), '1', reason: 'ступень сохранена у профиля');
+    expect(state.get(kidsStarsKey), '{"1":3}', reason: 'звёзды записаны для пройденной ступени');
     expect(state.get(levelKey), '5', reason: 'лестница уровней не тронута');
     expect(state.get(resumeKey), isNull, reason: 'снимком «Малыши» не пишутся');
     final s = sent.single;
@@ -155,12 +159,23 @@ void main() {
     await tester.pump();
     expect(tester.widget<Text>(find.byKey(const Key('pp-kids-step'))).data,
         L.t('pairsKidsStep').replaceAll('{n}', '2').replaceAll('{m}', '${pairsKidsSteps.length}').replaceAll('{p}', '8'));
+    expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
+    await tapSetupControl(tester, find.byKey(const Key('level-node-1')));
+    await tester.pump();
+    expect(state.get(kidsKey), '1', reason: 'выбор переигровки не откатывает ступень');
+    await tester.tap(find.byKey(const Key('pp-start')));
+    await tester.pump();
+    expect(cardCount(), 8, reason: 'выбор запускает ту же пройденную ступень');
+    await playIdeal(tester);
+    expect(state.get(kidsKey), '1');
+    expect(state.get(kidsStarsKey), '{"1":3}');
+    expect(find.byKey(const Key('pp-kids-up')), findsNothing);
     await leave(tester);
   });
 
   testWidgets('ступень берётся из профиля: третья — 12 пар', (tester) async {
     await boot(tester, kidsStep: 2);
-    await tester.tap(find.text(L.t('pairsModeKids')));
+    await tapSetupControl(tester, find.text(L.t('pairsModeKids')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('pp-start')));
     await tester.pump();
@@ -172,7 +187,7 @@ void main() {
     tester,
   ) async {
     await boot(tester, kidsStep: 3);
-    await tester.tap(find.text(L.t('pairsModeKids')));
+    await tapSetupControl(tester, find.text(L.t('pairsModeKids')));
     await tester.pump();
     expect(
       tester.widget<Text>(find.byKey(const Key('pp-kids-step'))).data,
@@ -205,7 +220,7 @@ void main() {
     tester,
   ) async {
     await boot(tester, kidsStep: 5);
-    await tester.tap(find.text(L.t('pairsModeKids')));
+    await tapSetupControl(tester, find.text(L.t('pairsModeKids')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('pp-start')));
     await tester.pump();
@@ -265,7 +280,7 @@ void main() {
       final r = tester.getRect(find.byKey(Key('pp-mode-${m.name}')));
       expect(r.left >= 0 && r.right <= 360, isTrue, reason: '${m.name}: $r');
     }
-    await tester.tap(find.text(L.t('pairsModeKids')));
+    await tapSetupControl(tester, find.text(L.t('pairsModeKids')));
     await tester.pump();
     expect(tester.getRect(find.byKey(const Key('pp-start'))).bottom, lessThanOrEqualTo(640.0));
     await leave(tester);
@@ -276,7 +291,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await boot(tester, kidsStep: pairsKidsSteps.length - 1);
-    await tester.tap(find.text(L.t('pairsModeKids')));
+    await tapSetupControl(tester, find.text(L.t('pairsModeKids')));
     await tester.pump();
     expect(find.byKey(const Key('pp-kids-twins')), findsOneWidget);
     expect(tester.getRect(find.byKey(const Key('pp-start'))).bottom, lessThanOrEqualTo(640.0));

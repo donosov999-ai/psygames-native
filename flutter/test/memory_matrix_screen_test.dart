@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/memory_matrix/model.dart';
 import 'package:psygames_flutter/games/memory_matrix/screen.dart';
 import 'package:psygames_flutter/shell/app_haptics.dart';
@@ -194,7 +196,7 @@ void main() {
   testWidgets('🔴 режим «по порядку»: клетки по одной, ввод в порядке загорания; не в свой черёд — промах',
       (tester) async {
     await boot(tester, level: 2);
-    await tester.tap(find.text(L.t('label_mode_sequential')));
+    await tapSetupControl(tester, find.text(L.t('label_mode_sequential')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('mm-start')));
     await tester.pump();
@@ -231,7 +233,7 @@ void main() {
   testWidgets('🔴 «по порядку» с L16: ложные вспыхивают с крестом вперемешку с серией; ввод — серия без них',
       (tester) async {
     await boot(tester, level: 16);
-    await tester.tap(find.text(L.t('label_mode_sequential')));
+    await tapSetupControl(tester, find.text(L.t('label_mode_sequential')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('mm-start')));
     await tester.pump();

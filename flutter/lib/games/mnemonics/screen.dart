@@ -28,6 +28,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
@@ -484,7 +485,13 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
       );
     }
     final running = _phase != MnemoPhase.setup && _phase != MnemoPhase.result;
+    final home = showPersonalGameHome(_phase == MnemoPhase.setup);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(
+        key: const ValueKey('mnemonics-start'),
+        onTap: () => _start(byLevel: true),
+      ) : null,
       title: L.t('mnemonics'),
       onLesson: _lessonAvailable ? _openLesson : null,
       hud: _hud(),
@@ -498,7 +505,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
               AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => _start(byLevel: _levelRun)),
             ])
           : null,
-      toolbar: _toolbar(context),
+      toolbar: home ? null : _toolbar(context),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _start(byLevel: _levelRun)),
       ],
@@ -537,6 +544,11 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     final preset = GamePreset.isPreset;
     return SingleChildScrollView(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (showPersonalGameHome(true))
+          GameSetupLead.ranked(
+            slug: 'mnemonics-order', icon: Icons.link, ladder: _ladder,
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
         if (!preset)
           Text(
             _mode == 'pegs'

@@ -9,6 +9,8 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
+import '../../shell/suite_switch.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
@@ -205,7 +207,10 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final g = _game!;
+    final home = showPersonalGameHome(_phase == Phase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('показать-ряд'), onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'spatial_span', level: _ladder.level, state: widget.state, calm: _phase == Phase.ready || _phase == Phase.done),
       title: _title,
@@ -231,7 +236,26 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
           icon: Icons.close,
         ),
       ],
-      field: (context, h) => _phase == Phase.done
+      field: (context, h) => home
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(children: [
+                GameSetupLead.ranked(
+                  slug: 'spatial-span', art: 'assets/game_thumbs/spatial_span.webp',
+                  icon: Icons.grid_on, ladder: _ladder,
+                  onPick: (level) {
+                    _ladder.selectForSetup(level);
+                    _restart();
+                  },
+                ),
+                Text(L.t('spatialSpanIntroDesc'), textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                Text('${L.t('lengthLabel')}: ${g.params.startSpan}'),
+                PracticeRunSwitch(controller: _practice),
+                SuiteSwitch(route: '/games/spatial-span', state: widget.state),
+              ]),
+            )
+          : _phase == Phase.done
           ? SizedBox(height: h, child: _result(g))
           : AnswerMark(
               feedback: _answerFeedback,
@@ -251,7 +275,7 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
         ],
       ),
       toolbar: switch (_phase) {
-        Phase.ready => Padding(
+        Phase.ready => home ? null : Padding(
           padding: const EdgeInsets.all(12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (!GamePreset.isPreset) PracticeRunSwitch(controller: _practice),

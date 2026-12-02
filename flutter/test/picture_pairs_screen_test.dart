@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/picture_pairs/model.dart';
 import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
@@ -226,7 +228,7 @@ void main() {
   testWidgets('🔴 свободная партия с открытым разбором уходит в отчёт с меткой lesson, как партия уровня',
       (tester) async {
     await boot(tester, level: 1);
-    await tester.tap(find.text(L.t('sudokuModeFree')));
+    await tapSetupControl(tester, find.text(L.t('sudokuModeFree')));
     await tester.pump();
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
@@ -400,7 +402,7 @@ void main() {
     // Свободная партия: число пар, фото-показ и его длительность — больше всего выборов.
     await expectSettingsFit(tester, () async {
       await boot(tester, level: 3);
-      await tester.tap(find.text(L.t('sudokuModeFree')));
+      await tapSetupControl(tester, find.text(L.t('sudokuModeFree')));
       await tester.pump();
     }, where: 'picture-pairs, свободно');
     await tester.pumpWidget(const SizedBox());

@@ -10,6 +10,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -303,7 +304,10 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
     if (!_loaded || g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final calm = _phase == MmPhase.ready || _phase == MmPhase.done || _phase == MmPhase.revealed;
     final playing = _phase == MmPhase.showing || _phase == MmPhase.hold || _phase == MmPhase.input;
+    final home = showPersonalGameHome(_phase == MmPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('mm-start'), onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх показа (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'memory_matrix', level: _ladder.level, state: widget.state, calm: calm),
       title: L.t('memoryMatrix'),
@@ -322,6 +326,13 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
       ],
       field: (context, h) => _phase == MmPhase.ready
           ? _Ready(
+              lead: home ? GameSetupLead.ranked(
+                slug: 'memory-matrix', icon: Icons.grid_view_rounded, ladder: _ladder,
+                onPick: (level) => setState(() {
+                  _ladder.selectForSetup(level);
+                  _reset();
+                }),
+              ) : null,
               state: widget.state,
               level: _ladder.level,
               gridSize: g.gridSize,
@@ -467,6 +478,7 @@ class _Ready extends StatelessWidget {
     required this.preset,
     required this.onMode,
     required this.onStart,
+    this.lead,
   });
 
   final SharedState state;
@@ -476,6 +488,7 @@ class _Ready extends StatelessWidget {
   final bool preset;
   final ValueChanged<String> onMode;
   final VoidCallback onStart;
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -489,9 +502,10 @@ class _Ready extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  ?lead,
                   // Набор «Позиции»: плашки Матрица · Корси · Наоборот (веб GameSuiteSwitch).
                   SuiteSwitch(route: '/games/memory-matrix', state: state),
-                  const Icon(Icons.grid_view_rounded, size: 48, color: mmSeries1Color),
+                  if (lead == null) const Icon(Icons.grid_view_rounded, size: 48, color: mmSeries1Color),
                   const SizedBox(height: 8),
                   Text(L.t('memoryMatrixDesc'), textAlign: TextAlign.center, style: text.titleMedium),
                   const SizedBox(height: 8),
@@ -516,7 +530,7 @@ class _Ready extends StatelessWidget {
           ),
         ),
         // «Начать» прибита под настройками и видна без прокрутки (веб: GameSetupBar).
-        Padding(
+        if (lead == null) Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
           child: FilledButton(key: const Key('mm-start'), onPressed: onStart, child: Text(L.t('start'))),
         ),

@@ -4,6 +4,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/picture_pairs/model.dart';
 import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
@@ -102,15 +104,15 @@ void main() {
   }
 
   Future<void> chooseFree(WidgetTester tester, {int pairs = 6, bool photo = true, int previewMs = 500}) async {
-    await tester.tap(find.text(L.t('sudokuModeFree')));
+    await tapSetupControl(tester, find.text(L.t('sudokuModeFree')));
     await tester.pump();
-    await tester.tap(find.byKey(Key('pp-pairs-$pairs')));
+    await tapSetupControl(tester, find.byKey(Key('pp-pairs-$pairs')));
     await tester.pump();
     if (!photo) {
-      await tester.tap(find.byKey(const Key('pp-photo')));
+      await tapSetupControl(tester, find.byKey(const Key('pp-photo')));
       await tester.pump();
     } else {
-      await tester.tap(find.byKey(Key('pp-preview-$previewMs')));
+      await tapSetupControl(tester, find.byKey(Key('pp-preview-$previewMs')));
       await tester.pump();
     }
   }
@@ -257,6 +259,33 @@ void main() {
     }
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'тот же расклад доигран по запомненным местам');
     expect(state.get(resumeKey), isNull, reason: 'доигранная партия записи не оставляет');
+    await leave(tester);
+  });
+
+  testWidgets('зарядка запускается сразу и оставляет личный снимок побайтно', (tester) async {
+    await boot(tester);
+    await tester.tap(find.byKey(const Key('pp-start')));
+    await tester.pump();
+    final seen = board(tester);
+    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await collect(tester, groupsOf(seen).values.first);
+    await leave(tester);
+    final personal = state.get(resumeKey);
+    expect(personal, isNotNull);
+
+    GamePreset.set({'wu': '1', 'pairsCount': '4', 'previewMs': '500'});
+    await open(tester);
+    expect(find.byKey(const Key('pp-start')), findsNothing);
+    expect(cardCount(), greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tapCard(tester, 0);
+    await tapCard(tester, 1);
+    await leave(tester);
+    expect(state.get(resumeKey), personal);
+
+    GamePreset.clear();
+    await open(tester);
+    expect(hud('hud_correct', '1/4'), isTrue);
     await leave(tester);
   });
 

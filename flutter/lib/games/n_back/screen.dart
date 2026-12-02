@@ -13,6 +13,7 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
@@ -356,7 +357,10 @@ class _NBackScreenState extends State<NBackScreen> {
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final calm = _phase == NbPhase.ready || _phase == NbPhase.done || _phase == NbPhase.revealed;
     final shown = g.index < 0 ? 0 : min(g.index + 1, g.trials);
+    final home = showPersonalGameHome(_phase == NbPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       levelRule: LevelRuleSpot(gameId: 'n_back', level: _ladder.level, state: widget.state, calm: calm),
       title: L.t('nBack'),
       onLesson: () => openDemoLesson(context, title: L.t('nBack'), trials: nBackLessonTrials()),
@@ -371,6 +375,13 @@ class _NBackScreenState extends State<NBackScreen> {
       ],
       field: (context, h) => switch (_phase) {
         NbPhase.ready => _Ready(
+            lead: home ? GameSetupLead.ranked(
+              slug: 'n-back', icon: Icons.layers_outlined, ladder: _ladder,
+              onPick: (level) => setState(() {
+                _ladder.selectForSetup(level);
+                _reset();
+              }),
+            ) : null,
             game: g,
             preset: GamePreset.isPreset,
             trials: _trials,
@@ -432,6 +443,7 @@ class _Ready extends StatelessWidget {
     required this.trials,
     required this.onTrials,
     required this.onStart,
+    this.lead,
   });
 
   final NbackGame game;
@@ -439,6 +451,7 @@ class _Ready extends StatelessWidget {
   final int trials;
   final ValueChanged<int> onTrials;
   final VoidCallback onStart;
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -449,6 +462,7 @@ class _Ready extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ?lead,
             Text('${game.n}-back', style: text.headlineMedium),
             const SizedBox(height: 8),
             Text(
@@ -466,8 +480,10 @@ class _Ready extends StatelessWidget {
                 onSelectionChanged: (s) => onTrials(s.first),
               ),
             ],
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
+            if (lead == null) ...[
+              const SizedBox(height: 16),
+              FilledButton(onPressed: onStart, child: Text(L.t('start'))),
+            ],
           ],
         ),
       ),

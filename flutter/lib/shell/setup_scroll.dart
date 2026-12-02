@@ -5,7 +5,14 @@ library;
 
 import 'package:flutter/material.dart';
 
+import 'game_preset.dart';
 import 'l10n.dart';
+import 'level_ladder.dart';
+import 'level_map.dart';
+
+/// Personal entry is never inserted into a workout, transit, or quick launch.
+bool showPersonalGameHome(bool ready) =>
+    ready && !GamePreset.autostart && !GamePreset.isTransit;
 
 /// Static pre-game art. Opening setup must never mount a live game preview.
 class GameSetupPreview extends StatelessWidget {
@@ -45,6 +52,21 @@ class GameSetupLead extends StatelessWidget {
     this.art,
     this.trail,
   });
+
+  factory GameSetupLead.ranked({
+    Key? key,
+    required String slug,
+    required IconData icon,
+    String? art,
+    required LevelLadder ladder,
+    required ValueChanged<int> onPick,
+  }) => GameSetupLead(
+    key: key,
+    slug: slug,
+    icon: icon,
+    art: art,
+    trail: LadderSetupTrail(ladder: ladder, current: ladder.level, onPick: onPick),
+  );
 
   final String slug;
   final IconData icon;

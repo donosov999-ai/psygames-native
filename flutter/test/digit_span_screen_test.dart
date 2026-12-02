@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/digit_span/model.dart';
 import 'package:psygames_flutter/games/digit_span/screen.dart';
 import 'package:psygames_flutter/shell/ability_wallet.dart';
@@ -242,7 +244,7 @@ void main() {
     await boot(tester, level: 1, prefs: {AbilityWallet.key: walletJson(2)});
     expect(find.byKey(const Key('practice-run-switch')), findsOneWidget, reason: 'переключатель на экране настройки');
     expect(find.textContaining(L.f('abilityInWallet', {'n': '2'})), findsOneWidget, reason: 'остаток виден до траты');
-    await tester.tap(find.byKey(const Key('practice-run-switch')));
+    await tapSetupControl(tester, find.byKey(const Key('practice-run-switch')));
     await tester.pump();
     expect(find.text(L.t('abilityPracticeOn')), findsOneWidget);
     await playPassedRound(tester);
@@ -287,9 +289,12 @@ void main() {
 
     // Игрок выбирает «по одной цифре» сам — выбор уходит в хранилище профиля…
     await boot(tester, level: 1, prefs: {dsDeliveryKey('nzt48'): ''});
-    await tester.tap(find.byKey(const Key('ds-delivery-screen')));
+    await tapSetupControl(tester, find.byKey(const Key('ds-delivery-screen')));
     await settle(tester);
-    expect(state.get(dsDeliveryKey('nzt48')), 'screen', reason: 'явный выбор сохранён');
+    expect(state.get(dsDeliveryKey('nzt48')), '', reason: 'выбор до старта — черновик');
+    await tester.tap(find.byKey(const Key('ds-start')));
+    await tester.pump();
+    expect(state.get(dsDeliveryKey('nzt48')), 'screen', reason: 'явный выбор сохранён на старте');
     await tester.pumpWidget(const SizedBox());
 
     // …и после «перезапуска» (новый экран на том же хранилище) умолчание его не затирает.
@@ -310,7 +315,7 @@ void main() {
 
   testWidgets('🔴 «весь ряд разом»: ряд целиком, своя лестница, рекорд не пишется', (tester) async {
     await boot(tester, level: 1, prefs: {'psygames_digit_span_all_level_nzt48': '2'});
-    await tester.tap(find.byKey(const Key('ds-delivery-all')));
+    await tapSetupControl(tester, find.byKey(const Key('ds-delivery-all')));
     await settle(tester);
     expect(hud('level', '2'), isTrue, reason: 'у способа подачи своя лестница');
     await tester.tap(find.byKey(const Key('ds-start')));
@@ -340,7 +345,7 @@ void main() {
 
   testWidgets('🔴 голосом: цифры звучат по порядку, на поле — «слушайте», своя лестница', (tester) async {
     await boot(tester, level: 1);
-    await tester.tap(find.byKey(const Key('ds-delivery-voice')));
+    await tapSetupControl(tester, find.byKey(const Key('ds-delivery-voice')));
     await settle(tester);
     await tester.tap(find.byKey(const Key('ds-start')));
     await tester.pump();

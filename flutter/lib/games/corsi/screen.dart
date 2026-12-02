@@ -10,6 +10,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
@@ -282,7 +283,10 @@ class _CorsiScreenState extends State<CorsiScreen> {
     if (g == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final home = showPersonalGameHome(_phase == Phase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'corsi', level: _ladder.level, state: widget.state, calm: _phase == Phase.ready || _phase == Phase.done),
       title: L.t('corsi'),
@@ -318,6 +322,14 @@ class _CorsiScreenState extends State<CorsiScreen> {
                 // Набор «Позиции»: плашки Матрица · Корси · Наоборот (веб GameSuiteSwitch).
                 suiteSwitch: SuiteSwitch(route: '/games/corsi', state: widget.state),
                 practice: GamePreset.isPreset ? null : _practice,
+                lead: home ? GameSetupLead.ranked(
+                  slug: 'corsi', art: 'assets/game_thumbs/corsi.webp',
+                  icon: Icons.grid_on, ladder: _ladder,
+                  onPick: (level) => setState(() {
+                    _ladder.selectForSetup(level);
+                    _reset();
+                  }),
+                ) : null,
               ),
             ),
       auxRow: AuxBar(children: [
@@ -397,6 +409,7 @@ class _Board extends StatelessWidget {
     required this.onTap,
     this.suiteSwitch,
     this.practice,
+    this.lead,
   });
 
   final CorsiGame game;
@@ -409,6 +422,7 @@ class _Board extends StatelessWidget {
 
   /// «Пробный заход» — переключатель на экране настройки (личная игра).
   final PracticeRun? practice;
+  final Widget? lead;
 
   /// Переключатель режимов набора — только на экране настройки, до партии.
   final Widget? suiteSwitch;
@@ -416,10 +430,12 @@ class _Board extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (phase == Phase.ready) {
-      return Center(
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ?lead,
             ?suiteSwitch,
             Text(
               _direction(),
@@ -427,8 +443,10 @@ class _Board extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (practice != null) PracticeRunSwitch(controller: practice!),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
+            if (lead == null) ...[
+              const SizedBox(height: 12),
+              FilledButton(onPressed: onStart, child: Text(L.t('start'))),
+            ],
           ],
         ),
       );

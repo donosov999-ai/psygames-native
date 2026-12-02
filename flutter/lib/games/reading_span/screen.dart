@@ -9,6 +9,7 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
@@ -256,7 +257,10 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
         _phase == RspanPhase.judge ||
         _phase == RspanPhase.hold ||
         _phase == RspanPhase.recall;
+    final home = showPersonalGameHome(_phase == RspanPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('rspan-start'), onTap: _start) : null,
       levelRule: LevelRuleSpot(
         gameId: 'reading_span',
         level: _ladder.level,
@@ -301,7 +305,17 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
         ),
       ],
       field: (context, h) => switch (_phase) {
-        RspanPhase.ready => _Ready(level: _ladder.level, onStart: _start),
+        RspanPhase.ready => _Ready(
+          level: _ladder.level,
+          onStart: _start,
+          lead: home ? GameSetupLead.ranked(
+            slug: 'reading-span', icon: Icons.menu_book_outlined, ladder: _ladder,
+            onPick: (level) => setState(() {
+              _ladder.selectForSetup(level);
+              _reset();
+            }),
+          ) : null,
+        ),
         RspanPhase.judge => _Judge(sentence: g!.current, language: _lang),
         RspanPhase.hold => const _Hold(),
         RspanPhase.recall => _Recall(
@@ -392,10 +406,11 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
 }
 
 class _Ready extends StatelessWidget {
-  const _Ready({required this.level, required this.onStart});
+  const _Ready({required this.level, required this.onStart, this.lead});
 
   final int level;
   final VoidCallback onStart;
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -405,8 +420,8 @@ class _Ready extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.menu_book_outlined, size: 48, color: _accent),
-          const SizedBox(height: 8),
+          lead ?? const Icon(Icons.menu_book_outlined, size: 48, color: _accent),
+          if (lead == null) const SizedBox(height: 8),
           Text(
             L.t('readingSpanDesc'),
             textAlign: TextAlign.center,
@@ -419,8 +434,8 @@ class _Ready extends StatelessWidget {
             textAlign: TextAlign.center,
             style: text.bodySmall,
           ),
-          const SizedBox(height: 20),
-          FilledButton(
+          if (lead == null) const SizedBox(height: 20),
+          if (lead == null) FilledButton(
             key: const Key('rspan-start'),
             onPressed: onStart,
             child: Text(L.t('start')),

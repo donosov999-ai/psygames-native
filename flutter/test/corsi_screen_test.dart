@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/corsi/model.dart';
 import 'package:psygames_flutter/games/corsi/screen.dart';
 import 'package:psygames_flutter/shell/ability_wallet.dart';
@@ -147,7 +149,7 @@ void main() {
   testWidgets('🔴 пробный заход: уровень пройден, но не засчитан и не записан; списана одна штука', (tester) async {
     await withWallet(tester, 2);
     expect(find.byKey(const Key('practice-run-switch')), findsOneWidget, reason: 'переключатель на экране настройки');
-    await tester.tap(find.byKey(const Key('practice-run-switch')));
+    await tapSetupControl(tester, find.byKey(const Key('practice-run-switch')));
     await tester.pump();
     await playPassedRound(tester);
     expect(find.byKey(const Key('practice-run-spent')), findsOneWidget, reason: 'на итоге — «никуда не записана»');
@@ -253,7 +255,13 @@ void main() {
       final lit = litBlock(tester);
       if (lit == null) {
         dark = true;
-        if (find.text(L.t('memorize')).evaluate().isEmpty) break;
+        // The caption retains its layout even when hidden. The input action
+        // is the authoritative handoff from presentation to recall.
+        final firstBlock = find.byKey(const Key('corsi-block-0'));
+        if (firstBlock.evaluate().isNotEmpty &&
+            tester.widget<InkWell>(firstBlock).onTap != null) {
+          break;
+        }
       } else if (dark) {
         seen.add(lit);
         dark = false;

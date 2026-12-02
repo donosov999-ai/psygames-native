@@ -22,6 +22,14 @@ void main() {
     ('flanker', 'flanker'),
     ('cpt', 'cpt'),
     ('digit-span', 'digit_span_all'),
+    ('memory-matrix', 'memory_matrix'),
+    ('corsi', 'corsi'),
+    ('n-back', 'n_back'),
+    ('reading-span', 'reading_span'),
+    ('listening-span', 'listening_span'),
+    ('ospan', 'ospan'),
+    ('mnemonics', 'mnemonics'),
+    ('spatial-span', 'spatial_span'),
     ('rhythm-pitch', 'rhythm_pitch'),
     ('story-recall', 'story_recall'),
     ('phoneme-pairs', 'phoneme_pairs'),
@@ -85,8 +93,23 @@ void main() {
         'proofreading' => 'proof-script',
         'navigator' => 'nav-setup-mode-route-recall',
         'trail-making' => 'trail-setup-mode-a',
+        'memory-matrix' => 'mm-mode',
+        'n-back' => 'nb-trials',
+        'reading-span' => 'rspan-level-params',
+        'mnemonics' => 'mnemonics-level-line',
+        'picture-pairs' => 'pp-mode-levels',
+        'digit-span' => 'ds-level-what',
         _ => null,
       };
+      if (const {
+        'digit-span', 'memory-matrix', 'corsi', 'n-back', 'reading-span',
+        'listening-span', 'ospan', 'mnemonics', 'spatial-span', 'picture-pairs',
+      }.contains(slug)) {
+        final preview = find.byType(GameSetupPreview);
+        expect(preview, findsOneWidget);
+        expect(t.getRect(preview).bottom, lessThan(t.getRect(trail).top));
+        expect(find.text(L.t('start')).hitTestable(), findsOneWidget);
+      }
       if (mode != null) {
         final preview = find.byType(GameSetupPreview);
         final setting = find.byKey(Key(mode));

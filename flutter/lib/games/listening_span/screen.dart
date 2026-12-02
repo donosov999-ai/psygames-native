@@ -10,6 +10,7 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
@@ -190,13 +191,13 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     _target = _langs.contains(wanted)
         ? wanted
         : (_langs.contains(_defaultTarget) ? _defaultTarget : _langs.first);
-    await _chooseTarget(_target, remember: false);
+    await _chooseTarget(_target);
     if (!mounted) return;
     setState(_reset);
     if (GamePreset.autostart) _start();
   }
 
-  Future<void> _chooseTarget(String code, {bool remember = true}) async {
+  Future<void> _chooseTarget(String code) async {
     _playbackFailed = false;
     _target = code;
     _pool = lspanWordPool(
@@ -204,7 +205,6 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
       code,
       (w) => _voice!.sampleUrl(w, code) != null,
     );
-    if (remember) unawaited(widget.state.set(lspanTargetLangKey, code));
     final block = await _voice!.blockedReason(code);
     if (mounted && _target == code) setState(() => _block = block);
   }
@@ -260,6 +260,10 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
         if (!ready || !_alive(run) || target != _target) return;
         _systemVoice = systemVoice;
         _workoutId = learningWorkoutId(GamePreset.flag('bilingual'));
+      }
+      if (showPersonalGameHome(true) &&
+          (!_study || GamePreset.str('targetLang').isEmpty)) {
+        unawaited(widget.state.set(lspanTargetLangKey, target));
       }
       unawaited(_beginRound());
     } finally {
@@ -472,7 +476,10 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
         _phase == LspanPhase.ready ||
         _phase == LspanPhase.done ||
         _phase == LspanPhase.revealed;
+    final home = showPersonalGameHome(_phase == LspanPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('lspan-start'), onTap: _start) : null,
       levelRule: LevelRuleSpot(
         gameId: 'listening_span',
         level: _ladder.level,
@@ -505,6 +512,15 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
       ],
       field: (context, h) => switch (_phase) {
         LspanPhase.ready => _Ready(
+          lead: !home ? null : _study
+              ? const GameSetupLead(slug: 'listening-span', icon: Icons.hearing)
+              : GameSetupLead.ranked(
+                  slug: 'listening-span', icon: Icons.hearing, ladder: _ladder,
+                  onPick: (level) => setState(() {
+                    _ladder.selectForSetup(level);
+                    _reset();
+                  }),
+                ),
           game: g,
           langs: _langs,
           names: _names,
@@ -614,6 +630,7 @@ class _Ready extends StatelessWidget {
     required this.playbackFailed,
     required this.onTarget,
     required this.onStart,
+    this.lead,
   });
 
   final ListeningSpanGame game;
@@ -624,6 +641,7 @@ class _Ready extends StatelessWidget {
   final bool playbackFailed;
   final ValueChanged<String> onTarget;
   final VoidCallback onStart;
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -633,6 +651,7 @@ class _Ready extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ?lead,
           Text(
             L.t('lspanConfigDesc'),
             textAlign: TextAlign.center,
@@ -701,8 +720,8 @@ class _Ready extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          FilledButton(
+          if (lead == null) const SizedBox(height: 20),
+          if (lead == null) FilledButton(
             key: const Key('lspan-start'),
             onPressed: onStart,
             child: Text(L.t('start')),

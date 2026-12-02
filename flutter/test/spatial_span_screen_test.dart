@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/spatial_span/model.dart';
 import 'package:psygames_flutter/games/spatial_span/screen.dart';
 import 'package:psygames_flutter/shell/ability_wallet.dart';
@@ -149,7 +151,7 @@ void main() {
       (tester) async {
     await reboot(tester, {AbilityWallet.key: wallet});
     expect(find.byKey(const Key('practice-run-switch')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('practice-run-switch')));
+    await tapSetupControl(tester, find.byKey(const Key('practice-run-switch')));
     await tester.pump();
     await playPassedRound(tester);
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'партия кончилась');
@@ -168,6 +170,9 @@ void main() {
 
   testWidgets('🔴 доска берёт сторону у поля: на 360×640 сетка целиком в кадре', (tester) async {
     await boot(tester, random: Random(3), size: const Size(360, 640));
+    expect(find.byKey(const Key('клетка0')), findsNothing);
+    await tester.tap(find.byKey(const Key('показать-ряд')));
+    await tester.pump();
     expect(tester.takeException(), isNull);
     final first = tester.getRect(find.byKey(const Key('клетка0')));
     final last = tester.getRect(find.byKey(const Key('клетка15')));

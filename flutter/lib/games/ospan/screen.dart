@@ -8,6 +8,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -54,6 +55,7 @@ class _OspanScreenState extends State<OspanScreen> {
   /// Сыгранный уровень — для общего итога: после победы лестница уже на следующем.
   int _levelPlayed = 1;
   bool _ready = false;
+  late bool _showHome = showPersonalGameHome(true);
   bool _submitted = false;
   int _attempt = 0;
   _Phase _phase = _Phase.equation;
@@ -91,7 +93,7 @@ class _OspanScreenState extends State<OspanScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      if (!_showHome) _reset();
       _ready = true;
     });
   }
@@ -215,6 +217,30 @@ class _OspanScreenState extends State<OspanScreen> {
   Widget build(BuildContext context) {
     if (!_ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_showHome) {
+      final level = _ladder.level;
+      final params = levelParams(level);
+      return GameShell(
+        title: _title,
+        allowPause: false,
+        startAction: GameStartAction(key: const Key('ospan-start'), onTap: () => setState(() {
+          _showHome = false;
+          _reset();
+        })),
+        field: (context, h) => SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(children: [
+            GameSetupLead.ranked(
+              slug: 'ospan', icon: Icons.calculate_outlined, ladder: _ladder,
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
+            Text('${L.t('level')} $level · ${L.t('label_letters')}: ${params.setSize}'),
+            const SizedBox(height: 8),
+            Text(L.t('ospanIntroDesc'), textAlign: TextAlign.center),
+          ]),
+        ),
+      );
     }
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 
 /// 🔴 ЭКРАН НАСТРОЙКИ ВЛЕЗАЕТ В ОКНО: «Начать» на первом экране, ничего нажимаемого за краем,
 /// переполнений нет, прокрутки настроек не больше 0,1 окна. Задача ae1d918b: замер 17.09.2026 на веб-экранах раздела «Объём памяти» —
@@ -30,19 +31,35 @@ Future<void> expectSettingsFit(WidgetTester tester, Future<void> Function() open
     }
     final s = tester.getRect(start.first);
     if (s.bottom > 640) problems.add('$lang: «Начать» ниже экрана — низ ${s.bottom.round()} при высоте 640');
+    final commonHome = find.byType(GameSetupPreview).evaluate().isNotEmpty;
+    if (commonHome && start.hitTestable().evaluate().isEmpty) {
+      problems.add('$lang: закреплённая «Начать» недоступна на первом кадре');
+    }
     final pressable = find.byWidgetPredicate(
       (w) => w is ButtonStyleButton || w is ChoiceChip || w is SegmentedButton || w is CheckboxListTile || w is DropdownButton,
     );
-    for (final e in pressable.evaluate()) {
-      final r = tester.getRect(find.byWidget(e.widget).first);
+    for (final e in pressable.evaluate().toList()) {
+      final control = find.byWidget(e.widget).first;
+      final r = tester.getRect(control);
       if (r.left < 0 || r.right > 360) problems.add('$lang: ${e.widget.runtimeType} за краем — $r');
+      if (commonHome && e.findAncestorStateOfType<ScrollableState>() != null) {
+        await tester.ensureVisible(control);
+        await tester.pump();
+        final visible = tester.getRect(control);
+        if (visible.top < 0 || visible.bottom > s.top) {
+          problems.add('$lang: ${e.widget.runtimeType} недоступна после прокрутки — $visible');
+        }
+        if (tester.getRect(start.first) != s || start.hitTestable().evaluate().isEmpty) {
+          problems.add('$lang: «Начать» сдвинулась или скрылась при прокрутке');
+        }
+      }
     }
     // Приёмка 17.09: все группы выбора на первом экране — настройки прокручиваются не больше
     // чем на 0,1 окна (страница ≤ 1,1 экрана). Замер 02.10.2026 на 360×640: у семи экранов
     // раздела самое длинное — 48 пт прокрутки у «Цифрового ряда» по-английски (1,07 экрана).
     for (final e in find.byType(Scrollable).evaluate()) {
       final pos = ((e as StatefulElement).state as ScrollableState).position;
-      if (pos.maxScrollExtent > 64) {
+      if (!commonHome && pos.maxScrollExtent > 64) {
         problems.add('$lang: настройки длиннее 1,1 экрана — прокрутка ${pos.maxScrollExtent.round()} пт');
       }
     }

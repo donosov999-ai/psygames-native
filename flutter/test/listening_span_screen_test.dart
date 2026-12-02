@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/listening_span/model.dart';
 import 'package:psygames_flutter/games/listening_span/screen.dart';
@@ -500,7 +502,7 @@ void main() {
     'выбор языка — выпадающий список из словаря, без языка приложения; выбор запоминается',
     (tester) async {
       await boot(tester, level: 1);
-      await tester.tap(find.byKey(const Key('lspan-lang')));
+      await tapSetupControl(tester, find.byKey(const Key('lspan-lang')));
       await tester.pumpAndSettle();
       final items = find.byType(DropdownMenuItem<String>);
       final codes = items
@@ -514,10 +516,11 @@ void main() {
       );
       await tester.tap(find.text(names['de']!).last);
       await tester.pumpAndSettle();
-      expect(state.get(lspanTargetLangKey), 'de');
+      expect(state.get(lspanTargetLangKey), isNull, reason: 'до старта выбор не записан');
 
       await tester.tap(find.byKey(const Key('lspan-start')));
       await tester.pump();
+      expect(state.get(lspanTargetLangKey), 'de');
       final heard = await listen(tester);
       final deWords = {for (final e in vocab) e['de']};
       expect(
