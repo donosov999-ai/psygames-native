@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/fractal/levels.dart';
 import 'package:psygames_flutter/games/fractal/rules.dart';
 import 'package:psygames_flutter/games/fractal/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -153,10 +154,15 @@ void main() {
   }
 
   Future<void> returnToHost(WidgetTester tester) async {
+    final before = outcomes.length;
     await tester.pump(LevelTransition.closeDelay);
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {});
-    await tester.pump();
+    await tester.runAsync(() async {
+      for (var i = 0; i < 40 && outcomes.length == before; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        await tester.pump();
+      }
+    });
     expect(find.byKey(const Key('open-fractal')), findsOneWidget);
     expect(find.byType(FractalScreen), findsNothing);
   }
@@ -343,15 +349,19 @@ void main() {
       }
       expect(events, isEmpty);
       expect(reports, isEmpty);
-      final snapshot =
-          jsonDecode(state.get('psygames_resume_sudoku_fractal_nzt48')!) as Map;
-      final root = ((snapshot['state'] as Map)['puzzle'] as Map)['root'] as Map;
-      List<List<int>> grid(Object? rows) => [
-        for (final row in rows as List)
-          [for (final digit in row as List) (digit as num).toInt()],
-      ];
-      final puzzle = grid(root['puzzle']);
-      final solution = grid(root['solution']);
+      expect(state.get('psygames_resume_sudoku_fractal_nzt48'), isNull,
+          reason: 'transit must not use a personal save as a scratchpad');
+      final level = LevelLadder.current!.level;
+      final levels = (await tester.runAsync(FractalLevels.load))!;
+      final visible = tester.widget<FractalGridView>(find.byWidgetPredicate(
+        (w) => w is FractalGridView && w.keyPrefix == 'root_',
+      ));
+      String digest(List<List<int>> grid) => grid.expand((row) => row).join();
+      final deal = [
+        for (var i = 0; i < levels.gamesFor(level); i++) levels.gameAt(level, i)!,
+      ].firstWhere((g) => digest(g.rootPuzzle) == digest(visible.given));
+      final puzzle = deal.rootPuzzle;
+      final solution = deal.rootSolution;
       for (var r = 0; r < 9; r++) {
         for (var c = 0; c < 9; c++) {
           if (!rootEditable(puzzle, r, c)) continue;

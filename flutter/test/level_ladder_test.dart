@@ -1,6 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
+
+class _DelayedStarsStore extends MemoryLevelStore {
+  final writing = Completer<void>();
+  final finishWrite = Completer<void>();
+
+  @override
+  Future<void> writeStars(String gameId, Map<int, int> stars) async {
+    writing.complete();
+    await finishWrite.future;
+    await super.writeStars(gameId, stars);
+  }
+}
 
 void main() {
   late LevelLadder l;
@@ -15,6 +29,41 @@ void main() {
     await l.win();
     expect(l.level, 3);
     expect(l.best, 3);
+  });
+
+  test('victory waits until stars reach storage before publishing the walk', () async {
+    LevelLadder.newScreen();
+    final store = _DelayedStarsStore();
+    final ladder = LevelLadder(gameId: 'save_test', store: store);
+    await ladder.load();
+    final win = ladder.win(report: false);
+    await store.writing.future;
+    expect(await store.readInt('save_test.level'), 2);
+    expect(ladder.lastUnlock, isNull);
+    expect(LevelLadder.lastWin.value, isNull);
+    store.finishWrite.complete();
+    expect(await win, isTrue);
+    expect(await store.readStars('save_test'), {1: 3});
+    expect(ladder.lastUnlock, (from: 1, to: 2, stars: 3));
+    expect(LevelLadder.lastWin.value, (gameId: 'save_test', level: 1, stars: 3));
+  });
+
+  test('a finished write from the previous screen cannot replace current victory', () async {
+    LevelLadder.newScreen();
+    final oldStore = _DelayedStarsStore();
+    final old = LevelLadder(gameId: 'old', store: oldStore);
+    await old.load();
+    final pending = old.win(report: false);
+    await oldStore.writing.future;
+    LevelLadder.newScreen();
+    final current = LevelLadder(gameId: 'current', store: MemoryLevelStore());
+    await current.load();
+    await current.win(report: false);
+    oldStore.finishWrite.complete();
+    expect(await pending, isTrue);
+    expect(await oldStore.readStars('old'), {1: 3});
+    expect(old.lastUnlock, isNull);
+    expect(LevelLadder.lastWin.value?.gameId, 'current');
   });
 
   test('показ решения не публикует исход и не меняет лестницу', () async {

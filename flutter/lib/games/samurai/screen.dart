@@ -17,8 +17,8 @@ import '../../shell/shared_state.dart';
 import 'layout.dart';
 import 'levels.dart';
 import '../../shell/l10n.dart';
-import '../../shell/game_preset.dart';
-import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
+import '../sudoku/family_flow.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../sudoku/lesson.dart';
@@ -45,9 +45,10 @@ const samuraiResumeVersion = 2;
 const samuraiWinFloor = 300;
 
 class SamuraiScreen extends StatefulWidget {
-  const SamuraiScreen({super.key, required this.state, this.megabossFrom});
+  const SamuraiScreen({super.key, required this.state, this.megabossFrom, this.showLevelSetup = false});
 
   final SharedState state;
+  final bool showLevelSetup;
 
   /// Вход мегабоссом с вехи классической лестницы (каждый 15-й уровень судоку): номер того
   /// уровня. Доска и правила не меняются — меняется только отчёт (`details.megaboss_from`),
@@ -72,6 +73,15 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
   int _errors = 0;
   int _hintsUsed = 0;
   bool _won = false;
+  bool _settled = true;
+  bool _counted = false;
+  int? _wonScore;
+  bool _started = false;
+  bool _starting = false;
+  int? _replayLevel;
+  late final bool _owned;
+  bool get _home => widget.showLevelSetup && widget.megabossFrom == null &&
+      showSudokuFamilyHome(_levels != null && !_started);
 
   /// Начало партии по часам игры (пауза их держит) — время в отчёте, как у веба.
   int _startedAt = gameNow();
@@ -112,6 +122,7 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
   @override
   void initState() {
     super.initState();
+    _owned = isSudokuFamilyOwned;
     // Ключ веб-версии — `psygames_sudoku_samurai_level_<профиль>`, отсюда имя игры.
     _ladder = LevelLadder(
       gameId: 'sudoku_samurai',
@@ -132,11 +143,40 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
+    if (_ladder.isReplay) _replayLevel = _ladder.level;
     final levels = await SamuraiLevels.load();
-    final saved = await _resume.load();
     if (!mounted) return;
     setState(() => _levels = levels);
-    if (saved != null && _restore(saved)) return;
+    if (!_home) await _resumeOrDeal();
+  }
+
+  Future<void> _resumeOrDeal() async {
+    final saved = _owned || _replayLevel != null
+        ? null : await _resume.load(preserveInvalid: widget.showLevelSetup);
+    if (!mounted) return;
+    if (saved == null || !_restore(saved)) _deal();
+  }
+
+  void _startFromHome() {
+    if (_starting) return;
+    setState(() => _starting = true);
+    unawaited(_resumeOrDeal());
+  }
+
+  void _selectReplay(int level) {
+    _ladder.selectForSetup(level);
+    _replayLevel = _ladder.isReplay ? _ladder.level : null;
+  }
+
+  void _next() {
+    if (_replayLevel case final replay?) {
+      if (_won && _counted) {
+        _replayLevel = null;
+        unawaited(_resumeOrDeal());
+        return;
+      }
+      _ladder.selectForSetup(replay);
+    }
     _deal();
   }
 
@@ -164,6 +204,7 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
       'marks': [for (var r = 0; r < samuraiSize; r++) List<int>.filled(samuraiSize, 0)],
       'errors': _errors,
       'hintUses': _hintsUsed,
+      if (LessonUsed.inRound) 'lessonUsed': true,
       // Натив-только: веб этих полей не читает; без них поднятая партия забыла бы покупку.
       if (_lifeSpent) 'secondLife': true,
       if (_boughtHints > 0) 'boughtHints': _boughtHints,
@@ -178,7 +219,7 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
   /// Записать (или стереть, если партия кончилась). Без ожидания: хранилище общее, а экран
   /// не должен ждать диска между касаниями.
   void _persist() {
-    if (_board == null || _grid.isEmpty) return;
+    if (_owned || _replayLevel != null || _board == null || _grid.isEmpty) return;
     if (_won || _lost) {
       unawaited(_resume.clear());
       return;
@@ -222,6 +263,12 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
       }
     }
     setState(() {
+      _started = true;
+      _starting = false;
+      _counted = false;
+      _settled = true;
+      _endLevel = null;
+      _wonScore = null;
       _board = SamuraiBoard(level: level, puzzle: puzzle, solution: solution, tier: null, blanks: blanks);
       _failure = null;
       _grid = grid;
@@ -250,6 +297,7 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
       _startedAt = gameNow() - elapsed * 1000;
       _megaboss = mega;
     });
+    if (s['lessonUsed'] == true) LessonUsed.mark();
     // Снимок лёг в момент предложения второй жизни — поднятая партия снова спрашивает.
     if (_errors >= _errorCap) setState(_outOfLives);
     return true;
@@ -258,15 +306,22 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
   /// Раздача уровня, выбранного на ОБЩЕЙ карте каркаса ([GameShell.playLevel]): «Заново?» при живой
   /// партии, затем ступень и доска. Потолок (`best`) не трогается.
   Future<void> _playPicked(int level) => restartGuarded(context, live: _live, deal: () async {
-        await _ladder.pick(level);
-        if (mounted) _deal();
+        _selectReplay(level);
+        await _resumeOrDeal();
       });
 
   void _deal() {
     final levels = _levels;
     if (levels == null) return;
     final board = levels.boardFor(_ladder.level, seed: DateTime.now().millisecondsSinceEpoch);
+    LessonUsed.reset();
     setState(() {
+      _started = true;
+      _starting = false;
+      _counted = false;
+      _settled = true;
+      _endLevel = null;
+      _wonScore = null;
       _board = board;
       _failure = board == null ? L.t('sdkNoBoards') : null;
       _grid = board == null ? const [] : [for (final row in board.puzzle) [...row]];
@@ -369,6 +424,8 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
     _lost = true;
     final level = _ladder.level;
     _endLevel = level;
+    final board = _board;
+    _settled = false;
     unawaited(_ladder.fail(
       timeSeconds: _elapsed,
       errors: _errors,
@@ -376,7 +433,11 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
       difficulty: 'Level $level',
       details: _details(level, completed: false),
       advance: !_lifeSpent,
-    ));
+    ).then((_) {
+      if (mounted && identical(board, _board) && _lost) {
+        setState(() => _settled = true);
+      }
+    }));
   }
 
   Future<void> _takeLife() async {
@@ -452,8 +513,11 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
     _won = true;
     final level = _ladder.level;
     _endLevel = level;
+    _settled = false;
+    final score = _score(level);
+    _wonScore = score;
     unawaited(_ladder.win(
-      score: _score(level),
+      score: score,
       timeSeconds: _elapsed,
       errors: _errors,
       mode: 'samurai-level-$level',
@@ -463,7 +527,14 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
       details: {..._details(level, completed: true), 'megaboss_from': ?_megaboss},
       // Жизнь даёт продолжить игру; звёзды по-прежнему учитывают ошибки и подсказки.
       stars: samuraiStars(_errors, _hintsUsed),
-    ));
+    ).then((counted) {
+      if (mounted && identical(board, _board) && _won) {
+        setState(() {
+          _counted = counted;
+          _settled = true;
+        });
+      }
+    }));
   }
 
   int get _left {
@@ -514,6 +585,7 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
     final board = _board;
     if (steps.isEmpty || board == null) return;
     LessonUsed.mark();
+    _persist();
     final h = ScrollController();
     final v = ScrollController();
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -555,6 +627,23 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_home) {
+      return SudokuFamilyHome(
+        title: _title,
+        startKey: const Key('samurai-home-start'),
+        lead: GameSetupLead.ranked(
+          slug: 'samurai',
+          icon: Icons.grid_on,
+          ladder: _ladder,
+          onPick: (level) {
+            if (_starting) return;
+            setState(() => _selectReplay(level));
+          },
+        ),
+        controls: [Text(L.t('samuraiDesc'), textAlign: TextAlign.center)],
+        onStart: _starting ? null : _startFromHome,
+      );
+    }
     final levels = _levels;
     final board = _board;
 
@@ -624,10 +713,15 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
               : _Toolbar(
                   won: _won,
                   lost: _lost,
-                  playedLevel: _won ? _endLevel : null,
+                  playedLevel: _endLevel,
+                  owned: _owned,
+                  ladder: _ladder,
+                  counted: _counted,
+                  settled: _settled,
+                  score: _wonScore == null ? null : '${L.t('score')}: $_wonScore',
                   onDigit: _place,
                   onErase: _erase,
-                  onNext: _deal,
+                  onNext: _next,
                   note: _lifeSpent ? L.t('sudokuSecondLifeUsed') : null,
                 ),
       pauseActions: [
@@ -825,6 +919,11 @@ class _Toolbar extends StatelessWidget {
     required this.onNext,
     this.note,
     this.playedLevel,
+    required this.ladder,
+    required this.owned,
+    required this.counted,
+    required this.settled,
+    this.score,
   });
 
   final bool won;
@@ -836,6 +935,9 @@ class _Toolbar extends StatelessWidget {
   /// Отметка о потраченной жизни; `null` — строки нет.
   final String? note;
   final int? playedLevel;
+  final LevelLadder ladder;
+  final bool owned, counted, settled;
+  final String? score;
 
   @override
   Widget build(BuildContext context) {
@@ -843,18 +945,11 @@ class _Toolbar extends StatelessWidget {
         ? null
         : Text(note!, key: const Key('life-spent-note'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12));
     if (won || lost) {
-      return LevelResult.adapt(playedLevel != null && !GamePreset.isWarmup
-          ? LevelOutcomeAdapter(
-              passed: true, playedLevel: playedLevel, layout: GameOutcomeLayout.inline,
-              playNext: onNext, nextKey: const Key('next'), nextLabel: L.t('sdkNextStage'),
-              details: line, auto: false,
-            )
-          : ReportOutcomeAdapter(
-              title: won ? L.t('done') : L.t('sameLevelRetry'), layout: GameOutcomeLayout.inline,
-              details: line,
-              action: GameResultAction(key: const Key('next'), label: won ? L.t('sdkNextStage') : L.t('retry'),
-                  icon: won ? Icons.arrow_forward : Icons.refresh, onTap: onNext),
-            ));
+      return sudokuFamilyResult(
+        ladder: ladder, won: won, counted: counted, settled: settled, owned: owned,
+        level: playedLevel, next: onNext, score: score, details: line,
+        nextLabel: won && counted ? L.t('sdkNextStage') : L.t('retry'),
+      );
     }
     final keys = LayoutBuilder(
       builder: (context, c) {

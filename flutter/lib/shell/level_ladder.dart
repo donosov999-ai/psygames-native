@@ -83,6 +83,7 @@ class LevelLadder {
   /// Уровень, на котором идёт партия: выбранный на переигровку ([pick] ниже достигнутого) или достигнутый.
   int get level => _picked ?? _level;
   int get best => _best;
+  bool get isReplay => _picked != null;
 
   /// Newly unlocked personal level from the last recorded win on this screen.
   /// Replays and a win below the personal best do not create a transition.
@@ -280,6 +281,7 @@ class LevelLadder {
     // must not become a clean win after LessonUsed.reset().
     if (_training) _trainingWinRecorded = true;
     if (!persistFailStreak) _failStreak = 0;
+    final winScreen = _loadedOn;
     final before = level;
     final bestBefore = _best;
     _lastUnlock = null;
@@ -332,15 +334,24 @@ class LevelLadder {
       );
     }
     reportOutcome(true, lesson: lesson);
-    // Звёзды — ПОСЛЕ отчёта и исхода: ступень-переход ждёт исход в прежнем порядке (fractal_outcome_test).
-    lastWin.value = null;
+    // Keep transit reporting in its existing order, but don't publish a
+    // personal victory or walk until both the level and stars are saved.
+    bool stillHere() => _loadedOn == winScreen && _screen == winScreen;
+    if (stillHere()) lastWin.value = null;
     if (counted && !_training) {
       final earned = stars ?? starsForErrors(errors);
-      if (unlocked != null) {
-        _lastUnlock = (from: before, to: unlocked, stars: earned.clamp(1, 3));
+      try {
+        await _saveStars(before, earned);
+      } catch (error) {
+        debugPrint('[LevelLadder] Stars were not saved ($gameId): ${error.runtimeType}');
+        return false;
       }
-      lastWin.value = (gameId: gameId, level: before, stars: earned.clamp(1, 3));
-      unawaited(_saveStars(before, earned));
+      if (stillHere()) {
+        if (unlocked != null) {
+          _lastUnlock = (from: before, to: unlocked, stars: earned.clamp(1, 3));
+        }
+        lastWin.value = (gameId: gameId, level: before, stars: earned.clamp(1, 3));
+      }
     }
     return counted;
   }
@@ -487,7 +498,7 @@ class LevelLadder {
    * своя формула игры — аргументом `stars`, иначе по ошибкам, как в вебе по умолчанию (без ошибок — 3).
    */
   /// Звёзды по числу ошибок: 0 → 3, до двух → 2, больше → 1; ошибок игра не знает → 3 (как `LevelCleared`).
-  /// Звёзды последней засчитанной победы НА ЭКРАНЕ — сразу, не дожидаясь записи. Одна на экран, а не на
+  /// Записанные звёзды последней засчитанной победы на экране. Одна на экран, а не на
   /// лестницу: у «Шульте» лестниц несколько (обычная и три «Серии»), и [current] — последняя загруженная,
   /// а не та, что выиграла. Итог уровня ([LevelResult]) открывается раньше записи и подписан на это.
   static final lastWin = ValueNotifier<({String gameId, int level, int stars})?>(null);

@@ -1141,7 +1141,10 @@ class _Resume extends StatelessWidget {
   void _openResume() {
     final href = _s(b['href']);
     final uri = Uri.parse(href);
-    onOpen(uri.path == '/games/sudoku'
+    onOpen(const {
+      '/games/sudoku', '/games/sudoku-samurai',
+      '/games/sudoku-fractal', '/games/sudoku-fractal-deep',
+    }.contains(uri.path)
         ? uri.replace(queryParameters: {...uri.queryParameters, 'resume': '1'}).toString()
         : href);
   }

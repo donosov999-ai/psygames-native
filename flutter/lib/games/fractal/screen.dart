@@ -13,8 +13,8 @@ import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/l10n.dart';
-import '../../shell/game_preset.dart';
-import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
+import '../sudoku/family_flow.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/resume_store.dart';
@@ -59,9 +59,10 @@ const fractalTimeCap = 1800;
 const fractalWinFloor = 300;
 
 class FractalScreen extends StatefulWidget {
-  const FractalScreen({super.key, required this.state, this.onOpen});
+  const FractalScreen({super.key, required this.state, this.onOpen, this.showLevelSetup = false});
 
   final SharedState state;
+  final bool showLevelSetup;
 
   /// Открыть другой экран по адресу. По умолчанию — хост гибрида ([HybridApp.open]); пробы
   /// подставляют своё, чтобы проверить, КУДА ведёт дверь.
@@ -124,6 +125,14 @@ class _FractalScreenState extends State<FractalScreen> {
   int? _openChild;
   ({int? child, int r, int c})? _selected;
   bool _won = false;
+  bool _settled = true;
+  bool _counted = false;
+  int? _wonScore;
+  bool _started = false;
+  bool _starting = false;
+  int? _replayLevel;
+  late final bool _owned;
+  bool get _home => widget.showLevelSetup && showSudokuFamilyHome(_levels != null && !_started);
 
   /// 🔴 СТУПЕНЬ СЫГРАННОЙ ПАРТИИ — ДЛЯ ШАПКИ, ПОКА НА ЭКРАНЕ ИТОГ. [LevelLadder.win] поднимает
   /// ступень сразу, и до 21.10 над решённой доской с «Далее» шапка уже показывала следующую
@@ -143,6 +152,7 @@ class _FractalScreenState extends State<FractalScreen> {
   @override
   void initState() {
     super.initState();
+    _owned = isSudokuFamilyOwned;
     _sessionLaunch = SessionLaunch.capture();
     _ladder = LevelLadder(
       gameId: 'sudoku_fractal',
@@ -154,14 +164,45 @@ class _FractalScreenState extends State<FractalScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
+    if (_ladder.isReplay) _replayLevel = _ladder.level;
     final levels = await FractalLevels.load();
-    final saved = await _resume.load();
     if (!mounted) return;
     setState(() => _levels = levels);
+    if (!_home) await _resumeOrDeal();
+  }
+
+  Future<void> _resumeOrDeal() async {
+    final saved = _owned || _replayLevel != null
+        ? null : await _resume.load(preserveInvalid: widget.showLevelSetup);
+    if (!mounted) return;
     final resumed = saved == null ? null : fractalFromSnapshot(saved);
     if (resumed != null && resumed.level == _ladder.level) {
       _apply(resumed);
+      if (saved?['lessonUsed'] == true) LessonUsed.mark();
       return;
+    }
+    _deal();
+  }
+
+  void _startFromHome() {
+    if (_starting) return;
+    setState(() => _starting = true);
+    unawaited(_resumeOrDeal());
+  }
+
+  void _selectReplay(int level) {
+    _ladder.selectForSetup(level);
+    _replayLevel = _ladder.isReplay ? _ladder.level : null;
+  }
+
+  void _next() {
+    if (_replayLevel case final replay?) {
+      if (_won && _counted) {
+        _replayLevel = null;
+        unawaited(_resumeOrDeal());
+        return;
+      }
+      _ladder.selectForSetup(replay);
     }
     _deal();
   }
@@ -179,27 +220,37 @@ class _FractalScreenState extends State<FractalScreen> {
 
   /// Записать (или стереть, если партия выиграна). Без ожидания — экран не ждёт диска.
   void _persist() {
+    if (_owned || _replayLevel != null) return;
     final f = _puzzle, p = _play;
     if (f == null || p == null) return;
     if (_won || _reviewOver) {
       unawaited(_resume.clear());
       return;
     }
-    unawaited(_resume.save(fractalSnapshot(
-      level: _ladder.level,
-      puzzle: f,
-      play: p,
-      marks: _marks,
-      colors: _colors,
-      errors: _errors,
-      elapsed: _elapsed,
-      moves: [for (final h in _history) if (h.kind == _StepKind.digit) h.move!],
-      solverUsed: _surrendered,
-    )));
+    unawaited(_resume.save({
+      ...fractalSnapshot(
+        level: _ladder.level,
+        puzzle: f,
+        play: p,
+        marks: _marks,
+        colors: _colors,
+        errors: _errors,
+        elapsed: _elapsed,
+        moves: [for (final h in _history) if (h.kind == _StepKind.digit) h.move!],
+        solverUsed: _surrendered,
+      ),
+      if (LessonUsed.inRound) 'lessonUsed': true,
+    }));
   }
 
   /// Поднять партию: доска, пометки, цвет и лента цифр — те же; время — с накопленного.
   void _apply(FractalResumed r) => setState(() {
+        _started = true;
+        _starting = false;
+        _counted = false;
+        _settled = true;
+        _endLevel = null;
+        _wonScore = null;
         _attempt++;
         _puzzle = r.puzzle;
         _failure = null;
@@ -226,7 +277,14 @@ class _FractalScreenState extends State<FractalScreen> {
     final levels = _levels;
     if (levels == null) return;
     final puzzle = levels.gameFor(_ladder.level, seed: DateTime.now().millisecondsSinceEpoch);
+    LessonUsed.reset();
     setState(() {
+      _started = true;
+      _starting = false;
+      _counted = false;
+      _settled = true;
+      _endLevel = null;
+      _wonScore = null;
       _attempt++;
       _puzzle = puzzle;
       _failure = puzzle == null ? L.t('sdkNoBoards') : null;
@@ -253,8 +311,8 @@ class _FractalScreenState extends State<FractalScreen> {
   /// Раздача уровня, выбранного на ОБЩЕЙ карте каркаса ([GameShell.playLevel]): «Заново?» при живой
   /// партии, затем ступень и доска. Потолок (`best`) не трогается.
   Future<void> _playPicked(int level) => restartGuarded(context, live: _live, deal: () async {
-        await _ladder.pick(level);
-        if (mounted) _deal();
+        _selectReplay(level);
+        await _resumeOrDeal();
       });
 
   /// Раскладка пометок/цвета: 0 — корень, 1…9 — дочерние.
@@ -342,8 +400,12 @@ class _FractalScreenState extends State<FractalScreen> {
         // 4000 − ошибки·60 − время, не ниже пола.
         final level = _ladder.level;
         _endLevel = level;
+        final attempt = _attempt;
+        _settled = false;
+        final score = max(fractalWinFloor, (4000 - _errors * 60 - min(_elapsed, fractalTimeCap)).round());
+        _wonScore = score;
         unawaited(_ladder.win(
-          score: max(fractalWinFloor, (4000 - _errors * 60 - min(_elapsed, fractalTimeCap)).round()),
+          score: score,
           timeSeconds: _elapsed,
           errors: _errors,
           mode: 'fractal',
@@ -351,7 +413,14 @@ class _FractalScreenState extends State<FractalScreen> {
           details: {'level': level, 'of': 9},
           // Звёзды пишет лестница (общий слой, задача a5fe49c9) — формула веба sudoku-fractal.tsx.
           stars: fractalStars(_errors),
-        ));
+        ).then((counted) {
+          if (mounted && attempt == _attempt && _won) {
+            setState(() {
+              _counted = counted;
+              _settled = true;
+            });
+          }
+        }));
       }
     });
     _persist();
@@ -563,6 +632,7 @@ class _FractalScreenState extends State<FractalScreen> {
     // ⚠️ `given` здесь — сама загадка, а не маска: так её ждёт виджет сетки.
     final given = open == null ? f.rootPuzzle : f.children[open].puzzle;
     LessonUsed.mark();
+    _persist();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: _title,
@@ -594,6 +664,31 @@ class _FractalScreenState extends State<FractalScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_home) {
+      return SudokuFamilyHome(
+        title: _title,
+        startKey: const Key('fractal-home-start'),
+        lead: GameSetupLead.ranked(
+          slug: 'fractal-sudoku',
+          icon: Icons.account_tree_outlined,
+          ladder: _ladder,
+          onPick: (level) {
+            if (!_starting) setState(() => _selectReplay(level));
+          },
+        ),
+        controls: [
+          Text(L.t('fractalDesc'), textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('fractal-deep-link'),
+            onPressed: _openDeep,
+            icon: const Icon(Icons.layers_outlined),
+            label: Text(L.t('deepTitle')),
+          ),
+        ],
+        onStart: _starting ? null : _startFromHome,
+      );
+    }
     final levels = _levels;
     final f = _puzzle;
     final p = _play;
@@ -713,9 +808,14 @@ class _FractalScreenState extends State<FractalScreen> {
               },
               won: _won,
               playedLevel: _endLevel,
+              ladder: _ladder,
+              owned: _owned,
+              counted: _counted,
+              settled: _settled,
+              score: _wonScore == null ? null : '${L.t('score')}: $_wonScore',
               onDigit: _onKey,
               onErase: _erase,
-              onNext: _deal,
+              onNext: _next,
               paint: _paint,
               onPaint: (i) => setState(() => _paint = i),
             ),
@@ -1318,6 +1418,11 @@ class _Toolbar extends StatelessWidget {
     required this.onErase,
     required this.onNext,
     this.playedLevel,
+    required this.ladder,
+    required this.owned,
+    required this.counted,
+    required this.settled,
+    this.score,
     required this.paint,
     required this.onPaint,
   });
@@ -1335,21 +1440,20 @@ class _Toolbar extends StatelessWidget {
   final VoidCallback onErase;
   final VoidCallback onNext;
   final int? playedLevel;
+  final LevelLadder ladder;
+  final bool owned, counted, settled;
+  final String? score;
   final int? paint;
   final void Function(int) onPaint;
 
   @override
   Widget build(BuildContext context) {
     if (won) {
-      return LevelResult.adapt(playedLevel != null && !solutionUsed && !GamePreset.isWarmup
-          ? LevelOutcomeAdapter(
-              passed: true, playedLevel: playedLevel, layout: GameOutcomeLayout.inline,
-              playNext: onNext, nextKey: const Key('next'), nextLabel: L.t('sdkNextLevel'), auto: false,
-            )
-          : ReportOutcomeAdapter(
-              title: L.t('done'), layout: GameOutcomeLayout.inline,
-              action: GameResultAction(key: const Key('next'), label: L.t('sdkNextLevel'), icon: Icons.arrow_forward, onTap: onNext),
-            ));
+      return sudokuFamilyResult(
+        ladder: ladder, won: won, counted: counted && !solutionUsed,
+        settled: settled, owned: owned, level: playedLevel, next: onNext,
+        score: score, nextLabel: counted ? L.t('sdkNextLevel') : L.t('sudokuTryIndependently'),
+      );
     }
     final keys = SudokuKeys(n: 9, onDigit: onDigit, onErase: onErase, paint: paint, onPaint: onPaint);
     final h = hint, pt = portal;
