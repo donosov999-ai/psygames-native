@@ -21,7 +21,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// работает. Анимация интерфейса (вспышка, тряска) — тоже не партия, но её честнее вести
 /// `AnimationController`, а не `Timer`.
 const _baseline = <String, int>{
-  'anagrams/screen.dart': 1,
   'animal_queue/screen.dart': 1,
   'ant/model.dart': 1,
   'ant/screen.dart': 6,
@@ -32,7 +31,7 @@ const _baseline = <String, int>{
   'choice_rt/screen.dart': 3,
   'cloze/screen.dart': 3,
   'cpt/model.dart': 1,
-  'cpt/screen.dart': 4,
+  'cpt/screen.dart': 1,
   'dictation/screen.dart': 1,
   'faces_names/screen.dart': 1,
   'flanker/model.dart': 1,
@@ -58,7 +57,7 @@ const _baseline = <String, int>{
   'posner/screen.dart': 5,
   'prl/screen.dart': 2,
   'proofreading/model.dart': 1,
-  'proofreading/screen.dart': 2,
+  'proofreading/screen.dart': 1,
   'pseudoword_echo/screen.dart': 2,
   'puzzles/screen.dart': 2,
   'rmet/screen.dart': 1,
@@ -91,7 +90,6 @@ const _baseline = <String, int>{
   'vocab_srs/screen.dart': 1,
   'vocab_srs/typing.dart': 1,
   'wcst/screen.dart': 1,
-  'word_pairs/screen.dart': 1,
 };
 
 final _marked = RegExp(r'//\s*wall-clock:\s*\S');
