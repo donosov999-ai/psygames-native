@@ -11,6 +11,7 @@ import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_progress.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 
 import 'hybrid_overlay_route_repro_test.dart' show Trace, resetHarnessSingletons;
@@ -82,6 +83,7 @@ void main() {
     const newUrl = '/games/switching-task?wu=1&wuRun=run&wuStep=2&wuAttempt=new';
     web.reply = (js) async => js.contains('.replace(') ? jsonEncode({
       'active': true, 'idx': 2, 'total': 4, 'title': 'Replacement', 'url': newUrl,
+      'playedSteps': [0],
       'owner': {'run_id': 'run', 'step_idx': 2, 'attempt_id': 'new'},
     }) : 'null';
     await tester.pumpWidget(MaterialApp(navigatorObservers: [trace], home: HybridApp(state: state, server: server)));
@@ -103,7 +105,12 @@ void main() {
     expect(find.byType(SwitchingTaskScreen), findsOneWidget);
     expect(find.byType(SdmtScreen), findsNothing);
     expect(find.byType(WarmupStepBridge), findsNothing);
-    expect(find.textContaining('3/4'), findsOneWidget);
+    final strip = find.byKey(const Key('warmup-position'));
+    expect(tester.widget<WarmupProgressStrip>(strip).progress.segments, [
+      WarmupSegmentState.played, WarmupSegmentState.skipped,
+      WarmupSegmentState.active, WarmupSegmentState.pending,
+    ]);
+    expect(find.textContaining('3/4'), findsNothing);
     expect(page.js.where((j) => j.contains('__psyWarmupHost.replace(')), hasLength(1));
   });
 
