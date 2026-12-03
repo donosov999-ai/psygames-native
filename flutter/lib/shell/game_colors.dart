@@ -1,5 +1,19 @@
 import 'package:flutter/material.dart';
 
+/// Fixed categorical colors for memory stimuli. These convey task content,
+/// not success or failure, so they do not change with the skin.
+abstract final class MemoryStimulusPalette {
+  static const categories = <Color>[
+    Color(0xFF1460D2),
+    Color(0xFFDA2929),
+    Color(0xFF138347),
+    Color(0xFFE0AE00),
+    Color(0xFF8A3DBA),
+    Color(0xFFE66B00),
+  ];
+  static const secondaryMarker = Color(0xFF9A5A00);
+}
+
 /// 🎨 СМЫСЛОВЫЕ ЦВЕТА ИГР — ОДИН ИСТОЧНИК НА ВСЁ ПРИЛОЖЕНИЕ (дизайн «Аврора», план 28.10.2026, задача ed1cc06d).
 ///
 /// Игра не пишет `Color(0xFF22C55E)` для «верно» — она берёт `GameColors.of(context).correct`. Тогда смена

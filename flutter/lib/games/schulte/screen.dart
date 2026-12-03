@@ -163,7 +163,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
   bool? _boss;
   Duration _elapsed = Duration.zero;
 
-  /// Время на таблицу этого уровня, секунд; `null` — лимита нет (уровни до 19-го).
+  /// Лимит в режиме скорости, в секундах. В зарядке и обычных уровнях — `null`.
   double? _limitSec;
 
   /// Партия кончилась тем, что время вышло, — а не ошибками.

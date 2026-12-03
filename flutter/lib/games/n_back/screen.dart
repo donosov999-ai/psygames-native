@@ -11,6 +11,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/setup_scroll.dart';
@@ -83,10 +84,7 @@ class NbReadout {
 
 /// Синий градиента веб-экрана (`#5b86e5`): им горит клетка и подсвечен босс.
 const _accent = Color(0xFF5B86E5);
-const _nbColors = <Color>[
-  Color(0xFF1460D2), Color(0xFFDA2929), Color(0xFF138347),
-  Color(0xFFE0AE00), Color(0xFF8A3DBA), Color(0xFFE66B00),
-];
+const _nbColors = MemoryStimulusPalette.categories;
 
 /// Личный рекорд серии попаданий — ключ веба (`frontend/src/services/streak.ts`), общий
 /// для обеих половин гибрида: `psygames.` хранилище возит (SharedState.extraPrefixes).
@@ -835,7 +833,7 @@ class _ArithmeticButtons extends StatelessWidget {
     child: Row(children: [
       if (!game.canAnswer)
         Expanded(child: SizedBox(height: 56, child: FilledButton(
-          key: const Key('nb-arithmetic-next'), onPressed: onNext, child: Text(strings.t('arithmeticNext')))))
+          key: const Key('nb-arithmetic-next'), onPressed: onNext, child: Text(strings.t('advanceTrial')))))
       else for (var i = 0; i < game.choices.length; i++) ...[
         if (i > 0) const SizedBox(width: 6),
         Expanded(child: SizedBox(height: 56, child: FilledButton(
@@ -1085,7 +1083,7 @@ class NbGrid extends StatelessWidget {
               width: cellSide,
               height: cellSide,
               decoration: BoxDecoration(
-                color: lit == i ? activeColor : secondLit == i ? const Color(0xFF9A5A00) : scheme.surfaceContainerHighest,
+                color: lit == i ? activeColor : secondLit == i ? MemoryStimulusPalette.secondaryMarker : scheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(cellSide * 0.12),
                 border: mark == i ? Border.all(color: scheme.primary, width: 3)
                     : lit == i && activeLabel != null ? Border.all(color: scheme.onSurface, width: 1.5) : null,
@@ -1182,7 +1180,7 @@ class _Buttons extends StatelessWidget {
               backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
               foregroundColor: Theme.of(context).colorScheme.onSurface),
             onPressed: canAdvance ? onAdvance : null,
-            child: Text(L.t('nextLabel'), maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(strings.t('advanceTrial'), maxLines: 1, overflow: TextOverflow.ellipsis),
           ))),
         ]) else if (game.colorEnabled) Row(children: [
           button(const Key('nb-position'), L.t('suiteModeSimon'), Icons.grid_view, game.visualAnswered, lastVisual, onVisual),

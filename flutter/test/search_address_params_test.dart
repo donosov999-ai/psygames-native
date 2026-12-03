@@ -103,15 +103,22 @@ void main() {
     });
 
     testWidgets('🔴 у шага зарядки нет лимита времени уровня', (tester) async {
-      // С 19-го уровня у таблицы лимит времени (ось роста, 7f81fbc6); шаг играет простую таблицу.
-      // До «Начать» показывается правило уровня; таймер начинается только на поле.
+      // Прежний уровень 20 переносит лимит в отдельную лестницу скорости.
+      // Обычное прохождение и шаг зарядки остаются без этого лимита.
       await open(tester, (s) => SchulteScreen(state: s), levels: {'schulte_table': '20'});
-      final limit = tester.widget<Text>(find.byKey(const Key('schulte-limit-info')));
+      final limitInfo = find.byKey(const Key('schulte-limit-info'));
+      expect(limitInfo, findsNothing);
+      final speed = find.byKey(const Key('schulte-mode-speed'));
+      await tester.ensureVisible(speed);
+      await tester.tap(speed);
+      await tester.pumpAndSettle();
+      final limit = tester.widget<Text>(limitInfo);
       expect(limit.data, contains('144 ${L.t('secShort')}'));
 
       GamePreset.set({'wu': '1', 'size': '5'});
       await open(tester, (s) => SchulteScreen(state: s), levels: {'schulte_table': '20'});
       expect(hud(tester, Icons.timer_outlined), isNot(contains('/')), reason: 'лимит уровня перенёсся в шаг зарядки');
+      expect(schulteTarget(tester), '1');
     });
   });
 
