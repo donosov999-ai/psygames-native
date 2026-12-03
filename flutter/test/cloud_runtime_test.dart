@@ -276,8 +276,18 @@ void main() {
         contains('flutter_deeplinking_enabled" android:value="false"'),
       );
       final ios = File('ios/Runner/Info.plist').readAsStringSync();
-      expect(ios, contains('<array><string>com.psygames.app</string></array>'));
-      expect(ios, contains('<key>FlutterDeepLinkingEnabled</key>'));
+      // Xcode can reserialize this plist when producing a signed build.
+      expect(
+        ios,
+        contains(RegExp(
+          r'<key>CFBundleURLSchemes</key>\s*<array>\s*'
+          r'<string>com\.psygames\.app</string>\s*</array>',
+        )),
+      );
+      expect(
+        ios,
+        contains(RegExp(r'<key>FlutterDeepLinkingEnabled</key>\s*<false\s*/>')),
+      );
     },
   );
 
