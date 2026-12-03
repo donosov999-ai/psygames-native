@@ -414,10 +414,11 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
           if (shellOwnsStart)
-            const GameSetupLead(
+            GameSetupLead(
               slug: 'phonemic-fluency',
               icon: Icons.record_voice_over_outlined,
-              art: 'assets/game_icons/phonemic_fluency.webp',
+              preview: _promptExample(),
+              previewHeight: 188,
             ),
           Text(L.t('phonemic'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
@@ -515,46 +516,64 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
     );
   }
 
+  Widget _promptExample() {
+    final label = _study ? _topicName('animals')
+        : (!_autoPick && _letter.isNotEmpty ? _letter : (_pool.firstOrNull ?? ''));
+    return CompactGameExample(
+      key: Key('pf-setup-field-${_study ? 'topic' : 'letter'}-$_wordLang'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _promptCard(label, byTopic: _study, preview: true),
+          const SizedBox(height: 8),
+          Text(_promptHint(label, byTopic: _study), textAlign: TextAlign.center),
+          const SizedBox(height: 4),
+          Text('${L.t('duration')}: $_duration ${L.t('secShort')}'),
+        ],
+      ),
+    );
+  }
+
+  String _promptHint(String label, {required bool byTopic}) =>
+      byTopic ? _practiceHint : L.t('phonemicHint').replaceAll('{L}', label);
+
+  Widget _promptCard(String label, {required bool byTopic, bool preview = false}) => Container(
+    width: byTopic ? 240 : 96,
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    decoration: BoxDecoration(
+      border: Border.all(color: _accent, width: 3),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          byTopic ? L.t('pgStudyTopic') : L.t('hud_letter'),
+          style: const TextStyle(fontSize: 12),
+        ),
+        Text(
+          label,
+          key: Key('${preview ? 'pf-setup' : 'pf'}-${byTopic ? 'topic' : 'letter'}'),
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: byTopic ? 23 : 40, fontWeight: FontWeight.w800),
+        ),
+      ],
+    ),
+  );
+
   Widget _playing(BuildContext context, double h) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     final topic = _practice;
+    final label = topic == null ? _letter : _topicName(topic.topic);
     return SizedBox(
       height: h,
       child: CenteredGameField.list(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          Container(
-            width: topic == null ? 96 : 240,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
-              border: Border.all(color: _accent, width: 3),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  topic == null
-                      ? L.t('hud_letter')
-                      : L.t('pgStudyTopic'),
-                  style: TextStyle(fontSize: 12, color: muted),
-                ),
-                Text(
-                  topic == null ? _letter : _topicName(topic.topic),
-                  key: Key(topic == null ? 'pf-letter' : 'pf-topic'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: topic == null ? 40 : 23,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _promptCard(label, byTopic: topic != null),
           const SizedBox(height: 8),
           Text(
-            topic == null
-                ? L.t('phonemicHint').replaceAll('{L}', _letter)
-                : _practiceHint,
+            _promptHint(label, byTopic: topic != null),
             textAlign: TextAlign.center,
             style: TextStyle(color: muted),
           ),

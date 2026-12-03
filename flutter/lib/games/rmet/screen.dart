@@ -296,7 +296,12 @@ class _RmetScreenState extends State<RmetScreen> {
         height: h,
         child: SingleChildScrollView(child: Column(children: [
           if (showPersonalGameHome(true))
-            const GameSetupLead(slug: 'rmet', icon: Icons.visibility_outlined),
+            GameSetupLead(
+              slug: 'rmet',
+              icon: Icons.visibility_outlined,
+              previewHeight: 244,
+              preview: _eyeExample(context, c),
+            ),
           Text(L.t('rmetDesc'), textAlign: TextAlign.center),
         ])),
       );
@@ -327,22 +332,7 @@ class _RmetScreenState extends State<RmetScreen> {
     return _Pad(
       height: h,
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (file != null)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.asset(
-              'assets/rmet/$file',
-              width: side * 1.6,
-              height: side,
-              fit: BoxFit.cover,
-              // ⚠️ Снимок не доехал — показываем знак эмоции, а не пустое место:
-              // пустой экран человек читает как поломку игры, а не картинки.
-              errorBuilder: (context, error, stack) =>
-                  Text(s.current.emoji, style: const TextStyle(fontSize: 64)),
-            ),
-          )
-        else
-          Text(s.current.emoji, style: const TextStyle(fontSize: 64)),
+        _eyeStimulus(s.current, file, side),
         const SizedBox(height: 10),
         Text(s.current.hintFor(s.locale),
             textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -375,6 +365,54 @@ class _RmetScreenState extends State<RmetScreen> {
     );
   }
 
+  Widget _eyeExample(BuildContext context, RmetContent content) {
+    final item = content.items.firstOrNull;
+    if (item == null) return const Icon(Icons.visibility_outlined);
+    final file = item.files.firstOrNull;
+    return CompactGameExample(
+      key: const Key('rmet-setup-field'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _eyeStimulus(item, file, 92),
+          const SizedBox(height: 8),
+          LayoutBuilder(builder: (context, box) => _eyeChoices(
+            item.optionsFor(_locale),
+            width: (box.maxWidth - 8) / 2,
+          )),
+        ],
+      ),
+    );
+  }
+
+  Widget _eyeStimulus(EyeItem item, String? file, double side) {
+    final fallback = Text(item.emoji, style: const TextStyle(fontSize: 64));
+    if (file == null) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Image.asset(
+        'assets/rmet/$file',
+        width: side * 1.6,
+        height: side,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback,
+      ),
+    );
+  }
+
+  Widget _eyeChoices(List<String> options, {double width = 160, ValueChanged<String>? onPick}) =>
+      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+        for (final option in options)
+          SizedBox(
+            width: width,
+            child: OutlinedButton(
+              key: ValueKey('${onPick == null ? 'rmet-setup-option' : 'rmet-option'}-$option'),
+              onPressed: onPick == null ? null : () => onPick(option),
+              child: Text(option, textAlign: TextAlign.center),
+            ),
+          ),
+      ]);
+
   Widget? _toolbar(BuildContext context, RmetSession? s) {
     Widget bar(List<Widget> children) => Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -401,17 +439,10 @@ class _RmetScreenState extends State<RmetScreen> {
         ),
       ]);
     }
-    return bar([
-      for (final option in s.options)
-        SizedBox(
-          width: 160,
-          child: OutlinedButton(
-            key: ValueKey('rmet-option-$option'),
-            onPressed: () => _answer(option),
-            child: Text(option, textAlign: TextAlign.center),
-          ),
-        ),
-    ]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: _eyeChoices(s.options, onPick: _answer),
+    );
   }
 }
 

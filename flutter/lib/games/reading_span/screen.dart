@@ -320,6 +320,8 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
           onStart: _start,
           lead: home ? GameSetupLead.ranked(
             slug: 'reading-span', icon: Icons.menu_book_outlined, ladder: _ladder,
+            previewHeight: 204,
+            preview: _sentenceExample(),
             onPick: (level) => setState(() {
               _ladder.selectForSetup(level);
               _reset();
@@ -414,6 +416,22 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
           onPressed: () => setState(_reset),
         ),
       ],
+    );
+  }
+  Widget _sentenceExample() {
+    final level = _ladder.level;
+    return CompactGameExample(
+      key: Key('rspan-setup-field-$_lang-$level'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_pool.isNotEmpty)
+            RspanSentenceCard(sentence: _pool[(level - 1) % _pool.length], language: _lang),
+          const SizedBox(height: 8),
+          Text(L.t('readingSpanJudge'), textAlign: TextAlign.center),
+          const _JudgeButtons(last: null, onJudge: null),
+        ],
+      ),
     );
   }
 }
@@ -590,7 +608,7 @@ class _JudgeButtons extends StatelessWidget {
   const _JudgeButtons({required this.last, required this.onJudge});
 
   final bool? last;
-  final ValueChanged<bool> onJudge;
+  final ValueChanged<bool>? onJudge;
 
   @override
   Widget build(BuildContext context) {
@@ -608,12 +626,14 @@ class _JudgeButtons extends StatelessWidget {
           // Цвет текста — по яркости фона, как веб `textOn()`: белый на зелёном #22C55E —
           // контраст ≈2,3 : 1 при норме 4,5 (сверка веб → натив 02.10.2026).
           foregroundColor: rspanOnColor(color),
+          disabledBackgroundColor: color,
+          disabledForegroundColor: rspanOnColor(color),
           minimumSize: const Size(0, 56),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
         ),
-        onPressed: () => onJudge(says),
+        onPressed: onJudge == null ? null : () => onJudge!(says),
         icon: Icon(icon, size: 26),
         // Подпись переносится, а не обрезается: при крупном шрифте «Имеет смысл» не влезала.
         // Но переносится только по пробелам — слово целиком ([_WholeWordsLabel]).
@@ -625,7 +645,7 @@ class _JudgeButtons extends StatelessWidget {
       child: Row(
         children: [
           button(
-            const Key('rspan-sense'),
+            Key(onJudge == null ? 'rspan-setup-sense' : 'rspan-sense'),
             true,
             Icons.check,
             L.t('makesSense'),
@@ -633,7 +653,7 @@ class _JudgeButtons extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           button(
-            const Key('rspan-nonsense'),
+            Key(onJudge == null ? 'rspan-setup-nonsense' : 'rspan-nonsense'),
             false,
             Icons.close,
             L.t('nonsense'),

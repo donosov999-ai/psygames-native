@@ -237,6 +237,7 @@ class _OspanScreenState extends State<OspanScreen> {
           child: Column(children: [
             GameSetupLead.ranked(
               slug: 'ospan', icon: Icons.calculate_outlined, ladder: _ladder,
+              preview: _equationExample(level, params),
               onPick: (level) => setState(() => _ladder.selectForSetup(level)),
             ),
             Text('${L.t('level')} $level · ${L.t('label_letters')}: ${params.setSize}'),
@@ -346,37 +347,25 @@ class _OspanScreenState extends State<OspanScreen> {
     );
   }
 
+  Widget _equationExample(int level, OspanParams params) {
+    final eq = makeEquation(params.mathLoad, params.hardMath,
+        createRng('ospan-setup-$level'));
+    return CompactGameExample(
+      key: Key('ospan-setup-field-$level'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _EquationText(eq, textKey: const Key('ospan-setup-equation')),
+          const _EquationButtons(),
+        ],
+      ),
+    );
+  }
+
   Widget _toolbar(BuildContext context) {
     switch (_phase) {
       case _Phase.equation:
-        return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                height: 56,
-                child: FilledButton.icon(
-                  key: const Key('верно'),
-                  onPressed: () => _answerEquation(true),
-                  icon: const Icon(Icons.check),
-                  // Короткие подписи, как были: «Правильно / Неправильно» не влезают в ряд на 360 px.
-                  label: Text(L.t('hud_correct')),
-                ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                height: 56,
-                child: FilledButton.icon(
-                  key: const Key('неверно'),
-                  onPressed: () => _answerEquation(false),
-                  icon: const Icon(Icons.close),
-                  label: Text(L.t('a11yWrong')),
-                ),
-              ),
-            ],
-          ),
-        );
+        return _EquationButtons(onAnswer: _answerEquation);
       case _Phase.letter:
         return Padding(
           padding: const EdgeInsets.all(12),
@@ -427,6 +416,50 @@ class _OspanScreenState extends State<OspanScreen> {
   }
 }
 
+class _EquationText extends StatelessWidget {
+  const _EquationText(this.equation, {required this.textKey});
+  final Equation equation;
+  final Key textKey;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      '${equation.left} = ${equation.right}',
+      key: textKey,
+      style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
+class _EquationButtons extends StatelessWidget {
+  const _EquationButtons({this.onAnswer});
+  final ValueChanged<bool>? onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(bool answer, Key key, IconData icon, String label) => SizedBox(
+      height: 56,
+      child: FilledButton.icon(
+        key: key,
+        onPressed: onAnswer == null ? null : () => onAnswer!(answer),
+        icon: Icon(icon),
+        label: Text(label),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Wrap(
+        spacing: 12, runSpacing: 8, alignment: WrapAlignment.center,
+        children: [
+          button(true, Key(onAnswer == null ? 'ospan-setup-true' : 'верно'), Icons.check, L.t('hud_correct')),
+          button(false, Key(onAnswer == null ? 'ospan-setup-false' : 'неверно'), Icons.close, L.t('a11yWrong')),
+        ],
+      ),
+    );
+  }
+}
+
 class _Field extends StatelessWidget {
   const _Field({
     required this.phase,
@@ -455,13 +488,7 @@ class _Field extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: switch (phase) {
-          _Phase.equation => FittedBox(
-            child: Text(
-              '${eq!.left} = ${eq!.right}',
-              key: const Key('равенство'),
-              style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700),
-            ),
-          ),
+          _Phase.equation => _EquationText(eq!, textKey: const Key('равенство')),
           _Phase.letter => Text(
             letter,
             key: const Key('буква'),

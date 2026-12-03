@@ -109,6 +109,24 @@ class GameSetupLead extends StatelessWidget {
   }
 }
 
+/// Fits a representative game field in its setup card, without a nested scroll area.
+class CompactGameExample extends StatelessWidget {
+  const CompactGameExample({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: box.maxWidth,
+        child: Padding(padding: const EdgeInsets.all(12), child: child),
+      ),
+    ),
+  );
+}
+
 class SetupScroll extends StatelessWidget {
   const SetupScroll({
     super.key, required this.height, required this.children, required this.onStart,

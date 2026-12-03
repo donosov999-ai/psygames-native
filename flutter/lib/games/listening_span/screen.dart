@@ -525,6 +525,8 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
                   slug: 'listening-span',
                   icon: Icons.hearing,
                   ladder: _ladder,
+                  previewHeight: 224,
+                  preview: _recallExample(g.params),
                   onPick: (level) {
                     if (_starting) return;
                     setState(() {
@@ -631,6 +633,24 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
           onPressed: () => setState(_reset),
         ),
       ],
+    );
+  }
+  Widget _recallExample(LspanLevelParams params) {
+    // Draw from the selected language without spending the live round's RNG
+    // or claiming any words from the learner's queue.
+    final level = _ladder.level;
+    final sample = lspanDealRound(_pool, const [], params.span,
+        params.similarShare, Random(5317 + level).nextDouble);
+    return CompactGameExample(
+      key: Key('lspan-setup-field-$_target-$level'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(L.t('lspanMemorizeHint'), textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          LspanWordGrid(grid: sample.grid, order: const {}, keyPrefix: 'lspan-setup-word-'),
+        ],
+      ),
     );
   }
 }

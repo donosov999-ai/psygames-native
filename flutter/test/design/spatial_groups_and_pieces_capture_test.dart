@@ -283,6 +283,29 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture the final five native setup fields', (tester) async {
+    for (final (slug, start) in [
+      ('listening-span', 'lspan-start'),
+      ('reading-span', 'rspan-start'),
+      ('ospan', 'ospan-start'),
+      ('phonemic-fluency', 'pf-start'),
+      ('rmet', 'rmet-start'),
+    ]) {
+      LevelLadder.newScreen();
+      GamePreset.clear();
+      final route = '/games/$slug';
+      final id = slug.replaceAll('-', '_');
+      final key = await mount(tester, route, HybridApp.native[route]!,
+        saves: {'psygames_${id}_level_nzt48': '3'},
+      );
+      final startButton = find.byKey(Key(start));
+      expect(startButton.hitTestable(), findsOneWidget, reason: route);
+      await frame(tester, key, 'setup-$slug');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture native word setup fields', (tester) async {
     for (final (slug, setup, label, params) in [
       ('cloze', 'cloze-setup-field', 'cloze', <String, String>{}),
