@@ -386,6 +386,7 @@ void main() {
     for (final (slug, levelSave, level, preview, start) in [
       ('memory-matrix', 'memory_matrix', 5, 'mm-setup-preview-5-static', 'mm-start'),
       ('n-back', 'n_back', 2, 'nb-setup-preview-2', 'game-start'),
+      ('corsi', 'corsi', 4, 'corsi-setup-4', 'game-start'),
       ('spatial-span', 'spatial_span', 3, 'spatial-span-setup-3', 'показать-ряд'),
       ('digit-span', 'digit_span_all', 7, 'digit-span-setup-7-all', 'ds-start'),
     ]) {

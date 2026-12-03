@@ -332,8 +332,25 @@ class _CorsiScreenState extends State<CorsiScreen> {
                     : SuiteSwitch(route: '/games/corsi', state: widget.state),
                 practice: GamePreset.isPreset ? null : _practice,
                 lead: home ? GameSetupLead.ranked(
-                  slug: 'corsi', art: 'assets/game_thumbs/corsi.webp',
-                  icon: Icons.grid_on, ladder: _ladder,
+                  slug: 'corsi', icon: Icons.grid_on, ladder: _ladder,
+                  preview: LayoutBuilder(
+                    key: ValueKey('corsi-setup-${g.level}'),
+                    builder: (_, box) => CorsiBoardView(
+                      width: box.maxWidth,
+                      height: 146,
+                      block: (i, _) => _Block(
+                        index: i,
+                        game: g,
+                        phase: Phase.show,
+                        feedback: Feedback.none,
+                        // Illustrate a flash without exposing the live sequence.
+                        lit: 4,
+                        order: 0,
+                        onTap: (_) {},
+                        preview: true,
+                      ),
+                    ),
+                  ),
                   onPick: (level) => setState(() {
                     _ladder.selectForSetup(level);
                     _reset();
@@ -529,6 +546,7 @@ class _Block extends StatelessWidget {
     required this.lit,
     required this.order,
     required this.onTap,
+    this.preview = false,
   });
 
   final int index;
@@ -540,6 +558,7 @@ class _Block extends StatelessWidget {
   /// Номер блока в ответе (1…n), когда показан ответ; 0 — блок в ответ не входит.
   final int order;
   final void Function(int) onTap;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -560,12 +579,12 @@ class _Block extends StatelessWidget {
       fill = scheme.secondary;
     }
 
-    final enabled = phase == Phase.recall && feedback == Feedback.none;
+    final enabled = !preview && phase == Phase.recall && feedback == Feedback.none;
     return Material(
       color: fill,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        key: Key('corsi-block-$index'),
+        key: Key(preview ? 'corsi-preview-block-$index' : 'corsi-block-$index'),
         borderRadius: BorderRadius.circular(10),
         onTap: enabled ? () => onTap(index) : null,
         child: order > 0

@@ -246,6 +246,21 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('настройка показывает живую доску текущего уровня без запуска', (tester) async {
+    await open(tester, 4);
+    final preview = find.byKey(const Key('corsi-setup-4'));
+    expect(preview, findsOneWidget);
+    expect(find.descendant(of: preview, matching: find.byType(CorsiBoardView)), findsOneWidget);
+    for (var i = 0; i < corsiBlocks; i++) {
+      final block = find.byKey(Key('corsi-preview-block-$i'));
+      expect(tester.widget<InkWell>(block).onTap, isNull);
+    }
+    await tester.pump(const Duration(seconds: 9));
+    expect(preview, findsOneWidget);
+    expect(litBlock(tester), isNull, reason: 'нет активной игровой доски');
+    expect(state.get('psygames_corsi_level_nzt48'), '4');
+  });
+
   /// Смотрит показ до конца — пока подпись «Запомни» не сменится вводом. На 3-м уровне
   /// ряд из пяти-шести блоков идёт дольше четырёх секунд окна [watch].
   Future<List<int>> watchAll(WidgetTester tester) async {
