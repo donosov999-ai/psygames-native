@@ -201,7 +201,7 @@ class _NBackScreenState extends State<NBackScreen> {
     final personalLevel = int.tryParse(widget.state.get('psygames_n_back_level_${widget.state.activeProfile}') ?? '') ?? 1;
     final gridLevel = GamePreset.progressive ? personalLevel : level;
     final gridSize = GamePreset.isPreset ? 3 : NbLevelParams.of(gridLevel).gridSize;
-    _game = NbackGame(n: n, trials: _trials, modality: modality, gridSize: gridSize, lureRate: lure, switchEvery: switchEvery, rng: _rng);
+    _game = NbackGame(n: n, trials: _trials, modality: modality, gridSize: gridSize, farLures: !GamePreset.isPreset && p.farLures, lureRate: lure, switchEvery: switchEvery, rng: _rng);
     _phase = NbPhase.ready;
     _lit = false;
     _lastVisual = NbPress.ignored;

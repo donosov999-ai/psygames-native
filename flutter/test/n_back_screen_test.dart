@@ -477,6 +477,26 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('L43 updates depth badge and switch announcement every trial', (tester) async {
+    await boot(tester, level: 43);
+    await tester.tap(find.text(L.t('start')));
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 6');
+    for (var i = 0; i < 200 && !hud(tester, 'N', '5'); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(hud(tester, 'N', '5'), isTrue);
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 5');
+    expect(find.text(L.t('nBackSwitchNow').replaceAll('{n}', '5')), findsOneWidget);
+    for (var i = 0; i < 200 && !hud(tester, 'N', '6'); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(hud(tester, 'N', '6'), isTrue);
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 6');
+    expect(find.text(L.t('nBackSwitchNow').replaceAll('{n}', '6')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('🔴 двойной поток с голосом: кнопки «Позиция» и «Звук» на языке интерфейса, буква и звучит, и видна',
       (tester) async {
     await boot(tester, level: 9, voice: true);
