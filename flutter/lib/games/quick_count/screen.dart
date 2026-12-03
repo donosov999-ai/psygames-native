@@ -313,11 +313,24 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_phase == _Phase.ready) {
+      final level = _ladder.level;
       return CountingModeSetup(
         title: _title,
         slug: 'quick-count',
         icon: Icons.bubble_chart_outlined,
         ladder: _ladder,
+        preview: _Field(
+          key: ValueKey('quick-count-preview-$level'),
+          phase: _Phase.flash,
+          n: (_params.minN + _params.maxN) ~/ 2,
+          lure: false,
+          lureSpread: 0,
+          trial: level,
+          flashNo: 0,
+          height: 146,
+          dotR: 10,
+          preview: true,
+        ),
         summary: '${L.t('hud_trials')}: $trialsPerRound',
         rules: L.t('qcIntro'),
         settings: [
@@ -438,6 +451,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
 /// от размера поля, а не от окна: высоту поле получает числом от каркаса.
 class _Field extends StatelessWidget {
   const _Field({
+    super.key,
     required this.phase,
     required this.n,
     required this.lure,
@@ -447,6 +461,7 @@ class _Field extends StatelessWidget {
     required this.height,
     required this.dotR,
     this.rnd,
+    this.preview = false,
   });
 
   final _Phase phase;
@@ -462,6 +477,7 @@ class _Field extends StatelessWidget {
   static const Color lureFar = Color(0xFFF97316);
   final double height, dotR;
   final math.Random? rnd;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -485,13 +501,14 @@ class _Field extends StatelessWidget {
       final color = lure ? Color.lerp(scheme.primary, lureFar, lureSpread)! : scheme.primary;
       return Center(
         child: SizedBox(
-          key: const Key('поле'),
+          key: preview ? const Key('quick-count-preview-dots') : const Key('поле'),
           width: w,
           height: fieldH,
           child: Stack(children: [
             for (var i = 0; i < dots.length; i += 1)
               Positioned(
-                key: lure ? Key('чужая$i') : Key('точка$i'),
+                key: preview ? Key('quick-count-preview-dot-$i')
+                    : lure ? Key('чужая$i') : Key('точка$i'),
                 left: dots[i].x - dotR,
                 top: dots[i].y - dotR,
                 child: Container(

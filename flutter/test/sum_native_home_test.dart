@@ -60,7 +60,7 @@ void main() {
   });
 
   for (final (index, (route, id, label)) in _modes.indexed) {
-    testWidgets('$id: native settings never deal a board before Start', (
+    testWidgets('$id: real-field preview never starts a live deal', (
       t,
     ) async {
       t.view.devicePixelRatio = 1;
@@ -88,6 +88,14 @@ void main() {
       expect(t.widget<LevelSetupTrail>(trail).current, 4);
       expect(t.widget<LevelSetupTrail>(trail).stars, {1: index + 1});
       expect(find.text(L.t(label)), findsOneWidget);
+      Finder sample(int level) => find.byKey(ValueKey('${id.replaceAll('_', '-')}-preview-$level'));
+      expect(sample(4), findsOneWidget);
+      if (id == 'counter') {
+        expect(t.widget<CounterField>(find.byType(CounterField)).numbers, hasLength(16));
+      }
+      await t.tapAt(t.getCenter(sample(4)));
+      await t.pump(const Duration(seconds: 16));
+      expect(find.byKey(const Key('game-time-strip')), findsNothing);
       final summary = find.byKey(const Key('counting-setup-level-rules'));
       final previous = t.widget<Text>(summary).data;
       final startRect = t.getRect(start);
@@ -100,6 +108,11 @@ void main() {
       await t.pumpAndSettle();
       expect(t.widget<LevelSetupTrail>(trail).current, 1);
       expect(t.widget<Text>(summary).data, isNot(previous));
+      expect(sample(4), findsNothing);
+      expect(sample(1), findsOneWidget);
+      if (id == 'counter') {
+        expect(t.widget<CounterField>(find.byType(CounterField)).numbers, hasLength(9));
+      }
       await t.drag(find.byType(Scrollable).first, const Offset(0, -180));
       await t.pumpAndSettle();
       expect(t.getRect(start), startRect);
@@ -201,4 +214,33 @@ void main() {
       });
     }
   }
+
+  testWidgets('a large preview fits all 81 speed cells on a narrow phone', (t) async {
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(312, 568);
+    addTearDown(t.view.reset);
+    await state.set('psygames_counter_level_nzt48', '60');
+    await t.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.4)),
+        child: child!,
+      ),
+      home: CounterScreen(state: state),
+    ));
+    final preview = find.byKey(const Key('counter-preview-60'));
+    await _waitFor(t, preview);
+    final frame = t.getRect(preview);
+    final all = List.generate(81, (i) => t.getRect(find.byKey(Key('cell$i'))));
+    final rows = all.map((rect) => rect.top).toSet();
+    expect(rows, hasLength(9));
+    for (final row in rows) {
+      expect(all.where((rect) => rect.top == row), hasLength(9));
+    }
+    for (final cell in all) {
+      expect(frame.contains(cell.center), isTrue);
+      expect(cell.bottom, lessThan(frame.bottom));
+    }
+    expect(t.takeException(), isNull);
+  });
 }

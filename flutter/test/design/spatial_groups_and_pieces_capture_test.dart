@@ -352,6 +352,8 @@ void main() {
       ('math-slider', 'math_slider', 'game-start', 2, 'setup-math-slider'),
       ('math-slider', 'math_slider', 'game-start', 55, 'setup-math-slider-area'),
       ('math-sprint', 'math_sprint', 'начать', 2, 'setup-math-sprint'),
+      ('pattern', 'pattern', 'game-start', 35, 'setup-pattern'),
+      ('quick-count', 'quick_count', 'начать', 20, 'setup-quick-count'),
     ]) {
       final route = '/games/$slug';
       GamePreset.set({'hubModePicked': '1'});
@@ -371,6 +373,8 @@ void main() {
         expect(find.byKey(const Key('math-slider-preview-graph')),
             level == 55 ? findsOneWidget : findsNothing);
       }
+      if (id == 'pattern') expect(find.byKey(Key('pattern-preview-$level')), findsOneWidget);
+      if (id == 'quick_count') expect(find.byKey(Key('quick-count-preview-$level')), findsOneWidget);
       await frame(tester, key, picture);
       await tester.pumpWidget(const SizedBox());
     }
@@ -579,9 +583,10 @@ void main() {
       );
       expect(find.text(L.t(label)), findsOneWidget);
       expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
-      expect(find.byType(CounterField), findsNothing);
-      expect(find.byType(BondsField), findsNothing);
+      expect(find.byKey(ValueKey('${id.replaceAll('_', '-')}-preview-4')), findsOneWidget);
+      expect(find.byKey(const Key('game-time-strip')), findsNothing);
       await frame(tester, key, 'setup-$id');
+      await tester.pumpWidget(const SizedBox());
     }
     await tester.pumpWidget(const SizedBox());
     closeCaptureHost();

@@ -18,9 +18,8 @@ class CountingModeSetup extends StatelessWidget {
     required this.summary,
     required this.onPick,
     required this.onStart,
+    required this.preview,
     this.onLesson,
-    this.art,
-    this.preview,
     this.mode,
     this.settings = const [],
     this.startKey = const Key('game-start'),
@@ -34,8 +33,7 @@ class CountingModeSetup extends StatelessWidget {
   final ValueChanged<int> onPick;
   final VoidCallback onStart;
   final VoidCallback? onLesson;
-  final String? art;
-  final Widget? preview;
+  final Widget preview;
   final List<Widget> settings;
   final Key startKey;
   final LevelRuleSpot? levelRule;
@@ -53,7 +51,6 @@ class CountingModeSetup extends StatelessWidget {
         GameSetupLead.ranked(
           slug: slug,
           icon: icon,
-          art: art,
           preview: preview,
           ladder: ladder,
           onPick: onPick,
@@ -76,3 +73,19 @@ class CountingModeSetup extends StatelessWidget {
 }
 
 String countingRoundTime(int ms) => '${(ms / 1000).ceil()} ${L.t('secShort')}';
+
+/// Fit a complete real field in the shared preview slot, without allowing the
+/// live field's scroll or input to take over the settings screen.
+Widget countingFieldPreview({
+  required Key key,
+  required double width,
+  required double height,
+  required Widget field,
+}) => Padding(
+  key: key,
+  padding: const EdgeInsets.all(6),
+  child: FittedBox(
+    fit: BoxFit.scaleDown,
+    child: SizedBox(width: width, height: height, child: field),
+  ),
+);

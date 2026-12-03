@@ -55,6 +55,26 @@ void main() {
     return out;
   }
 
+  testWidgets('settings show a real generated sequence without dealing the round', (tester) async {
+    const level = 35;
+    await open(tester, level: level, screen: const Size(312, 568), seed: 'round', start: false);
+    final preview = find.byKey(const Key('pattern-preview-35'));
+    final setup = makeSequence(level, createRng('setup:pattern:$level'));
+    expect(preview, findsOneWidget);
+    for (final (i, value) in setup.items.indexed) {
+      expect(find.descendant(
+        of: find.byKey(Key('pattern-preview-cell-$i')),
+        matching: find.text(showNumber(value)),
+      ), findsOneWidget);
+    }
+    expect(find.byKey(const Key('ряд')), findsNothing);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    expect(preview, findsNothing);
+    expect(rowOnScreen(tester), makeSequence(level, createRng('round')).items.map(showNumber));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('🔴 партия из десяти проб играется нажатиями и берёт уровень', (tester) async {
     // Та же раздача, что у экрана: одно зерно, один генератор.
     final rng = createRng('партия');

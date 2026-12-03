@@ -218,11 +218,20 @@ class _PatternScreenState extends State<PatternScreen> {
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_phase == _Phase.setup) {
+      final level = _ladder.level;
       return CountingModeSetup(
         title: _title,
         slug: 'patterns',
         icon: Icons.pattern,
         ladder: _ladder,
+        preview: _Field(
+          key: ValueKey('pattern-preview-$level'),
+          seq: makeSequence(level, createRng('setup:pattern:$level')),
+          height: 146,
+          right: null,
+          hintStage: 0,
+          preview: true,
+        ),
         rules: L.t('patternDesc'),
         summary: '${L.t('hud_trials')}: $trialsPerRound',
         onPick: (level) => setState(() => _ladder.selectForSetup(level)),
@@ -325,12 +334,20 @@ class _PatternScreenState extends State<PatternScreen> {
 
 /// Поле: строка-вопрос, ряд клеток по правилу `cellSize` и — по запросу — подсказка.
 class _Field extends StatelessWidget {
-  const _Field({required this.seq, required this.height, required this.right, required this.hintStage});
+  const _Field({
+    super.key,
+    required this.seq,
+    required this.height,
+    required this.right,
+    required this.hintStage,
+    this.preview = false,
+  });
 
   final Sequence seq;
   final double height;
   final bool? right;
   final int hintStage;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -342,21 +359,25 @@ class _Field extends StatelessWidget {
         final labels = [...seq.items.map(showNumber), '?'];
         final size = cellSizeFor(c.maxWidth, height, labels, hasHint: hintStage >= 1);
         final cellH = cellHeight(size.font);
-        return Column(
+        final content = Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(L.t('patternHint'), style: text.bodyMedium, textAlign: TextAlign.center),
             SizedBox(height: math.min(16, height * 0.04)),
             Wrap(
-              key: const Key('ряд'),
+              key: preview ? const Key('pattern-preview-row') : const Key('ряд'),
               spacing: size.gap,
               runSpacing: size.gap,
               alignment: WrapAlignment.center,
               children: [
                 for (var i = 0; i < labels.length; i += 1)
                   Container(
-                    key: i == labels.length - 1 ? const Key('клетка-вопрос') : Key('клетка$i'),
+                    key: preview
+                        ? Key('pattern-preview-cell-$i')
+                        : i == labels.length - 1
+                            ? const Key('клетка-вопрос')
+                            : Key('клетка$i'),
                     // ⚠️ ШИРИНА КЛЕТКИ ЗАДАЁТСЯ ЧИСЛОМ ПРАВИЛА, а не минимумом:
                     // с `minWidth` контейнер растягивался на всю ширину поля, и
                     // ряд вставал СТОЛБЦОМ — поймано пробой раскладки.
@@ -419,6 +440,20 @@ class _Field extends StatelessWidget {
               ),
             ],
           ],
+        );
+        if (preview) {
+          return Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(width: c.maxWidth, child: content),
+            ),
+          );
+        }
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight),
+            child: content,
+          ),
         );
       }),
     );

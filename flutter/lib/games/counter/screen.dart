@@ -306,6 +306,7 @@ class _CounterScreenState extends State<CounterScreen> {
         slug: 'counter',
         icon: Icons.grid_on,
         ladder: _ladder,
+        preview: previewCounterField(cfg, _ladder.level),
         rules: L.t('counterHint'),
         summary: '${cfg.gridSize}×${cfg.gridSize} · ${L.t('hud_trials')}: ${cfg.rounds} · ${countingRoundTime(cfg.roundLimitMs)}',
         onPick: (level) => setState(() => _ladder.selectForSetup(level)),
@@ -445,6 +446,28 @@ class _CounterScreenState extends State<CounterScreen> {
 /// Отклик на ход, который рисует поле: ничего / верно / время вышло.
 enum CounterFeedback { none, success, timeout }
 
+/// An illustrative deal for the selected level, not the live attempt's RNG.
+Widget previewCounterField(CounterCfg cfg, int level, {String mode = 'counter'}) {
+  final side = cfg.gridSize;
+  final deal = makeCounterRound(
+    side, cfg.cellMax, cfg.tripleShare, createRng('setup:$mode:$level'),
+  );
+  return CounterField(
+    key: ValueKey('$mode-preview-$level'),
+    numbers: deal.numbers,
+    picked: const {},
+    gridSize: side,
+    target: deal.target,
+    sum: 0,
+    feedback: CounterFeedback.none,
+    height: 146,
+    compactPreview: true,
+    onTap: (_) {},
+    onSwipePick: (_) {},
+    onSwipeUnpick: (_) {},
+  );
+}
+
 /// Поле: цель, набранная сумма и сетка. Размер клетки считает `counterCellSize`
 /// от высоты, которую отдал каркас, — та же формула, что в вебе. Публичное: то же поле рисует
 /// режим «Вперемешку» набора «Собери сумму» (`games/sum_mixed`) — второй копии вёрстки нет.
@@ -461,6 +484,7 @@ class CounterField extends StatelessWidget {
     required this.onTap,
     required this.onSwipePick,
     required this.onSwipeUnpick,
+    this.compactPreview = false,
   });
 
   final List<int> numbers;
@@ -473,9 +497,57 @@ class CounterField extends StatelessWidget {
   final void Function(int) onTap;
   final void Function(int) onSwipePick;
   final void Function(int) onSwipeUnpick;
+  final bool compactPreview;
+
+  Widget _preview(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(6),
+    child: Row(
+      children: [
+        Expanded(
+          flex: 2,
+          child: SumTargetDisplay(
+            value: target,
+            status: '',
+            targetKey: const Key('target'),
+            statusKey: const Key('sum'),
+            maxHeight: 103,
+          ),
+        ),
+        Expanded(
+          flex: 3,
+          child: LayoutBuilder(builder: (_, bounds) {
+            final gap = gridSize <= 5 ? 4.0 : 2.0;
+            final span = math.min(bounds.maxWidth, bounds.maxHeight);
+            final cell = ((span - gap * (gridSize - 1)) / gridSize).clamp(1.0, 38.0);
+            return Center(
+              child: SizedBox(
+                width: cell * gridSize + gap * (gridSize - 1),
+                child: Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (var i = 0; i < numbers.length; i++)
+                      _Cell(
+                        key: Key('cell$i'),
+                        value: numbers[i],
+                        size: cell,
+                        selected: false,
+                        onTap: null,
+                        compact: true,
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
+    if (compactPreview) return _preview(context);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return LayoutBuilder(
@@ -578,12 +650,14 @@ class _Cell extends StatelessWidget {
     required this.size,
     required this.selected,
     required this.onTap,
+    this.compact = false,
   });
 
   final int value;
   final double size;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -609,7 +683,7 @@ class _Cell extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 1 : 4),
             child: Text(
               '$value',
               style: TextStyle(

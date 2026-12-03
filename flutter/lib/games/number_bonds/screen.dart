@@ -262,6 +262,7 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
         slug: 'counter',
         icon: Icons.add_circle_outline,
         ladder: _ladder,
+        preview: previewBondsField(cfg, _ladder.level),
         rules: L.t('numberBondsDesc'),
         summary: '${L.t('hud_trials')}: ${cfg.trials} · ${L.t('time')}: '
             '${cfg.windowMs > 0 ? countingRoundTime(cfg.windowMs) : '—'}',
@@ -358,8 +359,28 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
   }
 }
 
-/// Поле: цель, набранная сумма и фишки. Размер фишки берётся от высоты поля. Публичное: то же поле
-/// рисует режим «Вперемешку» набора «Собери сумму» (`games/sum_mixed`).
+/// Read-only sample with a separate seed for each mode and selected level.
+Widget previewBondsField(BondsCfg cfg, int level, {String mode = 'number-bonds'}) {
+  final puzzle = makePuzzle(cfg, createRng('setup:$mode:$level'));
+  const height = 254.0;
+  return countingFieldPreview(
+    key: ValueKey('$mode-preview-$level'),
+    width: 310,
+    height: height,
+    field: BondsField(
+      puzzle: puzzle,
+      picked: const [],
+      sum: 0,
+      right: null,
+      height: height,
+      onTap: (_) {},
+      onSwipePick: (_) {},
+      onSwipeUnpick: (_) {},
+    ),
+  );
+}
+
+/// Поле: цель, набранная сумма и фишки. То же поле рисует режим «Вперемешку».
 class BondsField extends StatelessWidget {
   const BondsField({
     super.key,

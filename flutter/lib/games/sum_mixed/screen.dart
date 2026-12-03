@@ -21,9 +21,9 @@ import '../../shell/setup_scroll.dart' show showPersonalGameHome;
 import '../counting_common/mode_setup.dart';
 import '../../shell/suite_switch.dart' show SuiteModeAction;
 import '../counter/model.dart' show counterLevelParams, makeCounterRound;
-import '../counter/screen.dart' show CounterField, CounterFeedback;
+import '../counter/screen.dart' show CounterField, CounterFeedback, previewCounterField;
 import '../number_bonds/model.dart' show bondsMinPicked;
-import '../number_bonds/screen.dart' show BondsField;
+import '../number_bonds/screen.dart' show BondsField, previewBondsField;
 import 'model.dart';
 import 'route.dart';
 
@@ -311,13 +311,23 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_home) {
-      final cfg = mixedLevelParams(_ladder.level);
+      final level = _ladder.level;
+      final cfg = mixedLevelParams(level);
+      final rule = dealRules(1, createRng('setup:sum-mixed:$level')).single;
       return CountingModeSetup(
         title: _title,
         mode: L.t('suiteModeMixed'),
         slug: 'counter',
         icon: Icons.shuffle,
         ladder: _ladder,
+        preview: Column(
+          children: [
+            Text(_ruleName(rule), style: Theme.of(context).textTheme.labelLarge),
+            Expanded(child: rule == SumRule.speed
+                ? previewCounterField(cfg.speed, level, mode: 'sum-mixed')
+                : previewBondsField(cfg.composition, level, mode: 'sum-mixed')),
+          ],
+        ),
         rules: L.t('sumMixedRuleChanges'),
         summary: '${L.t('hud_trials')}: ${cfg.rounds} · ${L.t('suiteModeSpeed')}: '
             '${countingRoundTime(cfg.speed.roundLimitMs)}',

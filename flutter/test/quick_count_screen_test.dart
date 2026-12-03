@@ -65,6 +65,31 @@ void main() {
     return count;
   }
 
+  testWidgets('preview shows the selected dot count without running a flash', (tester) async {
+    const level = 43;
+    await open(tester, level: level, screen: const Size(312, 568));
+    final preview = find.byKey(const Key('quick-count-preview-43'));
+    final field = find.byKey(const Key('quick-count-preview-dots'));
+    final p = levelParams(level);
+    final count = (p.minN + p.maxN) ~/ 2;
+    expect(preview, findsOneWidget);
+    final frame = tester.getRect(field);
+    final first = tester.getRect(find.byKey(const Key('quick-count-preview-dot-0')));
+    for (var i = 0; i < count; i++) {
+      expect(frame.contains(tester.getCenter(find.byKey(Key('quick-count-preview-dot-$i')))), isTrue);
+    }
+    expect(find.byKey(Key('quick-count-preview-dot-$count')), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+    expect(tester.getRect(find.byKey(const Key('quick-count-preview-dot-0'))), first);
+    expect(find.byKey(const Key('ряд-ответов')), findsNothing);
+    expect(find.byKey(const Key('поле')), findsNothing);
+    await tester.tap(find.byKey(const Key('начать')));
+    await tester.pump();
+    expect(preview, findsNothing);
+    expect(find.byKey(const Key('поле')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   /// Проходит одну пробу: смотрит, сколько точек, ждёт показ и задержку, отвечает.
   Future<int> playTrial(WidgetTester tester, LevelParams p, {bool correct = true}) async {
     final n = dotsOnScreen(tester);
