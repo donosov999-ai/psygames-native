@@ -231,4 +231,53 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
   });
+  testWidgets('three-digit targets fit their tiles at large text size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'psygames_schulte_table_progression_level_nzt48': '58',
+      'psygames_schulte_table_progression_best_nzt48': '58',
+      'psygames_language': 'ru',
+    });
+    final state = await SharedState.open();
+    LevelLadder.newScreen();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.7)),
+          child: child!,
+        ),
+        home: SchulteScreen(state: state),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    for (final value in ['128', '256', '273']) {
+      final label = find.text(value);
+      expect(label, findsOneWidget);
+      final tile = find.ancestor(
+        of: label,
+        matching: find.byType(SequenceTile),
+      );
+      expect(tile, findsOneWidget);
+      expect(
+        tester.getRect(tile).contains(tester.getRect(label).topLeft),
+        isTrue,
+      );
+      expect(
+        tester.getRect(tile).contains(tester.getRect(label).bottomRight),
+        isTrue,
+      );
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+  });
 }
