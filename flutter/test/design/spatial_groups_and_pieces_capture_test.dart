@@ -382,13 +382,14 @@ void main() {
     closeCaptureHost();
   });
 
-  testWidgets('capture native memory field previews', (tester) async {
+  testWidgets('capture native memory and attention field previews', (tester) async {
     for (final (slug, levelSave, level, preview, start) in [
       ('memory-matrix', 'memory_matrix', 5, 'mm-setup-preview-5-static', 'mm-start'),
       ('n-back', 'n_back', 2, 'nb-setup-preview-2', 'game-start'),
       ('corsi', 'corsi', 4, 'corsi-setup-4', 'game-start'),
       ('spatial-span', 'spatial_span', 3, 'spatial-span-setup-3', 'показать-ряд'),
       ('digit-span', 'digit_span_all', 7, 'digit-span-setup-7-all', 'ds-start'),
+      ('schulte', 'schulte_table', 19, 'schulte-setup-19', 'game-start'),
     ]) {
       final route = '/games/$slug';
       GamePreset.set({'hubModePicked': '1'});
@@ -399,6 +400,7 @@ void main() {
           'psygames_${levelSave}_stars_nzt48': '{"${level - 1}":3}',
           for (final rule in ['grid6', 'fast', 'two_series', 'decoys'])
             LevelRules.seenKey('memory_matrix', rule): '1',
+          LevelRules.seenKey('schulte_table', 'timelimit'): '1',
         },
       );
       final field = find.byKey(Key(preview));

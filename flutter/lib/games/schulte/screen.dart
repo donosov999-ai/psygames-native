@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show Random, min;
 
 import 'package:flutter/material.dart';
 
@@ -12,6 +13,7 @@ import '../../shell/l10n.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_map.dart';
@@ -450,6 +452,14 @@ class _SchulteScreenState extends State<SchulteScreen> {
     final text = Theme.of(context).textTheme;
     final cfg = _cfg;
     final small = text.bodySmall;
+    final sample = personalSetup
+        ? SchulteGame(
+            level: g.level,
+            alphabet: g.alphabet,
+            override: g.params,
+            rnd: Random(29 + g.level),
+          )
+        : null;
     return SetupScroll(
       height: height,
       onStart: _start,
@@ -459,6 +469,12 @@ class _SchulteScreenState extends State<SchulteScreen> {
           GameSetupLead(
             slug: 'schulte',
             icon: Icons.grid_on,
+            preview: Semantics(
+              key: ValueKey('schulte-setup-${g.level}'),
+              label: L.f('schulteGridSize', {'n': '${g.size}'}),
+              excludeSemantics: true,
+              child: _SchulteBoard(game: sample!, preview: true),
+            ),
             trail: _isFree ? null : LadderSetupTrail(
               ladder: _ladder,
               current: _ladder.level,
@@ -594,10 +610,17 @@ class _SchulteScreenState extends State<SchulteScreen> {
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final personalSetup = _phase == _Phase.ready && !GamePreset.isWarmup && !GamePreset.isTransit;
     final showLiveHud = !personalSetup && _phase != _Phase.done;
+    final limit = _limitSec;
     return GameShell(
       allowPause: showLiveHud || GamePreset.isWarmup,
       startAction: personalSetup ? GameStartAction(onTap: _start) : null,
       title: _title,
+      timeProgress: _phase == _Phase.playing && limit != null
+          ? GameTimeProgress(
+              elapsedMs: _elapsed.inMilliseconds,
+              totalMs: (limit * 1000).round(),
+            )
+          : null,
       // «Свободно» — партия не по лестнице: ни карты уровней, ни «проще / сложнее» в паузе (каркас сам
       // убирает их при `levelMap: false`) — выбор двигал бы лестницу, по которой эта партия не идёт.
       levelMap: !_isFree,
@@ -794,42 +817,9 @@ class _Field extends StatelessWidget {
       children: [
         Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: goal),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, c) {
-              // 🔴 Сторона берётся от МЕНЬШЕГО из высоты каркаса и ширины. Высота
-              // здесь — та, что осталась под полем, а не высота окна.
-              final side = ((c.maxHeight < c.maxWidth ? c.maxHeight : c.maxWidth) - 12)
-                  .clamp(0.0, double.infinity);
-              final n = game.size;
-              final cell = side / n;
-              return Align(
-                alignment: Alignment.topCenter,
-                child: SizedBox(
-                  width: side,
-                  height: side,
-                  child: Column(
-                    children: [
-                      for (var row = 0; row < n; row++)
-                        SizedBox(
-                          height: cell,
-                          child: Row(
-                            children: [
-                              for (var col = 0; col < n; col++)
-                                _Cell(
-                                  index: row * n + col,
-                                  size: cell,
-                                  game: game,
-                                  enabled: phase == _Phase.playing && ruleRevealed,
-                                  onTap: onTap,
-                                ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              );
-            },
+          child: _SchulteBoard(
+            game: game,
+            onTap: phase == _Phase.playing && ruleRevealed ? onTap : null,
           ),
         ),
       ],
@@ -837,20 +827,64 @@ class _Field extends StatelessWidget {
   }
 }
 
+class _SchulteBoard extends StatelessWidget {
+  const _SchulteBoard({required this.game, this.onTap, this.preview = false});
+
+  final SchulteGame game;
+  final void Function(int)? onTap;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, box) {
+      // The board fits the space left by the shell, not the full window.
+      final side = (min(box.maxHeight, box.maxWidth) - 12).clamp(0.0, double.infinity);
+      final n = game.size;
+      final cell = side / n;
+      return Align(
+        alignment: preview ? Alignment.center : Alignment.topCenter,
+        child: SizedBox.square(
+          dimension: side,
+          child: Column(
+            children: [
+              for (var row = 0; row < n; row++)
+                SizedBox(
+                  height: cell,
+                  child: Row(
+                    children: [
+                      for (var col = 0; col < n; col++)
+                        _Cell(
+                          index: row * n + col,
+                          size: cell,
+                          game: game,
+                          onTap: onTap,
+                          preview: preview,
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class _Cell extends StatelessWidget {
   const _Cell({
     required this.index,
     required this.size,
     required this.game,
-    required this.enabled,
     required this.onTap,
+    required this.preview,
   });
 
   final int index;
   final double size;
   final SchulteGame game;
-  final bool enabled;
-  final void Function(int) onTap;
+  final void Function(int)? onTap;
+  final bool preview;
 
   /// Цвет клетки — помеха, а не правило (ось «двойная задача»). Он закреплён за
   /// ЗНАЧЕНИЕМ, а не за местом: на убегающей цели клетки меняются местами, и
@@ -866,6 +900,15 @@ class _Cell extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final value = game.items[index];
     final tint = _tint(scheme);
+    final label = Text(
+      '$value',
+      style: TextStyle(
+        fontSize: size * 0.42,
+        fontWeight: FontWeight.w700,
+        // Найденное в группах гаснет, чтобы глаз шёл по оставшимся.
+        color: game.isFound(index) ? (tint ?? scheme.onSurface).withValues(alpha: 0.3) : (tint ?? scheme.onSurface),
+      ),
+    );
     return SizedBox(
       width: size,
       height: size,
@@ -875,20 +918,10 @@ class _Cell extends StatelessWidget {
           color: scheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(8),
           child: InkWell(
-            key: Key('клетка$index'),
+            key: Key(preview ? 'schulte-preview-cell-$index' : 'клетка$index'),
             borderRadius: BorderRadius.circular(8),
-            onTap: enabled ? () => onTap(index) : null,
-            child: Center(
-              child: Text(
-                '$value',
-                style: TextStyle(
-                  fontSize: size * 0.42,
-                  fontWeight: FontWeight.w700,
-                  // Найденное в группах гаснет (веб: `isFound`), чтобы глаз шёл по оставшимся.
-                  color: game.isFound(index) ? (tint ?? scheme.onSurface).withValues(alpha: 0.3) : (tint ?? scheme.onSurface),
-                ),
-              ),
-            ),
+            onTap: onTap == null ? null : () => onTap!(index),
+            child: Center(child: preview ? FittedBox(fit: BoxFit.scaleDown, child: label) : label),
           ),
         ),
       ),

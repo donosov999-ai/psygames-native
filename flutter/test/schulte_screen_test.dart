@@ -5,6 +5,7 @@ import 'package:psygames_flutter/shell/boss_round.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
@@ -331,10 +332,13 @@ void main() {
       // Правило Дениса 06.09.2026: с 19-го на таблицу 150 с, с каждым уровнем на 4 % меньше.
       final limit = '150 ${L.t('secShort')}';
       final timeUp = L.f('schulteResultTimeUp', {'limit': limit});
+      final timer = find.byType(GameTimeStrip);
       await openAt(tester, 19);
       expect(find.text('${L.t('time')}: $limit'), findsOneWidget);
+      expect(timer, findsNothing, reason: 'ход времени не показан до начала');
       await tester.tap(find.text(L.t('start')));
       await tester.pump();
+      expect(tester.widget<GameTimeStrip>(timer).progress.totalMs, 150000);
       expect(
         find.textContaining('/ $limit'),
         findsOneWidget,
@@ -345,7 +349,9 @@ void main() {
       ); // ось 9: правило объявлено
       await tester.pump(const Duration(seconds: 148));
       expect(find.text(timeUp), findsNothing, reason: 'до лимита партия идёт');
+      expect(tester.widget<GameTimeStrip>(timer).progress.fraction, greaterThan(0.95));
       await tester.pump(const Duration(seconds: 2));
+      expect(timer, findsNothing, reason: 'на результате нет активного таймера');
       expect(
         find.text(timeUp),
         findsOneWidget,
@@ -384,6 +390,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1600));
       await tester.pump(const Duration(seconds: 200));
+      expect(find.byType(GameTimeStrip), findsNothing);
       expect(
         find.text(L.t('retry')),
         findsNothing,

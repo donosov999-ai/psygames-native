@@ -110,6 +110,27 @@ void main() {
     }
   });
 
+  testWidgets('неигровое превью повторяет размер и цветовые группы выбранной таблицы', (tester) async {
+    await open(tester);
+    final preview = chip('schulte-setup-1');
+    final cells = find.descendant(of: preview, matching: find.byType(InkWell));
+    expect(cells, findsNWidgets(25));
+    expect(chip('setup-level-trail'), findsOneWidget);
+
+    await pick(tester, 'schulte-mode-free');
+    await pick(tester, 'schulte-size-10');
+    await pick(tester, 'schulte-groups-4');
+    expect(chip('setup-level-trail'), findsNothing);
+    expect(cells, findsNWidgets(100));
+    expect(tester.widgetList<InkWell>(cells).every((c) => c.onTap == null), isTrue);
+    final texts = find.descendant(of: preview, matching: find.byType(Text));
+    expect(tester.widgetList<Text>(texts).map((text) => text.style?.color).toSet(), hasLength(4));
+    await tester.pump(const Duration(seconds: 3));
+    expect(chip('цель'), findsNothing, reason: 'превью не запускает партию');
+    expect(reports, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('🔴 «Свободно» показывает все модификации веба понятными подписями', (tester) async {
     await open(tester);
     await pick(tester, 'schulte-mode-free');
