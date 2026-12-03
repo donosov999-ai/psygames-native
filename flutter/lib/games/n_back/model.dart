@@ -45,6 +45,8 @@ enum NbModality { single, dual }
 class NbLevelParams {
   const NbLevelParams({
     required this.n,
+    this.gridSize = 3,
+    this.farLures = false,
     required this.modality,
     required this.showMs,
     required this.gapMs,
@@ -54,6 +56,8 @@ class NbLevelParams {
 
   /// Глубина: с чем сравнивать — со стимулом n назад.
   final int n;
+  final int gridSize;
+  final bool farLures;
   final NbModality modality;
 
   /// Сколько горит клетка.
@@ -70,13 +74,19 @@ class NbLevelParams {
 
   /// L1–5: одиночный поток, N = уровень · L6–8: N = 5 быстрее · L9+: двойной поток,
   /// N растёт до 6; выше [nbVolumeTop] — интервал +200 мс за уровень и приманки до 0,45.
+  static int gridSizeFor(int level) => level >= 40 ? 9 : level >= 34 ? 7 : level >= 20 ? 5 : level >= 14 ? 4 : 3;
+
   static NbLevelParams of(int level) {
+    final gridSize = gridSizeFor(level);
+    final farLures = level >= 45;
+    if (level == 14 || level == 20 || level == 34 || level == 40) level -= 1;
     if (level <= 5) {
-      return NbLevelParams(n: level, modality: NbModality.single, showMs: 700, gapMs: 1100);
+      return NbLevelParams(n: level, gridSize: gridSize, modality: NbModality.single, showMs: 700, gapMs: 1100);
     }
     if (level <= 8) {
       final f = level - 5;
       return NbLevelParams(
+        gridSize: gridSize,
         n: 5,
         modality: NbModality.single,
         showMs: max(450, 700 - f * 80),
@@ -86,18 +96,23 @@ class NbLevelParams {
     final dl = level - 8;
     // Удержание (ось 3): в полосе оси 9 стоит, дальше растёт снова — одна ось на ступень.
     const switchFloorLevel = nbSwitchFrom + (nbSwitchStart - nbSwitchFloor);
-    final int holdLevels = level < nbSwitchFrom
-        ? max(0, level - nbVolumeTop)
-        : (nbSwitchFrom - 1 - nbVolumeTop) + max(0, level - switchFloorLevel);
+    // L41–43: only the depth-switch interval changes; retain L39 timing.
+    final timingLevel = level >= 45 ? max(40, level - 5) : level >= 41 ? max(39, level - 4) : level;
+    final int holdLevels = timingLevel < nbSwitchFrom
+        ? max(0, timingLevel - nbVolumeTop)
+        : (nbSwitchFrom - 1 - nbVolumeTop) + max(0, timingLevel - switchFloorLevel);
     final hold = holdLevels * 200;
     final lureRate = min(0.45, 0.2 + max(0, level - nbVolumeTop) * 0.02);
     return NbLevelParams(
+      gridSize: gridSize,
+      farLures: farLures,
       n: min(6, 1 + dl),
       modality: NbModality.dual,
       showMs: 700,
       gapMs: 1100 + hold,
       lureRate: lureRate,
-      switchEvery: level >= nbSwitchFrom ? max(nbSwitchFloor, nbSwitchStart - (level - nbSwitchFrom)) : null,
+      switchEvery: level >= 41 ? max(1, 4 - (level - 40)) :
+          level >= nbSwitchFrom ? max(nbSwitchFloor, nbSwitchStart - (level - nbSwitchFrom)) : null,
     );
   }
 }
@@ -159,21 +174,21 @@ List<int> nbPlanFor(int trials, int n, [int? switchEvery]) {
 /// пока посчитанное в готовом ряду не совпадёт с заказанным (40 попыток; не вышло — последняя
 /// сборка, а не падение посреди партии). Порт `buildNbackSequenceVar` один к одному, включая
 /// порядок вызовов ГПСЧ.
-NbackSequence buildNbackSequenceVar(int trials, List<int> nAt, int alphabet, NbRng rng, [double? lureRate]) {
+NbackSequence buildNbackSequenceVar(int trials, List<int> nAt, int alphabet, NbRng rng, [double? lureRate, bool farLures = false]) {
   final rate = lureRate ?? lureRateFor(nAt.reduce(max));
   NbackSequence? last;
   for (var attempt = 0; attempt < 40; attempt++) {
-    final built = _buildOnce(trials, nAt, alphabet, rng, rate);
+    final built = _buildOnce(trials, nAt, alphabet, rng, rate, farLures);
     last = built;
     if (countMatchesVar(built.items, nAt) == built.matchAt.length &&
-        countLuresVar(built.items, nAt) == built.lureAt.length) {
+        countLuresVar(built.items, nAt, farLures) == built.lureAt.length) {
       return built;
     }
   }
   return last!;
 }
 
-NbackSequence _buildOnce(int trials, List<int> nAt, int alphabet, NbRng rng, double lureRate) {
+NbackSequence _buildOnce(int trials, List<int> nAt, int alphabet, NbRng rng, double lureRate, bool farLures) {
   final items = List<int>.filled(trials, -1);
   // Совпадение возможно только с позиции глубины: доли считаются от них, а не от длины блока.
   final eligible = [for (var i = 0; i < trials; i++) if (i >= nAt[i]) i];
@@ -199,9 +214,10 @@ NbackSequence _buildOnce(int trials, List<int> nAt, int alphabet, NbRng rng, dou
     if (i - n >= 0) forbidden.add(items[i - n]);
     if (i - (n - 1) >= 0 && n - 1 > 0) forbidden.add(items[i - (n - 1)]);
     if (i - (n + 1) >= 0) forbidden.add(items[i - (n + 1)]);
+    if (farLures && i - 2 * n >= 0) forbidden.add(items[i - 2 * n]);
 
     if (isLure.contains(i)) {
-      final lags = _shuffle(rng, [n - 1, n + 1].where((lag) => lag > 0 && i - lag >= 0).toList());
+      final lags = _shuffle(rng, [n - 1, n + 1, if (farLures) 2 * n].where((lag) => lag > 0 && i - lag >= 0).toList());
       var placed = false;
       for (final lag in lags) {
         final value = items[i - lag];
@@ -237,18 +253,20 @@ int countMatchesVar(List<int> items, List<int> nAt) {
 /// Настоящее число приманок: повтор на лаге n±1, не являющийся совпадением.
 int countLures(List<int> items, int n) => countLuresVar(items, List.filled(items.length, n));
 
-/// То же для глубины на каждую позицию: лаги nAt[i] ± 1.
-int countLuresVar(List<int> items, List<int> nAt) {
+/// Ложное совпадение: соседний лаг либо включённый дальний 2N.
+/// Совпадение на N имеет приоритет, даже если совпал и другой лаг.
+bool nbIsLureAt(List<int> items, int i, int n, {bool farLures = false}) {
+  if (i - n >= 0 && items[i] == items[i - n]) return false;
+  return [n - 1, n + 1, if (farLures) 2 * n].any(
+    (lag) => lag > 0 && i - lag >= 0 && items[i] == items[i - lag],
+  );
+}
+
+/// То же для глубины на каждую позицию.
+int countLuresVar(List<int> items, List<int> nAt, [bool farLures = false]) {
   var c = 0;
   for (var i = 0; i < items.length; i++) {
-    final n = nAt[i];
-    if (i - n >= 0 && items[i] == items[i - n]) continue;
-    for (final lag in [n - 1, n + 1]) {
-      if (lag > 0 && i - lag >= 0 && items[i] == items[i - lag]) {
-        c += 1;
-        break;
-      }
-    }
+    if (nbIsLureAt(items, i, nAt[i], farLures: farLures)) c += 1;
   }
   return c;
 }
@@ -337,14 +355,16 @@ class NbackGame {
     required this.n,
     required this.trials,
     required this.modality,
+    this.gridSize = 3,
+    this.farLures = false,
     double? lureRate,
     int? switchEvery,
     NbRng? rng,
   })  : _rng = rng ?? Random().nextDouble,
         plan = nbPlanFor(trials, n, switchEvery) {
-    visual = buildNbackSequenceVar(trials, plan, nbCells, _rng, lureRate ?? lureRateFor(n));
+    visual = buildNbackSequenceVar(trials, plan, gridSize * gridSize, _rng, lureRate ?? lureRateFor(n), farLures);
     // Слуховой блок строится всегда, как в вебе: поток случайных чисел не зависит от режима.
-    audio = buildNbackSequenceVar(trials, plan, nbAudioLetters.length, _rng, lureRate ?? lureRateFor(n));
+    audio = buildNbackSequenceVar(trials, plan, nbAudioLetters.length, _rng, lureRate ?? lureRateFor(n), farLures);
   }
 
   /// Глубина уровня (метки отчёта, шаг зарядки); на пробе действует [nHere].
@@ -359,6 +379,8 @@ class NbackGame {
   /// На этой пробе глубина сменилась — экран объявляет «Теперь N-back».
   bool get switchedHere => index > 0 && index < plan.length && plan[index] != plan[index - 1];
   final int trials;
+  final int gridSize;
+  final bool farLures;
   final NbModality modality;
   final NbRng _rng;
   late final NbackSequence visual;

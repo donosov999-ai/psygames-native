@@ -20,10 +20,14 @@ void main() {
     expect(nbMatchRate, ref['matchRate']);
     final bad = <String>[];
     for (final l in (ref['levels'] as List).cast<Map<String, dynamic>>()) {
-      final p = NbLevelParams.of(l['level'] as int);
+      final level = l['level'] as int;
+      if (level >= 41) continue; // Flutter extends the depth axis beyond the web reference.
+      final sourceLevel = [14, 20, 34, 40].contains(level) ? level - 1 : level;
+      final source = (ref['levels'] as List).cast<Map<String, dynamic>>().firstWhere((e) => e['level'] == sourceLevel);
+      final p = NbLevelParams.of(level);
       final got = '${p.n} ${p.modality.name} ${p.showMs} ${p.gapMs} ${p.lureRate} ${p.switchEvery}';
-      final want = '${l['n']} ${l['modality']} ${l['showMs']} ${l['gapMs']} ${(l['lureRate'] as num?)?.toDouble()} '
-          '${l['switchEvery']}';
+      final want = '${source['n']} ${source['modality']} ${source['showMs']} ${source['gapMs']} ${(source['lureRate'] as num?)?.toDouble()} '
+          '${source['switchEvery']}';
       if (got != want) bad.add('L${l['level']}: $got ≠ $want');
     }
     expect(bad, isEmpty);
@@ -34,7 +38,7 @@ void main() {
     final clones = <String>[];
     for (var level = 1; level <= 60; level++) {
       final p = NbLevelParams.of(level);
-      final key = '${p.n} ${p.modality} ${p.showMs} ${p.gapMs} ${p.lureRate} ${p.switchEvery}';
+      final key = '${p.n} ${p.modality} ${p.showMs} ${p.gapMs} ${p.lureRate} ${p.switchEvery} ${NbLevelParams.gridSizeFor(level)} ${p.farLures}';
       if (seen.containsKey(key)) clones.add('L$level = L${seen[key]}');
       seen[key] = level;
     }
@@ -240,4 +244,72 @@ void main() {
     }
     expect(bad, isEmpty);
   });
+  test('grid grows on its own step and generator uses every position', () {
+    for (final entry in {1: 3, 13: 3, 14: 4, 20: 5, 34: 7, 40: 9}.entries) {
+      expect(NbLevelParams.gridSizeFor(entry.key), entry.value);
+    }
+    for (final level in [14, 20, 34, 40]) {
+      final before = NbLevelParams.of(level - 1), after = NbLevelParams.of(level);
+      expect([after.n, after.showMs, after.gapMs, after.switchEvery, after.lureRate],
+          [before.n, before.showMs, before.gapMs, before.switchEvery, before.lureRate]);
+    }
+    for (final side in [3, 4, 5, 7, 9]) {
+      final seen = <int>{};
+      var state = 123;
+      double rng() { state = (state * 9301 + 49297) % 233280; return state / 233280; }
+      for (var i = 0; i < 100; i++) {
+        final game = NbackGame(n: 3, trials: 20, modality: NbModality.single, gridSize: side, rng: rng);
+        seen.addAll(game.visual.items);
+        expect(game.visual.items, everyElement(inInclusiveRange(0, side * side - 1)));
+        expect(countMatchesVar(game.visual.items, game.plan), game.visual.matchAt.length);
+      }
+      expect(seen.length, side * side);
+    }
+  });
+
+  test('L41–43 switch depth faster without changing timing or grid', () {
+    final base = NbLevelParams.of(40);
+    for (final entry in {41: 3, 42: 2, 43: 1}.entries) {
+      final p = NbLevelParams.of(entry.key);
+      expect(p.switchEvery, entry.value);
+      expect([p.n, p.modality, p.showMs, p.gapMs, p.gridSize, p.lureRate],
+          [base.n, base.modality, base.showMs, base.gapMs, base.gridSize, base.lureRate]);
+    }
+    expect(nbPlanFor(8, 6, 1), [6, 5, 6, 5, 6, 5, 6, 5]);
+    expect(NbLevelParams.of(44).gapMs, greaterThan(base.gapMs));
+  });
+
+  test('2N lures appear without being scored as matches', () {
+    expect(NbLevelParams.of(44).farLures, isFalse);
+    expect(NbLevelParams.of(45).farLures, isTrue);
+    expect(NbLevelParams.of(45).gapMs, NbLevelParams.of(44).gapMs);
+    var far = 0;
+    for (var seed = 0; seed < 100; seed++) {
+      final game = NbackGame(n: 6, trials: 20, modality: NbModality.dual,
+          gridSize: 9, switchEvery: 1, lureRate: .45, farLures: true, rng: Random(seed).nextDouble);
+      for (var trial = 0; trial < game.trials; trial++) {
+        game.next();
+        final n = game.nHere;
+        if (trial >= 2 * n && game.visual.lureAt.contains(trial) &&
+            game.visual.items[trial] == game.visual.items[trial - 2 * n]) {
+          expect(game.isVisualMatch, isFalse);
+          expect(game.pressVisual(), NbPress.falseAlarm);
+        }
+        game.closeTrial();
+      }
+      for (final seq in [game.visual, game.audio]) {
+        expect(countMatchesVar(seq.items, game.plan), seq.matchAt.length);
+        expect(countLuresVar(seq.items, game.plan, true), seq.lureAt.length);
+        for (final i in seq.lureAt) {
+          final n = game.plan[i];
+          expect(seq.items[i] == seq.items[i - n], isFalse);
+          if (i >= 2 * n && seq.items[i] == seq.items[i - 2 * n] &&
+              (i < n - 1 || seq.items[i] != seq.items[i - (n - 1)]) &&
+              (i < n + 1 || seq.items[i] != seq.items[i - (n + 1)])) { far++; }
+        }
+      }
+    }
+    expect(far, greaterThan(0));
+  });
+
 }

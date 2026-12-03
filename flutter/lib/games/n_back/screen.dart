@@ -198,7 +198,10 @@ class _NBackScreenState extends State<NBackScreen> {
       // Ось 9: глубина меняется внутри партии (с L27). Шаг зарядки играет постоянную N.
       switchEvery = p.switchEvery;
     }
-    _game = NbackGame(n: n, trials: _trials, modality: modality, lureRate: lure, switchEvery: switchEvery, rng: _rng);
+    final personalLevel = int.tryParse(widget.state.get('psygames_n_back_level_${widget.state.activeProfile}') ?? '') ?? 1;
+    final gridLevel = GamePreset.progressive ? personalLevel : level;
+    final gridSize = GamePreset.isPreset ? 3 : NbLevelParams.of(gridLevel).gridSize;
+    _game = NbackGame(n: n, trials: _trials, modality: modality, gridSize: gridSize, farLures: !GamePreset.isPreset && p.farLures, lureRate: lure, switchEvery: switchEvery, rng: _rng);
     _phase = NbPhase.ready;
     _lit = false;
     _lastVisual = NbPress.ignored;
@@ -370,7 +373,7 @@ class _NBackScreenState extends State<NBackScreen> {
       startAction: home ? GameStartAction(onTap: _start) : null,
       levelRule: LevelRuleSpot(gameId: 'n_back', level: _ladder.level, state: widget.state, calm: calm),
       title: L.t('nBack'),
-      onLesson: () => openDemoLesson(context, title: L.t('nBack'), trials: nBackLessonTrials()),
+      onLesson: () => openDemoLesson(context, title: L.t('nBack'), trials: nBackLessonTrials(gridSize: g.gridSize)),
       hud: [
         // Глубина ТЕКУЩЕЙ пробы: с L27 она меняется внутри партии (ось 9).
         HudItem(label: 'N', value: '${g.nHere}', icon: Icons.layers_outlined),
@@ -384,7 +387,7 @@ class _NBackScreenState extends State<NBackScreen> {
         NbPhase.ready => _Ready(
             lead: home ? GameSetupLead.ranked(
               slug: 'n-back', icon: Icons.layers_outlined, ladder: _ladder,
-              preview: _NBackSetupPreview(level: _ladder.level, dual: g.dual),
+              preview: _NBackSetupPreview(level: _ladder.level, dual: g.dual, gridSize: g.gridSize),
               onPick: (level) => setState(() {
                 _ladder.selectForSetup(level);
                 _reset();
@@ -500,15 +503,16 @@ class _Ready extends StatelessWidget {
 
 /// A separate visual sample: never show the first real stimulus or speak here.
 class _NBackSetupPreview extends StatelessWidget {
-  const _NBackSetupPreview({required this.level, required this.dual});
+  const _NBackSetupPreview({required this.level, required this.dual, required this.gridSize});
 
   final int level;
   final bool dual;
+  final int gridSize;
 
   @override
   Widget build(BuildContext context) {
     final random = Random(level * 191);
-    final cell = random.nextInt(nbCells);
+    final cell = random.nextInt(gridSize * gridSize);
     final letter = nbAudioLetters[random.nextInt(nbAudioLetters.length)];
     return LayoutBuilder(builder: (_, box) => Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -517,6 +521,7 @@ class _NBackSetupPreview extends StatelessWidget {
           key: ValueKey('nb-setup-preview-$level'),
           side: min(130.0, min(box.maxHeight - 12, box.maxWidth * .6)),
           keyPrefix: 'setup-',
+          gridSize: gridSize,
           lit: cell,
         ),
         if (dual) ...[
@@ -547,7 +552,7 @@ class _Playing extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           _DepthRule(steps: game.nHere),
-          NbGrid(side: side, lit: lit ? game.cell : null),
+          NbGrid(side: side, gridSize: game.gridSize, lit: lit ? game.cell : null),
           if (game.dual)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -653,13 +658,14 @@ class _DepthRule extends StatelessWidget {
   }
 }
 
-/// Сетка 3×3 самой игры — она же в разборе и в решении.
+/// Сетка игры — размер совпадает с генератором партии.
 class NbGrid extends StatelessWidget {
-  const NbGrid({super.key, required this.side, this.lit, this.keyPrefix = '', this.mark});
+  const NbGrid({super.key, required this.side, this.gridSize = 3, this.lit, this.keyPrefix = '', this.mark});
 
   final double side;
+  final int gridSize;
 
-  /// Какая клетка горит (0–8); `null` — ни одна.
+  /// Какая клетка горит (0 до gridSize² − 1); `null` — ни одна.
   final int? lit;
 
   /// У сетки разбора свои ключи: разбор открывается поверх партии.
@@ -671,8 +677,8 @@ class NbGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const gap = 6.0;
-    final cellSide = (side - 2 * gap) / 3;
+    final gap = gridSize <= 3 ? 6.0 : 2.0;
+    final cellSide = (side - (gridSize - 1) * gap) / gridSize;
     return SizedBox(
       width: side,
       height: side,
@@ -680,7 +686,7 @@ class NbGrid extends StatelessWidget {
         spacing: gap,
         runSpacing: gap,
         children: [
-          for (var i = 0; i < nbCells; i++)
+          for (var i = 0; i < gridSize * gridSize; i++)
             Container(
               key: Key('${keyPrefix}nb-cell-$i'),
               width: cellSide,
@@ -871,7 +877,7 @@ class NbSolution extends StatelessWidget {
 
   Widget _solutionChip(BuildContext context, ColorScheme scheme, int i, List<int> items, int n) {
     final match = i >= n && items[i] == items[i - n];
-    final lure = !match && [n - 1, n + 1].any((lag) => lag > 0 && i - lag >= 0 && items[i] == items[i - lag]);
+    final lure = nbIsLureAt(items, i, n, farLures: game.farLures);
     final color = match ? const Color(0xFF2E9E5B) : (lure ? const Color(0xFFE0A030) : scheme.surfaceContainerHighest);
     final kind = match ? 'match' : (lure ? 'lure' : 'plain');
     return Semantics(
@@ -882,7 +888,7 @@ class NbSolution extends StatelessWidget {
         height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
-        // Номер клетки 1–9 слева направо, сверху вниз.
+        // Номер клетки слева направо, сверху вниз.
         child: Text('${items[i] + 1}', style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
     );
@@ -891,10 +897,11 @@ class NbSolution extends StatelessWidget {
 
 /// Пример разбора: короткий отрезок ряда на сетке игры и клетка, с которой сравнивают.
 class NbLessonArt extends StatelessWidget {
-  const NbLessonArt({super.key, required this.cells, required this.n});
+  const NbLessonArt({super.key, required this.cells, required this.n, this.gridSize = 3});
 
   /// Отрезок ряда; последняя клетка — та, на которой решают «жать или нет».
   final List<int> cells;
+  final int gridSize;
   final int n;
 
   /// Совпадение ли последняя клетка с той, что n назад, — по правилу самой игры.
@@ -911,9 +918,10 @@ class NbLessonArt extends StatelessWidget {
         for (var i = 0; i < cells.length; i++)
           NbGrid(
             key: Key('nb-lesson-step-$i'),
-            side: 72,
+            side: gridSize > 5 ? 116 : 72,
             lit: cells[i],
             keyPrefix: 'lesson-$i-',
+            gridSize: gridSize,
             mark: i == compareAt || i == cells.length - 1 ? cells[i] : null,
           ),
       ],
@@ -923,7 +931,7 @@ class NbLessonArt extends StatelessWidget {
 
 /// Отрезок блока длиной `n + 2`, кончающийся на позиции, где генератор игры поставил
 /// [want] — совпадение или приманку. Примеры берутся из того же генератора, что партия.
-List<int> _windowFor(int n, bool Function(List<int> items, int i) want, int seed) {
+List<int> _windowFor(int n, bool Function(List<int> items, int i) want, int seed, int gridSize) {
   for (var s = seed; s < seed + 50; s++) {
     // Поток на ЦЕЛОМ состоянии: на дроби он сходится к ≈0,22 и выдаёт почти одно и то же (01.10.2026).
     var st = s;
@@ -931,7 +939,7 @@ List<int> _windowFor(int n, bool Function(List<int> items, int i) want, int seed
       st = (st * 9301 + 49297) % 233280;
       return st / 233280;
     }
-    final seq = buildNbackSequence(20, n, nbCells, rng, n > 1 ? 0.3 : null);
+    final seq = buildNbackSequence(20, n, gridSize * gridSize, rng, n > 1 ? 0.3 : null);
     for (var i = n + 1; i < seq.items.length; i++) {
       if (want(seq.items, i)) return seq.items.sublist(i - n - 1, i + 1);
     }
@@ -944,13 +952,13 @@ List<int> _windowFor(int n, bool Function(List<int> items, int i) want, int seed
 ///   · глубина 2-back — держи две последние, сравнивай с той, что две назад;
 ///   · приманка — повтор на лаге n−1: похоже, но это не совпадение, не жми.
 /// Ответ каждого примера — по правилу партии (`NbLessonArt.isMatch`), примеры — из генератора.
-List<DemoTrial> nBackLessonTrials() {
-  final one = _windowFor(1, (it, i) => it[i] == it[i - 1], 11);
-  final two = _windowFor(2, (it, i) => it[i] == it[i - 2], 23);
-  final lure = _windowFor(2, (it, i) => it[i] == it[i - 1] && it[i] != it[i - 2], 37);
+List<DemoTrial> nBackLessonTrials({int gridSize = 3}) {
+  final one = _windowFor(1, (it, i) => it[i] == it[i - 1], 11, gridSize);
+  final two = _windowFor(2, (it, i) => it[i] == it[i - 2], 23, gridSize);
+  final lure = _windowFor(2, (it, i) => it[i] == it[i - 1] && it[i] != it[i - 2], 37, gridSize);
   return [
-    DemoTrial(text: '', sub: L.t('match'), rule: L.t('teachNbackMatch'), art: NbLessonArt(cells: one, n: 1)),
-    DemoTrial(text: '', sub: L.t('match'), rule: L.t('teachNbackDepth'), art: NbLessonArt(cells: two, n: 2)),
-    DemoTrial(text: '', rule: L.t('teachNbackLure'), art: NbLessonArt(cells: lure, n: 2)),
+    DemoTrial(text: '', sub: L.t('match'), rule: L.t('teachNbackMatch'), art: NbLessonArt(cells: one, n: 1, gridSize: gridSize)),
+    DemoTrial(text: '', sub: L.t('match'), rule: L.t('teachNbackDepth'), art: NbLessonArt(cells: two, n: 2, gridSize: gridSize)),
+    DemoTrial(text: '', rule: L.t('teachNbackLure'), art: NbLessonArt(cells: lure, n: 2, gridSize: gridSize)),
   ];
 }

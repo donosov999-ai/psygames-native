@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -93,7 +94,7 @@ void main() {
       st = (st * 9301 + 49297) % 233280;
       return st / 233280;
     }
-    await tester.pumpWidget(MaterialApp(home: NBackScreen(state: state, voice: layer, strings: strings, rng: rng)));
+    await tester.pumpWidget(MaterialApp(home: RepaintBoundary(key: const Key('nb-capture'), child: NBackScreen(state: state, voice: layer, strings: strings, rng: rng))));
     for (var i = 0; i < 5; i++) {
       await tester.pump();
     }
@@ -110,6 +111,85 @@ void main() {
     if (grids.isEmpty) return null;
     return (grids.first.widget as NbGrid).lit;
   }
+
+  for (final width in [312, 390]) {
+    for (final warmup in [false, true]) {
+      testWidgets('maximum grid fits $width warmup=$warmup', (tester) async {
+        await loadRoboto();
+        tester.view.physicalSize = Size(width.toDouble(), 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await boot(tester, level: 40, preset: warmup ? {'wu': '1', 'progress': '1'} : null,
+            extra: warmup ? {'psygames_n_back_warmup_level_nzt48': '3'} : {});
+        if (!warmup) { await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(); }
+        await tester.pump(const Duration(milliseconds: 650));
+        for (var tick = 0; tick < 2000; tick++) {
+          final button = find.byKey(const Key('nb-match'));
+          final grids = find.byType(NbGrid);
+          if (button.evaluate().isNotEmpty && grids.evaluate().isNotEmpty &&
+              tester.widget<FilledButton>(button).onPressed != null && tester.widget<NbGrid>(grids).lit != null) { break; }
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        final grid = find.byType(NbGrid);
+        expect(tester.widget<NbGrid>(grid).gridSize, 9);
+        expect(find.byKey(const Key('nb-cell-80')), findsOneWidget);
+        final bounds = tester.getRect(grid);
+        for (var i = 0; i < 81; i++) {
+          final cell = tester.getRect(find.byKey(Key('nb-cell-$i')));
+          final rowStart = tester.getRect(find.byKey(Key('nb-cell-${i ~/ 9 * 9}')));
+          expect(cell.top, closeTo(rowStart.top, 0.1), reason: 'cell $i must stay in row ${i ~/ 9}');
+          expect(cell.right, lessThanOrEqualTo(bounds.right + 0.1));
+          expect(cell.bottom, lessThanOrEqualTo(bounds.bottom + 0.1));
+        }
+        expect(tester.widget<NbGrid>(grid).lit, isNotNull);
+        final badge = find.byKey(const Key('nb-depth-rule'));
+        final button = find.byKey(const Key('nb-match'));
+        expect(badge.hitTestable(), findsOneWidget);
+        expect(button.hitTestable(), findsOneWidget);
+        expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+        expect(tester.getRect(badge).bottom, lessThanOrEqualTo(tester.getRect(grid).top));
+        expect(tester.takeException(), isNull);
+        final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+        if (dir != null) {
+          final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+          await tester.runAsync(() async {
+            final image = await boundary.toImage(pixelRatio: 1);
+            final data = await image.toByteData(format: ui.ImageByteFormat.png);
+            File('$dir/${warmup ? 'warmup' : 'game'}-$width.png').writeAsBytesSync(data!.buffer.asUint8List());
+            image.dispose();
+          });
+        }
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+
+  testWidgets('seven by seven follows the level; fixed assessment stays three by three', (tester) async {
+    await boot(tester, level: 34);
+    expect(tester.widget<NbGrid>(find.byType(NbGrid)).gridSize, 7);
+    expect(find.byKey(const Key('setup-nb-cell-48')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    expect(find.byKey(const Key('nb-cell-48')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await boot(tester, level: 40, preset: {'wu': '1', 'mode': '2-back'});
+    expect(tester.widget<NbGrid>(find.byType(NbGrid)).gridSize, 3);
+    expect(find.byKey(const Key('nb-cell-8')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('large grid is used in the lesson at narrow width', (tester) async {
+    await loadRoboto();
+    tester.view.physicalSize = const Size(312, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await boot(tester, level: 40);
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    final grids = find.byType(NbGrid);
+    expect(grids.evaluate().where((e) => (e.widget as NbGrid).gridSize == 9), isNotEmpty);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('settings show the real grid and dual letter without starting voice or trials', (tester) async {
     await boot(tester, level: 9, voice: true);
@@ -405,6 +485,26 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('L43 updates depth badge and switch announcement every trial', (tester) async {
+    await boot(tester, level: 43);
+    await tester.tap(find.text(L.t('start')));
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 6');
+    for (var i = 0; i < 200 && !hud(tester, 'N', '5'); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(hud(tester, 'N', '5'), isTrue);
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 5');
+    expect(find.text(L.t('nBackSwitchNow').replaceAll('{n}', '5')), findsOneWidget);
+    for (var i = 0; i < 200 && !hud(tester, 'N', '6'); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(hud(tester, 'N', '6'), isTrue);
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 6');
+    expect(find.text(L.t('nBackSwitchNow').replaceAll('{n}', '6')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('🔴 двойной поток с голосом: кнопки «Позиция» и «Звук» на языке интерфейса, буква и звучит, и видна',
       (tester) async {
     await boot(tester, level: 9, voice: true);
@@ -491,6 +591,25 @@ void main() {
     }
     await tester.tap(find.byKey(const Key('lesson-close')));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('solution marks a 2N lure but gives a true N match priority', (tester) async {
+    final game = NbackGame(
+      n: 2,
+      trials: 9,
+      modality: NbModality.single,
+      gridSize: 9,
+      farLures: true,
+    );
+    game.visual.items.setAll(0, [31, 7, 8, 2, 31, 9, 31, 1, 31]);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: NbSolution(game: game, onAgain: () {})),
+    ));
+    final labels = tester.widgetList<Semantics>(find.byType(Semantics))
+        .map((node) => node.properties.label)
+        .toList();
+    expect(labels, containsAll(['nb-sol-4-lure', 'nb-sol-8-match']));
+    expect(labels, isNot(contains('nb-sol-8-lure')));
   });
 
   // Кадр 07.10.2026, 2.56.15 на 360 пт: подсказка двойного потока обрезана на en / ru / es —

@@ -241,7 +241,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
     return 'warmup';
   };
 
-  const beginPlaylist = useCallback((requested: PlaylistMeta, localSpatial = false) => {
+  const beginPlaylist = useCallback((requested: PlaylistMeta, localSpatial = false, entry: 'replace' | 'push' = 'replace') => {
     const meta = prepareWarmup(requested, profile.id);
     cancelPending(); lifecycleRef.current += 1; terminalClaimsRef.current.clear();
     acceptedSessionsRef.current.clear(); recordedSessionsRef.current.clear();
@@ -252,10 +252,13 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
       warmupId, attemptOwner, profileId: profile.id,
       sessionTag: localSpatial ? null : meta.slot === 'night' ? 'manual' : trackToTag(meta.track),
     });
-    if (!meta.steps.length) router.replace('/warmup-complete' as any);
-    else router.replace({ pathname: meta.steps[0].game_route,
+    const first = !meta.steps.length ? '/warmup-complete' : { pathname: meta.steps[0].game_route,
       params: { ...stepToParams(meta.steps[0], meta.slot, meta.track), ...ownerParams(attemptOwner) },
-    } as any);
+    };
+    // The native shortcut has no launcher in the web history. Push the first
+    // step so it does not replace the page underneath the native hub.
+    if (entry === 'push') router.push(first as any);
+    else router.replace(first as any);
   }, [cancelPending, install, router, profile.id]);
 
   /**
@@ -300,9 +303,13 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
     startSlotPlaylist({ ...resolveSlotPlaylist(profile, 'day', getCurrentWeekday(), duration, allow, warmupSource), вид: 'слот' });
   }, [startSlotPlaylist, profile, allow, warmupSource]);
 
+  const launchNight = useCallback((duration: Длительность, entry: 'replace' | 'push') => {
+    beginPlaylist({ ...resolveSlotPlaylist(profile, 'night', getCurrentWeekday(), duration, undefined, warmupSource), вид: 'слот' }, false, entry);
+  }, [beginPlaylist, profile, warmupSource]);
+
   const startNight = useCallback((duration: Длительность = 5) => {
-    startSlotPlaylist({ ...resolveSlotPlaylist(profile, 'night', getCurrentWeekday(), duration, undefined, warmupSource), вид: 'слот' });
-  }, [startSlotPlaylist, profile, warmupSource]);
+    launchNight(duration, 'replace');
+  }, [launchNight]);
 
   /**
    * Готовый набор: своя серия, серия развилки, тема хаба — и повтор с итога.
@@ -623,6 +630,12 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === 'undefined') return;
     const w = window as unknown as Record<string, unknown>;
     const api = {
+      /** Start from the Flutter hub without mounting the legacy launcher page. */
+      startNight: (duration: unknown) => {
+        if (stateRef.current.active) return false;
+        launchNight(duration === 10 || duration === 15 ? duration : 5, 'push');
+        return true;
+      },
       /** Оболочка вести не взялась (экрана уже нет и т. п.) — обычный веб-переход. */
       advance: (fromIdx: number, expected: unknown) => advanceOwned(fromIdx, parseWarmupOwner(expected)),
       goTo: (idx: number, expected: unknown) => goToStep(idx, parseWarmupOwner(expected)),
@@ -642,7 +655,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
     };
     w.__psyWarmupHost = api;
     return () => { if (w.__psyWarmupHost === api) delete w.__psyWarmupHost; };
-  }, [advanceOwned, goToStep, retryStep, replaceOwned, stopOwned, owner, currentInfo, canNavigateAfterStop, router]);
+  }, [advanceOwned, goToStep, retryStep, replaceOwned, stopOwned, owner, currentInfo, canNavigateAfterStop, router, launchNight]);
   useEffect(() => () => {
     cancelPending(); lifecycleRef.current += 1; stateRef.current = emptyState;
   }, [cancelPending]);
