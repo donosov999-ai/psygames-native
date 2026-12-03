@@ -172,11 +172,15 @@ SequenceLevel? progressionLevel(
     return _pair(6, chars);
   }
   if (level <= 48) {
-    final marks = latin.runes.skip(26).map(String.fromCharCode).toList();
+    final marks = latin.runes
+        .where((rune) => rune > 127)
+        .map(String.fromCharCode)
+        .toList();
+    if (marks.isEmpty) {
+      marks.addAll(['Á', 'Ä', 'Ç', 'É', 'Ñ', 'Ö', 'Ü']);
+    }
     final selected = level == 47
         ? _latin
-        : marks.isEmpty
-        ? 'OQCGDIJLTUVWMNPEFRSAHBKXYZ'
         : <String>[
             ...marks,
             ..._latin.runes.map(String.fromCharCode),

@@ -59,6 +59,28 @@ void main() {
     }
   });
 
+  test(
+    'level 48 includes accented Latin signs in every interface language',
+    () {
+      for (final locale in L.locales) {
+        final signs = progressionLevel(48, locale: locale)!.rows.single.signs;
+        expect(
+          signs.any((sign) => sign.glyph.runes.first > 127),
+          isTrue,
+          reason: locale,
+        );
+        expect(signs.toSet().length, 25, reason: locale);
+      }
+      expect(
+        progressionLevel(
+          48,
+          locale: 'es',
+        )!.rows.single.signs.map((sign) => sign.glyph),
+        contains('Ñ'),
+      );
+    },
+  );
+
   test('every pair of selectable scripts completes levels 51, 54 and 55', () {
     for (final first in progressionScripts) {
       for (final second in progressionScripts) {
