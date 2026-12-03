@@ -414,8 +414,8 @@ class _Table extends StatelessWidget {
             count: board.length, compact: tap == null);
         return Center(
           child: SizedBox(
-            key: Key(tap == null ? 'set-setup-table' : 'стол'),
-            width: t.card * setColumns + t.gap * (setColumns - 1),
+            key: tap == null ? const Key('set-setup-table') : const Key('стол'),
+            width: t.card * t.columns + t.gap * (t.columns - 1),
             child: Wrap(
               spacing: t.gap,
               runSpacing: t.gap,
@@ -423,7 +423,7 @@ class _Table extends StatelessWidget {
               children: [
                 for (var i = 0; i < board.length; i += 1)
                   GestureDetector(
-                    key: Key(tap == null ? 'set-setup-card-$i' : 'карта$i'),
+                    key: tap == null ? Key('set-setup-card-$i') : Key('карта$i'),
                     onTap: tap == null ? null : () => tap(i),
                     child: Container(
                       width: t.card,
