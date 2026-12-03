@@ -324,6 +324,27 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
     );
   }
 
+  Widget _setupField(int level, TrailLevel params) {
+    const size = Size(256, 200);
+    final layout = trailMakeNodes(
+      params.mode, params.count, L.locale, size.width, size.height,
+      math.Random(20261203 + level),
+    );
+    return FittedBox(
+      key: const Key('trail-setup-field'),
+      fit: BoxFit.scaleDown,
+      child: _Canvas(
+        game: TrailGame(layout),
+        size: size,
+        drag: null,
+        onTap: null,
+        onDrag: null,
+        onDragEnd: null,
+        keyPrefix: 'trail-setup',
+      ),
+    );
+  }
+
   Widget _readyCard(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final selected = _setupLevel ?? _ladder.level;
@@ -347,6 +368,8 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
                 GameSetupLead(
                   slug: 'trail-making',
                   icon: Icons.polyline_outlined,
+                  preview: _setupField(selected, p),
+                  previewHeight: 216,
                   trail: LadderSetupTrail(
                     ladder: _ladder,
                     current: selected,
@@ -405,6 +428,7 @@ class _Canvas extends StatelessWidget {
     required this.onTap,
     required this.onDrag,
     required this.onDragEnd,
+    this.keyPrefix = 'trail',
   });
 
   final TrailGame game;
@@ -412,7 +436,8 @@ class _Canvas extends StatelessWidget {
   final Offset? drag;
   final void Function(int index)? onTap;
   final void Function(Offset at)? onDrag;
-  final VoidCallback onDragEnd;
+  final VoidCallback? onDragEnd;
+  final String keyPrefix;
 
   @override
   Widget build(BuildContext context) {
@@ -422,11 +447,11 @@ class _Canvas extends StatelessWidget {
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 3)),
       child: GestureDetector(
-        key: const Key('trail-canvas'),
+        key: Key('$keyPrefix-canvas'),
         behavior: HitTestBehavior.opaque,
         onPanStart: onDrag == null ? null : (d) => onDrag!(d.localPosition),
         onPanUpdate: onDrag == null ? null : (d) => onDrag!(d.localPosition),
-        onPanEnd: (_) => onDragEnd(),
+        onPanEnd: onDragEnd == null ? null : (_) => onDragEnd!(),
         onPanCancel: onDragEnd,
         child: Container(
           width: size.width,
@@ -442,7 +467,7 @@ class _Canvas extends StatelessWidget {
                   width: l.size,
                   height: l.size,
                   child: TrailNodeDot(
-                    key: Key('trail-node-$i'),
+                    key: Key('$keyPrefix-node-$i'),
                     label: l.nodes[i].label,
                     size: l.size,
                     done: i < game.current,

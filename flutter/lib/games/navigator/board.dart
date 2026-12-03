@@ -28,17 +28,17 @@ Color navigatorOn(Color background) =>
     ? Colors.white
     : Colors.black;
 
-/// Глифы кнопок ответа — те же, что у веба; ими же подписан ответ в разборе.
+/// Глифы для текстовых ответов в разборе.
 const navigatorDirectionGlyphs = {
   Cardinal.north: '↑',
   Cardinal.east: '→',
   Cardinal.south: '↓',
   Cardinal.west: '←',
 };
-const navigatorTurnGlyphs = {
-  Turn.left: '↰',
-  Turn.straight: '↑',
-  Turn.right: '↱',
+const _turnIcons = {
+  Turn.left: Icons.turn_left_rounded,
+  Turn.straight: Icons.arrow_upward_rounded,
+  Turn.right: Icons.turn_right_rounded,
 };
 const navigatorHomeGlyphs = {
   HomeSector.north: '↑',
@@ -370,42 +370,25 @@ class NavigatorChoices extends StatelessWidget {
       'south-west': PadDirection.downLeft,
       'south-east': PadDirection.downRight,
     };
-    final items = <({String id, String glyph, String label, Object value})>[
-      if (round.mode == NavigatorMode.routeRecall)
-        for (final d in Cardinal.values)
-          (
-            id: d.wire,
-            glyph: navigatorDirectionGlyphs[d]!,
-            label: strings.direction(d),
-            value: d,
-          ),
-      if (round.mode == NavigatorMode.turnSequence)
-        for (final t in Turn.values)
-          (
-            id: t.wire,
-            glyph: navigatorTurnGlyphs[t]!,
-            label: strings.turn(t),
-            value: t,
-          ),
-      if (round.mode == NavigatorMode.homeDirection)
-        for (final h in HomeSector.values)
-          (
-            id: h.wire,
-            glyph: navigatorHomeGlyphs[h]!,
-            label: strings.home(h),
-            value: h,
-          ),
-    ];
     if (round.mode != NavigatorMode.turnSequence) {
       return DirectionPad(slots: {
-        for (final item in items)
-          positions[item.id]!: DirectionPadAction(
-            key: Key('nav-choice-${item.id}'),
-            label: item.label,
-            onPressed: () => onAnswer(item.value),
-          ),
+        if (round.mode == NavigatorMode.routeRecall)
+          for (final direction in Cardinal.values)
+            positions[direction.wire]!: DirectionPadAction(
+              key: Key('nav-choice-${direction.wire}'),
+              label: strings.direction(direction),
+              onPressed: () => onAnswer(direction),
+            )
+        else
+          for (final sector in HomeSector.values)
+            positions[sector.wire]!: DirectionPadAction(
+              key: Key('nav-choice-${sector.wire}'),
+              label: strings.home(sector),
+              onPressed: () => onAnswer(sector),
+            ),
       });
     }
+    const items = Turn.values;
     return LayoutBuilder(
       builder: (context, c) {
         const gap = 8.0;
@@ -427,10 +410,10 @@ class NavigatorChoices extends StatelessWidget {
                     if (j > 0) const SizedBox(width: gap),
                     Expanded(
                       child: _ChoiceButton(
-                        key: Key('nav-choice-${row[j].id}'),
-                        glyph: row[j].glyph,
-                        label: row[j].label,
-                        onPressed: () => onAnswer(row[j].value),
+                        key: Key('nav-choice-${row[j].wire}'),
+                        icon: _turnIcons[row[j]]!,
+                        label: strings.turn(row[j]),
+                        onPressed: () => onAnswer(row[j]),
                       ),
                     ),
                   ],
@@ -448,12 +431,12 @@ class NavigatorChoices extends StatelessWidget {
 class _ChoiceButton extends StatelessWidget {
   const _ChoiceButton({
     super.key,
-    required this.glyph,
+    required this.icon,
     required this.label,
     required this.onPressed,
   });
 
-  final String glyph;
+  final IconData icon;
   final String label;
   final VoidCallback onPressed;
 
@@ -480,15 +463,7 @@ class _ChoiceButton extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      glyph,
-                      style: const TextStyle(
-                        fontSize: 25,
-                        height: 1.16,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF2563EB),
-                      ),
-                    ),
+                    Icon(icon, size: 25, color: const Color(0xFF2563EB)),
                     const SizedBox(height: 2),
                     Text(
                       label,
@@ -572,14 +547,10 @@ class NavigatorTurnStudy extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            navigatorTurnGlyphs[round.turns[i]]!,
-                            style: TextStyle(
-                              fontSize: compact ? 24 : 30,
-                              height: 1.13,
-                              fontWeight: FontWeight.w900,
-                              color: ink,
-                            ),
+                          Icon(
+                            _turnIcons[round.turns[i]]!,
+                            size: compact ? 24 : 30,
+                            color: ink,
                           ),
                           Text(
                             '${i + 1}',

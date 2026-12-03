@@ -106,14 +106,44 @@ void main() {
     GamePreset.set({'hubLevelSetup': '1'});
     await state.set('psygames_navigator_level_nzt48', '3');
     await state.set('psygames_navigator_stars_nzt48', '{"1":3,"2":2}');
-    await open(tester);
+    await open(tester, window: const Size(312, 650));
     expect(find.byKey(const Key('setup-level-stars-2')), findsOneWidget);
     expect(shown('nav-setup-mode-route-recall'), isTrue);
     expect(shown('nav-setup-mode-turn-sequence'), isTrue);
     expect(shown('nav-setup-mode-home-direction'), isTrue);
+    final preview = find.byKey(const Key('nav-setup-field'));
+    expect(preview, findsOneWidget);
+    expect(shown('nav-play'), isFalse);
+    expect(shown('nav-ready'), isFalse);
+    final original = state.snapshot();
+    await tester.tapAt(tester.getCenter(preview));
+    await tester.pump(const Duration(seconds: 20));
+    expect(state.snapshot(), original);
+    expect(reports, isEmpty);
     await press(tester, 'nav-setup-mode-turn-sequence');
+    final example = tester.widget<NavigatorTurnStudy>(
+      find.descendant(of: preview, matching: find.byType(NavigatorTurnStudy)),
+    ).session;
+    expect(example.phase, NavigatorPhase.rules);
+    expect(example.startedAt, isNull);
+    expect(example.config.level, 2);
+    expect(
+      find.descendant(of: preview, matching: find.byType(Icon)),
+      findsNWidgets(example.round.turns.length),
+    );
     expect(state.get('psygames_navigator_level_nzt48'), '3');
-    await toRecall(tester);
+    await press(tester, 'nav-start');
+    expect(preview, findsNothing);
+    final playing = tester.widget<NavigatorTurnStudy>(
+      find.byType(NavigatorTurnStudy),
+    ).session;
+    expect(playing.config.seed, isNot(example.config.seed));
+    expect(playing.phase, NavigatorPhase.study);
+    await press(tester, 'nav-ready');
+    for (var i = 0; i < 5 && shown('nav-continue'); i++) {
+      await press(tester, 'nav-continue');
+    }
+    expect(shown('nav-swipe'), isTrue);
     expect(shown('setup-level-trail'), isFalse);
     expect(LevelLadder.current?.level, 2);
     expect(state.get('psygames_navigator_level_nzt48'), '3');
@@ -129,6 +159,7 @@ void main() {
     });
     await open(tester);
     expect(shown('nav-start'), isFalse);
+    expect(shown('nav-setup-field'), isFalse);
     expect(shown('setup-level-trail'), isFalse);
     expect(shown('nav-play'), isTrue);
     expect(shown('nav-ready'), isTrue);

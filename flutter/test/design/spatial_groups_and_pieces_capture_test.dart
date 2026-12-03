@@ -187,6 +187,30 @@ void main() {
     expect(tester.takeException(), isNull, reason: name);
   }
 
+  testWidgets('capture Navigator and Trail Making setup boards', (tester) async {
+    for (final (slug, gameId, level, label, prefix) in [
+      ('navigator', 'navigator', 1, 'route', 'nav'),
+      ('navigator', 'navigator', 2, 'turns', 'nav'),
+      ('navigator', 'navigator', 3, 'home-direction', 'nav'),
+      ('trail-making', 'trail_making', 1, 'numbers', 'trail'),
+      ('trail-making', 'trail_making', 8, 'numbers-and-letters', 'trail'),
+    ]) {
+      GamePreset.clear();
+      LevelLadder.newScreen();
+      final route = '/games/$slug';
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[route]!,
+        saves: {'psygames_${gameId}_level_nzt48': '$level'},
+      );
+      expect(find.byKey(Key('$prefix-setup-field')), findsOneWidget);
+      expect(find.byKey(Key('$prefix-start')).hitTestable(), findsOneWidget);
+      await frame(tester, key, 'setup-$slug-$label');
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture chess game setup boards', (tester) async {
     for (final (slug, prefix) in [
       ('chess-blind', 'cb'),

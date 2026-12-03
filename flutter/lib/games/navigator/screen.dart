@@ -74,6 +74,7 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
   late final _hubSetup = showPersonalGameHome(true);
   int? _setupLevel;
   bool _modePractice = false;
+  NavigatorSession? _setupExample;
 
   num _now() => widget.now?.call() ?? _clock.elapsedMicroseconds / 1000;
 
@@ -243,6 +244,33 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     );
   }
 
+  Widget _setupField(NavigatorStrings strings, int level) {
+    var example = _setupExample;
+    if (example == null || example.config.level != level) {
+      // The ranked route is fixed for the level. Never show that route
+      // in setup, where the player could study it outside the round.
+      example = _setupExample = createNavigatorSession(
+        NavigatorSessionConfig(seed: 'navigator-setup-$level', level: level),
+      );
+    }
+    return FittedBox(
+      key: const Key('nav-setup-field'),
+      fit: BoxFit.scaleDown,
+      child: example.round.mode == NavigatorMode.turnSequence
+          ? SizedBox(
+              width: 290,
+              child: NavigatorTurnStudy(session: example, strings: strings, compact: true),
+            )
+          : NavigatorMap(
+              session: example,
+              strings: strings,
+              side: 208,
+              showRoute: true,
+              showCurrent: false,
+            ),
+    );
+  }
+
   Widget _field(BuildContext context, double h, NavigatorStrings s, NavigatorSession session, bool showDirections) {
     switch (session.phase) {
       case NavigatorPhase.rules:
@@ -257,6 +285,8 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
                 GameSetupLead(
                   slug: 'navigator',
                   icon: Icons.explore_outlined,
+                  preview: _setupField(s, selected),
+                  previewHeight: 224,
                   trail: LadderSetupTrail(
                     ladder: _ladder,
                     current: selected,
@@ -674,7 +704,7 @@ List<DemoTrial> navigatorLessonTrials(NavigatorStrings s) {
     DemoTrial(
       text: '',
       art: map(turns),
-      answer: turns.round.turns.map((t) => '${navigatorTurnGlyphs[t]} ${s.turn(t)}').join(' · '),
+      answer: turns.round.turns.map(s.turn).join(' · '),
       rule: L.t('teachNavigatorTurns'),
     ),
     DemoTrial(

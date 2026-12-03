@@ -74,14 +74,29 @@ void main() {
     GamePreset.set({'hubLevelSetup': '1'});
     await state.set('psygames_trail_making_level_nzt48', '3');
     await state.set('psygames_trail_making_stars_nzt48', '{"1":3}');
-    await open(tester);
+    await open(tester, window: const Size(312, 650));
     expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
     expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
     final original = state.snapshot();
+    final preview = find.byKey(const Key('trail-setup-field'));
+    expect(preview, findsOneWidget);
+    expect(find.byKey(const Key('trail-node-0')), findsNothing);
+    expect(nodeCount(), trailLevelParams(3).totalNodes);
+    await tester.tapAt(tester.getCenter(preview));
+    await tester.pump(const Duration(seconds: 20));
+    expect(state.snapshot(), original);
+    expect(reports, isEmpty);
     await press(tester, 'trail-setup-mode-b');
     expect(find.byKey(const Key('trail-setup-practice')), findsOneWidget);
     expect(state.snapshot(), original);
+    expect(nodeCount(), trailLevelParams(8).totalNodes);
+    final sampleLetter = tester.widget<TrailNodeDot>(
+      find.byKey(const Key('trail-setup-node-1')),
+    );
+    expect(sampleLetter.label, 'А');
+    expect(sampleLetter.onTap, isNull);
     await press(tester, 'trail-start');
+    expect(preview, findsNothing);
     expect(find.byKey(const Key('setup-level-trail')), findsNothing);
     expect(nodeCount(), trailLevelParams(8).totalNodes);
     for (var i = 0; i < trailLevelParams(8).totalNodes; i++) {
