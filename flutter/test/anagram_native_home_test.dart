@@ -79,7 +79,15 @@ Future<void> _tap(WidgetTester tester, Finder control) async {
   await _settle(tester, 'tapping $control');
 }
 
-void main() {
+void main() => _registerAnagramHomeTests(hubRoundTrips: false);
+
+// Keep the eight full hub/preview/start round trips in a separate
+// flutter_tester process. Linux CI reached the next case and then the test
+// device died with SIGSEGV on two consecutive runs. The same cases still
+// run in the default suite, with their own real bundled assets and state.
+void anagramHubEntryTests() => _registerAnagramHomeTests(hubRoundTrips: true);
+
+void _registerAnagramHomeTests({required bool hubRoundTrips}) {
   setUpAll(() => L.load('ru'));
   tearDown(GamePreset.clear);
   late SharedState state;
@@ -103,124 +111,137 @@ void main() {
     }
   });
 
-  testWidgets(
-    'one Words card, four passive mode fields, stars and direct starts',
-    (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final navKey = GlobalKey<NavigatorState>();
-      await tester.pumpWidget(
-        MaterialApp(navigatorKey: navKey, home: const Scaffold()),
-      );
-      final nav = navKey.currentState!;
-      final before = state.snapshot();
-      for (final (index, mode) in anagramModesInOrder.indexed) {
-        final route = _route(mode);
-        for (final quick in [false, true]) {
-          final beforeEntry = state.snapshot();
-          final chosen = nav.push<HubCardTap>(
-            MaterialPageRoute(
-              builder: (_) => HybridApp.native['/games/words-hub']!(state),
-            ),
-          );
-          final card = find.byKey(const Key('hub-card-$_classic'));
-          await _waitFor(tester, card);
-          for (final other in anagramModesInOrder.skip(1)) {
-            expect(find.byKey(Key('hub-card-${_route(other)}')), findsNothing);
-          }
-          await _tap(tester, card);
-          final picker = tester.widget<HubModePicker>(
-            find.byType(HubModePicker),
-          );
-          expect(
-            picker.options.map((o) => o.route),
-            anagramModesInOrder.map(_route),
-          );
-          expect(
-            picker.options.map((o) => o.levelKey),
-            anagramModesInOrder.map(_id),
-          );
-          expect(picker.options[index].art, anagramModeThumb(mode, 'kids'));
-          if (quick) {
-            await _tap(tester, find.byKey(Key('hub-mode-$route')));
-            await _tap(tester, find.byKey(const Key('hub-mode-play')));
-          } else {
-            await _tap(tester, find.byKey(Key('hub-mode-settings-$route')));
-          }
-          final entry = (await chosen)!;
-          expect(entry.route, route);
-          expect(entry.resumeMode, quick ? route : _classic);
-          expect(entry.launchParams, quick ? {'auto': '1'} : isEmpty);
-          GamePreset.set({
-            ...HybridApp.queryOf(entry.route),
-            ...entry.launchParams,
-            'hubModePicked': '1',
-          });
-          LevelLadder.newScreen();
-          final builder = HybridApp.native[HybridApp.routeOf(entry.route)]!;
-          nav.push<void>(MaterialPageRoute(builder: (_) => builder(state)));
-          final board = find.byType(_board(mode));
-          if (quick) {
-            await _waitFor(tester, board);
-            expect(find.byKey(_start), findsNothing);
-            expect(find.byType(GameSetupPreview), findsNothing);
-            expect(find.byKey(const Key('anagram-mode-switch')), findsNothing);
-          } else {
-            final start = find.byKey(_start);
-            await _waitFor(tester, start);
-            final preview = find.byType(GameSetupPreview);
-            final sample = _example(mode, 'ru', 2);
-            await _waitFor(tester, sample);
-            final trail = find.byType(LevelSetupTrail);
-            expect(
-              find.descendant(of: sample, matching: board),
-              findsOneWidget,
+  if (hubRoundTrips) {
+    testWidgets(
+      'one Words card, four passive mode fields, stars and direct starts',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final navKey = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(navigatorKey: navKey, home: const Scaffold()),
+        );
+        final nav = navKey.currentState!;
+        final before = state.snapshot();
+        for (final (index, mode) in anagramModesInOrder.indexed) {
+          final route = _route(mode);
+          for (final quick in [false, true]) {
+            final beforeEntry = state.snapshot();
+            final chosen = nav.push<HubCardTap>(
+              MaterialPageRoute(
+                builder: (_) => HybridApp.native['/games/words-hub']!(state),
+              ),
             );
-            expect(tester.widget<GameSetupPreview>(preview).art, isNull);
-            expect(
-              find.ancestor(of: sample, matching: find.byType(IgnorePointer)),
-              findsWidgets,
+            final card = find.byKey(const Key('hub-card-$_classic'));
+            await _waitFor(tester, card);
+            for (final other in anagramModesInOrder.skip(1)) {
+              expect(
+                find.byKey(Key('hub-card-${_route(other)}')),
+                findsNothing,
+              );
+            }
+            await _tap(tester, card);
+            final picker = tester.widget<HubModePicker>(
+              find.byType(HubModePicker),
             );
-            expect(tester.widget<LevelSetupTrail>(trail).current, 2);
-            expect(tester.widget<LevelSetupTrail>(trail).stars, {
-              1: 1 + index % 3,
+            expect(
+              picker.options.map((o) => o.route),
+              anagramModesInOrder.map(_route),
+            );
+            expect(
+              picker.options.map((o) => o.levelKey),
+              anagramModesInOrder.map(_id),
+            );
+            expect(picker.options[index].art, anagramModeThumb(mode, 'kids'));
+            if (quick) {
+              await _tap(tester, find.byKey(Key('hub-mode-$route')));
+              await _tap(tester, find.byKey(const Key('hub-mode-play')));
+            } else {
+              await _tap(tester, find.byKey(Key('hub-mode-settings-$route')));
+            }
+            final entry = (await chosen)!;
+            expect(entry.route, route);
+            expect(entry.resumeMode, quick ? route : _classic);
+            expect(entry.launchParams, quick ? {'auto': '1'} : isEmpty);
+            GamePreset.set({
+              ...HybridApp.queryOf(entry.route),
+              ...entry.launchParams,
+              'hubModePicked': '1',
             });
-            expect(
-              tester.getRect(preview).bottom,
-              lessThan(tester.getRect(trail).top),
-            );
-            expect(
-              find.byKey(const Key('anagram-setup-mode-classic')),
-              findsNothing,
-            );
-            final startRect = tester.getRect(start);
-            await tester.ensureVisible(
-              find.byKey(const Key('anagram-setup-lang-en')),
-            );
-            await _settle(tester, 'scrolling to language settings');
-            expect(tester.getRect(start), startRect);
-            expect(start.hitTestable(), findsOneWidget);
-            expect(state.snapshot(), beforeEntry, reason: 'gear is read-only');
+            LevelLadder.newScreen();
+            final builder = HybridApp.native[HybridApp.routeOf(entry.route)]!;
+            nav.push<void>(MaterialPageRoute(builder: (_) => builder(state)));
+            final board = find.byType(_board(mode));
+            if (quick) {
+              await _waitFor(tester, board);
+              expect(find.byKey(_start), findsNothing);
+              expect(find.byType(GameSetupPreview), findsNothing);
+              expect(
+                find.byKey(const Key('anagram-mode-switch')),
+                findsNothing,
+              );
+            } else {
+              final start = find.byKey(_start);
+              await _waitFor(tester, start);
+              final preview = find.byType(GameSetupPreview);
+              final sample = _example(mode, 'ru', 2);
+              await _waitFor(tester, sample);
+              final trail = find.byType(LevelSetupTrail);
+              expect(
+                find.descendant(of: sample, matching: board),
+                findsOneWidget,
+              );
+              expect(tester.widget<GameSetupPreview>(preview).art, isNull);
+              expect(
+                find.ancestor(of: sample, matching: find.byType(IgnorePointer)),
+                findsWidgets,
+              );
+              expect(tester.widget<LevelSetupTrail>(trail).current, 2);
+              expect(tester.widget<LevelSetupTrail>(trail).stars, {
+                1: 1 + index % 3,
+              });
+              expect(
+                tester.getRect(preview).bottom,
+                lessThan(tester.getRect(trail).top),
+              );
+              expect(
+                find.byKey(const Key('anagram-setup-mode-classic')),
+                findsNothing,
+              );
+              final startRect = tester.getRect(start);
+              await tester.ensureVisible(
+                find.byKey(const Key('anagram-setup-lang-en')),
+              );
+              await _settle(tester, 'scrolling to language settings');
+              expect(tester.getRect(start), startRect);
+              expect(start.hitTestable(), findsOneWidget);
+              expect(
+                state.snapshot(),
+                beforeEntry,
+                reason: 'gear is read-only',
+              );
+            }
+            nav.pop();
+            await _settle(tester, 'returning from the game');
+            GamePreset.clear();
           }
-          nav.pop();
-          await _settle(tester, 'returning from the game');
-          GamePreset.clear();
         }
-      }
-      expect(state.get(anagramWordLangKey('kids')), isNull);
-      for (final mode in anagramModesInOrder) {
-        for (final kind in ['level', 'stars']) {
-          final key = 'psygames_${_id(mode)}_${kind}_kids';
-          expect(
-            state.get(key),
-            before[key],
-            reason: 'opening does not write $key',
-          );
+        expect(state.get(anagramWordLangKey('kids')), isNull);
+        for (final mode in anagramModesInOrder) {
+          for (final kind in ['level', 'stars']) {
+            final key = 'psygames_${_id(mode)}_${kind}_kids';
+            expect(
+              state.get(key),
+              before[key],
+              reason: 'opening does not write $key',
+            );
+          }
         }
-      }
-    },
-  );
+      },
+    );
+    return;
+  }
 
   for (final mode in anagramModesInOrder) {
     testWidgets(
