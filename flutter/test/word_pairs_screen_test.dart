@@ -65,6 +65,30 @@ void main() {
     return found;
   }
 
+  testWidgets('настройка показывает игровые карточки для выбранного режима без расхода слов', (tester) async {
+    await boot(tester);
+    final before = state.snapshot();
+    Finder preview(String mode) => find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('wp-setup-1-$mode-'),
+    );
+    Finder cards(String mode) => find.descendant(
+      of: preview(mode),
+      matching: find.byIcon(Icons.arrow_forward),
+    );
+    expect(cards('random'), findsNWidgets(2));
+    final translation = find.byKey(const Key('wp-mode-translation'));
+    await tester.ensureVisible(translation);
+    await tester.tap(translation);
+    await tester.pump();
+    expect(preview('random'), findsNothing);
+    expect(cards('translation'), findsNWidgets(2));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(GameTimeStrip), findsNothing);
+    expect(find.byKey(const Key('wp-check')), findsNothing);
+    expect(state.snapshot(), before);
+  });
+
   for (final warmup in [false, true]) {
     testWidgets(
       '🔴 круг проходится пальцем: показ → соединение → итог (зарядка: $warmup)',

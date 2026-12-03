@@ -390,6 +390,7 @@ void main() {
       ('spatial-span', 'spatial_span', 3, 'spatial-span-setup-3', 'показать-ряд'),
       ('digit-span', 'digit_span_all', 7, 'digit-span-setup-7-all', 'ds-start'),
       ('schulte', 'schulte_table', 19, 'schulte-setup-19', 'game-start'),
+      ('word-pairs', 'word_pairs', 4, 'wp-setup-4-random-en', 'wp-start'),
     ]) {
       final route = '/games/$slug';
       GamePreset.set({'hubModePicked': '1'});
@@ -401,6 +402,7 @@ void main() {
           for (final rule in ['grid6', 'fast', 'two_series', 'decoys'])
             LevelRules.seenKey('memory_matrix', rule): '1',
           LevelRules.seenKey('schulte_table', 'timelimit'): '1',
+          LevelRules.seenKey('word_pairs', 'faster'): '1',
         },
       );
       final field = find.byKey(Key(preview));

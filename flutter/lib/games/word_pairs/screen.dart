@@ -11,6 +11,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
 
@@ -184,6 +185,34 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     for (final (index, pair) in chosen.indexed)
       WordPair(id: index, left: pair.left, right: pair.right, wordId: pair.id),
   ];
+
+  List<WordPair> _previewPairs(WordPairsContent content) {
+    const count = 2;
+    if (_study) {
+      // Illustrate both selected languages without consulting or spending the
+      // student's review queue.
+      final samples = <WordPair>[];
+      for (final entry in _catalog) {
+        final left = entry[_anchor]?.trim();
+        final right = entry[_target]?.trim();
+        if (left == null || left.isEmpty || right == null || right.isEmpty) continue;
+        if (samples.any((pair) => pair.left == left || pair.right == right)) continue;
+        samples.add(WordPair(id: samples.length, left: left, right: right));
+        if (samples.length == count) break;
+      }
+      return samples;
+    }
+    return WordPairsSession.build(
+      content: content,
+      locale: L.locale,
+      targetLocale: _target,
+      mode: _mode,
+      level: _ladder.level,
+      seen: const [],
+      pairCount: count,
+      random: Random(600 + _ladder.level),
+    ).session.pairs;
+  }
 
   Future<void> _start() async {
     if (_starting || _content == null) return;
@@ -525,15 +554,32 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     final scheme = Theme.of(context).colorScheme;
     if (s == null) {
       final targets = _targets;
+      final home = showPersonalGameHome(true);
+      final samples = home ? _previewPairs(_content!) : const <WordPair>[];
       return _Pad(
         height: h,
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (showPersonalGameHome(true))
+            if (home)
               GameSetupLead.ranked(
                 slug: 'word-pairs',
                 icon: Icons.link,
                 ladder: _ladder,
+                preview: samples.isEmpty
+                    ? null
+                    : Padding(
+                        key: ValueKey('wp-setup-${_ladder.level}-$_mode-$_target'),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final (i, pair) in samples.indexed) ...[
+                              if (i > 0) const SizedBox(height: 6),
+                              _MemorizePairTile(pair: pair, compact: true),
+                            ],
+                          ],
+                        ),
+                      ),
                 onPick: (level) {
                   if (!_starting) setState(() => _ladder.selectForSetup(level));
                 },
@@ -598,20 +644,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
           const SizedBox(height: 8),
           for (final (i, pair) in s.pairs.indexed) ...[
             if (i > 0) const SizedBox(height: 6),
-            Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(children: [
-                  Expanded(child: Text(pair.left, style: const TextStyle(fontWeight: FontWeight.w600))),
-                  const SizedBox(width: 8),
-                  Icon(Icons.arrow_forward, size: 16, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(pair.right, textAlign: TextAlign.end)),
-                ]),
-              ),
+            _MemorizePairTile(pair: pair),
           ],
         ]),
       );
@@ -694,6 +727,41 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       ));
     }
     return null;
+  }
+}
+
+class _MemorizePairTile extends StatelessWidget {
+  const _MemorizePairTile({required this.pair, this.compact = false});
+
+  final WordPair pair;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget word(String text, TextAlign align, {TextStyle? style}) => Expanded(
+      child: Text(
+        text,
+        textAlign: align,
+        style: style,
+        maxLines: compact ? 2 : null,
+        overflow: compact ? TextOverflow.ellipsis : null,
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        word(pair.left, TextAlign.start, style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(width: 8),
+        Icon(Icons.arrow_forward, size: 16, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 8),
+        word(pair.right, TextAlign.end),
+      ]),
+    );
   }
 }
 
