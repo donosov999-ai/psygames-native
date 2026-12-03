@@ -864,6 +864,8 @@ void main() {
       ('water-sort', 'water_sort', 'waterSort', 'sorting', 16),
       ('ball-sort', 'ball_sort', 'ballSort', 'sorting', 16),
       ('nut-sort', 'nut_sort', 'nutSort', 'sorting', 16),
+      ('cake-sort', 'cake_sort', 'cakeSort', 'sorting', 42),
+      ('pizza-sort', 'pizza_sort', 'pizzaSort', 'sorting', 42),
     ]) {
       final route = '/games/$slug';
       final key = await mount(

@@ -15,6 +15,7 @@ import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/shared_state.dart';
 import 'board.dart';
+import 'level_bank.dart';
 import 'model.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
@@ -133,11 +134,11 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
     } catch (_) {
       // Решений нет — кнопки разбора не будет; играть это не мешает.
     }
-    final raw = await rootBundle.loadString('assets/levels/cake_sort.json');
+    final bank = await loadCakeLevelBank();
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _set = CakeLevelSet.fromJsonString(raw);
+      _set = bank;
       _start(_set!.byLevel(_ladder.level));
     });
   }

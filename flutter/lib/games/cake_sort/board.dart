@@ -65,9 +65,9 @@ class CakeTable extends StatelessWidget {
     required this.skin,
     required this.selected,
     required this.selectedType,
-    required this.canDrop,
-    required this.onTapPlate,
-    required this.onDrop,
+    this.canDrop,
+    this.onTapPlate,
+    this.onDrop,
   });
 
   final CakeBoard board;
@@ -80,10 +80,10 @@ class CakeTable extends StatelessWidget {
 
   /// Ляжет ли выбранный кусок на эту тарелку — ОДИН предикат на тап, на
   /// перетаскивание и на подсветку.
-  final bool Function(int type, int toPlate) canDrop;
+  final bool Function(int type, int toPlate)? canDrop;
 
-  final void Function(int plate) onTapPlate;
-  final void Function(({int from, int type}) pick, int toPlate) onDrop;
+  final void Function(int plate)? onTapPlate;
+  final void Function(({int from, int type}) pick, int toPlate)? onDrop;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +118,7 @@ class CakeTable extends StatelessWidget {
                               pickedType: selected == r * fit.cols + k ? selectedType : null,
                               highlighted: selectedType != null &&
                                   selected != r * fit.cols + k &&
-                                  canDrop(selectedType!, r * fit.cols + k),
+                                  (canDrop?.call(selectedType!, r * fit.cols + k) ?? false),
                               canDrop: canDrop,
                               onTapPlate: onTapPlate,
                               onDrop: onDrop,
@@ -157,9 +157,9 @@ class _Plate extends StatelessWidget {
   final bool selected;
   final int? pickedType;
   final bool highlighted;
-  final bool Function(int type, int toPlate) canDrop;
-  final void Function(int plate) onTapPlate;
-  final void Function(({int from, int type}) pick, int toPlate) onDrop;
+  final bool Function(int type, int toPlate)? canDrop;
+  final void Function(int plate)? onTapPlate;
+  final void Function(({int from, int type}) pick, int toPlate)? onDrop;
 
   @override
   Widget build(BuildContext context) {
@@ -213,9 +213,16 @@ class _Plate extends StatelessWidget {
       ),
     );
 
+    final tryDrop = canDrop;
+    final tap = onTapPlate;
+    final drop = onDrop;
+    if (tap == null || drop == null || tryDrop == null) {
+      return KeyedSubtree(key: ValueKey('plate-$index'), child: body);
+    }
+
     return DragTarget<({int from, int type})>(
-      onWillAcceptWithDetails: (d) => d.data.from != index && canDrop(d.data.type, index),
-      onAcceptWithDetails: (d) => onDrop(d.data, index),
+      onWillAcceptWithDetails: (d) => d.data.from != index && tryDrop(d.data.type, index),
+      onAcceptWithDetails: (d) => drop(d.data, index),
       builder: (context, candidate, rejected) {
         final active = candidate.isNotEmpty;
         return GestureDetector(
@@ -233,7 +240,7 @@ class _Plate extends StatelessWidget {
            * нажатия. Перетаскивание сохраняет уже выбранный вид; без выбора
            * берёт последний кусок, как раньше.
            */
-          onTap: () => onTapPlate(index),
+          onTap: () => tap(index),
           child: Container(
             key: ValueKey('plate-$index'),
             width: size,

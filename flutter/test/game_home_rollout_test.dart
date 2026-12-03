@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/cake_sort/board.dart';
 import 'package:psygames_flutter/games/dots_connect/board.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
@@ -351,6 +352,58 @@ void main() {
       expect(live.skin, preview.skin);
       expect(live.onTapTube, isNotNull);
       expect(state.get('psygames_${id}_level_nzt48'), '16');
+    });
+  }
+
+  for (final (slug, skin) in [
+    ('cake-sort', CakeSkin.cake),
+    ('pizza-sort', CakeSkin.pizza),
+  ]) {
+    testWidgets('$slug previews all twenty real plates without input', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final route = '/games/$slug';
+      final key = slug.replaceAll('-', '_');
+      final state = await SharedState.open();
+      await state.set('psygames_${key}_level_nzt48', '42');
+      final before = state.snapshot();
+      await t.pumpWidget(MaterialApp(
+        home: HubModeHome(
+          state: state,
+          mode: (
+            route: route,
+            name: slug,
+            description: '',
+            art: null,
+            icon: Icons.restaurant,
+            level: 42,
+            levelKey: key,
+          ),
+        ),
+      ));
+      final finder = find.byType(CakeTable);
+      await t.runAsync(() async {
+        for (var i = 0; i < 80 && finder.evaluate().isEmpty; i++) {
+          await t.pump(const Duration(milliseconds: 32));
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+        }
+      });
+      await t.pumpAndSettle();
+      final preview = t.widget<CakeTable>(finder);
+      expect(preview.key, ValueKey('cake-preview-${skin.name}-42'));
+      expect(preview.skin, skin);
+      expect(preview.onTapPlate, isNull);
+      expect(preview.onDrop, isNull);
+      expect(preview.board.length, 20);
+      final frame = t.getRect(finder).inflate(0.5);
+      for (var i = 0; i < 20; i++) {
+        final plate = t.getRect(find.byKey(ValueKey('plate-$i')));
+        expect(frame.contains(plate.topLeft), isTrue);
+        expect(frame.contains(plate.bottomRight), isTrue);
+      }
+      expect(state.snapshot(), before);
+      expect(t.takeException(), isNull);
     });
   }
 

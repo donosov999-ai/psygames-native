@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../games/cake_sort/board.dart';
+import '../games/cake_sort/level_bank.dart';
 import '../games/dots_connect/board.dart';
 import '../games/dots_connect/level_bank.dart';
 import '../games/dots_connect/model.dart';
@@ -50,9 +52,43 @@ Future<HubSetupField?> loadHubSetupField(String path) async {
       return _loadTubes(TubeSkin.balls);
     case '/games/nut-sort':
       return _loadTubes(TubeSkin.nuts);
+    case '/games/cake-sort':
+      return _loadCakeTable(CakeSkin.cake);
+    case '/games/pizza-sort':
+      return _loadCakeTable(CakeSkin.pizza);
     default:
       return null;
   }
+}
+
+Future<HubSetupField?> _loadCakeTable(CakeSkin skin) async {
+  final bank = await loadCakeLevelBank();
+  if (bank.levels.isEmpty) return null;
+  return (
+    lastLevel: null,
+    board: (level) {
+      const renderHeight = 340.0;
+      final puzzle = bank.byLevel(level);
+      return Padding(
+        padding: const EdgeInsets.all(4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: 590,
+            height: renderHeight,
+            child: CakeTable(
+              key: ValueKey('cake-preview-${skin.name}-$level'),
+              board: puzzle.freshBoard(),
+              fieldHeight: renderHeight,
+              skin: skin,
+              selected: null,
+              selectedType: null,
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 Future<HubSetupField?> _loadTubes(TubeSkin skin) async {
