@@ -59,6 +59,61 @@ void main() {
     }
   });
 
+  test('every pair of selectable scripts completes levels 51, 54 and 55', () {
+    for (final first in progressionScripts) {
+      for (final second in progressionScripts) {
+        for (final level in [51, 54, 55]) {
+          final spec = progressionLevel(level, first: first, second: second)!;
+          final board = SequenceBoard(spec, Random(level));
+          var turns = 0;
+          while (!board.done) {
+            final before = List.of(board.cells);
+            final wrong = board.cells.indexWhere(
+              (cell) => cell.row != board.active && !board.found(cell),
+            );
+            if (wrong >= 0) {
+              final active = board.active;
+              final target = board.target;
+              expect(board.press(wrong), SequenceResult.miss);
+              expect(board.active, active);
+              expect(board.target, target);
+              expect(board.cells, before);
+            }
+            board.press(move(board));
+            turns++;
+          }
+          expect(turns, 36, reason: '$first / $second / $level');
+        }
+      }
+    }
+  });
+
+  test('level 53 pairs every localised name with its first sign', () {
+    final data = jsonDecode(
+      File('assets/l10n/schulte_progression.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    for (final locale in L.locales) {
+      final names =
+          ((data[locale] as Map<String, dynamic>)['schultePictureNames']
+                  as String)
+              .split('|');
+      final spec = progressionLevel(
+        53,
+        locale: locale,
+        localizedPictures: names,
+      )!;
+      expect(spec.rows[1].signs.length, 12, reason: locale);
+      for (var i = 0; i < 12; i++) {
+        final picture = spec.rows[2].signs[i].picture!;
+        expect(
+          String.fromCharCode(names[picture].runes.first).toUpperCase(),
+          spec.rows[1].signs[i].glyph,
+          reason: '$locale $i',
+        );
+      }
+    }
+  });
+
   test('55: identical glyph in wrong row does not advance or shuffle; complete round shuffles', () {
     final board = SequenceBoard(
       progressionLevel(55, second: 'latin')!,
