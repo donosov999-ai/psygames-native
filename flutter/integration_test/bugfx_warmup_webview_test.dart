@@ -24,6 +24,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/sessions.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_progress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _steps = [
@@ -494,6 +495,12 @@ void workoutProbe(bool dark) {
       expect(GamePreset.str('wuAttempt'), isNot(attemptId));
       expect(GamePreset.str('mode'), 'forward');
       expect(GamePreset.progressive, isTrue);
+      final stepTrack = find.byType(WarmupProgressStrip);
+      await waitFor(stepTrack);
+      final beforeReplace = t.widget<WarmupProgressStrip>(stepTrack).progress;
+      expect(beforeReplace.segments.take(2), [
+        WarmupSegmentState.skipped, WarmupSegmentState.active,
+      ]);
       if (!dark) {
         await playCorsiRound(
           reverse: true,
@@ -525,6 +532,9 @@ void workoutProbe(bool dark) {
       expect(GamePreset.str('wuRun'), runId);
       expect(GamePreset.str('wuStep'), '1');
       expect(GamePreset.str('wuAttempt'), isNot(replacedAttempt));
+      await waitFor(stepTrack);
+      final afterReplace = t.widget<WarmupProgressStrip>(stepTrack).progress;
+      expect(afterReplace.segments, beforeReplace.segments);
       final oldOwner = jsonEncode({
         'run_id': runId,
         'step_idx': 1,

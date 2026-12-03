@@ -17,6 +17,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/sessions.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_progress.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -137,6 +138,7 @@ void main() {
           int index, {
           String? sameRun,
           bool noStepCount = false,
+          List<int> played = const [],
         }) async {
           final frame = find.byType(WarmupStepFrame);
           WarmupStepInfo? info() => frame.evaluate().length == 1
@@ -169,6 +171,19 @@ void main() {
           }
           expect(frame, findsOneWidget);
           await t.pump(const Duration(milliseconds: 450));
+          final strip = find.byType(WarmupProgressStrip);
+          if (noStepCount) {
+            expect(strip, findsNothing);
+          } else {
+            final progress = info()!.progress!;
+            expect(progress.active, index);
+            expect(progress.total, steps.length);
+            expect(progress.playedSteps, played);
+            expect(progress.segments.take(index), [
+              for (var i = 0; i < index; i++)
+                played.contains(i) ? WarmupSegmentState.played : WarmupSegmentState.skipped,
+            ]);
+          }
         }
 
         Future<void> askSkip({
@@ -334,9 +349,13 @@ void main() {
           await askSkip(twice: true);
         }
 
-        await waitForStep(startIndex + 1, sameRun: run);
+        await waitForStep(startIndex + 1, sameRun: run, played: heldSave ? [] : [0]);
         await waitFor(next);
         await t.pump(const Duration(milliseconds: 700));
+        final track = t.widget<WarmupProgressStrip>(find.byType(WarmupProgressStrip)).progress;
+        expect(track.segments.last, WarmupSegmentState.active);
+        expect(track.segments.first,
+            heldSave ? WarmupSegmentState.skipped : WarmupSegmentState.played);
         expect(wordPairs, findsNothing);
         expect(GamePreset.str('wuRun'), run);
         expect(GamePreset.str('wuStep'), '${startIndex + 1}');
