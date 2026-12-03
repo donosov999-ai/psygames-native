@@ -783,19 +783,25 @@ class _SchulteScreenState extends State<SchulteScreen> {
   }
 
   Widget _scriptPicker(int row, String selected, ValueChanged<String> onPick) =>
-      ListTile(
-        dense: true,
-        title: Text('${schulteText(SchulteText.row)} $row'),
-        trailing: DropdownButton<String>(
-          value: selected,
-          key: Key('schulte-row-script-$row'),
-          items: [
-            for (final id in progressionScripts)
-              DropdownMenuItem(value: id, child: Text(scriptLabel(id))),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${schulteText(SchulteText.row)} $row'),
+            DropdownButton<String>(
+              value: selected,
+              isExpanded: true,
+              key: Key('schulte-row-script-$row'),
+              items: [
+                for (final id in progressionScripts)
+                  DropdownMenuItem(value: id, child: Text(scriptLabel(id))),
+              ],
+              onChanged: (id) {
+                if (id != null) onPick(id);
+              },
+            ),
           ],
-          onChanged: (id) {
-            if (id != null) onPick(id);
-          },
         ),
       );
 
