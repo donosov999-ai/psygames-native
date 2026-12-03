@@ -27,7 +27,71 @@ void main() {
 
   late SharedState state;
 
+  double estimateOnScreen(WidgetTester tester) {
+    final s = tester.widget<Semantics>(find.byKey(const Key('маркер')));
+    final label = s.properties.label ?? '';
+    final raw = label.split('оценка').last.trim().replaceAll(',', '.');
+    return double.parse(raw);
+  }
+
   for (final brightness in Brightness.values) {
+    testWidgets('personal home shows the selected real field without starting ($brightness)', (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 568)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      LevelLadder.newScreen();
+      SharedPreferences.setMockInitialValues({
+        'psygames_math_slider_level_nzt48': '55',
+        'psygames_math_slider_stars_nzt48': '{"54":3}',
+      });
+      state = await SharedState.open();
+      await tester.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(classicShellTheme(brightness), UiTemplate.aurora),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.4)),
+          child: child!,
+        ),
+        home: MathSliderScreen(state: state),
+      ));
+      await tester.pumpAndSettle();
+      final preview = find.byKey(const Key('math-slider-preview-question'));
+      final graph = find.byKey(const Key('math-slider-preview-graph'));
+      final trail = find.byKey(const Key('setup-level-trail'));
+      final scale = find.byKey(const Key('math-slider-preview-scale'));
+      final start = find.byKey(const Key('game-start')).hitTestable();
+      final confirm = find.byKey(const Key('подтвердить'));
+      final initial = generateMathSliderQuestions('math-slider-55', 55, 1).single;
+      expect(tester.widget<Text>(preview).data, initial.text);
+      expect(graph, findsOneWidget);
+      expect(tester.getRect(scale).bottom, lessThan(tester.getRect(trail).top));
+      expect(find.byKey(const Key('setup-level-stars-54')), findsOneWidget);
+      expect(start, findsOneWidget);
+      final initialEstimate = estimateOnScreen(tester);
+      await tester.dragFrom(tester.getCenter(scale), const Offset(45, 0));
+      await tester.pump(const Duration(seconds: 5));
+      expect(estimateOnScreen(tester), initialEstimate);
+      expect(confirm, findsNothing);
+      expect(find.byKey(const Key('разбор')), findsNothing);
+      expect(find.byKey(const Key('шкала')), findsNothing);
+
+      final previous = find.descendant(of: trail, matching: find.text('54')).hitTestable();
+      await tester.tap(previous);
+      await tester.pumpAndSettle();
+      final selected = generateMathSliderQuestions('math-slider-54', 54, 1).single;
+      expect(tester.widget<Text>(preview).data, selected.text);
+      final midpoint = snapValue(selected.midpoint, selected.scale);
+      expect(estimateOnScreen(tester), midpoint);
+      expect(state.get('psygames_math_slider_level_nzt48'), '55');
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(start);
+      await tester.pumpAndSettle();
+      expect(preview, findsNothing);
+      expect(confirm, findsOneWidget);
+      expect(find.text(generateTrainingQuestion('math-slider-54').text), findsOneWidget);
+    });
+
     testWidgets('large amber estimate stays in bounds and clear of the exact answer ($brightness)', (tester) async {
       tester.view
         ..physicalSize = const Size(360, 780)
@@ -99,13 +163,6 @@ void main() {
       await tester.tap(find.byKey(const Key('game-start')));
       await tester.pump();
     }
-  }
-
-  double estimateOnScreen(WidgetTester tester) {
-    final s = tester.widget<Semantics>(find.byKey(const Key('маркер')));
-    final label = s.properties.label ?? '';
-    final raw = label.split('оценка').last.trim().replaceAll(',', '.');
-    return double.parse(raw);
   }
 
   /// Ведёт маркер пальцем к нужному значению шкалы и возвращает, что вышло.

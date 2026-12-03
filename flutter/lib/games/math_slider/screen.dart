@@ -284,6 +284,7 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_home) {
+      final preview = generateMathSliderQuestions(_seed, _playLevel, 1).single;
       return CountingModeSetup(
         title: _title,
         slug: 'number-line',
@@ -291,6 +292,7 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
         ladder: _ladder,
         rules: L.t('mathSliderDesc'),
         summary: '${L.t('hud_trials')}: ${_trialCount.clamp(1, 20)}',
+        preview: _SliderPreview(question: preview),
         onPick: (level) => setState(() {
           _useLaunchLevel = false;
           _ladder.selectForSetup(level);
@@ -595,6 +597,68 @@ class _FeedbackItem extends StatelessWidget {
   }
 }
 
+/// A read-only view of the first scored question on the selected level.
+/// The separate practice question, clock and scoring still start on «Начать».
+class _SliderPreview extends StatelessWidget {
+  const _SliderPreview({required this.question});
+
+  final MathSliderQuestion question;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final expression = question.expression;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: LayoutBuilder(
+        builder: (_, box) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: box.maxWidth,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  formatExpression(expression, locale: numberLocale(L.locale)),
+                  key: const Key('math-slider-preview-question'),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (expression is IntegralArea)
+                  SizedBox(
+                    width: box.maxWidth * 0.62,
+                    height: 46,
+                    child: CustomPaint(
+                      key: const Key('math-slider-preview-graph'),
+                      painter: _AreaPainter(
+                        area: expression,
+                        fill: theme.colorScheme.primary,
+                        negative: theme.colorScheme.error,
+                        axis: theme.colorScheme.outline,
+                      ),
+                    ),
+                  ),
+                _NumberLine(
+                  minHeight: 0,
+                  question: question,
+                  estimate: snapValue(question.midpoint, question.scale),
+                  revealed: false,
+                  enabled: false,
+                  onChange: (_) {},
+                  compact: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Поле: вопрос, фигура (у интеграла) и числовая прямая под отведённую высоту.
 class _Field extends StatelessWidget {
   const _Field({
@@ -724,6 +788,7 @@ class _NumberLine extends StatelessWidget {
     required this.revealed,
     required this.enabled,
     required this.onChange,
+    this.compact = false,
   });
 
   final double minHeight;
@@ -731,6 +796,7 @@ class _NumberLine extends StatelessWidget {
   final double estimate;
   final bool revealed, enabled;
   final void Function(double) onChange;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -782,7 +848,7 @@ class _NumberLine extends StatelessWidget {
         final stackHeight = stagger
             ? estimateSize.height + gap + answerSize.height
             : math.max(estimateSize.height, revealed ? answerSize.height : 0.0);
-        final trackTop = math.max(96.0, stackHeight + gap + 4);
+        final trackTop = math.max(compact ? 55.0 : 96.0, stackHeight + gap + 4);
         final tickFont = Theme.of(context).textTheme.labelSmall?.fontSize ?? 11;
         final tickHeight = MediaQuery.textScalerOf(context).scale(tickFont);
 
@@ -791,7 +857,7 @@ class _NumberLine extends StatelessWidget {
         final minorCount = majorWidth > 56 ? 4 : (majorWidth > 28 ? 1 : 0);
 
         return GestureDetector(
-          key: const Key('шкала'),
+          key: compact ? const Key('math-slider-preview-scale') : const Key('шкала'),
           behavior: HitTestBehavior.opaque,
           onTapDown: enabled ? (d) => fromX(d.localPosition.dx) : null,
           onHorizontalDragStart: enabled

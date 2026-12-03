@@ -348,24 +348,31 @@ void main() {
   });
 
   testWidgets('capture native estimation homes', (tester) async {
-    for (final (slug, id, keyName) in [
-      ('math-slider', 'math_slider', 'game-start'),
-      ('math-sprint', 'math_sprint', 'начать'),
+    for (final (slug, id, keyName, level, picture) in [
+      ('math-slider', 'math_slider', 'game-start', 2, 'setup-math-slider'),
+      ('math-slider', 'math_slider', 'game-start', 55, 'setup-math-slider-area'),
+      ('math-sprint', 'math_sprint', 'начать', 2, 'setup-math-sprint'),
     ]) {
       final route = '/games/$slug';
       GamePreset.set({'hubModePicked': '1'});
       final key = await mount(
         tester, route, HybridApp.native[route]!,
         saves: {
-          'psygames_${id}_level_nzt48': '2',
-          'psygames_${id}_stars_nzt48': '{"1":3}',
+          'psygames_${id}_level_nzt48': '$level',
+          'psygames_${id}_stars_nzt48': '{"${level - 1}":3}',
         },
       );
       expect(find.byKey(Key(keyName)).hitTestable(), findsOneWidget);
       expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
       expect(find.byKey(const Key('клавиатура')), findsNothing);
       expect(find.byKey(const Key('шкала')), findsNothing);
-      await frame(tester, key, 'setup-$slug');
+      if (id == 'math_slider') {
+        expect(find.byKey(const Key('math-slider-preview-scale')), findsOneWidget);
+        expect(find.byKey(const Key('math-slider-preview-graph')),
+            level == 55 ? findsOneWidget : findsNothing);
+      }
+      await frame(tester, key, picture);
+      await tester.pumpWidget(const SizedBox());
     }
     await tester.pumpWidget(const SizedBox());
     closeCaptureHost();
