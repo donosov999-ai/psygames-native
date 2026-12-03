@@ -111,6 +111,27 @@ void main() {
     return (grids.first.widget as NbGrid).lit;
   }
 
+  testWidgets('settings show the real grid and dual letter without starting voice or trials', (tester) async {
+    await boot(tester, level: 9, voice: true);
+    final preview = find.byKey(const Key('nb-setup-preview-9'));
+    final grid = tester.widget<NbGrid>(preview);
+    final letter = find.byKey(const Key('nb-setup-letter'));
+    expect(grid.lit, inInclusiveRange(0, nbCells - 1));
+    expect(tester.widget<Text>(letter).data, isIn(nbAudioLetters));
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.widget<NbGrid>(preview).lit, grid.lit);
+    expect(fake.played, isEmpty);
+    expect(fake.spoken, isEmpty);
+    expect(sent, isEmpty);
+    expect(find.byKey(const Key('nb-letter')), findsNothing);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    expect(preview, findsNothing);
+    expect(letter, findsNothing);
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(find.byKey(const Key('nb-letter')), findsOneWidget);
+  });
+
   /// Играет партию до конца: жмёт «совпадение», когда горящая клетка равна той, что
   /// горела n проб назад. [wrongEvery] — нарочно жать мимо на каждой такой пробе.
   Future<List<int>> play(WidgetTester tester, {required int n, Key button = const Key('nb-match')}) async {

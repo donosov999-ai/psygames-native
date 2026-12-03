@@ -338,6 +338,7 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
           ? _Ready(
               lead: home ? GameSetupLead.ranked(
                 slug: 'memory-matrix', icon: Icons.grid_view_rounded, ladder: _ladder,
+                preview: _MatrixSetupPreview(level: g.level, mode: g.mode, gridSize: g.gridSize),
                 onPick: (level) => setState(() {
                   _ladder.selectForSetup(level);
                   _reset();
@@ -480,6 +481,34 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
       case MmPhase.ready:
         return MmCellState.idle;
     }
+  }
+}
+
+/// One genuine flash from a separately seeded sample, not the next scored round.
+class _MatrixSetupPreview extends StatelessWidget {
+  const _MatrixSetupPreview({required this.level, required this.mode, required this.gridSize});
+
+  final int level, gridSize;
+  final String mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final sample = MatrixLevel(level: level, mode: mode, gridSize: gridSize)
+        .nextRound(Random(level * 97 + (mode == 'sequential' ? 1 : 0)).nextDouble);
+    final flash = mode == 'sequential' ? sample.seq.first : null;
+    return LayoutBuilder(builder: (_, box) => Center(
+      child: MatrixGridView(
+        key: ValueKey('mm-setup-preview-$level-$mode'),
+        gridSize: gridSize,
+        side: min(box.maxWidth, box.maxHeight) - 12,
+        keyPrefix: 'mm-setup-cell-',
+        stateOf: (i) {
+          if (flash != null) return i == flash ? MmCellState.lit : MmCellState.idle;
+          if (sample.set1.contains(i)) return MmCellState.lit;
+          return sample.decoys.contains(i) ? MmCellState.wrong : MmCellState.idle;
+        },
+      ),
+    ));
   }
 }
 

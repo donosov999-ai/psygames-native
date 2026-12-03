@@ -384,6 +384,7 @@ class _NBackScreenState extends State<NBackScreen> {
         NbPhase.ready => _Ready(
             lead: home ? GameSetupLead.ranked(
               slug: 'n-back', icon: Icons.layers_outlined, ladder: _ladder,
+              preview: _NBackSetupPreview(level: _ladder.level, dual: g.dual),
               onPick: (level) => setState(() {
                 _ladder.selectForSetup(level);
                 _reset();
@@ -494,6 +495,37 @@ class _Ready extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// A separate visual sample: never show the first real stimulus or speak here.
+class _NBackSetupPreview extends StatelessWidget {
+  const _NBackSetupPreview({required this.level, required this.dual});
+
+  final int level;
+  final bool dual;
+
+  @override
+  Widget build(BuildContext context) {
+    final random = Random(level * 191);
+    final cell = random.nextInt(nbCells);
+    final letter = nbAudioLetters[random.nextInt(nbAudioLetters.length)];
+    return LayoutBuilder(builder: (_, box) => Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        NbGrid(
+          key: ValueKey('nb-setup-preview-$level'),
+          side: min(130.0, min(box.maxHeight - 12, box.maxWidth * .6)),
+          keyPrefix: 'setup-',
+          lit: cell,
+        ),
+        if (dual) ...[
+          const SizedBox(width: 14),
+          Text(letter, key: const Key('nb-setup-letter'),
+              style: Theme.of(context).textTheme.headlineMedium),
+        ],
+      ],
+    ));
   }
 }
 

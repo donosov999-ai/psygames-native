@@ -88,6 +88,34 @@ void main() {
   Set<int> inState(WidgetTester tester, String s) => {for (final e in cells(tester).entries) if (e.value == s) e.key};
   String caption(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('mm-caption'))).data ?? '';
 
+  testWidgets('the setup renders the selected grid and its flash without starting', (tester) async {
+    const level = 18;
+    await boot(tester, level: level);
+    final staticGrid = find.byKey(const Key('mm-setup-preview-18-static'));
+    final sequentialGrid = find.byKey(const Key('mm-setup-preview-18-sequential'));
+    final p = LevelParams.of(level);
+    expect(tester.widget<MatrixGridView>(staticGrid).gridSize, p.gridSize);
+    expect(tester.widget<MatrixGridView>(staticGrid).onTap, isNull);
+    expect(cells(tester), isEmpty);
+    await tapSetupControl(tester, find.text(L.t('label_mode_sequential')));
+    await tester.pump();
+    expect(staticGrid, findsNothing);
+    final grid = tester.widget<MatrixGridView>(sequentialGrid);
+    final active = [
+      for (var i = 0; i < p.gridSize * p.gridSize; i++)
+        if (grid.stateOf(i) != MmCellState.idle) i,
+    ];
+    expect(active, hasLength(1));
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.widget<MatrixGridView>(sequentialGrid).stateOf(active.single), grid.stateOf(active.single));
+    expect(cells(tester), isEmpty);
+    expect(sent, isEmpty);
+    await tapSetupControl(tester, find.byKey(const Key('mm-start')));
+    await tester.pump();
+    expect(sequentialGrid, findsNothing);
+    expect(cells(tester), hasLength(p.gridSize * p.gridSize));
+  });
+
   Future<void> pumpUntil(WidgetTester tester, bool Function() ok, {int maxMs = 15000}) async {
     for (var t = 0; t < maxMs && !ok(); t += 50) {
       await tester.pump(const Duration(milliseconds: 50));
