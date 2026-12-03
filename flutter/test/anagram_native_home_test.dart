@@ -5,8 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/anagrams/all_words_board.dart';
 import 'package:psygames_flutter/games/anagrams/board.dart';
 import 'package:psygames_flutter/games/anagrams/crossword_board.dart';
+import 'package:psygames_flutter/games/anagrams/model.dart';
 import 'package:psygames_flutter/games/anagrams/mode_switch.dart';
 import 'package:psygames_flutter/games/anagrams/mode_thumbs.dart';
+import 'package:psygames_flutter/games/anagrams/options.dart';
+import 'package:psygames_flutter/games/anagrams/ring.dart';
 import 'package:psygames_flutter/games/anagrams/ring_board.dart';
 import 'package:psygames_flutter/games/anagrams/word_lang.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
@@ -88,7 +91,17 @@ void main() => _registerAnagramHomeTests(hubRoundTrips: false);
 void anagramHubEntryTests() => _registerAnagramHomeTests(hubRoundTrips: true);
 
 void _registerAnagramHomeTests({required bool hubRoundTrips}) {
-  setUpAll(() => L.load('ru'));
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await L.load('ru');
+    // Load the real packaged dictionaries before entering the widget test's
+    // fake-clock zone. Cold parsing is checked by the separate asset tests.
+    for (final language in ['ru', 'en']) {
+      await WordBank.load(language);
+      await AnagramWordThemes.load(language);
+      await RingPacks.load(language);
+    }
+  });
   tearDown(GamePreset.clear);
   late SharedState state;
 
