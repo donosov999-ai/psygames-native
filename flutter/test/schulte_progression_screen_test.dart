@@ -174,6 +174,26 @@ void main() {
     expect(find.text('Дом → Д'), findsOneWidget);
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
   });
+  testWidgets('Hindi example matches the actual first letter target', (
+    tester,
+  ) async {
+    await L.load('hi');
+    addTearDown(() => L.load('ru'));
+    SharedPreferences.setMockInitialValues({
+      'psygames_schulte_table_progression_level_nzt48': '53',
+      'psygames_schulte_table_progression_best_nzt48': '53',
+      'psygames_language': 'hi',
+    });
+    final state = await SharedState.open();
+    LevelLadder.newScreen();
+    await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('चाबी → च'), findsOneWidget);
+    expect(find.text('चाबी → चा'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+  });
   testWidgets('four row counters fit on a small screen with large text', (
     tester,
   ) async {

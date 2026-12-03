@@ -179,14 +179,18 @@ class SequenceOverview extends StatelessWidget {
           spacing: 10,
           alignment: WrapAlignment.center,
           children: [
-            for (final sign in board.level.rows.last.signs.take(3))
+            for (
+              var index = 0;
+              index < 3 && index < board.level.rows.last.signs.length;
+              index++
+            )
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _sign(sign, 16),
+                  _sign(board.level.rows.last.signs[index], 16),
                   const SizedBox(width: 4),
                   Text(
-                    '${_spoken(sign)} → ${_spoken(sign).characters.first.toUpperCase()}',
+                    '${_spoken(board.level.rows.last.signs[index])} → ${board.level.rows[1].signs[index].glyph}',
                   ),
                 ],
               ),
