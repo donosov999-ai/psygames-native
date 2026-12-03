@@ -149,7 +149,13 @@ class _IowaScreenState extends State<IowaScreen> {
         game: g,
         phase: _phase,
         setupLead: home ? AttentionHomeLead(
-          route: '/games/iowa', state: widget.state, ladder: _runs, iconArt: 'iowa',
+          route: '/games/iowa', state: widget.state, ladder: _runs,
+          preview: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('${L.t('hud_bank')}: ${g.bank}',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const _Decks(),
+          ]),
           onPick: (level) => setState(() {
             _runs.selectForSetup(level);
             _reset();
@@ -160,7 +166,7 @@ class _IowaScreenState extends State<IowaScreen> {
         onAgain: () => setState(_reset),
       ),
         ),
-      toolbar: _phase == IowaPhase.playing ? _Decks(onPick: _pick, locked: g.locked) : null,
+      toolbar: _phase == IowaPhase.playing ? _Decks(onPick: _pick) : null,
     );
   }
 }
@@ -276,16 +282,37 @@ class _Field extends StatelessWidget {
 }
 
 class _Decks extends StatelessWidget {
-  const _Decks({required this.onPick, required this.locked});
-  final void Function(Deck) onPick;
-  final bool locked;
+  const _Decks({this.onPick});
+  final void Function(Deck)? onPick;
 
   /// ⚠️ Буквы колод — НЕ текст интерфейса и переводу не подлежат: это имена
   /// колод из методики, и человек следит именно за буквой.
   static const _labels = {Deck.a: 'A', Deck.b: 'B', Deck.c: 'C', Deck.d: 'D'};
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    final pick = onPick;
+    final colors = Theme.of(context).colorScheme;
+    Widget deck(Deck d) {
+      final button = SizedBox(
+        height: 56,
+        child: FilledButton(
+          key: Key('${pick == null ? 'setup-' : ''}iowa-deck-${d.name}'),
+          // In a round the model handles the lock, not the button.
+          onPressed: pick == null ? null : () => pick(d),
+          style: FilledButton.styleFrom(
+            padding: EdgeInsets.zero,
+            disabledBackgroundColor: colors.primary,
+            disabledForegroundColor: colors.onPrimary,
+          ),
+          child: Text(_labels[d]!,
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22)),
+        ),
+      );
+      return pick == null ? button : TapLatency(where: 'Flutter/Iowa', child: button);
+    }
+
+    return Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Row(
           children: [
@@ -293,25 +320,11 @@ class _Decks extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: TapLatency(
-                    where: 'Flutter/Iowa',
-                    child: SizedBox(
-                      height: 56,
-                      child: FilledButton(
-                        key: Key('iowa-deck-${d.name}'),
-                        // Кнопки остаются НАЖИМАЕМЫМИ и во время задержки: замок
-                        // держит модель. Гасить их значило бы подсказывать, что
-                        // ход уже принят, — а именно это и должно быть неясно.
-                        onPressed: () => onPick(d),
-                        style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-                        child: Text(_labels[d]!,
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22)),
-                      ),
-                    ),
-                  ),
+                  child: deck(d),
                 ),
               ),
           ],
         ),
       );
+  }
 }

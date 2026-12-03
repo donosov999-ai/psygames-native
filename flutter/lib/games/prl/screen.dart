@@ -233,7 +233,13 @@ class _PrlScreenState extends State<PrlScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/prl', state: widget.state,
-          ladder: _classic ? null : _ladder, iconArt: 'prl',
+          ladder: _classic ? null : _ladder,
+          preview: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('${L.t('hud_bank')}: ${g.bank}',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const _Choices(),
+          ]),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -428,15 +434,34 @@ class _Field extends StatelessWidget {
 }
 
 class _Choices extends StatelessWidget {
-  const _Choices({required this.onPick});
-  final void Function(Choice) onPick;
+  const _Choices({this.onPick});
+  final void Function(Choice)? onPick;
 
   /// Цвета карточек постоянны и к правилу отношения не имеют: «хорошая»
   /// карточка меняется, а цвет — нет, иначе разворот читался бы с экрана.
   static const _colors = {Choice.a: Color(0xFF3B82F6), Choice.b: Color(0xFFF59E0B)};
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    final pick = onPick;
+    Widget card(Choice c) {
+      final button = SizedBox(
+        height: 56,
+        child: FilledButton(
+          key: Key('${pick == null ? 'setup-' : ''}prl-choice-${c.name}'),
+          onPressed: pick == null ? null : () => pick(c),
+          style: FilledButton.styleFrom(
+            backgroundColor: _colors[c],
+            disabledBackgroundColor: _colors[c],
+            padding: EdgeInsets.zero,
+          ),
+          child: const SizedBox.shrink(),
+        ),
+      );
+      return pick == null ? button : TapLatency(where: 'Flutter/PRL', child: button);
+    }
+
+    return Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Row(
           children: [
@@ -444,24 +469,11 @@ class _Choices extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: TapLatency(
-                    where: 'Flutter/PRL',
-                    child: SizedBox(
-                      height: 56,
-                      child: FilledButton(
-                        key: Key('prl-choice-${c.name}'),
-                        // Кнопки остаются нажимаемыми и во время задержки: замок
-                        // держит модель. Гасить их значило бы подсказывать, что
-                        // ход уже принят.
-                        onPressed: () => onPick(c),
-                        style: FilledButton.styleFrom(backgroundColor: _colors[c], padding: EdgeInsets.zero),
-                        child: const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
+                  child: card(c),
                 ),
               ),
           ],
         ),
       );
+  }
 }

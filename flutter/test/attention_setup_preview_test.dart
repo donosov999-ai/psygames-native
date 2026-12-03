@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/cpt/model.dart';
+import 'package:psygames_flutter/games/object_tracker/model.dart';
+import 'package:psygames_flutter/games/roll_and_bank/model.dart';
+import 'package:psygames_flutter/games/sdmt/model.dart' as sdmt;
 import 'package:psygames_flutter/games/targets/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -26,6 +29,13 @@ const _attentionPreviews = [
   'stroop-emotional',
   'switching-task',
   'targets',
+  'bart',
+  'iowa',
+  'prl',
+  'roll-and-bank',
+  'wcst',
+  'sdmt',
+  'object-tracker',
 ];
 
 void main() {
@@ -47,6 +57,10 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
         if (slug == 'cpt') 'psygames_cpt_level_nzt48': '13',
+        if (slug == 'object-tracker')
+          'psygames_object_tracker_level_nzt48': '9',
+        if (slug == 'roll-and-bank') 'psygames_roll_and_bank_level_nzt48': '10',
+        if (slug == 'sdmt') 'psygames_sdmt_level_nzt48': '8',
       });
       LevelLadder.newScreen();
       GamePreset.set({if (index.isEven) 'hubModePicked': '1'});
@@ -54,8 +68,14 @@ void main() {
       SessionReport.sink = (report) async => reports.add(report);
       final state = await SharedState.open();
       final entry = HybridApp.native['/games/$slug']!;
-      final preview = find.byKey(Key('attention-preview-$slug'));
-      final play = find.byKey(const Key('game-start'));
+      final preview = find.byKey(
+        Key(switch (slug) {
+          'sdmt' => 'sdmt-setup-field',
+          'object-tracker' => 'tracker-setup-field',
+          _ => 'attention-preview-$slug',
+        }),
+      );
+      final play = find.byKey(Key(slug == 'sdmt' ? 'начать' : 'game-start'));
       await t.runAsync(() async {
         await t.pumpWidget(MaterialApp(home: entry(state)));
         for (var i = 0; i < 80 && preview.evaluate().isEmpty; i++) {
@@ -73,6 +93,47 @@ void main() {
           find.descendant(
             of: preview,
             matching: find.text(CptLevel.of(13).target),
+          ),
+          findsOneWidget,
+        );
+      }
+      if (slug == 'iowa' || slug == 'prl') {
+        final cards = find.descendant(
+          of: preview,
+          matching: find.byType(FilledButton),
+        );
+        expect(cards, findsNWidgets(slug == 'iowa' ? 4 : 2));
+        expect(
+          t
+              .widgetList<FilledButton>(cards)
+              .every((card) => card.onPressed == null),
+          isTrue,
+        );
+      }
+      if (slug == 'wcst') {
+        expect(find.byKey(const Key('wcst-setup-target')), findsOneWidget);
+        for (var i = 0; i < 4; i++) {
+          expect(find.byKey(Key('wcst-setup-ref-$i')), findsOneWidget);
+        }
+      }
+      if (slug == 'object-tracker') {
+        for (var i = 0; i < objectCountForLevel(9); i++) {
+          expect(find.byKey(Key('setup-шарик$i')), findsOneWidget);
+        }
+        expect(find.byKey(const Key('поле')), findsNothing);
+      }
+      if (slug == 'sdmt') {
+        for (var i = 0; i < sdmt.levelParams(8).symbolCount; i++) {
+          expect(find.byKey(Key('setup-легенда$i')), findsOneWidget);
+        }
+        expect(find.byKey(const Key('легенда')), findsNothing);
+      }
+      if (slug == 'roll-and-bank') {
+        final step = rollAndBankStep(10);
+        expect(
+          find.descendant(
+            of: preview,
+            matching: find.text('${step.headStart} / ${step.goal}'),
           ),
           findsOneWidget,
         );
@@ -137,6 +198,11 @@ void main() {
       await t.pump(const Duration(milliseconds: 20));
       expect(preview, findsNothing);
       expect(play, findsNothing);
+      if (slug == 'wcst') {
+        for (var i = 0; i < 4; i++) {
+          expect(find.byKey(Key('wcst-ref-$i')).hitTestable(), findsOneWidget);
+        }
+      }
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     });

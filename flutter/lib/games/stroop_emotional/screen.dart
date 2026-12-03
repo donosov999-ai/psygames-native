@@ -246,7 +246,6 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/stroop-emotional', state: widget.state, ladder: _ladder,
-          iconArt: 'stroop_emotional',
           preview: FittedBox(
             fit: BoxFit.scaleDown,
             child: _EmotionalWord(

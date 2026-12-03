@@ -240,7 +240,6 @@ class _AntScreenState extends State<AntScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/ant', state: widget.state, ladder: _ladder,
-          iconArt: 'ant',
           preview: FittedBox(
             fit: BoxFit.scaleDown,
             child: AntField(

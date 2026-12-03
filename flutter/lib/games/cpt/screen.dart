@@ -318,10 +318,10 @@ class _CptScreenState extends State<CptScreen> {
         counted: _counted,
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
-          route: '/games/cpt', state: widget.state, ladder: _ladder, iconArt: 'cpt',
-          preview: example == null ? null : FittedBox(
+          route: '/games/cpt', state: widget.state, ladder: _ladder,
+          preview: FittedBox(
             fit: BoxFit.scaleDown,
-            child: _CptGlyph(letter: example.letter, color: example.color),
+            child: _CptGlyph(letter: example!.letter, color: example.color),
           ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);

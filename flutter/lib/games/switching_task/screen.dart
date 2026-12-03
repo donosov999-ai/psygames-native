@@ -312,7 +312,6 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/switching-task', state: widget.state, ladder: _ladder,
-          iconArt: 'switching_task',
           preview: FittedBox(
             fit: BoxFit.scaleDown,
             child: Column(

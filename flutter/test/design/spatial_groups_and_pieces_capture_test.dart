@@ -232,6 +232,32 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture decision, SDMT and tracker game previews', (tester) async {
+    for (final (slug, field, saves) in [
+      ('bart', 'attention-preview-bart', const <String, Object>{}),
+      ('iowa', 'attention-preview-iowa', const <String, Object>{}),
+      ('prl', 'attention-preview-prl', const <String, Object>{}),
+      ('roll-and-bank', 'attention-preview-roll-and-bank', {
+        'psygames_roll_and_bank_level_nzt48': '10',
+      }),
+      ('wcst', 'attention-preview-wcst', const <String, Object>{}),
+      ('sdmt', 'sdmt-setup-field', {'psygames_sdmt_level_nzt48': '8'}),
+      ('object-tracker', 'tracker-setup-field', {
+        'psygames_object_tracker_level_nzt48': '9',
+      }),
+    ]) {
+      final route = '/games/$slug';
+      GamePreset.set({'hubModePicked': '1'});
+      final home = await mount(tester, route, HybridApp.native[route]!, saves: saves);
+      expect(find.byKey(Key(field)), findsOneWidget);
+      final start = slug == 'sdmt' ? 'начать' : 'game-start';
+      expect(find.byKey(Key(start)).hitTestable(), findsOneWidget);
+      await frame(tester, home, 'setup-$slug');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture four separate Sudoku family fields', (tester) async {
     for (final (label, proof) in [
       ('cats', 'cats-setup-field'),

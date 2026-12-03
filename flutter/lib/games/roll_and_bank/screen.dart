@@ -264,6 +264,18 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
               route: '/games/roll-and-bank',
               state: widget.state,
               ladder: _ladder,
+              previewHeight: 208,
+              preview: SizedBox.expand(
+                child: _Board(
+                  game: RollAndBank(
+                    goal: step.goal,
+                    headStart: step.headStart,
+                    rnd: math.Random(1),
+                  ),
+                  burnt: false,
+                  preview: true,
+                ),
+              ),
               onPick: (level) => setState(() => _ladder.selectForSetup(level)),
             ),
             Text(L.t('rollAndBankDesc'), textAlign: TextAlign.center),
@@ -363,10 +375,11 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
 
 /// Две дорожки (ты и бот) и кубик между ними.
 class _Board extends StatelessWidget {
-  const _Board({required this.game, required this.burnt});
+  const _Board({required this.game, required this.burnt, this.preview = false});
 
   final RollAndBank game;
   final bool burnt;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -386,10 +399,10 @@ class _Board extends StatelessWidget {
               active: !game.over && game.side == 0,
             ),
             SizedBox(
-              key: const ValueKey('rb-die'),
+              key: ValueKey(preview ? 'rb-setup-die' : 'rb-die'),
               width: die,
               height: die,
-              child: CustomPaint(painter: _DiePainter(game.lastRoll, burnt)),
+              child: CustomPaint(painter: _DiePainter(preview ? 4 : game.lastRoll, burnt)),
             ),
             _Lane(
               label: L.t('rbBot'),

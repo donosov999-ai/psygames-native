@@ -225,7 +225,8 @@ class _BartScreenState extends State<BartScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/bart', state: widget.state,
-          ladder: g.useLevels ? _ladder : null, iconArt: 'bart',
+          ladder: g.useLevels ? _ladder : null,
+          preview: _BalloonFace(pumps: 5, preview: true),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -341,7 +342,6 @@ class _Field extends StatelessWidget {
       case BartPhase.playing:
         // Размер шара растёт с каждым нажатием — единственная подсказка о том,
         // сколько уже накачано. Про ПРЕДЕЛ она не говорит ничего.
-        final size = 60.0 + game.pumps * 6.0;
         return SizedBox(
           height: height,
           child: Center(
@@ -357,15 +357,7 @@ class _Field extends StatelessWidget {
                         : (game.cashed
                             ? const Icon(Icons.check_circle,
                                 key: Key('bart-cashed'), size: 96, color: Color(0xFF22C55E))
-                            : Container(
-                                key: const Key('bart-balloon'),
-                                width: min(size, 220),
-                                height: min(size, 220),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFF43F5E),
-                                  shape: BoxShape.circle,
-                                ),
-                              )),
+                            : _BalloonFace(pumps: game.pumps)),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -383,6 +375,24 @@ class _Field extends StatelessWidget {
         );
     }
   }
+}
+
+class _BalloonFace extends StatelessWidget {
+  const _BalloonFace({required this.pumps, this.preview = false});
+
+  final int pumps;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: Key(preview ? 'bart-setup-balloon' : 'bart-balloon'),
+    width: min(60.0 + pumps * 6.0, 220),
+    height: min(60.0 + pumps * 6.0, 220),
+    decoration: const BoxDecoration(
+      color: Color(0xFFF43F5E),
+      shape: BoxShape.circle,
+    ),
+  );
 }
 
 class _Buttons extends StatelessWidget {

@@ -270,6 +270,18 @@ class _SdmtScreenState extends State<SdmtScreen> {
 
   void _openLesson() => openDemoLesson(context, title: L.t('sdmt'), trials: _demoTrials());
 
+  Widget _setupField() {
+    final map = buildKeymap(_params.symbolCount, createRng('setup-field-${_ladder.level}'));
+    return _Field(
+      key: const Key('sdmt-setup-field'),
+      keymap: map,
+      stim: map.first.sym,
+      layout: sdmtLayout(336, 490),
+      height: 146,
+      preview: true,
+    );
+  }
+
   Widget _setup() => GameShell(
     title: L.t('sdmt'),
     allowPause: false,
@@ -282,6 +294,7 @@ class _SdmtScreenState extends State<SdmtScreen> {
           slug: 'sdmt',
           icon: Icons.pin_outlined,
           ladder: _ladder,
+          preview: _setupField(),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -411,20 +424,24 @@ class _SdmtScreenState extends State<SdmtScreen> {
 /// Поле: легенда во всю ширину и крупный значок-стимул под ней.
 class _Field extends StatelessWidget {
   const _Field({
+    super.key,
     required this.keymap,
     required this.stim,
     required this.layout,
     required this.height,
+    this.preview = false,
   });
 
   final List<KeyMap> keymap;
   final String stim;
   final SdmtLayout layout;
   final double height;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    Key key(String name) => Key('${preview ? 'setup-' : ''}$name');
     // Поле уменьшается целиком, если рамка игры заняла больше места (стандарт игрового экрана
     // 30.10, шапка и тулбар по рефу), — а не вылезает за край: размеры считаются от экрана.
     return Center(
@@ -435,7 +452,7 @@ class _Field extends StatelessWidget {
         children: [
           // Легенда ВИДНА всё время: прятать её — мерить память, а не скорость.
           Container(
-            key: const Key('легенда'),
+            key: key('легенда'),
             width: layout.fieldW,
             decoration: BoxDecoration(
               color: scheme.surfaceContainerHighest,
@@ -446,7 +463,7 @@ class _Field extends StatelessWidget {
                 for (var i = 0; i < keymap.length; i += 1)
                   Expanded(
                     child: Container(
-                      key: Key('легенда$i'),
+                      key: key('легенда$i'),
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       decoration: BoxDecoration(
                         border: Border(
@@ -473,7 +490,7 @@ class _Field extends StatelessWidget {
           ),
           SizedBox(height: math.min(24, height * 0.08)),
           Container(
-            key: const Key('стимул'),
+            key: key('стимул'),
             width: layout.stim,
             height: layout.stim,
             alignment: Alignment.center,

@@ -17,41 +17,41 @@ class AttentionHomeLead extends StatelessWidget {
     required this.state,
     required this.ladder,
     required this.onPick,
-    this.iconArt,
-    this.preview,
+    required this.preview,
+    this.previewHeight = GameSetupPreview.height,
   });
 
   final String route;
   final SharedState state;
   final LevelLadder? ladder;
   final ValueChanged<int> onPick;
-  final String? iconArt;
-  final Widget? preview;
+  final Widget preview;
+  final double previewHeight;
 
   @override
   Widget build(BuildContext context) {
     final slug = Uri.parse(route).pathSegments.last;
-    final art = iconArt == null ? null : 'assets/game_icons/$iconArt.webp';
     const icon = Icons.psychology_outlined;
     final ranked = ladder;
-    final stimulus = preview;
-    final field = stimulus == null
-        ? null
-        : RepaintBoundary(
-            key: ValueKey('attention-preview-$slug'),
-            child: Padding(padding: const EdgeInsets.all(6), child: stimulus),
-          );
+    final field = Padding(
+      key: ValueKey('attention-preview-$slug'),
+      padding: const EdgeInsets.all(6),
+      child: preview,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (ranked == null)
-          GameSetupLead(slug: slug, icon: icon, art: art, preview: field)
+          GameSetupLead(
+            slug: slug, icon: icon, preview: field,
+            previewHeight: previewHeight,
+          )
         else
           GameSetupLead.ranked(
             slug: slug,
             icon: icon,
-            art: art,
             preview: field,
+            previewHeight: previewHeight,
             ladder: ranked,
             onPick: onPick,
           ),

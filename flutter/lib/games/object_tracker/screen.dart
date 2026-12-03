@@ -257,6 +257,31 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
 
   void _openLesson() => openDemoLesson(context, title: _title, trials: _demoTrials());
 
+  Widget _setupField() {
+    // The sample uses the same level geometry, but must not show the actual
+    // marked balls that have to be remembered after Start.
+    final round = generateObjectTrackerRound('tracker-setup-$_playLevel', _playLevel);
+    return FittedBox(
+      key: const Key('tracker-setup-field'),
+      fit: BoxFit.scaleDown,
+      child: SizedBox.square(
+        dimension: 340,
+        child: _Field(
+          round: round,
+          world: round.initialWorld,
+          phase: _Phase.preview,
+          selected: const [],
+          height: 340,
+          minBall: _minBall,
+          fieldMax: _fieldMax,
+          pad: _fieldPad,
+          onTap: null,
+          setup: true,
+        ),
+      ),
+    );
+  }
+
   Widget _setup() => GameShell(
     title: _title,
     allowPause: false,
@@ -269,6 +294,8 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
           slug: 'object-tracker',
           icon: Icons.adjust,
           ladder: _ladder,
+          preview: _setupField(),
+          previewHeight: 224,
           onPick: (level) => setState(() => _pick(level)),
         ),
         if (_playLevel != _ladder.level)
@@ -421,6 +448,7 @@ class _Field extends StatelessWidget {
     required this.fieldMax,
     required this.pad,
     required this.onTap,
+    this.setup = false,
   });
 
   final ObjectTrackerRound round;
@@ -429,6 +457,7 @@ class _Field extends StatelessWidget {
   final List<String> selected;
   final double height, minBall, fieldMax, pad;
   final void Function(String)? onTap;
+  final bool setup;
 
   @override
   Widget build(BuildContext context) {
@@ -440,7 +469,7 @@ class _Field extends StatelessWidget {
 
       return Center(
         child: SizedBox(
-          key: const Key('поле'),
+          key: Key(setup ? 'setup-поле' : 'поле'),
           width: side,
           height: side,
           child: Stack(children: [
@@ -454,7 +483,7 @@ class _Field extends StatelessWidget {
             ),
             for (var i = 0; i < world.objects.length; i += 1)
               _Ball(
-                key: Key('шарик$i'),
+                key: Key('${setup ? 'setup-' : ''}шарик$i'),
                 index: i,
                 object: world.objects[i],
                 side: side,

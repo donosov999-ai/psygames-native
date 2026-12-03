@@ -205,7 +205,6 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/go-no-go', state: widget.state, ladder: _ladder,
-          iconArt: 'go_no_go',
           preview: FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(mainAxisSize: MainAxisSize.min, children: [

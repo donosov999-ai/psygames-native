@@ -246,7 +246,6 @@ class _SimonScreenState extends State<SimonScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/simon', state: widget.state, ladder: _ladder,
-          iconArt: 'simon',
           preview: FittedBox(
             fit: BoxFit.scaleDown,
             child: SizedBox(

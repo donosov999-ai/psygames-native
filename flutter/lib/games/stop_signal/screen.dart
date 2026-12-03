@@ -255,7 +255,6 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/stop-signal', state: widget.state, ladder: _ladder,
-          iconArt: 'stop_signal',
           preview: const FittedBox(
             fit: BoxFit.scaleDown,
             child: StopSignalStimulus(stop: true, preview: true),

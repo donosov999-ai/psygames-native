@@ -229,7 +229,6 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/choice-rt', state: widget.state, ladder: _ladder,
-          iconArt: 'choice_rt',
           preview: _ChoiceRtGlyph(
             icon: choiceGlyphIcon(g.params.glyph, g.params.dirs.first),
           ),

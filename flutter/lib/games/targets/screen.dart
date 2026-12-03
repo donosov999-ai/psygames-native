@@ -349,7 +349,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
         counted: _counted,
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
-          route: '/games/targets', state: widget.state, ladder: _ladder, iconArt: 'targets',
+          route: '/games/targets', state: widget.state, ladder: _ladder,
           preview: _setupField(g),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
