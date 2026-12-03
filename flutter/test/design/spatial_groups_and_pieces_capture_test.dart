@@ -619,32 +619,43 @@ void main() {
     closeCaptureHost();
   });
 
-  testWidgets('capture the active N-back workout depth', (tester) async {
+  testWidgets('capture the same N-back depth frame in game and workout', (tester) async {
     const route = '/games/n-back';
-    LevelLadder.newScreen();
-    GamePreset.set({'wu': '1', 'progress': '1', 'mode': '1-back'});
-    final key = await mount(
-      tester,
-      route,
-      (state) => WarmupSkipScope(
-        onSkip: () {},
-        child: HybridApp.native[route]!(state),
-      ),
-      saves: {'psygames_n_back_warmup_level_nzt48': '3'},
-    );
-    final depth = find.byKey(const Key('nb-steps-back'));
-    expect(tester.widget<Text>(depth).data, 'Шагов назад: 3');
-    expect(depth.hitTestable(), findsOneWidget);
-    final grid = find.byType(NbGrid);
-    await tester.runAsync(() async {
-      for (var i = 0; i < 80 && tester.widget<NbGrid>(grid).lit == null; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        await tester.pump();
-      }
-    });
-    expect(tester.widget<NbGrid>(grid).lit, isNotNull);
-    await frame(tester, key, 'n-back-warmup-depth-3');
-    await tester.pumpWidget(const SizedBox());
+    for (final warmup in [false, true]) {
+      LevelLadder.newScreen();
+      GamePreset.set({
+        if (warmup) ...{'wu': '1', 'progress': '1', 'mode': '1-back'},
+      });
+      final key = await mount(
+        tester,
+        route,
+        (state) {
+          final game = HybridApp.native[route]!(state);
+          return warmup ? WarmupSkipScope(onSkip: () {}, child: game) : game;
+        },
+        saves: {
+          'psygames_n_back_level_nzt48': '3',
+          'psygames_n_back_warmup_level_nzt48': '3',
+        },
+      );
+      final depth = find.byKey(const Key('nb-steps-back'));
+      final grid = find.byType(NbGrid);
+      await tester.runAsync(() async {
+        if (!warmup) {
+          await tester.tap(find.byKey(const Key('game-start')));
+          await tester.pump();
+        }
+        for (var i = 0; i < 80 && tester.widget<NbGrid>(grid).lit == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      });
+      expect(tester.widget<Text>(depth).textSpan!.toPlainText(), 'Шагов назад: 3');
+      expect(depth.hitTestable(), findsOneWidget);
+      expect(tester.widget<NbGrid>(grid).lit, isNotNull);
+      await frame(tester, key, 'n-back-${warmup ? 'warmup' : 'personal'}-depth-3');
+      await tester.pumpWidget(const SizedBox());
+    }
     closeCaptureHost();
   });
 

@@ -541,25 +541,12 @@ class _Playing extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) {
       // Leave space for the current depth, the three-line hint and (in dual
       // mode) the letter. The grid doesn't move as the depth changes.
-      final reserve = game.dual ? 182.0 : 116.0;
+      final reserve = game.dual ? 204.0 : 138.0;
       final side = max(120.0, min(c.maxWidth - 32, min(height, c.maxHeight) - reserve));
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                L.f('nBackStepsBack', {'n': '${game.nHere}'}),
-                key: const Key('nb-steps-back'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
+          _DepthRule(steps: game.nHere),
           NbGrid(side: side, lit: lit ? game.cell : null),
           if (game.dual)
             Padding(
@@ -608,6 +595,61 @@ class _Playing extends StatelessWidget {
         ],
       );
     });
+  }
+}
+
+/// Same rule badge for personal play, warmups and fixed assessment rounds.
+class _DepthRule extends StatelessWidget {
+  const _DepthRule({required this.steps});
+
+  final int steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = L.t('nBackStepsBack');
+    final marker = text.indexOf('{n}');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Semantics(
+        liveRegion: true,
+        child: DecoratedBox(
+          key: const Key('nb-depth-rule'),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            border: Border.all(color: scheme.primary, width: 1.5),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: marker < 0 ? '$text ' : text.substring(0, marker)),
+                  TextSpan(
+                    text: '$steps',
+                    style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (marker >= 0) TextSpan(text: text.substring(marker + 3)),
+                ]),
+                key: const Key('nb-steps-back'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

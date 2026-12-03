@@ -160,6 +160,10 @@ void main() {
       .evaluate()
       .isNotEmpty;
 
+  TextSpan depthCaption(WidgetTester tester) => tester
+      .widget<Text>(find.byKey(const Key('nb-steps-back')))
+      .textSpan! as TextSpan;
+
   /// Цвет фона кнопки ответа, каким его видит человек.
   Color? buttonFill(WidgetTester tester, Key key) => tester
       .widget<Material>(find.descendant(of: find.byKey(key), matching: find.byType(Material)).first)
@@ -297,8 +301,7 @@ void main() {
       (tester) async {
     await boot(tester, level: 1, preset: {'wu': '1', 'diff': 'medium', 'mode': '2-back', 'trials': '15'});
     expect(find.text(L.t('start')), findsNothing, reason: 'шаг стартует сам');
-    final depth = find.byKey(const Key('nb-steps-back'));
-    expect(tester.widget<Text>(depth).data, 'Шагов назад: 2');
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 2');
     final seen = await play(tester, n: 2);
     expect(seen.length, 15, reason: 'проб — из шага (trials=15)');
     final s = sent.single;
@@ -321,16 +324,46 @@ void main() {
     );
     final depth = find.byKey(const Key('nb-steps-back'));
     final grid = find.byType(NbGrid);
-    expect(tester.widget<Text>(depth).data, 'Шагов назад: 3');
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 3');
     expect(depth.hitTestable(), findsOneWidget);
     final before = tester.getRect(depth);
     expect(before.bottom, lessThan(tester.getRect(grid).top));
     await tester.pump(const Duration(milliseconds: 650));
-    expect(tester.widget<Text>(depth).data, 'Шагов назад: 3');
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 3');
     expect(tester.getRect(depth), before);
     expect(find.textContaining('N шагов назад'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('personal game and workout use the same framed large depth', (tester) async {
+    final badge = find.byKey(const Key('nb-depth-rule'));
+    BoxDecoration? previous;
+    for (final warmup in [false, true]) {
+      await boot(
+        tester,
+        level: 3,
+        preset: warmup ? {'wu': '1', 'progress': '1'} : null,
+      );
+      if (!warmup) {
+        await tester.tap(find.byKey(const Key('game-start')));
+        await tester.pump();
+      }
+      final caption = depthCaption(tester);
+      expect(caption.toPlainText(), 'Шагов назад: 3');
+      final number = caption.children!.whereType<TextSpan>().singleWhere(
+        (span) => span.text == '3',
+      );
+      expect(number.style!.fontSize, 32);
+      final decoration = tester.widget<DecoratedBox>(badge).decoration as BoxDecoration;
+      expect(decoration.border, isNotNull);
+      expect(decoration.borderRadius, isNotNull);
+      if (previous != null) expect(decoration, previous);
+      previous = decoration;
+      expect(tester.getRect(badge).bottom, lessThan(tester.getRect(find.byType(NbGrid)).top));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('🔴 на 9-м уровне ДО партии — карточка правила «Два потока», не поверх стимулов', (tester) async {
@@ -365,7 +398,7 @@ void main() {
     expect(hud(tester, 'N', '5'), isTrue, reason: 'со смены отрезка — 5-back');
     expect(find.text(L.t('nBackSwitchNow').replaceAll('{n}', '5')), findsOneWidget, reason: 'смена объявлена на экране');
     expect(
-      tester.widget<Text>(find.byKey(const Key('nb-steps-back'))).data,
+      depthCaption(tester).toPlainText(),
       'Шагов назад: 5',
     );
     await tester.tap(find.byTooltip(L.t('restart')));
