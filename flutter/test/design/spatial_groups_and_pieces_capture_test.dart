@@ -382,6 +382,35 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture native memory field previews', (tester) async {
+    for (final (slug, levelSave, level, preview, start) in [
+      ('memory-matrix', 'memory_matrix', 5, 'mm-setup-preview-5-static', 'mm-start'),
+      ('n-back', 'n_back', 2, 'nb-setup-preview-2', 'game-start'),
+      ('spatial-span', 'spatial_span', 3, 'spatial-span-setup-3', 'показать-ряд'),
+      ('digit-span', 'digit_span_all', 7, 'digit-span-setup-7-all', 'ds-start'),
+    ]) {
+      final route = '/games/$slug';
+      GamePreset.set({'hubModePicked': '1'});
+      final key = await mount(
+        tester, route, HybridApp.native[route]!,
+        saves: {
+          'psygames_${levelSave}_level_nzt48': '$level',
+          'psygames_${levelSave}_stars_nzt48': '{"${level - 1}":3}',
+          for (final rule in ['grid6', 'fast', 'two_series', 'decoys'])
+            LevelRules.seenKey('memory_matrix', rule): '1',
+        },
+      );
+      final field = find.byKey(Key(preview));
+      final trail = find.byKey(const Key('setup-level-trail'));
+      expect(field, findsOneWidget);
+      expect(tester.getRect(field).bottom, lessThan(tester.getRect(trail).top));
+      expect(find.byKey(Key(start)).hitTestable(), findsOneWidget);
+      await frame(tester, key, 'setup-$slug');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture the Math Sprint timer strip in both themes', (tester) async {
     const route = '/games/math-sprint';
     final strip = find.byKey(const Key('game-time-strip'));

@@ -275,6 +275,32 @@ void main() {
 
   bool chipOn(WidgetTester tester, String d) => tester.widget<ChoiceChip>(find.byKey(Key('ds-delivery-$d'))).selected;
 
+  testWidgets('the selected delivery and its level are previewed without speech or a live row', (tester) async {
+    await boot(tester, level: 3, prefs: {
+      'psygames_digit_span_all_level_nzt48': '7',
+      'psygames_digit_span_voice_level_nzt48': '2',
+    });
+    expect(find.byKey(const Key('digit-span-setup-3-screen')), findsOneWidget);
+    expect(text(tester, 'ds-setup-digit').length, 1);
+    await tapSetupControl(tester, find.byKey(const Key('ds-delivery-all')));
+    await settle(tester);
+    expect(find.byKey(const Key('digit-span-setup-7-all')), findsOneWidget);
+    expect(text(tester, 'ds-setup-digit').split(' '), hasLength(LevelParams.of(7).startLen));
+    await tapSetupControl(tester, find.byKey(const Key('ds-delivery-voice')));
+    await settle(tester);
+    expect(find.byKey(const Key('digit-span-setup-2-voice')), findsOneWidget);
+    expect(find.byKey(const Key('ds-setup-listening')), findsOneWidget);
+    expect(find.byKey(const Key('ds-digit')), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    expect(voiceDevice.spoken, isEmpty);
+    expect(sent, isEmpty);
+    await tester.tap(find.byKey(const Key('ds-start')));
+    await tester.pump();
+    expect(find.byKey(const Key('ds-setup-listening')), findsNothing);
+    await pumpUntil(tester, () => voiceDevice.spoken.isNotEmpty);
+    expect(find.byKey(const Key('ds-listening')), findsOneWidget);
+  });
+
   testWidgets('🔴 умолчание — «весь ряд сразу»: без выбора игрока ряд целиком на экране; свой выбор запоминается (13.11)',
       (tester) async {
     // '' — выбора игрока нет (в boot по умолчанию стоит явное «по одной цифре» для остальных проб).

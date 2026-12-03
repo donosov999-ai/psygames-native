@@ -220,6 +220,10 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final g = _game!;
     final home = showPersonalGameHome(_phase == Phase.ready);
+    final sample = home
+        ? SpatialSpanGame(level: g.level, random: math.Random(g.level * 113))
+        : null;
+    sample?.deal(g.params.startSpan);
     return GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(key: const Key('показать-ряд'), onTap: _start) : null,
@@ -253,8 +257,18 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(children: [
                 GameSetupLead.ranked(
-                  slug: 'spatial-span', art: 'assets/game_thumbs/spatial_span.webp',
+                  slug: 'spatial-span',
                   icon: Icons.grid_on, ladder: _ladder,
+                  preview: _Field(
+                    key: ValueKey('spatial-span-setup-${g.level}'),
+                    game: sample!,
+                    phase: Phase.show,
+                    lit: sample.sequence.first,
+                    lastAnswer: null,
+                    height: 146,
+                    onTap: (_) {},
+                    preview: true,
+                  ),
                   onPick: (level) {
                     _ladder.selectForSetup(level);
                     _restart();
@@ -334,12 +348,14 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
 /// Поле: сетка клеток и подпись, что сейчас делать. Всё внутри высоты, которую дал каркас.
 class _Field extends StatelessWidget {
   const _Field({
+    super.key,
     required this.game,
     required this.phase,
     required this.lit,
     required this.lastAnswer,
     required this.height,
     required this.onTap,
+    this.preview = false,
   });
 
   final SpatialSpanGame game;
@@ -348,6 +364,7 @@ class _Field extends StatelessWidget {
   final bool? lastAnswer;
   final double height;
   final void Function(int) onTap;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -375,12 +392,14 @@ class _Field extends StatelessWidget {
       builder: (context, c) {
         // 🔴 Доска считается от МЕНЬШЕЙ стороны поля, а не от окна: подпись и полоса счётчиков
         // окну неизвестны, и сетка вылезала бы ровно на их высоту.
-        final side = math.min(c.maxWidth - 24, height - 72).clamp(120.0, 520.0).toDouble();
+        final side = preview
+            ? math.min(c.maxWidth - 12, c.maxHeight - 12)
+            : math.min(c.maxWidth - 24, height - 72).clamp(120.0, 520.0).toDouble();
         final cell = (side - (n - 1) * 6) / n;
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
+            if (!preview) Text(
               note,
               key: const Key('подсказка'),
               textAlign: TextAlign.center,
@@ -393,7 +412,7 @@ class _Field extends StatelessWidget {
                 fontWeight: lastAnswer == null ? FontWeight.normal : FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 10),
+            if (!preview) const SizedBox(height: 10),
             SizedBox(
               width: side,
               height: side,
@@ -412,6 +431,7 @@ class _Field extends StatelessWidget {
                             picked: game.entered.contains(row * n + col),
                             on: phase == Phase.recall,
                             onTap: onTap,
+                            preview: preview,
                           ),
                         ],
                       ],
@@ -435,6 +455,7 @@ class _Cell extends StatelessWidget {
     required this.picked,
     required this.on,
     required this.onTap,
+    this.preview = false,
   });
 
   final int index;
@@ -443,6 +464,7 @@ class _Cell extends StatelessWidget {
   final bool picked;
   final bool on;
   final void Function(int) onTap;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -451,7 +473,7 @@ class _Cell extends StatelessWidget {
       width: size,
       height: size,
       child: Material(
-        key: Key('клетка$index'),
+        key: Key(preview ? 'spatial-span-setup-cell-$index' : 'клетка$index'),
         color: lit
             ? scheme.primary
             : picked

@@ -465,6 +465,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
         DsPhase.ready => _Ready(
             lead: home ? GameSetupLead.ranked(
               slug: 'digit-span', icon: Icons.dialpad, ladder: ladder,
+              preview: _setupPreview(ladder.level, p),
               onPick: (level) => setState(() {
                 ladder.selectForSetup(level);
                 _reset();
@@ -524,6 +525,23 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
       ],
+    );
+  }
+
+  Widget _setupPreview(int level, LevelParams params) {
+    final delivery = effectiveDelivery(_delivery, _block);
+    final sample = generateSeq(
+      delivery == Delivery.all ? params.startLen : 1,
+      Random(level * 131).nextDouble,
+    );
+    return _Showing(
+      key: ValueKey('digit-span-setup-$level-${delivery.name}'),
+      height: 146,
+      holding: false,
+      voice: delivery == Delivery.voice,
+      text: sample.join(' '),
+      listening: _ds.t('listening'),
+      preview: true,
     );
   }
 
@@ -732,11 +750,13 @@ class _Ready extends StatelessWidget {
 /// Поле показа: цифра, весь ряд, «слушайте» или удержание.
 class _Showing extends StatelessWidget {
   const _Showing({
+    super.key,
     required this.height,
     required this.holding,
     required this.voice,
     required this.text,
     required this.listening,
+    this.preview = false,
   });
 
   final double height;
@@ -744,6 +764,7 @@ class _Showing extends StatelessWidget {
   final bool voice;
   final String text;
   final String listening;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -762,7 +783,7 @@ class _Showing extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.volume_up, size: 64, color: _accent),
           const SizedBox(height: 8),
-          Text(listening, key: const Key('ds-listening'), style: style),
+          Text(listening, key: Key(preview ? 'ds-setup-listening' : 'ds-listening'), style: style),
         ]),
       );
     }
@@ -772,7 +793,11 @@ class _Showing extends StatelessWidget {
         // Весь ряд разом — до двенадцати цифр: ужимается в ширину, а не уезжает за край.
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: DsRowView(text, textKey: const Key('ds-digit'), fontSize: height * 0.32),
+          child: DsRowView(
+            text,
+            textKey: Key(preview ? 'ds-setup-digit' : 'ds-digit'),
+            fontSize: height * 0.32,
+          ),
         ),
       ),
     );
