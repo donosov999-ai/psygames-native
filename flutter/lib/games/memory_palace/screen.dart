@@ -393,6 +393,16 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
               if (_personal)
                 GameSetupLead.ranked(
                   slug: 'memory-palace', icon: Icons.route_outlined, ladder: _ladder,
+                  previewHeight: 220,
+                  preview: Padding(
+                    key: Key('memory-palace-setup-field-$_partyLevel'),
+                    padding: const EdgeInsets.all(8),
+                    child: _lociScene(
+                      context,
+                      MemoryPalaceSession.create(c, 'palace-preview-$_partyLevel', _partyLevel),
+                      c, 'route', preview: true,
+                    ),
+                  ),
                   onPick: (level) => setState(() {
                     _ladder.selectForSetup(level);
                     _newRound();
@@ -495,20 +505,19 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   /// от мест — жалоба afa77c5a), не помещаются — занимают остаток и прокручиваются.
   /// Сцена мест. Ширина плитки — доля строки, как в вебе: пиксели на узком
   /// экране дают две колонки вместо трёх, и сетка снова растёт вверх.
-  Widget _lociScene(BuildContext context, MemoryPalaceSession s, MemoryPalaceContent c, String phase) {
+  Widget _lociScene(BuildContext context, MemoryPalaceSession s, MemoryPalaceContent c, String phase, {bool preview = false}) {
     final columns = PalaceLayout.columns(s.round.lociCount, phase);
     return LayoutBuilder(builder: (context, box) {
       final width = ((box.maxWidth - (columns - 1) * PalaceLayout.sceneGap) / columns)
           .clamp(PalaceLayout.locusMinWidth, PalaceLayout.locusMaxWidth);
-      return SingleChildScrollView(
-        child: Wrap(
+      final tiles = Wrap(
           spacing: PalaceLayout.sceneGap,
           runSpacing: PalaceLayout.sceneGap,
           alignment: WrapAlignment.center,
           children: [
             for (var i = 0; i < s.round.loci.length; i += 1)
               PalaceLocusTile(
-                key: ValueKey('locus-$i'),
+                key: ValueKey('${preview ? 'setup-' : ''}locus-$i'),
                 locus: s.round.loci[i],
                 width: width,
                 height: PalaceLayout.tileHeight(phase),
@@ -518,11 +527,13 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
                 selected: s.selectedLocusIndex == i,
                 // Номер вне фазы маршрута — только пока маршрут постоянен.
                 showOrder: phase == 'route' || !memoryPalaceRouteIsShuffled(s.round.level),
-                onTap: phase == 'place' ? () => _act(() => s.selectLocus(i)) : null,
+                onTap: !preview && phase == 'place' ? () => _act(() => s.selectLocus(i)) : null,
               ),
           ],
-        ),
-      );
+        );
+      return preview
+          ? FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: box.maxWidth, child: tiles))
+          : SingleChildScrollView(child: tiles);
     });
   }
 

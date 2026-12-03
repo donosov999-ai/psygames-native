@@ -260,6 +260,29 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture native memory setup fields', (tester) async {
+    for (final (slug, level, field, start) in [
+      ('faces-names', 3, 'faces-names-setup-field-3', 'fn-start'),
+      ('memory-palace', 3, 'memory-palace-setup-field-3', 'mp-start'),
+      ('mnemonics', 3, 'mnemonics-setup-field-words-3', 'mnemonics-start'),
+      ('picture-pairs', 3, 'picture-pairs-setup-field', 'pp-start'),
+      ('story-recall', 3, 'story-recall-setup-field-ru-3', 'story-start'),
+    ]) {
+      LevelLadder.newScreen();
+      GamePreset.clear();
+      final route = '/games/$slug';
+      final id = slug.replaceAll('-', '_');
+      final key = await mount(tester, route, HybridApp.native[route]!,
+        saves: {'psygames_${id}_level_nzt48': '$level'},
+      );
+      expect(find.byKey(Key(field)), findsOneWidget, reason: slug);
+      expect(find.byKey(Key(start)).hitTestable(), findsOneWidget);
+      await frame(tester, key, 'setup-$slug-$level');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture native word setup fields', (tester) async {
     for (final (slug, setup, label, params) in [
       ('cloze', 'cloze-setup-field', 'cloze', <String, String>{}),

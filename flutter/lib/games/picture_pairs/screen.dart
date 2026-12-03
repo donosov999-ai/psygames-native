@@ -761,6 +761,12 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
           ? _Ready(
               lead: home ? GameSetupLead(
                 slug: 'picture-pairs', icon: Icons.collections_outlined,
+                previewHeight: 214,
+                preview: _pairsExample(
+                  g,
+                  theme,
+                  kids: _kidsMode ? pairsKidsSteps[_kidsPlayedStep] : null,
+                ),
                 trail: switch (_mode) {
                   PairsMode.levels => LadderSetupTrail(
                     ladder: _ladder, current: _ladder.level,
@@ -953,6 +959,26 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
 /// объявляется здесь, до показа карт — иначе тройки, четвёрки и обмены включались бы
 /// молча. Ключи написаны целиком, а не собраны из имени: `embed-l10n` вырезает из
 /// словаря только ключи, которые видит в исходнике.
+Widget _pairsExample(PairsGame live, PairsTheme theme, {({int pairs, int twins})? kids}) {
+  final rng = Random(2791 + live.level * 19 + live.cfg.groupSize + (kids?.twins ?? 0));
+  final sample = PairsGame(
+    level: live.level,
+    cfg: live.cfg,
+    // Generate a demo without reading the deck that the player will see after Start.
+    deck: kids == null ? null : pairsKidsDeck(kids, rng),
+    rnd: rng,
+  );
+  return _Field(
+    game: sample,
+    theme: theme,
+    phase: live.cfg.photo && live.cfg.previewMs > 0 ? Phase.preview : Phase.play,
+    swapPair: null,
+    height: 214,
+    onTap: (_) {},
+    setup: true,
+  );
+}
+
 class _Ready extends StatelessWidget {
   const _Ready({
     required this.level,
@@ -1248,6 +1274,7 @@ class _Field extends StatelessWidget {
     required this.height,
     required this.onTap,
     this.caption,
+    this.setup = false,
   });
 
   /// Подпись под полем вместо обычной — в дуэли это чей ход.
@@ -1259,6 +1286,7 @@ class _Field extends StatelessWidget {
   final List<int>? swapPair;
   final double height;
   final void Function(int) onTap;
+  final bool setup;
 
   static const _hint = 40.0;
 
@@ -1274,6 +1302,7 @@ class _Field extends StatelessWidget {
         hint: _hint,
       );
       final board = SizedBox(
+        key: setup ? const Key('picture-pairs-setup-field') : null,
         width: grid.width,
         child: Wrap(
           spacing: pairsCardGap,
@@ -1285,13 +1314,21 @@ class _Field extends StatelessWidget {
                 card: game.cards[i],
                 size: grid.card,
                 theme: theme,
-                faceUp: phase == Phase.preview || phase == Phase.revealed || game.cards[i].flipped || game.cards[i].matched,
+                faceUp: phase == Phase.preview || phase == Phase.revealed || game.cards[i].flipped || game.cards[i].matched ||
+                    (setup && (i == 0 || i == 2)),
                 lit: swapPair?.contains(i) ?? false,
-                onTap: phase == Phase.play ? () => onTap(i) : null,
+                onTap: !setup && phase == Phase.play ? () => onTap(i) : null,
+                keyPrefix: setup ? 'setup-' : '',
               ),
           ],
         ),
       );
+      if (setup) {
+        return Padding(
+          padding: const EdgeInsets.all(8),
+          child: FittedBox(fit: BoxFit.scaleDown, child: board),
+        );
+      }
       final caption = this.caption ?? (phase == Phase.preview ? L.t('label_memorize') : L.t('picturePairsHint'));
       final column = Column(
         mainAxisSize: MainAxisSize.min,

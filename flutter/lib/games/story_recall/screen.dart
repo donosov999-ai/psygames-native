@@ -428,7 +428,8 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
             GameSetupLead.ranked(
               slug: 'story-recall',
               icon: Icons.menu_book_outlined,
-              art: 'assets/game_icons/story_recall.webp',
+              preview: _storyExample(context),
+              previewHeight: 178,
               ladder: _ladder,
               onPick: (level) => setState(() => _ladder.selectForSetup(level)),
             ),
@@ -474,6 +475,54 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
     );
   }
 
+  Widget _storyExample(BuildContext context) {
+    final stories = _stories ?? const <Story>[];
+    final study = _studyStories[_lang];
+    final level = _ladder.level;
+    final courseStory = study != null && study.isNotEmpty
+        ? study[(level - 1) % study.length] : null;
+    final story = stories.isEmpty ? null : stories[(level - 1) % stories.length];
+    final text = courseStory?.text ?? story?.textFor(_lang) ?? '';
+    final excerpt = text.characters.take(96).toString().trimRight();
+    final seconds = readSecondsFor(courseStory?.readSeconds ?? story?.readSeconds ?? 20, level);
+    return LayoutBuilder(
+      key: Key('story-recall-setup-field-$_lang-$level'),
+      builder: (context, box) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: box.maxWidth,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _readingCard(context, excerpt == text ? excerpt : '$excerpt…',
+                    key: const Key('story-setup-excerpt')),
+                const SizedBox(height: 8),
+                Text('${L.t('time')}: $seconds ${L.t('secShort')}'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _readingCard(BuildContext context, String text, {required Key key}) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Text(
+      text,
+      key: key,
+      textDirection: _lang == 'ar' ? TextDirection.rtl : null,
+      style: const TextStyle(fontSize: 17, height: 1.45),
+    ),
+  );
+
   Widget _reading(BuildContext context, double h) {
     final hint = Theme.of(context).textTheme.bodySmall;
     return SizedBox(
@@ -482,20 +531,7 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                _text,
-                key: const Key('story-text'),
-                textDirection: _lang == 'ar' ? TextDirection.rtl : null,
-                style: const TextStyle(fontSize: 17, height: 1.45),
-              ),
-            ),
+            _readingCard(context, _text, key: const Key('story-text')),
             const SizedBox(height: 14),
             Text(
               L.t('storyReadHint'),

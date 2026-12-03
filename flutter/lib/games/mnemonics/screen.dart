@@ -560,6 +560,8 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
         if (showPersonalGameHome(true))
           GameSetupLead.ranked(
             slug: 'mnemonics-order', icon: Icons.link, ladder: _ladder,
+            previewHeight: 224,
+            preview: _setupExample(c, level),
             onPick: (level) => setState(() => _ladder.selectForSetup(level)),
           ),
         if (!preset)
@@ -659,45 +661,96 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     );
   }
 
-  Widget _memorize(BuildContext context) {
+  Widget _setupExample(MnemonicsContent content, int level) {
+    final pegs = _pegs;
+    final rng = Random(8731 + level);
+    final key = Key('mnemonics-setup-field-$_mode-${_mode == 'pegs' ? _pegLevel : level}');
+    if (_mode == 'pegs' && pegs != null) {
+      final question = makePegQuestion(_pegLevel, pegs, rng.nextDouble);
+      return Padding(
+        key: key,
+        padding: const EdgeInsets.all(14),
+        child: _pegPrompt(question, pegs, key: const Key('mnemonics-setup-peg')),
+      );
+    }
+    final items = dealRow(
+      _mode == 'words' ? 'words' : 'numbers',
+      levelParams(level).itemCount,
+      content.wordsFor(_locale),
+      rng.nextDouble,
+    );
+    final aid = _mode == 'numbers' && (_aidTouched ? _aidVisible : level <= 6) ? pegs : null;
+    return LayoutBuilder(
+      key: key,
+      builder: (context, box) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: box.maxWidth,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _memorizeHeading(context, items.length),
+                const SizedBox(height: 8),
+                for (var i = 0; i < min(items.length, aid == null ? 3 : 2); i++) ...[
+                  _memoryEntry(context, items[i], i, aid, preview: true),
+                  const SizedBox(height: 6),
+                ],
+                if (items.length > (aid == null ? 3 : 2)) const Text('…'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _memorizeHeading(BuildContext context, int count) => Text(
+    _mode == 'words'
+        ? L.f('mnemMemorizeWords', {'n': '$count'})
+        : L.f('mnemMemorizeNumbers', {'n': '$count'}),
+    textAlign: TextAlign.center,
+    style: Theme.of(context).textTheme.titleMedium,
+  );
+
+  Widget _memoryEntry(BuildContext context, String item, int index, PegTable? pegs, {bool preview = false}) {
+    final prefix = preview ? 'mnemonics-setup' : 'mnemonics';
     final scheme = Theme.of(context).colorScheme;
+    final digit = int.tryParse(item);
+    return Container(
+      key: ValueKey('$prefix-item-$index'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        Text('${index + 1}', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13)),
+        const SizedBox(width: 8),
+        Expanded(child: FittedBox(
+          alignment: AlignmentDirectional.centerStart,
+          fit: BoxFit.scaleDown,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item, style: TextStyle(fontSize: _mode == 'numbers' ? 28 : 20, fontWeight: FontWeight.w700)),
+            // Опора под числом: слово и разбор по согласным («мёд м=3 + д=1»).
+            if (pegs != null && digit != null) ...[
+              Text(pegs.words[digit], key: ValueKey('$prefix-peg-word-$index')),
+              Text(pegs.why(digit), style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+            ],
+          ]),
+        )),
+      ]),
+    );
+  }
+
+  Widget _memorize(BuildContext context) {
     final pegs = _mode == 'numbers' && _aidVisible ? _pegs : null;
     return _DownFirstList(
       rowHeight: pegs != null ? 90 : 50,
-      heading: Text(
-          // Ключ буквально в вызове: сборщик словаря (embed-l10n) ищет `L.f('ключ'`, выбор мимо него.
-          _mode == 'words'
-              ? L.f('mnemMemorizeWords', {'n': '${_items.length}'})
-              : L.f('mnemMemorizeNumbers', {'n': '${_items.length}'}),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+      heading: _memorizeHeading(context, _items.length),
       entries: [
-          for (var i = 0; i < _items.length; i += 1)
-            Container(
-              key: ValueKey('mnemonics-item-$i'),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(children: [
-                Text('${i + 1}', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13)),
-                const SizedBox(width: 8),
-                Expanded(child: FittedBox(
-                  alignment: AlignmentDirectional.centerStart,
-                  fit: BoxFit.scaleDown,
-                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_items[i], style: TextStyle(fontSize: _mode == 'numbers' ? 28 : 20, fontWeight: FontWeight.w700)),
-                // Опора под числом: слово и разбор по согласным («мёд м=3 + д=1»).
-                if (pegs != null && int.tryParse(_items[i]) != null) ...[
-                  Text(pegs.words[int.parse(_items[i])], key: ValueKey('mnemonics-peg-word-$i')),
-                  Text(pegs.why(int.parse(_items[i])), style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
-                ],
-                  ]),
-                )),
-              ]),
-            ),
+        for (var i = 0; i < _items.length; i++) _memoryEntry(context, _items[i], i, pegs),
       ],
     );
   }
@@ -746,10 +799,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     if (q == null || pegs == null) return const SizedBox.shrink();
     final f = _feedback;
     return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Text(q.direction == PegDirection.toWord ? (pegs.text['askWord'] ?? '') : (pegs.text['askNumber'] ?? ''),
-          style: TextStyle(color: scheme.onSurfaceVariant)),
-      const SizedBox(height: 8),
-      Text(q.prompt, key: const ValueKey('mnemonics-peg-prompt'), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800)),
+      _pegPrompt(q, pegs, key: const ValueKey('mnemonics-peg-prompt')),
       if (f != null) ...[
         const SizedBox(height: 10),
         Text(
@@ -760,6 +810,19 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
       ],
     ]);
   }
+
+  Widget _pegPrompt(PegQuestion q, PegTable pegs, {required Key key}) => Builder(
+    builder: (context) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(q.direction == PegDirection.toWord ? (pegs.text['askWord'] ?? '') : (pegs.text['askNumber'] ?? ''),
+            textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 8),
+        Text(q.prompt, key: key, textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800)),
+      ],
+    ),
+  );
 
   Widget _result() {
     final total = _mode == 'pegs' ? _pegTotal : _items.length;

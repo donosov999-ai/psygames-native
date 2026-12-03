@@ -330,6 +330,8 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
             if (showPersonalGameHome(true))
               GameSetupLead.ranked(
                 slug: 'faces-names', icon: Icons.face_outlined, ladder: _ladder,
+                previewHeight: 224,
+                preview: _portraitExample(context, s, lib),
                 onPick: (level) => setState(() {
                   _ladder.selectForSetup(level);
                   _newRound();
@@ -349,15 +351,7 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
         return _Centered(
           height: height,
           children: [
-            SyntheticFaceView(
-              face: p.face,
-              size: _faceSize(height),
-              label: lib.portrait(L.locale, p.id),
-            ),
-            const SizedBox(height: 12),
-            Text(_name(p), style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 6),
-            Text(lib.factText(L.locale, p.factId), style: TextStyle(color: scheme.onSurfaceVariant)),
+            ..._studyPortrait(context, p, lib, _faceSize(height)),
             const SizedBox(height: 4),
             Text(
               lib.fill(lib.s(L.locale, 'studyProgress'), {
@@ -470,6 +464,38 @@ class _FacesNamesScreenState extends State<FacesNamesScreen> {
 
   /// Портрет считается от ВЫСОТЫ ПОЛЯ, которую дал каркас, и зажат по краям:
   /// мельче 120 лицо перестаёт различаться, крупнее 200 вытесняет подписи.
+  Widget _portraitExample(BuildContext context, FacesNamesSession round, FacesNamesLibrary lib) {
+    // Keep the actual study targets out of the untimed settings screen.
+    final people = lib.people.where((p) => !round.puzzle.studiedPersonIds.contains(p.id)).toList();
+    if (people.isEmpty) return const Icon(Icons.face_outlined);
+    final p = people[(round.level - 1) % people.length];
+    return LayoutBuilder(
+      key: Key('faces-names-setup-field-${round.level}'),
+      builder: (context, box) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: box.maxWidth,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: _studyPortrait(context, p, lib, 112),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _studyPortrait(BuildContext context, Person person, FacesNamesLibrary lib, double size) => [
+    SyntheticFaceView(face: person.face, size: size, label: lib.portrait(L.locale, person.id)),
+    const SizedBox(height: 12),
+    Text(_name(person), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+    const SizedBox(height: 6),
+    Text(lib.factText(L.locale, person.factId), textAlign: TextAlign.center,
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+  ];
+
   double _faceSize(double height) => height.isFinite ? height.clamp(220, 520) * 0.42 : 180;
 
   double _optionFaceSize(double height, int count) {
