@@ -17,9 +17,11 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/boss_round.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
@@ -95,9 +97,9 @@ class _CptScreenState extends State<CptScreen> {
   bool _flashRight = false;
   bool? _boss; // итог боя на вехе; null — боя не было
   bool _counted = false;
-  Timer? _isiTimer;
-  Timer? _offTimer;
-  Timer? _windowTimer;
+  GameTimer? _isiTimer;
+  GameTimer? _offTimer;
+  GameTimer? _windowTimer;
   Timer? _flashTimer;
 
   @override
@@ -134,7 +136,7 @@ class _CptScreenState extends State<CptScreen> {
     _game = CptGame(
       level: _ladder.level,
       rnd: widget.rnd,
-      nowMs: widget.clock,
+      nowMs: widget.clock ?? gameNow,
       // Шаг «Оценки» и зарядки задаёт длительность режимом ('2min'), как в вебе.
       durationOverrideSec: widget.durationSec ??
           (GamePreset.isPreset
@@ -165,7 +167,7 @@ class _CptScreenState extends State<CptScreen> {
       _finish();
       return;
     }
-    _isiTimer = Timer(Duration(milliseconds: g.nextIsiMs()), () {
+    _isiTimer = gameTimeout(Duration(milliseconds: g.nextIsiMs()), () {
       if (!mounted || _phase != CptPhase.playing) return;
       setState(() {
         g.showNext();
@@ -174,11 +176,11 @@ class _CptScreenState extends State<CptScreen> {
       // Замер: отметка показа уже поставлена в showNext(), меряем до кадра.
       measureStimulusFrame('Flutter/CPT');
       // Буква гаснет раньше, чем закрывается окно ответа.
-      _offTimer = Timer(const Duration(milliseconds: cptStimDurationMs), () {
+      _offTimer = gameTimeout(const Duration(milliseconds: cptStimDurationMs), () {
         if (!mounted) return;
         setState(() => _letterVisible = false);
       });
-      _windowTimer = Timer(Duration(milliseconds: g.trialWindowMs), () {
+      _windowTimer = gameTimeout(Duration(milliseconds: g.trialWindowMs), () {
         if (!mounted || _phase != CptPhase.playing) return;
         final t = g.current;
         // Пропуск цели — единственное, что отмечается откликом: верное
@@ -191,7 +193,7 @@ class _CptScreenState extends State<CptScreen> {
   }
 
   void _tap() {
-    if (_phase != CptPhase.playing) return;
+    if (_phase != CptPhase.playing || isGameHeld()) return;
     final g = _game!;
     final t = g.current;
     if (t == null) return;
@@ -282,6 +284,12 @@ class _CptScreenState extends State<CptScreen> {
     }
     return GameShell(
       allowPause: !home,
+      timeProgress: _phase == CptPhase.playing
+          ? GameTimeProgress(
+              elapsedMs: (g.elapsedSec * 1000).round(),
+              totalMs: g.durationSec * 1000,
+            )
+          : null,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'cpt', level: _ladder.level, state: widget.state, calm: _phase != CptPhase.playing),

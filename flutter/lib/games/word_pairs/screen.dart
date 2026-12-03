@@ -19,6 +19,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
@@ -69,7 +70,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   bool _booting = true;
   int _leftMs = 0;
   final _attemptTime = GameAttemptTime();
-  Timer? _timer;
+  GameTimer? _timer;
   bool _starting = false;
   bool _practice = false;
   final _recognitionWrites = <Future<void>>[];
@@ -277,10 +278,10 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     });
     _timer?.cancel();
     if (preset) return; // без лимита: показ кончается кнопкой «Проверить»
-    _timer = Timer.periodic(const Duration(milliseconds: 200), (t) {
+    _timer = gameInterval(const Duration(milliseconds: 200), () {
       final s = _session;
       if (!mounted || s == null || s.phase != WordPairsPhase.memorize) {
-        t.cancel();
+        _timer?.cancel();
         return;
       }
       // 🔴 Пауза каркаса и разбор — страницы поверх игры: пока экран не текущий, показ не тает.
@@ -289,7 +290,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       if (route != null && !route.isCurrent) return;
       setState(() => _leftMs -= 200);
       if (_leftMs <= 0) {
-        t.cancel();
+        _timer?.cancel();
         setState(s.startMatching);
       }
     });
@@ -470,6 +471,12 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     final s = _session;
     final home = showPersonalGameHome(s == null);
     return GameShell(
+      timeProgress: s != null && s.phase == WordPairsPhase.memorize && !_unlimited
+          ? GameTimeProgress.fromRemaining(
+              remainingMs: _leftMs,
+              totalMs: s.memorizeMs,
+            )
+          : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'word_pairs', level: _ladder.level, state: widget.state, calm: s == null || s.phase == WordPairsPhase.rules || s.phase == WordPairsPhase.result),
       title: L.t('wordPairs'),

@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/cpt/model.dart';
 import 'package:psygames_flutter/games/cpt/screen.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -111,6 +113,36 @@ void main() {
     final flashed = find.byKey(const Key('cpt-right')).evaluate().isNotEmpty ||
         find.byKey(const Key('cpt-wrong')).evaluate().isNotEmpty;
     expect(flashed, isTrue, reason: 'нажатие после погасшей буквы не засчитано');
+  });
+
+  testWidgets('CPT clock and response window freeze together', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: CptScreen(state: state, rnd: Random(3), durationSec: 8)),
+    );
+    await tester.pumpAndSettle();
+    final strip = find.byKey(const Key('game-time-strip'));
+    expect(strip, findsNothing);
+    await tester.tap(find.text(L.t('start')));
+    await tester.pump();
+    GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
+    expect(progress().totalMs, 8000);
+    for (var i = 0; i < 80 && letterOnScreen() == null; i++) {
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    final letter = letterOnScreen();
+    final before = progress().elapsedMs;
+    expect(letter, isNotNull);
+    expect(before, greaterThan(0));
+    final release = holdGame();
+    addTearDown(release);
+    await tester.pump(const Duration(seconds: 15));
+    expect(progress().elapsedMs, before);
+    expect(letterOnScreen(), letter);
+    release();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(letterOnScreen(), isNull);
+    expect(progress().elapsedMs, before + 250);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('🔴 X-режим: жмём на каждую X — партия проходится', (tester) async {

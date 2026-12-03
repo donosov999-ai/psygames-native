@@ -14,6 +14,7 @@ import 'package:psygames_flutter/games/word_pairs/model.dart';
 import 'package:psygames_flutter/games/word_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -81,9 +82,27 @@ void main() {
           SessionReport.sink = savedSink;
         });
         await boot(tester);
-        if (!warmup) await tester.tap(find.byKey(const ValueKey('wp-start')));
+        final strip = find.byKey(const Key('game-time-strip'));
+        if (!warmup) {
+          expect(strip, findsNothing);
+          await tester.tap(find.byKey(const ValueKey('wp-start')));
+        }
         await tester.pump();
         await tester.pump(const Duration(seconds: 2));
+        if (warmup) {
+          expect(strip, findsNothing, reason: 'preset memorization is untimed');
+        } else {
+          GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
+          final beforeHold = progress().elapsedMs;
+          expect(beforeHold, 2000);
+          final release = holdGame();
+          addTearDown(release);
+          await tester.pump(const Duration(seconds: 30));
+          expect(progress().elapsedMs, beforeHold);
+          release();
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(progress().elapsedMs, beforeHold + 400);
+        }
 
         // Показ: пары видны, и ждать таймер не обязательно.
         expect(find.byKey(const ValueKey('wp-check')), findsOneWidget);
@@ -97,6 +116,7 @@ void main() {
         }
         await tester.tap(find.byKey(const ValueKey('wp-check')));
         await tester.pump();
+        expect(strip, findsNothing);
 
         final lefts = keysStarting(tester, 'wp-left-');
         final rights = keysStarting(tester, 'wp-right-');
