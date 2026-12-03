@@ -210,6 +210,18 @@ void main() {
     });
   });
 
+  test('live depth and match hint have templates in all 12 languages', () {
+    for (final lang in const [
+      'ru', 'en', 'es', 'de', 'zh', 'hi', 'pt', 'fr', 'it', 'ja', 'ko', 'ar',
+    ]) {
+      final dict = jsonDecode(
+        File('assets/l10n/$lang.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      expect(dict['nBackStepsBack'], contains('{n}'), reason: lang);
+      expect(dict['nBackMatchWhenSame'], contains('{match}'), reason: lang);
+    }
+  });
+
   /// Справка двойного потока называет кнопки так, как они подписаны на экране
   /// (`suiteModeSimon` и `label_sound`), во всех 12 языках: подсказка в партии, правило
   /// уровня и его пример. Висели «👁 Position» и «🔊 Sound», когда на кнопке уже «Позиция».

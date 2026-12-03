@@ -4295,6 +4295,8 @@ const translations: Translations = {
   nBackDualHint: { ru: 'Жми «Позиция», если позиция повторяет {n} назад. Жми «Звук», если буква повторяет {n} назад. Можно жать обе', en: 'Tap Position if the position repeats {n} back. Tap Sound if the letter repeats {n} back. You can tap both' },
   // Смена глубины посреди партии — ось 9 (задача 103cd98d).
   nBackSwitchNow: { ru: 'Теперь {n}-back', en: 'Now {n}-back' },
+  nBackStepsBack: { ru: 'Шагов назад: {n}', en: 'Steps back: {n}' },
+  nBackMatchWhenSame: { ru: 'Позиция совпала — нажмите «{match}».', en: 'Same position? Tap {match}.' },
   nBackShare: { ru: 'Прошёл {n}-back в PsyGames с точностью {p}% — обгони!', en: 'I reached {n}-back in PsyGames at {p}% accuracy — beat that!' },
   anagramTheme_all: { ru: 'Все', en: 'All' },
   anagramTheme_animals: { ru: 'Животные', en: 'Animals' },

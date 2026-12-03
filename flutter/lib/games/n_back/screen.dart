@@ -539,14 +539,27 @@ class _Playing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
-      // Поле — от МЕНЬШЕЙ стороны того, что дал каркас; под буквой и подсказкой — запас.
-      // Подсказка держит три строки (07.10 — раньше две, и она обрывалась): запас +20 в обоих
-      // режимах; у двойного потока сверху ещё буква 56.
-      final reserve = game.dual ? 150.0 : 84.0;
+      // Leave space for the current depth, the three-line hint and (in dual
+      // mode) the letter. The grid doesn't move as the depth changes.
+      final reserve = game.dual ? 182.0 : 116.0;
       final side = max(120.0, min(c.maxWidth - 32, min(height, c.maxHeight) - reserve));
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                L.f('nBackStepsBack', {'n': '${game.nHere}'}),
+                key: const Key('nb-steps-back'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
           NbGrid(side: side, lit: lit ? game.cell : null),
           if (game.dual)
             Padding(
@@ -582,7 +595,9 @@ class _Playing extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       )
                     : Text(
-                        game.dual ? L.t('nBackDualHint').replaceAll('{n}', '${game.nHere}') : L.t('nBackHint'),
+                        game.dual
+                            ? L.f('nBackDualHint', {'n': '${game.nHere}'})
+                            : L.f('nBackMatchWhenSame', {'match': L.t('match')}),
                         textAlign: TextAlign.center,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,

@@ -1803,6 +1803,8 @@ const t: Record<string, string> = {
   "mmPurpleFirst": "🟣 Primero las MORADAS",
   "nBackDualHint": "Pulsa «Posición» si la posición se repite {n} atrás. Pulsa «Sonido» si la letra se repite {n} atrás. Puedes pulsar ambos",
   "nBackSwitchNow": "Ahora {n}-back",
+  "nBackStepsBack": "Pasos atrás: {n}",
+  "nBackMatchWhenSame": "Si coincide la posición, pulsa «{match}».",
   "nBackShare": "¡Alcancé {n}-back en PsyGames con {p}% de precisión — supérame!",
   "anagramTheme_all": "Todas",
   "anagramTheme_animals": "Animales",

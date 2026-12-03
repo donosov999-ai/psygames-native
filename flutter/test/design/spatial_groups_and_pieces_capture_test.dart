@@ -11,6 +11,7 @@ import 'package:psygames_flutter/games/counting_hub/screen.dart';
 import 'package:psygames_flutter/games/counter/screen.dart';
 import 'package:psygames_flutter/games/corsi/screen.dart';
 import 'package:psygames_flutter/games/mahjong/screen.dart';
+import 'package:psygames_flutter/games/n_back/screen.dart' show NbGrid;
 import 'package:psygames_flutter/games/navigator/screen.dart';
 import 'package:psygames_flutter/games/number_bonds/screen.dart';
 import 'package:psygames_flutter/games/number_run/screen.dart';
@@ -568,6 +569,35 @@ void main() {
       await frame(tester, key, 'setup-$slug');
       await tester.pumpWidget(const SizedBox());
     }
+    closeCaptureHost();
+  });
+
+  testWidgets('capture the active N-back workout depth', (tester) async {
+    const route = '/games/n-back';
+    LevelLadder.newScreen();
+    GamePreset.set({'wu': '1', 'progress': '1', 'mode': '1-back'});
+    final key = await mount(
+      tester,
+      route,
+      (state) => WarmupSkipScope(
+        onSkip: () {},
+        child: HybridApp.native[route]!(state),
+      ),
+      saves: {'psygames_n_back_warmup_level_nzt48': '3'},
+    );
+    final depth = find.byKey(const Key('nb-steps-back'));
+    expect(tester.widget<Text>(depth).data, 'Шагов назад: 3');
+    expect(depth.hitTestable(), findsOneWidget);
+    final grid = find.byType(NbGrid);
+    await tester.runAsync(() async {
+      for (var i = 0; i < 80 && tester.widget<NbGrid>(grid).lit == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+    });
+    expect(tester.widget<NbGrid>(grid).lit, isNotNull);
+    await frame(tester, key, 'n-back-warmup-depth-3');
+    await tester.pumpWidget(const SizedBox());
     closeCaptureHost();
   });
 

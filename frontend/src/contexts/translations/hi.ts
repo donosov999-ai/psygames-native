@@ -1806,6 +1806,8 @@ const t: Record<string, string> = {
   "mmPurpleFirst": "🟣 पहले बैंगनी",
   "nBackDualHint": "“स्थिति” दबाएँ अगर स्थिति {n} पहले जैसी है। “आवाज़” दबाएँ अगर अक्षर {n} पहले जैसा है। दोनों दबा सकते हैं",
   "nBackSwitchNow": "अब {n}-back",
+  "nBackStepsBack": "कितने कदम पीछे: {n}",
+  "nBackMatchWhenSame": "स्थान एक जैसा हो तो «{match}» दबाएँ।",
   "nBackShare": "मैंने PsyGames में {n}-back {p}% सटीकता से पार किया — मुझे हराओ!",
   "anagramTheme_all": "सब",
   "anagramTheme_animals": "जानवर",

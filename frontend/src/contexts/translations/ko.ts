@@ -1937,6 +1937,8 @@ const t: Record<string, string> = {
   "mmPurpleFirst": "🟣 보라색 먼저",
   "nBackDualHint": "위치가 {n}개 전과 같으면 ‘위치’, 글자가 {n}개 전과 같으면 ‘소리’. 둘 다 눌러도 됩니다",
   "nBackSwitchNow": "지금은 {n}-back",
+  "nBackStepsBack": "{n}단계 전과 비교",
+  "nBackMatchWhenSame": "위치가 같으면 「{match}」를 누르세요.",
   "nBackShare": "PsyGames에서 {n}-back을 정확도 {p}%로 달성 — 나를 이겨봐!",
   "anagramTheme_all": "전체",
   "anagramTheme_animals": "동물",

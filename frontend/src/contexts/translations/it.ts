@@ -1937,6 +1937,8 @@ const t: Record<string, string> = {
   "mmPurpleFirst": "🟣 Prima le VIOLA",
   "nBackDualHint": "Premi «Posizione» se la posizione si ripete {n} indietro. Premi «Suono» se la lettera si ripete {n} indietro. Puoi premere entrambi",
   "nBackSwitchNow": "Ora {n}-back",
+  "nBackStepsBack": "Passi indietro: {n}",
+  "nBackMatchWhenSame": "Se la posizione coincide, tocca «{match}».",
   "nBackShare": "Ho raggiunto il {n}-back su PsyGames con il {p}% di precisione — battimi!",
   "anagramTheme_all": "Tutti",
   "anagramTheme_animals": "Animali",

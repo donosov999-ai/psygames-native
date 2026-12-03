@@ -1128,6 +1128,8 @@ const t: Record<string, string> = {
   "mmPurpleFirst": "🟣 まず紫から",
   "nBackDualHint": "位置が{n}個前と同じなら「位置」、文字が{n}個前と同じなら「音」。両方押してもOK",
   "nBackSwitchNow": "今は {n}-back",
+  "nBackStepsBack": "{n} 回前と比較",
+  "nBackMatchWhenSame": "位置が同じなら「{match}」をタップ。",
   "nBackShare": "PsyGamesで{n}-backを正答率{p}%でクリア — 超えてみて！",
   "anagramTheme_all": "すべて",
   "anagramTheme_animals": "動物",

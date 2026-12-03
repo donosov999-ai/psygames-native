@@ -1938,6 +1938,8 @@ const t: Record<string, string> = {
   "mmPurpleFirst": "🟣 البنفسجية أولًا",
   "nBackDualHint": "اضغط «الموضع» إذا تكرر الموضع قبل {n}. واضغط «الصوت» إذا تكرر الحرف قبل {n}. يمكنك ضغط كليهما",
   "nBackSwitchNow": "الآن {n}-back",
+  "nBackStepsBack": "عدد الخطوات إلى الوراء: {n}",
+  "nBackMatchWhenSame": "إذا تطابق الموضع، اضغط على «{match}».",
   "nBackShare": "وصلت إلى {n}-back في PsyGames بدقة {p}٪ — تفوّق عليّ!",
   "anagramTheme_all": "الكل",
   "anagramTheme_animals": "حيوانات",

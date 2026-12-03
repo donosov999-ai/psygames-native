@@ -1803,6 +1803,8 @@ const t: Record<string, string> = {
   "mmPurpleFirst": "🟣 先点紫色",
   "nBackDualHint": "位置与 {n} 步前相同按“位置”；字母与 {n} 步前相同按“声音”。可以同时按",
   "nBackSwitchNow": "现在是 {n}-back",
+  "nBackStepsBack": "往前数 {n} 步",
+  "nBackMatchWhenSame": "位置相同就点「{match}」。",
   "nBackShare": "我在 PsyGames 以 {p}% 正确率通过了 {n}-back——来超越我！",
   "anagramTheme_all": "全部",
   "anagramTheme_animals": "动物",

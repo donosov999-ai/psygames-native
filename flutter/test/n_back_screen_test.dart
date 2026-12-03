@@ -297,6 +297,8 @@ void main() {
       (tester) async {
     await boot(tester, level: 1, preset: {'wu': '1', 'diff': 'medium', 'mode': '2-back', 'trials': '15'});
     expect(find.text(L.t('start')), findsNothing, reason: 'шаг стартует сам');
+    final depth = find.byKey(const Key('nb-steps-back'));
+    expect(tester.widget<Text>(depth).data, 'Шагов назад: 2');
     final seen = await play(tester, n: 2);
     expect(seen.length, 15, reason: 'проб — из шага (trials=15)');
     final s = sent.single;
@@ -304,6 +306,31 @@ void main() {
     expect('${s['difficulty']} / ${s['mode']}', 'medium / 2-back');
     expect((s['details'] as Map)['d_prime'], isA<num>(), reason: 'метрика домена «WM под нагрузкой»');
     expect(hud(tester, L.t('level'), '1'), isTrue, reason: 'шаг зарядки личный уровень не двигает');
+  });
+
+  testWidgets('зарядка показывает фактическую глубину даже на 312 px', (tester) async {
+    await loadRoboto();
+    tester.view.physicalSize = const Size(312, 650);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await boot(
+      tester,
+      level: 1,
+      preset: {'wu': '1', 'progress': '1', 'mode': '1-back'},
+      extra: {'psygames_n_back_warmup_level_nzt48': '3'},
+    );
+    final depth = find.byKey(const Key('nb-steps-back'));
+    final grid = find.byType(NbGrid);
+    expect(tester.widget<Text>(depth).data, 'Шагов назад: 3');
+    expect(depth.hitTestable(), findsOneWidget);
+    final before = tester.getRect(depth);
+    expect(before.bottom, lessThan(tester.getRect(grid).top));
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(tester.widget<Text>(depth).data, 'Шагов назад: 3');
+    expect(tester.getRect(depth), before);
+    expect(find.textContaining('N шагов назад'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('🔴 на 9-м уровне ДО партии — карточка правила «Два потока», не поверх стимулов', (tester) async {
@@ -337,6 +364,10 @@ void main() {
     expect(sawSix, isTrue, reason: 'первый отрезок — 6-back');
     expect(hud(tester, 'N', '5'), isTrue, reason: 'со смены отрезка — 5-back');
     expect(find.text(L.t('nBackSwitchNow').replaceAll('{n}', '5')), findsOneWidget, reason: 'смена объявлена на экране');
+    expect(
+      tester.widget<Text>(find.byKey(const Key('nb-steps-back'))).data,
+      'Шагов назад: 5',
+    );
     await tester.tap(find.byTooltip(L.t('restart')));
     await tester.pump(const Duration(seconds: 5));
   });
