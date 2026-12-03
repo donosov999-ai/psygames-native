@@ -7,9 +7,9 @@ import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
 import '../languages/lang_names.dart';
 import 'mode_switch.dart';
-import 'mode_thumbs.dart';
 import 'model.dart';
 import 'options.dart';
+import 'setup_preview.dart';
 import 'word_lang.dart';
 
 class AnagramSetup extends StatefulWidget {
@@ -121,7 +121,20 @@ class _AnagramSetupState extends State<AnagramSetup> {
         GameSetupLead.ranked(
           slug: 'anagrams',
           icon: Icons.shuffle_rounded,
-          art: anagramModeThumb(widget.mode, widget.state.activeProfile),
+          preview: AnagramSetupExample(
+            key: ValueKey((
+              widget.state.activeProfile, widget.mode, widget.level,
+              widget.lang, widget.bilingual, widget.secondLang, widget.theme,
+            )),
+            state: widget.state,
+            mode: widget.mode,
+            level: widget.level,
+            lang: widget.lang,
+            bilingual: widget.bilingual,
+            secondLang: widget.secondLang,
+            theme: widget.theme,
+          ),
+          previewHeight: AnagramSetupExample.height,
           ladder: widget.ladder,
           onPick: widget.onLevel,
         ),

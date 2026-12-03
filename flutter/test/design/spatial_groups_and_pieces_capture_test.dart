@@ -212,6 +212,28 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture four anagram mode setup fields', (tester) async {
+    for (final mode in ['classic', 'all', 'cross', 'square']) {
+      LevelLadder.newScreen();
+      final route = mode == 'classic' ? '/games/anagrams' : '/games/anagrams?mode=$mode';
+      GamePreset.set({...HybridApp.queryOf(route), 'hubModePicked': '1'});
+      final gameId = mode == 'classic' ? 'anagrams' : 'anagrams_$mode';
+      final key = await mount(
+        tester, route, HybridApp.native[HybridApp.routeOf(route)]!,
+        saves: {
+          'psygames_${gameId}_level_nzt48': '3',
+          'psygames_${gameId}_stars_nzt48': '{"2":3}',
+        },
+      );
+      final sample = find.byKey(Key('anagram-example-$mode-ru-3'));
+      expect(sample, findsOneWidget, reason: mode);
+      expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
+      await frame(tester, key, 'setup-anagrams-$mode');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture native word setup fields', (tester) async {
     for (final (slug, setup, label, params) in [
       ('cloze', 'cloze-setup-field', 'cloze', <String, String>{}),

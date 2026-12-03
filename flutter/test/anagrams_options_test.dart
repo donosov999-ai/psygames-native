@@ -11,6 +11,7 @@ import 'package:psygames_flutter/games/anagrams/options.dart';
 import 'package:psygames_flutter/games/anagrams/screen.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -156,7 +157,10 @@ void main() {
     await tester.tap(find.byKey(const Key('game-start')));
     await tester.pumpAndSettle();
     expect(find.text(L.t('pgStudyNoWordsFitThisRound')), findsOneWidget);
-    expect(find.byType(AnagramBoard), findsNothing);
+    expect(find.byElementPredicate(
+      (e) => e.widget is AnagramBoard &&
+          e.findAncestorWidgetOfExactType<GameSetupPreview>() == null,
+    ), findsNothing);
     expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
     await pick(tester, 'anagram-theme-all');
     expect(find.text(L.t('pgStudyNoWordsFitThisRound')), findsNothing);

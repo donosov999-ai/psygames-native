@@ -17,6 +17,7 @@ import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/restart_scope.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -47,6 +48,11 @@ void main() {
     (mode: AnagramMode.cross, board: CrosswordBoard),
     (mode: AnagramMode.square, board: RingBoard),
   ];
+
+  Finder live(Type board) => find.byElementPredicate(
+    (e) => e.widget.runtimeType == board &&
+        e.findAncestorWidgetOfExactType<GameSetupPreview>() == null,
+  );
 
   Future<void> waitFor(WidgetTester tester, Finder f) async {
     await tester.runAsync(() async {
@@ -103,7 +109,7 @@ void main() {
       final state = await stateOf('kids');
       final result = await harness(tester, state, s.mode);
       await tester.tap(find.text('open'));
-      await waitFor(tester, find.byType(s.board));
+      await waitFor(tester, live(s.board));
 
       expect(find.byKey(const Key('anagram-mode-switch')), findsOneWidget, reason: 'выбора режима нет — три игры недостижимы');
       await tester.tap(find.byKey(const Key('anagram-mode-switch')));
@@ -140,7 +146,7 @@ void main() {
     GamePreset.set({'wu': '1'});
     await harness(tester, state, AnagramMode.classic);
     await tester.tap(find.text('open'));
-    await waitFor(tester, find.byType(AnagramBoard));
+    await waitFor(tester, live(AnagramBoard));
     expect(find.byKey(const Key('anagram-mode-switch')), findsNothing);
   });
 

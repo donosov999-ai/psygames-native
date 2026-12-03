@@ -9,6 +9,53 @@ typedef LearningAnagram = ({String id, String lang, String word});
 
 final _word = RegExp(r'^\p{L}[\p{L}\p{M}]*$', unicode: true);
 
+String? _eligibleLearningWord(String? value, String lang, int longest) {
+  final text = value?.trim();
+  if (text == null || !_word.hasMatch(text)) return null;
+  final tiles = text.toUpperCase().characters;
+  final shortest = const {'ja', 'zh', 'ko'}.contains(lang) ? 2 : 3;
+  if (tiles.length < shortest ||
+      tiles.length > longest ||
+      tiles.toSet().length < 2) {
+    return null;
+  }
+  return text;
+}
+
+/// Example from the same vocabulary and word constraints, without selecting
+/// or showing anything in the player's study queue.
+AnagramRound? learningAnagramPreview({
+  required List<Map<String, String>> vocabulary,
+  required List<String> languages,
+  required String primary,
+  required AnagramLevel level,
+  required String theme,
+  required Map<String, String> wordThemes,
+  required Random random,
+}) {
+  final longest = languages.length == 1 ? level.length : 9;
+  final samples = <String>[];
+  final themed = <String>[];
+  for (final row in vocabulary) {
+    if (vocabularyId(row) == null ||
+        languages.any((lang) => _eligibleLearningWord(row[lang], lang, longest) == null)) {
+      continue;
+    }
+    final word = row[primary]!.trim().toUpperCase();
+    samples.add(word);
+    if (row['cat'] == theme || wordThemes[word.toLowerCase()] == theme) {
+      themed.add(word);
+    }
+  }
+  final choices = theme != 'all' && themed.isNotEmpty ? themed : samples;
+  if (choices.isEmpty) return null;
+  final target = choices[random.nextInt(choices.length)];
+  return AnagramRound(
+    target: target,
+    letters: shuffleLearningAnagram(target, random),
+  );
+}
+
 List<LearningAnagram> learningAnagrams({
   required LearningStore store,
   required List<Map<String, String>> vocabulary,
@@ -28,15 +75,8 @@ List<LearningAnagram> learningAnagrams({
     if (id == null) continue;
     final steps = <LearningAnagram>[];
     for (final lang in languages) {
-      final text = row[lang]?.trim();
-      if (text == null || !_word.hasMatch(text)) break;
-      final tiles = text.toUpperCase().characters;
-      final shortest = const {'ja', 'zh', 'ko'}.contains(lang) ? 2 : 3;
-      if (tiles.length < shortest ||
-          tiles.length > longest ||
-          tiles.toSet().length < 2) {
-        break;
-      }
+      final text = _eligibleLearningWord(row[lang], lang, longest);
+      if (text == null) break;
       steps.add((id: id, lang: lang, word: text));
     }
     if (steps.length != languages.length) continue;

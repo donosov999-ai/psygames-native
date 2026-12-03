@@ -39,6 +39,9 @@ Type _board(AnagramMode mode) => switch (mode) {
   AnagramMode.cross => CrosswordBoard,
 };
 
+Finder _example(AnagramMode mode, String lang, int level) =>
+    find.byKey(Key('anagram-example-${mode.name}-$lang-$level'));
+
 Future<void> _waitFor(
   WidgetTester tester,
   Finder finder, {
@@ -87,7 +90,7 @@ void main() {
   });
 
   testWidgets(
-    'one Words card, four mode settings and direct starts with distinct art and stars',
+    'one Words card, four passive mode fields, stars and direct starts',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -153,11 +156,17 @@ void main() {
             final start = find.byKey(_start);
             await _waitFor(tester, start);
             final preview = find.byType(GameSetupPreview);
+            final sample = _example(mode, 'ru', 2);
+            await _waitFor(tester, sample);
             final trail = find.byType(LevelSetupTrail);
-            expect(board, findsNothing);
             expect(
-              tester.widget<GameSetupPreview>(preview).art,
-              anagramModeThumb(mode, 'kids'),
+              find.descendant(of: sample, matching: board),
+              findsOneWidget,
+            );
+            expect(tester.widget<GameSetupPreview>(preview).art, isNull);
+            expect(
+              find.ancestor(of: sample, matching: find.byType(IgnorePointer)),
+              findsWidgets,
             );
             expect(tester.widget<LevelSetupTrail>(trail).current, 2);
             expect(tester.widget<LevelSetupTrail>(trail).stars, {
@@ -203,11 +212,21 @@ void main() {
     testWidgets(
       '${mode.name}: level and language choices stay a draft until Start',
       (tester) async {
+        tester.view.physicalSize = const Size(312, 650);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(home: HybridApp.native[_route(mode)]!(state)),
         );
         final start = find.byKey(_start);
         await _waitFor(tester, start);
+        final initial = _example(mode, 'ru', 2);
+        await _waitFor(tester, initial);
+        final before = state.snapshot();
+        await tester.tapAt(tester.getCenter(initial));
+        await tester.pump(const Duration(seconds: 20));
+        expect(state.snapshot(), before);
+        expect(initial, findsOneWidget);
         await _tap(tester, find.byKey(const Key('level-node-1')));
         final trail = find.byType(LevelSetupTrail);
         expect(tester.widget<LevelSetupTrail>(trail).current, 1);
@@ -215,14 +234,52 @@ void main() {
         expect(state.get(anagramWordLangKey('kids')), isNull);
         expect(state.get('psygames_${_id(mode)}_level_kids'), '2');
         expect(find.byKey(_preview), findsOneWidget);
+        final changed = _example(mode, 'en', 1);
+        await _waitFor(tester, changed);
+        expect(initial, findsNothing);
 
         await _tap(tester, start);
-        await _waitFor(tester, find.byType(_board(mode)));
+        await _waitFor(
+          tester,
+          find.byElementPredicate(
+            (e) =>
+                e.widget.runtimeType == _board(mode) &&
+                e.findAncestorWidgetOfExactType<GameSetupPreview>() == null,
+          ),
+        );
         expect(state.get(anagramWordLangKey('kids')), 'en');
         expect(state.get('psygames_${_id(mode)}_level_kids'), '2');
         expect(find.byKey(_preview), findsNothing);
       },
     );
+  }
+
+  if (languageLearningPilot) {
+    for (final (mode, lang) in [
+      (AnagramMode.classic, 'ja'),
+      for (final lang in ['zh', 'hi']) (AnagramMode.all, lang),
+      for (final lang in ['ar', 'zh', 'hi']) (AnagramMode.cross, lang),
+      for (final lang in ['ar', 'ja', 'zh', 'hi']) (AnagramMode.square, lang),
+    ]) {
+      testWidgets(
+        '${mode.name} has a generated $lang sample without a course',
+        (tester) async {
+          GamePreset.set({'targetLang': lang});
+          final before = state.snapshot();
+          await tester.pumpWidget(
+            MaterialApp(home: HybridApp.native[_route(mode)]!(state)),
+          );
+          final field = _example(mode, lang, 2);
+          await _waitFor(tester, field);
+          expect(
+            find.descendant(of: field, matching: find.byType(_board(mode))),
+            findsOneWidget,
+          );
+          expect(state.snapshot(), before);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
   }
 
   for (final revealLast in [false, true]) {

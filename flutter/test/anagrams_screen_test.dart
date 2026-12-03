@@ -63,6 +63,11 @@ Future<void> _startBoard(WidgetTester tester) async {
 
 AnagramBoard _board(WidgetTester t) => t.widget<AnagramBoard>(find.byType(AnagramBoard));
 
+Finder get _playedBoard => find.byElementPredicate(
+  (e) => e.widget is AnagramBoard &&
+      e.findAncestorWidgetOfExactType<GameSetupPreview>() == null,
+);
+
 /// Нажать буквы колеса в том порядке, который собирает `word`.
 Future<void> _spell(WidgetTester tester, String word) async {
   final letters = _board(tester).letters;
@@ -120,7 +125,7 @@ void main() {
     await _boot(tester, state, start: false);
     expect(find.byType(GameShell), findsOneWidget);
     expect(find.byType(SetupScroll), findsOneWidget);
-    expect(find.byType(AnagramBoard), findsNothing);
+    expect(_playedBoard, findsNothing);
     expect(find.text(L.t('anagramsDesc')), findsOneWidget);
     expect(find.text('${L.t('level')} 1'), findsOneWidget);
     expect(find.text(languageLearningPilot
@@ -137,7 +142,7 @@ void main() {
       await tester.tap(find.text(L.t('start')));
       await tester.pumpAndSettle();
       expect(find.text('С чего начать?'), findsOneWidget);
-      expect(find.byType(AnagramBoard), findsNothing);
+      expect(_playedBoard, findsNothing);
       expect(LearningStore(state, now: DateTime.now).read('ru').words, isEmpty);
       await tester.tap(find.text('Начальный'));
       await tester.pumpAndSettle();
@@ -378,7 +383,7 @@ void main() {
     expect(_board(tester).target, 'STAR');
     await _spell(tester, 'ARTS');
     await tester.pumpAndSettle();
-    expect(find.byType(AnagramBoard), findsNothing);
+    expect(_playedBoard, findsNothing);
     expect(profile.read('en').words['v:star']!.formRecognized, isNull);
     expect(profile.read('en').words, hasLength(5));
   }, skip: !languageLearningPilot);

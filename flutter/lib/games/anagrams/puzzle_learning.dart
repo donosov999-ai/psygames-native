@@ -21,10 +21,12 @@ class PuzzleLearning {
     SharedState state,
     this.language, {
     this.preserveSpelling = false,
+    this.previewOnly = false,
   }) : _store = LearningStore(state, now: DateTime.now);
 
   final String language;
   final bool preserveSpelling;
+  final bool previewOnly;
 
   String _form(String word) => preserveSpelling
       ? word.trim().toLowerCase()
@@ -38,8 +40,10 @@ class PuzzleLearning {
 
   Future<void> load() async {
     _catalog = await loadLearningVocabulary();
-    _names = await LangNames.load();
-    await _store.loadCourse();
+    if (!previewOnly) {
+      _names = await LangNames.load();
+      await _store.loadCourse();
+    }
     final ambiguous = <String>{};
     for (final row in _catalog) {
       final word = row[language];
@@ -134,12 +138,13 @@ class PuzzleLearning {
       for (final entry in _idsByForm.entries)
         if (_fitsWordWheel(entry.key)) entry.value: entry.key,
     };
-    final learning = _store.read(language);
-    final chosen = {
-      ..._store.select(language, _catalog, eligible: forms.keys.toSet()),
-      for (final id in learning.words.keys)
-        if (forms.containsKey(id)) id,
-    }.take(24).toList();
+    final chosen = previewOnly
+        ? _previewOrder(forms.keys, level).take(24).toList()
+        : {
+            ..._store.select(language, _catalog, eligible: forms.keys.toSet()),
+            for (final id in _store.read(language).words.keys)
+              if (forms.containsKey(id)) id,
+          }.take(24).toList();
     final maxWords = level < 7 ? 3 : 4;
     List<String> bestIds = [];
     List<String> bestTiles = [];
@@ -184,18 +189,21 @@ class PuzzleLearning {
       for (final entry in _idsByForm.entries)
         if (_fitsWordWheel(entry.key)) entry.value: entry.key,
     };
-    final profile = _store.read(language);
-    final quota = profile.availableNew(_store.now());
-    final ids = {
-      ..._store.select(
-        language,
-        _catalog,
-        eligible: forms.keys.toSet(),
-        newLimit: 0,
-      ),
-      ..._store.rank(language, _catalog, profile).where(forms.containsKey),
-    }.where((id) => quota > 0 || profile.words.containsKey(id)).toList();
     final goal = level < 7 ? 3 : 4;
+    final profile = previewOnly ? null : _store.read(language);
+    final quota = profile?.availableNew(_store.now()) ?? goal;
+    bool known(String id) => profile?.words.containsKey(id) ?? false;
+    final ids = profile == null
+        ? _previewOrder(forms.keys, level)
+        : {
+            ..._store.select(
+              language,
+              _catalog,
+              eligible: forms.keys.toSet(),
+              newLimit: 0,
+            ),
+            ..._store.rank(language, _catalog, profile).where(forms.containsKey),
+          }.where((id) => quota > 0 || known(id)).toList();
     Crossword? grid;
     var tiles = <String>[];
     var planned = <String>[];
@@ -203,11 +211,11 @@ class PuzzleLearning {
       final first = forms[start]!;
       var chosen = [start];
       var wheel = first.characters.toList();
-      var remaining = quota - (profile.words.containsKey(start) ? 0 : 1);
+      var remaining = quota - (known(start) ? 0 : 1);
       Crossword? candidate;
       for (final id in ids) {
         if (chosen.contains(id)) continue;
-        final newWord = !profile.words.containsKey(id);
+        final newWord = !known(id);
         if (newWord && remaining == 0) continue;
         final word = forms[id]!;
         if (!word.characters.any(wheel.contains)) continue;
@@ -253,12 +261,21 @@ class PuzzleLearning {
   }
 
   Ring? dealSharedRing(int level, {Ring? previous}) {
-    final profile = _store.read(language);
-    final quota = profile.availableNew(_store.now());
     final forms = {
       for (final entry in _idsByForm.entries)
         if (_fitsWordWheel(entry.key)) entry.value: entry.key,
     };
+    if (previewOnly) {
+      return buildSharedRing(
+        {for (final id in _previewOrder(forms.keys, level)) forms[id]!: false},
+        newLimit: 4,
+        preferredLength: level < 7 ? 3 : 4,
+        rightToLeft: language == 'ar',
+        preferredWords: const {},
+      );
+    }
+    final profile = _store.read(language);
+    final quota = profile.availableNew(_store.now());
     final order = <String>{
       ..._store.select(
         language,
@@ -289,6 +306,7 @@ class PuzzleLearning {
   }
 
   Future<void> record(String word) async {
+    if (previewOnly) return;
     final id = _idsByForm[_form(word)];
     if (id == null) return;
     final known = _store.read(language).words.containsKey(id);
@@ -297,6 +315,9 @@ class PuzzleLearning {
     if (!await _store.show(key)) return;
     await _store.answerForm(key, true);
   }
+
+  List<String> _previewOrder(Iterable<String> ids, int level) =>
+      ids.toList()..shuffle(Random(31721 + level));
 }
 
 String puzzleWordForm(String word, String language) {
