@@ -16,6 +16,34 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.15',
+    date: '2026-12-03',
+    en: [
+      'N-back has boards up to 9×9, changing look-back depth and new look-alike repeats on later levels',
+      'Preview and resume unfinished Picture Pairs and Memory Palace sessions',
+      'Start the Night Workout directly from Relaxation',
+    ],
+    ru: [
+      'В N-back появились поля до 9×9, смена глубины и новые ложные совпадения на поздних уровнях',
+      'Парные картинки и Дворец памяти показывают незавершённую партию перед продолжением',
+      'Ночная зарядка запускается прямо из раздела «Расслабление»',
+    ],
+  },
+  {
+    version: '2.74.14',
+    date: '2026-12-03',
+    en: [
+      'Game setup screens show a real board or task example before you start',
+      'N-back makes the current number of steps to look back easier to see',
+      'Workouts show completed, skipped and current steps on one progress bar',
+    ],
+    ru: [
+      'Перед стартом на экранах игр видно настоящее поле или пример задания',
+      'В N-back заметнее, на сколько ходов назад нужно смотреть',
+      'Полоса зарядки показывает пройденные, пропущенные и текущий шаг',
+    ],
+  },
+  {
     version: '2.74.13',
     date: '2026-12-03',
     en: [
