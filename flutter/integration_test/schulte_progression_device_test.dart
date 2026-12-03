@@ -68,6 +68,11 @@ void main() {
       expect(next, greaterThanOrEqualTo(0), reason: 'level $level turn $turn');
       await tester.tap(find.byKey(Key('клетка$next')));
       await tester.pump();
+      const captureSeconds = int.fromEnvironment('SCHULTE_CAPTURE_SECONDS');
+      if (turn == 1 && captureSeconds > 0) {
+        debugPrint('SCHULTE_CAPTURE_READY');
+        await tester.pump(Duration(seconds: captureSeconds));
+      }
     }
     await tester.pump();
     expect(board.done, isTrue);
