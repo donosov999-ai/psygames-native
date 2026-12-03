@@ -1,5 +1,9 @@
+import 'dart:math' show Random;
+
 import 'package:flutter/material.dart';
 
+import '../games/animal_queue/model.dart';
+import '../games/animal_queue/screen.dart' show AnimalQueueBoard;
 import '../games/cake_sort/board.dart';
 import '../games/cake_sort/level_bank.dart';
 import '../games/dots_connect/board.dart';
@@ -7,11 +11,13 @@ import '../games/dots_connect/level_bank.dart';
 import '../games/dots_connect/model.dart';
 import '../games/hanoi/board.dart';
 import '../games/hanoi/model.dart' show HanoiState;
+import '../games/kids_sort/screen.dart' show KidsSortSetupField;
 import '../games/sort_tubes/board.dart';
 import '../games/sort_tubes/level_bank.dart';
 import '../games/submarines/screen.dart' show SubmarinesSetupField;
 import '../games/tower_london/board.dart';
 import '../games/tower_london/level_bank.dart';
+import '../games/visual_search/screen.dart' show VisualSearchSetupField;
 import 'l10n.dart';
 import 'setup_scroll.dart';
 
@@ -93,6 +99,42 @@ Future<HubSetupField?> loadHubSetupField(String path) async {
             ),
           );
         },
+      );
+    case '/games/animal-queue':
+      final samples = <int, AnimalQueue>{};
+      return (
+        lastLevel: null,
+        board: (int level) => _fitBoard(
+          width: 630,
+          height: 380,
+          board: AnimalQueueBoard(
+            key: ValueKey('animal-queue-preview-$level'),
+            game: samples.putIfAbsent(
+              level,
+              () => generateQueue(level, Random(700 + level), attempts: 1).game,
+            ),
+          ),
+        ),
+      );
+    case '/games/kids-sort':
+      return (
+        lastLevel: null,
+        board: (level) => KidsSortSetupField(
+          key: ValueKey('kids-sort-preview-$level'),
+          level: level,
+        ),
+      );
+    case '/games/visual-search':
+      return (
+        lastLevel: null,
+        board: (level) => _fitBoard(
+          width: 468,
+          height: 380,
+          board: VisualSearchSetupField(
+            key: ValueKey('visual-search-preview-$level'),
+            level: level,
+          ),
+        ),
       );
     default:
       return null;

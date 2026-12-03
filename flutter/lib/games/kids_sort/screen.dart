@@ -252,7 +252,6 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final card = _card;
-    final scheme = Theme.of(context).colorScheme;
     return GameShell(
       title: L.t('kidsSort'),
       onLesson: _done ? null : _openLesson,
@@ -335,16 +334,10 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
                     target: box,
                     label: '',
                     borderRadius: 16,
-                    builder: (context, highlighted) => Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: highlighted ? scheme.primary : scheme.outline,
-                          width: highlighted ? 3 : 2,
-                        ),
-                      ),
-                      child: _CardFace(card: kidsTargets[box], size: min(96, h * 0.2)),
+                    builder: (context, highlighted) => _BasketFace(
+                      card: kidsTargets[box],
+                      size: min(96, h * 0.2),
+                      highlighted: highlighted,
                     ),
                   ),
                 ),
@@ -384,6 +377,76 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
           onPressed: () => _setDrag(false),
         ),
       ],
+    );
+  }
+}
+
+/// One offline example, not the live card, and no active baskets.
+class KidsSortSetupField extends StatelessWidget {
+  const KidsSortSetupField({super.key, required this.level});
+
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    final perPhase = kidsCardsFor(level);
+    final total = perPhase * kidsPhasesFor(level);
+    final card = KidsSortTask(KidsRule.color, Random(420 + level), 1).cards.single;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: 220,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _CardFace(key: const Key('ks-preview-card'), card: card, size: 60),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final (i, face) in kidsTargets.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: _BasketFace(key: ValueKey('ks-preview-box-$i'), card: face, size: 28, padding: 6),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text('${L.t('kidsSortCards')}: $total', key: const Key('ks-preview-count')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BasketFace extends StatelessWidget {
+  const _BasketFace({
+    super.key,
+    required this.card,
+    required this.size,
+    this.highlighted = false,
+    this.padding = 12,
+  });
+
+  final KidsCard card;
+  final double size;
+  final bool highlighted;
+  final double padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: EdgeInsets.all(padding),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: highlighted ? scheme.primary : scheme.outline,
+          width: highlighted ? 3 : 2,
+        ),
+      ),
+      child: _CardFace(card: card, size: size),
     );
   }
 }

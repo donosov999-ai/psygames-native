@@ -153,19 +153,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   /// целью может оказаться именно он, и нажать стало бы не по чему.
   void _deal(double side) {
     _side = side;
-    final inner = math.max(vsItemSize, side - vsItemSize);
-    _items = vsMakeBoard(
-      count: _cfg.count,
-      targetShape: _target.shape,
-      targetColor: _target.color,
-      targetCount: _cfg.targetCount,
-      conjunction: _cfg.conjunction,
-      w: inner,
-      h: inner,
-      rnd: _rng,
-      palette: vsPaletteFor(_ladder.level),
-      decoyCount: _cfg.decoys,
-    );
+    _items = _searchItems(_ladder.level, _cfg, _target, side, _rng);
   }
 
   void _pick(int index) {
@@ -373,36 +361,12 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
               ),
               Expanded(
                 child: Center(
-                  child: Container(
-                    key: const Key('board'),
-                    width: side,
-                    height: side,
-                    decoration: BoxDecoration(
-                      color: _searchPaper(context),
-                      border: Border.all(
-                        color: _phase == _Phase.wrong
-                            ? _auroraOr(context, GameColors.of(context).wrong, const Color(0xFFF43F5E))
-                            : Theme.of(context).colorScheme.outlineVariant,
-                        width: 2,
-                      ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Stack(
-                      children: [
-                        for (var i = 0; i < _items.length; i += 1)
-                          Positioned(
-                            left: _items[i].x - vsItemSize / 2,
-                            top: _items[i].y - vsItemSize / 2,
-                            child: _ItemView(
-                              key: Key('item$i'),
-                              item: _items[i],
-                              onTap: _phase == _Phase.playing
-                                  ? () => _pick(i)
-                                  : null,
-                            ),
-                          ),
-                      ],
-                    ),
+                  child: _SearchSquare(
+                    side: side,
+                    items: _items,
+                    wrong: _phase == _Phase.wrong,
+                    onPick: _phase == _Phase.playing ? _pick : null,
+                    preview: false,
                   ),
                 ),
               ),
@@ -474,6 +438,109 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   }
 }
 
+List<VsItem> _searchItems(int level, VsCfg cfg, VsTarget target, double side, Rng random) {
+  final inner = math.max(vsItemSize, side - vsItemSize);
+  return vsMakeBoard(
+    count: cfg.count,
+    targetShape: target.shape,
+    targetColor: target.color,
+    targetCount: cfg.targetCount,
+    conjunction: cfg.conjunction,
+    w: inner,
+    h: inner,
+    rnd: random,
+    palette: vsPaletteFor(level),
+    decoyCount: cfg.decoys,
+  );
+}
+
+class VisualSearchSetupField extends StatelessWidget {
+  const VisualSearchSetupField({super.key, required this.level});
+
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    final rng = createRng('visual-search-setup-$level');
+    final cfg = vsLevelParams(level, 1);
+    final target = vsPickTarget(cfg.conjunction, vsPaletteFor(level), rng);
+    const side = 380.0;
+    return Semantics(
+      excludeSemantics: true,
+      label: cfg.conjunction ? L.t('vsFindConj') : L.t('vsFindAll'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: VsGlyph(
+              shape: target.shape,
+              color: target.color,
+              size: 56,
+              adaptive: true,
+            ),
+          ),
+          _SearchSquare(
+            side: side,
+            items: _searchItems(level, cfg, target, side, rng),
+            preview: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchSquare extends StatelessWidget {
+  const _SearchSquare({
+    required this.side,
+    required this.items,
+    required this.preview,
+    this.wrong = false,
+    this.onPick,
+  });
+
+  final double side;
+  final List<VsItem> items;
+  final bool preview;
+  final bool wrong;
+  final void Function(int)? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final pick = onPick;
+    return Container(
+      key: Key(preview ? 'vs-preview-square' : 'board'),
+      width: side,
+      height: side,
+      decoration: BoxDecoration(
+        color: _searchPaper(context),
+        border: Border.all(
+          color: wrong
+              ? _auroraOr(context, GameColors.of(context).wrong, const Color(0xFFF43F5E))
+              : Theme.of(context).colorScheme.outlineVariant,
+          width: 2,
+        ),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Stack(
+        children: [
+          for (var i = 0; i < items.length; i++)
+            Positioned(
+              left: items[i].x - vsItemSize / 2,
+              top: items[i].y - vsItemSize / 2,
+              child: _ItemView(
+                key: Key(preview ? 'vs-preview-item-$i' : 'item$i'),
+                item: items[i],
+                onTap: pick == null ? null : () => pick(i),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ItemView extends StatelessWidget {
   const _ItemView({super.key, required this.item, this.onTap});
 
@@ -503,7 +570,7 @@ class _ItemView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       label: _label,
-      button: true,
+      button: onTap != null,
       child: GestureDetector(
         onTap: onTap,
         child: Container(

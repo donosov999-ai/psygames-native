@@ -182,7 +182,7 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
               : (steps[(shown - 1).clamp(0, steps.length - 1)].payload
                       as ({int move, AnimalQueue after}))
                   .after;
-          return _QueueBoard(game: at, wrong: null, onTap: (_) {});
+          return AnimalQueueBoard(game: at);
         },
       ),
     ));
@@ -212,7 +212,7 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
           : AnswerMark(
               feedback: _answerFeedback,
               value: 'answer',
-              child: _QueueBoard(game: game, wrong: _wrong, onTap: _tap),
+              child: AnimalQueueBoard(game: game, wrong: _wrong, onTap: _tap),
             ),
       auxRow: _won ? null : AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
@@ -225,13 +225,13 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
   }
 }
 
-/// Поле: подсказки, очередь от двери, оставшиеся звери. Рисует и игру, и разбор.
-class _QueueBoard extends StatelessWidget {
-  const _QueueBoard({required this.game, required this.wrong, required this.onTap});
+/// Поле: подсказки, очередь от двери, оставшиеся звери. Используется также без ввода.
+class AnimalQueueBoard extends StatelessWidget {
+  const AnimalQueueBoard({super.key, required this.game, this.wrong, this.onTap});
 
   final AnimalQueue game;
   final int? wrong;
-  final void Function(int animal) onTap;
+  final void Function(int animal)? onTap;
 
   /// Подпись подсказки для чтеца экрана — словами, а не значками.
   static String clueLabel(QueueClue c, List<String> animals) {
@@ -254,6 +254,7 @@ class _QueueBoard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tap = onTap;
     final left = [
       for (var i = 0; i < game.animals.length; i += 1)
         if (!game.queue.contains(i)) i,
@@ -354,12 +355,12 @@ class _QueueBoard extends StatelessWidget {
             children: [
               for (final i in left)
                 Semantics(
-                  button: true,
+                  button: tap != null,
                   label: game.animals[i],
                   child: InkWell(
                     key: ValueKey('aq-animal-$i'),
                     borderRadius: BorderRadius.circular(16),
-                    onTap: () => onTap(i),
+                    onTap: tap == null ? null : () => tap(i),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
                       width: 72,

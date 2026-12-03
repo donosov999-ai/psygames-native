@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/animal_queue/screen.dart' show AnimalQueueBoard;
 import 'package:psygames_flutter/games/cake_sort/board.dart';
 import 'package:psygames_flutter/games/dots_connect/board.dart';
 import 'package:psygames_flutter/games/hanoi/board.dart';
+import 'package:psygames_flutter/games/kids_sort/screen.dart' show KidsSortSetupField;
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/sort_tubes/board.dart';
 import 'package:psygames_flutter/games/tower_london/board.dart';
+import 'package:psygames_flutter/games/visual_search/model.dart' show vsLevelParams;
+import 'package:psygames_flutter/games/visual_search/screen.dart' show VisualSearchSetupField;
 import 'package:psygames_flutter/shell/catalog_screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_art.dart';
@@ -485,6 +489,81 @@ void main() {
         expect(live.onDrop, isNotNull);
       }
       expect(state.get('psygames_${gameId}_level_nzt48'), '9');
+    });
+  }
+
+  for (final (slug, level, type) in [
+    ('animal-queue', 10, AnimalQueueBoard),
+    ('kids-sort', 5, KidsSortSetupField),
+    ('visual-search', 17, VisualSearchSetupField),
+  ]) {
+    testWidgets('$slug shows a passive example for the selected level at large text', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final path = '/games/$slug';
+      final gameId = slug.replaceAll('-', '_');
+      final state = await SharedState.open();
+      await state.set('psygames_${gameId}_level_nzt48', '$level');
+      final before = state.snapshot();
+      await t.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.7)),
+          child: child!,
+        ),
+        home: HubModeHome(
+          state: state,
+          mode: (
+            route: path,
+            name: slug,
+            description: '',
+            art: null,
+            icon: Icons.flag,
+            level: level,
+            levelKey: gameId,
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+      final board = find.byType(type);
+      expect(t.widget(board).key, ValueKey('$slug-preview-$level'));
+      final trail = find.byType(LevelSetupTrail);
+      expect(t.widget<LevelSetupTrail>(trail).current, level);
+      final earlier = find.byKey(ValueKey('level-node-${level - 1}'));
+      await t.ensureVisible(earlier);
+      await t.tap(earlier);
+      await t.pumpAndSettle();
+      final sharedScroll = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ).first;
+      t.state<ScrollableState>(sharedScroll).position.jumpTo(0);
+      await t.pumpAndSettle();
+      final preview = t.widget(board);
+      expect(preview.key, ValueKey('$slug-preview-${level - 1}'));
+      if (preview is AnimalQueueBoard) {
+        expect(preview.game.animals.length, 7);
+        expect(preview.game.clues, isNotEmpty);
+        expect(preview.game.queue, isEmpty);
+        final options = find.descendant(of: board, matching: find.byType(InkWell));
+        expect(options, findsNWidgets(7));
+        expect(t.widgetList<InkWell>(options).every((option) => option.onTap == null), isTrue);
+      } else if (preview is KidsSortSetupField) {
+        expect(find.byKey(const Key('ks-preview-card')), findsOneWidget);
+        expect(find.byKey(const Key('ks-preview-box-0')), findsOneWidget);
+        expect(find.byKey(const Key('ks-box-0')), findsNothing);
+        expect(t.widget<Text>(find.byKey(const Key('ks-preview-count'))).data, endsWith(': 24'));
+      } else {
+        expect(find.byKey(const Key('vs-preview-square')), findsOneWidget);
+        final items = find.byWidgetPredicate(
+          (w) => w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('vs-preview-item-'),
+        );
+        expect(items, findsNWidgets(vsLevelParams(level - 1, 1).count));
+        expect(find.byKey(const Key('item0')), findsNothing);
+      }
+      expect(state.snapshot(), before);
+      expect(t.takeException(), isNull);
     });
   }
 

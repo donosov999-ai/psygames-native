@@ -868,6 +868,9 @@ void main() {
       ('pizza-sort', 'pizza_sort', 'pizzaSort', 'sorting', 42),
       ('hanoi', 'hanoi', 'hanoi', 'sorting', 10),
       ('tower-london', 'tower_london', 'towerLondon', 'sorting', 8),
+      ('animal-queue', 'animal_queue', 'animalQueue', 'sorting', 8),
+      ('kids-sort', 'kids_sort', 'kidsSort', 'sorting', 5),
+      ('visual-search', 'visual_search', 'visualSearch', 'search', 16),
     ]) {
       final route = '/games/$slug';
       final key = await mount(
