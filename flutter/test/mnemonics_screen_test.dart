@@ -15,6 +15,7 @@ import 'package:psygames_flutter/games/mnemonics/model.dart';
 import 'package:psygames_flutter/games/mnemonics/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/lesson_player.dart';
@@ -176,15 +177,21 @@ void main() {
       (tester) async {
     final s = await boot(tester, level: 12);
     await tap(tester, 'mnemonics-mode-pegs');
+    final strip = find.byKey(const Key('game-time-strip'), skipOffstage: false);
+    expect(strip, findsNothing);
     await tap(tester, 'mnemonics-start');
     final limit = pegQuizParams(12).limitMs;
     expect(limit, greaterThan(0));
+    GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
+    expect(progress().totalMs, limit);
     // Страница поверх игры (как пауза каркаса) — часы стоят.
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: SizedBox())));
     await tester.pumpAndSettle();
+    final before = progress().elapsedMs;
     await tester.pump(Duration(milliseconds: limit + 2000));
     expect(s.errors, 0, reason: 'под паузой время на ответ не должно сгорать');
+    expect(progress().elapsedMs, before);
     nav.pop();
     await tester.pumpAndSettle();
     await tester.pump(Duration(milliseconds: limit + 200));

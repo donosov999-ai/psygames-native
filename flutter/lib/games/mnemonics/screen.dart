@@ -26,6 +26,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/setup_scroll.dart';
@@ -494,8 +495,12 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     }
     final running = _phase != MnemoPhase.setup && _phase != MnemoPhase.result;
     final home = showPersonalGameHome(_phase == MnemoPhase.setup);
+    final pegLimit = _phase == MnemoPhase.pegs ? pegQuizParams(_pegLevel).limitMs : 0;
     return GameShell(
       allowPause: !home,
+      timeProgress: pegLimit > 0
+          ? GameTimeProgress(elapsedMs: _questionMs, totalMs: pegLimit)
+          : null,
       startAction: home ? GameStartAction(
         key: const ValueKey('mnemonics-start'),
         onTap: () => _start(byLevel: true),

@@ -25,9 +25,11 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/aux_action.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/hud_time.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
@@ -122,7 +124,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
   bool? _boss; // итог боя на вехе; null — боя не было
   bool _outcomeReady = false;
   bool _countedWin = false;
-  Timer? _tick;
+  GameTimer? _tick;
   Timer? _flash;
 
   /// Письменность партии или [proofDigits]; выбирается на настройке.
@@ -280,7 +282,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
               wantRows: GamePreset.num('rows', 14), wantCols: GamePreset.num('cols', 12))
           : null,
       rnd: widget.rnd,
-      nowMs: widget.clock,
+      nowMs: widget.clock ?? gameNow,
     );
     _fw = null;
     _phase = ProofPhase.ready;
@@ -332,7 +334,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
         order: orderForGame(cfg.order, _showWords),
         hintsAllowed: cfg.hints,
         timeLimitSec: cfg.timeLimitSec,
-        nowMs: widget.clock,
+        nowMs: widget.clock ?? gameNow,
       )..begin();
     } else {
       _fw = null;
@@ -343,7 +345,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
       _wrongFlash = null;
     });
     // Часы партии тикают раз в секунду: на экране остаток времени (или прошедшее — у шага).
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+    _tick = gameInterval(const Duration(seconds: 1), () {
       if (!mounted || _phase != ProofPhase.playing) return;
       final fw = _fw;
       if (fw != null ? fw.timeUp : _game!.timeUp) {
@@ -360,7 +362,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
   }
 
   void _tap(int index) {
-    if (_phase != ProofPhase.playing) return;
+    if (_phase != ProofPhase.playing || isGameHeld()) return;
     final g = _game!;
     final out = g.tap(index);
     if (out == ProofTap.ignored) return;
@@ -383,7 +385,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
   /// Жест по полю филвордов: правило — в [FwRound], экран только перерисовывает и сдаёт.
   void _fwInput(FwOutcome Function(FwRound r) act) {
     final fw = _fw;
-    if (fw == null || _phase != ProofPhase.playing) return;
+    if (fw == null || _phase != ProofPhase.playing || isGameHeld()) return;
     final out = act(fw);
     if (out != FwOutcome.none) {
       final right = out == FwOutcome.hit;
@@ -394,7 +396,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
   }
 
   void _hint() {
-    if (_phase != ProofPhase.playing) return;
+    if (_phase != ProofPhase.playing || isGameHeld()) return;
     final fw = _fw;
     final taken = fw != null ? fw.takeHintNow() : _game!.takeHint() != null;
     if (taken) setState(() {});
@@ -582,6 +584,12 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     final canStart = !readyFw || _fwPuzzle != null;
     return GameShell(
       title: L.t('proofreading'),
+      timeProgress: _phase == ProofPhase.playing && limit > 0
+          ? GameTimeProgress(
+              elapsedMs: (elapsed * 1000).round(),
+              totalMs: limit * 1000,
+            )
+          : null,
       allowPause: !personalSetup,
       startAction: personalSetup ? GameStartAction(onTap: canStart ? _start : null) : null,
       hud: [

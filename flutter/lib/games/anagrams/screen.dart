@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
@@ -89,7 +91,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   int _revealed = 0;
   bool _wrong = false;
   int _secLeft = 0;
-  Timer? _tick;
+  GameTimer? _tick;
   bool _finishing = false;
   ({int played, int total, bool passed, bool counted})? _roundOutcome;
 
@@ -390,7 +392,7 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
   void _startTimer() {
     _tick?.cancel();
     if (_bilingualActive || _level.wordSec <= 0) return;
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+    _tick = gameInterval(const Duration(seconds: 1), () {
       if (!mounted) return;
       setState(() => _secLeft = _secLeft > 0 ? _secLeft - 1 : 0);
       if (_secLeft == 0) _giveUp();
@@ -764,6 +766,12 @@ class _AnagramsScreenState extends State<AnagramsScreen> {
     final playing = round!;
     return GameShell(
       title: L.t('anagrams'),
+      timeProgress: _level.wordSec > 0 && !_bilingualActive
+          ? GameTimeProgress.fromRemaining(
+              remainingMs: _secLeft * 1000,
+              totalMs: _level.wordSec * 1000,
+            )
+          : null,
       // Кнопка разбора — только там, где он есть: первые уровни и слово, которое
       // разбирается. Нет шагов — нет и кнопки (каркас скрывает её сам при null).
       onLesson: _ladder.level <= 3 && _lessonSteps.length > 1

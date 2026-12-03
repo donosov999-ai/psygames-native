@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/anagrams/board.dart';
+import 'package:psygames_flutter/games/anagrams/model.dart';
 import 'package:psygames_flutter/games/anagrams/screen.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/games/anagrams/teach.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -89,6 +92,29 @@ void main() {
     // `assets/l10n/ru.json` собран и читается, а не сверяется с переписанной строкой.
     await L.load('ru');
   });
+
+  testWidgets('a timed word freezes with the shared pause and untimed play has no strip', (tester) async {
+    final strip = find.byKey(const Key('game-time-strip'));
+    await _boot(tester, state);
+    expect(strip, findsNothing, reason: 'initial levels are untimed');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await state.set('psygames_anagrams_level_nzt48', '7');
+    await _boot(tester, state, start: false);
+    expect(strip, findsNothing);
+    await _startBoard(tester);
+    GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
+    expect(progress().totalMs, AnagramLevel.of(7).wordSec * 1000);
+    await tester.pump(const Duration(seconds: 1));
+    final before = progress().elapsedMs;
+    expect(before, greaterThan(0));
+    final release = holdGame();
+    addTearDown(release);
+    await tester.pump(const Duration(seconds: 2));
+    expect(progress().elapsedMs, before);
+    release();
+    await tester.pump(const Duration(seconds: 1));
+    expect(progress().elapsedMs, before + 1000);
+  }, skip: languageLearningPilot);
 
   testWidgets('настройка показывает режим, язык и условия до начала партии', (tester) async {
     await _boot(tester, state, start: false);

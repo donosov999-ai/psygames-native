@@ -5,6 +5,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/games/proofreading/model.dart';
 import 'package:psygames_flutter/games/proofreading/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -178,12 +180,23 @@ void main() {
   testWidgets('🔴 время вышло — партия кончается, найденное засчитано как есть', (tester) async {
     await tester.pumpWidget(MaterialApp(
         home: ProofreadingScreen(
-            key: const ValueKey('time'), state: state, rnd: Random(6), clock: fakeClock(tester))));
+            key: const ValueKey('time'), state: state, rnd: Random(6))));
     await tester.pumpAndSettle();
+    final strip = find.byKey(const Key('game-time-strip'));
+    expect(strip, findsNothing);
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
 
     final p = ProofLevel.of(1);
+    GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
+    expect(progress().totalMs, p.timeLimitSec * 1000);
+    await tester.pump(const Duration(seconds: 1));
+    expect(progress().elapsedMs, 1000);
+    final release = holdGame();
+    addTearDown(release);
+    await tester.pump(Duration(seconds: p.timeLimitSec + 2));
+    expect(progress().elapsedMs, 1000);
+    release();
     final targets = targetsOnScreen(tester);
     final letters = lettersOnScreen(tester, p.cells);
     final places = [for (var i = 0; i < letters.length; i++) if (targets.contains(letters[i])) i];
@@ -195,6 +208,7 @@ void main() {
       if (find.byKey(const Key('proof-verdict')).evaluate().isNotEmpty) break;
     }
     expect(find.byKey(const Key('proof-verdict')), findsOneWidget, reason: 'время вышло, а партия идёт');
+    expect(strip, findsNothing);
     // Одна цель из многих — порога 80 % не хватает.
     expect(find.text(L.t('sameLevelRetry')), findsOneWidget, reason: 'одна цель засчитана проходом');
     expect(state.get(_levelKey) ?? '1', '1', reason: 'лестница шагнула на одной цели');
