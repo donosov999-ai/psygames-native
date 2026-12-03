@@ -4,8 +4,10 @@ import 'package:psygames_flutter/games/schulte/pictograms.dart';
 import 'package:psygames_flutter/games/schulte/progression_widgets.dart';
 import 'package:psygames_flutter/games/schulte/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -91,6 +93,67 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     },
   );
+
+  testWidgets('replaying an old speed level leaves both ladders unchanged', (
+    tester,
+  ) async {
+    gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
+    addTearDown(() => gameWallMs = () => DateTime.now().millisecondsSinceEpoch);
+    SharedPreferences.setMockInitialValues({
+      'psygames_schulte_table_level_nzt48': '35',
+      'psygames_schulte_table_best_nzt48': '58',
+      'psygames_schulte_table_stars_nzt48': '{"18":2,"35":3}',
+      'psygames_language': 'ru',
+    });
+    final state = await SharedState.open();
+    LevelLadder.newScreen();
+    await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('schulte-mode-speed')));
+    await tester.pump();
+    await tester.pump();
+    await tester.drag(
+      find.byKey(const Key('setup-level-trail')),
+      const Offset(260, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('level-node-16')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1600));
+    for (var turn = 0; turn < 36; turn++) {
+      final goal = tester.widget<Text>(find.byKey(const Key('цель'))).data!;
+      final target = goal.replaceFirst('Ищи: ', '');
+      Finder? cell;
+      for (var i = 0; i < 36; i++) {
+        final candidate = find.byKey(Key('клетка$i'));
+        if (find
+            .descendant(of: candidate, matching: find.text(target))
+            .evaluate()
+            .isNotEmpty) {
+          cell = candidate;
+          break;
+        }
+      }
+      expect(cell, isNotNull, reason: 'turn $turn target $target');
+      await tester.tap(cell!);
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(find.byType(LevelResult), findsOneWidget);
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.passed, isTrue);
+    expect(result.level, 16);
+    expect(state.get('psygames_schulte_table_level_nzt48'), '35');
+    expect(state.get('psygames_schulte_table_best_nzt48'), '58');
+    expect(state.get('psygames_schulte_table_stars_nzt48'), '{"18":2,"35":3}');
+    expect(state.get('psygames_schulte_table_progression_level_nzt48'), isNull);
+    expect(state.get('psygames_schulte_table_speed_level_nzt48'), isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+  });
 
   testWidgets(
     'new four-row board rejects another row and preserves it through shuffle',
