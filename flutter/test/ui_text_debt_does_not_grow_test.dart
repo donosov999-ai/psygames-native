@@ -113,6 +113,22 @@ void main() {
   // Сведено в 2.56.17: оба снятия вместе — 286 − 8 (Струп) − 246 («Поиск» и «Счёт») = 32.
   const total = 32;
 
+  test('computed widget keys are ignored but adjacent visible text is counted', () {
+    const snippet = r"""
+      key: Key(preview ? 'setup-cell' : 'клетка$index'),
+      key: Key('${preview ? 'setup-' : ''}плитка$i'),
+      key: key('легенда'),
+      button(true, Key(preview ? 'setup-true' : 'верно'), Icons.check),
+      Text('Зашитая подпись', key: const Key('заголовок')),
+      Text('Ещё текст'),
+    """;
+    final visible = _uiLiteral
+        .allMatches(snippet.replaceAll(_widgetKeyExpression, ''))
+        .map((match) => match[0])
+        .toList();
+    expect(visible, ["'Зашитая подпись'", "'Ещё текст'"]);
+  });
+
   final counts = _scan(Directory('lib'));
 
   test('🔴 ни в одном файле зашитого текста не стало больше', () {
@@ -147,6 +163,11 @@ void main() {
   });
 }
 
+final _uiLiteral = RegExp(r"'[^'\n]*[А-Яа-яЁё][^'\n]*'");
+// Match only a simple Key constructor or a helper used as the named key, never
+// a call containing another expression such as Text(...) or a following widget.
+final _widgetKeyExpression = RegExp(r'\bKey\([^()\n]*\)|\bkey:\s*key\([^()\n]*\)');
+
 /// Считает ровно так же, как замер, давший числа выше.
 ///
 /// ⚠️ ЧТО НЕ СЧИТАЕТСЯ И ПОЧЕМУ. Гейт заявляет «зашитый текст ИНТЕРФЕЙСА», значит
@@ -167,7 +188,6 @@ Map<String, int> _scan(Directory root) {
   final out = <String, int>{};
   final lineComment = RegExp(r'//.*');
   final blockComment = RegExp(r'/\*.*?\*/', dotAll: true);
-  final keyLiteral = RegExp(r"Key\(\s*'[^'\n]*[А-Яа-яЁё][^'\n]*'\s*\)");
   final devMessage = RegExp(
       r"(throw\s+\w+\(|assert\(|debugPrint\(|[^.\w]print\()[^;]*?'[^'\n]*[А-Яа-яЁё][^'\n]*'",
       dotAll: true);
@@ -184,7 +204,6 @@ Map<String, int> _scan(Directory root) {
    * той же причине, и с той же оговоркой: числа ниже пересчитаны ЭТИМ методом.
    */
   final mapKey = RegExp(r"\[\s*'[^'\n]*[А-Яа-яЁё][^'\n]*'\s*\]");
-  final anyLiteral = RegExp(r"'[^'\n]*[А-Яа-яЁё][^'\n]*'");
   /*
    * 🟢 ДАННЫЕ, А НЕ ПОДПИСИ — ещё три вида. Уточнение 02.10.2026 (задача 4b6f863e, «Поиск»).
    *
@@ -209,12 +228,14 @@ Map<String, int> _scan(Directory root) {
   final issueNote = RegExp(r"issues\.add\(\s*'[^'\n]*[А-Яа-яЁё][^'\n]*'");
   for (final f in root.listSync(recursive: true).whereType<File>()) {
     if (!f.path.endsWith('.dart')) continue;
-    var src = f.readAsStringSync().replaceAll(blockComment, '').replaceAll(lineComment, '');
-    var n = anyLiteral.allMatches(src).length -
-        keyLiteral.allMatches(src).length -
+    final src = f.readAsStringSync()
+        .replaceAll(blockComment, '')
+        .replaceAll(lineComment, '')
+        .replaceAll(_widgetKeyExpression, '');
+    final n = _uiLiteral.allMatches(src).length -
         mapKey.allMatches(src).length -
-        devMessage.allMatches(src).fold<int>(0, (a, m) => a + anyLiteral.allMatches(m[0]!).length) -
-        alphabetList.allMatches(src).fold<int>(0, (a, m) => a + anyLiteral.allMatches(m[0]!).length) -
+        devMessage.allMatches(src).fold<int>(0, (a, m) => a + _uiLiteral.allMatches(m[0]!).length) -
+        alphabetList.allMatches(src).fold<int>(0, (a, m) => a + _uiLiteral.allMatches(m[0]!).length) -
         alphabetString.allMatches(src).length -
         regexLiteral.allMatches(src).length -
         issueNote.allMatches(src).length;
