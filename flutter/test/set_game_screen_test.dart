@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/games/set_game/model.dart';
 import 'package:psygames_flutter/games/set_game/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -130,13 +131,18 @@ void main() {
 
   testWidgets('🔴 лимит времени приходит с одиннадцатого уровня, а не раньше', (tester) async {
     expect(levelParams(10).timeLimit, 0);
+    final strip = find.byKey(const Key('game-time-strip'));
     await open(tester, level: 11, seed: 'время', start: false);
     expect(levelParams(11).timeLimit, 26);
+    expect(strip, findsNothing);
     await tester.pump(const Duration(minutes: 1));
     expect(find.byKey(const Key('карта0')), findsNothing);
     expect(find.byType(LevelResult), findsNothing);
     await startGame(tester);
     expect(find.text('26'), findsOneWidget, reason: 'остаток лимита показан');
+    expect(tester.widget<GameTimeStrip>(strip).progress.totalMs, 26000);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.widget<GameTimeStrip>(strip).progress.elapsedMs, 500);
     await tester.pump(const Duration(seconds: 27));
     await tester.pump(const Duration(milliseconds: 800));
     expect(find.text('1/1'), findsOneWidget, reason: 'просрочка засчитана ошибкой');

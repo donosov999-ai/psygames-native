@@ -10,6 +10,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -314,6 +315,12 @@ class _SetGameScreenState extends State<SetGameScreen> {
     final inPlay = _phase == _Phase.playing;
     return GameShell(
       title: L.t('setGame'),
+      timeProgress: inPlay && _params.timeLimit > 0
+          ? GameTimeProgress.fromRemaining(
+              remainingMs: _leftMs,
+              totalMs: (_params.timeLimit * 1000).round(),
+            )
+          : null,
       onLesson: inPlay ? _openLesson : null,
       allowPause: inPlay || GamePreset.isWarmup,
       playLevel: (level) async => _restart(level: level),

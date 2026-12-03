@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/games/mahjong/model.dart';
 import 'package:psygames_flutter/games/mahjong/resume.dart';
 import 'package:psygames_flutter/games/mahjong/screen.dart';
@@ -225,13 +226,18 @@ void main() {
         () => gameWallMs = () => DateTime.now().millisecondsSinceEpoch,
       );
       final timeUp = L.f('mjTimeUp', {'limit': '15:00'});
+      final strip = find.byKey(const Key('game-time-strip'));
+      GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
       await open(tester, level: 29);
+      final boardSlot = tester.getRect(strip);
+      expect(progress().totalMs, 900000);
       expect(
         find.text('15:00'),
         findsOneWidget,
         reason: 'в полосе показателей — остаток времени',
       );
       await tester.pump(const Duration(seconds: 1000));
+      expect(progress().elapsedMs, 0);
       expect(
         find.text(timeUp),
         findsNothing,
@@ -243,7 +249,9 @@ void main() {
           .key;
       await tester.tap(find.byKey(Key('плитка$free')));
       await tester.pump();
+      expect(tester.getRect(strip), boardSlot, reason: 'first touch does not move the board');
       await tester.pump(const Duration(seconds: 898));
+      expect(progress().elapsedMs, 898000);
       expect(find.text(timeUp), findsNothing, reason: 'до лимита партия идёт');
       await tester.pump(const Duration(seconds: 3));
       expect(
@@ -252,6 +260,7 @@ void main() {
         reason: 'лимит вышел — доска встала',
       );
       expect(find.text(L.t('retry')), findsOneWidget);
+      expect(strip, findsNothing);
       expect(
         state.get('${SharedState.prefix}mahjong_level_nzt48'),
         '29',
@@ -264,6 +273,7 @@ void main() {
     GamePreset.set({'calm': '1'});
     addTearDown(GamePreset.clear);
     await open(tester, level: 29);
+    expect(find.byKey(const Key('game-time-strip')), findsNothing);
     expect(
       find.text('15:00'),
       findsNothing,

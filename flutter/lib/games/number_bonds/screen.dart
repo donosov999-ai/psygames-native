@@ -12,6 +12,7 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
@@ -272,6 +273,12 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
     final p = _puzzle!;
     return GameShell(
       title: _title,
+      timeProgress: _phase == _Phase.result
+          ? null
+          : GameTimeProgress.fromRemaining(
+              remainingMs: _leftMs,
+              totalMs: _cfg.windowMs,
+            ),
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),

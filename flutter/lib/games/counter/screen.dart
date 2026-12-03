@@ -8,6 +8,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -314,6 +315,12 @@ class _CounterScreenState extends State<CounterScreen> {
     }
     return GameShell(
       title: L.t('suiteSum'),
+      timeProgress: _phase == _Phase.result
+          ? null
+          : GameTimeProgress.fromRemaining(
+              remainingMs: _leftMs,
+              totalMs: _cfg.roundLimitMs,
+            ),
       onLesson: () => openDemoLesson(context, title: L.t('suiteSum'), trials: _demoTrials()),
       hud: [
         HudItem(

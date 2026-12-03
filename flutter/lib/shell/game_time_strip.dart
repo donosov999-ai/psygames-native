@@ -8,6 +8,11 @@ import 'l10n.dart';
 class GameTimeProgress {
   const GameTimeProgress({required this.elapsedMs, required this.totalMs});
 
+  const GameTimeProgress.fromRemaining({
+    required int remainingMs,
+    required this.totalMs,
+  }) : elapsedMs = totalMs - remainingMs;
+
   final int elapsedMs;
   final int totalMs;
 

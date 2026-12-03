@@ -4,8 +4,11 @@ import 'package:psygames_flutter/games/counter/screen.dart';
 import 'package:psygames_flutter/games/number_bonds/screen.dart';
 import 'package:psygames_flutter/games/sum_mixed/route.dart';
 import 'package:psygames_flutter/games/sum_mixed/screen.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
+import 'package:psygames_flutter/shell/game_hud.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -136,6 +139,65 @@ void main() {
           kind == 'transit' ? '2' : '4',
         );
         expect(state.get('psygames_${id}_level_nzt48'), '4');
+      });
+    }
+  }
+
+  for (final (route, id, _) in _modes) {
+    for (final workout in [false, true]) {
+      testWidgets('$id: time strip follows the round (workout: $workout)', (
+        t,
+      ) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(320, 568);
+        addTearDown(t.view.reset);
+        GamePreset.set({...HybridApp.queryOf(route), if (workout) 'wu': '1'});
+        var draws = 0;
+        await t.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              brightness: workout ? Brightness.dark : Brightness.light,
+            ),
+            home: _game(route, state, () => ((++draws * 19) % 97) / 97),
+          ),
+        );
+        final strip = find.byKey(const Key('game-time-strip'));
+        final start = find.byKey(const Key('game-start'));
+        await _waitFor(t, find.byType(GameShell));
+        if (!workout) {
+          expect(strip, findsNothing);
+          await t.tap(start.hitTestable());
+          await t.pump();
+        }
+        if (route == sumMixedRoute) {
+          expect(strip, findsNothing, reason: 'rule banner is not timed play');
+          await t.pump(const Duration(milliseconds: 1400));
+        }
+        expect(strip, findsOneWidget);
+        final bounds = t.getRect(strip);
+        expect(bounds.top, t.getRect(find.byType(GameHud)).bottom);
+        expect(
+          bounds.bottom,
+          t.getRect(find.byKey(const Key('game-field'))).top,
+        );
+        expect(
+          find.descendant(of: strip, matching: find.byType(Text)),
+          findsNothing,
+        );
+        GameTimeProgress progress() => t.widget<GameTimeStrip>(strip).progress;
+        final startTime = progress().elapsedMs;
+        await t.pump(const Duration(milliseconds: 300));
+        expect(progress().elapsedMs, startTime + 300);
+        final release = holdGame();
+        addTearDown(release);
+        final beforePause = progress().elapsedMs;
+        await t.pump(const Duration(seconds: 2));
+        expect(progress().elapsedMs, beforePause);
+        release();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(progress().elapsedMs, beforePause + 300);
+        expect(t.getRect(strip), bounds);
+        expect(t.takeException(), isNull);
       });
     }
   }

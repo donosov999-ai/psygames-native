@@ -7,6 +7,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -326,9 +327,13 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
       );
     }
     final deal = _deal!;
-    final timed = _cfg.limitMs(_rule) > 0;
+    final limitMs = _cfg.limitMs(_rule);
+    final timed = limitMs > 0;
     return GameShell(
       title: _title,
+      timeProgress: timed && (_phase == _Phase.playing || _phase == _Phase.feedback)
+          ? GameTimeProgress.fromRemaining(remainingMs: _leftMs, totalMs: limitMs)
+          : null,
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),

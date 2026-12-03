@@ -11,6 +11,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/lesson.dart';
@@ -298,6 +299,12 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
     final inPlay = _phase != _Phase.result;
     return GameShell(
       title: _title,
+      timeProgress: _phase == _Phase.moving && !_reduced
+          ? GameTimeProgress(
+              elapsedMs: world.timeMs.round(),
+              totalMs: round.durationMs.round(),
+            )
+          : null,
       onLesson: _openLesson,
       allowPause: inPlay || GamePreset.isWarmup,
       playLevel: (level) async => _restart(level: level),

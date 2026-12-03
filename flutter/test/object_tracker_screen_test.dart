@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/object_tracker/model.dart';
 import 'package:psygames_flutter/games/object_tracker/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,6 +107,7 @@ void main() {
 
     // Кадры не идут: сколько ни жди, фаза не меняется сама.
     await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const Key('game-time-strip')), findsNothing);
     expect(find.byKey(const Key('шаг')), findsOneWidget, reason: 'мир ждёт нажатия');
 
     var steps = 0;
@@ -119,19 +121,25 @@ void main() {
   });
 
   testWidgets('the common pause holds tracker positions without using up the round', (tester) async {
+    final strip = find.byKey(const Key('game-time-strip'));
+    GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
     await open(tester);
+    expect(strip, findsNothing);
     await tester.tap(find.byKey(const Key('поехали')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 32));
     final ball = find.byKey(const Key('шарик0'));
     final before = tester.getCenter(ball);
+    final beforeMs = progress().elapsedMs;
     final release = holdGame();
     addTearDown(release);
     await tester.pump(const Duration(seconds: 15));
     expect(tester.getCenter(ball), before);
+    expect(progress().elapsedMs, beforeMs);
     expect(find.byKey(const Key('готово')), findsNothing);
     release();
     await tester.pump(const Duration(milliseconds: 32));
+    expect(progress().elapsedMs, greaterThan(beforeMs));
     expect((tester.getCenter(ball) - before).distance, lessThan(18));
     expect(find.byKey(const Key('готово')), findsNothing);
   });

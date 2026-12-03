@@ -10,6 +10,7 @@ import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -873,8 +874,15 @@ class _MahjongScreenState extends State<MahjongScreen>
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final left = shufflesLeft(_cfg.shuffles, _shufflesUsed);
+    final limit = _limitSec;
     return GameShell(
       profilePlaySurface: true,
+      timeProgress: limit != null && !_won && !_timedOut
+          ? GameTimeProgress(
+              elapsedMs: _elapsedMs,
+              totalMs: (limit * 1000).round(),
+            )
+          : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(
         gameId: 'mahjong',
