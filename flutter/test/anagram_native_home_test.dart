@@ -247,33 +247,45 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
     testWidgets(
       '${mode.name}: level and language choices stay a draft until Start',
       (tester) async {
+        void checkpoint(String phase) =>
+            debugPrintSynchronously('[anagram-probe ${mode.name}] $phase');
+        checkpoint('before init');
         tester.view.physicalSize = const Size(312, 650);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(home: HybridApp.native[_route(mode)]!(state)),
         );
+        checkpoint('initial widget pumped');
         final start = find.byKey(_start);
         await _waitFor(tester, start);
+        checkpoint('start control found');
         final initial = _example(mode, 'ru', 2);
         await _waitFor(tester, initial);
+        checkpoint('RU preview ready');
         final before = state.snapshot();
         await tester.tapAt(tester.getCenter(initial));
+        checkpoint('preview tapped; before 20s fake-clock pump');
         await tester.pump(const Duration(seconds: 20));
+        checkpoint('idle advance checked; selecting level 1');
         expect(state.snapshot(), before);
         expect(initial, findsOneWidget);
         await _tap(tester, find.byKey(const Key('level-node-1')));
+        checkpoint('level 1 selected');
         final trail = find.byType(LevelSetupTrail);
         expect(tester.widget<LevelSetupTrail>(trail).current, 1);
         await _tap(tester, find.byKey(const Key('anagram-setup-lang-en')));
+        checkpoint('EN selected');
         expect(state.get(anagramWordLangKey('kids')), isNull);
         expect(state.get('psygames_${_id(mode)}_level_kids'), '2');
         expect(find.byKey(_preview), findsOneWidget);
         final changed = _example(mode, 'en', 1);
         await _waitFor(tester, changed);
+        checkpoint('EN preview ready');
         expect(initial, findsNothing);
 
         await _tap(tester, start);
+        checkpoint('start tapped');
         await _waitFor(
           tester,
           find.byElementPredicate(

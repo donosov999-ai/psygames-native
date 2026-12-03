@@ -63,7 +63,46 @@ defaults:
     working-directory: flutter
 
 jobs:
+  # Disposable investigation branch. Do not merge this diagnostic job.
+  anagram-crash-probe:
+    if: github.ref_name == 'codex/psygames-anagram-linux-diagnostic-20261203'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Web dependencies for the same bundled assets
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          channel: stable
+          cache: true
+      - name: Prepare app assets, without signing or publishing
+        working-directory: .
+        run: bash flutter/tools/embed-web.sh
+      - run: flutter pub get
+      - name: One failing scenario with phase markers
+        run: |
+          ulimit -c 0
+          flutter test --no-pub --reporter expanded --concurrency=1 \
+            --plain-name 'classic: level and language choices stay a draft until Start' \
+            test/anagram_native_home_test.dart
+      - name: Same suite and hub round trips in separate test processes
+        run: |
+          ulimit -c 0
+          flutter test --no-pub --reporter expanded --concurrency=2 \
+            test/anagram_native_home_test.dart test/anagram_words_hub_entry_test.dart
+
   probes:
+    if: github.ref_name != 'codex/psygames-anagram-linux-diagnostic-20261203'
     name: Пробы и анализатор
     runs-on: ubuntu-latest
     steps:
