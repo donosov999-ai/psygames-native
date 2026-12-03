@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:bishop/bishop.dart' as bishop;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
@@ -94,6 +95,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
   int _runLevel = 1;
   FindMoveResult? _last;
   int _starts = 0;
+  (int, String)? _setupPosition;
 
   // Игровые часы: стоят под паузой, разбором и в фоне (lib/shell/game_clock.dart).
   int _raw() => widget.clock?.call() ?? gameNow();
@@ -352,6 +354,32 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     );
   }
 
+  Widget? _setupField(int level) {
+    var position = _setupPosition;
+    if (position == null || position.$1 != level) {
+      final puzzle = findMoveDeckFor(
+        _corpus!,
+        level,
+        seed: ChessSetupField.exampleSeed(level),
+      ).firstOrNull;
+      if (puzzle == null) return null;
+      // Capture the position as the player sees it, after the opponent move,
+      // but never draw the actual timed round or show the correct move.
+      position = _setupPosition = (level, findMovePosition(puzzle, 0).fen);
+    }
+    final fen = position.$2;
+    final white = fen.split(' ')[1] == 'w';
+    return ChessSetupField(
+      key: const Key('fm-setup-field'),
+      child: ChessBoardView(
+        pieces: scholarsPieces(fen, whiteBottom: white),
+        side: ChessSetupField.side,
+        keyPrefix: 'fm-setup',
+        whiteBottom: white,
+      ),
+    );
+  }
+
   Widget _config(bool home) {
     final level = _ladder.level;
     final step = findMoveStep(level);
@@ -364,6 +392,8 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
           if (home)
             GameSetupLead.ranked(
               slug: 'find-move', icon: Icons.gps_fixed, ladder: _ladder,
+              preview: _setupField(level),
+              previewHeight: ChessSetupField.height,
               onPick: (level) => setState(() => _ladder.selectForSetup(level)),
             ),
           Text(

@@ -57,6 +57,26 @@ class BoardPiece {
   final bool white;
 }
 
+/// Compact board frame for a game home. The game supplies a read-only board
+/// and data, so setup never has to mount a timed round.
+class ChessSetupField extends StatelessWidget {
+  const ChessSetupField({super.key, required this.child});
+
+  static const height = 224.0;
+  static const side = 208.0;
+  // Decks for nearby levels can overlap. Use the level in the preview seed
+  // without affecting the independently seeded playable round.
+  static int exampleSeed(int level) => 314158 + level;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: child,
+  );
+}
+
 /// Доска 8×8. Клетка 0 — a8 (левый верхний), как в записи FEN.
 class ChessBoardView extends StatelessWidget {
   const ChessBoardView({

@@ -492,6 +492,32 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     return ScholarsKind.values.fold(0, (s, k) => s + c.of(k).length);
   }
 
+  ((String, int, bool), String)? _setupPosition;
+
+  Widget? _setupField(ScholarsCorpus corpus) {
+    final level = _ladder.level;
+    final choice = (_mode, level, _flow);
+    var position = _setupPosition;
+    if (position == null || position.$1 != choice) {
+      final puzzle = _deckFor(
+        corpus, level, ChessSetupField.exampleSeed(level),
+      ).firstOrNull;
+      if (puzzle == null) return null;
+      position = _setupPosition = (choice, shownFen(puzzle));
+    }
+    final fen = position.$2;
+    final white = fen.split(' ')[1] != 'b';
+    return ChessSetupField(
+      key: const Key('sm-setup-field'),
+      child: ChessBoardView(
+        pieces: scholarsPieces(fen, whiteBottom: white),
+        side: ChessSetupField.side,
+        keyPrefix: 'sm-setup',
+        whiteBottom: white,
+      ),
+    );
+  }
+
   Widget _config(ScholarsCorpus c, bool home) {
     final kinds = kindsOfMode(
       _ladder.level,
@@ -504,6 +530,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
       final text = L.t(kindLabelKey[k]!);
       if (!labels.contains(text)) labels.add(text);
     }
+    final preview = home ? _setupField(c) : null;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -512,8 +539,12 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
           if (home)
             _mode == 'levels' ? GameSetupLead.ranked(
               slug: 'scholars-mate', icon: Icons.emoji_events_outlined, ladder: _ladder,
+              preview: preview, previewHeight: ChessSetupField.height,
               onPick: (level) => setState(() => _ladder.selectForSetup(level)),
-            ) : const GameSetupLead(slug: 'scholars-mate', icon: Icons.emoji_events_outlined),
+            ) : GameSetupLead(
+              slug: 'scholars-mate', icon: Icons.emoji_events_outlined,
+              preview: preview, previewHeight: ChessSetupField.height,
+            ),
           Text(
             L.t('scholarsMateDesc'),
             style: Theme.of(context).textTheme.bodyMedium,

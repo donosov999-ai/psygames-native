@@ -322,6 +322,24 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
     );
   }
 
+  Widget? _setupField() {
+    final level = _ladder.level;
+    final puzzle = solitaireDeckFor(
+      _corpus!,
+      level,
+      seed: ChessSetupField.exampleSeed(level),
+    ).firstOrNull;
+    if (puzzle == null) return null;
+    return ChessSetupField(
+      key: const Key('sol-setup-field'),
+      child: SolitaireBoardView(
+        board: puzzle.board,
+        side: ChessSetupField.side,
+        keyPrefix: 'sol-setup',
+      ),
+    );
+  }
+
   Widget _config(bool home) {
     final step = solitaireStep(_ladder.level);
     return SingleChildScrollView(
@@ -332,6 +350,8 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
           if (home)
             GameSetupLead.ranked(
               slug: 'solitaire-chess', icon: Icons.extension_outlined, ladder: _ladder,
+              preview: _setupField(),
+              previewHeight: ChessSetupField.height,
               onPick: (level) => setState(() => _ladder.selectForSetup(level)),
             ),
           Text(

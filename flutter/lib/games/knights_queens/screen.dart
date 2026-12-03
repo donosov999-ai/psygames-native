@@ -370,6 +370,33 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     ]);
   }
 
+  Widget? _setupField() {
+    final corpus = _corpus!;
+    final level = _ladder.level;
+    final seed = ChessSetupField.exampleSeed(level);
+    final Widget field;
+    if (_mode == KqMode.queens) {
+      final puzzle = queensDeckFor(corpus, level, seed: seed).firstOrNull;
+      if (puzzle == null) return null;
+      field = KqBoardView.queens(
+        board: puzzle.board,
+        side: ChessSetupField.side,
+        keyPrefix: 'kq-setup',
+      );
+    } else {
+      final puzzle = toursDeckFor(corpus, level, seed: seed).firstOrNull;
+      if (puzzle == null) return null;
+      final board = puzzle.board;
+      field = KqBoardView.tour(
+        board: board,
+        path: [board.start],
+        side: ChessSetupField.side,
+        keyPrefix: 'kq-setup',
+      );
+    }
+    return ChessSetupField(key: const Key('kq-setup-field'), child: field);
+  }
+
   Widget _config(bool home) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -379,6 +406,8 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
           if (home)
             GameSetupLead.ranked(
               slug: 'knights-queens', icon: Icons.grid_on, ladder: _ladder,
+              preview: _setupField(),
+              previewHeight: ChessSetupField.height,
               onPick: (level) => setState(() => _ladder.selectForSetup(level)),
             ),
           // Режим и «Начать» — сверху: на 320×568 длинное описание уводило кнопку
@@ -604,6 +633,7 @@ class KqBoardView extends StatelessWidget {
     bool highlight = false,
     int? hint,
     int? mistake,
+    String keyPrefix = 'kq',
     void Function(int cell)? onTap,
   }) {
     final conflicts = board.conflicts;
@@ -624,7 +654,7 @@ class KqBoardView extends StatelessWidget {
             : i == hint
             ? const Color(0xFFE0A800)
             : null,
-        keyName: 'kq-${board.givens.contains(i) ? 'given' : board.placed.contains(i) ? 'queen' : 'sq'}-$i',
+        keyName: '$keyPrefix-${board.givens.contains(i) ? 'given' : board.placed.contains(i) ? 'queen' : 'sq'}-$i',
         child: board.queens.contains(i)
             ? ChessPieceImage(
                 type: 'Q',
@@ -643,6 +673,7 @@ class KqBoardView extends StatelessWidget {
     Set<int> targets = const {},
     int? hint,
     int? mistake,
+    String keyPrefix = 'kq',
     void Function(int cell)? onTap,
   }) {
     final order = {for (var k = 0; k < path.length; k++) path[k]: k + 1};
@@ -663,7 +694,7 @@ class KqBoardView extends StatelessWidget {
             : i == hint
             ? const Color(0xFFE0A800)
             : null,
-        keyName: 'kq-${order.containsKey(i) ? 'seen' : 'sq'}-$i',
+        keyName: '$keyPrefix-${order.containsKey(i) ? 'seen' : 'sq'}-$i',
         child: i == path.last
             ? ChessPieceImage(type: 'N', white: true, size: size * 0.8)
             : order.containsKey(i)

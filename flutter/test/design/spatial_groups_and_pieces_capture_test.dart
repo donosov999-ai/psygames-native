@@ -187,6 +187,25 @@ void main() {
     expect(tester.takeException(), isNull, reason: name);
   }
 
+  testWidgets('capture chess game setup boards', (tester) async {
+    for (final (slug, prefix) in [
+      ('chess-blind', 'cb'),
+      ('find-move', 'fm'),
+      ('knights-queens', 'kq'),
+      ('scholars-mate', 'sm'),
+      ('solitaire-chess', 'sol'),
+    ]) {
+      GamePreset.clear();
+      LevelLadder.newScreen();
+      final route = '/games/$slug';
+      final key = await mount(tester, route, HybridApp.native[route]!);
+      expect(find.byKey(Key('$prefix-setup-field')), findsOneWidget);
+      expect(find.byKey(Key('$prefix-start')).hitTestable(), findsOneWidget);
+      await frame(tester, key, 'setup-$slug');
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture six Sudoku native setup fields', (tester) async {
     for (final (label, query) in [
       ('classic', ''),

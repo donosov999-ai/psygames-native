@@ -561,6 +561,38 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
     );
   }
 
+  (int, Map<int, BoardPiece>)? _setupPosition;
+
+  Widget _setupField(int level) {
+    var position = _setupPosition;
+    if (position == null || position.$1 != level) {
+      final params = puzzleLevelParams(level);
+      final puzzle = _corpus!.pickPuzzle(
+        params.pieces,
+        puzzleMinUnique(params.quizType, params.questions),
+        Random(ChessSetupField.exampleSeed(level)),
+      );
+      position = _setupPosition = (
+        level,
+        {
+          for (final p in piecesFromFen(puzzle.fen))
+            p.sq: BoardPiece(p.type, white: p.white),
+        },
+      );
+    }
+    return ChessSetupField(
+      key: const Key('cb-setup-field'),
+      child: ChessBoardView(
+        pieces: position.$2,
+        side: ChessSetupField.side,
+        keyPrefix: 'cb-setup',
+        masked: true,
+        sideDiscs: true,
+        showCoordinates: _assist.coords,
+      ),
+    );
+  }
+
   Widget _config(bool home) {
     final level = _ladder.level;
     final p = puzzleLevelParams(level);
@@ -583,6 +615,8 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
           if (home)
             GameSetupLead.ranked(
               slug: 'chess-blind', icon: Icons.visibility_off_outlined, ladder: _ladder,
+              preview: _setupField(level),
+              previewHeight: ChessSetupField.height,
               onPick: (level) => setState(() => _ladder.selectForSetup(level)),
             ),
           Text(
