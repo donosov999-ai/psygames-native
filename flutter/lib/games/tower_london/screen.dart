@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
@@ -18,6 +17,7 @@ import '../../shell/lesson_player.dart';
 import 'puzzle.dart';
 import '../../shell/shared_state.dart';
 import 'board.dart';
+import 'level_bank.dart';
 import 'model.dart';
 
 /// ЭКРАН «ЛОНДОНСКОЙ БАШНИ».
@@ -75,11 +75,11 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
   }
 
   Future<void> _boot() async {
-    final raw = await rootBundle.loadString('assets/levels/tower_london.json');
+    final bank = await loadTowerLondonLevelBank();
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _set = TolLevelSet.fromJsonString(raw);
+      _set = bank;
       _startGame();
     });
   }

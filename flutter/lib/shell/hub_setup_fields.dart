@@ -5,9 +5,13 @@ import '../games/cake_sort/level_bank.dart';
 import '../games/dots_connect/board.dart';
 import '../games/dots_connect/level_bank.dart';
 import '../games/dots_connect/model.dart';
+import '../games/hanoi/board.dart';
+import '../games/hanoi/model.dart' show HanoiState;
 import '../games/sort_tubes/board.dart';
 import '../games/sort_tubes/level_bank.dart';
 import '../games/submarines/screen.dart' show SubmarinesSetupField;
+import '../games/tower_london/board.dart';
+import '../games/tower_london/level_bank.dart';
 import 'l10n.dart';
 import 'setup_scroll.dart';
 
@@ -56,10 +60,53 @@ Future<HubSetupField?> loadHubSetupField(String path) async {
       return _loadCakeTable(CakeSkin.cake);
     case '/games/pizza-sort':
       return _loadCakeTable(CakeSkin.pizza);
+    case '/games/hanoi':
+      return (
+        lastLevel: null,
+        board: (level) => _fitBoard(
+          width: 430,
+          height: 224,
+          board: HanoiBoard(
+            key: ValueKey('hanoi-preview-$level'),
+            state: HanoiState.start(level),
+            fieldHeight: 224,
+            selected: null,
+          ),
+        ),
+      );
+    case '/games/tower-london':
+      final bank = await loadTowerLondonLevelBank();
+      if (bank.levels.isEmpty) return null;
+      return (
+        lastLevel: null,
+        board: (level) {
+          final puzzle = bank.byLevel(level).puzzles.first;
+          return _fitBoard(
+            width: 430,
+            height: 240,
+            board: TolBoard(
+              key: ValueKey('tower-london-preview-$level'),
+              state: puzzle.start.copy(),
+              goal: puzzle.goal,
+              fieldHeight: 240,
+              selected: null,
+            ),
+          );
+        },
+      );
     default:
       return null;
   }
 }
+
+Widget _fitBoard({required double width, required double height, required Widget board}) =>
+    Padding(
+      padding: const EdgeInsets.all(4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(width: width, height: height, child: board),
+      ),
+    );
 
 Future<HubSetupField?> _loadCakeTable(CakeSkin skin) async {
   final bank = await loadCakeLevelBank();

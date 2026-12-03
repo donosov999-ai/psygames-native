@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/cake_sort/board.dart';
 import 'package:psygames_flutter/games/dots_connect/board.dart';
+import 'package:psygames_flutter/games/hanoi/board.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/sort_tubes/board.dart';
+import 'package:psygames_flutter/games/tower_london/board.dart';
 import 'package:psygames_flutter/shell/catalog_screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_art.dart';
@@ -404,6 +406,85 @@ void main() {
       }
       expect(state.snapshot(), before);
       expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final (slug, boardType) in [
+    ('hanoi', HanoiBoard),
+    ('tower-london', TolBoard),
+  ]) {
+    testWidgets('$slug starts the exact position previewed for a replay', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final path = '/games/$slug';
+      final gameId = slug.replaceAll('-', '_');
+      final state = await SharedState.open();
+      await state.set('psygames_${gameId}_level_nzt48', '9');
+      final before = state.snapshot();
+      final nav = GlobalKey<NavigatorState>();
+      await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const SizedBox()));
+      final opened = nav.currentState!.push<HubModeHomeChoice>(
+        MaterialPageRoute(
+          builder: (_) => HubModeHome(
+            state: state,
+            mode: (
+              route: path,
+              name: slug,
+              description: '',
+              art: null,
+              icon: Icons.flag,
+              level: 9,
+              levelKey: gameId,
+            ),
+          ),
+        ),
+      );
+      final board = find.byType(boardType);
+      Future<void> waitForBoard() async {
+        await t.runAsync(() async {
+          for (var i = 0; i < 80 && board.evaluate().isEmpty; i++) {
+            await t.pump(const Duration(milliseconds: 32));
+            await Future<void>.delayed(const Duration(milliseconds: 15));
+          }
+        });
+        await t.pumpAndSettle();
+        expect(board, findsOneWidget);
+      }
+
+      await waitForBoard();
+      expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current, 9);
+      final level = find.byKey(const Key('level-node-8'));
+      await t.ensureVisible(level);
+      await t.tap(level);
+      await t.pumpAndSettle();
+      final preview = t.widget(board);
+      expect(preview.key, ValueKey('$slug-preview-8'));
+      expect(find.byType(DragTarget<int>), findsNothing);
+      expect(find.byType(Draggable<int>), findsNothing);
+      expect(state.snapshot(), before);
+      await t.tap(find.byKey(const Key('hub-mode-home-start')));
+      await t.pumpAndSettle();
+      final launch = (await opened)!.params;
+      expect(launch, {'auto': '1', 'menuReplayLevel': '8'});
+      GamePreset.set(launch);
+      addTearDown(GamePreset.clear);
+      await t.pumpWidget(MaterialApp(home: HybridApp.native[path]!(state)));
+      await waitForBoard();
+      if (preview is HanoiBoard) {
+        final live = t.widget<HanoiBoard>(board);
+        expect(live.state.pegs, preview.state.pegs);
+        expect(live.state.discs, 8);
+        expect(live.onDrop, isNotNull);
+      } else {
+        final demo = preview as TolBoard;
+        final live = t.widget<TolBoard>(board);
+        expect(live.state.pegs, demo.state.pegs);
+        expect(live.state.caps, demo.state.caps);
+        expect(live.goal.pegs, demo.goal.pegs);
+        expect(live.onDrop, isNotNull);
+      }
+      expect(state.get('psygames_${gameId}_level_nzt48'), '9');
     });
   }
 
