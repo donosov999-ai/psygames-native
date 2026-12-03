@@ -36,7 +36,7 @@ import 'model.dart';
 ///     они же стоят на паузе и под разбором; таймеры проб — [gameTimeout];
 ///   · 177a13df — шаг «Оценки» опознаёт партию по меткам шага дословно и берёт d′ из
 ///     details: метки и details пишутся ровно как в вебе (`saveSession` n-back.tsx).
-enum NbPhase { ready, playing, done, revealed }
+enum NbPhase { ready, playing, countEntry, countResult, done, revealed, audioUnavailable }
 
 /// Подписи разбора партии (точность, d′, потоки) — словарь модуля на 12 языков
 /// `assets/l10n/n_back.json`, выгрузка `core/i18n.ts` экспортёром эталона.
@@ -70,15 +70,23 @@ class NbStrings {
 
 /// Что видно после партии: точность и d′, в двойном режиме — по каждому потоку порознь.
 class NbReadout {
-  const NbReadout({required this.accuracy, required this.dPrime, this.audioAccuracy, this.audioDPrime});
+  const NbReadout({required this.accuracy, required this.dPrime, this.audioAccuracy, this.audioDPrime, this.colorAccuracy, this.colorDPrime, this.secondAccuracy, this.secondDPrime});
   final int accuracy;
   final double dPrime;
   final int? audioAccuracy;
   final double? audioDPrime;
+  final int? colorAccuracy;
+  final double? colorDPrime;
+  final int? secondAccuracy;
+  final double? secondDPrime;
 }
 
 /// Синий градиента веб-экрана (`#5b86e5`): им горит клетка и подсвечен босс.
 const _accent = Color(0xFF5B86E5);
+const _nbColors = <Color>[
+  Color(0xFF1460D2), Color(0xFFDA2929), Color(0xFF138347),
+  Color(0xFFE0AE00), Color(0xFF8A3DBA), Color(0xFFE66B00),
+];
 
 /// Личный рекорд серии попаданий — ключ веба (`frontend/src/services/streak.ts`), общий
 /// для обеих половин гибрида: `psygames.` хранилище возит (SharedState.extraPrefixes).
@@ -120,6 +128,16 @@ class _NBackScreenState extends State<NBackScreen> {
   int _showMs = 700;
   int _gapMs = 1100;
   bool _lit = false;
+  bool _selfPaced = false;
+  bool _shapePractice = false;
+  bool _colorPractice = false;
+  bool _multiPractice = false;
+  bool _crossPractice = false;
+  bool _reversePractice = false;
+  bool _countPractice = false;
+  bool _arithmeticPractice = false;
+  NbArithmeticGame? _arithmetic;
+  int _countAnswer = 0;
   GameTimer? _timer;
 
   /// Начало партии по игровым часам. Длительность — отсюда, а не из отметки старта
@@ -127,6 +145,8 @@ class _NBackScreenState extends State<NBackScreen> {
   int? _startedAt;
   NbPress _lastVisual = NbPress.ignored;
   NbPress _lastAudio = NbPress.ignored;
+  NbPress _lastColor = NbPress.ignored;
+  NbPress _lastSecond = NbPress.ignored;
   NbReadout? _readout;
   bool? _boss;
 
@@ -175,8 +195,8 @@ class _NBackScreenState extends State<NBackScreen> {
     final level = _ladder.level;
     _playedLevel = level;
     final p = NbLevelParams.of(level);
-    late final int n;
-    late final NbModality modality;
+    late int n;
+    late NbModality modality;
     double? lure;
     int? switchEvery;
     if (GamePreset.isPreset) {
@@ -200,12 +220,20 @@ class _NBackScreenState extends State<NBackScreen> {
     }
     final personalLevel = int.tryParse(widget.state.get('psygames_n_back_level_${widget.state.activeProfile}') ?? '') ?? 1;
     final gridLevel = GamePreset.progressive ? personalLevel : level;
-    final gridSize = GamePreset.isPreset ? 3 : NbLevelParams.of(gridLevel).gridSize;
-    _game = NbackGame(n: n, trials: _trials, modality: modality, gridSize: gridSize, farLures: !GamePreset.isPreset && p.farLures, lureRate: lure, switchEvery: switchEvery, rng: _rng);
+    final gridSize = GamePreset.isPreset || _shapePractice ? 3 : NbLevelParams.of(gridLevel).gridSize;
+    if (_shapePractice || _multiPractice || _countPractice || _arithmeticPractice) modality = NbModality.single;
+    if (_arithmeticPractice) switchEvery = null;
+    if (_crossPractice) modality = NbModality.dual;
+    if (_reversePractice) { n = max(2, n); modality = NbModality.single; switchEvery = null; }
+    _game = NbackGame(n: n, trials: _trials, modality: modality, gridSize: gridSize, colorEnabled: _colorPractice, multiEnabled: _multiPractice, crossEnabled: _crossPractice, reverseEnabled: _reversePractice, farLures: !_reversePractice && !GamePreset.isPreset && p.farLures, lureRate: lure, switchEvery: switchEvery, rng: _rng);
+    _arithmetic = _arithmeticPractice ? NbArithmeticGame(n: n, trials: _trials, rng: _rng) : null;
     _phase = NbPhase.ready;
+    _countAnswer = 0;
     _lit = false;
     _lastVisual = NbPress.ignored;
     _lastAudio = NbPress.ignored;
+    _lastColor = NbPress.ignored;
+    _lastSecond = NbPress.ignored;
     _readout = null;
     _boss = null;
     _startedAt = null;
@@ -216,6 +244,7 @@ class _NBackScreenState extends State<NBackScreen> {
     setState(() => _phase = NbPhase.playing);
     _startedAt = gameNow();
     _streak = 0;
+    if (_arithmeticPractice) { setState(() => _arithmetic!.next()); return; }
     _timer = gameTimeout(const Duration(milliseconds: 600), _nextTrial);
   }
 
@@ -230,11 +259,26 @@ class _NBackScreenState extends State<NBackScreen> {
       _lit = true;
       _lastVisual = NbPress.ignored;
       _lastAudio = NbPress.ignored;
+      _lastColor = NbPress.ignored;
+      _lastSecond = NbPress.ignored;
     });
-    if (g.dual) _say(g.letter!);
+    if (g.dual) {
+      if (g.crossEnabled) {
+        unawaited(_say(g.letter!).then((played) {
+          if (!played && mounted && identical(_game, g) &&
+              (_phase == NbPhase.playing || _phase == NbPhase.done)) {
+            _timer?.cancel();
+            setState(() { _phase = NbPhase.audioUnavailable; _lit = false; });
+          }
+        }));
+      } else {
+        unawaited(_say(g.letter!));
+      }
+    }
     _timer = gameTimeout(Duration(milliseconds: _showMs), () {
       if (!mounted || _phase != NbPhase.playing) return;
       setState(() => _lit = false);
+      if (_selfPaced) return;
       // Окно ответа — весь показ и пауза после него; кончилось — проба закрывается.
       _timer = gameTimeout(Duration(milliseconds: jitteredGapMs(_gapMs, _rng)), () {
         if (!mounted || _phase != NbPhase.playing) return;
@@ -244,14 +288,23 @@ class _NBackScreenState extends State<NBackScreen> {
     });
   }
 
+  void _advanceSelfPaced() {
+    if (!_selfPaced || _phase != NbPhase.playing || _lit || _game?.started != true || isGameHeld()) return;
+    _game!.closeTrial();
+    _nextTrial();
+  }
+
   /// Буква — записью имени буквы; записи нет — системным голосом, как в вебе
   /// (`speakLetterName` падает на синтез). Молчащая буква сделала бы второй поток немым.
-  Future<void> _say(String letter) async {
+  Future<bool> _say(String letter) async {
     final v = _voice;
-    if (v == null) return;
-    // Скорости — как у веба (tts.ts, speakLetterName): запись имени буквы — 1, синтез без
-    // записи — 1,2. Записи подбирались по длительности под окно пробы при скорости 1.
-    if (!await v.speakLetter(letter, rate: 1.0)) await v.speak(letter, 'en', rate: 1.2);
+    if (v == null) return false;
+    try {
+      if (await v.speakLetter(letter, rate: 1.0)) return true;
+      return await v.speak(letter, 'en', rate: 1.2);
+    } catch (_) {
+      return false;
+    }
   }
 
   void _press({required bool audio}) {
@@ -259,10 +312,30 @@ class _NBackScreenState extends State<NBackScreen> {
     if (g == null || _phase != NbPhase.playing) return;
     final r = audio ? g.pressAudio() : g.pressVisual();
     if (r == NbPress.ignored) return;
-    if (!audio) _countStreak(r);
+    if (!audio && !_shapePractice && !_colorPractice && !_multiPractice && !_crossPractice && !_reversePractice && !_countPractice && !_arithmeticPractice && !_selfPaced) _countStreak(r);
     final right = r == NbPress.hit;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     setState(() => audio ? _lastAudio = r : _lastVisual = r);
+  }
+
+  void _pressSecond() {
+    final g = _game;
+    if (g == null || _phase != NbPhase.playing) return;
+    final r = g.pressSecond();
+    if (r == NbPress.ignored) return;
+    final right = r == NbPress.hit;
+    unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    setState(() => _lastSecond = r);
+  }
+
+  void _pressColor() {
+    final g = _game;
+    if (g == null || _phase != NbPhase.playing) return;
+    final r = g.pressColor();
+    if (r == NbPress.ignored) return;
+    final right = r == NbPress.hit;
+    unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    setState(() => _lastColor = r);
   }
 
   void _countStreak(NbPress r) {
@@ -280,9 +353,15 @@ class _NBackScreenState extends State<NBackScreen> {
   Future<void> _finish() async {
     _timer?.cancel();
     final g = _game!;
+    if (_countPractice) {
+      setState(() { _phase = NbPhase.countEntry; _lit = false; });
+      return;
+    }
     final seconds = ((gameNow() - (_startedAt ?? gameNow())) / 1000).round();
     final v = nbSignalDetection(g.visualCounts);
     final a = g.dual ? nbSignalDetection(g.audioCounts) : null;
+    final c = g.colorEnabled ? nbSignalDetection(g.colorCounts) : null;
+    final b = g.multiEnabled ? nbSignalDetection(g.secondCounts) : null;
     setState(() {
       _phase = NbPhase.done;
       _outcomeReady = false;
@@ -293,8 +372,16 @@ class _NBackScreenState extends State<NBackScreen> {
         dPrime: v.dPrime,
         audioAccuracy: a == null ? null : g.audioAccuracy,
         audioDPrime: a?.dPrime,
+        colorAccuracy: c == null ? null : g.colorAccuracy,
+        colorDPrime: c?.dPrime,
+        secondAccuracy: b == null ? null : g.secondAccuracy,
+        secondDPrime: b?.dPrime,
       );
     });
+    if (_shapePractice || _colorPractice || _multiPractice || _crossPractice || _reversePractice || _countPractice || _arithmeticPractice || _selfPaced) {
+      setState(() => _outcomeReady = true);
+      return;
+    }
     /*
      * 🔴 МЕТКИ И DETAILS — КАК В ВЕБЕ (n-back.tsx, saveSession). В шаге «Оценки» партию
      * опознают дословно по difficulty (diff шага) и mode ('2-back'), а метрику домена
@@ -365,21 +452,31 @@ class _NBackScreenState extends State<NBackScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    final calm = _phase == NbPhase.ready || _phase == NbPhase.done || _phase == NbPhase.revealed;
-    final shown = g.index < 0 ? 0 : min(g.index + 1, g.trials);
+    final calm = _phase == NbPhase.ready || _phase == NbPhase.done || _phase == NbPhase.revealed || _phase == NbPhase.audioUnavailable;
+    final shown = _arithmeticPractice ? min(_arithmetic!.index + 1, g.trials) : (g.index < 0 ? 0 : min(g.index + 1, g.trials));
     final home = showPersonalGameHome(_phase == NbPhase.ready);
+    final isPractice = _shapePractice || _colorPractice || _multiPractice ||
+        _crossPractice || _reversePractice || _countPractice || _arithmeticPractice || _selfPaced;
     return GameShell(
+      practice: isPractice ? true : null,
+      levelMap: !isPractice,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
-      levelRule: LevelRuleSpot(gameId: 'n_back', level: _ladder.level, state: widget.state, calm: calm),
+      levelRule: _shapePractice || _colorPractice || _multiPractice || _crossPractice || _reversePractice || _countPractice || _arithmeticPractice || _selfPaced ? null : LevelRuleSpot(gameId: 'n_back', level: _ladder.level, state: widget.state, calm: calm),
       title: L.t('nBack'),
-      onLesson: () => openDemoLesson(context, title: L.t('nBack'), trials: nBackLessonTrials(gridSize: g.gridSize)),
+      onLesson: () => openDemoLesson(context, title: L.t('nBack'), trials: _arithmeticPractice ? nBackArithmeticLessonTrials(_strings) : _countPractice ? nBackCountLessonTrials(_strings) : _shapePractice ? nBackShapeLessonTrials(_strings) : _colorPractice ? nBackColorLessonTrials(_strings) : _multiPractice ? nBackMultiLessonTrials(_strings) : _crossPractice ? nBackCrossLessonTrials(_strings) : _reversePractice ? nBackReverseLessonTrials(_strings) : nBackLessonTrials(gridSize: g.gridSize)),
       hud: [
+        // Aurora renders its HUD directly, so include the shared practice label
+        // with priority over optional counters on narrow screens.
+        if (isPractice && GameShell.auroraFrameOf(context) != null)
+          HudItem(label: L.t('sudokuPracticeOnly'), value: L.t('sudokuPracticeBadge'),
+            widthSample: L.t('sudokuPracticeBadge'), icon: Icons.school_outlined,
+            priority: HudPriority.essential),
         // Глубина ТЕКУЩЕЙ пробы: с L27 она меняется внутри партии (ось 9).
         HudItem(label: 'N', value: '${g.nHere}', icon: Icons.layers_outlined),
         HudItem(label: L.t('round'), value: '$shown/${g.trials}', icon: Icons.repeat),
-        HudItem(label: L.t('hud_correct'), value: '${g.hits + g.aHits}', icon: Icons.check_circle_outline),
-        if ((_bestStreak ?? 0) > 0)
+        if (!_countPractice && !_arithmeticPractice) HudItem(label: L.t('hud_correct'), value: '${g.hits + g.aHits}', icon: Icons.check_circle_outline),
+        if (!_shapePractice && !_colorPractice && !_multiPractice && !_crossPractice && !_reversePractice && !_countPractice && !_arithmeticPractice && !_selfPaced && (_bestStreak ?? 0) > 0)
           HudItem(label: L.t('hud_best'), value: '$_bestStreak', icon: Icons.emoji_events_outlined),
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
       ],
@@ -387,7 +484,7 @@ class _NBackScreenState extends State<NBackScreen> {
         NbPhase.ready => _Ready(
             lead: home ? GameSetupLead.ranked(
               slug: 'n-back', icon: Icons.layers_outlined, ladder: _ladder,
-              preview: _NBackSetupPreview(level: _ladder.level, dual: g.dual, gridSize: g.gridSize),
+              preview: _arithmeticPractice ? SizedBox(width: 96, height: 96, child: Center(child: Text('7', style: Theme.of(context).textTheme.displayMedium))) : _NBackSetupPreview(level: _ladder.level, dual: g.dual, gridSize: g.gridSize, shapePractice: _shapePractice, colorPractice: _colorPractice, multiPractice: _multiPractice, crossPractice: _crossPractice, strings: _strings),
               onPick: (level) => setState(() {
                 _ladder.selectForSetup(level);
                 _reset();
@@ -395,6 +492,25 @@ class _NBackScreenState extends State<NBackScreen> {
             ) : null,
             game: g,
             preset: GamePreset.isPreset,
+            shapeAvailable: !GamePreset.isWarmup && !GamePreset.isTransit && !GamePreset.autostart,
+            shapePractice: _shapePractice,
+            strings: _strings,
+            onShapePractice: (value) => setState(() { _shapePractice = value; if (value) { _colorPractice = false; _multiPractice = false; _crossPractice = false; _reversePractice = false; _countPractice = false; _arithmeticPractice = false; _selfPaced = false; } _reset(); }),
+            colorPractice: _colorPractice,
+            onColorPractice: (value) => setState(() { _colorPractice = value; if (value) { _shapePractice = false; _multiPractice = false; _crossPractice = false; _reversePractice = false; _countPractice = false; _arithmeticPractice = false; _selfPaced = false; } _reset(); }),
+            multiPractice: _multiPractice,
+            onMultiPractice: (value) => setState(() { _multiPractice = value; if (value) { _shapePractice = false; _colorPractice = false; _crossPractice = false; _reversePractice = false; _countPractice = false; _arithmeticPractice = false; _selfPaced = false; } _reset(); }),
+            crossPractice: _crossPractice,
+            crossAvailable: _canSpeak && !GamePreset.isQuiet && (_voice?.soundOn() ?? false),
+            onCrossPractice: (value) => setState(() { _crossPractice = value; if (value) { _shapePractice = false; _colorPractice = false; _multiPractice = false; _reversePractice = false; _countPractice = false; _arithmeticPractice = false; _selfPaced = false; } _reset(); }),
+            reversePractice: _reversePractice,
+            onReversePractice: (value) => setState(() { _reversePractice = value; if (value) { _shapePractice = false; _colorPractice = false; _multiPractice = false; _crossPractice = false; _countPractice = false; _arithmeticPractice = false; _selfPaced = false; } _reset(); }),
+            countPractice: _countPractice,
+            onCountPractice: (value) => setState(() { _countPractice = value; if (value) { _shapePractice = false; _colorPractice = false; _multiPractice = false; _crossPractice = false; _reversePractice = false; _arithmeticPractice = false; _selfPaced = false; } _reset(); }),
+            selfPaced: _selfPaced,
+            onSelfPaced: (value) => setState(() { _selfPaced = value; if (value) { _shapePractice = false; _colorPractice = false; _multiPractice = false; _crossPractice = false; _reversePractice = false; _countPractice = false; _arithmeticPractice = false; } _reset(); }),
+            arithmeticPractice: _arithmeticPractice,
+            onArithmeticPractice: (value) => setState(() { _arithmeticPractice = value; if (value) { _shapePractice = false; _colorPractice = false; _multiPractice = false; _crossPractice = false; _reversePractice = false; _countPractice = false; _selfPaced = false; } _reset(); }),
             trials: _trials,
             onTrials: (t) => setState(() {
               _trials = t;
@@ -402,7 +518,25 @@ class _NBackScreenState extends State<NBackScreen> {
             }),
             onStart: _start,
           ),
-        NbPhase.playing => _Playing(game: g, lit: _lit, height: h),
+        NbPhase.playing => _arithmeticPractice ? _ArithmeticPlaying(game: _arithmetic!, strings: _strings)
+          : _Playing(game: g, lit: _lit, height: h, shapePractice: _shapePractice, countPractice: _countPractice, selfPaced: _selfPaced, strings: _strings),
+        NbPhase.countEntry => Center(child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(_strings.t('countQuestion'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+        )),
+        NbPhase.countResult => _arithmeticPractice ? LevelResult.adapt(ReportOutcomeAdapter(
+          title: L.t('pausePracticeComplete'),
+          details: Text(_strings.t('arithmeticScore').replaceAll('{correct}', '${_arithmetic!.correctCount}').replaceAll('{total}', '${_arithmetic!.trials - _arithmetic!.n}'), key: const Key('nb-arithmetic-score')),
+          action: GameResultAction(label: L.t('retry'), icon: Icons.replay, onTap: () => setState(_reset)),
+        )) : LevelResult.adapt(ReportOutcomeAdapter(
+          title: L.t('pausePracticeComplete'),
+          details: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(L.t(_countAnswer == countMatchesVar(g.visual.items, g.plan) ? 'a11yCorrect' : 'incorrect'), key: const Key('nb-count-verdict')),
+            Text(_strings.t('countYourAnswer').replaceAll('{n}', '$_countAnswer'), key: const Key('nb-count-given')),
+            Text(_strings.t('countCorrectAnswer').replaceAll('{n}', '${countMatchesVar(g.visual.items, g.plan)}'), key: const Key('nb-count-correct')),
+          ]),
+          action: GameResultAction(label: L.t('retry'), icon: Icons.replay, onTap: () => setState(_reset)),
+        )),
         NbPhase.done => _Done(
           readout: _readout!,
           strings: _strings,
@@ -412,31 +546,62 @@ class _NBackScreenState extends State<NBackScreen> {
           counted: _counted,
           passed: g.passed,
           ready: _outcomeReady,
+          shapePractice: _shapePractice || _colorPractice || _multiPractice || _crossPractice || _reversePractice || _countPractice || _arithmeticPractice || _selfPaced,
+          crossPractice: _crossPractice,
           onAgain: () => setState(_reset),
           onNext: () {
             setState(_reset);
             _start();
           },
         ),
-        NbPhase.revealed => NbSolution(game: g, onAgain: () => setState(_reset)),
+        NbPhase.revealed => _arithmeticPractice ? _ArithmeticReview(game: _arithmetic!, strings: _strings, onAgain: () => setState(_reset)) : NbSolution(game: g, shapePractice: _shapePractice, strings: _strings, onAgain: () => setState(_reset)),
+        NbPhase.audioUnavailable => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(L.t('srsPronunciationUnavailable'), key: const Key('nb-audio-unavailable'), textAlign: TextAlign.center),
+          FilledButton(onPressed: () => setState(_reset), child: Text(L.t('restart'))),
+        ])),
       },
       auxRow: AuxBar(children: [
         AuxAction(
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),
-          onPressed: _phase == NbPhase.playing ? _reveal : null,
+          onPressed: _phase == NbPhase.playing || _phase == NbPhase.countResult || (_phase == NbPhase.done && isPractice) ? _reveal : null,
         ),
         // В паузе — общее «Заново» каркаса (пересоздаёт экран, новая партия с нуля); под «Авророй» только там.
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
       ]),
-      toolbar: _phase == NbPhase.playing
+      toolbar: _phase == NbPhase.countEntry
+          ? Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Row(children: [
+              IconButton(key: const Key('nb-count-minus'), tooltip: _strings.t('countLess'), onPressed: _countAnswer > 0 ? () => setState(() => _countAnswer--) : null, icon: const Icon(Icons.remove_circle_outline)),
+              SizedBox(width: 40, child: Text('$_countAnswer', key: const Key('nb-count-answer'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium)),
+              IconButton(key: const Key('nb-count-plus'), tooltip: _strings.t('countMore'), onPressed: _countAnswer < g.trials ? () => setState(() => _countAnswer++) : null, icon: const Icon(Icons.add_circle_outline)),
+              const SizedBox(width: 8),
+              Expanded(child: SizedBox(height: 56, child: FilledButton(
+                key: const Key('nb-count-submit'), onPressed: () => setState(() => _phase = NbPhase.countResult),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(_strings.t('countSubmit'), maxLines: 1)),
+              ))),
+            ]))
+          : _phase == NbPhase.playing && _arithmeticPractice
+          ? _ArithmeticButtons(game: _arithmetic!, strings: _strings, onNext: () => setState(() {
+              final a = _arithmetic!; a.next(); if (a.finished) _phase = NbPhase.countResult;
+            }), onAnswer: (value) => setState(() {
+              final a = _arithmetic!; a.answer(value); if (a.finished) _phase = NbPhase.countResult;
+            }))
+          : _phase == NbPhase.playing && !_countPractice
           ? AnswerMark(
               feedback: _answerFeedback,
               value: 'answer',
               child: _Buttons(
                 game: g,
+                selfPaced: _selfPaced,
+                canAdvance: !_lit && g.started,
+                onAdvance: _advanceSelfPaced,
                 lastVisual: _lastVisual,
                 lastAudio: _lastAudio,
+                lastColor: _lastColor,
+                lastSecond: _lastSecond,
+                onSecond: _pressSecond,
+                strings: _strings,
+                onColor: _pressColor,
                 onVisual: () => _press(audio: false),
                 onAudio: () => _press(audio: true),
               ),
@@ -450,6 +615,25 @@ class _Ready extends StatelessWidget {
   const _Ready({
     required this.game,
     required this.preset,
+    required this.shapeAvailable,
+    required this.shapePractice,
+    required this.strings,
+    required this.onShapePractice,
+    required this.colorPractice,
+    required this.onColorPractice,
+    required this.multiPractice,
+    required this.onMultiPractice,
+    required this.crossPractice,
+    required this.crossAvailable,
+    required this.onCrossPractice,
+    required this.reversePractice,
+    required this.onReversePractice,
+    required this.countPractice,
+    required this.onCountPractice,
+    required this.arithmeticPractice,
+    required this.onArithmeticPractice,
+    required this.selfPaced,
+    required this.onSelfPaced,
     required this.trials,
     required this.onTrials,
     required this.onStart,
@@ -458,6 +642,25 @@ class _Ready extends StatelessWidget {
 
   final NbackGame game;
   final bool preset;
+  final bool shapeAvailable;
+  final bool shapePractice;
+  final NbStrings strings;
+  final ValueChanged<bool> onShapePractice;
+  final bool colorPractice;
+  final ValueChanged<bool> onColorPractice;
+  final bool multiPractice;
+  final ValueChanged<bool> onMultiPractice;
+  final bool crossPractice;
+  final bool crossAvailable;
+  final ValueChanged<bool> onCrossPractice;
+  final bool reversePractice;
+  final ValueChanged<bool> onReversePractice;
+  final bool countPractice;
+  final ValueChanged<bool> onCountPractice;
+  final bool arithmeticPractice;
+  final ValueChanged<bool> onArithmeticPractice;
+  final bool selfPaced;
+  final ValueChanged<bool> onSelfPaced;
   final int trials;
   final ValueChanged<int> onTrials;
   final VoidCallback onStart;
@@ -466,17 +669,21 @@ class _Ready extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Center(
+    return Material(
+      color: Colors.transparent,
+      child: Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ?lead,
-            Text('${game.n}-back', style: text.headlineMedium),
+            Text(reversePractice ? strings.t('reverseBadge').replaceAll('{n}', '${game.n}').replaceAll('{step}', '1') : '${game.n}-back', style: text.headlineMedium),
             const SizedBox(height: 8),
             Text(
-              game.dual ? L.t('nBackDualHint').replaceAll('{n}', '${game.n}') : L.t('nBackHint'),
+              shapePractice ? strings.t('shapeHint').replaceAll('{n}', '${game.n}') :
+                  selfPaced ? strings.t('selfPacedHint') : arithmeticPractice ? strings.t('arithmeticHint') : countPractice ? strings.t('countHint') : reversePractice ? strings.t('reverseHint') : crossPractice ? strings.t('crossHint') : multiPractice ? strings.t('multiHint') : colorPractice ? strings.t(game.dual ? 'colorDualHint' : 'colorSingleHint') :
+                  game.dual ? L.t('nBackDualHint').replaceAll('{n}', '${game.n}') : L.t('nBackHint'),
               textAlign: TextAlign.center,
             ),
             if (!preset) ...[
@@ -490,6 +697,58 @@ class _Ready extends StatelessWidget {
                 onSelectionChanged: (s) => onTrials(s.first),
               ),
             ],
+            if (shapeAvailable) SwitchListTile(
+              key: const Key('nb-shape-practice'),
+              value: shapePractice,
+              title: Text(strings.t('shapeMode')),
+              subtitle: Text(strings.t('shapeModeHint')),
+              onChanged: onShapePractice,
+            ),
+            if (shapeAvailable) SwitchListTile(
+              key: const Key('nb-color-practice'),
+              value: colorPractice,
+              title: Text(strings.t('colorMode')),
+              subtitle: Text(strings.t('colorModeHint')),
+              onChanged: onColorPractice,
+            ),
+            if (shapeAvailable) SwitchListTile(
+              key: const Key('nb-multi-practice'),
+              value: multiPractice,
+              title: Text(strings.t('multiMode')),
+              subtitle: Text(strings.t('multiModeHint')),
+              onChanged: onMultiPractice,
+            ),
+            if (shapeAvailable) SwitchListTile(
+              key: const Key('nb-cross-practice'),
+              value: crossPractice,
+              title: Text(strings.t('crossMode')),
+              subtitle: Text(crossAvailable ? strings.t('crossModeHint') : L.t('srsPronunciationUnavailable')),
+              onChanged: crossAvailable ? onCrossPractice : null,
+            ),
+            if (shapeAvailable) SwitchListTile(
+              key: const Key('nb-reverse-practice'),
+              value: reversePractice,
+              title: Text(strings.t('reverseMode')),
+              subtitle: Text(strings.t('reverseModeHint')),
+              onChanged: onReversePractice,
+            ),
+            if (shapeAvailable) SwitchListTile(
+              key: const Key('nb-count-practice'),
+              value: countPractice,
+              title: Text(strings.t('countMode')),
+              subtitle: Text(strings.t('countModeHint')),
+              onChanged: onCountPractice,
+            ),
+            if (shapeAvailable) SwitchListTile(
+              key: const Key('nb-arithmetic-practice'), value: arithmeticPractice,
+              title: Text(strings.t('arithmeticMode')), subtitle: Text(strings.t('arithmeticModeHint')),
+              onChanged: onArithmeticPractice,
+            ),
+            if (shapeAvailable) SwitchListTile(
+              key: const Key('nb-self-paced'), value: selfPaced,
+              title: Text(strings.t('selfPaced')), subtitle: Text(strings.t('selfPacedHint')),
+              onChanged: onSelfPaced,
+            ),
             if (lead == null) ...[
               const SizedBox(height: 16),
               FilledButton(onPressed: onStart, child: Text(L.t('start'))),
@@ -497,17 +756,23 @@ class _Ready extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
 
 /// A separate visual sample: never show the first real stimulus or speak here.
 class _NBackSetupPreview extends StatelessWidget {
-  const _NBackSetupPreview({required this.level, required this.dual, required this.gridSize});
+  const _NBackSetupPreview({required this.level, required this.dual, required this.gridSize, required this.shapePractice, required this.colorPractice, required this.multiPractice, required this.crossPractice, required this.strings});
 
   final int level;
   final bool dual;
   final int gridSize;
+  final bool shapePractice;
+  final bool colorPractice;
+  final bool multiPractice;
+  final bool crossPractice;
+  final NbStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -517,14 +782,22 @@ class _NBackSetupPreview extends StatelessWidget {
     return LayoutBuilder(builder: (_, box) => Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        NbGrid(
+        if (crossPractice) SizedBox(width: 96, height: 96, child: Center(
+          child: Text(letter, key: const Key('nb-cross-preview'), style: Theme.of(context).textTheme.displayMedium),
+        ))
+        else if (shapePractice) NbShape(value: cell, size: 96)
+        else NbGrid(
           key: ValueKey('nb-setup-preview-$level'),
           side: min(130.0, min(box.maxHeight - 12, box.maxWidth * .6)),
           keyPrefix: 'setup-',
           gridSize: gridSize,
+          activeColor: colorPractice ? _nbColors[level % nbColorCount] : _accent,
+          activeLabel: colorPractice ? '${strings.t('colorButton')} ${level % nbColorCount + 1}' : null,
+          multi: multiPractice,
+          secondLit: multiPractice ? (cell + 1) % (gridSize * gridSize) : null,
           lit: cell,
         ),
-        if (dual) ...[
+        if (dual && !crossPractice) ...[
           const SizedBox(width: 14),
           Text(letter, key: const Key('nb-setup-letter'),
               style: Theme.of(context).textTheme.headlineMedium),
@@ -534,26 +807,99 @@ class _NBackSetupPreview extends StatelessWidget {
   }
 }
 
+class _ArithmeticPlaying extends StatelessWidget {
+  const _ArithmeticPlaying({required this.game, required this.strings});
+  final NbArithmeticGame game;
+  final NbStrings strings;
+  @override
+  Widget build(BuildContext context) => Center(child: SingleChildScrollView(child: Padding(
+    padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, children: [
+      _DepthRule(steps: game.n),
+      Text('${game.values[game.index]}', key: const Key('nb-arithmetic-value'), style: Theme.of(context).textTheme.displayLarge),
+      const SizedBox(height: 12),
+      Text(game.canAnswer ? strings.t(game.addition ? 'arithmeticPlus' : 'arithmeticMinus') : strings.t('arithmeticRemember'), textAlign: TextAlign.center),
+    ]),
+  )));
+}
+
+/// Response controls occupy the shared shell's fixed toolbar slot.
+class _ArithmeticButtons extends StatelessWidget {
+  const _ArithmeticButtons({required this.game, required this.strings, required this.onNext, required this.onAnswer});
+  final NbArithmeticGame game;
+  final NbStrings strings;
+  final VoidCallback onNext;
+  final ValueChanged<int> onAnswer;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+    child: Row(children: [
+      if (!game.canAnswer)
+        Expanded(child: SizedBox(height: 56, child: FilledButton(
+          key: const Key('nb-arithmetic-next'), onPressed: onNext, child: Text(strings.t('arithmeticNext')))))
+      else for (var i = 0; i < game.choices.length; i++) ...[
+        if (i > 0) const SizedBox(width: 6),
+        Expanded(child: SizedBox(height: 56, child: FilledButton(
+          key: Key('nb-arithmetic-choice-${game.choices[i]}'),
+          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+          onPressed: () => onAnswer(game.choices[i]), child: Text('${game.choices[i]}')))),
+      ],
+    ]),
+  );
+}
+
+class _ArithmeticReview extends StatelessWidget {
+  const _ArithmeticReview({required this.game, required this.strings, required this.onAgain});
+  final NbArithmeticGame game;
+  final NbStrings strings;
+  final VoidCallback onAgain;
+  @override
+  Widget build(BuildContext context) => Material(color: Colors.transparent, child: SingleChildScrollView(child: Column(children: [
+    for (var i = game.n; i < game.trials; i++) ListTile(
+      title: Text('${game.values[i - game.n]} ${(i - game.n).isEven ? '+' : '−'} ${game.values[i]} = ${(i - game.n).isEven ? game.values[i - game.n] + game.values[i] : game.values[i - game.n] - game.values[i]}'),
+      subtitle: Text(strings.t('countYourAnswer').replaceAll('{n}', game.answers[i]?.toString() ?? '–')),
+    ),
+    FilledButton(onPressed: onAgain, child: Text(L.t('restart'))),
+  ])));
+}
+
 class _Playing extends StatelessWidget {
-  const _Playing({required this.game, required this.lit, required this.height});
+  const _Playing({required this.game, required this.lit, required this.height, required this.shapePractice, required this.countPractice, required this.selfPaced, required this.strings});
 
   final NbackGame game;
   final bool lit;
   final double height;
+  final bool shapePractice;
+  final bool countPractice;
+  final bool selfPaced;
+  final NbStrings strings;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
       // Leave space for the current depth, the three-line hint and (in dual
       // mode) the letter. The grid doesn't move as the depth changes.
-      final reserve = game.dual ? 204.0 : 138.0;
-      final side = max(120.0, min(c.maxWidth - 32, min(height, c.maxHeight) - reserve));
+      final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final reserve = (game.dual ? 204.0 : 138.0) + max(0.0, textScale - 1) * 120;
+      final side = max(64.0, min(c.maxWidth - 32, min(height, c.maxHeight) - reserve));
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _DepthRule(steps: game.nHere),
-          NbGrid(side: side, gridSize: game.gridSize, lit: lit ? game.cell : null),
-          if (game.dual)
+          if (game.reverseEnabled) _ReverseBlockRule(
+            text: strings.t('reverseBadge').replaceAll('{n}', '${game.n}').replaceAll('{step}', '${game.index < 0 ? 1 : game.index % game.n + 1}'),
+          ) else _DepthRule(steps: game.nHere),
+          if (game.crossEnabled) SizedBox(
+            width: side, height: side,
+            child: Center(child: lit && game.visualLetter != null
+                ? Text(game.visualLetter!, key: const Key('nb-cross-visual'), style: Theme.of(context).textTheme.displayLarge)
+                : null),
+          )
+          else if (shapePractice) NbShape(value: lit ? game.cell : null, size: side)
+          else NbGrid(side: side, gridSize: game.gridSize, lit: lit ? game.cell : null,
+              secondLit: lit ? game.secondCell : null,
+              multi: game.multiEnabled,
+              activeColor: lit && game.colorValue != null ? _nbColors[game.colorValue!] : _accent,
+              activeLabel: lit && game.colorValue != null ? '${strings.t('colorButton')} ${game.colorValue! + 1}' : null),
+          if (game.dual && !game.crossEnabled)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: SizedBox(
@@ -587,7 +933,8 @@ class _Playing extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       )
                     : Text(
-                        game.dual
+                        selfPaced ? strings.t(game.dual ? 'selfPacedDualHint' : 'selfPacedHint').replaceAll('{n}', '${game.nHere}') : countPractice ? strings.t('countHint') : game.reverseEnabled ? strings.t('reverseHint') : game.crossEnabled ? strings.t('crossHint') : shapePractice ? strings.t('shapeHint').replaceAll('{n}', '${game.nHere}') : game.multiEnabled ? strings.t('multiHint') : game.colorEnabled
+                            ? strings.t(game.dual ? 'colorDualHint' : 'colorSingleHint').replaceAll('{n}', '${game.nHere}') : game.dual
                             ? L.f('nBackDualHint', {'n': '${game.nHere}'})
                             : L.f('nBackMatchWhenSame', {'match': L.t('match')}),
                         textAlign: TextAlign.center,
@@ -600,6 +947,29 @@ class _Playing extends StatelessWidget {
         ],
       );
     });
+  }
+}
+
+/// Reverse blocks have a different rule; use the same visual treatment while
+/// keeping the standard N-back depth badge unchanged.
+class _ReverseBlockRule extends StatelessWidget {
+  const _ReverseBlockRule({required this.text});
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Semantics(liveRegion: true, child: DecoratedBox(
+        key: const Key('nb-reverse-badge'),
+        decoration: BoxDecoration(color: scheme.surfaceContainerHigh,
+          border: Border.all(color: scheme.primary, width: 1.5), borderRadius: BorderRadius.circular(14)),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Text(text, textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(
+            color: scheme.onSurface, fontWeight: FontWeight.w700))),
+      )),
+    );
   }
 }
 
@@ -658,12 +1028,33 @@ class _DepthRule extends StatelessWidget {
   }
 }
 
+const _shapeIcons = <IconData>[
+  Icons.circle, Icons.square, Icons.change_history, Icons.diamond,
+  Icons.star, Icons.favorite, Icons.pentagon, Icons.hexagon, Icons.add,
+];
+
+class NbShape extends StatelessWidget {
+  const NbShape({super.key, required this.value, required this.size});
+  final int? value;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    key: const Key('nb-shape'), width: size, height: size,
+    child: Center(child: value == null ? null : Icon(_shapeIcons[value!], size: size * .5, color: _accent)),
+  );
+}
+
 /// Сетка игры — размер совпадает с генератором партии.
 class NbGrid extends StatelessWidget {
-  const NbGrid({super.key, required this.side, this.gridSize = 3, this.lit, this.keyPrefix = '', this.mark});
+  const NbGrid({super.key, required this.side, this.gridSize = 3, this.lit, this.keyPrefix = '', this.mark, this.activeColor = _accent, this.activeLabel, this.secondLit, this.multi = false});
 
   final double side;
   final int gridSize;
+  final Color activeColor;
+  final String? activeLabel;
+  final int? secondLit;
+  final bool multi;
 
   /// Какая клетка горит (0 до gridSize² − 1); `null` — ни одна.
   final int? lit;
@@ -687,16 +1078,22 @@ class NbGrid extends StatelessWidget {
         runSpacing: gap,
         children: [
           for (var i = 0; i < gridSize * gridSize; i++)
-            Container(
+            Semantics(
+              label: lit == i ? activeLabel : null,
+              child: Container(
               key: Key('${keyPrefix}nb-cell-$i'),
               width: cellSide,
               height: cellSide,
               decoration: BoxDecoration(
-                color: lit == i ? _accent : scheme.surfaceContainerHighest,
+                color: lit == i ? activeColor : secondLit == i ? const Color(0xFF9A5A00) : scheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(cellSide * 0.12),
-                border: mark == i ? Border.all(color: scheme.primary, width: 3) : null,
+                border: mark == i ? Border.all(color: scheme.primary, width: 3)
+                    : lit == i && activeLabel != null ? Border.all(color: scheme.onSurface, width: 1.5) : null,
               ),
-            ),
+              child: multi && (lit == i || secondLit == i)
+                  ? Icon(lit == i ? Icons.circle : Icons.star, color: Colors.white, size: cellSide * .7)
+                  : null,
+            )),
         ],
       ),
     );
@@ -706,15 +1103,31 @@ class NbGrid extends StatelessWidget {
 class _Buttons extends StatelessWidget {
   const _Buttons({
     required this.game,
+    required this.selfPaced,
+    required this.canAdvance,
+    required this.onAdvance,
     required this.lastVisual,
     required this.lastAudio,
+    required this.lastColor,
+    required this.lastSecond,
+    required this.onSecond,
+    required this.strings,
+    required this.onColor,
     required this.onVisual,
     required this.onAudio,
   });
 
   final NbackGame game;
+  final bool selfPaced;
+  final bool canAdvance;
+  final VoidCallback onAdvance;
   final NbPress lastVisual;
   final NbPress lastAudio;
+  final NbPress lastColor;
+  final NbPress lastSecond;
+  final VoidCallback onSecond;
+  final NbStrings strings;
+  final VoidCallback onColor;
   final VoidCallback onVisual;
   final VoidCallback onAudio;
 
@@ -727,34 +1140,66 @@ class _Buttons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final open = game.canMatch;
+    final answerInk = Theme.of(context).colorScheme.onPrimary;
     Widget button(Key key, String label, IconData icon, bool answered, NbPress last, VoidCallback onTap) {
       final tint = _tint(last);
-      return Expanded(
-        child: SizedBox(
-          height: 56,
-          child: FilledButton.icon(
-            key: key,
-            // Нажатие сразу запирает кнопку — одно нажатие на пробу. Цвет «верно / мимо» нужен
-            // именно запертой кнопке: без disabled-цветов она брала серый цвет темы, и ответ на
-            // нажатие не был виден никогда (сверка веб → натив 02.10.2026).
-            style: FilledButton.styleFrom(
-              backgroundColor: tint,
-              disabledBackgroundColor: tint,
-              disabledForegroundColor: tint == null ? null : Colors.white,
-              disabledIconColor: tint == null ? null : Colors.white,
-            ),
-            onPressed: open && !answered ? onTap : null,
-            icon: Icon(icon),
-            label: Text(open ? label : L.t('warmup'), maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-        ),
+      final style = FilledButton.styleFrom(
+        backgroundColor: tint,
+        foregroundColor: game.colorEnabled || game.crossEnabled ? answerInk : null,
+        iconColor: game.colorEnabled || game.crossEnabled ? answerInk : null,
+        disabledBackgroundColor: tint,
+        disabledForegroundColor: tint == null ? null : Colors.white,
+        disabledIconColor: tint == null ? null : Colors.white,
+        padding: game.colorEnabled || selfPaced ? const EdgeInsets.symmetric(horizontal: 4) : null,
       );
+      final enabled = open && !answered;
+      final text = Text(game.colorEnabled || selfPaced || open ? label : L.t('warmup'), maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: enabled && (game.colorEnabled || game.crossEnabled) ? TextStyle(color: answerInk) : null);
+      // A three-stream block shares one compact row, leaving room for the grid
+      // inside the actual Aurora frame on narrow phones.
+      final control = game.colorEnabled || selfPaced
+          ? FilledButton(key: key, style: style, onPressed: enabled ? onTap : null, child: text)
+          : FilledButton.icon(key: key, style: style, onPressed: enabled ? onTap : null,
+              icon: Icon(icon, color: enabled && game.crossEnabled ? answerInk : null), label: text);
+      return Expanded(child: SizedBox(height: 56, child: control));
     }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: Row(
-        children: game.dual
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (game.crossEnabled) ...[
+          Row(children: [button(const Key('nb-cross-visual-answer'), strings.t('crossVisualButton'), Icons.visibility_outlined, game.visualAnswered, lastVisual, onVisual)]),
+          const SizedBox(height: 8),
+          Row(children: [button(const Key('nb-cross-audio-answer'), strings.t('crossAudioButton'), Icons.volume_up_outlined, game.audioAnswered, lastAudio, onAudio)]),
+        ] else if (selfPaced) Row(children: [
+          button(Key(game.dual ? 'nb-position' : 'nb-match'), game.dual ? L.t('suiteModeSimon') : L.t('match'), Icons.check, game.visualAnswered, lastVisual, onVisual),
+          const SizedBox(width: 6),
+          if (game.dual) ...[button(const Key('nb-sound'), L.t('label_sound'), Icons.volume_up_outlined, game.audioAnswered, lastAudio, onAudio), const SizedBox(width: 6)],
+          Expanded(child: SizedBox(height: 56, child: FilledButton(
+            key: const Key('nb-next-trial'),
+            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4),
+              backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+              foregroundColor: Theme.of(context).colorScheme.onSurface),
+            onPressed: canAdvance ? onAdvance : null,
+            child: Text(L.t('nextLabel'), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ))),
+        ]) else if (game.colorEnabled) Row(children: [
+          button(const Key('nb-position'), L.t('suiteModeSimon'), Icons.grid_view, game.visualAnswered, lastVisual, onVisual),
+          const SizedBox(width: 6),
+          if (game.dual) ...[
+            button(const Key('nb-sound'), L.t('label_sound'), Icons.volume_up_outlined, game.audioAnswered, lastAudio, onAudio),
+            const SizedBox(width: 6),
+          ],
+          button(const Key('nb-color'), strings.t('colorButton'), Icons.palette_outlined, game.colorAnswered, lastColor, onColor),
+        ]) else Row(
+        children: game.multiEnabled
+            ? [
+                button(const Key('nb-position'), 'A', Icons.circle, game.visualAnswered, lastVisual, onVisual),
+                const SizedBox(width: 12),
+                button(const Key('nb-second'), 'B', Icons.star, game.secondAnswered, lastSecond, onSecond),
+              ]
+            : game.dual
             ? [
                 // Подписи — на языке интерфейса (приёмка 6596a00d, 01.10.2026): английское слово в
                 // русском экране — тот же класс дефекта, что зашитый текст. Ключи уже есть в словаре
@@ -764,8 +1209,9 @@ class _Buttons extends StatelessWidget {
                 const SizedBox(width: 12),
                 button(const Key('nb-sound'), L.t('label_sound'), Icons.volume_up_outlined, game.audioAnswered, lastAudio, onAudio),
               ]
-            : [button(const Key('nb-match'), L.t('match'), Icons.check, game.visualAnswered, lastVisual, onVisual)],
-      ),
+            : [button(Key(game.colorEnabled ? 'nb-position' : 'nb-match'), game.colorEnabled ? L.t('suiteModeSimon') : L.t('match'), Icons.check, game.visualAnswered, lastVisual, onVisual)],
+        ),
+      ]),
     );
   }
 }
@@ -780,6 +1226,8 @@ class _Done extends StatelessWidget {
     required this.counted,
     required this.passed,
     required this.ready,
+    required this.shapePractice,
+    required this.crossPractice,
     required this.onAgain,
     required this.onNext,
   });
@@ -792,6 +1240,8 @@ class _Done extends StatelessWidget {
   final bool counted;
   final bool passed;
   final bool ready;
+  final bool shapePractice;
+  final bool crossPractice;
   final VoidCallback onAgain;
   final VoidCallback onNext;
 
@@ -810,7 +1260,7 @@ class _Done extends StatelessWidget {
           ),
         );
     String ch(String metricKey, String channelKey) =>
-        dual ? '${strings.t(metricKey)} · ${strings.t(channelKey)}' : strings.t(metricKey);
+        dual ? '${strings.t(metricKey)} · ${strings.t(crossPractice ? (channelKey == 'channelVisual' ? 'crossVisualButton' : 'crossAudioButton') : channelKey)}' : strings.t(metricKey);
     final details = Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -820,12 +1270,26 @@ class _Done extends StatelessWidget {
               metric(const Key('nb-audio-accuracy'), ch('accuracy', 'channelAudio'), '${readout.audioAccuracy}%'),
               metric(const Key('nb-audio-dprime'), ch('dPrime', 'channelAudio'), readout.audioDPrime!.toStringAsFixed(2)),
             ],
+            if (readout.secondAccuracy != null) ...[
+              metric(const Key('nb-second-accuracy'), '${strings.t('accuracy')} · B', '${readout.secondAccuracy}%'),
+              metric(const Key('nb-second-dprime'), '${strings.t('dPrime')} · B', readout.secondDPrime!.toStringAsFixed(2)),
+            ],
+            if (readout.colorAccuracy != null) ...[
+              metric(const Key('nb-color-accuracy'), '${strings.t('accuracy')} · ${strings.t('colorButton')}', '${readout.colorAccuracy}%'),
+              metric(const Key('nb-color-dprime'), '${strings.t('dPrime')} · ${strings.t('colorButton')}', readout.colorDPrime!.toStringAsFixed(2)),
+            ],
             const SizedBox(height: 8),
             Text(strings.t('dPrimeHint'), textAlign: TextAlign.center, style: text.bodySmall),
             Text(strings.t('dPrimeWhy'), textAlign: TextAlign.center, style: text.bodySmall),
             BossOutcomeLine(boss),
           ],
     );
+    if (shapePractice) {
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        title: L.t('pausePracticeComplete'), details: details,
+        action: GameResultAction(label: L.t('retry'), icon: Icons.replay, onTap: onAgain),
+      ));
+    }
     final unlock = ladder.lastUnlock;
     final advanced = counted && unlock?.from == playedLevel;
     return LevelResult.rankedRound(
@@ -844,13 +1308,42 @@ class _Done extends StatelessWidget {
 /// РЕШЕНИЕ: весь блок по пробам — какая клетка горела, где было совпадение n назад
 /// (зелёным) и где приманка (янтарным). Данные — из самой партии, не копия.
 class NbSolution extends StatelessWidget {
-  const NbSolution({super.key, required this.game, required this.onAgain});
+  const NbSolution({super.key, required this.game, required this.onAgain, this.shapePractice = false, this.strings = NbStrings.empty});
 
   final NbackGame game;
+  final bool shapePractice;
+  final NbStrings strings;
   final VoidCallback onAgain;
 
   @override
   Widget build(BuildContext context) {
+    if (game.crossEnabled) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: Column(children: [
+          Text(strings.t('crossExample')),
+          Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
+            for (var i = 0; i < game.trials; i++) Container(
+              key: Key('nb-cross-sol-$i'),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                border: game.visual.matchAt.contains(i) || game.audio.matchAt.contains(i)
+                    ? Border.all(color: Theme.of(context).colorScheme.primary, width: 3) : null,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('${i + 1} ← ${i >= game.plan[i] ? '${i - game.plan[i] + 1}' : '—'}',
+                  key: Key('nb-cross-target-$i'), style: Theme.of(context).textTheme.labelSmall),
+                Text('👁 ${nbAudioLetters[game.visual.items[i]]} / 🔊 ${nbAudioLetters[game.audio.items[i]]}\n${game.visual.matchAt.contains(i) ? '✓👁' : '–👁'}  ${game.audio.matchAt.contains(i) ? '✓🔊' : '–🔊'}'),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: onAgain, child: Text(L.t('restart'))),
+        ]),
+      );
+    }
     final items = game.visual.items;
     // Глубина — по плану партии: с L27 она у каждой пробы своя (ось 9).
     final plan = game.plan;
@@ -859,15 +1352,49 @@ class NbSolution extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: Column(
         children: [
+          if (game.reverseEnabled) Text(strings.t('reverseExample'), textAlign: TextAlign.center),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             alignment: WrapAlignment.center,
             children: [
               for (var i = 0; i < items.length; i++)
-                _solutionChip(context, scheme, i, items, plan[i]),
+                if (game.reverseEnabled)
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    _solutionChip(context, scheme, i, items, plan[i]),
+                    Text('${i + 1} ← ${nbReverseTargetIndex(i, game.n) == null ? '—' : nbReverseTargetIndex(i, game.n)! + 1}',
+                      style: Theme.of(context).textTheme.labelSmall),
+                  ])
+                else _solutionChip(context, scheme, i, items, plan[i]),
             ],
           ),
+          if (game.multiEnabled) ...[
+            const SizedBox(height: 12),
+            const Text('B'),
+            Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
+              for (var i = 0; i < game.trials; i++)
+                _solutionChip(context, scheme, i, game.secondVisual!.items, plan[i], prefix: 'b-'),
+            ]),
+          ],
+          if (game.colorEnabled) ...[
+            const SizedBox(height: 12),
+            Text(strings.t('colorButton')),
+            Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
+              for (var i = 0; i < game.trials; i++)
+                Semantics(
+                  label: '${strings.t('colorButton')} ${game.color!.items[i] + 1} · ${i + 1}',
+                  child: Container(
+                    key: Key('nb-color-sol-$i'), width: 36, height: 36,
+                    decoration: BoxDecoration(
+                      color: _nbColors[game.color!.items[i]],
+                      borderRadius: BorderRadius.circular(8),
+                      border: i >= plan[i] && game.color!.items[i] == game.color!.items[i - plan[i]]
+                          ? Border.all(color: scheme.onSurface, width: 3) : null,
+                    ),
+                  ),
+                ),
+            ]),
+          ],
           const SizedBox(height: 12),
           FilledButton(onPressed: onAgain, child: Text(L.t('restart'))),
         ],
@@ -875,21 +1402,22 @@ class NbSolution extends StatelessWidget {
     );
   }
 
-  Widget _solutionChip(BuildContext context, ColorScheme scheme, int i, List<int> items, int n) {
-    final match = i >= n && items[i] == items[i - n];
-    final lure = nbIsLureAt(items, i, n, farLures: game.farLures);
+  Widget _solutionChip(BuildContext context, ColorScheme scheme, int i, List<int> items, int n, {String prefix = ''}) {
+    final target = game.reverseEnabled ? nbReverseTargetIndex(i, n) : (i >= n ? i - n : null);
+    final match = target != null && items[i] == items[target];
+    final lure = !game.reverseEnabled && nbIsLureAt(items, i, n, farLures: game.farLures);
     final color = match ? const Color(0xFF2E9E5B) : (lure ? const Color(0xFFE0A030) : scheme.surfaceContainerHighest);
     final kind = match ? 'match' : (lure ? 'lure' : 'plain');
     return Semantics(
-      label: 'nb-sol-$i-$kind',
+      label: 'nb-sol-$prefix$i-$kind',
       child: Container(
-        key: Key('nb-sol-$i'),
+        key: Key('nb-sol-$prefix$i'),
         width: 36,
         height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
         // Номер клетки слева направо, сверху вниз.
-        child: Text('${items[i] + 1}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        child: shapePractice ? Icon(_shapeIcons[items[i]], size: 24) : Text('${items[i] + 1}', style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -931,7 +1459,7 @@ class NbLessonArt extends StatelessWidget {
 
 /// Отрезок блока длиной `n + 2`, кончающийся на позиции, где генератор игры поставил
 /// [want] — совпадение или приманку. Примеры берутся из того же генератора, что партия.
-List<int> _windowFor(int n, bool Function(List<int> items, int i) want, int seed, int gridSize) {
+List<int> _windowFor(int n, bool Function(List<int> items, int i) want, int seed, int gridSize, {int? alphabet}) {
   for (var s = seed; s < seed + 50; s++) {
     // Поток на ЦЕЛОМ состоянии: на дроби он сходится к ≈0,22 и выдаёт почти одно и то же (01.10.2026).
     var st = s;
@@ -939,12 +1467,142 @@ List<int> _windowFor(int n, bool Function(List<int> items, int i) want, int seed
       st = (st * 9301 + 49297) % 233280;
       return st / 233280;
     }
-    final seq = buildNbackSequence(20, n, gridSize * gridSize, rng, n > 1 ? 0.3 : null);
+    final seq = buildNbackSequence(20, n, alphabet ?? gridSize * gridSize, rng, n > 1 ? 0.3 : null);
     for (var i = n + 1; i < seq.items.length; i++) {
       if (want(seq.items, i)) return seq.items.sublist(i - n - 1, i + 1);
     }
   }
   throw StateError('n-back: generator gave no example for the lesson');
+}
+
+List<DemoTrial> nBackArithmeticLessonTrials(NbStrings strings) {
+  final game = NbArithmeticGame(n: 1, trials: 15, rng: Random(17).nextDouble);
+  game.next(); game.next();
+  final examples = <DemoTrial>[];
+  for (var i = 1; i <= 2; i++) {
+    final previous = game.values[i - 1], current = game.values[i];
+    final operation = game.addition ? '+' : '−';
+    final answer = game.correct;
+    examples.add(DemoTrial(
+      text: '$previous → $current',
+      rule: '${L.t('nBackStepsBack').replaceAll('{n}', '1')} · ${strings.t(game.addition ? 'arithmeticPlus' : 'arithmeticMinus')}',
+      answer: '$previous $operation $current = $answer',
+    ));
+    game.answer(answer);
+  }
+  return examples;
+}
+
+List<DemoTrial> nBackCountLessonTrials(NbStrings strings) {
+  final items = _windowFor(1, (it, i) => it[i] == it[i - 1], 11, 3);
+  final count = countMatches(items, 1);
+  return [DemoTrial(
+    text: '', rule: strings.t('countHint'),
+    answer: strings.t('countCorrectAnswer').replaceAll('{n}', '$count'),
+    art: NbLessonArt(cells: items, n: 1),
+  )];
+}
+
+List<DemoTrial> nBackReverseLessonTrials(NbStrings strings) {
+  for (var seed = 0; seed < 100; seed++) {
+    final game = NbackGame(n: 3, trials: 20, modality: NbModality.single,
+        reverseEnabled: true, rng: Random(seed).nextDouble);
+    if (game.visual.matchAt.contains(3)) {
+      return [DemoTrial(
+        text: '', sub: L.t('match'), rule: strings.t('reverseExample'),
+        art: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+          for (var i = 0; i <= 3; i++) NbGrid(
+            side: 65, lit: game.visual.items[i], keyPrefix: 'reverse-lesson-$i-',
+            mark: i == 2 || i == 3 ? game.visual.items[i] : null,
+          ),
+        ]),
+      )];
+    }
+  }
+  throw StateError('n-back: unable to build reverse lesson');
+}
+
+List<DemoTrial> nBackCrossLessonTrials(NbStrings strings) {
+  final examples = <DemoTrial>[];
+  for (var seed = 0; seed < 100 && examples.length < 2; seed++) {
+    final game = NbackGame(n: 1, trials: 20, modality: NbModality.dual,
+      crossEnabled: true, rng: Random(seed).nextDouble);
+    for (final visual in [true, false]) {
+      if (examples.any((trial) => trial.sub == strings.t(visual ? 'crossVisualButton' : 'crossAudioButton'))) continue;
+      for (var i = 1; i < game.trials; i++) {
+        final visualMatch = game.visual.items[i] == game.audio.items[i - 1];
+        final audioMatch = game.audio.items[i] == game.visual.items[i - 1];
+        if (visualMatch != visual || audioMatch == visual) continue;
+        final label = strings.t(visual ? 'crossVisualButton' : 'crossAudioButton');
+        examples.add(DemoTrial(
+          text: '', sub: label, answer: label, rule: strings.t('crossHint'),
+          art: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(strings.t('crossExample'), textAlign: TextAlign.center),
+            for (final step in [i - 1, i])
+              Text('👁 ${nbAudioLetters[game.visual.items[step]]} / 🔊 ${nbAudioLetters[game.audio.items[step]]}'),
+          ]),
+        ));
+        break;
+      }
+    }
+  }
+  if (examples.length != 2) throw StateError('n-back: unable to build cross-modal lesson');
+  return examples;
+}
+
+List<DemoTrial> nBackMultiLessonTrials(NbStrings strings) {
+  final examples = <DemoTrial>[];
+  for (var seed = 0; seed < 100 && examples.length < 2; seed++) {
+    final game = NbackGame(n: 1, trials: 20, modality: NbModality.single,
+      multiEnabled: true, rng: Random(seed).nextDouble);
+    for (final label in ['A', 'B']) {
+      if (examples.any((trial) => trial.sub == label)) continue;
+      for (var i = 1; i < game.trials; i++) {
+        final first = game.visual.items[i] == game.visual.items[i - 1];
+        final second = game.secondVisual!.items[i] == game.secondVisual!.items[i - 1];
+        if (first != (label == 'A') || second != (label == 'B')) continue;
+        examples.add(DemoTrial(
+          text: '', sub: label, answer: label, rule: strings.t('multiHint'),
+          art: Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+            for (final step in [i - 1, i]) NbGrid(
+              side: 96, lit: game.visual.items[step], secondLit: game.secondVisual!.items[step], multi: true,
+              keyPrefix: 'multi-lesson-$label-$step-',
+            ),
+          ]),
+        ));
+        break;
+      }
+    }
+  }
+  if (examples.length != 2) throw StateError('n-back: unable to build two-object lesson');
+  return examples;
+}
+
+List<DemoTrial> nBackColorLessonTrials(NbStrings strings) {
+  return [for (final n in [1, 2])
+    DemoTrial(
+      text: '', sub: strings.t('colorButton'), rule: strings.t('colorLesson').replaceAll('{n}', '$n'),
+      art: Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+        for (final value in _windowFor(n, (it, i) => it[i] == it[i - n], 31 + n, 3, alphabet: nbColorCount))
+          Container(width: 48, height: 48, decoration: BoxDecoration(
+            color: _nbColors[value], borderRadius: BorderRadius.circular(8),
+          )),
+      ]),
+    ),
+  ];
+}
+
+List<DemoTrial> nBackShapeLessonTrials(NbStrings strings) {
+  return [for (final n in [1, 2])
+    DemoTrial(
+      text: '', sub: L.t('match'),
+      rule: strings.t('shapeHint').replaceAll('{n}', '$n'),
+      art: Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+        for (final value in _windowFor(n, (it, i) => it[i] == it[i - n], 11 + n, 3))
+          NbShape(value: value, size: 60),
+      ]),
+    ),
+  ];
 }
 
 /// РАЗБОР ПО ШАГАМ: три приёма n-back на сетке самой игры.

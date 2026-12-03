@@ -312,4 +312,165 @@ void main() {
     expect(far, greaterThan(0));
   });
 
+  test('color stream is independent and scores its own matches', () {
+    var visualAndColorDiffer = 0;
+    for (var seed = 0; seed < 100; seed++) {
+      final game = NbackGame(n: 2, trials: 20, modality: NbModality.dual,
+          gridSize: 3, colorEnabled: true, lureRate: .3, rng: Random(seed).nextDouble);
+      final sequence = game.color!;
+      expect(sequence.items, everyElement(inInclusiveRange(0, nbColorCount - 1)));
+      expect(countMatchesVar(sequence.items, game.plan), sequence.matchAt.length);
+      expect(countLuresVar(sequence.items, game.plan), sequence.lureAt.length);
+      for (var trial = 0; trial < game.trials; trial++) {
+        expect(game.next(), isTrue);
+        if (game.canMatch && game.isVisualMatch != game.isColorMatch) visualAndColorDiffer++;
+        if (game.isVisualMatch) expect(game.pressVisual(), NbPress.hit);
+        if (game.isAudioMatch) expect(game.pressAudio(), NbPress.hit);
+        if (game.isColorMatch) expect(game.pressColor(), NbPress.hit);
+        game.closeTrial();
+      }
+      expect(game.colorAccuracy, 100);
+      expect(game.combinedAccuracy, 100);
+    }
+    expect(visualAndColorDiffer, greaterThan(0));
+    final ordinary = NbackGame(n: 1, trials: 20, modality: NbModality.single);
+    expect(ordinary.color, isNull);
+    expect(ordinary.pressColor(), NbPress.ignored);
+  });
+
+  test('color stream keeps match and lure counts at maximum depth', () {
+    for (var seed = 0; seed < 100; seed++) {
+      final game = NbackGame(n: 6, trials: 20, modality: NbModality.dual,
+          gridSize: 9, colorEnabled: true, lureRate: .45, farLures: true,
+          switchEvery: 1, rng: Random(seed).nextDouble);
+      expect(countMatchesVar(game.color!.items, game.plan), game.color!.matchAt.length, reason: 'seed $seed');
+      expect(countLuresVar(game.color!.items, game.plan, true), game.color!.lureAt.length, reason: 'seed $seed');
+    }
+  });
+
+  test('two position streams never overlap and score independently', () {
+    var disagreements = 0;
+    for (final config in [(3, 1, false), (3, 6, true), (9, 6, true)]) {
+      for (var seed = 0; seed < 100; seed++) {
+        final game = NbackGame(n: config.$2, trials: 20, modality: NbModality.single,
+            gridSize: config.$1, multiEnabled: true, farLures: config.$3,
+            switchEvery: config.$2 > 1 ? 1 : null, rng: Random(seed).nextDouble);
+        final second = game.secondVisual!;
+        expect(countMatchesVar(second.items, game.plan), second.matchAt.length);
+        expect(countLuresVar(second.items, game.plan, config.$3), second.lureAt.length);
+        for (var trial = 0; trial < game.trials; trial++) {
+          expect(game.next(), isTrue);
+          expect(game.cell, isNot(game.secondCell));
+          if (game.canMatch && game.isVisualMatch != game.isSecondMatch) disagreements++;
+          if (game.isVisualMatch) expect(game.pressVisual(), NbPress.hit);
+          if (game.isSecondMatch) expect(game.pressSecond(), NbPress.hit);
+          game.closeTrial();
+        }
+        expect(game.accuracy, 100);
+        expect(game.secondAccuracy, 100);
+        expect(game.combinedAccuracy, 100);
+      }
+    }
+    expect(disagreements, greaterThan(0));
+  });
+
+  test('two-object positions remain distinct even with a constant random source', () {
+    final g = NbackGame(n: 1, trials: 20, modality: NbModality.single, gridSize: 3,
+        multiEnabled: true, rng: () => 0.0);
+    expect(List.generate(g.trials, (i) => g.visual.items[i] != g.secondVisual!.items[i]), everyElement(isTrue));
+    expect(countMatchesVar(g.secondVisual!.items, g.plan), g.secondVisual!.matchAt.length);
+  });
+
+  test('cross-modal matching compares each channel against the other N steps back', () {
+    var directionsDiffer = 0;
+    for (final n in [1, 2, 6]) {
+      for (var seed = 0; seed < 100; seed++) {
+        final game = NbackGame(n: n, trials: 20, modality: NbModality.dual,
+            crossEnabled: true, switchEvery: n > 1 ? 1 : null, rng: Random(seed).nextDouble);
+        var visualMatches = 0, audioMatches = 0;
+        for (var trial = 0; trial < game.trials; trial++) {
+          expect(game.next(), isTrue);
+          expect(game.visualLetter, nbAudioLetters[game.visual.items[trial]]);
+          expect(game.letter, nbAudioLetters[game.audio.items[trial]]);
+          if (game.canMatch) {
+            final compare = trial - game.nHere;
+            final v = game.visual.items[trial] == game.audio.items[compare];
+            final a = game.audio.items[trial] == game.visual.items[compare];
+            expect(game.isVisualMatch, v);
+            expect(game.isAudioMatch, a);
+            if (v != a) directionsDiffer++;
+            if (v) { visualMatches++; expect(game.pressVisual(), NbPress.hit); }
+            if (a) { audioMatches++; expect(game.pressAudio(), NbPress.hit); }
+          }
+          game.closeTrial();
+        }
+        expect(visualMatches, game.visual.matchAt.length);
+        expect(audioMatches, game.audio.matchAt.length);
+        expect(game.accuracy, 100);
+        expect(game.audioAccuracy, 100);
+      }
+    }
+    expect(directionsDiffer, greaterThan(0));
+    expect(() => NbackGame(n: 1, trials: 20, modality: NbModality.single, crossEnabled: true), throwsArgumentError);
+  });
+
+  test('reverse-block comparison follows the preceding block backwards', () {
+    expect([for (var i = 0; i < 9; i++) nbReverseTargetIndex(i, 3)],
+        [null, null, null, 2, 1, 0, 5, 4, 3]);
+    var differsFromNormal = 0;
+    for (final n in [2, 3, 6]) {
+      for (var seed = 0; seed < 100; seed++) {
+        final game = NbackGame(n: n, trials: 20, modality: NbModality.single,
+            reverseEnabled: true, rng: Random(seed).nextDouble);
+        var matches = 0;
+        for (var i = 0; i < game.trials; i++) {
+          expect(game.next(), isTrue);
+          final ref = nbReverseTargetIndex(i, n);
+          final expected = ref != null && game.visual.items[i] == game.visual.items[ref];
+          expect(game.isVisualMatch, expected);
+          if (i >= n && expected != (game.visual.items[i] == game.visual.items[i - n])) differsFromNormal++;
+          if (expected) { matches++; expect(game.pressVisual(), NbPress.hit); }
+          game.closeTrial();
+        }
+        expect(matches, game.visual.matchAt.length);
+        expect(game.accuracy, 100);
+      }
+    }
+    expect(differsFromNormal, greaterThan(0));
+    expect(() => NbackGame(n: 1, trials: 20, modality: NbModality.single, reverseEnabled: true), throwsArgumentError);
+  });
+
+  test('arithmetic uses prior operand in order and offers unique shuffled choices', () {
+    var negative = 0;
+    final ranks = <int>{};
+    for (final n in [1, 2, 6]) {
+      for (var seed = 0; seed < 100; seed++) {
+        final g = NbArithmeticGame(n: n, trials: 20, rng: Random(seed).nextDouble);
+        for (var i = 0; i < n; i++) { g.next(); expect(g.canAnswer, isFalse); }
+        g.next();
+        while (!g.finished) {
+          final i = g.index;
+          final expected = (i - n).isEven ? g.values[i - n] + g.values[i] : g.values[i - n] - g.values[i];
+          expect(g.correct, expected);
+          expect(g.choices.toSet().length, 4);
+          expect(g.choices, contains(expected));
+          ranks.add((g.choices.toList()..sort()).indexOf(expected));
+          if (expected < 0) negative++;
+          g.answer(expected);
+        }
+        expect(g.correctCount, 20 - n);
+      }
+    }
+    expect(negative, greaterThan(0));
+    expect(ranks.length, greaterThan(1));
+  });
+
+  test('two-object generator handles the previously failing long block', () {
+    final g = NbackGame(n: 5, trials: 30, modality: NbModality.single, gridSize: 3,
+        multiEnabled: true, farLures: true, switchEvery: 4, rng: Random(31).nextDouble);
+    expect(List.generate(g.trials, (i) => g.visual.items[i] != g.secondVisual!.items[i]), everyElement(isTrue));
+    expect(countMatchesVar(g.secondVisual!.items, g.plan), g.secondVisual!.matchAt.length);
+    expect(countLuresVar(g.secondVisual!.items, g.plan, true), g.secondVisual!.lureAt.length);
+  });
+
 }
