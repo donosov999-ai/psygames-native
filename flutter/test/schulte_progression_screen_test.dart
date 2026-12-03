@@ -61,6 +61,9 @@ void main() {
       await tester.tap(find.byKey(const Key('game-start')));
       await tester.pump();
 
+      expect(find.text('1↑ 0/9'), findsOneWidget);
+      expect(find.text('2↓ 0/9'), findsOneWidget);
+
       var tiles = tester
           .widgetList<SequenceTile>(find.byType(SequenceTile))
           .toList();
@@ -87,6 +90,8 @@ void main() {
       }
       expect(board.active, 0);
       expect(board.cells, isNot(old));
+      expect(find.text('1↑ 1/9'), findsOneWidget);
+      expect(find.text('2↓ 1/9'), findsOneWidget);
       for (var turn = 4; turn < 36; turn++) {
         tiles = tester
             .widgetList<SequenceTile>(find.byType(SequenceTile))
@@ -133,6 +138,40 @@ void main() {
       find.descendant(of: chain, matching: find.byType(Icon)),
       findsNWidgets(25),
     );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+  });
+  testWidgets('four row counters fit on a small screen with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'psygames_schulte_table_progression_level_nzt48': '55',
+      'psygames_schulte_table_progression_best_nzt48': '55',
+      'psygames_language': 'ru',
+    });
+    final state = await SharedState.open();
+    LevelLadder.newScreen();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.7)),
+          child: child!,
+        ),
+        home: SchulteScreen(state: state),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    expect(find.byKey(const Key('schulte-row-progress')), findsOneWidget);
+    expect(find.byType(SequenceTile), findsNWidgets(36));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
   });

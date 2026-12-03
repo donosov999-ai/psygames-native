@@ -79,6 +79,7 @@ class SequenceBoard {
 
   bool get done => _found.length == cells.length;
   bool found(SequenceCell cell) => _found.contains((cell.row, cell.sign));
+  int completedInRow(int row) => _cursors[row];
   Sign get target => done
       ? previous(active)!
       : level.rows[active].signs[_orders[active][_cursors[active]]];

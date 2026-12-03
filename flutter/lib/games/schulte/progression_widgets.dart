@@ -172,6 +172,20 @@ class SequenceGoal extends StatelessWidget {
               _sign(board.target, 23),
           ],
         ),
+        if (board.level.rows.length > 1)
+          Wrap(
+            key: const Key('schulte-row-progress'),
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            children: [
+              for (var row = 0; row < board.level.rows.length; row++)
+                Text(
+                  '${row + 1}${_arrow(board.direction(row))} ${board.completedInRow(row)}/${board.level.rows[row].signs.length}',
+                  textDirection: TextDirection.ltr,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+            ],
+          ),
       ],
     );
   }
