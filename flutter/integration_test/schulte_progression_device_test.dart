@@ -66,6 +66,15 @@ void main() {
       findsOneWidget,
       reason: 'setup level $level',
     );
+    if (level == 53 && locale == 'hi') {
+      expect(find.text('चाबी → च'), findsOneWidget);
+    }
+    const captureSetup = bool.fromEnvironment('SCHULTE_CAPTURE_SETUP');
+    const captureSeconds = int.fromEnvironment('SCHULTE_CAPTURE_SECONDS');
+    if (captureSetup && captureSeconds > 0) {
+      debugPrint('SCHULTE_CAPTURE_READY');
+      await tester.pump(Duration(seconds: captureSeconds));
+    }
     await tester.tap(find.byKey(const Key('game-start')));
     await tester.pump();
     var tiles = tester
@@ -98,8 +107,7 @@ void main() {
       expect(next, greaterThanOrEqualTo(0), reason: 'level $level turn $turn');
       await tester.tap(find.byKey(Key('клетка$next')));
       await tester.pump();
-      const captureSeconds = int.fromEnvironment('SCHULTE_CAPTURE_SECONDS');
-      if (turn == 1 && captureSeconds > 0) {
+      if (!captureSetup && turn == 1 && captureSeconds > 0) {
         debugPrint('SCHULTE_CAPTURE_READY');
         await tester.pump(Duration(seconds: captureSeconds));
       }
