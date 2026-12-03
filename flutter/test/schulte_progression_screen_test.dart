@@ -258,6 +258,24 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+    final sumPreview = find.byKey(const ValueKey('schulte-chain-2'));
+    expect(
+      find.descendant(of: sumPreview, matching: find.text('273')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: sumPreview, matching: find.text('?')),
+      findsOneWidget,
+    );
+    final doublingPreview = find.byKey(const ValueKey('schulte-chain-1'));
+    expect(
+      find.descendant(of: doublingPreview, matching: find.text('×2')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: doublingPreview, matching: find.text('256')),
+      findsNothing,
+    );
     await tester.tap(find.byKey(const Key('game-start')));
     await tester.pump();
     for (final value in ['128', '256', '273']) {

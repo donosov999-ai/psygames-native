@@ -200,7 +200,7 @@ class SequenceOverview extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       for (var row = 0; row < board.level.rows.length; row++)
-        SequenceChain(board: board, row: row),
+        SequenceChain(board: board, row: row, preview: true),
       if (board.level.rows.any((row) => row.hint == RowHint.initial))
         Wrap(
           spacing: 10,
@@ -227,10 +227,16 @@ class SequenceOverview extends StatelessWidget {
 
 /// A scrollable reference preserves the whole sequence on compact screens.
 class SequenceChain extends StatelessWidget {
-  const SequenceChain({super.key, required this.board, required this.row});
+  const SequenceChain({
+    super.key,
+    required this.board,
+    required this.row,
+    this.preview = false,
+  });
 
   final SequenceBoard board;
   final int row;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -243,15 +249,29 @@ class SequenceChain extends StatelessWidget {
           '${row + 1}${_arrow(board.direction(row))}  ',
           textDirection: TextDirection.ltr,
         ),
-        for (final sign
-            in board.direction(row) == RowDirection.forward
-                ? board.level.rows[row].signs
-                : board.level.rows[row].signs.reversed)
+        for (final sign in _signs())
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: _sign(sign, 14),
           ),
+        if (preview && _rule() != null)
+          Text(_rule()!, textDirection: TextDirection.ltr),
       ],
     ),
   );
+
+  String? _rule() => switch (board.level.rows[row].hint) {
+    RowHint.stepOne => '+1',
+    RowHint.stepTwo => '+2',
+    RowHint.doubleValue => '×2',
+    RowHint.sum => '?',
+    _ => null,
+  };
+
+  Iterable<Sign> _signs() {
+    final signs = board.direction(row) == RowDirection.forward
+        ? board.level.rows[row].signs
+        : board.level.rows[row].signs.reversed;
+    return preview && _rule() != null ? signs.take(1) : signs;
+  }
 }
