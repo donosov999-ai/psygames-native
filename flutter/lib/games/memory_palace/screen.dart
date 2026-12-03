@@ -35,6 +35,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/shared_level_store.dart';
@@ -102,6 +103,9 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   /// свернул приложение посреди раскладки — партия начиналась заново.
   late final ResumeStore _resume = ResumeStore(widget.state, memoryPalaceGameId, memoryPalaceResumeVersion);
   GameTimer? _saveTimer;
+  Map<String, Object?>? _savedRaw;
+  ({MemoryPalaceSession session, String seed, int level})? _savedPreview;
+  bool _savedSelected = false;
   final Random _random = Random();
 
   /// Уровень текущей партии: поднятой — из снимка, новой — из адреса (шаг зарядки, вызов дня)
@@ -142,19 +146,38 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
         MemoryPalaceContent.fromJsonString(await rootBundle.loadString('assets/memory-palace.json'));
     await _ladder.load();
     // Шаг зарядки старую партию не поднимает: она подменила бы уровень шага (как в вебе).
-    final saved = _personal ? await _resume.load(preserveInvalid: true) : null;
+    final saved = _personal ? _resume.peek() : null;
     if (!mounted) return;
     final live = memoryPalaceRestore(saved, _now);
     setState(() {
       _content = content;
       _booting = false;
+      _newRound();
       if (live != null) {
+        // The reconstructed board is preview data, not a running session.
+        live.session.startedAt = null;
+        _savedRaw = saved;
+        _savedPreview = live;
+        _savedSelected = true;
+      }
+      if (GamePreset.autostart) _session?.start(_now);
+    });
+  }
+
+  void _startFromHome() {
+    // Rebase the clock at the button press so browsing the game home is free.
+    final live = _savedSelected ? memoryPalaceRestore(_savedRaw, _now) : null;
+    if (live == null && _savedPreview != null) unawaited(_resume.clear());
+    setState(() {
+      _savedRaw = null;
+      _savedPreview = null;
+      _savedSelected = false;
+      if (live == null) {
+        _session?.start(_now);
+      } else {
         _ladder.restoreAttemptLevel(live.level);
         _session = live.session;
         _partyLevel = live.level;
-      } else {
-        _newRound();
-        if (GamePreset.autostart) _session?.start(_now);
       }
     });
   }
@@ -313,19 +336,21 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
       );
     }
     final home = _personal && s.phase == MemoryPalacePhase.rules;
+    final saved = home && _savedSelected ? _savedPreview : null;
+    final shown = saved?.session ?? s;
     return GameShell(
       title: c.s(L.locale, 'title'),
       allowPause: !home,
       startAction: home ? GameStartAction(
         key: const ValueKey('mp-start'),
-        label: c.s(L.locale, 'start'),
-        onTap: () => _act(() => s.start(_now)),
+        label: saved == null ? c.s(L.locale, 'start') : L.t('exitConfirmStay'),
+        onTap: _startFromHome,
       ) : null,
       onLesson: _openLesson,
       hud: [
-        HudItem(label: L.t('level'), value: '$_partyLevel', icon: Icons.flag_outlined),
-        HudItem(label: c.s(L.locale, 'route'), value: '${s.round.lociCount}', icon: Icons.route_outlined),
-        HudItem(label: c.s(L.locale, _phaseKey(s.phase)), value: _progress(s), icon: Icons.checklist_outlined),
+        HudItem(label: L.t('level'), value: '${saved?.level ?? _partyLevel}', icon: Icons.flag_outlined),
+        HudItem(label: c.s(L.locale, 'route'), value: '${shown.round.lociCount}', icon: Icons.route_outlined),
+        HudItem(label: c.s(L.locale, _phaseKey(shown.phase)), value: _progress(shown), icon: Icons.checklist_outlined),
       ],
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
@@ -386,27 +411,39 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
     final scheme = Theme.of(context).colorScheme;
     switch (s.phase) {
       case MemoryPalacePhase.rules:
+        final saved = _savedSelected ? _savedPreview : null;
         return _Pad(
           height: h,
           child: SingleChildScrollView(
             child: Column(children: [
               if (_personal)
-                GameSetupLead.ranked(
-                  slug: 'memory-palace', icon: Icons.route_outlined, ladder: _ladder,
+                GameSetupLead(
+                  slug: 'memory-palace', icon: Icons.route_outlined,
                   previewHeight: 220,
                   preview: Padding(
-                    key: Key('memory-palace-setup-field-$_partyLevel'),
+                    key: Key('memory-palace-setup-field-${saved?.level ?? _partyLevel}'),
                     padding: const EdgeInsets.all(8),
-                    child: _lociScene(
+                    child: saved != null ? _savedField(context, saved.session, c) : _lociScene(
                       context,
                       MemoryPalaceSession.create(c, 'palace-preview-$_partyLevel', _partyLevel),
                       c, 'route', preview: true,
                     ),
                   ),
-                  onPick: (level) => setState(() {
-                    _ladder.selectForSetup(level);
-                    _newRound();
-                  }),
+                  trail: LadderSetupTrail(
+                    ladder: _ladder,
+                    current: saved?.level ?? _partyLevel,
+                    onPick: (level) => setState(() {
+                      _savedSelected = false;
+                      _ladder.selectForSetup(level);
+                      _newRound();
+                    }),
+                  ),
+                ),
+              if (_savedPreview != null)
+                TextButton(
+                  key: const Key('mp-resume-choice'),
+                  onPressed: () => setState(() => _savedSelected = !_savedSelected),
+                  child: Text(_savedSelected ? L.t('sdkNewGame') : L.t('exitConfirmStay')),
                 ),
               Text(c.s(L.locale, 'rulesTitle'), style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
@@ -560,29 +597,52 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
     );
   }
 
+  /// A recall preview uses only the prompt and candidates, never the studied placements.
+  Widget _savedField(BuildContext context, MemoryPalaceSession s, MemoryPalaceContent c) {
+    return switch (s.phase) {
+      MemoryPalacePhase.place => _lociScene(context, s, c, 'place', preview: true),
+      MemoryPalacePhase.study => _lociScene(context, s, c, 'study', preview: true),
+      MemoryPalacePhase.recallForward || MemoryPalacePhase.recallReverse =>
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(s.currentRecallLocus?.title(L.locale) ?? '', textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                _candidates(context, s, c, preview: true),
+              ],
+            ),
+          ),
+        ),
+      _ => Text(c.s(L.locale, _phaseKey(s.phase)), textAlign: TextAlign.center),
+    };
+  }
+
   /// Кандидаты опроса — ПОЛНОЙ плиткой, с подписью: спрашивают словом.
-  Widget _candidates(BuildContext context, MemoryPalaceSession s, MemoryPalaceContent c) {
+  Widget _candidates(BuildContext context, MemoryPalaceSession s, MemoryPalaceContent c, {bool preview = false}) {
     final used = s.currentResponses.toSet();
-    return SingleChildScrollView(
-      child: Wrap(
+    final choices = Wrap(
         spacing: PalaceLayout.itemGap,
         runSpacing: PalaceLayout.itemGap,
         alignment: WrapAlignment.center,
         children: [
           for (final item in s.round.recallCandidates)
             _ItemTile(
-              key: ValueKey('candidate-${item.id}'),
+              key: ValueKey('${preview ? 'setup-' : ''}candidate-${item.id}'),
               item: item,
               locale: L.locale,
               size: PalaceLayout.itemTile,
               dimmed: used.contains(item.id),
               selected: false,
               showName: true,
-              onTap: used.contains(item.id) ? null : () => _step((x) => x.selectRecallItem(item.id, _now)),
+              onTap: preview || used.contains(item.id) ? null : () => _step((x) => x.selectRecallItem(item.id, _now)),
             ),
         ],
-      ),
     );
+    return preview ? choices : SingleChildScrollView(child: choices);
   }
 
   /* ─────────────────────────── ряд под полем ─────────────────────────── */
