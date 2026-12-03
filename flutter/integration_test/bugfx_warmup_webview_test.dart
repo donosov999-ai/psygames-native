@@ -251,9 +251,10 @@ void workoutProbe(bool dark) {
       final startBreathing = find
           .byWidgetPredicate(
             (w) =>
-                w is FilledButton &&
+                w is Semantics &&
                 w.key == const Key('pause-start') &&
-                w.onPressed != null,
+                w.properties.enabled == true &&
+                w.properties.onTap != null,
           )
           .hitTestable();
       await waitFor(startBreathing);
