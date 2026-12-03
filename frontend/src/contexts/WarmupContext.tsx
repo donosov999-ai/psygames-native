@@ -16,7 +16,7 @@ import { useProfile } from '@/src/contexts/ProfileContext';
 import { fbCorrect, fbComplete } from '@/src/services/feedback';
 import { setQuietWarmupActive } from '@/src/services/warmupAudio';
 import { setMusicSuspended } from '@/src/services/music';
-import { hostInfo, hostLeadsBetween, hostLeadsFinish, hostRendersNatively, lastStepMessage, postToHost, stepDoneMessage, type WarmupHostInfo } from '@/src/services/hostWarmup';
+import { hostInfo, hostLeadsBetween, hostLeadsFinish, hostRendersNatively, lastStepMessage, playedWarmupSteps, postToHost, stepDoneMessage, type WarmupHostInfo } from '@/src/services/hostWarmup';
 import { isHostSession } from '@/src/services/nativeSessionBridge';
 import { ownerParams, parseWarmupOwner, sameWarmupOwner, type WarmupOwner } from '@/src/services/warmupOwner';
 
@@ -195,7 +195,8 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const currentInfo = useCallback(() => {
     const s = stateRef.current;
-    return hostInfo(s.active, s.meta, s.currentIdx, s.attemptOwner);
+    return hostInfo(s.active, s.meta, s.currentIdx, s.attemptOwner,
+      playedWarmupSteps(s.meta?.steps.length ?? 0, s.results));
   }, []);
 
   /**
@@ -588,7 +589,9 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
       const next = cur.meta.steps[idxAtSave + 1];
       if (next && hostRendersNatively(step.game_route)) {
         // Второй замок: один шаг — одно «готов». Повтор того же шага — не переход.
-        const msg = stepDoneMessage(cur.meta, idxAtSave, { score: s.score, time_seconds: s.time_seconds, errors: s.errors }, expected);
+        const msg = stepDoneMessage(cur.meta, idxAtSave,
+          { score: s.score, time_seconds: s.time_seconds, errors: s.errors },
+          expected, playedWarmupSteps(cur.meta.steps.length, stateRef.current.results));
         if (msg && postToHost({ ...msg, viaWeb: timeUp || !hostLeadsBetween(step, next) })) return;
       }
       /**
@@ -632,7 +635,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
         return true;
       },
       owner,
-      /** Полоска «N/M» нативного шага (63bccf96). */
+      /** Позиция и сыгранные шаги для общего индикатора зарядки. */
       info: (expected?: unknown) => expected === undefined || sameWarmupOwner(parseWarmupOwner(expected), owner()) ? currentInfo() : null,
       /** ⏭ нативного шага — ровно то же, что веб-⏭ в каркасе (`GameShell.wuSkipConfirm`). */
       skip: (expected: unknown) => advanceOwned(undefined, parseWarmupOwner(expected)),

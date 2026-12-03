@@ -76,6 +76,7 @@ test('RED-1: duplicate terminal reports append one result, post one transition',
   await start(); const captured = owner();
   await report('A', captured); await report('B', captured);
   expect(posted).toHaveLength(1);
+  expect(posted[0]).toMatchObject({ op: 'warmupStepDone', playedSteps: [0] });
   expect(ctx.results.map((r: any) => r.шаг)).toEqual([0]);
   expect(await getSessions()).toHaveLength(1);
   expect(mockEarn).toHaveBeenCalledTimes(1);
@@ -187,7 +188,7 @@ test('replacement on the last step keeps its position, uses the imported slot, a
     expect(w.__psyWarmupHost.skip(old)).toBe(false);
     jest.advanceTimersByTime(10);
   });
-  expect(info).toMatchObject({ idx: 0, total: 1, owner: { run_id: old.run_id, step_idx: 0 } });
+  expect(info).toMatchObject({ idx: 0, total: 1, playedSteps: [], owner: { run_id: old.run_id, step_idx: 0 } });
   expect(info.owner.attempt_id).not.toBe(old.attempt_id);
   expect(ctx.currentStep.game_id).toBe('corsi');
   expect(ctx.results).toEqual([]);
@@ -313,8 +314,11 @@ test('owned metadata persists its captured run/profile before rewards yield', as
 
 test('core score requires exact step indices even when skipped and played games share a name', async () => {
   const baseline = { ...meta, steps: meta.steps.map((step: any, i: number) => ({ ...step, is_fixed_baseline: i < 2 })) };
-  await act(async () => { ctx.startPlaylist(baseline); ctx.skipCurrent(); });
+  await act(async () => { ctx.startPlaylist(baseline); });
+  await act(async () => { ctx.skipCurrent(); });
+  expect(w.__psyWarmupHost.info()).toMatchObject({ idx: 1, playedSteps: [] });
   await report('only-second-core-step');
+  expect(w.__psyWarmupHost.info()).toMatchObject({ idx: 1, playedSteps: [1] });
   await act(async () => { await ctx.stopWarmup(true); });
   expect(mockHistory.mock.calls[0][0].core_score).toBeUndefined();
 });

@@ -22,6 +22,7 @@ import 'level_map.dart';
 import 'restart_scope.dart';
 import 'game_preset.dart';
 import 'warmup_owner.dart';
+import 'warmup_progress.dart';
 import 'warmup_step_bridge.dart';
 import 'lesson.dart';
 import 'game_time_strip.dart';
@@ -364,7 +365,7 @@ class GameShell extends StatelessWidget {
               onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
             ),
             _practiceHud(),
-            _timeStrip(),
+            _headerProgress(context),
             Expanded(
               // Ключ нужен пробам: по нему меряется, вписалась ли доска в поле.
               // Без него проверить это снаружи нечем — `Wrap` и `Stack` о
@@ -412,12 +413,26 @@ class GameShell extends StatelessWidget {
     );
   }
 
-  Widget _timeStrip() {
-    final progress = timeProgress;
-    if (intermission || progress == null || progress.totalMs <= 0) {
-      return const SizedBox.shrink();
+  Widget _headerProgress(BuildContext context) {
+    if (intermission) return const SizedBox.shrink();
+    final time = timeProgress;
+    if (time != null && time.totalMs > 0) {
+      return GameTimeStrip(key: const Key('game-time-strip'), progress: time);
     }
-    return GameTimeStrip(key: const Key('game-time-strip'), progress: progress);
+    final step = WarmupSkipScope.stepInfoOf(context);
+    if (step == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<WarmupStepInfo?>(
+      valueListenable: step,
+      builder: (context, info, _) {
+        final progress = info?.progress;
+        // Keep the field stable while the host resolves its current playlist.
+        if (progress == null) return const SizedBox(height: GameProgressRail.height);
+        return WarmupProgressStrip(
+          key: const Key('warmup-position'),
+          progress: progress,
+        );
+      },
+    );
   }
 
   Widget _positionFieldOnlyFooter(BuildContext context, VoidCallback? skip) {
@@ -599,7 +614,7 @@ class GameShell extends StatelessWidget {
       chrome(header),
       if (hud.isNotEmpty || hudTrailing != null)
         chrome(GameHud(items: hud, aurora: true, trailing: hudTrailing)),
-      chrome(_timeStrip()),
+      chrome(_headerProgress(context)),
       Expanded(
         key: const Key('game-field'),
         child: ColoredBox(

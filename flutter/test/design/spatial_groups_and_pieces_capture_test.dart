@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/counting_hub/screen.dart';
 import 'package:psygames_flutter/games/counter/screen.dart';
+import 'package:psygames_flutter/games/corsi/screen.dart';
 import 'package:psygames_flutter/games/mahjong/screen.dart';
 import 'package:psygames_flutter/games/navigator/screen.dart';
 import 'package:psygames_flutter/games/number_bonds/screen.dart';
@@ -42,6 +43,7 @@ import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_progress.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -418,6 +420,37 @@ void main() {
       GamePreset.clear();
     }
     closeCaptureHost();
+  });
+
+  testWidgets('capture workout step progress in both themes', (tester) async {
+    GamePreset.set({'wu': '1', 'mode': 'forward'});
+    for (final brightness in Brightness.values) {
+      final info = ValueNotifier<WarmupStepInfo?>(
+        WarmupStepInfo.fromJson({
+          'active': true, 'idx': 2, 'total': 5, 'title': 'Корси',
+          'playedSteps': [0],
+        }),
+      );
+      addTearDown(info.dispose);
+      final key = await mount(
+        tester,
+        '/games/corsi',
+        (state) => WarmupStepFrame(
+          info: info,
+          onSkip: () => true,
+          child: CorsiScreen(state: state),
+        ),
+        brightness: brightness,
+      );
+      final strip = find.byType(WarmupProgressStrip);
+      expect(tester.getRect(strip).top, tester.getRect(find.byType(GameHud)).bottom);
+      expect(tester.getRect(strip).bottom,
+          tester.getRect(find.byKey(const Key('game-field'))).top);
+      expect(find.byType(GameTimeStrip), findsNothing);
+      expect(find.byKey(const Key('warmup-skip-step')), findsOneWidget);
+      await frame(tester, key, 'workout-progress-${brightness.name}');
+      closeCaptureHost();
+    }
   });
 
   testWidgets('capture the Positions mini-hub', (tester) async {

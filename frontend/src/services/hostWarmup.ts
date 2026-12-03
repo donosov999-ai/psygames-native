@@ -117,9 +117,17 @@ export interface WarmupHostInfo {
   evening: boolean;
   owner: WarmupOwner | null;
   url: string | null;
+  playedSteps?: number[];
 }
 
-export function hostInfo(active: boolean, meta: PlaylistMeta | null, idx: number, owner?: WarmupOwner | null): WarmupHostInfo {
+/** Only recorded step results, not inferred wins or a count of passed slots. */
+export function playedWarmupSteps(total: number, results: readonly { шаг?: number }[]): number[] {
+  const steps = results.map(r => r.шаг).filter((i): i is number =>
+    typeof i === 'number' && Number.isSafeInteger(i) && i >= 0 && i < total);
+  return [...new Set(steps)].sort((a, b) => a - b);
+}
+
+export function hostInfo(active: boolean, meta: PlaylistMeta | null, idx: number, owner?: WarmupOwner | null, playedSteps?: number[]): WarmupHostInfo {
   const step = meta?.steps[idx];
   return {
     active: active && !!meta && !!step,
@@ -129,6 +137,7 @@ export function hostInfo(active: boolean, meta: PlaylistMeta | null, idx: number
     evening: meta?.slot === 'evening' || meta?.slot === 'night',
     owner: active && step ? owner ?? null : null,
     url: active && step ? stepUrl(step, meta?.slot, meta?.track, owner ?? undefined) : null,
+    ...(playedSteps !== undefined ? { playedSteps } : {}),
   };
 }
 
@@ -144,6 +153,7 @@ export interface WarmupStepDone {
   /** Что сыграно — как на карточке веб-моста: очки и время. */
   played: { score: number; time_seconds: number; errors: number };
   owner?: WarmupOwner;
+  playedSteps?: number[];
 }
 
 export function stepDoneMessage(
@@ -151,6 +161,7 @@ export function stepDoneMessage(
   fromIdx: number,
   played: { score?: number; time_seconds?: number; errors?: number } = {},
   owner?: WarmupOwner,
+  playedSteps?: number[],
 ): WarmupStepDone | null {
   const next = meta.steps[fromIdx + 1];
   if (!next) return null;
@@ -165,6 +176,7 @@ export function stepDoneMessage(
     afterNext: after ? { url: stepUrl(after, meta.slot, meta.track), title: stepTitle(after, lang) } : null,
     played: { score: played.score ?? 0, time_seconds: played.time_seconds ?? 0, errors: played.errors ?? 0 },
     ...(owner ? { owner } : {}),
+    ...(playedSteps !== undefined ? { playedSteps } : {}),
   };
 }
 

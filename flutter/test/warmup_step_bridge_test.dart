@@ -5,8 +5,10 @@ import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/warmup_owner.dart';
+import 'package:psygames_flutter/shell/warmup_progress.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 
 /// 🔴 НАТИВНЫЙ МОСТ МЕЖДУ ДВУМЯ НАТИВНЫМИ ШАГАМИ ЗАРЯДКИ.
@@ -25,6 +27,7 @@ void main() {
     'op': 'warmupStepDone',
     'fromIdx': 0,
     'total': 5,
+    'playedSteps': [0],
     'evening': false,
     'next': {'url': '/games/word-pairs?wu=1&level=3', 'title': 'Пары слов'},
     'afterNext': {'url': '/games/digit-span?wu=1', 'title': 'Объём цифр'},
@@ -73,7 +76,15 @@ void main() {
   testWidgets('🔴 отсчёт уводит на следующую игру сам — без нажатия', (tester) async {
     await open(tester);
     expect(find.text('Пары слов'), findsOneWidget);
-    expect(find.textContaining('1/5'), findsWidgets);
+    final progress = tester.widget<WarmupProgressStrip>(
+      find.byKey(const Key('warmup-bridge-progress')),
+    ).progress;
+    expect(progress.segments.take(3), [
+      WarmupSegmentState.played,
+      WarmupSegmentState.active,
+      WarmupSegmentState.pending,
+    ]);
+    expect(find.textContaining('1/5'), findsNothing);
     expect(find.byKey(const Key('warmup-bridge-played')), findsOneWidget);
     expect(find.textContaining(L.t('startingInN').replaceAll('{n}', '5')), findsOneWidget);
     for (var i = 0; i < 5; i++) {
@@ -169,9 +180,28 @@ void main() {
       expect(WarmupStepInfo.fromJson(null), isNull);
     });
 
-    testWidgets('видно, где я в серии: «2/5», и сама игра под полоской', (tester) async {
-      await frame(tester, const WarmupStepInfo(idx: 1, total: 5, title: 'Пары слов'));
-      expect(find.textContaining('2/5'), findsOneWidget);
+    testWidgets('step results distinguish played, skipped, active and pending', (tester) async {
+      await frame(tester, WarmupStepInfo.fromJson({
+        'active': true, 'idx': 2, 'total': 5, 'title': 'Пары слов',
+        'playedSteps': [0],
+      }));
+      final strip = find.byKey(const Key('warmup-position'));
+      expect(tester.widget<WarmupProgressStrip>(strip).progress.segments, [
+        WarmupSegmentState.played,
+        WarmupSegmentState.skipped,
+        WarmupSegmentState.active,
+        WarmupSegmentState.pending,
+        WarmupSegmentState.pending,
+      ]);
+      expect(find.textContaining('3/5'), findsNothing);
+      expect(
+        tester.widget<Semantics>(find.descendant(
+          of: strip, matching: find.byType(Semantics),
+        ).first).properties.value,
+        contains('3/5'),
+      );
+      expect(tester.getRect(strip).bottom,
+          tester.getRect(find.byKey(const Key('game-field'))).top);
       expect(find.text('ИГРА'), findsOneWidget);
       expect(find.byKey(const Key('warmup-skip-step')), findsOneWidget);
       expect(find.byKey(const Key('warmup-footer-pause')), findsOneWidget);
@@ -181,10 +211,44 @@ void main() {
       );
     });
 
-    testWidgets('пока веб не ответил — полоска без номера, но на месте', (tester) async {
-      await frame(tester, null);
-      expect(find.byKey(const Key('warmup-position')), findsOneWidget);
-      expect(find.textContaining('/'), findsNothing);
+    testWidgets('no invented segments and no field jump while host metadata loads', (tester) async {
+      final note = ValueNotifier<WarmupStepInfo?>(null);
+      addTearDown(note.dispose);
+      await tester.pumpWidget(MaterialApp(home: WarmupStepFrame(
+        info: note, onSkip: () => true, child: game(),
+      )));
+      final strip = find.byKey(const Key('warmup-position'));
+      final field = find.byKey(const Key('game-field'));
+      final before = tester.getRect(field);
+      expect(strip, findsNothing);
+      note.value = WarmupStepInfo.fromJson({
+        'active': true, 'idx': 0, 'total': 3, 'title': 'Корси',
+        'playedSteps': <int>[],
+      });
+      await tester.pump();
+      expect(strip, findsOneWidget);
+      expect(tester.getRect(field), before);
+    });
+
+    testWidgets('timed workout exercise shares the slot without a second strip', (tester) async {
+      final note = ValueNotifier<WarmupStepInfo?>(WarmupStepInfo.fromJson({
+        'active': true, 'idx': 1, 'total': 3, 'title': 'Тренировка',
+        'playedSteps': [0],
+      }));
+      addTearDown(note.dispose);
+      await tester.pumpWidget(MaterialApp(home: WarmupStepFrame(
+        info: note, onSkip: () => true,
+        child: GameShell(
+          title: 'Game',
+          timeProgress: const GameTimeProgress(elapsedMs: 2000, totalMs: 10000),
+          field: (_, _) => const Center(child: Text('ИГРА')),
+        ),
+      )));
+      final time = find.byKey(const Key('game-time-strip'));
+      expect(time, findsOneWidget);
+      expect(find.byKey(const Key('warmup-position')), findsNothing);
+      expect(tester.getRect(time).bottom,
+          tester.getRect(find.byKey(const Key('game-field'))).top);
     });
 
     testWidgets('без числа шагов пропуск не обещает открыть следующую игру', (tester) async {
@@ -280,12 +344,15 @@ void main() {
       )));
       await tester.tap(find.byKey(const Key('warmup-skip-step')));
       await tester.pumpAndSettle();
-      info.value = const WarmupStepInfo(idx: 7, total: 8, title: 'Корси', owner: next);
+      info.value = const WarmupStepInfo(idx: 7, total: 8, title: 'Корси', owner: next,
+          progress: WarmupProgress(active: 7, total: 8, playedSteps: [0, 3]));
       await tester.pump();
       await tester.tap(find.byKey(const Key('skip-step-confirm')));
       await tester.pumpAndSettle();
       expect(requests, 0);
-      expect(find.textContaining('8/8'), findsOneWidget);
+      expect(tester.widget<WarmupProgressStrip>(
+        find.byKey(const Key('warmup-position')),
+      ).progress.active, 7);
       await tester.tap(find.byKey(const Key('warmup-skip-step')));
       await tester.pumpAndSettle();
       expect(find.text(L.t('warmupFinish')), findsOneWidget);

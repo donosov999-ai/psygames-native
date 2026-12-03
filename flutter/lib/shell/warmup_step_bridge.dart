@@ -7,6 +7,7 @@ import 'app_theme.dart';
 import 'game_clock.dart';
 import 'l10n.dart';
 import 'warmup_owner.dart';
+import 'warmup_progress.dart';
 
 /// 🔴 МОСТ МЕЖДУ ДВУМЯ НАТИВНЫМИ ШАГАМИ ЗАРЯДКИ — НАТИВНЫЙ.
 ///
@@ -34,6 +35,7 @@ class WarmupStepDone {
     this.score = 0,
     this.seconds = 0,
     this.owner,
+    this.progress,
   });
 
   /// Номер сыгранного шага, с нуля.
@@ -50,6 +52,7 @@ class WarmupStepDone {
   final num score;
   final num seconds;
   final WarmupOwner? owner;
+  final WarmupProgress? progress;
 
   static WarmupStepDone? fromJson(Map<String, Object?> m) {
     final next = m['next'];
@@ -64,6 +67,11 @@ class WarmupStepDone {
       fromIdx: from.toInt(),
       owner: WarmupOwner.fromJson(m['owner']),
       total: total.toInt(),
+      progress: WarmupProgress.fromHost(
+        from.toInt() + 1,
+        total.toInt(),
+        m['playedSteps'],
+      ),
       evening: m['evening'] == true,
       nextUrl: url,
       nextTitle: '${next['title'] ?? ''}',
@@ -153,7 +161,6 @@ class _WarmupStepBridgeState extends State<WarmupStepBridge> {
     final d = widget.done;
     final scheme = Theme.of(context).colorScheme;
     final accent = d.evening ? const Color(0xFF7C3AED) : const Color(0xFFF59E0B);
-    final played = d.fromIdx + 1;
     return PopScope(
       // Системное «назад» не уводит молча: тот же вопрос, что у кнопки «Остановить».
       canPop: false,
@@ -168,24 +175,19 @@ class _WarmupStepBridgeState extends State<WarmupStepBridge> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '${d.evening ? '🌙 ${L.t('complexEvening')}' : '⚡ ${L.t('complexWarmup')}'} · $played/${d.total}',
+                  d.evening ? L.t('complexEvening') : L.t('complexWarmup'),
                   key: const Key('warmup-bridge-hud'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: accent, fontWeight: FontWeight.w800, letterSpacing: 1),
                 ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: d.total == 0 ? 0 : played / d.total,
-                    minHeight: 6,
-                    color: accent,
-                    backgroundColor: scheme.surfaceContainerHighest,
+                if (d.progress case final progress?)
+                  WarmupProgressStrip(
+                    key: const Key('warmup-bridge-progress'),
+                    progress: progress,
                   ),
-                ),
                 const Spacer(),
                 Text(
-                  '${L.t('bridgeJustPlayed')} · $played/${d.total}',
+                  L.t('bridgeJustPlayed'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700),
                 ),
@@ -264,7 +266,7 @@ class _WarmupStepBridgeState extends State<WarmupStepBridge> {
 
 /// Где человек в серии — ответ веба `__psyWarmupHost.info()`.
 class WarmupStepInfo {
-  const WarmupStepInfo({required this.idx, required this.total, required this.title, this.evening = false, this.owner, this.url});
+  const WarmupStepInfo({required this.idx, required this.total, required this.title, this.evening = false, this.owner, this.url, this.progress});
 
   /// Номер ТЕКУЩЕГО шага, с нуля.
   final int idx;
@@ -273,6 +275,7 @@ class WarmupStepInfo {
   final bool evening;
   final WarmupOwner? owner;
   final String? url;
+  final WarmupProgress? progress;
 
   static WarmupStepInfo? fromJson(Object? m) {
     if (m is! Map || m['active'] != true) return null;
@@ -280,6 +283,7 @@ class WarmupStepInfo {
     final total = m['total'];
     if (idx is! num || total is! num) return null;
     return WarmupStepInfo(idx: idx.toInt(), total: total.toInt(), title: '${m['title'] ?? ''}', evening: m['evening'] == true,
+        progress: WarmupProgress.fromHost(idx.toInt(), total.toInt(), m['playedSteps']),
         owner: WarmupOwner.fromJson(m['owner']), url: m['url'] is String ? m['url'] as String : null);
   }
 }
@@ -293,15 +297,20 @@ class WarmupStepInfo {
 /// этой рамкой сама; `GameShell` ставит действие рядом с паузой. Пропуск ведёт
 /// туда же, куда веб-⏭ (`skipCurrent`).
 class WarmupSkipScope extends InheritedWidget {
-  const WarmupSkipScope({super.key, required this.onSkip, required super.child});
+  const WarmupSkipScope({super.key, required this.onSkip, this.stepInfo, required super.child});
 
   final VoidCallback onSkip;
+  final ValueListenable<WarmupStepInfo?>? stepInfo;
 
   static VoidCallback? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WarmupSkipScope>()?.onSkip;
 
+  static ValueListenable<WarmupStepInfo?>? stepInfoOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WarmupSkipScope>()?.stepInfo;
+
   @override
-  bool updateShouldNotify(WarmupSkipScope oldWidget) => oldWidget.onSkip != onSkip;
+  bool updateShouldNotify(WarmupSkipScope oldWidget) =>
+      oldWidget.onSkip != onSkip || oldWidget.stepInfo != stepInfo;
 }
 
 class WarmupStepFrame extends StatefulWidget {
@@ -314,8 +323,7 @@ class WarmupStepFrame extends StatefulWidget {
   /// the rest of the app retain their own themes.
   final ThemeData? chromeTheme;
 
-  /// Пусто, пока веб не ответил: полоска уже стоит, номер приходит следом —
-  /// чтобы экран игры не прыгал вниз через мгновение после открытия.
+  /// Metadata is delivered asynchronously; the shell reserves its own slot.
   final ValueListenable<WarmupStepInfo?> info;
   /// True only when the owner of the workout accepted the transition.
   final FutureOr<bool> Function() onSkip;
@@ -415,40 +423,14 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
     final body = Material(
       key: const Key('warmup-step-surface'),
       color: scheme.surface,
-      child: Column(children: [
-        SafeArea(
-          bottom: false,
-          child: ValueListenableBuilder<WarmupStepInfo?>(
-            valueListenable: widget.info,
-            builder: (context, i, _) {
-              final accent = chrome != null && scheme.brightness == Brightness.dark
-                  ? scheme.onSurface
-                  : i?.evening == true ? const Color(0xFF7C3AED) : const Color(0xFFF59E0B);
-              final pos = i == null || i.total < 2 ? '' : ' · ${(i.idx + 1).clamp(1, i.total)}/${i.total}';
-              return SizedBox(
-                height: 36,
-                child: Row(children: [
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      '${i?.evening == true ? '🌙 ${L.t('complexEvening')}' : '⚡ ${L.t('complexWarmup')}'}$pos',
-                      key: const Key('warmup-position'),
-                      semanticsLabel: i == null ? null : '${L.t('unitGames')}: ${i.idx + 1}/${i.total}',
-                      style: TextStyle(color: accent, fontWeight: FontWeight.w800, letterSpacing: 0.5),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                ]),
-              );
-            },
-          ),
-        ),
-        // Верхний отступ съеден полоской — экрану игры его второй раз не нужно.
-        Expanded(child: WarmupSkipScope(
+      child: SafeArea(
+        bottom: false,
+        child: WarmupSkipScope(
           onSkip: _askSkip,
-          child: MediaQuery.removePadding(context: context, removeTop: true, child: widget.child),
-        )),
-      ]),
+          stepInfo: widget.info,
+          child: widget.child,
+        ),
+      ),
     );
     return chrome == null ? body : AppStatusBarStyle(
       brightness: chrome.brightness,

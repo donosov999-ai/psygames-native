@@ -17,6 +17,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/sessions.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _prelude = [
@@ -137,41 +138,36 @@ void main() {
           String? sameRun,
           bool noStepCount = false,
         }) async {
-          final label = find.byWidgetPredicate(
-            (w) =>
-                w is Text &&
-                w.key == const Key('warmup-position') &&
-                (noStepCount
-                    ? w.data == '🌙 ${L.t('complexEvening')}' ||
-                          w.data == '⚡ ${L.t('complexWarmup')}'
-                    : w.data?.endsWith('${index + 1}/${steps.length}') ??
-                          false),
-          );
+          final frame = find.byType(WarmupStepFrame);
+          WarmupStepInfo? info() => frame.evaluate().length == 1
+              ? t.widget<WarmupStepFrame>(frame).info.value
+              : null;
           final end = DateTime.now().add(const Duration(seconds: 25));
-          bool ready() =>
-              GamePreset.str('wuStep') == '$index' &&
-              (sameRun == null || GamePreset.str('wuRun') == sameRun) &&
-              label.evaluate().length == 1;
+          bool ready() {
+            final native = info();
+            return GamePreset.str('wuStep') == '$index' &&
+                (sameRun == null || GamePreset.str('wuRun') == sameRun) &&
+                frame.evaluate().length == 1 &&
+                (noStepCount ? (native?.total ?? 0) == 0
+                    : native?.idx == index && native?.total == steps.length);
+          }
           while (!ready() && DateTime.now().isBefore(end)) {
             expect(_key('skip-step-failed'), findsNothing);
             if (bridgeStart.evaluate().isNotEmpty) await t.tap(bridgeStart);
             await t.pump(const Duration(milliseconds: 125));
           }
           if (!ready()) {
-            final native = _key('warmup-position')
-                .evaluate()
-                .map((element) => (element.widget as Text).data)
-                .toList();
+            final native = info();
             final web = await js(
               'JSON.stringify({'
               'path:location.pathname,owner:window.__psyWarmupHost?.owner()})',
             );
             fail(
-              'step $index of ${steps.length}; native=$native '
+              'step $index of ${steps.length}; native=${native?.idx}/${native?.total} '
               'preset=${GamePreset.str('wuStep')} WebView=$web',
             );
           }
-          expect(label, findsOneWidget);
+          expect(frame, findsOneWidget);
           await t.pump(const Duration(milliseconds: 450));
         }
 
