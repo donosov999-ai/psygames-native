@@ -106,7 +106,9 @@ void main() {
           for (final entry in board.level.solution.entries) {
             board.game.drawPath(entry.key, entry.value);
           }
-          board.onChanged();
+          final onChanged = board.onChanged;
+          expect(onChanged, isNotNull, reason: 'the independent retry accepts moves');
+          onChanged!();
         } else {
           final board = tester.widget<OneLineBoard>(boardFinder);
           expect(board.game.trail, isEmpty);
