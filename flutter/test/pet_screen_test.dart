@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/pet_screen.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/screen_ui.dart';
 import 'package:psygames_flutter/shell/walking_pet.dart' show PetFrames;
 import 'package:psygames_flutter/shell/design_template.dart';
@@ -182,20 +183,26 @@ void main() {
 
   testWidgets('ранг Кибермозг открывает лестницу с порогами', (t) async {
     final m = load('pet_model.json');
+    final rules = jsonDecode(File('assets/stats_rules.json').readAsStringSync()) as Map;
     m['profileRank'] = {
       'level': 10,
       'title': 'Кибермозг',
       'balance': 7000,
-      'progress': 1.0,
-      'thresholds': [0, 80, 200, 400, 700, 1100, 1700, 2500, 3600, 5000, 7000],
+      'progress': 0.0,
+      'thresholds': rules['levelThresholds'],
     };
     await mount(t, m);
     expect(find.descendant(of: key('pet-level'), matching: find.text('Кибермозг')), findsOneWidget);
     await t.tap(key('pet-level'));
     await t.pumpAndSettle();
     expect(key('pet-rank-ladder'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('7000 ⭐'), 300, scrollable: find.descendant(of: key('pet-rank-ladder'), matching: find.byType(Scrollable)));
+    final scroll = find.descendant(of: key('pet-rank-ladder'), matching: find.byType(Scrollable));
+    await t.scrollUntilVisible(find.text('7000 ⭐'), 300, scrollable: scroll);
     expect(find.text('7000 ⭐'), findsOneWidget);
+    expect(t.widget<ListTile>(key('pet-rank-10')).selected, isTrue);
+    await t.scrollUntilVisible(key('pet-rank-100'), 350, scrollable: scroll, maxScrolls: 120);
+    expect(find.text(L.t('levelTitle100')), findsOneWidget);
+    expect(find.text('137050 ⭐'), findsOneWidget);
   });
 
   testWidgets('🔴 имя: тап — правка на месте с текущим именем; «✓» — saveName(текст)', (t) async {

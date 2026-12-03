@@ -62,9 +62,22 @@ describe('levelInfo', () => {
   });
   it('максимальный уровень: span=null, progress=1', () => {
     const top = levelInfo(999999);
-    expect(top.level).toBe(10);
+    expect(top.level).toBe(100);
     expect(top.span).toBeNull();
     expect(top.progress).toBe(1);
+  });
+  it('расширяет прежнюю лестницу без сброса баланса или порогов', () => {
+    const legacy = [0, 80, 200, 400, 700, 1100, 1700, 2500, 3600, 5000, 7000];
+    for (const [level, threshold] of legacy.entries()) {
+      expect(levelInfo(threshold).level).toBe(level);
+      if (level > 0) expect(levelInfo(threshold - 1).level).toBe(level - 1);
+    }
+    expect(levelInfo(7500)).toEqual({
+      level: 10, titleKey: 'levelTitle10', intoLevel: 500, span: 1000, progress: 0.5,
+    });
+    expect(levelInfo(8000).level).toBe(11);
+    expect(levelInfo(137049).level).toBe(99);
+    expect(levelInfo(137050).level).toBe(100);
   });
 });
 

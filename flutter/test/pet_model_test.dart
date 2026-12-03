@@ -91,10 +91,28 @@ void main() {
     expect(petRank(6999, rules)['level'], 9);
     expect(petRank(7000, rules)['level'], 10);
     expect(petRank(7000, rules)['title'], 'Кибермозг');
-    expect(petRank(7000, rules)['progress'], 1);
+    expect(petRank(7000, rules)['progress'], 0);
+    expect(petRank(7500, rules)['progress'], 0.5);
+    expect(petRank(8000, rules)['title'], 'Навигатор внимания');
+    expect(petRank(137050, rules)['title'], 'Архитектор разума');
     expect(petGrowth(9).left, 1);
     expect(petGrowth(10).nextStageAt, 30);
     expect(petGrowth(30).nextStageAt, isNull);
+  });
+
+  test('every profile rank has a distinct title on every supported locale', () {
+    final rules = StatsRules.fromJson(obj('assets/stats_rules.json'));
+    expect(rules.levelThresholds.last, 137050);
+    for (final locale in L.locales) {
+      lang(locale);
+      final titles = <String>{};
+      for (final (level, threshold) in rules.levelThresholds.indexed) {
+        expect(levelInfo(threshold, rules).level, level);
+        final key = 'levelTitle$level';
+        expect(L.has(key), isTrue, reason: '$locale $key');
+        expect(titles.add(L.t(key)), isTrue, reason: '$locale $key');
+      }
+    }
   });
 
   test('нажатия страницы поверх своей модели: действие, лакомство, реплика, подпись запертого облика', () {

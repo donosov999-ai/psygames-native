@@ -71,7 +71,10 @@ void main() {
       [formatTime(0), formatTime(0.4), formatTime(59.9), formatTime(61), formatTime(86401), formatTime(double.nan)],
       ['—', '0.4s', '59s', '1:01', '—', '—'],
     );
-    expect([levelInfo(79, rules).level, levelInfo(80, rules).level, levelInfo(7000, rules).span], [0, 1, null]);
+    expect([levelInfo(79, rules).level, levelInfo(80, rules).level, levelInfo(7000, rules).span], [0, 1, 1000]);
+    expect(levelInfo(137049, rules).level, 99);
+    expect(levelInfo(137050, rules).level, 100);
+    expect(levelInfo(137050, rules).span, isNull);
     expect(
       [isoWeekKey(DateTime.utc(2026, 1, 1)), isoWeekKey(DateTime.utc(2027, 1, 3)), isoWeekKey(DateTime.utc(2026, 10, 7))],
       ['2026-W1', '2026-W53', '2026-W41'],

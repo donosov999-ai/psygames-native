@@ -84,6 +84,8 @@ const used = new Set([
   'auroraStandardProfile',
   'pgStudyBasicWords', 'pgStudyIKnowTheBasics', 'pgStudyLessCommonWords',
   'pgStudyQuestionsAboutTheMeaningOf',
+  'hanoiWon', 'hanoiWonMin', 'levelWonNext', 'patResultWin',
+  'qcResultWin', 'trkResultFail', 'unitGames',
 ]);
 // ⚠️ Пробелы и перенос строки вокруг точки — тоже вызов: `dart format` разбивает длинную цепочку на
 // `L` и `.t('ключ')` следующей строкой, и слитный шаблон ключ терял (07.10.2026, «Коллекция»: экран
@@ -140,6 +142,8 @@ for (const [file, fields] of [
   ['assets/sources.json', ['key', 'nameKey', 'creditKey']],
   // «Лиги» считают модель на Dart (`progression.dart`): `L.t(league.nameKey)`, `L.t(frame.nameKey)`.
   ['assets/progression.json', ['nameKey']],
+  // Лестница профиля: список растёт вместе с порогами из embed-stats.mjs.
+  ['assets/stats_rules.json', ['levelTitleKeys']],
   // «Коллекция» считает модель на Dart (`collection_model.dart`): `L.t('fig<Key>')`.
   ['assets/collection.json', ['nameKey']],
   // «Магазин» на Dart (`shop_model.dart`): вкладки, разделы, способности и товары — `L.t(c.nameKey)` и др.

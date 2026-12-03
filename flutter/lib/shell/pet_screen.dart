@@ -21,7 +21,7 @@ import 'profiles.dart';
 import 'screen_ui.dart';
 import 'section_header_surface.dart';
 import 'shared_state.dart';
-import 'training_history.dart' show Wall, deviceWall, levelTitleKeys;
+import 'training_history.dart' show Wall, deviceWall;
 import 'walking_pet.dart' show PetFrames, PetSpec;
 import 'web_theme.dart';
 import '../synapse/synapse_feed.dart';
@@ -138,24 +138,17 @@ class _PetRankCard extends StatelessWidget {
               isScrollControlled: true,
               builder: (context) => SizedBox(
                 height: min(560, MediaQuery.sizeOf(context).height * .76),
-                child: ListView(
+                child: ListView.builder(
                   key: const ValueKey('pet-rank-ladder'),
-                  children: [
-                    for (
-                      var i = 0;
-                      i < thresholds.length && i < levelTitleKeys.length;
-                      i++
-                    )
-                      ListTile(
-                        selected: i == level,
-                        leading: Icon(
-                          i <= level ? Icons.star : Icons.lock_outline,
-                        ),
-                        title: Text(L.t(levelTitleKeys[i])),
-                        subtitle: Text('${L.t('level')} $i'),
-                        trailing: Text('${thresholds[i]} ⭐'),
-                      ),
-                  ],
+                  itemCount: thresholds.length,
+                  itemBuilder: (_, i) => ListTile(
+                    key: ValueKey('pet-rank-$i'),
+                    selected: i == level,
+                    leading: Icon(i <= level ? Icons.star : Icons.lock_outline),
+                    title: Text(L.t('levelTitle$i')),
+                    subtitle: Text('${L.t('level')} $i'),
+                    trailing: Text('${thresholds[i]} ⭐'),
+                  ),
                 ),
               ),
             ),
