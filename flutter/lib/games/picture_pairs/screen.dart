@@ -871,7 +871,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                 ),
       auxRow: AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
-        AuxAction(
+        if (!home) AuxAction(
           icon: Icons.visibility_outlined,
           label: L.t('puzzleShowSolution'),
           tint: const Color(0xFFB45309),

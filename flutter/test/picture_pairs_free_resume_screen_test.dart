@@ -251,6 +251,7 @@ void main() {
     await open(tester);
     final start = find.byKey(const Key('pp-start'));
     expect(start, findsOneWidget);
+    expect(find.byTooltip(L.t('puzzleShowSolution')), findsNothing);
     expect(cardCount(), 0, reason: 'игровые карточки ещё не смонтированы');
     final preview = find.byKey(const Key('picture-pairs-setup-field'));
     expect(preview, findsOneWidget);
