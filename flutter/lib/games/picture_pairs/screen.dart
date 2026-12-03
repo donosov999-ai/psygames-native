@@ -112,6 +112,10 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   late LevelLadder _ladder;
   late final ResumeStore _resume = ResumeStore(widget.state, pairsGameId, pairsResumeVersion);
   GameTimer? _saveTimer;
+  // Keep the save separate from the new deal. Browsing settings cannot
+  // replace it, start its clock, or accidentally persist the preview.
+  ({PairsGame game, bool free, int score, double elapsed})? _savedAttempt;
+  bool _savedSelected = false;
 
   /// Свободная партия и её настройки (веб: `mode === 'single'`, `pairsCount`,
   /// `photoMemoryMode`, `previewMs`).
@@ -208,7 +212,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     final kidsStep = int.tryParse(widget.state.get(_kidsKey) ?? '') ?? 0;
     _kidsStep = kidsStep.clamp(0, pairsKidsSteps.length - 1);
     // Шаг зарядки старую партию не поднимает: он сам начинает свежий раунд (как в вебе).
-    final saved = _personal ? await _resume.load(preserveInvalid: true) : null;
+    final saved = _personal ? _resume.peek() : null;
     if (!mounted) return;
     final live = pairsRestore(saved, rnd: _rnd);
     final stars = widget.state.get(_kidsStarsKey);
@@ -236,23 +240,16 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
         _setMode(PairsMode.kids);
       }
       if (live != null) {
-        if (!live.free) _ladder.restoreAttemptLevel(live.game.level);
-        _game = live.game;
-        _free = live.free;
-        if (live.free) _freePairs = live.game.groups;
-        _elapsedBase = live.elapsed;
-        _phase = Phase.play;
+        _savedAttempt = live;
+        _selectSaved();
       }
     });
-    if (live != null) {
-      _startClock();
-      return;
-    }
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
     if (GamePreset.autostart) _start();
   }
 
   void _reset() {
+    _savedSelected = false;
     _settled = false;
     _counted = false;
     _timer?.cancel();
@@ -331,6 +328,17 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     _reset();
   }
 
+  void _selectSaved() {
+    final saved = _savedAttempt;
+    if (saved == null) return;
+    _setMode(saved.free ? PairsMode.free : PairsMode.levels);
+    if (saved.free) {
+      _freePairs = saved.game.groups;
+      _photo = saved.game.cfg.photo;
+    }
+    _savedSelected = true;
+  }
+
   /// Секунды партии: набежавшие до подъёма из снимка плюс игровые часы.
   double get _elapsed => _elapsedBase + _clockDone + (_clockFrom == null ? 0 : (gameNow() - _clockFrom!) / 1000);
 
@@ -390,10 +398,24 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   /// Показ: все карты лицом вверх `previewMs`, потом партия. Без фото-показа (свободная
   /// партия с выключенным флажком) — сразу партия.
   void _start() {
+    final saved = _savedSelected ? _savedAttempt : null;
+    if (saved != null) {
+      setState(() {
+        _savedAttempt = null;
+        _savedSelected = false;
+        if (!saved.free) _ladder.restoreAttemptLevel(saved.game.level);
+        _game = saved.game;
+        _elapsedBase = saved.elapsed;
+        _phase = Phase.play;
+      });
+      _startClock();
+      return;
+    }
     final g = _game!;
     // Новая партия заменяет незаконченную: прежний расклад продолжать уже нечем.
     _saveTimer?.cancel();
     _clearPersonalResume();
+    _savedAttempt = null;
     if (!g.cfg.photo || g.cfg.previewMs <= 0) {
       setState(() => _phase = Phase.play);
       _startClock();
@@ -728,22 +750,28 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
 
   @override
   Widget build(BuildContext context) {
-    final g = _game;
+    final saved = _phase == Phase.ready && _savedSelected ? _savedAttempt : null;
+    final g = saved?.game ?? _game;
     final theme = _theme;
     if (g == null || theme == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final duel = _duel;
     final home = showPersonalGameHome(_phase == Phase.ready);
+    final shownLevel = saved?.game.level ?? _ladder.level;
     return GameShell(
       allowPause: !home,
       levelMap: _mode == PairsMode.levels,
-      startAction: home ? GameStartAction(key: const Key('pp-start'), onTap: _start) : null,
+      startAction: home ? GameStartAction(
+        key: const Key('pp-start'),
+        label: saved == null ? null : L.t('exitConfirmStay'),
+        onTap: _start,
+      ) : null,
       title: L.t('picturePairs'),
       onLesson: () => openDemoLesson(context, title: L.t('picturePairs'), trials: pairsLessonTrials(theme)),
       hud: [
         // В свободной партии и дуэли уровня нет — тропинку и рекорд уровня не показываем (как веб).
-        if (_mode == PairsMode.levels) HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+        if (_mode == PairsMode.levels) HudItem(label: L.t('level'), value: '$shownLevel', icon: Icons.flag_outlined),
         if (_mode == PairsMode.levels)
           HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         if (duel != null) ...[
@@ -755,7 +783,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
           HudItem(label: L.t('hud_moves'), value: '${g.moves}', icon: Icons.swap_horiz),
         ],
         // У «Малышей» часов нет — как в движке MindLab: оценка по ходам, а не по времени.
-        if (!_kidsMode) HudItem(label: L.t('time'), value: '${_elapsed.floor()}', icon: Icons.timer_outlined),
+        if (!_kidsMode) HudItem(label: L.t('time'), value: '${(saved?.elapsed ?? _elapsed).floor()}', icon: Icons.timer_outlined),
       ],
       field: (context, h) => _phase == Phase.ready
           ? _Ready(
@@ -766,10 +794,11 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                   g,
                   theme,
                   kids: _kidsMode ? pairsKidsSteps[_kidsPlayedStep] : null,
+                  saved: saved != null,
                 ),
                 trail: switch (_mode) {
                   PairsMode.levels => LadderSetupTrail(
-                    ladder: _ladder, current: _ladder.level,
+                    ladder: _ladder, current: shownLevel,
                     onPick: (level) => setState(() {
                       _ladder.selectForSetup(level);
                       _reset();
@@ -783,7 +812,12 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                   _ => null,
                 },
               ) : null,
-              level: _ladder.level,
+              resumeChoice: _savedAttempt == null ? null : TextButton(
+                key: const Key('pp-resume-choice'),
+                onPressed: () => setState(saved == null ? _selectSaved : _reset),
+                child: Text(saved == null ? L.t('exitConfirmStay') : L.t('sdkNewGame')),
+              ),
+              level: shownLevel,
               mode: _mode,
               theme: theme,
               bot: _botLevel,
@@ -959,9 +993,9 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
 /// объявляется здесь, до показа карт — иначе тройки, четвёрки и обмены включались бы
 /// молча. Ключи написаны целиком, а не собраны из имени: `embed-l10n` вырезает из
 /// словаря только ключи, которые видит в исходнике.
-Widget _pairsExample(PairsGame live, PairsTheme theme, {({int pairs, int twins})? kids}) {
+Widget _pairsExample(PairsGame live, PairsTheme theme, {({int pairs, int twins})? kids, required bool saved}) {
   final rng = Random(2791 + live.level * 19 + live.cfg.groupSize + (kids?.twins ?? 0));
-  final sample = PairsGame(
+  final sample = saved ? live : PairsGame(
     level: live.level,
     cfg: live.cfg,
     // Generate a demo without reading the deck that the player will see after Start.
@@ -971,11 +1005,14 @@ Widget _pairsExample(PairsGame live, PairsTheme theme, {({int pairs, int twins})
   return _Field(
     game: sample,
     theme: theme,
-    phase: live.cfg.photo && live.cfg.previewMs > 0 ? Phase.preview : Phase.play,
+    phase: !saved && live.cfg.photo && live.cfg.previewMs > 0 ? Phase.preview : Phase.play,
     swapPair: null,
     height: 214,
     onTap: (_) {},
     setup: true,
+    // The sample may show example cards. A saved board never reveals a card
+    // that would still be face down after pressing Continue.
+    sample: !saved,
   );
 }
 
@@ -998,6 +1035,7 @@ class _Ready extends StatelessWidget {
     required this.onPreview,
     required this.onStart,
     this.lead,
+    this.resumeChoice,
   });
   final int level;
   final PairsMode mode;
@@ -1018,6 +1056,7 @@ class _Ready extends StatelessWidget {
   final ValueChanged<int> onPreview;
   final VoidCallback onStart;
   final Widget? lead;
+  final Widget? resumeChoice;
 
   static (String, String)? _rule(int level) => switch (LevelCfg.ruleAt(level)) {
         'triple' => (L.t('lr_picture_pairs_triple_title'), L.t('lr_picture_pairs_triple_rule')),
@@ -1069,6 +1108,7 @@ class _Ready extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ?lead,
+                  ?resumeChoice,
                   // Выбор режима — те же подписи, что у общего веб-переключателя (GameModeSwitch).
                   // Четыре режима — фишками с переносом: в один сегментный ряд на 360 они не влезают.
                   Wrap(
@@ -1275,6 +1315,7 @@ class _Field extends StatelessWidget {
     required this.onTap,
     this.caption,
     this.setup = false,
+    this.sample = false,
   });
 
   /// Подпись под полем вместо обычной — в дуэли это чей ход.
@@ -1287,6 +1328,7 @@ class _Field extends StatelessWidget {
   final double height;
   final void Function(int) onTap;
   final bool setup;
+  final bool sample;
 
   static const _hint = 40.0;
 
@@ -1315,7 +1357,7 @@ class _Field extends StatelessWidget {
                 size: grid.card,
                 theme: theme,
                 faceUp: phase == Phase.preview || phase == Phase.revealed || game.cards[i].flipped || game.cards[i].matched ||
-                    (setup && (i == 0 || i == 2)),
+                    (sample && (i == 0 || i == 2)),
                 lit: swapPair?.contains(i) ?? false,
                 onTap: !setup && phase == Phase.play ? () => onTap(i) : null,
                 keyPrefix: setup ? 'setup-' : '',
