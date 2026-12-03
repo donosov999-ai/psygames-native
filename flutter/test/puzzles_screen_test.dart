@@ -15,6 +15,7 @@ import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/undead_glyph.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
+import 'package:psygames_flutter/shell/warmup_progress.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -261,7 +262,10 @@ void main() {
     SessionReport.sink = (body) async => reports.add(body);
     addTearDown(() => SessionReport.sink = null);
     final info = ValueNotifier<WarmupStepInfo?>(
-      const WarmupStepInfo(idx: 1, total: 4, title: 'Частокол'),
+      const WarmupStepInfo(
+        idx: 1, total: 4, title: 'Частокол',
+        progress: WarmupProgress(active: 1, total: 4, playedSteps: [0]),
+      ),
     );
     addTearDown(info.dispose);
     await boot(tester, 'Palisade', wrap: (game) => MaterialApp(
@@ -285,7 +289,12 @@ void main() {
     expect(PuzzlesScreen.debugEngine!.status, 0);
     expect(retry, findsNothing);
     expect(find.bySemanticsLabel(level), findsOneWidget);
-    expect(find.textContaining('2/4'), findsWidgets);
+    final strip = find.byKey(const Key('warmup-position'));
+    expect(tester.widget<WarmupProgressStrip>(strip).progress.segments, [
+      WarmupSegmentState.played, WarmupSegmentState.active,
+      WarmupSegmentState.pending, WarmupSegmentState.pending,
+    ]);
+    expect(find.textContaining('2/4'), findsNothing);
     expect(reports, isEmpty);
     semantics.dispose();
   });

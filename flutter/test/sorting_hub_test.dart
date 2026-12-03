@@ -166,8 +166,23 @@ void main() {
       await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
       await tester.pumpAndSettle();
       await tester.tap(tile);
+      final path = Uri.parse(route).path;
+      final level = switch (path) {
+        '/games/goods-sort' => 7,
+        '/games/hanoi' => 2,
+        _ => 1,
+      };
+      final preview = path == '/games/puzzles'
+          ? find.byKey(const Key('puzzle-setup-board'))
+          : find.byKey(ValueKey('hub-field-$path-$level'));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 80 && preview.evaluate().isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 32));
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+        }
+      });
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('hub-mode-home-preview')), findsOneWidget, reason: route);
+      expect(preview, findsOneWidget, reason: route);
 
       final before = state.snapshot();
       if (route == '/games/hanoi') {
