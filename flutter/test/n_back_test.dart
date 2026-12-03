@@ -20,10 +20,13 @@ void main() {
     expect(nbMatchRate, ref['matchRate']);
     final bad = <String>[];
     for (final l in (ref['levels'] as List).cast<Map<String, dynamic>>()) {
-      final p = NbLevelParams.of(l['level'] as int);
+      final level = l['level'] as int;
+      final sourceLevel = [14, 20, 34, 40].contains(level) ? level - 1 : level;
+      final source = (ref['levels'] as List).cast<Map<String, dynamic>>().firstWhere((e) => e['level'] == sourceLevel);
+      final p = NbLevelParams.of(level);
       final got = '${p.n} ${p.modality.name} ${p.showMs} ${p.gapMs} ${p.lureRate} ${p.switchEvery}';
-      final want = '${l['n']} ${l['modality']} ${l['showMs']} ${l['gapMs']} ${(l['lureRate'] as num?)?.toDouble()} '
-          '${l['switchEvery']}';
+      final want = '${source['n']} ${source['modality']} ${source['showMs']} ${source['gapMs']} ${(source['lureRate'] as num?)?.toDouble()} '
+          '${source['switchEvery']}';
       if (got != want) bad.add('L${l['level']}: $got ≠ $want');
     }
     expect(bad, isEmpty);
@@ -34,7 +37,7 @@ void main() {
     final clones = <String>[];
     for (var level = 1; level <= 60; level++) {
       final p = NbLevelParams.of(level);
-      final key = '${p.n} ${p.modality} ${p.showMs} ${p.gapMs} ${p.lureRate} ${p.switchEvery}';
+      final key = '${p.n} ${p.modality} ${p.showMs} ${p.gapMs} ${p.lureRate} ${p.switchEvery} ${NbLevelParams.gridSizeFor(level)}';
       if (seen.containsKey(key)) clones.add('L$level = L${seen[key]}');
       seen[key] = level;
     }
@@ -240,4 +243,27 @@ void main() {
     }
     expect(bad, isEmpty);
   });
+  test('grid grows on its own step and generator uses every position', () {
+    for (final entry in {1: 3, 13: 3, 14: 4, 20: 5, 34: 7, 40: 9}.entries) {
+      expect(NbLevelParams.gridSizeFor(entry.key), entry.value);
+    }
+    for (final level in [14, 20, 34, 40]) {
+      final before = NbLevelParams.of(level - 1), after = NbLevelParams.of(level);
+      expect([after.n, after.showMs, after.gapMs, after.switchEvery, after.lureRate],
+          [before.n, before.showMs, before.gapMs, before.switchEvery, before.lureRate]);
+    }
+    for (final side in [3, 4, 5, 7, 9]) {
+      final seen = <int>{};
+      var state = 123;
+      double rng() { state = (state * 9301 + 49297) % 233280; return state / 233280; }
+      for (var i = 0; i < 100; i++) {
+        final game = NbackGame(n: 3, trials: 20, modality: NbModality.single, gridSize: side, rng: rng);
+        seen.addAll(game.visual.items);
+        expect(game.visual.items, everyElement(inInclusiveRange(0, side * side - 1)));
+        expect(countMatchesVar(game.visual.items, game.plan), game.visual.matchAt.length);
+      }
+      expect(seen.length, side * side);
+    }
+  });
+
 }

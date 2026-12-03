@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -93,7 +94,7 @@ void main() {
       st = (st * 9301 + 49297) % 233280;
       return st / 233280;
     }
-    await tester.pumpWidget(MaterialApp(home: NBackScreen(state: state, voice: layer, strings: strings, rng: rng)));
+    await tester.pumpWidget(MaterialApp(home: RepaintBoundary(key: const Key('nb-capture'), child: NBackScreen(state: state, voice: layer, strings: strings, rng: rng))));
     for (var i = 0; i < 5; i++) {
       await tester.pump();
     }
@@ -110,6 +111,77 @@ void main() {
     if (grids.isEmpty) return null;
     return (grids.first.widget as NbGrid).lit;
   }
+
+  for (final width in [312, 390]) {
+    for (final warmup in [false, true]) {
+      testWidgets('maximum grid fits $width warmup=$warmup', (tester) async {
+        await loadRoboto();
+        tester.view.physicalSize = Size(width.toDouble(), 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await boot(tester, level: 40, preset: warmup ? {'wu': '1', 'progress': '1'} : null,
+            extra: warmup ? {'psygames_n_back_warmup_level_nzt48': '3'} : {});
+        if (!warmup) { await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(); }
+        await tester.pump(const Duration(milliseconds: 650));
+        for (var tick = 0; tick < 2000; tick++) {
+          final button = find.byKey(const Key('nb-match'));
+          final grids = find.byType(NbGrid);
+          if (button.evaluate().isNotEmpty && grids.evaluate().isNotEmpty &&
+              tester.widget<FilledButton>(button).onPressed != null && tester.widget<NbGrid>(grids).lit != null) { break; }
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        final grid = find.byType(NbGrid);
+        expect(tester.widget<NbGrid>(grid).gridSize, 9);
+        expect(find.byKey(const Key('nb-cell-80')), findsOneWidget);
+        expect(tester.widget<NbGrid>(grid).lit, isNotNull);
+        final badge = find.byKey(const Key('nb-depth-rule'));
+        final button = find.byKey(const Key('nb-match'));
+        expect(badge.hitTestable(), findsOneWidget);
+        expect(button.hitTestable(), findsOneWidget);
+        expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+        expect(tester.getRect(badge).bottom, lessThanOrEqualTo(tester.getRect(grid).top));
+        expect(tester.takeException(), isNull);
+        final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+        if (dir != null) {
+          final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+          await tester.runAsync(() async {
+            final image = await boundary.toImage(pixelRatio: 1);
+            final data = await image.toByteData(format: ui.ImageByteFormat.png);
+            File('$dir/${warmup ? 'warmup' : 'game'}-$width.png').writeAsBytesSync(data!.buffer.asUint8List());
+            image.dispose();
+          });
+        }
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+
+  testWidgets('seven by seven follows the level; fixed assessment stays three by three', (tester) async {
+    await boot(tester, level: 34);
+    expect(tester.widget<NbGrid>(find.byType(NbGrid)).gridSize, 7);
+    expect(find.byKey(const Key('setup-nb-cell-48')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    expect(find.byKey(const Key('nb-cell-48')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await boot(tester, level: 40, preset: {'wu': '1', 'mode': '2-back'});
+    expect(tester.widget<NbGrid>(find.byType(NbGrid)).gridSize, 3);
+    expect(find.byKey(const Key('nb-cell-8')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('large grid is used in the lesson at narrow width', (tester) async {
+    await loadRoboto();
+    tester.view.physicalSize = const Size(312, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await boot(tester, level: 40);
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    final grids = find.byType(NbGrid);
+    expect(grids.evaluate().where((e) => (e.widget as NbGrid).gridSize == 9), isNotEmpty);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('settings show the real grid and dual letter without starting voice or trials', (tester) async {
     await boot(tester, level: 9, voice: true);

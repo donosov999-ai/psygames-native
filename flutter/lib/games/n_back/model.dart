@@ -45,6 +45,7 @@ enum NbModality { single, dual }
 class NbLevelParams {
   const NbLevelParams({
     required this.n,
+    this.gridSize = 3,
     required this.modality,
     required this.showMs,
     required this.gapMs,
@@ -54,6 +55,7 @@ class NbLevelParams {
 
   /// Глубина: с чем сравнивать — со стимулом n назад.
   final int n;
+  final int gridSize;
   final NbModality modality;
 
   /// Сколько горит клетка.
@@ -70,13 +72,18 @@ class NbLevelParams {
 
   /// L1–5: одиночный поток, N = уровень · L6–8: N = 5 быстрее · L9+: двойной поток,
   /// N растёт до 6; выше [nbVolumeTop] — интервал +200 мс за уровень и приманки до 0,45.
+  static int gridSizeFor(int level) => level >= 40 ? 9 : level >= 34 ? 7 : level >= 20 ? 5 : level >= 14 ? 4 : 3;
+
   static NbLevelParams of(int level) {
+    final gridSize = gridSizeFor(level);
+    if (level == 14 || level == 20 || level == 34 || level == 40) level -= 1;
     if (level <= 5) {
-      return NbLevelParams(n: level, modality: NbModality.single, showMs: 700, gapMs: 1100);
+      return NbLevelParams(n: level, gridSize: gridSize, modality: NbModality.single, showMs: 700, gapMs: 1100);
     }
     if (level <= 8) {
       final f = level - 5;
       return NbLevelParams(
+        gridSize: gridSize,
         n: 5,
         modality: NbModality.single,
         showMs: max(450, 700 - f * 80),
@@ -92,6 +99,7 @@ class NbLevelParams {
     final hold = holdLevels * 200;
     final lureRate = min(0.45, 0.2 + max(0, level - nbVolumeTop) * 0.02);
     return NbLevelParams(
+      gridSize: gridSize,
       n: min(6, 1 + dl),
       modality: NbModality.dual,
       showMs: 700,
@@ -337,12 +345,13 @@ class NbackGame {
     required this.n,
     required this.trials,
     required this.modality,
+    this.gridSize = 3,
     double? lureRate,
     int? switchEvery,
     NbRng? rng,
   })  : _rng = rng ?? Random().nextDouble,
         plan = nbPlanFor(trials, n, switchEvery) {
-    visual = buildNbackSequenceVar(trials, plan, nbCells, _rng, lureRate ?? lureRateFor(n));
+    visual = buildNbackSequenceVar(trials, plan, gridSize * gridSize, _rng, lureRate ?? lureRateFor(n));
     // Слуховой блок строится всегда, как в вебе: поток случайных чисел не зависит от режима.
     audio = buildNbackSequenceVar(trials, plan, nbAudioLetters.length, _rng, lureRate ?? lureRateFor(n));
   }
@@ -359,6 +368,7 @@ class NbackGame {
   /// На этой пробе глубина сменилась — экран объявляет «Теперь N-back».
   bool get switchedHere => index > 0 && index < plan.length && plan[index] != plan[index - 1];
   final int trials;
+  final int gridSize;
   final NbModality modality;
   final NbRng _rng;
   late final NbackSequence visual;
