@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/schulte/pictograms.dart';
 import 'package:psygames_flutter/games/schulte/progression_widgets.dart';
 import 'package:psygames_flutter/games/schulte/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -135,7 +136,7 @@ void main() {
     final chain = find.byKey(const ValueKey('schulte-chain-0'));
     expect(chain, findsOneWidget);
     expect(
-      find.descendant(of: chain, matching: find.byType(Icon)),
+      find.descendant(of: chain, matching: find.byType(SchultePictogram)),
       findsNWidgets(25),
     );
     expect(tester.takeException(), isNull);

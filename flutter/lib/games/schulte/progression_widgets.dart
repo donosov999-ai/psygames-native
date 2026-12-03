@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/l10n.dart';
+import 'pictograms.dart';
 import 'progression.dart';
 import 'progression_levels.dart';
 import 'progression_text.dart';
@@ -31,34 +32,6 @@ String scriptLabel(String id) => switch (id) {
   _ => L.t('scriptLatin'),
 };
 
-const _icons = [
-  Icons.house,
-  Icons.key,
-  Icons.park,
-  Icons.local_cafe,
-  Icons.apple,
-  Icons.wb_sunny,
-  Icons.nightlight_round,
-  Icons.set_meal,
-  Icons.umbrella,
-  Icons.directions_bike,
-  Icons.rocket_launch,
-  Icons.local_florist,
-  Icons.forest,
-  Icons.cloud,
-  Icons.star,
-  Icons.school,
-  Icons.directions_car,
-  Icons.headphones,
-  Icons.book,
-  Icons.flight,
-  Icons.icecream,
-  Icons.pets,
-  Icons.diamond,
-  Icons.alarm,
-  Icons.anchor,
-];
-
 String _spoken(Sign face) =>
     face.picture == null ? face.glyph : pictureNames()[face.picture!];
 
@@ -71,7 +44,7 @@ Widget _sign(Sign face, double size) => face.picture == null
         maxLines: 1,
         style: TextStyle(fontWeight: FontWeight.w700, fontSize: size),
       )
-    : Icon(_icons[face.picture!], size: size, semanticLabel: _spoken(face));
+    : SchultePictogram(id: face.picture!, size: size, label: _spoken(face));
 
 class SequenceTile extends StatelessWidget {
   const SequenceTile({
