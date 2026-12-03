@@ -42,6 +42,20 @@ Type _board(AnagramMode mode) => switch (mode) {
 Finder _example(AnagramMode mode, String lang, int level) =>
     find.byKey(Key('anagram-example-${mode.name}-$lang-$level'));
 
+// Changing the preview can start an asset read. Yield to real IO while pumping
+// frames so an animated loading state cannot trap a fake-clock settle on CI.
+Future<void> _settle(WidgetTester tester, String action) async {
+  final settled = await tester.runAsync(() async {
+    for (var i = 0; i < 160; i++) {
+      await tester.pump(const Duration(milliseconds: 35));
+      if (!tester.binding.hasScheduledFrame) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+    }
+    return false;
+  });
+  expect(settled, isTrue, reason: 'Anagram screen did not settle: $action');
+}
+
 Future<void> _waitFor(
   WidgetTester tester,
   Finder finder, {
@@ -53,16 +67,16 @@ Future<void> _waitFor(
       await tester.pump(const Duration(milliseconds: 35));
     }
   });
-  if (settle) await tester.pumpAndSettle();
+  if (settle) await _settle(tester, 'waiting for $finder');
   expect(finder, findsOneWidget);
 }
 
 Future<void> _tap(WidgetTester tester, Finder control) async {
   await tester.ensureVisible(control);
-  await tester.pumpAndSettle();
+  await _settle(tester, 'scrolling to $control');
   expect(control.hitTestable(), findsOneWidget);
   await tester.tap(control);
-  await tester.pumpAndSettle();
+  await _settle(tester, 'tapping $control');
 }
 
 void main() {
@@ -184,13 +198,13 @@ void main() {
             await tester.ensureVisible(
               find.byKey(const Key('anagram-setup-lang-en')),
             );
-            await tester.pumpAndSettle();
+            await _settle(tester, 'scrolling to language settings');
             expect(tester.getRect(start), startRect);
             expect(start.hitTestable(), findsOneWidget);
             expect(state.snapshot(), beforeEntry, reason: 'gear is read-only');
           }
           nav.pop();
-          await tester.pumpAndSettle();
+          await _settle(tester, 'returning from the game');
           GamePreset.clear();
         }
       }
