@@ -27,10 +27,11 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { WarmupProvider, useWarmup } from '@/src/contexts/WarmupContext';
 
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 let mockListener: ((s: any) => Promise<void> | void) | null = null;
 let mockGate: ((s: any) => boolean) | null = null;
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn(), back: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: mockPush, back: jest.fn() }) }));
 jest.mock('@/src/contexts/ProfileContext', () => ({ useProfile: () => ({ profile: { id: 'free' } }) }));
 jest.mock('@/src/services/feedback', () => ({ fbCorrect: () => {}, fbComplete: () => {} }));
 jest.mock('@/src/services/api', () => ({
@@ -73,6 +74,7 @@ function оболочка(native: string[]) {
 beforeEach(() => {
   jest.useFakeTimers();
   mockReplace.mockClear();
+  mockPush.mockClear();
   mockListener = null;
   ctx = null;
   posted.length = 0;
@@ -100,6 +102,32 @@ async function партия(steps: object[], durationMin = 5) {
 }
 
 const наМост = () => mockReplace.mock.calls.some((c) => c[0] === '/warmup-bridge');
+
+it('Flutter night shortcut starts the same night playlist without a launcher or replacing the parent route', async () => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = TestRenderer.create(<WarmupProvider><Probe onCtx={(c) => { ctx = c; }} /></WarmupProvider>);
+  });
+  try {
+    await act(async () => {
+      expect(w.__psyWarmupHost.startNight(10)).toBe(true);
+      expect(w.__psyWarmupHost.startNight(15)).toBe(false);
+    });
+    expect(ctx.meta.slot).toBe('night');
+    expect(ctx.meta.track).toBe('rest');
+    expect(ctx.sessionTag).toBe('manual');
+    expect(ctx.attemptOwner.step_idx).toBe(0);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: ctx.currentStep.game_route,
+      params: expect.objectContaining({ wu: '1', calm: '1', wuRun: ctx.warmupId, wuStep: '0' }),
+    });
+    expect(mockPush.mock.calls[0][0].params.progress).toBeUndefined();
+  } finally {
+    await act(async () => renderer.unmount());
+  }
+});
 
 it('🔴 оба шага нативные — веб шлёт оболочке warmupStepDone и НЕ уходит на свой мост', async () => {
   оболочка(['/games/digit-span', '/games/schulte']);

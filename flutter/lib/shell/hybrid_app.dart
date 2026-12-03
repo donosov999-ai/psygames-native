@@ -181,6 +181,7 @@ import 'warmup_screens.dart';
 /// Прогресс общий: [SharedState] вливает снимок в страницу до её кода и ловит
 /// каждую запись обратно.
 class HybridApp extends StatefulWidget {
+  static const nightWorkoutRoute = '/warmup-night';
   static const _languagesAccent = Color(0xFF0891B2);
   static const _languagesWarmup = WarmupBridgeHeader(
     bridgeId: 'languages',
@@ -1036,6 +1037,10 @@ class _HybridAppState extends State<HybridApp> {
   /// Игра из нативного каталога: перенесённая — нативно поверх, остальная — страницей В ИСТОРИЮ
   /// (`router.push`), чтобы «назад» из неё вернул на вкладку «Игры».
   Future<void> _openFromCatalog(String route) async {
+    if (!HybridApp.webOnly && route == HybridApp.nightWorkoutRoute) {
+      await _startNightWorkout();
+      return;
+    }
     final native = HybridApp.routeOf('${widget.server.origin}$route');
     if (native != null && !HybridApp.opensThroughPage(native)) {
       await _openNative(native, query: HybridApp.queryOf(route));
@@ -1323,6 +1328,10 @@ class _HybridAppState extends State<HybridApp> {
 
   /// Маршрут из нативного экрана: перенесённый — нативно, остальной — страницей в WebView.
   Future<void> _open(String route) async {
+    if (!HybridApp.webOnly && route == HybridApp.nightWorkoutRoute) {
+      await _startNightWorkout();
+      return;
+    }
     final native = HybridApp.routeOf('${widget.server.origin}$route');
     if (native != null) {
       await _openNative(native, query: HybridApp.queryOf(route));
@@ -1333,6 +1342,29 @@ class _HybridAppState extends State<HybridApp> {
     // закрываются, иначе человек остался бы смотреть на развилку, под которой уже другая игра.
     Navigator.of(context).popUntil((r) => r.isFirst);
     await _c.loadRequest(Uri.parse('${widget.server.origin}$route'));
+  }
+
+  /// The Flutter card calls the shared workout controller directly. In the
+  /// standalone web app the existing route still works for deep links.
+  Future<bool> _startNightWorkout() async {
+    final saved = int.tryParse(
+      widget.state.get('psygames_warmup_duration_night') ?? '',
+    );
+    final minutes = saved == 10 || saved == 15 ? saved : 5;
+    try {
+      final result = await _runJs(
+        'window.__psyWarmupHost?.startNight?.($minutes) === true;',
+      );
+      if (result == true || result == 'true') return true;
+    } catch (_) {
+      // The WebView controller may not yet be ready. Leave the card usable.
+    }
+    if (mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        content: Text('${L.t('slotNight')} · ${L.t('retry')}'),
+      ));
+    }
+    return false;
   }
 
   /*
@@ -1801,6 +1833,10 @@ class _HybridAppState extends State<HybridApp> {
       return false;
     }
     final next = result.route;
+    if (!HybridApp.webOnly && next == HybridApp.nightWorkoutRoute) {
+      if (await _startNightWorkout() || !mounted) return false;
+      return _openNative(route, query: query);
+    }
     // Адрес карточки — как его пишет веб (`?mode=Light%20Up`); ключ карты ищем тем же
     // разбором, что и у перехвата страницы.
     final nativeNext = HybridApp.routeOf(next);
