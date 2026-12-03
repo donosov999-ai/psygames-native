@@ -464,6 +464,35 @@ void main() {
     }
   });
 
+  testWidgets('capture the route above fullscreen workout fields', (tester) async {
+    for (final (slug, field, brightness) in [
+      ('number-run', 'nr-road', Brightness.light),
+      ('eye-gym', 'pause-eye', Brightness.dark),
+    ]) {
+      GamePreset.set({'wu': '1'});
+      final route = '/games/$slug';
+      final info = ValueNotifier<WarmupStepInfo?>(WarmupStepInfo.fromJson({
+        'active': true, 'idx': 2, 'total': 5, 'title': slug, 'playedSteps': [0],
+      }));
+      addTearDown(info.dispose);
+      final key = await mount(
+        tester, route,
+        (state) => WarmupStepFrame(
+          info: info, onSkip: () => true, child: HybridApp.native[route]!(state),
+        ),
+        brightness: brightness,
+      );
+      final rail = find.byType(WarmupProgressStrip);
+      expect(tester.getRect(rail).bottom,
+          tester.getRect(find.byKey(const Key('game-field'))).top);
+      expect(find.byKey(Key(field)), findsOneWidget);
+      expect(find.byKey(const Key('warmup-skip-step')).hitTestable(), findsOneWidget);
+      await frame(tester, key, 'workout-progress-$slug');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture the Positions mini-hub', (tester) async {
     const route = '/games/span';
     const allModes = ['/games/memory-matrix', '/games/corsi', '/games/spatial-span'];

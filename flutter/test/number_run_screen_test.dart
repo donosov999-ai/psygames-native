@@ -17,6 +17,7 @@ import 'package:psygames_flutter/games/runner/answer_cue.dart';
 import 'package:psygames_flutter/games/runner/road.dart';
 import 'package:psygames_flutter/games/runner/solver.dart';
 import 'package:psygames_flutter/shell/answer_feedback.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/js_compat.dart' show jsRound;
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
@@ -25,6 +26,7 @@ import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const int seed = 41;
@@ -44,7 +46,10 @@ void main() {
     LessonUsed.reset();
   });
 
-  Future<SharedState> open(WidgetTester tester, {int level = 1, Size screen = const Size(390, 844)}) async {
+  Future<SharedState> open(WidgetTester tester, {
+    int level = 1, Size screen = const Size(390, 844),
+    ValueNotifier<WarmupStepInfo?>? workout,
+  }) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = screen;
     addTearDown(tester.view.reset);
@@ -52,9 +57,11 @@ void main() {
       if (level != 1) '${SharedState.prefix}number_run_level_nzt48': '$level',
     });
     final state = await SharedState.open();
+    final game = NumberRunScreen(key: UniqueKey(), state: state, seed: seed);
     await tester.pumpWidget(MaterialApp(
       builder: (_, child) => AnswerFeedbackOverlay(child: child!),
-      home: NumberRunScreen(key: UniqueKey(), state: state, seed: seed),
+      home: workout == null
+          ? game : WarmupStepFrame(info: workout, onSkip: () => true, child: game),
     ));
     await tester.pump();
     await tester.pump();
@@ -131,7 +138,35 @@ void main() {
     expect(find.byKey(const Key('nr-road')), findsOneWidget);
     expect(find.byKey(const Key('nr-car')), findsOneWidget);
     expect(find.byKey(const Key('field-only-pause')), findsOneWidget, reason: 'пауза — одна, плавающая');
+    expect(find.byKey(const Key('warmup-position')), findsNothing);
+    expect(find.byKey(const Key('nr-distance')).hitTestable(), findsOneWidget);
     expect(find.byKey(const Key('nr-steer-center')), findsNothing, reason: 'во весь экран — без ряда кнопок');
+  });
+
+  testWidgets('workout runner readout and road start below the shared route', (tester) async {
+    GamePreset.set({'wu': '1'});
+    addTearDown(GamePreset.clear);
+    tester.view.padding = const FakeViewPadding(top: 30, bottom: 18);
+    final workout = ValueNotifier<WarmupStepInfo?>(WarmupStepInfo.fromJson({
+      'active': true, 'idx': 0, 'total': 3, 'title': 'Числовой забег', 'playedSteps': <int>[],
+    }));
+    addTearDown(workout.dispose);
+    await open(tester, workout: workout, screen: const Size(320, 568));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('nr-start')), findsNothing);
+    final rail = tester.getRect(find.byKey(const Key('warmup-position')));
+    final road = find.byKey(const Key('nr-road'));
+    final readout = tester.getRect(find.byKey(const Key('nr-readout-viewport')));
+    expect(rail.top, 30);
+    expect(tester.getRect(road).top, rail.bottom);
+    expect(readout.top, rail.bottom + 8);
+    expect(find.byKey(const Key('nr-distance')).hitTestable(), findsNothing);
+    expect(find.byKey(const Key('nr-clock')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('warmup-skip-step')).hitTestable(), findsOneWidget);
+    await tester.drag(road, const Offset(70, 0));
+    await tester.pump();
+    expect(road, findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   test('подсказка на дороге не выставляет галочку за нейтральный ряд', () {

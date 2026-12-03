@@ -442,7 +442,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 568);
       addTearDown(tester.view.reset);
-      final info = ValueNotifier<WarmupStepInfo?>(const WarmupStepInfo(idx: 0, total: 8, title: 'Pairs'));
+      final info = ValueNotifier<WarmupStepInfo?>(WarmupStepInfo.fromJson({
+        'active': true, 'idx': 2, 'total': 4, 'title': 'Pairs', 'playedSteps': [0],
+      }));
       addTearDown(info.dispose);
       Future<void> show({Widget? aux, bool fieldOnly = false, bool jewelPause = true, Brightness brightness = Brightness.light}) => tester.pumpWidget(MaterialApp(
         theme: applyUiTemplate(classicShellTheme(brightness), UiTemplate.aurora),
@@ -480,6 +482,13 @@ void main() {
       expect(tester.getCenter(skip).dy, closeTo(skipHeightPosition, 0.01));
       await show(fieldOnly: true);
       await tester.pumpAndSettle();
+      final strip = find.byKey(const Key('warmup-position'));
+      expect(tester.widget<WarmupProgressStrip>(strip).progress.segments, [
+        WarmupSegmentState.played, WarmupSegmentState.skipped,
+        WarmupSegmentState.active, WarmupSegmentState.pending,
+      ]);
+      expect(tester.getRect(strip).bottom,
+          tester.getRect(find.byKey(const Key('game-field'))).top);
       expect(tester.getCenter(pause).dx, closeTo(pausePosition, 0.01));
       expect(tester.getCenter(skip).dx, closeTo(skipPosition, 0.01));
       expect(tester.getCenter(pause).dy, closeTo(pauseHeightPosition, 0.01));

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/js_compat.dart' show jsNum;
 import '../../shell/l10n.dart';
+import '../../shell/warmup_step_bridge.dart';
 import '../runner/road.dart';
 import 'campaign.dart';
 import 'nr_material.dart';
@@ -123,7 +124,10 @@ class NumberRunReadoutPanel extends StatelessWidget {
             if (value.level != null)
               Flexible(child: NrCandy(text: value.level!.toUpperCase(), size: 15, height: 32, padding: 12, minWidth: 104)),
             const SizedBox(width: 8),
-            Expanded(flex: 2, child: _Progress(value: value.distance)),
+            Expanded(
+              flex: 2,
+              child: LocalExerciseProgress(child: _Progress(value: value.distance)),
+            ),
           ]),
         ),
         Semantics(

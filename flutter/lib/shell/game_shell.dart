@@ -269,38 +269,44 @@ class GameShell extends StatelessWidget {
     if (fieldOnly && fieldOnlyPauseBottom) {
       // Поле до краёв экрана (раннер: дорога под строкой статуса и полоской «домой»), пауза — в
       // безопасной зоне. Отступы для своих надписей игра берёт из MediaQuery.paddingOf.
+      final content = Stack(children: [
+        Positioned.fill(
+          child: LayoutBuilder(
+            key: const Key('game-field'),
+            builder: (context, c) => field(context, c.maxHeight),
+          ),
+        ),
+        SafeArea(child: Stack(children: [
+          Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
+          _positionFieldOnlyFooter(context, warmupSkip),
+        ])),
+      ]);
       return Scaffold(
-        body: _withFeedback(_withAnswerFeedback(Stack(children: [
+        body: _withFeedback(_withAnswerFeedback(
+          _withFullscreenWarmupProgress(context, content),
+        )),
+      );
+    }
+    if (fieldOnly) {
+      final content = SafeArea(
+        child: Stack(children: [
           Positioned.fill(
             child: LayoutBuilder(
               key: const Key('game-field'),
               builder: (context, c) => field(context, c.maxHeight),
             ),
           ),
-          SafeArea(child: Stack(children: [
-            Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
-            _positionFieldOnlyFooter(context, warmupSkip),
-          ])),
-        ]))),
+          Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
+          if (warmupSkip != null)
+            _positionFieldOnlyFooter(context, warmupSkip)
+          else
+            Positioned(top: 8, right: 12, child: _fieldOnlyPause(context)),
+        ]),
       );
-    }
-    if (fieldOnly) {
       return Scaffold(
-        body: _withFeedback(_withAnswerFeedback(SafeArea(
-          child: Stack(children: [
-            Positioned.fill(
-              child: LayoutBuilder(
-                key: const Key('game-field'),
-                builder: (context, c) => field(context, c.maxHeight),
-              ),
-            ),
-            Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
-            if (warmupSkip != null)
-              _positionFieldOnlyFooter(context, warmupSkip)
-            else
-              Positioned(top: 8, right: 12, child: _fieldOnlyPause(context)),
-          ]),
-        ))),
+        body: _withFeedback(_withAnswerFeedback(
+          _withFullscreenWarmupProgress(context, content),
+        )),
       );
     }
     final scheme = Theme.of(context).colorScheme;
@@ -435,6 +441,27 @@ class GameShell extends StatelessWidget {
           progress: progress,
         );
       },
+    );
+  }
+
+  Widget _withFullscreenWarmupProgress(BuildContext context, Widget content) {
+    if (intermission || WarmupSkipScope.stepInfoOf(context) == null) {
+      return content;
+    }
+    // Reserve a strip above the field rather than drawing over the game's
+    // own readouts. SafeArea consumes the status inset once; the content
+    // still owns its bottom safe area and the footer stays in place.
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: _headerProgress(context),
+          ),
+          Expanded(child: content),
+        ],
+      ),
     );
   }
 

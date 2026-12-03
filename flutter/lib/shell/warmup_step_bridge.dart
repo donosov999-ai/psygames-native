@@ -313,6 +313,31 @@ class WarmupSkipScope extends InheritedWidget {
       oldWidget.onSkip != onSkip || oldWidget.stepInfo != stepInfo;
 }
 
+/// Keep an exercise's own decorative progress until a real workout route is
+/// available. Preserve its layout when that route arrives so the field stays put.
+class LocalExerciseProgress extends StatelessWidget {
+  const LocalExerciseProgress({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final metadata = WarmupSkipScope.stepInfoOf(context);
+    if (metadata == null) return child;
+    return ValueListenableBuilder<WarmupStepInfo?>(
+      valueListenable: metadata,
+      child: child,
+      builder: (_, info, child) => Visibility(
+        visible: info?.progress == null,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: child!,
+      ),
+    );
+  }
+}
+
 class WarmupStepFrame extends StatefulWidget {
   const WarmupStepFrame({
     super.key, required this.info, required this.onSkip, required this.child,

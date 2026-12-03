@@ -20,6 +20,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/l10n.dart';
+import '../../shell/warmup_step_bridge.dart';
 
 class EyeStep {
   const EyeStep(this.key, this.pattern, this.dur, this.instrKey);
@@ -324,10 +325,16 @@ class EyeGymStage extends StatelessWidget {
             );
           }),
         ),
-        if (!preview) Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: LinearProgressIndicator(value: run.totalSec == 0 ? 1 : run.elapsed / run.totalSec),
-        ),
+        if (!preview)
+          LocalExerciseProgress(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: LinearProgressIndicator(
+                key: const Key('eye-gym-progress'),
+                value: run.totalSec == 0 ? 1 : run.elapsed / run.totalSec,
+              ),
+            ),
+          ),
       ],
     );
   }
