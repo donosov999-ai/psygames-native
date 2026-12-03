@@ -86,7 +86,21 @@ class SchulteSpeedStore implements LevelStore, StarsStore {
   Future<void> writeInt(String key, int value) => store.writeInt(key, value);
 
   @override
-  Future<Map<int, int>> readStars(String game) => store.readStars(game);
+  Future<Map<int, int>> readStars(String game) async {
+    final old = await store.readStars('schulte_table');
+    final current = await store.readStars(game);
+    final combined = <int, int>{
+      for (final entry in old.entries)
+        if (entry.key >= progressionFirstLevel && entry.key <= 999)
+          entry.key - progressionFirstLevel + 1: entry.value,
+    };
+    for (final entry in current.entries) {
+      if (entry.value > (combined[entry.key] ?? 0)) {
+        combined[entry.key] = entry.value;
+      }
+    }
+    return combined;
+  }
 
   @override
   Future<void> writeStars(String game, Map<int, int> stars) =>

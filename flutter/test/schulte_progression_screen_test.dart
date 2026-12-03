@@ -5,6 +5,7 @@ import 'package:psygames_flutter/games/schulte/progression_widgets.dart';
 import 'package:psygames_flutter/games/schulte/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -40,6 +41,42 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('schulte-sequence-goal')), findsOneWidget);
       expect(find.byKey(const Key('клетка63')), findsOneWidget);
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    },
+  );
+
+  testWidgets(
+    'speed map shows legacy timed stars without moving new progress',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'psygames_schulte_table_level_nzt48': '52',
+        'psygames_schulte_table_best_nzt48': '58',
+        'psygames_schulte_table_stars_nzt48': '{"18":2,"19":2,"35":3}',
+        'psygames_language': 'ru',
+      });
+      final state = await SharedState.open();
+      LevelLadder.newScreen();
+      await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('schulte-mode-speed')));
+      await tester.pump();
+      await tester.pump();
+      final speedTrail = tester.widget<LadderSetupTrail>(
+        find.byType(LadderSetupTrail),
+      );
+      expect(await speedTrail.ladder.stars(), {1: 2, 17: 3});
+      expect(state.get('psygames_schulte_table_level_nzt48'), '52');
+      expect(
+        state.get('psygames_schulte_table_stars_nzt48'),
+        '{"18":2,"19":2,"35":3}',
+      );
+      await tester.tap(find.byKey(const Key('schulte-mode-levels')));
+      await tester.pump();
+      final newTrail = tester.widget<LadderSetupTrail>(
+        find.byType(LadderSetupTrail),
+      );
+      expect(await newTrail.ladder.stars(), {18: 2});
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     },
   );

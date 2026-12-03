@@ -567,7 +567,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
               excludeSemantics: true,
               child: _SchulteBoard(game: _sample ?? g, preview: true),
             ),
-            trail: _isFree || _isSpeed
+            trail: _isFree
                 ? null
                 : LadderSetupTrail(
                     ladder: _ladder,

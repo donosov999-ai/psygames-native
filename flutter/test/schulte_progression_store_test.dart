@@ -71,4 +71,26 @@ void main() {
     await levels.writeStars('schulte_table', {18: 3});
     expect(await store.readStars('schulte_table'), {18: 3});
   });
+
+  test('legacy timed stars appear in speed without altering old or new ladder stars', () async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_schulte_table_level_nzt48': '60',
+      'psygames_schulte_table_best_nzt48': '72',
+      'psygames_schulte_table_stars_nzt48': '{"18":2,"19":2,"35":3}',
+      'psygames_schulte_table_speed_stars_nzt48': '{"2":3,"17":1}',
+    });
+    final state = await SharedState.open();
+    final storage = SharedLevelStore(state, profile: 'nzt48');
+    final speed = SchulteSpeedStore(storage);
+    final progression = SchulteProgressionStore(storage);
+    expect(await speed.readStars('schulte_table_speed'), {1: 2, 2: 3, 17: 3});
+    expect(await progression.readStars('schulte_table'), {18: 2});
+    await speed.writeStars('schulte_table_speed', {1: 3, 2: 3, 17: 3});
+    expect(await speed.readStars('schulte_table_speed'), {1: 3, 2: 3, 17: 3});
+    expect(
+      state.get('psygames_schulte_table_stars_nzt48'),
+      '{"18":2,"19":2,"35":3}',
+    );
+    expect(await progression.readStars('schulte_table'), {18: 2});
+  });
 }
