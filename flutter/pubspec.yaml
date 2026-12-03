@@ -344,6 +344,7 @@ flutter:
     - assets/proofreading/
     - assets/l10n/
     - assets/puzzles/
+    - assets/puzzles/previews/
     - assets/voice/
     - assets/voice/phoneme-pairs/
     - assets/spatial/

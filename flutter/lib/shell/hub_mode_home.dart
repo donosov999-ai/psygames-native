@@ -8,6 +8,7 @@ import '../games/math_sprint/model.dart' show sprintSeconds;
 import '../games/math_sprint/preferences.dart';
 import '../games/puzzles/engine.dart';
 import '../games/puzzles/ladder.dart';
+import '../games/puzzles/setup_preview.dart';
 import '../games/puzzles/step_title.dart';
 import '../games/traffic_jam/screen.dart' show loadTrafficJamBank;
 import 'aurora_glass.dart';
@@ -196,10 +197,34 @@ class _HubModeHomeState extends State<HubModeHome> {
 
   Widget _preview(BuildContext context) {
     final art = _mode.art;
-    return GameSetupPreview(
+    final fallback = Icon(_mode.icon, size: 56);
+    final cover = GameSetupPreview(
       key: const Key('hub-mode-home-preview'),
       art: art,
-      fallback: Icon(_mode.icon, size: 56),
+      fallback: fallback,
+    );
+    final puzzle = StandaloneGameHomes.puzzleMode(_mode.route);
+    if (puzzle == null) return cover;
+    return FutureBuilder(
+      future: _progress,
+      builder: (context, snapshot) {
+        final progress = snapshot.data;
+        if (progress == null || progress.steps.isEmpty) return cover;
+        final mode = PuzzleModes.all[puzzle];
+        if (mode == null) return cover;
+        final level = (_selectedLevel ?? progress.current).clamp(
+          1,
+          progress.steps.length,
+        );
+        return PuzzleSetupPreview(
+          key: ValueKey(puzzle),
+          mode: puzzle,
+          engineName: mode.engineName,
+          params: progress.steps[level - 1].params,
+          art: art,
+          fallback: fallback,
+        );
+      },
     );
   }
 

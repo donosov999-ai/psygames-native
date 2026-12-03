@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import '../../shell/direction_pad.dart';
-import '../../shell/game_play_surface.dart';
 import '../../shell/board_tile_style.dart';
 import 'package:flutter/material.dart';
 
@@ -665,18 +664,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     return _boardBox.width > 0 && _boardBox.width / cols < smallCellPt;
   }
 
-  NumberedTileMode? get _numberedTileMode => switch (_mode.engineName) {
-    'Twiddle' => NumberedTileMode.twiddle,
-    'Fifteen' => NumberedTileMode.fifteen,
-    _ => null,
-  };
+  NumberedTileMode? get _numberedTileMode =>
+      puzzleNumberedTiles(_mode.engineName);
 
   Map<int, Color> _surfaceColours(BuildContext context) =>
-      _numberedTileMode != null
-          ? {0: BoardTileStyle.of(context).colors.cellAlt}
-          : GamePlaySurface.usesCrystal(context)
-          ? puzzleBoardSurface(_mode.engineName, GamePlaySurface.paperOf(context), Theme.of(context).brightness)
-          : const {};
+      puzzleSurfaceColours(context, _mode.engineName);
 
   @override
   Widget build(BuildContext context) {

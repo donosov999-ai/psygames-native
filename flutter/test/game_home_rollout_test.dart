@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/shell/catalog_screen.dart';
 import 'package:psygames_flutter/shell/hub_art.dart';
@@ -137,7 +138,10 @@ void main() {
         }
         await t.tap(card);
         await t.pumpAndSettle();
-        await t.pump(const Duration(milliseconds: 50));
+        for (var i = 0; i < 50 && find.byKey(const Key('puzzle-setup-board')).evaluate().isEmpty; i++) {
+          await t.pump(const Duration(milliseconds: 32));
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+        }
       });
       final setup = t.widget<HubModeHome>(find.byType(HubModeHome));
       expect(setup.mode.levelKey, 'puzzles_same_game');
@@ -146,9 +150,18 @@ void main() {
       expect(trail.current, 4);
       final preset = find.byKey(const Key('hub-mode-selected-puzzle-board'));
       final oldName = t.widget<Text>(preset).data;
+      final preview = find.byKey(const Key('puzzle-setup-board'));
+      expect(preview, findsOneWidget);
+      expect(preview.hitTestable(), findsNothing);
+      PuzzlePainter painter() => t.widget<CustomPaint>(preview).painter! as PuzzlePainter;
+      final before = painter().engineSize;
+      final stateBefore = state.snapshot();
       trail.onPick(2);
       await t.pump();
       expect(t.widget<Text>(preset).data, isNot(oldName));
+      expect(painter().engineSize, isNot(before));
+      expect(state.snapshot(), stateBefore);
+      expect(opened, isEmpty);
       await t.runAsync(() async {
         await t.tap(find.byKey(const Key('hub-mode-home-start')));
         for (var i = 0; i < 30 && opened.isEmpty; i++) {

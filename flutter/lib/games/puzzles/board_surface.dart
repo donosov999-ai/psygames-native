@@ -1,6 +1,28 @@
 import 'package:flutter/material.dart';
 
+import '../../shell/board_tile_style.dart';
 import '../../shell/game_colors.dart';
+import '../../shell/game_play_surface.dart';
+import 'frame.dart' show NumberedTileMode;
+
+NumberedTileMode? puzzleNumberedTiles(String engineName) =>
+    switch (engineName) {
+      'Twiddle' => NumberedTileMode.twiddle,
+      'Fifteen' => NumberedTileMode.fifteen,
+      _ => null,
+    };
+
+Map<int, Color> puzzleSurfaceColours(BuildContext context, String engineName) {
+  if (puzzleNumberedTiles(engineName) != null) {
+    return {0: BoardTileStyle.of(context).colors.cellAlt};
+  }
+  if (!GamePlaySurface.usesCrystal(context)) return const {};
+  return puzzleBoardSurface(
+    engineName,
+    GamePlaySurface.paperOf(context),
+    Theme.of(context).brightness,
+  );
+}
 
 /// Tatham palette roles for decorative board surfaces, checked per mode.
 /// Ink, clues, gems and success/error colors keep the original value.

@@ -35,6 +35,7 @@ import 'package:psygames_flutter/shell/game_pet.dart';
 import 'package:psygames_flutter/shell/game_shell.dart' show GameExit;
 import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/hub_mode_home.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
@@ -746,6 +747,48 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox());
     closeCaptureHost();
+  });
+
+  testWidgets('capture passive Tatham level previews', (tester) async {
+    final previous = TathamEngine.debugLibraryPath;
+    TathamEngine.debugLibraryPath =
+        '${Directory.current.path}/build/tatham/${TathamEngine.libraryName}';
+    addTearDown(() => TathamEngine.debugLibraryPath = previous);
+    for (final (mode, title, id) in [
+      ('Twiddle', 'puzzlesTwiddle', 'twiddle'),
+      ('Tents', 'puzzlesTents', 'tents'),
+      ('Undead', 'puzzlesUndead', 'undead'),
+    ]) {
+      final route = '/games/puzzles?mode=$mode';
+      final key = await mount(
+        tester,
+        route,
+        (state) => HubModeHome(
+          mode: (
+            route: route,
+            name: L.t(title),
+            description: '',
+            art: null,
+            icon: Icons.extension,
+            level: 2,
+            levelKey: 'puzzles_$id',
+          ),
+          state: state,
+        ),
+        saves: {
+          'psygames_puzzles_${id}_level_nzt48': '2',
+          'psygames_puzzles_${id}_stars_nzt48': '{"1":2}',
+        },
+      );
+      final preview = find.byKey(const Key('puzzle-setup-board'));
+      expect(preview, findsOneWidget);
+      expect(preview.hitTestable(), findsNothing);
+      expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
+      expect(find.byType(PuzzlesScreen), findsNothing);
+      await frame(tester, key, '$id-setup-preview');
+      closeCaptureHost();
+    }
   });
 
   testWidgets('capture passive Kids Find level preview', (tester) async {
