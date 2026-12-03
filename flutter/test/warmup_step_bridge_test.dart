@@ -230,11 +230,8 @@ void main() {
       expect(tester.getRect(field), before);
     });
 
-    testWidgets('timed workout exercise shares the slot without a second strip', (tester) async {
-      final note = ValueNotifier<WarmupStepInfo?>(WarmupStepInfo.fromJson({
-        'active': true, 'idx': 1, 'total': 3, 'title': 'Тренировка',
-        'playedSteps': [0],
-      }));
+    testWidgets('timed workout exercise keeps the route in the one progress slot', (tester) async {
+      final note = ValueNotifier<WarmupStepInfo?>(null);
       addTearDown(note.dispose);
       await tester.pumpWidget(MaterialApp(home: WarmupStepFrame(
         info: note, onSkip: () => true,
@@ -245,10 +242,24 @@ void main() {
         ),
       )));
       final time = find.byKey(const Key('game-time-strip'));
-      expect(time, findsOneWidget);
-      expect(find.byKey(const Key('warmup-position')), findsNothing);
-      expect(tester.getRect(time).bottom,
-          tester.getRect(find.byKey(const Key('game-field'))).top);
+      final route = find.byKey(const Key('warmup-position'));
+      final field = find.byKey(const Key('game-field'));
+      final before = tester.getRect(field);
+      expect(time, findsNothing);
+      expect(route, findsNothing);
+      note.value = WarmupStepInfo.fromJson({
+        'active': true, 'idx': 1, 'total': 3, 'title': 'Тренировка',
+        'playedSteps': [0],
+      });
+      await tester.pump();
+      expect(time, findsNothing);
+      expect(tester.widget<WarmupProgressStrip>(route).progress.segments, [
+        WarmupSegmentState.played,
+        WarmupSegmentState.active,
+        WarmupSegmentState.pending,
+      ]);
+      expect(tester.getRect(field), before);
+      expect(tester.getRect(route).bottom, before.top);
     });
 
     testWidgets('без числа шагов пропуск не обещает открыть следующую игру', (tester) async {

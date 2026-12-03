@@ -415,12 +415,15 @@ class GameShell extends StatelessWidget {
 
   Widget _headerProgress(BuildContext context) {
     if (intermission) return const SizedBox.shrink();
-    final time = timeProgress;
-    if (time != null && time.totalMs > 0) {
-      return GameTimeStrip(key: const Key('game-time-strip'), progress: time);
-    }
     final step = WarmupSkipScope.stepInfoOf(context);
-    if (step == null) return const SizedBox.shrink();
+    if (step == null) {
+      final time = timeProgress;
+      return time != null && time.totalMs > 0
+          ? GameTimeStrip(key: const Key('game-time-strip'), progress: time)
+          : const SizedBox.shrink();
+    }
+    // Inside a workout this slot belongs to the whole route, including timed
+    // exercises. A game's own countdown can still be shown in its HUD.
     return ValueListenableBuilder<WarmupStepInfo?>(
       valueListenable: step,
       builder: (context, info, _) {
