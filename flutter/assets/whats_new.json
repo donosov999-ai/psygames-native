@@ -1,6 +1,20 @@
 {
  "entries": [
   {
+   "version": "2.74.16",
+   "date": "2026-12-03",
+   "en": [
+    "Schulte Tables add levels 19–58 with up to four independent sequences, letters and pictograms",
+    "Try new N-back practices, including color, sound, backward blocks and arithmetic",
+    "Profile ranks now continue past Cyberbrain up to level 100"
+   ],
+   "ru": [
+    "В таблицах Шульте появились уровни 19–58: до четырёх независимых рядов, буквы и пиктограммы",
+    "В N-back добавлены тренировки с цветом, звуком, обратным порядком и арифметикой",
+    "Ранги профиля продолжаются после «Кибермозга» до 100-го уровня"
+   ]
+  },
+  {
    "version": "2.74.15",
    "date": "2026-12-03",
    "en": [

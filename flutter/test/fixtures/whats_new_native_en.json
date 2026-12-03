@@ -7,6 +7,15 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.16",
+   "date": "2026-12-03",
+   "items": [
+    "Schulte Tables add levels 19–58 with up to four independent sequences, letters and pictograms",
+    "Try new N-back practices, including color, sound, backward blocks and arithmetic",
+    "Profile ranks now continue past Cyberbrain up to level 100"
+   ]
+  },
+  {
    "version": "v2.74.15",
    "date": "2026-12-03",
    "items": [
