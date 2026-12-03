@@ -7,6 +7,24 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.15",
+   "date": "2026-12-03",
+   "items": [
+    "N-back has boards up to 9×9, changing look-back depth and new look-alike repeats on later levels",
+    "Preview and resume unfinished Picture Pairs and Memory Palace sessions",
+    "Start the Night Workout directly from Relaxation"
+   ]
+  },
+  {
+   "version": "v2.74.14",
+   "date": "2026-12-03",
+   "items": [
+    "Game setup screens show a real board or task example before you start",
+    "N-back makes the current number of steps to look back easier to see",
+    "Workouts show completed, skipped and current steps on one progress bar"
+   ]
+  },
+  {
    "version": "v2.74.13",
    "date": "2026-12-03",
    "items": [
