@@ -246,6 +246,10 @@ class _PosnerScreenState extends State<PosnerScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/posner', state: widget.state, ladder: _ladder,
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: PosnerBoxes(trial: posnerDemoTrials().first, cueShown: false, preview: true),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -286,11 +290,13 @@ class PosnerBoxes extends StatelessWidget {
     required this.trial,
     this.cueShown = true,
     this.targetShown = true,
+    this.preview = false,
   });
 
   final PosnerTrial? trial;
   final bool cueShown;
   final bool targetShown;
+  final bool preview;
 
   Widget _box(BuildContext context, PosnerSide side) {
     final t = trial;
@@ -298,7 +304,7 @@ class PosnerBoxes extends StatelessWidget {
     final cueHere = cueShown && t?.cueDir == side;
     final targetHere = targetShown && t?.targetSide == side;
     return Container(
-      key: Key('posner-box-${side.name}'),
+      key: Key('${preview ? 'setup-' : ''}posner-box-${side.name}'),
       width: 96,
       height: 120,
       decoration: BoxDecoration(
@@ -312,7 +318,7 @@ class PosnerBoxes extends StatelessWidget {
       child: Center(
         child: targetHere
             ? Container(
-                key: Key('posner-target-${side.name}'),
+                key: Key('${preview ? 'setup-' : ''}posner-target-${side.name}'),
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(

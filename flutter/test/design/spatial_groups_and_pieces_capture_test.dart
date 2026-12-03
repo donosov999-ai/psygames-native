@@ -213,6 +213,25 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture thirteen attention game previews', (tester) async {
+    LevelRules.debugSetTable({});
+    addTearDown(() => LevelRules.debugSetTable(null));
+    for (final slug in [
+      'ant', 'choice-rt', 'cpt', 'flanker', 'go-no-go', 'inhibition',
+      'posner', 'simon', 'stop-signal', 'stroop', 'stroop-emotional',
+      'switching-task', 'targets',
+    ]) {
+      final route = '/games/$slug';
+      GamePreset.set({'hubModePicked': '1'});
+      final home = await mount(tester, route, HybridApp.native[route]!);
+      expect(find.byKey(Key('attention-preview-$slug')), findsOneWidget);
+      expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
+      await frame(tester, home, 'setup-$slug');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture four separate Sudoku family fields', (tester) async {
     for (final (label, proof) in [
       ('cats', 'cats-setup-field'),

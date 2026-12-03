@@ -247,6 +247,14 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
         setupLead: home ? AttentionHomeLead(
           route: '/games/stroop-emotional', state: widget.state, ladder: _ladder,
           iconArt: 'stroop_emotional',
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _EmotionalWord(
+              word: w.byValence[Valence.neutral]?.firstOrNull ??
+                  w.byValence.values.expand((words) => words).firstOrNull ?? '',
+              ink: 'blue',
+            ),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -277,6 +285,21 @@ Color _hex(String hex) => Color(int.parse(hex.substring(1), radix: 16) | 0xFF000
 
 const Color _good = Color(0xFF22C55E);
 const Color _bad = Color(0xFFEF4444);
+
+class _EmotionalWord extends StatelessWidget {
+  const _EmotionalWord({required this.word, required this.ink, this.wordKey});
+
+  final String word, ink;
+  final Key? wordKey;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    word,
+    key: wordKey,
+    textAlign: TextAlign.center,
+    style: TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: _hex(emoColorHex[ink]!)),
+  );
+}
 
 class _Field extends StatelessWidget {
   const _Field({
@@ -411,15 +434,10 @@ class _Field extends StatelessWidget {
                 ),
                 child: Center(
                   child: game.stimulusShown
-                      ? Text(
-                          t.word,
-                          key: const Key('emostroop-word'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 40,
-                            fontWeight: FontWeight.w800,
-                            color: _hex(emoColorHex[t.color]!),
-                          ),
+                      ? _EmotionalWord(
+                          word: t.word,
+                          ink: t.color,
+                          wordKey: const Key('emostroop-word'),
                         )
                       : const Text('•', style: TextStyle(fontSize: 36)),
                 ),

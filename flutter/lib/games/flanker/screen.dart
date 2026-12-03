@@ -287,6 +287,15 @@ class _FlankerScreenState extends State<FlankerScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/flanker', state: widget.state, ladder: _ladder,
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: FlankerRow(
+              preview: true,
+              trial: flankerDemoTrials().firstWhere((t) => t.kind == FlankerKind.incongruent),
+              gapPx: g.params.gapPx,
+              centerColor: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -496,11 +505,13 @@ class FlankerRow extends StatelessWidget {
     required this.trial,
     required this.gapPx,
     required this.centerColor,
+    this.preview = false,
   });
 
   final FlankerTrial trial;
   final double gapPx;
   final Color centerColor;
+  final bool preview;
 
   Widget _arrow(FlankerDirection d, double size, Color color) => Icon(
     d == FlankerDirection.left ? Icons.arrow_back : Icons.arrow_forward,
@@ -529,14 +540,14 @@ class FlankerRow extends StatelessWidget {
       ],
     );
     return Row(
-      key: const Key('flanker-row'),
+      key: Key(preview ? 'setup-flanker-row' : 'flanker-row'),
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         side(0),
         // Цель крупнее флангов: 56 против 36, как в веб-версии.
         Container(
-          key: const Key('flanker-stimulus'),
+          key: Key(preview ? 'setup-flanker-stimulus' : 'flanker-stimulus'),
           child: _arrow(trial.center, 56, centerColor),
         ),
         SizedBox(width: gapPx),

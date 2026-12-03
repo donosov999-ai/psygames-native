@@ -206,6 +206,15 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
         setupLead: home ? AttentionHomeLead(
           route: '/games/go-no-go', state: widget.state, ladder: _ladder,
           iconArt: 'go_no_go',
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final (index, stimulus) in GoNoGoStim.values.indexed) ...[
+                if (index != 0) const SizedBox(width: 20),
+                GoNoGoStimulus(stim: stimulus, preview: true),
+              ],
+            ]),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -247,20 +256,21 @@ const Color _nogoColor = Color(0xFFEF4444);
 /// правду о виде стимула: форма здесь несёт смысл (круг ≠ квадрат), и разойдись
 /// они — человек учился бы различать не то.
 class GoNoGoStimulus extends StatelessWidget {
-  const GoNoGoStimulus({super.key, required this.stim});
+  const GoNoGoStimulus({super.key, required this.stim, this.preview = false});
 
   final GoNoGoStim stim;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => switch (stim) {
         GoNoGoStim.go => Container(
-            key: const Key('gonogo-go'),
+            key: Key(preview ? 'setup-gonogo-go' : 'gonogo-go'),
             width: 140,
             height: 140,
             decoration: const BoxDecoration(color: _goColor, shape: BoxShape.circle),
           ),
         GoNoGoStim.nogo => Container(
-            key: const Key('gonogo-nogo'),
+            key: Key(preview ? 'setup-gonogo-nogo' : 'gonogo-nogo'),
             width: 140,
             height: 140,
             decoration: BoxDecoration(

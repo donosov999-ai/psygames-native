@@ -241,6 +241,14 @@ class _AntScreenState extends State<AntScreen> {
         setupLead: home ? AttentionHomeLead(
           route: '/games/ant', state: widget.state, ladder: _ladder,
           iconArt: 'ant',
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: AntField(
+              trial: antDemoTrials().last,
+              cueVisible: false,
+              preview: true,
+            ),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -279,28 +287,31 @@ class AntField extends StatelessWidget {
     required this.trial,
     this.cueVisible = true,
     this.targetShown = true,
+    this.preview = false,
   });
 
   final AntTrial trial;
   final bool cueVisible;
   final bool targetShown;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           AntRow(
-            slot: 'top',
+            slot: preview ? 'setup-top' : 'top',
             active: trial.pos == Position.top,
             trial: trial,
             cueVisible: cueVisible,
             targetShown: targetShown,
           ),
           const SizedBox(height: 24),
-          const Text('+', key: Key('ant-fixation'), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+          Text('+', key: Key(preview ? 'setup-ant-fixation' : 'ant-fixation'),
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
           const SizedBox(height: 24),
           AntRow(
-            slot: 'bottom',
+            slot: preview ? 'setup-bottom' : 'bottom',
             active: trial.pos == Position.bottom,
             trial: trial,
             cueVisible: cueVisible,

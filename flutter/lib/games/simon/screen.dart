@@ -247,6 +247,14 @@ class _SimonScreenState extends State<SimonScreen> {
         setupLead: home ? AttentionHomeLead(
           route: '/games/simon', state: widget.state, ladder: _ladder,
           iconArt: 'simon',
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: 320,
+              height: 160,
+              child: SimonStimulus(trial: simonDemoTrials().last, preview: true),
+            ),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -292,12 +300,14 @@ class SimonStimulus extends StatelessWidget {
     this.shown = true,
     this.border,
     this.thick = false,
+    this.preview = false,
   });
 
   final SimonTrial trial;
   final bool shown;
   final Color? border;
   final bool thick;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -332,7 +342,7 @@ class SimonStimulus extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 30),
                 child: Container(
-                  key: Key('simon-stimulus-${trial.position.name}'),
+                  key: Key('${preview ? 'setup-' : ''}simon-stimulus-${trial.position.name}'),
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(

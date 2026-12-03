@@ -230,6 +230,9 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
         setupLead: home ? AttentionHomeLead(
           route: '/games/choice-rt', state: widget.state, ladder: _ladder,
           iconArt: 'choice_rt',
+          preview: _ChoiceRtGlyph(
+            icon: choiceGlyphIcon(g.params.glyph, g.params.dirs.first),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -266,6 +269,21 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
 
 const Color _good = Color(0xFF22C55E);
 const Color _bad = Color(0xFFEF4444);
+
+class _ChoiceRtGlyph extends StatelessWidget {
+  const _ChoiceRtGlyph({required this.icon, this.glyphKey});
+
+  final IconData icon;
+  final Key? glyphKey;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    icon,
+    key: glyphKey,
+    size: 72,
+    color: GamePlaySurface.boardOf(context).onCell,
+  );
+}
 
 /// Знак направления: три начертания, одно на уровень.
 IconData choiceGlyphIcon(ChoiceGlyph glyph, ChoiceDirection d) {
@@ -414,10 +432,11 @@ class _Field extends StatelessWidget {
                           child: !game.stimulusShown
                               ? const Text('•', style: TextStyle(fontSize: 36))
                               : stim == null
-                                  ? Icon(Icons.circle_outlined,
-                                      key: const Key('choicert-neutral'), size: 72, color: board.onCell)
-                                  : Icon(choiceGlyphIcon(game.params.glyph, stim),
-                                      key: Key('choicert-stim-${stim.name}'), size: 72, color: board.onCell),
+                                  ? const _ChoiceRtGlyph(
+                                      icon: Icons.circle_outlined, glyphKey: Key('choicert-neutral'))
+                                  : _ChoiceRtGlyph(
+                                      icon: choiceGlyphIcon(game.params.glyph, stim),
+                                      glyphKey: Key('choicert-stim-${stim.name}')),
                         ),
                       ),
                       if (flash != null)

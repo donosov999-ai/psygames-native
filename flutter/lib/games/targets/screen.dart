@@ -292,6 +292,28 @@ class _TargetsScreenState extends State<TargetsScreen> {
     ];
   }
 
+  Widget _setupField(TargetsGame game) {
+    final previous = game.mode == TargetsMode.joker ? targetColors.first : null;
+    final round = buildRoundColors(
+      numSquares: game.params.numSquares,
+      mode: game.mode,
+      wantTarget: true,
+      prevColor: previous,
+      rnd: Random(5371 + game.level).nextDouble,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        FittedBox(fit: BoxFit.scaleDown, child: TargetsRow(round: round, keyPrefix: 'setup-')),
+        if (previous != null) ...[
+          const SizedBox(height: 8),
+          _PreviousCircle(color: previous, preview: true),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = _game;
@@ -328,6 +350,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/targets', state: widget.state, ladder: _ladder, iconArt: 'targets',
+          preview: _setupField(g),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -351,9 +374,10 @@ Color _hex(String hex) => Color(int.parse(hex.substring(1), radix: 16) | 0xFF000
 /// же картинку, а не «похожую»: цель здесь — СОВПАДЕНИЕ цвета круга с одним из
 /// квадратов, и своя раскладка в разборе легко перестала бы это показывать.
 class TargetsRow extends StatelessWidget {
-  const TargetsRow({super.key, required this.round});
+  const TargetsRow({super.key, required this.round, this.keyPrefix = ''});
 
   final TargetsRound round;
+  final String keyPrefix;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -361,11 +385,33 @@ class TargetsRow extends StatelessWidget {
         spacing: 12,
         runSpacing: 12,
         children: [
-          TargetsShape(color: round.circle, round: true, id: 'circle', dy: 0),
+          TargetsShape(color: round.circle, round: true, id: '${keyPrefix}circle', dy: 0),
           for (var i = 0; i < round.squares.length; i += 1)
-            TargetsShape(color: round.squares[i], round: false, id: '$i', dy: 0),
+            TargetsShape(color: round.squares[i], round: false, id: '$keyPrefix$i', dy: 0),
         ],
       );
+}
+
+class _PreviousCircle extends StatelessWidget {
+  const _PreviousCircle({required this.color, this.preview = false});
+
+  final String color;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Flexible(child: Text(L.t('label_prev_circle'), style: Theme.of(context).textTheme.bodySmall)),
+      const SizedBox(width: 8),
+      Container(
+        key: Key(preview ? 'targets-setup-prev-circle' : 'targets-prev-circle'),
+        width: 18,
+        height: 18,
+        decoration: BoxDecoration(color: _hex(color), shape: BoxShape.circle),
+      ),
+    ],
+  );
 }
 
 class _Field extends StatelessWidget {
@@ -500,19 +546,7 @@ class _Field extends StatelessWidget {
               SizedBox(
                 height: 28,
                 child: mode == TargetsMode.joker && prevCircle != null
-                    ? Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(L.t('label_prev_circle'), style: Theme.of(context).textTheme.bodySmall),
-                          const SizedBox(width: 8),
-                          Container(
-                            key: const Key('targets-prev-circle'),
-                            width: 18,
-                            height: 18,
-                            decoration: BoxDecoration(color: _hex(prevCircle!), shape: BoxShape.circle),
-                          ),
-                        ],
-                      )
+                    ? _PreviousCircle(color: prevCircle!)
                     : const SizedBox.shrink(),
               ),
               // Правило не пропадает, пока идёт партия: на уровне 1 человек видит три фигуры и

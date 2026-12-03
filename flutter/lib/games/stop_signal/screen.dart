@@ -256,6 +256,10 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
         setupLead: home ? AttentionHomeLead(
           route: '/games/stop-signal', state: widget.state, ladder: _ladder,
           iconArt: 'stop_signal',
+          preview: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: StopSignalStimulus(stop: true, preview: true),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -330,22 +334,23 @@ String _doubtText(StopSignalStrings text, SsrtEstimate est) {
 /// а ОТМЕНИТЬ начатое — в этом вся разница со «жми и держись». Разбор со своей
 /// картинкой мог бы показать их рядом, и тогда объяснялась бы другая задача.
 class StopSignalStimulus extends StatelessWidget {
-  const StopSignalStimulus({super.key, required this.stop});
+  const StopSignalStimulus({super.key, required this.stop, this.preview = false});
 
   /// true — кадр со знаком «стоп», false — кадр с GO.
   final bool stop;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => stop
       ? Container(
-          key: const Key('stopsignal-stop'),
+          key: Key(preview ? 'setup-stopsignal-stop' : 'stopsignal-stop'),
           width: 150,
           height: 150,
           decoration: const BoxDecoration(color: _stopRed, shape: BoxShape.circle),
           child: const Icon(Icons.pan_tool, size: 72, color: Colors.white),
         )
       : Icon(Icons.arrow_forward,
-          key: const Key('stopsignal-go'),
+          key: Key(preview ? 'setup-stopsignal-go' : 'stopsignal-go'),
           size: 96,
           color: Theme.of(context).colorScheme.primary);
 }

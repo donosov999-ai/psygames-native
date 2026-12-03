@@ -313,6 +313,21 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
         setupLead: home ? AttentionHomeLead(
           route: '/games/switching-task', state: widget.state, ladder: _ladder,
           iconArt: 'switching_task',
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _CueBadge(meta: taskMeta(_mode, 0), isSwitch: false, preview: true),
+                const SizedBox(height: 8),
+                _SwitchStimulus(
+                  stimulusKey: const Key('switching-setup-stimulus'),
+                  text: genStim(_mode, () => .31).full,
+                  border: Theme.of(context).dividerColor,
+                ),
+              ],
+            ),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -489,26 +504,14 @@ class _Field extends StatelessWidget {
                   children: [
                     _DecoyRow(glyphs: t.decoys.take(2).toList()),
                     const SizedBox(height: 12),
-                    Container(
-                      width: 200,
-                      height: 132,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          width: 2,
-                          color: switch (flash) {
+                    _SwitchStimulus(
+                      stimulusKey: const Key('switching-stimulus'),
+                      text: shown ? t.full : '',
+                      border: switch (flash) {
                             SwitchOutcome.hit => const Color(0xFF22C55E),
                             SwitchOutcome.wrong || SwitchOutcome.miss => const Color(0xFFF43F5E),
                             null => Theme.of(context).dividerColor,
-                          },
-                        ),
-                      ),
-                      child: Text(
-                        shown ? t.full : '',
-                        key: const Key('switching-stimulus'),
-                        style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w800),
-                      ),
+                      },
                     ),
                     const SizedBox(height: 12),
                     _DecoyRow(glyphs: t.decoys.skip(2).toList()),
@@ -522,10 +525,35 @@ class _Field extends StatelessWidget {
   }
 }
 
+class _SwitchStimulus extends StatelessWidget {
+  const _SwitchStimulus({required this.text, required this.border, this.stimulusKey});
+
+  final Key? stimulusKey;
+  final String text;
+  final Color border;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 200,
+    height: 132,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(width: 2, color: border),
+    ),
+    child: Text(
+      text,
+      key: stimulusKey,
+      style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w800),
+    ),
+  );
+}
+
 class _CueBadge extends StatelessWidget {
-  const _CueBadge({required this.meta, required this.isSwitch});
+  const _CueBadge({required this.meta, required this.isSwitch, this.preview = false});
   final TaskMeta meta;
   final bool isSwitch;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -538,7 +566,7 @@ class _CueBadge extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               '${L.t('judgeCue')}: ${meta.cue}',
-              key: const Key('switching-cue'),
+              key: Key(preview ? 'switching-setup-cue' : 'switching-cue'),
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
             ),
             // ↻ появляется только когда задача сменилась — это и есть тот сигнал,

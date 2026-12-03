@@ -288,6 +288,10 @@ class _StroopScreenState extends State<StroopScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/stroop', state: widget.state, ladder: _ladder,
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _StroopWord(trial: stroopDemoTrials(g.palette)[1].trial),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -341,6 +345,21 @@ String stroopWord(StroopColor c) {
 
 Color _hex(String hex) =>
     Color(int.parse(hex.substring(1), radix: 16) | 0xFF000000);
+
+class _StroopWord extends StatelessWidget {
+  const _StroopWord({required this.trial, this.wordKey});
+
+  final StroopTrial trial;
+  final Key? wordKey;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    stroopWord(trial.word),
+    key: wordKey,
+    textAlign: TextAlign.center,
+    style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: _hex(trial.ink.hex)),
+  );
+}
 
 class _Field extends StatelessWidget {
   const _Field({
@@ -481,15 +500,9 @@ class _Field extends StatelessWidget {
             children: [
               _DecoyRow(glyphs: decoys.take(2).toList()),
               const SizedBox(height: 12),
-              Text(
-                stroopWord(t.word),
-                key: const Key('stroop-stimulus'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 44,
-                  fontWeight: FontWeight.w800,
-                  color: _hex(t.ink.hex),
-                ),
+              _StroopWord(
+                trial: t,
+                wordKey: const Key('stroop-stimulus'),
               ),
               const SizedBox(height: 12),
               // Правило пробы — под стимулом: часть проб идёт по другому правилу,

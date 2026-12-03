@@ -275,6 +275,7 @@ class _CptScreenState extends State<CptScreen> {
     final m = g.metrics;
     final left = (g.durationSec - g.elapsedSec).clamp(0, g.durationSec.toDouble());
     final home = showPersonalGameHome(_phase == CptPhase.ready);
+    final example = home ? cptDemoTrials(g.params).first.stim : null;
     void startLevel(int? level) {
       setState(() {
         if (level != null) _ladder.selectForSetup(level);
@@ -318,6 +319,10 @@ class _CptScreenState extends State<CptScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/cpt', state: widget.state, ladder: _ladder, iconArt: 'cpt',
+          preview: example == null ? null : FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _CptGlyph(letter: example.letter, color: example.color),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -465,14 +470,10 @@ class _Field extends StatelessWidget {
                   height: 160,
                   child: Center(
                     child: (letterVisible && t != null)
-                        ? Text(
-                            t.letter,
-                            key: Key('cpt-letter-${t.letter}-${t.color.name}'),
-                            style: TextStyle(
-                              fontSize: 120,
-                              fontWeight: FontWeight.w800,
-                              color: cptColorHex[t.color],
-                            ),
+                        ? _CptGlyph(
+                            letter: t.letter,
+                            color: t.color,
+                            glyphKey: Key('cpt-letter-${t.letter}-${t.color.name}'),
                           )
                         : const SizedBox.shrink(key: Key('cpt-blank')),
                   ),
@@ -492,6 +493,25 @@ class _Field extends StatelessWidget {
         );
     }
   }
+}
+
+class _CptGlyph extends StatelessWidget {
+  const _CptGlyph({required this.letter, required this.color, this.glyphKey});
+
+  final String letter;
+  final StimColor color;
+  final Key? glyphKey;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    letter,
+    key: glyphKey,
+    style: TextStyle(
+      fontSize: 120,
+      fontWeight: FontWeight.w800,
+      color: cptColorHex[color],
+    ),
+  );
 }
 
 class _TapButton extends StatelessWidget {

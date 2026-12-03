@@ -299,6 +299,18 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
         ladder: _ladder,
         setupLead: home ? AttentionHomeLead(
           route: '/games/inhibition', state: widget.state, ladder: _ladder,
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _mode == SubMode.mixed
+                ? const Row(mainAxisSize: MainAxisSize.min, children: [
+                    InhibitionStimulus.fixed(gng: GngStim.go, preview: true),
+                    SizedBox(width: 14),
+                    InhibitionStimulus.fixed(ss: SsSignal.stop, preview: true),
+                  ])
+                : _mode == SubMode.goNoGo
+                    ? const InhibitionStimulus.fixed(gng: GngStim.go, preview: true)
+                    : const InhibitionStimulus.fixed(ss: SsSignal.stop, preview: true),
+          ),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
@@ -476,27 +488,31 @@ class _Field extends StatelessWidget {
 /// Сам стимул. Ключ фигуры называет, ЧТО сейчас на экране: пробе этого хватает,
 /// чтобы играть по правилам, не заглядывая в модель.
 class InhibitionStimulus extends StatelessWidget {
-  const InhibitionStimulus({super.key, required this.game}) : gng = null, ss = null;
+  const InhibitionStimulus({super.key, required this.game})
+      : gng = null, ss = null, preview = false;
 
   /// Стимул БЕЗ партии — для разбора: там партии ещё нет, а показать надо ровно
   /// те же четыре вида, что увидит человек.
-  const InhibitionStimulus.fixed({super.key, this.gng, this.ss}) : game = null;
+  const InhibitionStimulus.fixed({super.key, this.gng, this.ss, this.preview = false})
+      : game = null;
 
   final InhibitionGame? game;
   final GngStim? gng;
   final SsSignal? ss;
+  final bool preview;
 
   TrialKind get _kind => game?.kind ?? (gng != null ? TrialKind.gng : TrialKind.ss);
 
   @override
   Widget build(BuildContext context) {
     final game = this.game;
+    Key key(String stimulus) => Key('${preview ? 'setup-' : ''}$stimulus');
     if (_kind == TrialKind.gng) {
       final stim = game?.gngStim ?? gng;
       if (stim == null) return const SizedBox(width: 160, height: 160, key: Key('inhibition-blank'));
       final go = stim == GngStim.go;
       return Container(
-        key: Key(go ? 'inhibition-gng-go' : 'inhibition-gng-nogo'),
+        key: key(go ? 'inhibition-gng-go' : 'inhibition-gng-nogo'),
         width: 160,
         height: 160,
         decoration: BoxDecoration(
@@ -512,7 +528,7 @@ class InhibitionStimulus extends StatelessWidget {
         return const SizedBox(width: 160, height: 160, key: Key('inhibition-blank'));
       case SsSignal.go:
         return Container(
-          key: const Key('inhibition-ss-go'),
+          key: key('inhibition-ss-go'),
           width: 160,
           height: 160,
           alignment: Alignment.center,
@@ -521,7 +537,7 @@ class InhibitionStimulus extends StatelessWidget {
         );
       case SsSignal.stop:
         return Container(
-          key: const Key('inhibition-ss-stop'),
+          key: key('inhibition-ss-stop'),
           width: 160,
           height: 160,
           alignment: Alignment.center,
