@@ -10,7 +10,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() async => L.load('ru'));
+  const locale = String.fromEnvironment(
+    'SCHULTE_TEST_LOCALE',
+    defaultValue: 'ru',
+  );
+  const fontPercent = int.fromEnvironment(
+    'SCHULTE_FONT_PERCENT',
+    defaultValue: 100,
+  );
+  const dark = bool.fromEnvironment('SCHULTE_TEST_DARK');
+  setUpAll(() async => L.load(locale));
 
   testWidgets('device: complete a Schulte level', (tester) async {
     const level = int.fromEnvironment('SCHULTE_TEST_LEVEL', defaultValue: 52);
@@ -18,11 +27,26 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'psygames_schulte_table_progression_level_nzt48': '$level',
       'psygames_schulte_table_progression_best_nzt48': '$level',
-      'psygames_language': 'ru',
+      'psygames_language': locale,
     });
     final state = await SharedState.open();
     LevelLadder.newScreen();
-    await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: dark ? ThemeData.dark() : ThemeData.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(fontPercent / 100)),
+          child: Directionality(
+            textDirection: locale == 'ar'
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            child: child!,
+          ),
+        ),
+        home: SchulteScreen(state: state),
+      ),
+    );
     await tester.pump();
     for (
       var attempt = 0;
