@@ -334,6 +334,9 @@ void main() {
       final timeUp = L.f('schulteResultTimeUp', {'limit': limit});
       final timer = find.byType(GameTimeStrip);
       await openAt(tester, 19);
+      await tester.ensureVisible(find.byKey(const Key('schulte-mode-speed')));
+      await tester.tap(find.byKey(const Key('schulte-mode-speed')));
+      await tester.pumpAndSettle();
       expect(find.text('${L.t('time')}: $limit'), findsOneWidget);
       expect(timer, findsNothing, reason: 'ход времени не показан до начала');
       await tester.tap(find.text(L.t('start')));
@@ -399,7 +402,7 @@ void main() {
     },
   );
 
-  testWidgets('🔴 на 19-м до партии — карточка правила «время на таблицу»', (
+  testWidgets('новый 19-й показывает 8×8 без старой карточки таймера', (
     tester,
   ) async {
     await tester.runAsync(LevelRules.load);
@@ -407,8 +410,8 @@ void main() {
     await tester.pump();
     expect(
       find.text(L.t('lr_schulte_table_timelimit_title')),
-      findsOneWidget,
-      reason: 'новая механика объявлена до партии, как у остальных игр с правилами уровня',
+      findsNothing,
+      reason: 'старая карточка таймера не относится к новой лестнице',
     );
   });
 }
