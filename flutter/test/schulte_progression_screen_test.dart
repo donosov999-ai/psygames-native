@@ -121,6 +121,10 @@ void main() {
   testWidgets('pictogram sequence remains visible while playing', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
       'psygames_schulte_table_progression_level_nzt48': '49',
       'psygames_schulte_table_progression_best_nzt48': '49',
@@ -139,6 +143,16 @@ void main() {
       find.descendant(of: chain, matching: find.byType(SchultePictogram)),
       findsNWidgets(25),
     );
+    final visibleArea = tester.getRect(chain);
+    for (final element
+        in find
+            .descendant(of: chain, matching: find.byType(SchultePictogram))
+            .evaluate()) {
+      final rect = tester.getRect(find.byWidget(element.widget));
+      expect(visibleArea.contains(rect.topLeft), isTrue);
+      expect(rect.right, lessThanOrEqualTo(visibleArea.right + .01));
+      expect(rect.bottom, lessThanOrEqualTo(visibleArea.bottom + .01));
+    }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
   });

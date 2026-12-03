@@ -212,26 +212,38 @@ class SequenceChain extends StatelessWidget {
   final bool preview;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      key: ValueKey('schulte-chain-$row'),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '${row + 1}${_arrow(board.direction(row))}  ',
-          textDirection: TextDirection.ltr,
+  Widget build(BuildContext context) {
+    final children = <Widget>[
+      Text(
+        '${row + 1}${_arrow(board.direction(row))}  ',
+        textDirection: TextDirection.ltr,
+      ),
+      for (final sign in _signs())
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: _sign(sign, 14),
         ),
-        for (final sign in _signs())
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: _sign(sign, 14),
-          ),
-        if (preview && _rule() != null)
-          Text(_rule()!, textDirection: TextDirection.ltr),
-      ],
-    ),
-  );
+      if (preview && _rule() != null)
+        Text(_rule()!, textDirection: TextDirection.ltr),
+    ];
+    if (!preview &&
+        board.level.rows[row].signs.any((sign) => sign.picture != null)) {
+      return Wrap(
+        key: ValueKey('schulte-chain-$row'),
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: children,
+      );
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        key: ValueKey('schulte-chain-$row'),
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
 
   String? _rule() => switch (board.level.rows[row].hint) {
     RowHint.stepOne => '+1',

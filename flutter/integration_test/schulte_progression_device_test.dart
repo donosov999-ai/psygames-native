@@ -48,14 +48,20 @@ void main() {
         .widgetList<SequenceTile>(find.byType(SequenceTile))
         .toList();
     final board = tiles.first.board;
-    expect(board.cells.length, 36);
+    final total = board.level.side * board.level.side;
+    expect(board.cells.length, total);
     final original = List.of(board.cells);
-    final wrong = tiles.indexWhere((tile) => tile.cell.row != board.active);
+    final target = board.target;
+    var wrong = tiles.indexWhere((tile) => tile.cell.row != board.active);
+    if (wrong < 0) {
+      wrong = tiles.indexWhere((tile) => tile.cell.face != target);
+    }
     await tester.tap(find.byKey(Key('клетка$wrong')));
     await tester.pump();
     expect(board.active, 0);
+    expect(board.target, target);
     expect(board.cells, original);
-    for (var turn = 0; turn < 36; turn++) {
+    for (var turn = 0; turn < total; turn++) {
       tiles = tester
           .widgetList<SequenceTile>(find.byType(SequenceTile))
           .toList();
@@ -76,7 +82,7 @@ void main() {
     }
     await tester.pump();
     expect(board.done, isTrue);
-    debugPrint('Schulte level $level: 36 hits completed');
+    debugPrint('Schulte level $level: $total hits completed');
     if (level < 58) {
       expect(
         state.get('psygames_schulte_table_progression_level_nzt48'),
