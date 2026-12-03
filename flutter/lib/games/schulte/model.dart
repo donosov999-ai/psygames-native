@@ -12,6 +12,8 @@ library;
 
 import 'dart:math';
 
+import 'progression.dart';
+
 enum ContentMode { numbers, letters, mixed }
 
 enum Direction { forward, backward, centerOut }
@@ -317,11 +319,17 @@ class SchulteGame {
     bool? lettersFirst,
     Random? rnd,
     LevelParams? override,
+    this.multi,
   })  : params = override ?? LevelParams.of(level),
         _rnd = rnd ?? Random() {
     // Жребий оси 9: с цифры или с буквы. До объявления правило скрыто от игрока.
     this.lettersFirst =
         lettersFirst ?? (params.surpriseStart && _rnd.nextDouble() < 0.5);
+    if (multi != null) {
+      items = multi!.cells;
+      sequence = const [];
+      return;
+    }
     final table = schulteTable(
       size: size,
       contentMode: params.contentMode,
@@ -338,6 +346,7 @@ class SchulteGame {
   final int level;
   final String alphabet;
   final LevelParams params;
+  final SequenceBoard? multi;
   final Random _rnd;
 
   late final bool lettersFirst;
@@ -396,11 +405,14 @@ class SchulteGame {
 
   /// Клетка уже найдена: её число меньше искомого в её группе (веб `isFound`). Только в группах.
   bool isFound(int cell) =>
-      grouped && items[cell] is int && (items[cell] as int) < groupTargets[cellGroup[cell]];
+      multi?.found(multi!.cells[cell]) ??
+      (grouped && items[cell] is int && (items[cell] as int) < groupTargets[cellGroup[cell]]);
 
   /// Сторона поля с поправкой на письменность: у бедного алфавита уровень
   /// обрезается, иначе клеток не хватит и партия не закончится никогда.
   int get size {
+    final multiSide = multi?.level.side;
+    if (multiSide != null) return multiSide;
     final want = params.gridSize;
     final fits = maxGridFor(params.contentMode, _alphabetLength);
     return want < fits ? want : fits;
@@ -409,16 +421,25 @@ class SchulteGame {
   int get _alphabetLength => alphabet.runes.length;
 
   int get total => items.length;
-  bool get done => grouped ? index >= total : index >= sequence.length;
-  SchulteCell get target => grouped
+  bool get done => multi?.done ?? (grouped ? index >= total : index >= sequence.length);
+  SchulteCell get target => multi?.target ?? (grouped
       ? groupTargets[activeGroup]
-      : sequence[index < sequence.length ? index : sequence.length - 1];
+      : sequence[index < sequence.length ? index : sequence.length - 1]);
 
   /// Нажатие по клетке. `ruleRevealed == false` — нажатие не считается ни
   /// верным, ни ошибочным: правило ещё не объявлено.
   PressResult press(int cell, {bool ruleRevealed = true}) {
     if (!ruleRevealed || done) return PressResult.ignored;
     if (cell < 0 || cell >= items.length) return PressResult.ignored;
+    if (multi case final board?) {
+      final result = board.press(cell);
+      switch (result) {
+        case SequenceResult.hit: index++; return PressResult.hit;
+        case SequenceResult.finished: index++; return PressResult.finished;
+        case SequenceResult.miss: errors++; return PressResult.miss;
+        case SequenceResult.ignored: return PressResult.ignored;
+      }
+    }
     if (grouped) return _pressGrouped(cell);
     if (items[cell] != sequence[index]) {
       errors += 1;

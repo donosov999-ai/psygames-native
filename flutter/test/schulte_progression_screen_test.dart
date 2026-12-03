@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/schulte/progression_widgets.dart';
+import 'package:psygames_flutter/games/schulte/screen.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await L.load('ru');
+  });
+
+  testWidgets(
+    'a legacy level 52 opens the new level 19 without overwriting old progress',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'psygames_schulte_table_level_nzt48': '52',
+        'psygames_schulte_table_best_nzt48': '58',
+        'psygames_schulte_table_stars_nzt48': '{"51":3,"18":2}',
+        'psygames_language': 'ru',
+      });
+      final state = await SharedState.open();
+      LevelLadder.newScreen();
+      await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('schulte-setup-19')), findsOneWidget);
+      expect(find.byKey(const Key('schulte-preview-cell-63')), findsOneWidget);
+      expect(find.byKey(const Key('schulte-sequence-goal')), findsNothing);
+      expect(state.get('psygames_schulte_table_level_nzt48'), '52');
+      expect(
+        state.get('psygames_schulte_table_stars_nzt48'),
+        '{"51":3,"18":2}',
+      );
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
+      expect(find.byKey(const Key('schulte-sequence-goal')), findsOneWidget);
+      expect(find.byKey(const Key('клетка63')), findsOneWidget);
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    },
+  );
+
+  testWidgets(
+    'new four-row board rejects another row and preserves it through shuffle',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'psygames_schulte_table_level_nzt48': '52',
+        'psygames_schulte_table_best_nzt48': '58',
+        'psygames_schulte_table_progression_level_nzt48': '55',
+        'psygames_schulte_table_progression_best_nzt48': '55',
+        'psygames_language': 'ru',
+      });
+      final state = await SharedState.open();
+      LevelLadder.newScreen();
+      await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
+
+      var tiles = tester
+          .widgetList<SequenceTile>(find.byType(SequenceTile))
+          .toList();
+      final board = tiles.first.board;
+      final wrong = tiles.indexWhere(
+        (tile) => tile.cell.row == 1 && tile.cell.face == board.target,
+      );
+      final old = List.of(board.cells);
+      await tester.tap(find.byKey(Key('клетка$wrong')));
+      await tester.pump();
+      expect(board.active, 0);
+      expect(board.cells, old);
+
+      for (var turn = 0; turn < 4; turn++) {
+        tiles = tester
+            .widgetList<SequenceTile>(find.byType(SequenceTile))
+            .toList();
+        final index = tiles.indexWhere(
+          (tile) =>
+              tile.cell.row == board.active && tile.cell.face == board.target,
+        );
+        await tester.tap(find.byKey(Key('клетка$index')));
+        await tester.pump();
+      }
+      expect(board.active, 0);
+      expect(board.cells, isNot(old));
+      for (var turn = 4; turn < 36; turn++) {
+        tiles = tester
+            .widgetList<SequenceTile>(find.byType(SequenceTile))
+            .toList();
+        final index = tiles.indexWhere(
+          (tile) =>
+              tile.cell.row == board.active &&
+              tile.cell.face == board.target &&
+              !board.found(tile.cell),
+        );
+        await tester.tap(find.byKey(Key('клетка$index')));
+        await tester.pump();
+      }
+      await tester.pump();
+      expect(state.get('psygames_schulte_table_level_nzt48'), '52');
+      expect(state.get('psygames_schulte_table_progression_level_nzt48'), '56');
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      LevelLadder.newScreen();
+      await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('schulte-setup-56')), findsOneWidget);
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    },
+  );
+  testWidgets('pictogram sequence remains visible while playing', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_schulte_table_progression_level_nzt48': '49',
+      'psygames_schulte_table_progression_best_nzt48': '49',
+      'psygames_language': 'ru',
+    });
+    final state = await SharedState.open();
+    LevelLadder.newScreen();
+    await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    final chain = find.byKey(const ValueKey('schulte-chain-0'));
+    expect(chain, findsOneWidget);
+    expect(
+      find.descendant(of: chain, matching: find.byType(Icon)),
+      findsNWidgets(25),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+  });
+  testWidgets('10x10 remains visible with large font and RTL in dark mode', (
+    tester,
+  ) async {
+    await L.load('ar');
+    addTearDown(() => L.load('ru'));
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'psygames_schulte_table_progression_level_nzt48': '21',
+      'psygames_schulte_table_progression_best_nzt48': '21',
+      'psygames_language': 'ar',
+    });
+    final state = await SharedState.open();
+    LevelLadder.newScreen();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.7)),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
+        ),
+        home: SchulteScreen(state: state),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    expect(find.byType(SequenceTile), findsNWidgets(100));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+  });
+}
