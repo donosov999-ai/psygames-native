@@ -613,6 +613,28 @@ class _ClozeScreenState extends State<ClozeScreen> {
     );
   }
 
+  Widget? _setupField() {
+    final phrases = (_phrases[_targetLang] ?? const <ClozePhrase>[])
+        .where((phrase) => phrase.text.contains('___'))
+        .toList();
+    if (phrases.isEmpty) return null;
+    final rng = Random(19781 + _ladder.level);
+    final example = phrases[rng.nextInt(phrases.length)];
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: FittedBox(
+        key: const Key('cloze-setup-field'),
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: 260,
+          child: _phraseText(
+            example.text, _targetLang, key: const Key('cloze-setup-text'),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _config(
     BuildContext context,
     double h, {
@@ -639,6 +661,7 @@ class _ClozeScreenState extends State<ClozeScreen> {
                   icon: Icons.edit_note_outlined,
                   art: 'assets/game_icons/cloze.webp',
                   ladder: _ladder,
+                  preview: _setupField(),
                   onPick: (level) =>
                       setState(() => _ladder.selectForSetup(level)),
                 ),
@@ -723,6 +746,14 @@ class _ClozeScreenState extends State<ClozeScreen> {
     );
   }
 
+  Widget _phraseText(String text, String lang, {required Key key}) => Text(
+    text,
+    key: key,
+    textAlign: TextAlign.center,
+    textDirection: lang == 'ar' ? TextDirection.rtl : null,
+    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
+  );
+
   Widget _phrase(BuildContext context, double h, ClozeRound r) => SizedBox(
     height: h,
     child: Center(
@@ -731,12 +762,10 @@ class _ClozeScreenState extends State<ClozeScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
+            _phraseText(
               r.text,
+              r.lang,
               key: const Key('cloze-text'),
-              textAlign: TextAlign.center,
-              textDirection: r.lang == 'ar' ? TextDirection.rtl : null,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             Text(

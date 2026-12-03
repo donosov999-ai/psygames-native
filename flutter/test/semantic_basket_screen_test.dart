@@ -454,7 +454,11 @@ void main() {
     GamePreset.clear();
     await t.pumpWidget(app());
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('semantic-mode')));
+    final mode = find.byKey(const Key('semantic-mode'));
+    await t.ensureVisible(mode);
+    await t.pumpAndSettle();
+    expect(mode.hitTestable(), findsOneWidget);
+    await t.tap(mode);
     await t.pumpAndSettle();
     await t.tap(find.text(L.t('semanticSingleMode')).last);
     await t.pumpAndSettle();

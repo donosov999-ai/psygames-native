@@ -508,6 +508,42 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
     );
   }
 
+  ((String, String, bool, bool, int), LdTrial?)? _setupTrial;
+
+  Widget? _setupField() {
+    final level = _lad.level;
+    final choice = (_target, _second, _bilingual, _norm, level);
+    var sample = _setupTrial;
+    if (sample == null || sample.$1 != choice) {
+      final rng = Random(19782 + level).nextDouble;
+      final LdTrial? trial;
+      if (_norm) {
+        final norm = ldBuildNormTrials(
+          _ns, target: _target, level: level, count: 2, rng: rng,
+        ).firstOrNull;
+        trial = norm == null ? null : LdTrial(norm.text, norm.isNorm, _target);
+      } else {
+        trial = buildLexicalTrials(
+          vocab: _vocab ?? const [],
+          letters: _letters,
+          target: _target,
+          second: _second,
+          bilingual: _bilingual,
+          count: 2,
+          rng: rng,
+        ).firstOrNull;
+      }
+      sample = _setupTrial = (choice, trial);
+    }
+    final trial = sample.$2;
+    if (trial == null) return null;
+    return Padding(
+      key: const Key('ld-setup-field'),
+      padding: const EdgeInsets.all(12),
+      child: _wordCard(trial, vertical: 24),
+    );
+  }
+
   Widget _config(BuildContext context, double h, {required bool shellOwnsStart}) {
     final p = ldLevelParams(_lad.level);
     final langs = _langs;
@@ -526,6 +562,7 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
               icon: Icons.rule_outlined,
               art: 'assets/game_icons/lexical_decision.webp',
               ladder: _lad,
+              preview: _setupField(),
               onPick: (level) => setState(() => _lad.selectForSetup(level)),
             ),
           Text(L.t('lexicalDecision'), style: theme.textTheme.titleLarge),
@@ -615,10 +652,35 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
     );
   }
 
-  Widget _prompt(BuildContext context, double h, LdTrial t, bool showLang) {
-    final scheme = Theme.of(context).colorScheme;
-    final shown = _picked != null;
+  Widget _wordCard(LdTrial t, {bool live = false, double vertical = 56}) {
+    final shown = live && _picked != null;
     final right = shown && _picked == t.isWord;
+    return Builder(builder: (context) {
+      final scheme = Theme.of(context).colorScheme;
+      return Container(
+        key: Key(live ? 'ld-card' : 'ld-setup-card'),
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(vertical: vertical, horizontal: 20),
+        decoration: BoxDecoration(
+          color: shown ? (right ? _good : _bad) : scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            t.text,
+            key: Key(live ? 'ld-word' : 'ld-setup-word'),
+            textDirection: t.lang == 'ar' ? TextDirection.rtl : null,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, color: shown ? Colors.white : scheme.onSurface),
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _prompt(BuildContext context, double h, LdTrial t, bool showLang) {
+    final shown = _picked != null;
     final switched = _idx > 0 && _trials[_idx - 1].lang != t.lang;
     return SizedBox(
       height: h,
@@ -626,25 +688,7 @@ class _LexicalDecisionScreenState extends State<LexicalDecisionScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              key: const Key('ld-card'),
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 20),
-              decoration: BoxDecoration(
-                color: shown ? (right ? _good : _bad) : scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  t.text,
-                  key: const Key('ld-word'),
-                  textDirection: t.lang == 'ar' ? TextDirection.rtl : null,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, color: shown ? Colors.white : scheme.onSurface),
-                ),
-              ),
-            ),
+            _wordCard(t, live: true),
             if (showLang) LanguageBadge(label: _names.label(t.lang), switched: switched, accent: _accent),
             // «По норме?»: после ответа — как по норме и почему (правило пары).
             if (shown && t.ns != null) ...[

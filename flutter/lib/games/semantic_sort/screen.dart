@@ -658,6 +658,52 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
     );
   }
 
+  static const _setupPreviewHeight = 208.0;
+
+  Widget? _setupField() {
+    final vocab = _vocab ?? const <Map<String, String>>[];
+    final level = _ladder.level;
+    final langs = _bilingual ? [_targetLang, _second] : [_targetLang];
+    final categories = semanticCategories(vocab, _targetLang).cats;
+    final pool = semanticWordsPool(vocab, categories, langs);
+    final cats = [
+      for (final cat in categories)
+        if (pool.any((word) => word['cat'] == cat)) cat,
+    ];
+    if (cats.length < 2) return null;
+    final rng = Random(19783 + level);
+    cats.shuffle(rng);
+    final selected = cats.take(semanticLevelParams(level).catsPerRound).toList();
+    final samples = [
+      for (final cat in selected.take(2))
+        (pool.where((word) => word['cat'] == cat).toList()..shuffle(rng)).first,
+    ];
+    if (_mode != SemanticPlayMode.baskets) {
+      return Padding(
+        key: const Key('semantic-setup-single'),
+        padding: const EdgeInsets.all(14),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: _wordText(samples.first[_targetLang]!, _targetLang, setup: true),
+        ),
+      );
+    }
+    return SemanticBasketField(
+      key: const Key('semantic-setup-baskets'),
+      party: SemanticBasketParty(buildBasketRounds(
+        picked: samples,
+        cats: selected,
+        target: _targetLang,
+        languages: langs,
+      )),
+      height: _setupPreviewHeight,
+      categoryName: semanticCategoryName,
+      onAnswer: (_, _) {},
+      enabled: false,
+      feedback: _feedback,
+    );
+  }
+
   Widget _config(
     BuildContext context,
     double h, {
@@ -691,6 +737,8 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
                   icon: Icons.category_outlined,
                   art: 'assets/game_icons/semantic_sort.webp',
                   ladder: _ladder,
+                  preview: _setupField(),
+                  previewHeight: _setupPreviewHeight,
                   onPick: (level) =>
                       setState(() => _ladder.selectForSetup(level)),
                 ),
@@ -788,6 +836,14 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
     );
   }
 
+  Widget _wordText(String word, String lang, {bool setup = false}) => Text(
+    word,
+    key: Key(setup ? 'semantic-setup-word' : 'semantic-word'),
+    textAlign: TextAlign.center,
+    textDirection: lang == 'ar' ? TextDirection.rtl : null,
+    style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w800),
+  );
+
   Widget _word(BuildContext context, double h, SemanticRound r) => SizedBox(
     height: h,
     child: Center(
@@ -796,12 +852,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              r.word,
-              key: const Key('semantic-word'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w800),
-            ),
+            _wordText(r.word, r.lang),
             const SizedBox(height: 12),
             Text(
               L.t('sortHint'),

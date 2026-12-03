@@ -212,6 +212,31 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture native word setup fields', (tester) async {
+    for (final (slug, setup, label, params) in [
+      ('cloze', 'cloze-setup-field', 'cloze', <String, String>{}),
+      ('dictation', 'dict-setup-field', 'dictation', <String, String>{}),
+      ('lexical-decision', 'ld-setup-field', 'lexical', <String, String>{}),
+      ('lexical-decision', 'ld-setup-field', 'lexical-norm', {'ldMode': 'norm'}),
+      ('semantic-sort', 'semantic-setup-baskets', 'baskets', <String, String>{}),
+      ('semantic-sort', 'semantic-setup-single', 'single', {'mode': 'single'}),
+      ('proofreading', 'proof-setup-letters', 'proofreading', <String, String>{}),
+      ('proofreading', 'proof-setup-fillwords', 'fillwords', {'taskMode': 'fillwords'}),
+    ]) {
+      LevelLadder.newScreen();
+      GamePreset.set(params);
+      final route = '/games/$slug';
+      final key = await mount(tester, route, HybridApp.native[route]!, saves: {
+        if (setup == 'semantic-setup-single')
+          'psygames_semantic_sort_mode_nzt48': 'single',
+      });
+      expect(find.byKey(Key(setup)), findsOneWidget, reason: label);
+      await frame(tester, key, 'setup-$label');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture chess game setup boards', (tester) async {
     for (final (slug, prefix) in [
       ('chess-blind', 'cb'),

@@ -251,21 +251,72 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     final cfg = fillwordsLevel(_ladder.level);
     final key = '${_ladder.level}|$_fwSeed|$_diagonals|${pool.locale}';
     if (key != _puzzleKey) {
-      _puzzle = generateFillwords(
+      _puzzle = _makeFillwords(pool, cfg, _fwSeed);
+      _puzzleKey = key;
+    }
+    return _puzzle;
+  }
+
+  FillwordsPuzzle _makeFillwords(
+    FillwordsPool pool,
+    FillwordsLevelCfg cfg,
+    int seed,
+  ) =>
+      generateFillwords(
         FillwordsRequest(
           rows: cfg.rows,
           cols: cfg.cols,
           locale: pool.locale,
-          seed: _fwSeed,
+          seed: seed,
           maxWordLen: cfg.maxWordLen,
           minWordLen: cfg.minWordLen,
           diagonals: _diagonals,
         ),
         pool,
       );
-      _puzzleKey = key;
+
+  static const _setupPreviewHeight = 218.0;
+  ((int, bool, String), FillwordsPuzzle)? _setupFillwords;
+
+  Widget? _setupField(ProofGame game, {required bool fillwords}) {
+    final level = _ladder.level;
+    if (fillwords) {
+      final pool = _pool;
+      if (pool == null) return null;
+      final choice = (level, _diagonals, pool.locale);
+      var sample = _setupFillwords;
+      if (sample == null || sample.$1 != choice) {
+        sample = _setupFillwords = (
+          choice, _makeFillwords(pool, fillwordsLevel(level), 19785 + level),
+        );
+      }
+      final puzzle = sample.$2;
+      return LayoutBuilder(
+        key: const Key('proof-setup-fillwords'),
+        builder: (_, box) => FwGrid(
+          rows: puzzle.rows,
+          cols: puzzle.cols,
+          cell: min((box.maxWidth - 8) / puzzle.cols, (box.maxHeight - 8) / puzzle.rows),
+          letters: puzzle.letters,
+          look: (_) => (bg: null, ink: null, bold: false),
+          keyPrefix: 'proof-setup-fw',
+        ),
+      );
     }
-    return _puzzle;
+    return KeyedSubtree(
+      key: const Key('proof-setup-letters'),
+      child: _proofBoard(
+        buildGrid(
+          rows: game.params.rows,
+          cols: game.params.cols,
+          alphabet: game.alphabet,
+          rnd: Random(19785 + level).nextDouble,
+        ),
+        game.params,
+        height: _setupPreviewHeight,
+        keyPrefix: 'proof-setup',
+      ),
+    );
   }
 
   void _reset() {
@@ -633,6 +684,8 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
                 slug: 'proofreading',
                 art: proofModeThumb(_task, widget.state.activeProfile),
                 icon: Icons.manage_search,
+                preview: _setupField(g, fillwords: readyFw),
+                previewHeight: _setupPreviewHeight,
                 trail: LadderSetupTrail(
                   ladder: _ladder,
                   current: _ladder.level,
@@ -779,55 +832,14 @@ class _Field extends StatelessWidget {
       case ProofPhase.done:
         return SizedBox(height: height, child: outcome);
       case ProofPhase.playing:
-        final g = game;
-        // Две цели — над полем: их надо держать в голове всю партию.
-        final targets = g.grid.targets.join('  ');
-        return SizedBox(
+        return _proofBoard(
+          game.grid,
+          game.params,
           height: height,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              const headerH = 44.0;
-              // 🔴 Клетка считается от МЕНЬШЕГО из двух: по ширине и по высоте.
-              // Возьми только ширину — на верхних уровнях поле уедет за нижний
-              // край, а прокрутка превратила бы пробу в «успеть пролистать».
-              final byWidth = (box.maxWidth - 8) / g.params.cols;
-              final byHeight = (box.maxHeight - headerH - 8) / g.params.rows;
-              final cell = min(byWidth, byHeight).floorToDouble();
-              return Column(
-                children: [
-                  SizedBox(
-                    height: headerH,
-                    child: Center(
-                      child: Text(
-                        '${L.t('find')}: $targets',
-                        key: const Key('proof-targets'),
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: cell * g.params.cols,
-                    height: cell * g.params.rows,
-                    child: GridView.builder(
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: EdgeInsets.zero,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: g.params.cols),
-                      itemCount: g.grid.letters.length,
-                      itemBuilder: (context, i) => _Cell(
-                        letter: g.grid.letters[i],
-                        index: i,
-                        found: g.found.contains(i),
-                        wrong: wrongFlash == i,
-                        hinted: g.hintCell == i && !g.found.contains(i),
-                        size: cell,
-                        onTap: () => onTap(i),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+          found: game.found,
+          wrongFlash: wrongFlash,
+          hintCell: game.hintCell,
+          onTap: onTap,
         );
     }
   }
@@ -919,15 +931,18 @@ class _Field extends StatelessWidget {
                       const SizedBox(height: 8),
                       // Список слов — ДРУГОЙ вид упражнения (узнавание вместо порождения),
                       // просьба Дениса 06.09.2026.
-                      CheckboxListTile(
-                        key: const Key('proof-fw-words'),
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        dense: true,
-                        value: s.showWords,
-                        onChanged: (v) => s.onShowWords(v ?? false),
-                        title: Text(L.t('fwShowWords'), style: text.labelLarge),
-                        subtitle: Text(L.t('fwShowWordsHint')),
+                      Material(
+                        type: MaterialType.transparency,
+                        child: CheckboxListTile(
+                          key: const Key('proof-fw-words'),
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          dense: true,
+                          value: s.showWords,
+                          onChanged: (v) => s.onShowWords(v ?? false),
+                          title: Text(L.t('fwShowWords'), style: text.labelLarge),
+                          subtitle: Text(L.t('fwShowWordsHint')),
+                        ),
                       ),
                     ] else ...[
                       // Письменность — выпадающим списком, как у веба (задача 6552ffb5: семь
@@ -1024,6 +1039,61 @@ class _Field extends StatelessWidget {
   }
 }
 
+Widget _proofBoard(
+  ProofGrid grid,
+  ProofLevel params, {
+  required double height,
+  Set<int> found = const {},
+  int? wrongFlash,
+  int? hintCell,
+  ValueChanged<int>? onTap,
+  String keyPrefix = 'proof',
+}) => SizedBox(
+  height: height,
+  child: LayoutBuilder(builder: (context, box) {
+    const headerH = 44.0;
+    final byWidth = (box.maxWidth - 8) / params.cols;
+    final byHeight = (box.maxHeight - headerH - 8) / params.rows;
+    final cell = min(byWidth, byHeight).floorToDouble();
+    return Column(
+      children: [
+        SizedBox(
+          height: headerH,
+          child: Center(
+            child: Text(
+              '${L.t('find')}: ${grid.targets.join('  ')}',
+              key: Key('$keyPrefix-targets'),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+        SizedBox(
+          width: cell * params.cols,
+          height: cell * params.rows,
+          child: GridView.builder(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: params.cols,
+            ),
+            itemCount: grid.letters.length,
+            itemBuilder: (_, i) => _Cell(
+              letter: grid.letters[i],
+              index: i,
+              found: found.contains(i),
+              wrong: wrongFlash == i,
+              hinted: hintCell == i && !found.contains(i),
+              size: cell,
+              keyPrefix: keyPrefix,
+              onTap: onTap == null ? null : () => onTap(i),
+            ),
+          ),
+        ),
+      ],
+    );
+  }),
+);
+
 /// Цвет подсказанной клетки — веба (`#fbbf24`): тот же, что у плиток задания в шапке.
 const Color proofHintColor = Color(0xFFFBBF24);
 
@@ -1036,6 +1106,7 @@ class _Cell extends StatelessWidget {
     required this.hinted,
     required this.size,
     required this.onTap,
+    required this.keyPrefix,
   });
 
   final String letter;
@@ -1044,7 +1115,8 @@ class _Cell extends StatelessWidget {
   final bool wrong;
   final bool hinted;
   final double size;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final String keyPrefix;
 
   @override
   Widget build(BuildContext context) => TapLatency(
@@ -1052,7 +1124,7 @@ class _Cell extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: Container(
-            key: Key('proof-cell-$index'),
+            key: Key('$keyPrefix-cell-$index'),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: found

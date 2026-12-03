@@ -640,6 +640,41 @@ class _DictationScreenState extends State<DictationScreen> {
 
   bool get _canStart => !_preparing;
 
+  Widget? _setupField() {
+    final phrases = levelPhrases(
+      buildDictationPhrases(_cloze!, _vocab, _target),
+      _ladder.level,
+    );
+    if (phrases.isEmpty) return null;
+    final sample = phrases[Random(19784 + _ladder.level).nextInt(phrases.length)];
+    final typing = TypingState.create(
+      [sample.text],
+      lenient: true,
+      nowMs: () => 0,
+      punctuation: languageLearningPilot ? _dictationPunctuation : isPunct,
+    );
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: FittedBox(
+        key: const Key('dict-setup-field'),
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: 312,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.headphones_outlined, size: 28),
+              const SizedBox(height: 8),
+              _DictationPattern(
+                state: typing, lang: _target, keyPrefix: 'dict-setup',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _config(
     BuildContext context,
     double h, {
@@ -656,6 +691,7 @@ class _DictationScreenState extends State<DictationScreen> {
               slug: 'dictation',
               icon: Icons.headphones_outlined,
               ladder: _ladder,
+              preview: _setupField(),
               onPick: (level) {
                 if (_preparing) return;
                 setState(() {
@@ -845,45 +881,8 @@ class _DictationTypingState extends State<_DictationTyping> {
     _ctrl.value = _emptyValue;
   }
 
-  Widget _arabicPattern(TypingState state, ColorScheme scheme) {
-    final pos = state.pos;
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: state.pattern.substring(0, pos),
-            style: const TextStyle(color: _good),
-          ),
-          if (pos < state.pattern.length)
-            TextSpan(
-              text: pos < widget.revealTo
-                  ? state.pattern[pos]
-                  : widget.wrongKey ?? (state.pattern[pos] == ' ' ? ' ' : '·'),
-              style: TextStyle(
-                color: widget.errorAt == null ? scheme.onSurface : _bad,
-                decoration: TextDecoration.underline,
-              ),
-            ),
-          if (pos < state.pattern.length)
-            TextSpan(
-              text: [
-                for (var index = pos + 1; index < state.pattern.length; index++)
-                  index < widget.revealTo || state.pattern[index] == ' '
-                      ? state.pattern[index]
-                      : '·',
-              ].join(),
-            ),
-        ],
-      ),
-      textDirection: TextDirection.rtl,
-      textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 26, color: scheme.onSurfaceVariant),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final st = widget.state;
     final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: () => _focus.requestFocus(),
@@ -892,52 +891,13 @@ class _DictationTypingState extends State<_DictationTyping> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (widget.lang == 'ar')
-              _arabicPattern(st, scheme)
-            else
-              Wrap(
-                alignment: WrapAlignment.center,
-                children: [
-                  for (var i = 0; i < st.pattern.length; i += 1)
-                    Container(
-                      key: Key('dict-char-$i'),
-                      padding: const EdgeInsets.symmetric(horizontal: 1),
-                      decoration: i == st.pos
-                          ? BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(
-                                  color: widget.errorAt != null
-                                      ? _bad
-                                      : scheme.onSurface,
-                                  width: 3,
-                                ),
-                              ),
-                            )
-                          : null,
-                      child: Text(
-                        i < st.pos && st.marks[i] == Mark.correct
-                            ? st.pattern[i]
-                            : (i == st.pos &&
-                                  i >= widget.revealTo &&
-                                  widget.errorAt != null &&
-                                  widget.wrongKey != null)
-                            ? widget.wrongKey!
-                            : (i >= widget.revealTo
-                                  ? (st.pattern[i] == ' ' ? ' ' : '·')
-                                  : st.pattern[i]),
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w500,
-                          color: i < st.pos && st.marks[i] == Mark.correct
-                              ? _good
-                              : (i == st.pos && widget.errorAt != null
-                                    ? _bad
-                                    : scheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+            _DictationPattern(
+              state: widget.state,
+              lang: widget.lang,
+              errorAt: widget.errorAt,
+              wrongKey: widget.wrongKey,
+              revealTo: widget.revealTo,
+            ),
             const SizedBox(height: 4),
             Text(
               widget.hint,
@@ -965,6 +925,111 @@ class _DictationTypingState extends State<_DictationTyping> {
         ),
       ),
     );
+  }
+}
+
+class _DictationPattern extends StatelessWidget {
+  const _DictationPattern({
+    required this.state,
+    required this.lang,
+    this.errorAt,
+    this.wrongKey,
+    this.revealTo = 0,
+    this.keyPrefix = 'dict',
+  });
+
+  final TypingState state;
+  final String lang;
+  final int? errorAt;
+  final String? wrongKey;
+  final int revealTo;
+  final String keyPrefix;
+
+  Widget _arabicPattern(TypingState state, ColorScheme scheme) {
+    final pos = state.pos;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: state.pattern.substring(0, pos),
+            style: const TextStyle(color: _good),
+          ),
+          if (pos < state.pattern.length)
+            TextSpan(
+              text: pos < revealTo
+                  ? state.pattern[pos]
+                  : wrongKey ?? (state.pattern[pos] == ' ' ? ' ' : '·'),
+              style: TextStyle(
+                color: errorAt == null ? scheme.onSurface : _bad,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          if (pos < state.pattern.length)
+            TextSpan(
+              text: [
+                for (var index = pos + 1; index < state.pattern.length; index++)
+                  index < revealTo || state.pattern[index] == ' '
+                      ? state.pattern[index]
+                      : '·',
+              ].join(),
+            ),
+        ],
+      ),
+      textDirection: TextDirection.rtl,
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 26, color: scheme.onSurfaceVariant),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = state;
+    final scheme = Theme.of(context).colorScheme;
+    return lang == 'ar'
+      ? _arabicPattern(st, scheme)
+      : Wrap(
+        alignment: WrapAlignment.center,
+        children: [
+          for (var i = 0; i < st.pattern.length; i += 1)
+            Container(
+              key: Key('$keyPrefix-char-$i'),
+              padding: const EdgeInsets.symmetric(horizontal: 1),
+              decoration: i == st.pos
+                  ? BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: errorAt != null
+                              ? _bad
+                              : scheme.onSurface,
+                          width: 3,
+                        ),
+                      ),
+                    )
+                  : null,
+              child: Text(
+                i < st.pos && st.marks[i] == Mark.correct
+                    ? st.pattern[i]
+                    : (i == st.pos &&
+                          i >= revealTo &&
+                          errorAt != null &&
+                          wrongKey != null)
+                    ? wrongKey!
+                    : (i >= revealTo
+                          ? (st.pattern[i] == ' ' ? ' ' : '·')
+                          : st.pattern[i]),
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w500,
+                  color: i < st.pos && st.marks[i] == Mark.correct
+                      ? _good
+                      : (i == st.pos && errorAt != null
+                            ? _bad
+                            : scheme.onSurfaceVariant),
+                ),
+              ),
+            ),
+        ],
+      );
   }
 }
 
