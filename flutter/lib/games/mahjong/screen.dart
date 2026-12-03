@@ -78,6 +78,7 @@ class _MahjongScreenState extends State<MahjongScreen>
   String? _setupSnapshot;
   bool _resumeSelected = false;
   bool _starting = false;
+  final _setupDeals = <int, List<Tile>>{};
   MahjongExtent? _frame;
   int _pairsTotal = 0;
   int _score = 0, _levelBaseScore = 0;
@@ -250,8 +251,9 @@ class _MahjongScreenState extends State<MahjongScreen>
         _restore(saved);
       } else {
         _ladder.selectForSetup(_setupLevel ?? _ladder.level);
-        _deal();
+        _deal(prepared: _setupDeals[_ladder.level]);
       }
+      _setupDeals.clear();
       _setupLevel = null;
     });
   }
@@ -272,7 +274,7 @@ class _MahjongScreenState extends State<MahjongScreen>
 
   MahjongLevelCfg get _cfg => mahjongLevel(_ladder.level);
   bool get _hidden => mahjongHidden(_ladder.level);
-  void _deal({bool generate = true}) {
+  void _deal({bool generate = true, List<Tile>? prepared}) {
     // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
     // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
     // сброса один открытый разбор выключал бы рост уровня во всех играх.
@@ -281,7 +283,8 @@ class _MahjongScreenState extends State<MahjongScreen>
     _picked = _layouts?.forLevel(_ladder.level);
     final places = _picked?.places ?? const <Place>[];
     _tiles = generate
-        ? dealSolvable(places, _symbolCount, rnd: widget.rnd?.nextDouble).tiles
+        ? prepared ??
+            dealSolvable(places, _symbolCount, rnd: widget.rnd?.nextDouble).tiles
         : const [];
     _alive = List<bool>.filled(_tiles.length, true);
     _frame = mahjongExtent(_tiles);
@@ -668,6 +671,28 @@ class _MahjongScreenState extends State<MahjongScreen>
       _setupLevel ??
       _ladder.level;
 
+  Widget? _setupField(int level, MahjongResume? saved) {
+    final tiles = saved?.tiles ?? _setupDeals.putIfAbsent(level, () {
+      final places = _layouts?.forLevel(level)?.places;
+      if (places == null) return const [];
+      return dealSolvable(places, _symbolCount, rnd: widget.rnd?.nextDouble).tiles;
+    });
+    if (tiles.isEmpty) return null;
+    return MahjongBoard(
+      key: Key(saved == null ? 'mahjong-setup-sample' : 'mahjong-setup-resume'),
+      tiles: tiles,
+      alive: List<bool>.filled(tiles.length, true),
+      selected: null,
+      blockers: const [],
+      hidden: mahjongHidden(level),
+      won: false,
+      height: 224,
+      tileArt: _tileArt,
+      frame: saved?.extent,
+      preview: true,
+    );
+  }
+
   Widget _setupHome() {
     final chosen = _chosenSetupLevel;
     final cfg = mahjongLevel(chosen);
@@ -692,6 +717,8 @@ class _MahjongScreenState extends State<MahjongScreen>
           GameSetupLead(
             slug: 'mahjong',
             icon: Icons.layers_outlined,
+            preview: _setupField(chosen, visibleSave),
+            previewHeight: 224,
             trail: LadderSetupTrail(
               ladder: _ladder,
               current: chosen,
@@ -1009,7 +1036,8 @@ class MahjongBoard extends StatelessWidget {
     required this.hidden,
     required this.won,
     required this.height,
-    required this.onTap,
+    this.onTap,
+    this.preview = false,
     this.tileArt,
     this.frame,
   });
@@ -1021,7 +1049,8 @@ class MahjongBoard extends StatelessWidget {
   final bool hidden;
   final bool won;
   final double height;
-  final void Function(int) onTap;
+  final void Function(int)? onTap;
+  final bool preview;
   final String? tileArt;
   final MahjongExtent? frame;
 
@@ -1030,6 +1059,7 @@ class MahjongBoard extends StatelessWidget {
     final (halfX: halfX, halfY: halfY, layer: maxLayer) =
         frame ?? mahjongExtent(tiles);
     final offset = layerOffsetFor(maxLayer);
+    final tap = onTap;
 
     return LayoutBuilder(
       builder: (context, c) {
@@ -1037,7 +1067,7 @@ class MahjongBoard extends StatelessWidget {
         // под подъём слоёв. Доска не знает про окно: окно не знает про шапку и ряд значков.
         final byWidth = (c.maxWidth - 8 - maxLayer * offset) / max(1, halfX);
         final byHeight = (height - 8 - (maxLayer + 1) * offset) / halfY;
-        final half = max(6.0, min(byWidth, byHeight));
+        final half = max(preview ? 1.0 : 6.0, min(byWidth, byHeight));
         final tileW = half * 2;
         final tileH = half * 2;
         final boardW = halfX * half + maxLayer * offset;
@@ -1061,7 +1091,7 @@ class MahjongBoard extends StatelessWidget {
                 for (final i in order)
                   if (alive[i])
                     _TileView(
-                      key: Key('плитка$i'),
+                      key: Key('${preview ? 'setup-' : ''}плитка$i'),
                       index: i,
                       tile: tiles[i],
                       maxLayer: maxLayer,
@@ -1070,12 +1100,13 @@ class MahjongBoard extends StatelessWidget {
                       width: tileW,
                       height: tileH,
                       tileArt: tileArt,
+                      preview: preview,
                       free: isFree(tiles, alive, i),
                       selected: selected == i,
                       blocking: blockers.contains(i),
                       // Скрытая информация: лицо видно, только когда сверху никто не лежит.
                       faceUp: !hidden || !coveredFromAbove(tiles, alive, i),
-                      onTap: won ? null : () => onTap(i),
+                      onTap: won || tap == null ? null : () => tap(i),
                     ),
               ],
             ),
@@ -1102,6 +1133,7 @@ class _TileView extends StatelessWidget {
     required this.faceUp,
     required this.onTap,
     required this.tileArt,
+    required this.preview,
   });
 
   final int index;
@@ -1117,6 +1149,7 @@ class _TileView extends StatelessWidget {
   final bool faceUp;
   final VoidCallback? onTap;
   final String? tileArt;
+  final bool preview;
 
   // The original web deck, in the same order: a saved symbol id therefore
   // restores the same artwork instead of being remapped to a different face.
@@ -1182,7 +1215,9 @@ class _TileView extends StatelessWidget {
         value: '${left.round()},${top.round()}',
         child: Material(
           color: const Color(0xFFFFFDF7),
-          elevation: 1.0 + 1.7 * tile.layer,
+          // A compact preview has very little space between layers. Keep the
+          // real layer offsets and shading but leave out the full-size shadow.
+          elevation: preview ? 0 : 1.0 + 1.7 * tile.layer,
           clipBehavior: Clip.antiAlias,
           borderRadius: BorderRadius.circular(6),
           child: InkWell(

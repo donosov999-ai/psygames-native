@@ -836,11 +836,31 @@ void main() {
         },
       );
       expect(find.byKey(const Key('setup-level-trail')), ranked ? findsOneWidget : findsNothing);
+      expect(find.byKey(const Key('nr-setup-course')), findsOneWidget);
       expect(find.byKey(const Key('nr-start')).hitTestable(), findsOneWidget);
       expect(find.byKey(const Key('nr-road')), findsNothing);
       expect(find.byType(GamePet), findsWidgets);
       expect(find.byKey(const Key('game-feedback')), findsOneWidget);
       await frame(tester, home, name);
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
+  testWidgets('capture Mahjong game home fields', (tester) async {
+    GamePreset.clear();
+    for (final level in [1, 29]) {
+      final route = '/games/mahjong';
+      final home = await mount(
+        tester,
+        route,
+        (s) => MahjongScreen(state: s, rnd: Random(7)),
+        saves: {'psygames_mahjong_level_nzt48': '$level'},
+      );
+      final field = find.byKey(const Key('mahjong-setup-sample'));
+      expect(field, findsOneWidget);
+      expect(find.byKey(const Key('mahjong-start')).hitTestable(), findsOneWidget);
+      await frame(tester, home, 'mahjong-$level-home');
       await tester.pumpWidget(const SizedBox());
     }
     closeCaptureHost();
@@ -860,6 +880,7 @@ void main() {
     );
     expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
     expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('fd-setup-scenes')), findsOneWidget);
     expect(find.byKey(const Key('сцена-право')), findsNothing);
     expect(find.byType(GamePet), findsWidgets);
     expect(find.byKey(const Key('game-feedback')), findsOneWidget);

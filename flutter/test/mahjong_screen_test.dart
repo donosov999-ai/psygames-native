@@ -324,6 +324,12 @@ void main() {
     final preview = find.byType(GameSetupPreview);
     final trail = find.byKey(const Key('setup-level-trail'));
     final settings = find.byKey(const Key('mahjong-level-settings'));
+    final previewBoard = t.widget<MahjongBoard>(
+      find.byKey(const Key('mahjong-setup-resume')),
+    );
+    expect(previewBoard.tiles.map((tile) => (tile.id, tile.symbol)), [(2, 17), (3, 17)]);
+    expect(previewBoard.onTap, isNull);
+    expect(find.byType(GameTimeStrip), findsNothing);
     expect(t.getRect(preview).bottom, lessThan(t.getRect(trail).top));
     expect(t.getRect(trail).bottom, lessThan(t.getRect(settings).top));
     expect(find.text(L.t('exitConfirmStay')).hitTestable(), findsOneWidget);
@@ -333,6 +339,9 @@ void main() {
 
     await t.tap(setupStart);
     await t.pump();
+    final running = t.widget<MahjongBoard>(find.byType(MahjongBoard));
+    expect(running.tiles, same(previewBoard.tiles));
+    expect(running.frame, previewBoard.frame);
     expect(tilesOnScreen(t).length, 2);
     expect(find.text('1/2'), findsOneWidget);
     expect(find.text('0:01'), findsOneWidget);
@@ -340,6 +349,28 @@ void main() {
     expect(state.get(resumeKey), snapshot);
     await t.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'все 144 плитки видны в пассивном поле при ширине 312',
+    (t) async {
+      t.view.physicalSize = const Size(312, 650);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await open(t, level: 29, start: false);
+      final preview = find.byKey(const Key('mahjong-setup-sample'));
+      final board = t.widget<MahjongBoard>(preview);
+      expect(board.tiles, hasLength(144));
+      final frame = t.getRect(preview).inflate(0.01);
+      for (var i = 0; i < board.tiles.length; i++) {
+        final tile = t.getRect(find.byKey(Key('setup-плитка$i')));
+        expect(frame.contains(tile.topLeft), isTrue);
+        expect(frame.contains(tile.bottomRight), isTrue);
+      }
+      expect(setupStart.hitTestable(), findsOneWidget);
+      expect(tilesOnScreen(t), isEmpty);
+      expect(state.get(resumeKey), isNull);
+    },
+  );
 
   testWidgets(
     'смена ступени и отмена старта оставляют сохранение без изменений',
@@ -367,6 +398,10 @@ void main() {
       expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
       await t.tap(find.byKey(const Key('level-node-1')));
       await t.pump();
+      final previewBoard = t.widget<MahjongBoard>(
+        find.byKey(const Key('mahjong-setup-sample')),
+      );
+      expect(previewBoard.tiles, hasLength(mahjongLevel(1).pairs * 2));
       expect(find.text(L.t('start')).hitTestable(), findsOneWidget);
       expect(state.get(resumeKey), snapshot);
       await t.tap(setupStart);
@@ -384,6 +419,7 @@ void main() {
       await t.tap(find.text(L.t('sudokuSupportRestart')));
       await t.pumpAndSettle();
       expect(tilesOnScreen(t).length, mahjongLevel(1).pairs * 2);
+      expect(t.widget<MahjongBoard>(find.byType(MahjongBoard)).tiles, same(previewBoard.tiles));
       final backups = state.snapshot().keys.where(
         (k) => k.startsWith('${resumeKey}_backup_'),
       );

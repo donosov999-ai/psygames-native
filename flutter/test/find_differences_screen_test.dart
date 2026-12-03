@@ -91,12 +91,14 @@ void main() {
     expect(ladder.lastUnlock, (from: 1, to: 2, stars: 3));
   });
 
-  testWidgets('no scene until Start; a solved round with the walkthrough has no progress', (tester) async {
+  testWidgets('passive scene before Start preserves the timed deal and walkthrough rules', (tester) async {
     const seed = 'walkthrough';
     await open(tester, seed: seed, start: false);
     final before = state.snapshot();
     await tester.pump(const Duration(minutes: 1));
     expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    final preview = find.byKey(const Key('fd-setup-scenes'));
+    expect(preview, findsOneWidget);
     expect(find.byKey(const Key('сцена-право')), findsNothing);
     await tester.tap(find.byKey(const Key('game-lesson')));
     await tester.pumpAndSettle();
@@ -106,6 +108,7 @@ void main() {
     await tester.tap(find.byKey(const Key('game-start')));
     await tester.pump();
     await tester.pump();
+    expect(preview, findsNothing);
     final size = sceneOnScreen(tester);
     final p = levelParams(1);
     final rnd = createRng(seed);

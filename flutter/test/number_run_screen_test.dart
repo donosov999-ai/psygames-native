@@ -129,12 +129,27 @@ void main() {
   }
 
   testWidgets('настройка: правило, режим, длительность; старт ведёт на дорогу', (tester) async {
-    await open(tester);
-    expect(find.byKey(const Key('nr-rule')), findsOneWidget);
+    final state = await open(tester);
+    final before = state.snapshot();
+    final preview = find.byKey(const Key('nr-setup-course'));
+    final waiting = tester.widget<NumberRoadView>(preview);
+    expect(waiting.course.levelId, 1);
+    expect(waiting.state.status, RoadStatus.ready);
+    expect(waiting.state.elapsed, 0);
+    expect(find.byKey(const Key('nr-road')), findsNothing);
+    await tester.pump(const Duration(seconds: 20));
+    expect(state.snapshot(), before);
+    expect(reports, isEmpty);
+    expect(tester.widget<NumberRoadView>(preview).state.elapsed, 0);
+    await tester.dragFrom(tester.getCenter(preview), const Offset(0, -265));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('nr-rule')).hitTestable(), findsOneWidget);
     expect(find.text('${L.t('level')} 1 · $numberRunLevelSeconds ${L.t('secShort')}'), findsOneWidget);
     await tester.tap(find.byKey(const Key('nr-start')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+    expect(preview, findsNothing);
+    expect(tester.widget<NumberRoadView>(find.byType(NumberRoadView)).course, same(waiting.course));
     expect(find.byKey(const Key('nr-road')), findsOneWidget);
     expect(find.byKey(const Key('nr-car')), findsOneWidget);
     expect(find.byKey(const Key('field-only-pause')), findsOneWidget, reason: 'пауза — одна, плавающая');
@@ -318,9 +333,13 @@ void main() {
     expect(find.textContaining(L.t('numberRunMarathonHint')), findsOneWidget);
     expect(find.byType(LevelSetupTrail), findsNothing);
     expect(find.byKey(const Key('nr-duration')), findsOneWidget);
+    final waiting = tester.widget<NumberRoadView>(find.byKey(const Key('nr-setup-course')));
+    expect(waiting.course.levelId, 0);
+    expect(waiting.course.stages, hasLength(campaignStageCount));
     await tester.tap(find.byKey(const Key('nr-start')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.widget<NumberRoadView>(find.byType(NumberRoadView)).course, same(waiting.course));
     // Во весь экран шапки нет — этап в капсуле HUD («РАУНД 1/12»), уровня нет.
     expect(find.textContaining('1/$campaignStageCount'), findsOneWidget);
     expect(makeCampaign(seed).rows.length, campaignStageCount * 14);

@@ -226,6 +226,7 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
   bool _settled = false;
   bool _countedWin = false;
   late final bool _chooseModeOnHome;
+  ((NumberRunMode, int?, String, int), RoadCourse)? _setupCourse;
 
   late final SessionLaunch _sessionLaunch;
 
@@ -265,6 +266,21 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
         : makeCampaign(seed);
   }
 
+  int _nextSeed() =>
+      widget.seed != null ? widget.seed! + _games : math.Random().nextInt(1000000);
+
+  (NumberRunMode, int?, String, int) get _courseChoice =>
+      (_mode, _mode == NumberRunMode.levels ? _ladder.level : null, L.locale, _games);
+
+  RoadCourse _courseForSetup() {
+    final choice = _courseChoice;
+    final prepared = _setupCourse;
+    if (prepared != null && prepared.$1 == choice) return prepared.$2;
+    final course = _makeCourse(_nextSeed());
+    _setupCourse = (choice, course);
+    return course;
+  }
+
   void _setMode(NumberRunMode m) {
     if (m == _mode || _phase != _Phase.config) return;
     LessonUsed.reset();
@@ -276,10 +292,14 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
     setState(() {
       _ladder.startIndependentAttempt();
       _answerFeedback.clear();
-      _seed = widget.seed != null ? widget.seed! + _games : math.Random().nextInt(1000000);
+      final prepared = _setupCourse;
+      final course = prepared != null && prepared.$1 == _courseChoice
+          ? prepared.$2 : _makeCourse(_nextSeed());
+      _seed = course.seed;
+      _setupCourse = null;
       _games += 1;
-      _course = _makeCourse(_seed);
-      _s = roadResume(roadInitial(_course!));
+      _course = course;
+      _s = roadResume(roadInitial(course));
       _settled = false;
       _countedWin = false;
       _outcome = null;
@@ -473,6 +493,13 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
   Widget _config() {
     final text = Theme.of(context).textTheme;
     final level = _mode == NumberRunMode.levels ? _ladder.level : null;
+    final course = _courseForSetup();
+    final field = NumberRoadView(
+      key: const Key('nr-setup-course'),
+      course: course,
+      state: roadInitial(course),
+      preview: true,
+    );
     final duration = level != null
         ? '${L.t('level')} $level · $numberRunLevelSeconds ${L.t('secShort')}'
             '${isBossLevel(level) ? ' · ${L.t('numberRunGuard')}' : ''}'
@@ -486,13 +513,20 @@ class _NumberRunScreenState extends State<NumberRunScreen> with SingleTickerProv
           GameSetupLead.ranked(
             slug: 'number-runner', icon: Icons.directions_car,
             ladder: _ladder,
+            preview: field,
+            previewHeight: 224,
             onPick: (level) => setState(() {
               if (level != _ladder.level) LessonUsed.reset();
               _ladder.selectForSetup(level);
             }),
           )
         else
-          const GameSetupLead(slug: 'number-runner', icon: Icons.directions_car),
+          GameSetupLead(
+            slug: 'number-runner',
+            icon: Icons.directions_car,
+            preview: field,
+            previewHeight: 224,
+          ),
         if (_chooseModeOnHome)
           SegmentedButton<NumberRunMode>(
             key: const Key('nr-mode'),
@@ -756,10 +790,11 @@ String _num(double v) => v < 0 ? '−${jsNum(-v)}' : '${jsNum(v)}';
 
 /// Дорога видом сверху. Число игрока внизу, ряды едут к нему: `y = низ − (z − z игрока) · масштаб`.
 class NumberRoadView extends StatelessWidget {
-  const NumberRoadView({super.key, required this.course, required this.state});
+  const NumberRoadView({super.key, required this.course, required this.state, this.preview = false});
 
   final RoadCourse course;
   final RoadState state;
+  final bool preview;
 
   /// Сколько дороги видно впереди: ряд идёт 3 с, впереди видно почти два ряда (≈ 5,5 с).
   static const double viewAhead = 44;
@@ -780,7 +815,7 @@ class NumberRoadView extends StatelessWidget {
         child: Stack(children: [
           Positioned.fill(
             child: CustomPaint(
-              key: const Key('nr-road-paint'),
+              key: Key(preview ? 'nr-setup-road-paint' : 'nr-road-paint'),
               painter: RoadPainter(
                 course: course,
                 camZ: state.z,
@@ -806,7 +841,7 @@ class NumberRoadView extends StatelessWidget {
               ),
             ),
           Positioned(
-            key: const Key('nr-car'),
+            key: Key(preview ? 'nr-setup-car' : 'nr-car'),
             left: carX - carW / 2,
             top: carY - carH / 2 - lift * 4,
             width: carW,

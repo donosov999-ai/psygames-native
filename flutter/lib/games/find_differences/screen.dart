@@ -81,6 +81,7 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
   GameTimer? _tick;
   GameTimer? _betweenRounds;
   SceneSize _scene = const SceneSize(320, 240);
+  ({int level, List<Shape> left, List<Shape> right})? _setupScenes;
 
   @override
   void initState() {
@@ -273,6 +274,40 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
   void _openLesson() =>
       openDemoLesson(context, title: L.t('findDiff'), trials: _demoTrials());
 
+  Widget _setupField(FdParams params) {
+    final level = _ladder.level;
+    const size = SceneSize(320, 240);
+    var preview = _setupScenes;
+    if (preview == null || preview.level != level) {
+      // Separate sample: studying it neither reveals the timed round nor
+      // consumes its first deal from the real RNG.
+      final rng = createRng('setup-field-$level');
+      final left = generateScene(
+        size.width, size.height, params.objectCount, params.spriteAlphabet, rng,
+      );
+      final right = withDifference(
+        left, params.diffCount, params.spriteAlphabet, rng,
+        subtlety: params.subtlety,
+      ).shapes;
+      preview = _setupScenes = (level: level, left: left, right: right);
+    }
+    return Padding(
+      key: const Key('fd-setup-scenes'),
+      padding: const EdgeInsets.all(6),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _Scene(shapes: preview.left, size: size, found: const {}),
+            const SizedBox(width: 8),
+            _Scene(shapes: preview.right, size: size, found: const {}),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _setup() {
     final p = levelParams(_ladder.level);
     return GameShell(
@@ -290,6 +325,8 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
             slug: 'find-differences',
             icon: Icons.compare_outlined,
             ladder: _ladder,
+            preview: _setupField(p),
+            previewHeight: 168,
             onPick: (level) => setState(() => _ladder.selectForSetup(level)),
           ),
           Text(L.t('findDiffDesc'), style: Theme.of(context).textTheme.titleSmall),
