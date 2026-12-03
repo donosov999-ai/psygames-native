@@ -34,7 +34,7 @@ class ModeBoard extends StatelessWidget {
     required this.colors,
     required this.selected,
     required this.height,
-    required this.onTap,
+    this.onTap,
   });
 
   final SideBoard board;
@@ -47,7 +47,7 @@ class ModeBoard extends StatelessWidget {
   final List<List<int>> colors;
   final ({int r, int c})? selected;
   final double height;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
 
   /// Сколько клеток в ряду вместе с кольцом подсказок.
   int get _span => mode == SideMode.towers ? board.n + 2 : board.n;
@@ -134,6 +134,7 @@ class ModeBoard extends StatelessWidget {
     final paint = r < colors.length && c < colors[r].length ? colors[r][c] : noSudokuColor;
     // Подсветка — та же, что на доске лестницы (`highlight.dart`, перенос cellBackground веба).
     final look = sudokuCellLook(grid, board.solution, selected, r, c);
+    final tap = onTap;
     return SizedBox(
       width: cell,
       height: cell,
@@ -147,8 +148,8 @@ class ModeBoard extends StatelessWidget {
           ring: ring,
         ),
         child: InkWell(
-          key: Key('cell_${r}_$c'),
-          onTap: () => onTap(r, c),
+          key: Key('${tap == null ? 'setup-' : ''}cell_${r}_$c'),
+          onTap: tap == null ? null : () => tap(r, c),
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border(

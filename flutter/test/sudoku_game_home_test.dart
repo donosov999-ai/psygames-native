@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/sudoku/levels.dart';
 import 'package:psygames_flutter/games/sudoku/mode_board.dart';
+import 'package:psygames_flutter/games/sudoku/resume.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -10,6 +12,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/resume_store.dart';
 import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,7 +92,14 @@ void main() {
       await open(t, state, url, find.byKey(start));
       final preview = find.byType(GameSetupPreview);
       final trail = find.byType(LevelSetupTrail);
-      expect(t.widget<GameSetupPreview>(preview).art, endsWith('/$art.webp'));
+      if (url == '/games/cats') {
+        expect(t.widget<GameSetupPreview>(preview).art, endsWith('/$art.webp'));
+      } else {
+        expect(t.widget<GameSetupPreview>(preview).art, isNull);
+        expect(find.byKey(const Key('sudoku-sample-preview')), findsOneWidget);
+        final cell = find.byKey(const Key('setup-cell_0_0'));
+        expect(t.widget<InkWell>(cell).onTap, isNull);
+      }
       expect(find.byKey(const Key('cell_0_0')), findsNothing);
       expect(trail, ranked ? findsOneWidget : findsNothing);
       if (ranked) {
@@ -97,8 +107,72 @@ void main() {
       }
       expect(find.byKey(start).hitTestable(), findsOneWidget);
       expect(state.snapshot(), before);
+      if (url != '/games/cats') {
+        await tap(t, start);
+        await waitFor(t, find.byKey(const Key('cell_0_0')));
+        expect(find.byKey(const Key('sudoku-sample-preview')), findsNothing);
+        expect(find.byKey(const Key('digit1')), findsOneWidget);
+      }
     });
   }
+
+  testWidgets('classic setup displays the saved board without changing the save',
+      (t) async {
+    final state = await SharedState.open();
+    const level = 5;
+    const key = 'psygames_resume_sudoku_$profile';
+    await state.set('psygames_sudoku_level_$profile', '$level');
+    final levels = (await t.runAsync(SudokuLevels.load))!;
+    final board = levels.boardFor(level, seed: 104)!;
+    final grid = [for (final row in board.puzzle) [...row]];
+    final given = [for (final row in board.puzzle) [for (final n in row) n > 0]];
+    final marks = List.generate(board.n, (_) => List.filled(board.n, 0));
+    final colors = List.generate(board.n, (_) => List.filled(board.n, 0));
+    final empty = [
+      for (var r = 0; r < board.n; r++)
+        for (var c = 0; c < board.n; c++)
+          if (!given[r][c]) (r, c),
+    ];
+    final (r, c) = empty[0];
+    final (mr, mc) = empty[1];
+    grid[r][c] = board.solution[r][c];
+    marks[mr][mc] = 4;
+    colors[mr][mc] = 2;
+    final snapshot = sudokuSnapshot(
+      level: level, road: 'normal', variant: board.variant,
+      n: board.n, br: board.br, bc: board.bc, puzzle: board.puzzle,
+      solution: board.solution, geometry: board.geometryJson, grid: grid,
+      given: given, colors: colors, marks: marks, errors: 0, hintUses: 0,
+      hintMax: 1, backtracks: 0, elapsed: 23, moves: const [],
+    );
+    final store = ResumeStore(state, 'sudoku', sudokuResumeVersion);
+    await store.save({...snapshot, 'thermo': 'not a clue grid'});
+    final malformed = state.get(key);
+    await open(t, state, '/games/sudoku', find.byKey(homeKey));
+    expect(find.byKey(const Key('sudoku-sample-preview')), findsOneWidget);
+    expect(state.get(key), malformed);
+    await store.save(snapshot);
+    final before = state.snapshot();
+    await open(t, state, '/games/sudoku', find.byKey(homeKey));
+    final display = find.byType(SudokuBoardView);
+    final preview = t.widget<SudokuBoardView>(display);
+    expect(find.byKey(const Key('sudoku-resume-preview')), findsOneWidget);
+    expect(preview.grid, grid);
+    expect(preview.marks, marks);
+    expect(preview.colors, colors);
+    expect(preview.onTap, isNull);
+    expect(find.byKey(const Key('digit1')), findsNothing);
+    await t.pump(const Duration(seconds: 20));
+    expect(state.snapshot(), before);
+    await tap(t, homeKey);
+    await waitFor(t, find.byKey(Key('cell_${r}_$c')));
+    final live = t.widget<SudokuBoardView>(display);
+    expect(live.onTap, isNotNull);
+    expect(live.grid, grid);
+    expect(live.marks, marks);
+    expect(live.colors, colors);
+    expect(jsonDecode(state.get(key)!)['state']['elapsed'], 23);
+  });
 
   testWidgets(
     'a Towers replay preserves the live board and only awards its stars',
@@ -125,7 +199,14 @@ void main() {
       expect(saved, isNotNull);
 
       await open(t, state, url, find.byKey(homeKey));
+      expect(find.byKey(const Key('sudoku-resume-preview')), findsOneWidget);
+      expect(t.widget<ModeBoard>(board).grid[r][c], original.solution[r][c]);
+      expect(t.widget<ModeBoard>(board).onTap, isNull);
+      expect(state.get(resume), saved);
       await tap(t, const Key('level-node-1'));
+      expect(find.byKey(const Key('sudoku-sample-preview')), findsOneWidget);
+      expect(t.widget<ModeBoard>(board).board.step, 1);
+      expect(state.get(resume), saved);
       expect(state.get(step), '2');
       await tap(t, homeKey);
       await waitFor(t, board);
@@ -237,6 +318,7 @@ void main() {
 
       await open(t, state, url, find.byKey(homeKey));
       await tap(t, const Key('setup-road-easy'));
+      expect(find.byKey(const Key('sudoku-sample-preview')), findsOneWidget);
       expect(state.get('psygames_sudoku_road_$profile'), isNull);
       await tap(t, homeKey);
       await waitFor(t, board);
@@ -244,7 +326,10 @@ void main() {
       expect(state.get(legacy), original);
 
       await open(t, state, url, find.byKey(homeKey));
+      expect(find.byKey(const Key('sudoku-resume-preview')), findsOneWidget);
       await tap(t, const Key('setup-road-normal'));
+      expect(find.byKey(const Key('sudoku-resume-preview')), findsOneWidget);
+      expect(t.widget<SudokuBoardView>(board).grid[r][c], normal.solution[r][c]);
       await tap(t, homeKey);
       await waitFor(t, board);
       final restored = t.widget<SudokuBoardView>(board);

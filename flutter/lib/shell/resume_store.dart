@@ -65,26 +65,28 @@ class ResumeStore {
   Future<Map<String, Object?>?> load({bool preserveInvalid = false}) async {
     final raw = _state.get(_key);
     if (raw == null) return null;
+    final snapshot = _decode(raw);
+    if (snapshot == null && !preserveInvalid) await clear();
+    return snapshot;
+  }
+
+  /// Настройки показывают позицию, но не удаляют и не продлевают сохранение.
+  Map<String, Object?>? peek() {
+    final raw = _state.get(_key);
+    return raw == null ? null : _decode(raw);
+  }
+
+  Map<String, Object?>? _decode(String raw) {
     try {
       final env = jsonDecode(raw) as Map<String, dynamic>;
       final saved = env['savedAt'];
-      if (env['v'] != schemaVersion || saved is! int) {
-        if (!preserveInvalid) await clear();
-        return null;
-      }
+      if (env['v'] != schemaVersion || saved is! int) return null;
       final age = DateTime.now().millisecondsSinceEpoch - saved;
-      if (age > maxAge.inMilliseconds) {
-        if (!preserveInvalid) await clear();
-        return null;
-      }
+      if (age > maxAge.inMilliseconds) return null;
       final state = env['state'];
-      if (state is! Map) {
-        if (!preserveInvalid) await clear();
-        return null;
-      }
+      if (state is! Map) return null;
       return state.cast<String, Object?>();
     } catch (_) {
-      if (!preserveInvalid) await clear();
       return null;
     }
   }

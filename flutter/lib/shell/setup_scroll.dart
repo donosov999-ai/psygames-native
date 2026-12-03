@@ -17,10 +17,16 @@ bool showPersonalGameHome(bool ready) =>
 /// A pre-game surface for passive native previews or catalog artwork.
 /// A preview must render data only; never mount a live game here.
 class GameSetupPreview extends StatelessWidget {
-  const GameSetupPreview({super.key, required this.art, required this.fallback});
+  const GameSetupPreview({
+    super.key,
+    required this.art,
+    required this.fallback,
+    this.previewHeight = height,
+  });
 
   final String? art;
   final Widget fallback;
+  final double previewHeight;
   static const double height = 146;
 
   @override
@@ -29,7 +35,7 @@ class GameSetupPreview extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: SizedBox(
       width: double.infinity,
-      height: height,
+      height: previewHeight,
       child: Center(
         child: art == null
             ? fallback

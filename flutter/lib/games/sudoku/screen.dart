@@ -632,7 +632,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       variant: r.variant,
       puzzle: r.puzzle,
       solution: r.solution,
-      geometry: BoardGeometry.fromJson(r.geometry),
+      geometry: r.boardGeometry,
       geometryJson: r.geometry,
       rating: cfg.fromBank ? levels.bankRating(r.level, shift: sudokuRoadShift(_road)) : null,
     );
@@ -703,7 +703,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       bc: r.bc,
       puzzle: r.puzzle,
       solution: r.solution,
-      geometry: BoardGeometry.fromJson(r.geometry),
+      geometry: r.boardGeometry,
       geometryJson: r.geometry,
     );
     setState(() {
@@ -2005,6 +2005,133 @@ class _SudokuScreenState extends State<SudokuScreen> {
         : _finiteCurrent == null ? null : SharedLevelStore(widget.state).readStars(_finiteId);
   }
 
+  // Keep the sample stable while the carousels scroll. No deal, solve session,
+  // symbol preference, or timer is changed by building a preview.
+  final _setupExamples = <(int, SudokuRoad), SudokuBoard?>{};
+  final _setupSideExamples = <int, SideBoard?>{};
+
+  SudokuResumed? _peekSetupSave(SudokuRoad road, int level) {
+    if (widget.junior || _pilot) return null;
+    final mode = widget.mode;
+    final name = mode == null ? 'levels' : sideModeName(mode);
+    final primary = _resume.peek();
+    SudokuResumed? decode(Map<String, Object?>? raw) =>
+        raw == null ? null : sudokuFromSnapshot(raw, mode: name);
+    var match = decode(primary);
+    final alternate = mode == SideMode.free
+        ? 'sudoku_free_preset_$level'
+        : mode == null ? 'sudoku_road_${road.name}' : null;
+    final belongs = mode == SideMode.free
+        ? match?.level == level
+        : match?.road == road.name;
+    if (alternate != null && !belongs) {
+      match = decode(ResumeStore(widget.state, alternate, sudokuResumeVersion).peek());
+    }
+    if (match?.level != level || (mode == null && match?.road != road.name)) {
+      return null;
+    }
+    return match;
+  }
+
+  Widget? _setupField(SudokuLevels levels, SudokuRoad road, int level, int initial) {
+    final mode = widget.mode;
+    if (_onRoad && level > levels.lastLevel) {
+      final transit = _gameStepAt(levels, level);
+      if (transit == null) return null;
+      return Padding(
+        key: const Key('sudoku-transit-preview'),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.extension_outlined, size: 32),
+            const SizedBox(height: 8),
+            Text(L.t(_gameTitleKey(transit.game)), textAlign: TextAlign.center),
+            Text('${L.t('level')} ${transit.gameLevel ?? 1}'),
+          ],
+        ),
+      );
+    }
+    final saved = (level == initial || mode == SideMode.free)
+        ? _peekSetupSave(road, level)
+        : null;
+    final seed = saved?.level ?? 7301 + level;
+    SudokuBoard? board;
+    SideBoard? side;
+    if (mode != null) {
+      side = saved == null
+          ? _setupSideExamples.putIfAbsent(
+              level, () => _sideModes?.boardFor(mode, level, seed: seed),
+            )
+          : SideBoard(
+              step: saved.level, n: saved.n, br: saved.br, bc: saved.bc,
+              puzzle: saved.puzzle, solution: saved.solution,
+              geometry: saved.boardGeometry, geometryJson: saved.geometry,
+            );
+      if (side == null) return null;
+      if (mode == SideMode.killer || mode == SideMode.free) {
+        board = _asLadderBoard(side);
+      }
+    } else {
+      if (saved != null) {
+        board = SudokuBoard(
+          level: saved.level, n: saved.n, br: saved.br, bc: saved.bc,
+          variant: saved.variant, puzzle: saved.puzzle, solution: saved.solution,
+          geometry: saved.boardGeometry, geometryJson: saved.geometry,
+        );
+      } else {
+        final source = _pilot ? _ladder.level : level;
+        if (!widget.junior && source > levels.lastLevel) return null;
+        board = _setupExamples.putIfAbsent(
+          (source, road),
+          () => widget.junior
+              ? _kids?.board(source, seed)
+              : levels.boardFor(source, seed: seed, road: road),
+        );
+      }
+      if (board == null) return null;
+    }
+
+    final puzzle = board?.puzzle ?? side!.puzzle;
+    final grid = saved?.grid ?? puzzle;
+    final given = saved?.given ?? [
+      for (final row in puzzle) [for (final digit in row) digit != 0],
+    ];
+    final variantMode = mode == null && board != null ? ladderModeOf(board) : mode;
+    const sideLength = 256.0;
+    final Widget picture;
+    if (variantMode == SideMode.towers || variantMode == SideMode.unequal) {
+      picture = ModeBoard(
+        board: side ?? ladderAsSide(board!),
+        mode: variantMode!,
+        grid: grid, given: given, marks: saved?.marks ?? const [], colors: saved?.colors ?? const [],
+        selected: null, height: sideLength,
+      );
+    } else {
+      final skin = _setupSkin ?? _choice;
+      picture = SudokuBoardView(
+        board: board!,
+        grid: grid, given: given, marks: saved?.marks ?? const [], colors: saved?.colors ?? const [],
+        selected: null, height: sideLength,
+        symbols: mode != null ? null : symbolsFor(
+          skin: skin.skin, style: skin.style, variant: board.variant,
+          solution: board.solution, language: widget.state.language, seed: seed,
+        ),
+      );
+    }
+    return Semantics(
+      key: Key(saved == null ? 'sudoku-sample-preview' : 'sudoku-resume-preview'),
+      label: '$_title · ${L.t('level')} $level',
+      excludeSemantics: true,
+      child: IgnorePointer(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox.square(dimension: sideLength, child: picture),
+        ),
+      ),
+    );
+  }
+
   Future<void> _startSetup() async {
     final levels = _levels;
     if (_startingFromSetup || levels == null) return;
@@ -2059,13 +2186,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final best = _onRoad && road == _road ? _ladder.best : initial;
     final pick = _setupPick ?? initial;
     final selected = last == null ? pick : pick.clamp(1, last);
-    final art = widget.junior ? 'junior-sudoku' : switch (mode) {
-      SideMode.towers => 'skyscrapers',
-      SideMode.unequal => 'inequalities',
-      SideMode.killer => 'killer-sudoku',
-      SideMode.free => 'free-sudoku',
-      null => 'sudoku',
-    };
+    final preview = _setupField(levels, road, selected, initial);
     final rules = switch (mode) {
       SideMode.towers => L.t('sudokuTowersHubDesc'),
       SideMode.unequal => L.t('sudokuUnequalHubDesc'),
@@ -2102,8 +2223,11 @@ class _SudokuScreenState extends State<SudokuScreen> {
             children: [
               GameSetupPreview(
                 key: const Key('sudoku-setup-preview'),
-                art: 'assets/hub_art/${Theme.of(context).brightness.name}/$art.webp',
-                fallback: const Icon(Icons.grid_on, size: 56),
+                art: null,
+                previewHeight: preview?.key == const Key('sudoku-transit-preview')
+                    ? GameSetupPreview.height
+                    : 224,
+                fallback: preview ?? const Icon(Icons.grid_on, size: 56),
               ),
               if (last != null) Padding(
                 padding: const EdgeInsets.only(top: 18),
@@ -2512,7 +2636,7 @@ class SudokuBoardView extends StatelessWidget {
     required this.colors,
     required this.selected,
     required this.height,
-    required this.onTap,
+    this.onTap,
     this.symbols,
   });
 
@@ -2523,7 +2647,7 @@ class SudokuBoardView extends StatelessWidget {
   final List<List<int>> colors;
   final ({int r, int c})? selected;
   final double height;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
 
   /// Значки вместо цифр (`symbols.dart`); `null` — цифры.
   final SudokuSymbols? symbols;
@@ -2781,7 +2905,7 @@ class _Cell extends StatelessWidget {
   /// Подсветка клетки: совпадение с выбранной цифрой, её строка/столбец, ошибка (`highlight.dart`).
   final SudokuCellLook look;
   final ColorScheme scheme;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
 
   /// Толстая черта там, где кончается блок — а у кривых блоков там, где кончается регион.
   BorderSide _side(GameColors gc, bool thick) => BorderSide(
@@ -2844,7 +2968,7 @@ class _Cell extends StatelessWidget {
         child: Material(
           color: Color.alphaBlend(scheme.outline.withValues(alpha: 0.38), scheme.surface),
           child: InkWell(
-            key: Key('cell_${row}_$col'),
+            key: Key('${onTap == null ? 'setup-' : ''}cell_${row}_$col'),
             onTap: null,
             child: DecoratedBox(
               decoration: BoxDecoration(border: border),
@@ -2874,8 +2998,8 @@ class _Cell extends StatelessWidget {
           ring: ring,
         ),
         child: InkWell(
-          key: Key('cell_${row}_$col'),
-          onTap: () => onTap(row, col),
+          key: Key('${onTap == null ? 'setup-' : ''}cell_${row}_$col'),
+          onTap: onTap == null ? null : () => onTap!(row, col),
           child: DecoratedBox(
             decoration: BoxDecoration(border: border),
             // Цифра ГАСИТ пометки, но не стирает их: убрал цифру — кандидаты

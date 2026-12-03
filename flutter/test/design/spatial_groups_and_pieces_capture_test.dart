@@ -187,6 +187,32 @@ void main() {
     expect(tester.takeException(), isNull, reason: name);
   }
 
+  testWidgets('capture six Sudoku native setup fields', (tester) async {
+    for (final (label, query) in [
+      ('classic', ''),
+      ('towers', '?mode=towers'),
+      ('unequal', '?mode=unequal'),
+      ('killer', '?mode=killer'),
+      ('junior', '?mode=junior'),
+      ('free', '?mode=free'),
+    ]) {
+      final route = '/games/sudoku$query';
+      GamePreset.set(HybridApp.queryOf(route));
+      final key = await mount(
+        tester,
+        route,
+        HybridApp.native[HybridApp.routeOf(route)]!,
+        saves: {'psygames_sudoku_level_nzt48': '5'},
+      );
+      final preview = find.byKey(const Key('sudoku-sample-preview'));
+      expect(preview, findsOneWidget, reason: label);
+      expect(tester.getSize(preview).shortestSide, greaterThan(180), reason: label);
+      expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
+      await frame(tester, key, 'setup-sudoku-$label');
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('spatial hub and settings for all six groups', (tester) async {
     final hub = await mount(
       tester,

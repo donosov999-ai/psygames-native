@@ -41,6 +41,22 @@ void main() {
     expect(await store().load(), {'board': '123', 'moves': 7});
   });
 
+  test('превью не трогает ни действующий, ни просроченный, ни битый снимок', () async {
+    const key = 'psygames_resume_sudoku_free';
+    await store().save({'board': '123'});
+    final before = state.get(key)!;
+    expect(store().peek(), {'board': '123'});
+    expect(store(v: 2).peek(), isNull);
+    expect(state.get(key), before);
+    final old = DateTime.now().millisecondsSinceEpoch - ResumeStore.maxAge.inMilliseconds - 1;
+    final expired = jsonEncode({'v': 1, 'savedAt': old, 'state': {'board': '1'}});
+    for (final invalid in [expired, 'не json вовсе']) {
+      await state.set(key, invalid);
+      expect(store().peek(), isNull);
+      expect(state.get(key), invalid);
+    }
+  });
+
   test('🔴 чужая версия состава не читается и стирается', () async {
     await store(v: 1).save({'board': '123'});
     expect(await store(v: 2).load(), isNull,
