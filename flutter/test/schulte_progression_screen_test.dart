@@ -141,6 +141,24 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
   });
+  testWidgets('level 53 starts with visible letter-picture examples', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_schulte_table_progression_level_nzt48': '53',
+      'psygames_schulte_table_progression_best_nzt48': '53',
+      'psygames_language': 'ru',
+    });
+    final state = await SharedState.open();
+    LevelLadder.newScreen();
+    await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('game-start')), findsOneWidget);
+    expect(find.text('Дом → Д'), findsOneWidget);
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+  });
   testWidgets('four row counters fit on a small screen with large text', (
     tester,
   ) async {

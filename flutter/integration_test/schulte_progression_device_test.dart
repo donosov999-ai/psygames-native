@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:psygames_flutter/games/schulte/progression_widgets.dart';
+import 'package:psygames_flutter/games/schulte/screen.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async => L.load('ru'));
+
+  testWidgets('device: complete a Schulte level', (tester) async {
+    const level = int.fromEnvironment('SCHULTE_TEST_LEVEL', defaultValue: 52);
+    debugPrint('Schulte device scenario: $level');
+    SharedPreferences.setMockInitialValues({
+      'psygames_schulte_table_progression_level_nzt48': '$level',
+      'psygames_schulte_table_progression_best_nzt48': '$level',
+      'psygames_language': 'ru',
+    });
+    final state = await SharedState.open();
+    LevelLadder.newScreen();
+    await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
+    await tester.pump();
+    for (
+      var attempt = 0;
+      attempt < 50 && find.byKey(const Key('game-start')).evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    if (find.byKey(const Key('game-start')).evaluate().isEmpty) {
+      debugPrint('setup exception for $level: ${tester.takeException()}');
+      debugPrint(
+        'setup screen count for $level: ${find.byType(SchulteScreen).evaluate().length}',
+      );
+    }
+    expect(
+      find.byKey(const Key('game-start')),
+      findsOneWidget,
+      reason: 'setup level $level',
+    );
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    var tiles = tester
+        .widgetList<SequenceTile>(find.byType(SequenceTile))
+        .toList();
+    final board = tiles.first.board;
+    expect(board.cells.length, 36);
+    final original = List.of(board.cells);
+    final wrong = tiles.indexWhere((tile) => tile.cell.row != board.active);
+    await tester.tap(find.byKey(Key('клетка$wrong')));
+    await tester.pump();
+    expect(board.active, 0);
+    expect(board.cells, original);
+    for (var turn = 0; turn < 36; turn++) {
+      tiles = tester
+          .widgetList<SequenceTile>(find.byType(SequenceTile))
+          .toList();
+      final next = tiles.indexWhere(
+        (tile) =>
+            tile.cell.row == board.active &&
+            tile.cell.face == board.target &&
+            !board.found(tile.cell),
+      );
+      expect(next, greaterThanOrEqualTo(0), reason: 'level $level turn $turn');
+      await tester.tap(find.byKey(Key('клетка$next')));
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(board.done, isTrue);
+    debugPrint('Schulte level $level: 36 hits completed');
+    if (level < 58) {
+      expect(
+        state.get('psygames_schulte_table_progression_level_nzt48'),
+        '${level + 1}',
+      );
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    await tester.pump(const Duration(seconds: 3));
+  });
+}
