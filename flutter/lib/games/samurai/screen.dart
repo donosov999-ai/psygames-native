@@ -227,9 +227,12 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
     unawaited(_resume.save(_snapshot()));
   }
 
-  /// Поднять партию из снимка. Чужая ступень (лестница ушла вперёд в другой сессии) и чужая веха
-  /// мегабосса не поднимаются — тогда раздаётся своя доска, и снимок она перезапишет.
-  bool _restore(Map<String, Object?> s) {
+  ({
+    SamuraiBoard board,
+    List<List<int>> grid,
+    List<List<bool>> given,
+    int? mega,
+  })? _decodeField(Map<String, Object?> s) {
     List<List<int>>? ints(Object? v) {
       if (v is! List || v.length != samuraiSize) return null;
       final out = <List<int>>[];
@@ -242,17 +245,18 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
 
     final solution = ints(s['solution']), grid = ints(s['grid']);
     final givenRaw = s['given'];
-    final level = (s['level'] as num?)?.toInt();
+    final level = s['level'];
     if (solution == null || grid == null || level == null || givenRaw is! List || givenRaw.length != samuraiSize) {
-      return false;
+      return null;
     }
-    final given = [for (final row in givenRaw) [for (final x in (row as List)) x == true]];
-    if (given.any((row) => row.length != samuraiSize)) return false;
-    if (level != _ladder.level) return false;
-    final mega = (s['megaboss'] as num?)?.toInt();
-    if (widget.megabossFrom != null && mega != widget.megabossFrom) return false;
-    final past = ((s['history'] as Map?)?['past'] as List?) ?? const [];
-    final elapsed = (s['elapsed'] as num?)?.toInt() ?? 0;
+    if (level is! num || level.toInt() != _ladder.level) return null;
+    final given = <List<bool>>[];
+    for (final row in givenRaw) {
+      if (row is! List || row.length != samuraiSize) return null;
+      given.add([for (final x in row) x == true]);
+    }
+    final mega = _snapshotInt(s['megaboss']);
+    if (widget.megabossFrom != null && mega != widget.megabossFrom) return null;
     final puzzle = [
       for (var r = 0; r < samuraiSize; r++) [for (var c = 0; c < samuraiSize; c++) given[r][c] ? solution[r][c] : 0],
     ];
@@ -262,6 +266,21 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
         if (isSamuraiCell(r, c) && !given[r][c]) blanks++;
       }
     }
+    return (
+      board: SamuraiBoard(level: level.toInt(), puzzle: puzzle, solution: solution, tier: null, blanks: blanks),
+      grid: grid, given: given, mega: mega,
+    );
+  }
+
+  static int? _snapshotInt(Object? value) => value is num ? value.toInt() : null;
+
+  /// Restore only the same level and megaboss used by the draft preview.
+  bool _restore(Map<String, Object?> s) {
+    final data = _decodeField(s);
+    if (data == null) return false;
+    final history = s['history'];
+    final past = history is Map ? history['past'] : null;
+    final elapsed = _snapshotInt(s['elapsed']) ?? 0;
     setState(() {
       _started = true;
       _starting = false;
@@ -269,33 +288,36 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
       _settled = true;
       _endLevel = null;
       _wonScore = null;
-      _board = SamuraiBoard(level: level, puzzle: puzzle, solution: solution, tier: null, blanks: blanks);
+      _board = data.board;
       _failure = null;
-      _grid = grid;
-      _given = given;
+      _grid = data.grid;
+      _given = data.given;
       _history
         ..clear()
         ..addAll([
-          for (final m in past.whereType<Map>())
-            if (m['kind'] == null || m['kind'] == 'digit')
-              (
-                r: (m['r'] as num).toInt(),
-                c: (m['c'] as num).toInt(),
-                was: (m['from'] as num?)?.toInt() ?? 0,
-                to: (m['to'] as num?)?.toInt() ?? 0,
-              ),
+          if (past is List)
+            for (final m in past.whereType<Map>())
+              if (m['kind'] == null || m['kind'] == 'digit')
+                if (_snapshotInt(m['r']) case final r? when r >= 0 && r < samuraiSize)
+                  if (_snapshotInt(m['c']) case final c? when c >= 0 && c < samuraiSize)
+                    (
+                      r: r,
+                      c: c,
+                      was: _snapshotInt(m['from']) ?? 0,
+                      to: _snapshotInt(m['to']) ?? 0,
+                    ),
         ]);
       _selected = null;
-      _errors = (s['errors'] as num?)?.toInt() ?? 0;
-      _hintsUsed = (s['hintUses'] as num?)?.toInt() ?? 0;
+      _errors = _snapshotInt(s['errors']) ?? 0;
+      _hintsUsed = _snapshotInt(s['hintUses']) ?? 0;
       _won = false;
       _lost = false;
       _deathOffer = false;
       _lifeSpent = s['secondLife'] == true;
-      _boughtHints = (s['boughtHints'] as num?)?.toInt() ?? 0;
+      _boughtHints = _snapshotInt(s['boughtHints']) ?? 0;
       // Время — с НАКОПЛЕННОГО: часы между сессиями ушли вперёд, а партия всё это время стояла.
       _startedAt = gameNow() - elapsed * 1000;
-      _megaboss = mega;
+      _megaboss = data.mega;
     });
     if (s['lessonUsed'] == true) LessonUsed.mark();
     // Снимок лёг в момент предложения второй жизни — поднятая партия снова спрашивает.
@@ -625,6 +647,28 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
   /// спрашивают (leave_guard.dart; сверка 138f7818 п.2).
   bool get _live => (_history.isNotEmpty || _errors > 0 || _hintsUsed > 0) && !_won && !_lost;
 
+  Widget? _setupField() {
+    final raw = _replayLevel == null ? _resume.peek() : null;
+    final saved = raw == null ? null : _decodeField(raw);
+    final board = saved?.board ?? _levels?.boardFor(_ladder.level, seed: 23041);
+    if (board == null) return null;
+    return FittedBox(
+      key: Key(saved == null ? 'samurai-setup-sample' : 'samurai-setup-resume'),
+      fit: BoxFit.scaleDown,
+      child: SizedBox.square(
+        dimension: 256,
+        child: SamuraiField(
+          board: board,
+          grid: saved?.grid ?? board.puzzle,
+          given: saved?.given ?? [for (final row in board.puzzle) [for (final n in row) n != 0]],
+          height: 256,
+          selected: null,
+          zoom: SamuraiZoom.map,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_home) {
@@ -635,6 +679,8 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
           slug: 'samurai',
           icon: Icons.grid_on,
           ladder: _ladder,
+          preview: _setupField(),
+          previewHeight: 224,
           onPick: (level) {
             if (_starting) return;
             setState(() => _selectReplay(level));
@@ -741,9 +787,9 @@ class SamuraiField extends StatelessWidget {
     required this.selected,
     required this.zoom,
     required this.height,
-    required this.hCtrl,
-    required this.vCtrl,
-    required this.onTap,
+    this.hCtrl,
+    this.vCtrl,
+    this.onTap,
   });
 
   final SamuraiBoard board;
@@ -752,9 +798,9 @@ class SamuraiField extends StatelessWidget {
   final ({int r, int c})? selected;
   final SamuraiZoom zoom;
   final double height;
-  final ScrollController hCtrl;
-  final ScrollController vCtrl;
-  final void Function(int r, int c) onTap;
+  final ScrollController? hCtrl;
+  final ScrollController? vCtrl;
+  final void Function(int r, int c)? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -844,7 +890,7 @@ class _Cell extends StatelessWidget {
   final bool wrong;
   final bool selected;
   final ColorScheme scheme;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
 
   /// Толстая черта на границе блока 3×3 ЛЮБОЙ из сеток клетки — иначе на перекрытии
   /// пропадает граница, и человек не видит, где кончается одна сетка и начинается другая.
@@ -866,6 +912,7 @@ class _Cell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gc = GameColors.of(context);
+    final tap = onTap;
     final bg = wrong
         ? scheme.errorContainer
         : selected
@@ -877,8 +924,8 @@ class _Cell extends StatelessWidget {
       child: Material(
         color: bg,
         child: InkWell(
-          key: Key('cell_${row}_$col'),
-          onTap: () => onTap(row, col),
+          key: Key('${tap == null ? 'setup-' : ''}cell_${row}_$col'),
+          onTap: tap == null ? null : () => tap(row, col),
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border(

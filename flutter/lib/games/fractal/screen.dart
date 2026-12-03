@@ -662,6 +662,29 @@ class _FractalScreenState extends State<FractalScreen> {
   bool get _canAskSolution =>
       _puzzle != null && _play != null && !_won && !_reviewOver && (_openChild == null || !_childSolved(_openChild!));
 
+  Widget? _setupField() {
+    final raw = _replayLevel == null ? _resume.peek() : null;
+    final resumed = raw == null ? null : fractalFromSnapshot(raw);
+    final saved = resumed?.level == _ladder.level ? resumed : null;
+    final puzzle = saved?.puzzle ?? _levels?.gameFor(_ladder.level, seed: 23041);
+    if (puzzle == null) return null;
+    final play = saved?.play ?? startPlayState(puzzle);
+    return _MapView(
+      key: Key(saved == null ? 'fractal-setup-sample' : 'fractal-setup-resume'),
+      puzzle: puzzle,
+      play: play,
+      marks: saved?.marks[0] ?? emptyPencilMarks(9),
+      colors: saved?.colors[0] ?? emptyCellColors(9),
+      height: 254,
+      selected: null,
+      progress: (i) => solvedCount(
+        play.children[i].grid,
+        puzzle.children[i].solution,
+        givenOf(puzzle.children[i].puzzle),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_home) {
@@ -672,6 +695,8 @@ class _FractalScreenState extends State<FractalScreen> {
           slug: 'fractal-sudoku',
           icon: Icons.account_tree_outlined,
           ladder: _ladder,
+          preview: _setupField(),
+          previewHeight: 254,
           onPick: (level) {
             if (!_starting) setState(() => _selectReplay(level));
           },
@@ -839,6 +864,7 @@ class _FractalScreenState extends State<FractalScreen> {
 /// КАРТА: корень крупно плюс девять плиток дочерних.
 class _MapView extends StatelessWidget {
   const _MapView({
+    super.key,
     required this.puzzle,
     required this.play,
     required this.marks,
@@ -846,8 +872,8 @@ class _MapView extends StatelessWidget {
     required this.height,
     required this.selected,
     required this.progress,
-    required this.onRootTap,
-    required this.onTile,
+    this.onRootTap,
+    this.onTile,
   });
 
   final FractalPuzzle puzzle;
@@ -857,13 +883,14 @@ class _MapView extends StatelessWidget {
   final double height;
   final ({int? child, int r, int c})? selected;
   final int Function(int) progress;
-  final void Function(int r, int c) onRootTap;
-  final void Function(int) onTile;
+  final void Function(int r, int c)? onRootTap;
+  final void Function(int)? onTile;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
+        final tileTap = onTile;
         // 🔴 Место делится ЧИСЛОМ: плиткам — своя полоса, остальное корню. Ровно этого
         // не делала веб-версия (замер: поле прокручивалось на +222 px и +410 px).
         const tileRow = 64.0, gap = 8.0;
@@ -881,7 +908,7 @@ class _MapView extends StatelessWidget {
                   given: puzzle.rootPuzzle,
                   marks: marks,
                   colors: colors,
-                  keyPrefix: 'root_',
+                  keyPrefix: onRootTap == null ? 'setup-root_' : 'root_',
                   selected: selected?.child == null ? selected : null,
                   dimmed: (r, cc) => !rootEditable(puzzle.rootPuzzle, r, cc) &&
                       puzzle.rootPuzzle[r][cc] == 0,
@@ -907,7 +934,7 @@ class _MapView extends StatelessWidget {
                         done: play.children[i].done,
                         solved: progress(i),
                         need: puzzle.children[i].unlockCells,
-                        onTap: () => onTile(i),
+                        onTap: tileTap == null ? null : () => tileTap(i),
                       ),
                     ),
                 ],
@@ -934,7 +961,7 @@ class _Tile extends StatelessWidget {
   final bool done;
   final int solved;
   final int need;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -945,7 +972,7 @@ class _Tile extends StatelessWidget {
         color: done ? scheme.primaryContainer : scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
-          key: Key('tile$index'),
+          key: Key('${onTap == null ? 'setup-' : ''}tile$index'),
           borderRadius: BorderRadius.circular(8),
           onTap: onTap,
           // ⚠️ СОДЕРЖИМОЕ ПЛИТКИ СЖИМАЕТСЯ, А ПОЛОСА ДЕРЖИТ ВЫСОТУ. Замер на 360×640:
@@ -1032,7 +1059,7 @@ class FractalGridView extends StatelessWidget {
     required this.given,
     required this.keyPrefix,
     required this.selected,
-    required this.onTap,
+    this.onTap,
     this.portal,
     this.portalTag,
     this.dimmed,
@@ -1052,7 +1079,7 @@ class FractalGridView extends StatelessWidget {
   final List<List<int>>? colors;
   final String keyPrefix;
   final ({int? child, int r, int c})? selected;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
   final bool Function(int r, int c)? portal;
   final bool Function(int r, int c)? dimmed;
 
@@ -1161,7 +1188,7 @@ class _Cell extends StatelessWidget {
   final bool wrong;
   final bool selected;
   final ColorScheme scheme;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1169,6 +1196,7 @@ class _Cell extends StatelessWidget {
     // теряет, куда сейчас пишет.
     final dark = scheme.brightness == Brightness.dark;
     final gc = GameColors.of(context);
+    final tap = onTap;
     final bg = selected
         ? scheme.primaryContainer
         : paint >= 0 && paint < sudokuColorCount
@@ -1186,7 +1214,7 @@ class _Cell extends StatelessWidget {
         color: bg,
         child: InkWell(
           key: Key(keyName),
-          onTap: () => onTap(row, col),
+          onTap: tap == null ? null : () => tap(row, col),
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border(

@@ -138,12 +138,14 @@ class _DeepScreenState extends State<DeepScreen> {
   bool _reported = false;
   String? _failure;
 
-  DeepCfg get _cfg {
-    final p = _presets[_preset]!;
-    final lvl = _level == null ? null : deepLevel(_level!);
+  DeepCfg get _cfg => _configFor(_preset, _band, _level);
+
+  static DeepCfg _configFor(String preset, int band, int? level) {
+    final p = _presets[preset]!;
+    final lvl = level == null ? null : deepLevel(level);
     return DeepCfg(
       depth: p.depth,
-      rating: deepBands[_band.clamp(0, deepBands.length - 1)],
+      rating: deepBands[band.clamp(0, deepBands.length - 1)],
       feedCount: p.feedCount,
       unlockShare: lvl?.unlockShare ?? p.unlockShare,
       portalPairs: lvl?.portalPairs ?? 2,
@@ -219,13 +221,14 @@ class _DeepScreenState extends State<DeepScreen> {
     }
   }
 
-  String _selectedSaveSlot() => _level == null
-      ? '${SharedState.prefix}resume_${gameId}_free_${_preset}_${_band}_${widget.state.activeProfile}'
+  String _selectedSaveSlot(int? level, String preset, int band) => level == null
+      ? '${SharedState.prefix}resume_${gameId}_free_${preset}_${band}_${widget.state.activeProfile}'
       : '${SharedState.prefix}resume_${gameId}_ranked_${widget.state.activeProfile}';
 
-  bool _matchesChoice(Map<String, Object?> saved) => _level == null
-      ? saved['level'] == null && saved['preset'] == _preset && (saved['band'] ?? 0) == _band
-      : saved['level'] == _level;
+  static bool _matchesChoice(Map<String, Object?> saved, int? level, String preset, int band) =>
+      level == null
+          ? saved['level'] == null && saved['preset'] == preset && (saved['band'] ?? 0) == band
+          : saved['level'] == level;
 
   void _startHome() {
     if (_seed.isNotEmpty) return;
@@ -244,10 +247,10 @@ class _DeepScreenState extends State<DeepScreen> {
   void _restoreChoiceOrDeal() {
     if (!_owned && _replayLevel == null) {
       final primary = _readSnapshot(_resumeKey);
-      if (primary != null && _matchesChoice(primary) && _restore()) return;
-      final selectedSlot = _selectedSaveSlot();
+      if (primary != null && _matchesChoice(primary, _level, _preset, _band) && _restore()) return;
+      final selectedSlot = _selectedSaveSlot(_level, _preset, _band);
       final selected = _readSnapshot(selectedSlot);
-      if (selected != null && _matchesChoice(selected) && _restore(slot: selectedSlot)) return;
+      if (selected != null && _matchesChoice(selected, _level, _preset, _band) && _restore(slot: selectedSlot)) return;
       _saveSlot = widget.state.get(_resumeKey) != null || selected != null
           ? selectedSlot : _resumeKey;
     }
@@ -471,9 +474,9 @@ class _DeepScreenState extends State<DeepScreen> {
     if (widget.showLevelSetup && _replayLevel == null) {
       final primary = _readSnapshot(_resumeKey);
       final preservePrimary = widget.state.get(_resumeKey) != null &&
-          (primary == null || !_matchesChoice(primary));
+          (primary == null || !_matchesChoice(primary, _level, _preset, _band));
       _saveSlot = preservePrimary
-          ? _selectedSaveSlot() : _resumeKey;
+          ? _selectedSaveSlot(_level, _preset, _band) : _resumeKey;
     }
     _newGame();
     return true;
@@ -524,22 +527,32 @@ class _DeepScreenState extends State<DeepScreen> {
   /// Узел — через кэш и цепочку кормящих цифр. Листу применяется его сторона портала, как
   /// `nodeAt` веба: подсказка снята, дырок на одну больше, порог пересчитан — вся остальная
   /// арифметика дерева видит уже снятую доску.
-  DeepNode _nodeAt(String path) {
-    final hit = _cache[path];
+  DeepNode _nodeAt(String path) =>
+      _loadNode(path, _bank!, _seed, _cfg, _cache, _portals);
+
+  static DeepNode _loadNode(
+    String path,
+    DeepBank bank,
+    String seed,
+    DeepCfg cfg,
+    Map<String, DeepNode> cache,
+    Map<String, List<DeepPortal>> portals,
+  ) {
+    final hit = cache[path];
     if (hit != null) return hit;
     final par = parentOf(path);
-    final parentNode = par == null ? null : _nodeAt(par.parent);
+    final parentNode = par == null ? null : _loadNode(par.parent, bank, seed, cfg, cache, portals);
     final digit = par == null ? 0 : parentNode!.solution[par.cell[0]][par.cell[1]];
-    var node = materializeNode(_bank!, _seed, path, _cfg, digit);
-    if (par != null && depthOf(path) == _cfg.depth - 1) {
-      final plan = _portals.putIfAbsent(
+    var node = materializeNode(bank, seed, path, cfg, digit);
+    if (par != null && depthOf(path) == cfg.depth - 1) {
+      final plan = portals.putIfAbsent(
         par.parent,
-        () => deepPortalsFor(_bank!, _seed, par.parent, _cfg, parentNode!.solution),
+        () => deepPortalsFor(bank, seed, par.parent, cfg, parentNode!.solution),
       );
       final side = portalOfLeaf(plan, path);
-      if (side != null) node = withPortalSide(node, side, _cfg);
+      if (side != null) node = withPortalSide(node, side, cfg);
     }
-    return _cache[path] = node;
+    return cache[path] = node;
   }
 
   List<List<int>> _gridFor(String path) =>
@@ -789,6 +802,128 @@ class _DeepScreenState extends State<DeepScreen> {
     ));
   }
 
+  static final _coordPath = RegExp(r'^[0-8],[0-8](/[0-8],[0-8])*$');
+
+  static DeepPlayed _displayGrids(Object? raw, int depth) => {
+    if (raw is Map)
+      for (final entry in raw.entries)
+        if (entry.key case final String path
+            when (path.isEmpty || _coordPath.hasMatch(path)) && depthOf(path) < depth)
+          if (entry.value case final List rows
+              when rows.length == deepN &&
+                  rows.every((r) => r is List && r.length == deepN))
+            path: [
+              for (final row in rows)
+                [for (final value in row as List) value is num ? value.toInt() : 0],
+            ],
+  };
+
+  Widget _setupField() {
+    final level = _homeRanked ? _ladder.level : null;
+    final step = level == null ? null : deepLevel(level);
+    final preset = step?.preset ?? _homePreset;
+    final band = step?.band ?? _homeBand;
+    if (!_homeRanked || !_ladder.isReplay) {
+      for (final slot in [_resumeKey, _selectedSaveSlot(level, preset, band)]) {
+        final saved = _readSnapshot(slot);
+        if (saved == null || !_matchesChoice(saved, level, preset, band)) continue;
+        final storedBand = saved['band'];
+        final cfg = _configFor(
+          saved['preset'] as String,
+          storedBand is num ? storedBand.toInt() : 0,
+          level,
+        );
+        final path = saved['path'] ?? '';
+        if (path is! String || (path.isNotEmpty && !_coordPath.hasMatch(path)) ||
+            depthOf(path) >= cfg.depth) {
+          continue;
+        }
+        return _setupPosition(
+          seed: saved['seed'] as String,
+          cfg: cfg,
+          path: path,
+          grids: _displayGrids(saved['grids'], cfg.depth),
+          marks: _displayGrids(saved['marks'], cfg.depth)[path],
+          saved: true,
+        );
+      }
+    }
+    return _setupPosition(
+      seed: 'deep-setup-$preset-$band-$level',
+      cfg: _configFor(preset, band, level),
+      path: '',
+      grids: const {},
+    );
+  }
+
+  Widget _setupPosition({
+    required String seed,
+    required DeepCfg cfg,
+    required String path,
+    required DeepPlayed grids,
+    List<List<int>>? marks,
+    bool saved = false,
+  }) {
+    final cache = <String, DeepNode>{};
+    final portals = <String, List<DeepPortal>>{};
+    DeepNode nodeAt(String p) => _loadNode(p, _bank!, seed, cfg, cache, portals);
+    final node = nodeAt(path);
+    return LayoutBuilder(
+      key: Key(saved ? 'deep-setup-resume' : 'deep-setup-sample'),
+      builder: (_, box) {
+        final side = (box.biggest.shortestSide - 16).clamp(0.0, 224.0);
+        return _fieldBoard(
+          node: node,
+          side: side,
+          value: (r, c) => deepValueAt(nodeAt, grids, path, r, c),
+          marks: marks,
+        );
+      },
+    );
+  }
+
+  Widget _fieldBoard({
+    required DeepNode node,
+    required double side,
+    required int Function(int, int) value,
+    List<List<int>>? marks,
+    ({int r, int c})? selected,
+    void Function(int, int)? onTap,
+  }) {
+    final cell = side / deepN;
+    final portal = node.portal;
+    return Center(
+      child: SizedBox.square(
+        dimension: side,
+        child: Column(
+          children: [
+            for (var r = 0; r < deepN; r++)
+              SizedBox(
+                height: cell,
+                child: Row(
+                  children: [
+                    for (var c = 0; c < deepN; c++)
+                      _Cell(
+                        size: cell,
+                        row: r,
+                        col: c,
+                        value: value(r, c),
+                        given: node.puzzle[r][c] != 0,
+                        feed: _isFeed(node, r, c),
+                        portal: portal != null && portal.cell[0] == r && portal.cell[1] == c,
+                        marks: marks?[r][c] ?? 0,
+                        selected: selected?.r == r && selected?.c == c,
+                        onTap: onTap,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_home) {
@@ -799,6 +934,8 @@ class _DeepScreenState extends State<DeepScreen> {
         lead: GameSetupLead(
           slug: 'fractal-sudoku',
           icon: Icons.layers_outlined,
+          preview: _setupField(),
+          previewHeight: 224,
           trail: _homeRanked
               ? LadderSetupTrail(
                   ladder: _ladder,
@@ -889,48 +1026,22 @@ class _DeepScreenState extends State<DeepScreen> {
         if (bank == null) return const Center(child: CircularProgressIndicator());
         // Банк загружен, партии нет — открыто окно настройки, ждём человека, а не загрузку.
         if (!ready || node == null) return const SizedBox.shrink();
-        final pt = node.portal;
         return LayoutBuilder(
           builder: (context, c) {
             // Под доской — строка-подсказка веба (две строки мелким шрифтом).
             const hintH = 40.0;
             final avail = height - hintH;
             final side = (avail < c.maxWidth ? avail : c.maxWidth) - 8;
-            final cell = (side < 0 ? 0.0 : side) / deepN;
-            final board = Center(
-              child: SizedBox(
-                width: side < 0 ? 0 : side,
-                height: side < 0 ? 0 : side,
-                child: Column(
-                  children: [
-                    for (var r = 0; r < deepN; r++)
-                      SizedBox(
-                        height: cell,
-                        child: Row(
-                          children: [
-                            for (var col = 0; col < deepN; col++)
-                              _Cell(
-                                size: cell,
-                                row: r,
-                                col: col,
-                                value: deepValueAt(_nodeAt, _grids, _path, r, col),
-                                given: node.puzzle[r][col] != 0,
-                                feed: _isFeed(node, r, col),
-                                portal: pt != null && pt.cell[0] == r && pt.cell[1] == col,
-                                marks: _marks[_path]?[r][col] ?? 0,
-                                selected: _selected?.r == r && _selected?.c == col,
-                                onTap: _tap,
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            );
             return Column(
               children: [
-                board,
+                _fieldBoard(
+                  node: node,
+                  side: side < 0 ? 0 : side,
+                  value: (r, c) => deepValueAt(_nodeAt, _grids, _path, r, c),
+                  marks: _marks[_path],
+                  selected: _selected,
+                  onTap: _tap,
+                ),
                 SizedBox(
                   height: hintH,
                   child: Center(
@@ -1010,12 +1121,13 @@ class _Cell extends StatelessWidget {
   /// Пометки карандаша клетки (битмаска); видны, пока в клетке нет цифры.
   final int marks;
   final bool selected;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final gc = GameColors.of(context);
+    final tap = onTap;
     return SizedBox(
       width: size,
       height: size,
@@ -1026,8 +1138,8 @@ class _Cell extends StatelessWidget {
                 ? scheme.tertiaryContainer.withValues(alpha: 0.45)
                 : gc.cell,
         child: InkWell(
-          key: Key('cell_${row}_$col'),
-          onTap: () => onTap(row, col),
+          key: Key('${tap == null ? 'setup-' : ''}cell_${row}_$col'),
+          onTap: tap == null ? null : () => tap(row, col),
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border(

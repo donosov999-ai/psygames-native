@@ -59,6 +59,7 @@ class GameSetupLead extends StatelessWidget {
     required this.icon,
     this.art,
     this.preview,
+    this.previewHeight = GameSetupPreview.height,
     this.trail,
   });
 
@@ -68,6 +69,7 @@ class GameSetupLead extends StatelessWidget {
     required IconData icon,
     String? art,
     Widget? preview,
+    double previewHeight = GameSetupPreview.height,
     required LevelLadder ladder,
     required ValueChanged<int> onPick,
   }) => GameSetupLead(
@@ -76,6 +78,7 @@ class GameSetupLead extends StatelessWidget {
     icon: icon,
     art: art,
     preview: preview,
+    previewHeight: previewHeight,
     trail: LadderSetupTrail(ladder: ladder, current: ladder.level, onPick: onPick),
   );
 
@@ -83,6 +86,7 @@ class GameSetupLead extends StatelessWidget {
   final IconData icon;
   final String? art;
   final Widget? preview;
+  final double previewHeight;
   final Widget? trail;
 
   @override
@@ -93,6 +97,7 @@ class GameSetupLead extends StatelessWidget {
       children: [
         GameSetupPreview(
           art: preview == null ? art ?? 'assets/hub_art/$mode/$slug.webp' : null,
+          previewHeight: previewHeight,
           fallback: preview == null
               ? Icon(icon, size: 44)
               : IgnorePointer(child: preview!),

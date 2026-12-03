@@ -16,6 +16,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
@@ -75,6 +76,8 @@ class _CatsScreenState extends State<CatsScreen> {
   bool _settled = false;
   bool _counted = false;
   bool get _home => widget.showLevelSetup && showPersonalGameHome(_ready && !_started);
+  Future<CatsDeal?>? _setupDeal;
+  (int, int)? _setupKey;
 
   /// 🔴 СТУПЕНЬ СЫГРАННОЙ ПАРТИИ — ДЛЯ ШАПКИ, ПОКА НА ЭКРАНЕ ИТОГ. [LevelLadder.win] поднимает
   /// ступень сразу, и до 21.10 над решённой доской с «Далее» шапка уже показывала следующую
@@ -101,7 +104,11 @@ class _CatsScreenState extends State<CatsScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() => _ready = true);
-    if (!_home) _deal();
+    if (_home) {
+      _prepareSetup();
+    } else {
+      _deal();
+    }
   }
 
   /// Ключ счётчика попыток — тот же приём, что в судоку: номер попытки входит в
@@ -110,9 +117,19 @@ class _CatsScreenState extends State<CatsScreen> {
 
   int get _attempt => int.tryParse(widget.state.get(_tryKey) ?? '') ?? 0;
 
-  void _deal() {
+  static CatsDeal? _buildDeal((int, int) key) =>
+      dealCatsLevel(key.$1, 'cats|L${key.$1}|A${key.$2}');
+
+  void _prepareSetup() {
+    final key = (_ladder.level, _attempt);
+    if (key == _setupKey) return;
+    _setupKey = key;
+    _setupDeal = compute(_buildDeal, key);
+  }
+
+  void _deal({CatsDeal? prepared}) {
     final level = _ladder.level;
-    final deal = dealCatsLevel(level, 'cats|L$level|A$_attempt');
+    final deal = prepared ?? _buildDeal((level, _attempt));
     setState(() {
       _started = true;
       _settled = false;
@@ -290,25 +307,51 @@ class _CatsScreenState extends State<CatsScreen> {
     }
   }
 
-  Widget _setup() => GameShell(
-    title: L.t('catsTitle'),
-    levelMap: false,
-    allowPause: false,
-    startAction: GameStartAction(key: const Key('cats-home-start'), onTap: _deal),
-    field: (_, height) => SetupScroll(
-      height: height,
-      onStart: null,
-      shellOwnsStart: true,
-      children: [
-        GameSetupLead.ranked(
-          slug: 'cats-regions', icon: Icons.pets_outlined, ladder: _ladder,
-          onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+  Widget _setup() => FutureBuilder<CatsDeal?>(
+    future: _setupDeal,
+    builder: (context, snap) {
+      final deal = snap.connectionState == ConnectionState.done ? snap.data : null;
+      const previewHeight = 224.0;
+      return GameShell(
+        title: L.t('catsTitle'),
+        levelMap: false,
+        allowPause: false,
+        startAction: GameStartAction(
+          key: const Key('cats-home-start'),
+          onTap: deal == null ? null : () => _deal(prepared: deal),
         ),
-        Text(L.t('catsDesc'), textAlign: TextAlign.center),
-        const SizedBox(height: 8),
-        Text(L.t('catsHowPress'), textAlign: TextAlign.center),
-      ],
-    ),
+        field: (_, height) => SetupScroll(
+          height: height,
+          onStart: null,
+          shellOwnsStart: true,
+          children: [
+            GameSetupLead.ranked(
+              slug: 'cats-regions',
+              icon: Icons.pets_outlined,
+              ladder: _ladder,
+              previewHeight: previewHeight,
+              preview: deal != null
+                  ? CatsBoardView(
+                      key: const Key('cats-setup-field'),
+                      board: deal.puzzle.board,
+                      marks: const {},
+                      height: previewHeight,
+                    )
+                  : snap.connectionState == ConnectionState.done
+                      ? Text(L.t('sdkNoBoards'), textAlign: TextAlign.center)
+                      : const CircularProgressIndicator(),
+              onPick: (level) => setState(() {
+                _ladder.selectForSetup(level);
+                _prepareSetup();
+              }),
+            ),
+            Text(L.t('catsDesc'), textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(L.t('catsHowPress'), textAlign: TextAlign.center),
+          ],
+        ),
+      );
+    },
   );
 
   @override
@@ -352,7 +395,12 @@ class _CatsScreenState extends State<CatsScreen> {
                 score: '${L.t('label_found')}: ${_cats.length}/$n · ${L.t('errors')}: $_errors',
                 details: CatsBoardView(board: board, marks: _marks, height: height * 0.45, onTap: (_, _) {}),
                 next: _deal,
-                settings: widget.showLevelSetup ? () => setState(() => _started = false) : null,
+                settings: widget.showLevelSetup
+                    ? () => setState(() {
+                        _started = false;
+                        _prepareSetup();
+                      })
+                    : null,
               ),
             ),
           );
@@ -480,7 +528,7 @@ class CatsBoardView extends StatelessWidget {
     required this.board,
     required this.marks,
     required this.height,
-    required this.onTap,
+    this.onTap,
     this.onLongPress,
     this.onSwipeMark,
     this.onSwipeUnmark,
@@ -491,7 +539,7 @@ class CatsBoardView extends StatelessWidget {
   final double height;
 
   /// Короткий тычок — пометка ✕.
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
 
   /// Долгое нажатие — вскрыть кошку; `null` — поле только показывает (разбор).
   final void Function(int r, int c)? onLongPress;
@@ -572,12 +620,13 @@ class _Cell extends StatelessWidget {
   final Color color;
   final CatMark mark;
   final ColorScheme scheme;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
   final void Function(int r, int c)? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final press = onLongPress;
+    final tap = onTap;
     return SizedBox(
       width: size,
       height: size,
@@ -587,8 +636,8 @@ class _Cell extends StatelessWidget {
           color: color.withValues(alpha: 0.75),
           borderRadius: BorderRadius.circular(4),
           child: InkWell(
-            key: Key('cell_${row}_$col'),
-            onTap: () => onTap(row, col),
+            key: Key('${tap == null ? 'setup-' : ''}cell_${row}_$col'),
+            onTap: tap == null ? null : () => tap(row, col),
             onLongPress: press == null ? null : () => press(row, col),
             child: Center(
               child: switch (mark) {

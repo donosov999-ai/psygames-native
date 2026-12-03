@@ -213,6 +213,24 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture four separate Sudoku family fields', (tester) async {
+    for (final (label, proof) in [
+      ('cats', 'cats-setup-field'),
+      ('sudoku-samurai', 'samurai-setup-sample'),
+      ('sudoku-fractal', 'fractal-setup-sample'),
+      ('sudoku-fractal-deep', 'deep-setup-sample'),
+    ]) {
+      final route = '/games/$label';
+      GamePreset.clear();
+      final key = await mount(tester, route, HybridApp.native[route]!);
+      final preview = find.byKey(Key(proof));
+      expect(preview, findsOneWidget, reason: label);
+      expect(tester.getSize(preview).shortestSide, greaterThan(180), reason: label);
+      await frame(tester, key, 'setup-$label');
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('spatial hub and settings for all six groups', (tester) async {
     final hub = await mount(
       tester,

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/deep/levels.dart';
 import 'package:psygames_flutter/games/deep/tree.dart';
 import 'package:psygames_flutter/games/fractal/screen.dart';
+import 'package:psygames_flutter/games/samurai/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -88,8 +89,11 @@ void main() {
       await state.set(stars, '{"1":2}');
 
       await open(t, state, url, Key(entry));
+      final fieldId = slug == 'sudoku-samurai' ? 'samurai' : 'fractal';
       expect(find.byKey(Key(board)), findsNothing);
       expect(find.byType(GameSetupPreview), findsOneWidget);
+      expect(t.widget<GameSetupPreview>(find.byType(GameSetupPreview)).art, isNull);
+      expect(find.byKey(Key('$fieldId-setup-sample')), findsOneWidget);
       await waitFor(t, const Key('setup-level-stars-1'));
       expect(
         t.getBottomLeft(find.byType(GameSetupPreview)).dy,
@@ -105,7 +109,21 @@ void main() {
       expect(snapshot(state, slot)['level'], 3);
 
       await open(t, state, url, Key(entry));
+      expect(find.byKey(Key('$fieldId-setup-resume')), findsOneWidget);
+      if (fieldId == 'samurai') {
+        final preview = t.widget<SamuraiField>(find.byType(SamuraiField));
+        expect(preview.grid, snapshot(state, slot)['grid']);
+        expect(preview.onTap, isNull);
+      } else {
+        final preview = t.widget<FractalGridView>(find.byType(FractalGridView));
+        expect(preview.values, (snapshot(state, slot)['play'] as Map)['rootGrid']);
+        expect(preview.onTap, isNull);
+        expect(t.widget<InkWell>(find.byKey(const Key('setup-tile0'))).onTap, isNull);
+      }
+      await t.pump(const Duration(seconds: 20));
+      expect(state.get(slot), before);
       await tap(t, const Key('level-node-1'));
+      expect(find.byKey(Key('$fieldId-setup-sample')), findsOneWidget);
       expect(
         t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
         1,
@@ -172,6 +190,7 @@ void main() {
     await state.set('psygames_sudoku_fractal_deep_stars_nzt48', '{"1":2}');
     await open(t, state, deep, deepStart);
     expect(find.byKey(trail), findsOneWidget);
+    expect(find.byKey(const Key('deep-setup-sample')), findsOneWidget);
     await waitFor(t, const Key('setup-level-stars-1'));
     expect(find.byKey(cell), findsNothing);
     expect(find.byKey(const Key('deep-new')), findsNothing);
@@ -190,17 +209,39 @@ void main() {
     expect(find.byKey(deepStart).hitTestable(), findsOneWidget);
     await tap(t, deepStart);
     await waitFor(t, cell);
+    final feed = t.widgetList<CustomPaint>(find.byType(CustomPaint)).firstWhere(
+      (paint) => paint.key is ValueKey<String> &&
+          (paint.key as ValueKey<String>).value.startsWith('feed_ring_'),
+    );
+    final coords = (feed.key as ValueKey<String>).value.substring('feed_ring_'.length);
+    await tap(t, Key('cell_$coords'));
+    final path = coords.replaceAll('_', ',');
+    List<List<String?>> boardText(String prefix) => [
+      for (var r = 0; r < deepN; r++)
+        for (var c = 0; c < deepN; c++)
+          t.widgetList<Text>(find.descendant(
+            of: find.byKey(Key('${prefix}cell_${r}_$c')),
+            matching: find.byType(Text),
+          )).map((text) => text.data).toList(),
+    ];
+    final child = boardText('');
     final free = state.get(deepFreeSlot);
     final saved = snapshot(state, deepFreeSlot);
     expect(saved['preset'], 'trek');
     expect(saved['band'], 2);
     expect(saved['level'], isNull);
+    expect(saved['path'], path);
     expect(state.get(deepSlot), first);
 
     await open(t, state, deep, deepStart);
     await tap(t, const Key('deep-mode-free'));
     await tap(t, const Key('deep-preset-trek'));
     await tap(t, const Key('deep-band-2'));
+    expect(find.byKey(const Key('deep-setup-resume')), findsOneWidget);
+    expect(boardText('setup-'), child);
+    expect(t.widget<InkWell>(find.byKey(const Key('setup-cell_0_0'))).onTap, isNull);
+    await t.pump(const Duration(seconds: 20));
+    expect(state.get(deepFreeSlot), free);
     await tap(t, deepStart);
     await waitFor(t, cell);
     expect(

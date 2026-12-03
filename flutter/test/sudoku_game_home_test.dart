@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/cats/screen.dart';
 import 'package:psygames_flutter/games/sudoku/levels.dart';
 import 'package:psygames_flutter/games/sudoku/mode_board.dart';
 import 'package:psygames_flutter/games/sudoku/resume.dart';
@@ -74,17 +75,20 @@ void main() {
   }
 
   const entries = [
-    ('/games/sudoku', 'sudoku', true),
-    ('/games/sudoku?mode=towers', 'skyscrapers', true),
-    ('/games/sudoku?mode=unequal', 'inequalities', true),
-    ('/games/sudoku?mode=killer', 'killer-sudoku', true),
-    ('/games/sudoku?mode=junior', 'junior-sudoku', true),
-    ('/games/sudoku?mode=free', 'free-sudoku', false),
-    ('/games/cats', 'cats-regions', true),
+    ('/games/sudoku', true),
+    ('/games/sudoku?mode=towers', true),
+    ('/games/sudoku?mode=unequal', true),
+    ('/games/sudoku?mode=killer', true),
+    ('/games/sudoku?mode=junior', true),
+    ('/games/sudoku?mode=free', false),
+    ('/games/cats', true),
   ];
-  for (final (url, art, ranked) in entries) {
+  for (final (url, ranked) in entries) {
     testWidgets('$url: manual native route opens the common home', (t) async {
       final state = await SharedState.open();
+      if (url == '/games/cats') {
+        await state.set('psygames_cats_level_$profile', '2');
+      }
       final before = state.snapshot();
       final start = url == '/games/cats'
           ? const Key('cats-home-start')
@@ -92,14 +96,12 @@ void main() {
       await open(t, state, url, find.byKey(start));
       final preview = find.byType(GameSetupPreview);
       final trail = find.byType(LevelSetupTrail);
-      if (url == '/games/cats') {
-        expect(t.widget<GameSetupPreview>(preview).art, endsWith('/$art.webp'));
-      } else {
-        expect(t.widget<GameSetupPreview>(preview).art, isNull);
-        expect(find.byKey(const Key('sudoku-sample-preview')), findsOneWidget);
-        final cell = find.byKey(const Key('setup-cell_0_0'));
-        expect(t.widget<InkWell>(cell).onTap, isNull);
-      }
+      final previewField = find.byKey(Key(url == '/games/cats'
+          ? 'cats-setup-field' : 'sudoku-sample-preview'));
+      await waitFor(t, previewField);
+      expect(t.widget<GameSetupPreview>(preview).art, isNull);
+      final cell = find.byKey(const Key('setup-cell_0_0'));
+      expect(t.widget<InkWell>(cell).onTap, isNull);
       expect(find.byKey(const Key('cell_0_0')), findsNothing);
       expect(trail, ranked ? findsOneWidget : findsNothing);
       if (ranked) {
@@ -107,11 +109,22 @@ void main() {
       }
       expect(find.byKey(start).hitTestable(), findsOneWidget);
       expect(state.snapshot(), before);
-      if (url != '/games/cats') {
-        await tap(t, start);
-        await waitFor(t, find.byKey(const Key('cell_0_0')));
-        expect(find.byKey(const Key('sudoku-sample-preview')), findsNothing);
+      if (url == '/games/cats') {
+        expect(t.widget<CatsBoardView>(previewField).board.n, 7);
+        await tap(t, const Key('level-node-1'));
+        await waitFor(t, previewField);
+        expect(t.widget<CatsBoardView>(previewField).board.n, 6);
+        expect(state.snapshot(), before);
+      }
+      final catsBoard = url == '/games/cats'
+          ? t.widget<CatsBoardView>(previewField).board : null;
+      await tap(t, start);
+      await waitFor(t, find.byKey(const Key('cell_0_0')));
+      expect(previewField, findsNothing);
+      if (catsBoard == null) {
         expect(find.byKey(const Key('digit1')), findsOneWidget);
+      } else {
+        expect(t.widget<CatsBoardView>(find.byType(CatsBoardView)).board, same(catsBoard));
       }
     });
   }

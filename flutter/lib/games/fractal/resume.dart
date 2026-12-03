@@ -152,7 +152,10 @@ FractalResumed? fractalFromSnapshot(Map<String, Object?> s) {
   for (final k in kids) {
     if (k is! Map) return null;
     final sol = _grid9(k['solution']), puz = _grid9(k['puzzle']), feeds = _pair(k['feedsCell']);
-    if (sol == null || puz == null || feeds == null) return null;
+    if (sol == null || puz == null || feeds == null ||
+        feeds.any((v) => v < 0 || v >= 9)) {
+      return null;
+    }
     children.add(FractalChild(
       puzzle: puz,
       solution: sol,
@@ -163,7 +166,9 @@ FractalResumed? fractalFromSnapshot(Map<String, Object?> s) {
     ));
   }
   final portals = <FractalPortal>[];
-  for (final p in (pz['portals'] as List?) ?? const []) {
+  final rawPortals = pz['portals'];
+  if (rawPortals != null && rawPortals is! List) return null;
+  for (final p in rawPortals as List? ?? const []) {
     if (p is! Map) return null;
     final from = _int(p['from']), to = _int(p['to']), digit = _int(p['digit']);
     final fromCell = _pair(p['fromCell']), toCell = _pair(p['toCell']);
@@ -204,7 +209,9 @@ FractalResumed? fractalFromSnapshot(Map<String, Object?> s) {
   }
 
   final moves = <FractalMove>[];
-  for (final m in ((s['history'] as Map?)?['past'] as List?) ?? const []) {
+  final history = s['history'];
+  final past = history is Map ? history['past'] : null;
+  for (final m in past is List ? past : const []) {
     if (m is! Map) continue;
     final r = _int(m['r']), c = _int(m['c']), from = _int(m['from']), to = _int(m['to']);
     if (r == null || c == null || from == null || to == null) continue;
