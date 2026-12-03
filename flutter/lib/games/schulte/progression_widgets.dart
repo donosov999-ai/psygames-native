@@ -189,8 +189,10 @@ class SequenceOverview extends StatelessWidget {
                 children: [
                   _sign(board.level.rows.last.signs[index], 16),
                   const SizedBox(width: 4),
-                  Text(
-                    '${_spoken(board.level.rows.last.signs[index])} → ${board.level.rows[1].signs[index].glyph}',
+                  Flexible(
+                    child: Text(
+                      '${_spoken(board.level.rows.last.signs[index])} → ${board.level.rows[1].signs[index].glyph}',
+                    ),
                   ),
                 ],
               ),
