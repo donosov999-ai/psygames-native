@@ -50,6 +50,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _output = String.fromEnvironment('SPATIAL_GROUP_REVIEW_OUTPUT');
 const _dark = bool.fromEnvironment('SPATIAL_GROUP_REVIEW_DARK');
 const _captureVictorySparks = bool.fromEnvironment('PSYGAMES_CAPTURE_VICTORY_SPARKS');
+const _captureEmoji = bool.fromEnvironment('PSYGAMES_CAPTURE_SYSTEM_EMOJI');
 
 class _LocalImages extends HttpOverrides {}
 
@@ -61,6 +62,7 @@ void main() {
 
   AssetServer? server;
   HttpClient? images;
+  final captureFallbacks = <String>[];
   setUpAll(() async {
     await L.load('ru');
     await NativeTabs.load();
@@ -71,6 +73,21 @@ void main() {
       final font = arial.readAsBytesSync().buffer.asByteData();
       for (final family in ['Roboto', '.SF Pro Text']) {
         await (FontLoader(family)..addFont(Future.value(font))).load();
+      }
+    }
+    if (_captureEmoji) {
+      for (final (family, file) in [
+        ('Capture Emoji', 'Apple Color Emoji.ttc'),
+        ('Capture Symbols', 'Apple Symbols.ttf'),
+        ('Capture Dingbats', 'ZapfDingbats.ttf'),
+      ]) {
+        final font = File('/System/Library/Fonts/$file');
+        if (!font.existsSync()) continue;
+        final bytes = await font.readAsBytes();
+        await (FontLoader(family)
+              ..addFont(Future.value(ByteData.sublistView(bytes))))
+            .load();
+        captureFallbacks.add(family);
       }
     }
     Directory(_output).createSync(recursive: true);
@@ -115,6 +132,15 @@ void main() {
       ...saves,
     });
     final state = await SharedState.open();
+    var theme = appShellTheme(
+      state,
+      brightness: brightness ?? (_dark ? Brightness.dark : Brightness.light),
+    );
+    if (captureFallbacks.isNotEmpty) {
+      theme = theme.copyWith(
+        textTheme: theme.textTheme.apply(fontFamilyFallback: captureFallbacks),
+      );
+    }
     final key = GlobalKey();
     addTearDown(() {
       PetHost.unbind(key);
@@ -134,10 +160,7 @@ void main() {
           key: key,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: appShellTheme(
-              state,
-              brightness: brightness ?? (_dark ? Brightness.dark : Brightness.light),
-            ),
+            theme: theme,
             home: route.endsWith('-hub')
                 ? build(state)
                 : AuroraGameScope(route: route, child: build(state)),

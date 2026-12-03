@@ -129,7 +129,15 @@ void main() {
 
   final inventory = _inventory();
   final rows = <Map<String, Object?>>[];
+  final lib = File('build/tatham/${TathamEngine.libraryName}').absolute;
   setUpAll(() => L.load('ru'));
+  setUpAll(() {
+    if (_wrapperAudit) {
+      expect(lib.existsSync(), isTrue, reason: 'Build the host Tatham engine first');
+    }
+    if (lib.existsSync()) TathamEngine.debugLibraryPath = lib.path;
+  });
+  tearDownAll(() => TathamEngine.debugLibraryPath = null);
   tearDown(() {
     GamePreset.clear();
     SessionReport.sink = null;
@@ -148,16 +156,6 @@ void main() {
   });
 
   if (_wrapperAudit) {
-    final lib = File('build/tatham/${TathamEngine.libraryName}').absolute;
-    setUpAll(() {
-      expect(
-        lib.existsSync(),
-        isTrue,
-        reason: 'Build the host Tatham engine first',
-      );
-      TathamEngine.debugLibraryPath = lib.path;
-    });
-    tearDownAll(() => TathamEngine.debugLibraryPath = null);
     for (final route in inventory.entries.keys.toList()..sort()) {
       if (_matches(route) &&
           (StandaloneGameHomes.all.contains(route) ||
@@ -274,7 +272,11 @@ void main() {
         'surface': 'rendered-native',
         'preview': preview == null
             ? 'none'
-            : (preview.art == null ? 'widget' : 'cover'),
+            : preview.art != null
+                ? 'cover'
+                : preview.fallback is Icon
+                    ? 'icon'
+                    : 'widget',
         'shellStart': shellStarts.any((s) => s.startAction!.onTap != null),
         'legacySetupStart': legacyStarts.isNotEmpty,
         'visibleStartLabel': find
@@ -467,7 +469,12 @@ Future<void> _auditWrapper(
   final settings = tester.widget<HubModeHome>(home);
   expect(settings.mode.route, route);
   expect(settings.mode.levelKey, levelId);
-  expect(find.byKey(const Key('hub-mode-home-preview')), findsOneWidget);
+  final isPuzzle = StandaloneGameHomes.isTathamCard(route);
+  Finder boardPreview(int level) => isPuzzle
+      ? find.byKey(const Key('puzzle-setup-board'))
+      : find.byKey(ValueKey('hub-field-${Uri.parse(route).path}-$level'));
+  await _waitUntilVisible(tester, boardPreview(2));
+  row['setupPreview'] = isPuzzle ? 'native-tatham' : 'native-flutter';
   expect(reports, 0);
   final map = find.byType(LevelSetupTrail);
   await _waitUntilVisible(tester, map);
@@ -485,6 +492,7 @@ Future<void> _auditWrapper(
   await tester.tap(replay.hitTestable());
   await tester.pumpAndSettle();
   expect(tester.widget<LevelSetupTrail>(map).current, 1);
+  await _waitUntilVisible(tester, boardPreview(1));
   expect(
     state.snapshot(),
     before,
@@ -525,7 +533,6 @@ Future<void> _auditWrapper(
       ),
     ),
   );
-  final isPuzzle = StandaloneGameHomes.isTathamCard(route);
   final board = find.byKey(Key(isPuzzle ? 'board' : 'game-field'));
   await _waitUntilVisible(tester, board);
   expect(tester.getSize(board).shortestSide, greaterThan(0));
