@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
@@ -17,6 +15,7 @@ import '../../shell/lesson_player.dart';
 import 'puzzle.dart';
 import '../../shell/shared_state.dart';
 import 'board.dart';
+import 'level_bank.dart';
 import 'model.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
@@ -122,15 +121,12 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
   }
 
   Future<void> _boot() async {
-    final raw = await rootBundle.loadString('assets/levels/sort_tubes.json');
+    final assets = await loadTubeLevelBank();
     await _ladder.load();
     if (!mounted) return;
-    final j = jsonDecode(raw) as Map<String, dynamic>;
     setState(() {
-      _palette = (j['palette'] as List)
-          .map((e) => PieceColor.fromJson(e as Map<String, dynamic>))
-          .toList();
-      _set = TubeLevelSet.fromJsonString(raw);
+      _palette = assets.palette;
+      _set = assets.bank;
       _start(_set!.byLevel(_ladder.level));
     });
   }

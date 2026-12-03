@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/dots_connect/board.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
+import 'package:psygames_flutter/games/sort_tubes/board.dart';
 import 'package:psygames_flutter/shell/catalog_screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_art.dart';
@@ -272,6 +273,84 @@ void main() {
         expect(find.byKey(const Key('sub-ship-ship0')), findsNothing);
       }
       expect(state.get('psygames_${levelKey}_level_nzt48'), '7');
+    });
+  }
+
+  for (final (slug, skin) in [
+    ('water-sort', TubeSkin.water),
+    ('ball-sort', TubeSkin.balls),
+    ('nut-sort', TubeSkin.nuts),
+  ]) {
+    testWidgets('$slug previews all vessels and keeps unknown layers hidden', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final route = '/games/$slug';
+      final id = slug.replaceAll('-', '_');
+      final state = await SharedState.open();
+      await state.set('psygames_${id}_level_nzt48', '16');
+      final before = state.snapshot();
+      final nav = GlobalKey<NavigatorState>();
+      await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const SizedBox()));
+      final opened = nav.currentState!.push<HubModeHomeChoice>(
+        MaterialPageRoute(
+          builder: (_) => HubModeHome(
+            state: state,
+            mode: (
+              route: route,
+              name: slug,
+              description: '',
+              art: null,
+              icon: Icons.science,
+              level: 16,
+              levelKey: id,
+            ),
+          ),
+        ),
+      );
+      final finder = find.byType(TubesField);
+      Future<void> waitForBoard() async {
+        await t.runAsync(() async {
+          for (var i = 0; i < 80 && finder.evaluate().isEmpty; i++) {
+            await t.pump(const Duration(milliseconds: 32));
+            await Future<void>.delayed(const Duration(milliseconds: 15));
+          }
+        });
+        await t.pumpAndSettle();
+        expect(finder, findsOneWidget);
+      }
+
+      await waitForBoard();
+      final preview = t.widget<TubesField>(finder);
+      expect(preview.key, ValueKey('tubes-preview-${skin.name}-16'));
+      expect(preview.skin, skin);
+      expect(preview.hidden, hasLength(12));
+      expect(preview.onTapTube, isNull);
+      expect(preview.onPourTo, isNull);
+      expect(find.byType(DragTarget<int>), findsNothing);
+      expect(find.byType(Draggable<int>), findsNothing);
+      final frame = t.getRect(finder).inflate(0.5);
+      expect(preview.field.length, 14);
+      for (var i = 0; i < preview.field.length; i++) {
+        final vessel = t.getRect(find.byKey(ValueKey('tube-$i')));
+        expect(frame.contains(vessel.topLeft), isTrue);
+        expect(frame.contains(vessel.bottomRight), isTrue);
+      }
+      expect(find.text('?'), findsWidgets);
+      expect(state.snapshot(), before);
+      await t.tap(find.byKey(const Key('hub-mode-home-start')));
+      await t.pumpAndSettle();
+      final choice = (await opened)!;
+      GamePreset.set(choice.params);
+      addTearDown(GamePreset.clear);
+      await t.pumpWidget(MaterialApp(home: HybridApp.native[route]!(state)));
+      await waitForBoard();
+      final live = t.widget<TubesField>(finder);
+      expect(live.field.toJson(), preview.field.toJson());
+      expect(live.hidden, preview.hidden);
+      expect(live.skin, preview.skin);
+      expect(live.onTapTube, isNotNull);
+      expect(state.get('psygames_${id}_level_nzt48'), '16');
     });
   }
 

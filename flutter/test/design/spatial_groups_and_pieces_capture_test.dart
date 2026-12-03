@@ -857,10 +857,13 @@ void main() {
     closeCaptureHost();
   });
 
-  testWidgets('capture passive dots and submarine level previews', (tester) async {
-    for (final (slug, levelKey, title, hub) in [
-      ('dots-connect', 'dots_connect', 'dotsConnect', 'spatial'),
-      ('submarines', 'submarines', 'submarines', 'search'),
+  testWidgets('capture passive level previews in the shared game home', (tester) async {
+    for (final (slug, levelKey, title, hub, level) in [
+      ('dots-connect', 'dots_connect', 'dotsConnect', 'spatial', 7),
+      ('submarines', 'submarines', 'submarines', 'search', 7),
+      ('water-sort', 'water_sort', 'waterSort', 'sorting', 16),
+      ('ball-sort', 'ball_sort', 'ballSort', 'sorting', 16),
+      ('nut-sort', 'nut_sort', 'nutSort', 'sorting', 16),
     ]) {
       final route = '/games/$slug';
       final key = await mount(
@@ -873,17 +876,17 @@ void main() {
             description: L.t('${title}Desc'),
             art: null,
             icon: Icons.extension,
-            level: 7,
+            level: level,
             levelKey: levelKey,
           ),
           state: state,
         ),
         saves: {
-          'psygames_${levelKey}_level_nzt48': '7',
-          'psygames_${levelKey}_stars_nzt48': '{"5":2,"6":3}',
+          'psygames_${levelKey}_level_nzt48': '$level',
+          'psygames_${levelKey}_stars_nzt48': '{"${level - 2}":2,"${level - 1}":3}',
         },
       );
-      final preview = find.byKey(ValueKey('hub-field-$route-7'));
+      final preview = find.byKey(ValueKey('hub-field-$route-$level'));
       expect(preview, findsOneWidget);
       expect(find.byKey(const Key('hub-mode-home-start')).hitTestable(), findsOneWidget);
       await frame(tester, key, '$slug-first-home');

@@ -53,8 +53,8 @@ class TubesField extends StatelessWidget {
     required this.palette,
     required this.hidden,
     required this.selected,
-    required this.onTapTube,
-    required this.onPourTo,
+    this.onTapTube,
+    this.onPourTo,
     this.ballStyle = 'glossy',
   });
 
@@ -66,10 +66,10 @@ class TubesField extends StatelessWidget {
   /// Ключи скрытых слоёв (`сосуд * 100 + глубина`).
   final Set<int> hidden;
   final int? selected;
-  final void Function(int tube) onTapTube;
+  final void Function(int tube)? onTapTube;
 
   /// Перелив перетаскиванием: из сосуда в сосуд.
-  final void Function(int from, int to) onPourTo;
+  final void Function(int from, int to)? onPourTo;
 
   final String ballStyle;
 
@@ -166,8 +166,8 @@ class _Tube extends StatelessWidget {
   final Set<int> hidden;
   final bool selected;
   final String ballStyle;
-  final void Function(int tube) onTap;
-  final void Function(int from, int to) onPourTo;
+  final void Function(int tube)? onTap;
+  final void Function(int from, int to)? onPourTo;
 
   @override
   Widget build(BuildContext context) {
@@ -315,10 +315,23 @@ class _Tube extends StatelessWidget {
     );
 
     final shown = Opacity(opacity: locked ? 0.42 : 1, child: body);
+    final tap = onTap;
+    final pour = onPourTo;
+    if (tap == null || pour == null) {
+      return Semantics(
+        label: _label(tube),
+        child: SizedBox(
+          key: ValueKey('tube-$index'),
+          width: width,
+          height: height,
+          child: shown,
+        ),
+      );
+    }
 
     return DragTarget<int>(
       onWillAcceptWithDetails: (d) => d.data != index && canPour(field, d.data, index),
-      onAcceptWithDetails: (d) => onPourTo(d.data, index),
+      onAcceptWithDetails: (d) => pour(d.data, index),
       builder: (context, candidate, rejected) {
         final active = candidate.isNotEmpty;
         return Semantics(
@@ -327,7 +340,7 @@ class _Tube extends StatelessWidget {
           label: _label(tube),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => onTap(index),
+            onTap: () => tap(index),
             child: Container(
               key: ValueKey('tube-$index'),
               // Selection/drag borders belong inside the allocated slot.
