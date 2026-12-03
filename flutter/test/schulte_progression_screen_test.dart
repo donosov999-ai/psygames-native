@@ -49,7 +49,7 @@ void main() {
     'speed map shows legacy timed stars without moving new progress',
     (tester) async {
       SharedPreferences.setMockInitialValues({
-        'psygames_schulte_table_level_nzt48': '52',
+        'psygames_schulte_table_level_nzt48': '35',
         'psygames_schulte_table_best_nzt48': '58',
         'psygames_schulte_table_stars_nzt48': '{"18":2,"19":2,"35":3}',
         'psygames_language': 'ru',
@@ -66,7 +66,18 @@ void main() {
         find.byType(LadderSetupTrail),
       );
       expect(await speedTrail.ladder.stars(), {1: 2, 17: 3});
-      expect(state.get('psygames_schulte_table_level_nzt48'), '52');
+      await tester.pump();
+      expect(find.byKey(const Key('setup-level-stars-17')), findsOneWidget);
+      await tester.drag(
+        find.byKey(const Key('setup-level-trail')),
+        const Offset(260, 0),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('level-node-16')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('schulte-setup-34')), findsOneWidget);
+      expect(state.get('psygames_schulte_table_speed_level_nzt48'), isNull);
+      expect(state.get('psygames_schulte_table_level_nzt48'), '35');
       expect(
         state.get('psygames_schulte_table_stars_nzt48'),
         '{"18":2,"19":2,"35":3}',
