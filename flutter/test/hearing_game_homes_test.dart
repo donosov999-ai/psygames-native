@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/chinese_tones/screen.dart';
 import 'package:psygames_flutter/games/dictation/screen.dart';
+import 'package:psygames_flutter/games/hearing_common/setup_example.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
 import 'package:psygames_flutter/games/pseudoword_echo/screen.dart';
@@ -28,6 +29,12 @@ const _games = [
   ('dictation', 'dict-start', 'dict-replay'),
   ('rhythm-pitch', 'rp-start', 'rp-play-calibration'),
 ];
+
+const _answerCounts = {
+  'phoneme-pairs': 2,
+  'chinese-tones': 4,
+  'pseudoword-echo': 4,
+};
 
 Widget _game(String slug, SharedState state, {FakeVoice? recorder}) {
   final voice = VoiceLayer(
@@ -102,7 +109,8 @@ void main() {
       addTearDown(t.view.reset);
       final route = '/games/$slug';
       expect(HybridApp.routeOf(route), route);
-      final game = _game(slug, state);
+      final recorder = FakeVoice();
+      final game = _game(slug, state, recorder: recorder);
       expect(HybridApp.native[route]!(state).runtimeType, game.runtimeType);
       final before = state.snapshot();
       await t.pumpWidget(MaterialApp(home: game));
@@ -111,7 +119,28 @@ void main() {
       final preview = find.byType(GameSetupPreview);
       final trail = find.byType(LevelSetupTrail);
       final art = t.widget<GameSetupPreview>(preview).art;
-      expect(art, 'assets/hub_art/light/$slug.webp');
+      if (_answerCounts[slug] case final count?) {
+        expect(art, isNull);
+        final example = find.byType(HearingSetupExample);
+        expect(example, findsOneWidget);
+        final answers = find.descendant(
+          of: example,
+          matching: find.byType(FilledButton),
+        );
+        expect(answers, findsNWidgets(count));
+        expect(
+          t.widgetList<FilledButton>(answers).every((w) => w.onPressed == null),
+          isTrue,
+        );
+      } else {
+        expect(art, isNull);
+        expect(
+          slug == 'dictation'
+              ? find.byKey(const Key('dict-setup-field'))
+              : find.byType(HearingSetupExample),
+          findsOneWidget,
+        );
+      }
       await t.runAsync(() async {
         for (final theme in ['light', 'dark']) {
           expect(
@@ -135,6 +164,7 @@ void main() {
       await t.pumpAndSettle();
       expect(t.widget<LevelSetupTrail>(trail).current, 1);
       expect(state.get(levelKey), '2');
+      expect(recorder.said, isEmpty, reason: 'setup stays silent before Start');
       await t.drag(find.byType(Scrollable).first, const Offset(0, -180));
       await t.pumpAndSettle();
       expect(t.getRect(start), pinned);
@@ -179,4 +209,78 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'Chinese tones previews the actual option type for the selected level',
+    (t) async {
+      t.view.physicalSize = const Size(312, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await state.set('psygames_chinese_tones_level_nzt48', '11');
+      final voice = FakeVoice();
+      final before = state.snapshot();
+      await t.pumpWidget(
+        MaterialApp(home: _game('chinese-tones', state, recorder: voice)),
+      );
+      await _waitFor(t, find.byKey(const Key('ct-setup-field-11')));
+      final preview = find.byType(HearingSetupExample);
+      expect(
+        t.widget<HearingSetupExample>(preview).prompt,
+        L.t('ctPickPinyin'),
+      );
+      expect(find.byKey(const Key('ct-option-line-1')), findsNothing);
+      expect(find.byKey(const Key('ct-start')).hitTestable(), findsOneWidget);
+      expect(voice.said, isEmpty);
+      // Both samples reuse the actual game buttons. Level 10 renders four tone contours.
+      final levelTen = find.byKey(const Key('level-node-10'));
+      await t.ensureVisible(levelTen);
+      await t.tap(levelTen);
+      await t.pumpAndSettle();
+      expect(t.widget<HearingSetupExample>(preview).prompt, L.t('ctPickTone'));
+      expect(find.byKey(const Key('ct-option-line-1')), findsOneWidget);
+      expect(voice.said, isEmpty);
+      expect(state.snapshot(), before);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Rhythm & Pitch previews rhythm, direction and sequence without sound',
+    (t) async {
+      t.view.physicalSize = const Size(312, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await state.set('psygames_rhythm_pitch_level_nzt48', '4');
+      final backend = FakeTones();
+      final before = state.snapshot();
+      await t.pumpWidget(
+        MaterialApp(
+          home: RhythmPitchScreen(state: state, backend: backend),
+        ),
+      );
+      await _waitFor(t, find.byKey(const Key('rp-setup-field-4')));
+      final preview = find.byType(HearingSetupExample);
+      for (final (level, key) in [
+        (4, 'rp-sequence'),
+        (2, 'rp-lower'),
+        (1, 'rp-tap'),
+      ]) {
+        if (level != 4) {
+          final node = find.byKey(Key('level-node-$level'));
+          await t.ensureVisible(node);
+          await t.tap(node);
+          await t.pumpAndSettle();
+        }
+        expect(find.byKey(Key('rp-setup-field-$level')), findsOneWidget);
+        expect(
+          find.descendant(of: preview, matching: find.byKey(Key(key))),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('rp-start')).hitTestable(), findsOneWidget);
+        expect(backend.loads, isEmpty);
+        expect(state.snapshot(), before);
+        expect(t.takeException(), isNull);
+      }
+    },
+  );
 }

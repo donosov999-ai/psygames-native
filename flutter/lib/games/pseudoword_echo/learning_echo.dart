@@ -12,12 +12,13 @@ final _arabicWord = RegExp(r'^[ابتثجحخدذرزسشصضطظعغفقكلم�
 
 List<EchoRound> buildLearningEchoRounds({
   required List<Map<String, String>> vocabulary,
-  required LearningStore store,
+  required LearningStore? store,
   required LdLetters letters,
   required EchoLevelParams params,
   required String language,
   required double Function() random,
   List<ZhSyllable> mandarin = const [],
+  int? sampleCount,
 }) {
   final sharedHanzi = {for (final item in mandarin) item.zh: item};
   final forms = <String, String>{};
@@ -37,20 +38,25 @@ List<EchoRound> buildLearningEchoRounds({
     vocabulary,
     language,
   ).map((word) => word.toLowerCase()).toSet();
-  final ranked = {
-    ...store.select(language, vocabulary, eligible: eligible),
-    ...store.rank(
-      language,
-      vocabulary.where((row) => eligible.contains(vocabularyId(row))),
-      store.read(language),
-    ),
-  };
+  // Settings samples use the bundled vocabulary, not the personal queue.
+  final ranked = store == null
+      ? eligible
+      : {
+          ...store.select(language, vocabulary, eligible: eligible),
+          ...store.rank(
+            language,
+            vocabulary.where((row) => eligible.contains(vocabularyId(row))),
+            store.read(language),
+          ),
+        };
+  final count = sampleCount ?? params.trials;
   if (language == 'zh') {
     return _mandarinRounds(
       [for (final id in ranked) sharedHanzi[forms[id]]!],
       known,
       params,
       random,
+      count: count,
     );
   }
 
@@ -71,11 +77,11 @@ List<EchoRound> buildLearningEchoRounds({
   final useClusters =
       letters.vowels[language]?.isNotEmpty == true &&
       letters.consonants[language]?.isNotEmpty == true;
-  var hardLeft = useClusters ? (params.trials * params.hardShare).round() : 0;
-  var easyLeft = params.trials - hardLeft;
+  var hardLeft = useClusters ? (count * params.hardShare).round() : 0;
+  var easyLeft = count - hardLeft;
   final seen = <String>{};
   for (final seed in seeds) {
-    if (rounds.length >= params.trials) break;
+    if (rounds.length >= count) break;
     final generated = learningPseudowords(
       known,
       letters,
@@ -85,7 +91,7 @@ List<EchoRound> buildLearningEchoRounds({
       seeds: [seed],
     );
     for (final candidate in generated) {
-      if (rounds.length >= params.trials) break;
+      if (rounds.length >= count) break;
       if (language == 'ja' && !_kana.hasMatch(candidate)) continue;
       final word = candidate.toLowerCase();
       if (known.contains(word) || !seen.add(word)) continue;
@@ -113,14 +119,14 @@ List<EchoRound> buildLearningEchoRounds({
       } else if (!hard && easyLeft > 0) {
         rounds.add(round);
         easyLeft--;
-      } else if (extra.length < params.trials) {
+      } else if (extra.length < count) {
         extra.add(round);
       }
       // Use several different source words when enough are available.
       break;
     }
   }
-  return [...rounds, ...extra.take(params.trials - rounds.length)];
+  return [...rounds, ...extra.take(count - rounds.length)];
 }
 
 String _vocalize(String word) {
@@ -139,8 +145,9 @@ List<EchoRound> _mandarinRounds(
   List<ZhSyllable> bank,
   Set<String> known,
   EchoLevelParams params,
-  double Function() random,
-) {
+  double Function() random, {
+  required int count,
+}) {
   if (bank.isEmpty) return [];
   final length = params.lenMin ~/ 2;
   final nonThird = bank.where((item) => toneOf(item.pinyin) != 3).toList();
@@ -150,11 +157,7 @@ List<EchoRound> _mandarinRounds(
   }
   final seen = <String>{};
   final rounds = <EchoRound>[];
-  for (
-    var i = 0;
-    i < params.trials * 15 && rounds.length < params.trials;
-    i++
-  ) {
+  for (var i = 0; i < count * 15 && rounds.length < count; i++) {
     final first = bank[i % bank.length];
     final syllables = [first];
     while (syllables.length < length) {

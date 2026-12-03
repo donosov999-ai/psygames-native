@@ -234,6 +234,32 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture native hearing setup options', (tester) async {
+    for (final (slug, level, field, start) in [
+      ('phoneme-pairs', 2, 'ph-setup-field-en', 'ph-start'),
+      ('chinese-tones', 2, 'ct-setup-field', 'ct-start'),
+      ('chinese-tones', 11, 'ct-setup-field', 'ct-start'),
+      ('pseudoword-echo', 2, 'echo-setup-field-en', 'echo-start'),
+      ('rhythm-pitch', 1, 'rp-setup-field', 'rp-start'),
+      ('rhythm-pitch', 2, 'rp-setup-field', 'rp-start'),
+      ('rhythm-pitch', 4, 'rp-setup-field', 'rp-start'),
+    ]) {
+      LevelLadder.newScreen();
+      GamePreset.clear();
+      final route = '/games/$slug';
+      final id = slug.replaceAll('-', '_');
+      final key = await mount(
+        tester, route, HybridApp.native[route]!,
+        saves: {'psygames_${id}_level_nzt48': '$level'},
+      );
+      expect(find.byKey(Key('$field-$level')), findsOneWidget);
+      expect(find.byKey(Key(start)).hitTestable(), findsOneWidget);
+      await frame(tester, key, 'setup-$slug-$level');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture native word setup fields', (tester) async {
     for (final (slug, setup, label, params) in [
       ('cloze', 'cloze-setup-field', 'cloze', <String, String>{}),

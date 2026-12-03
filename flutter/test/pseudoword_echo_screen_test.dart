@@ -204,6 +204,11 @@ void main() {
     }
     await boot(tester);
     // Язык выбирается выпадающей строкой (общий LangDropdown): открыть, выбрать пункт.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('echo-lang')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('echo-lang')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -228,6 +233,11 @@ void main() {
       SessionReport.sink = (j) async =>
           sent.add(jsonDecode(j) as Map<String, dynamic>);
       final (voice, _) = await boot(tester);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('echo-lang')),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.byKey(const Key('echo-lang')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

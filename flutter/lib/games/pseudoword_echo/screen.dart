@@ -31,6 +31,7 @@ import '../chinese_tones/model.dart';
 import 'learning_echo.dart';
 import '../lexical_decision/model.dart';
 import '../hearing_common/lesson_cue.dart';
+import '../hearing_common/setup_example.dart';
 import '../hearing_common/setup_notice.dart';
 import 'lesson.dart';
 import 'model.dart';
@@ -95,6 +96,8 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   bool _draftLanguage = false;
   bool _noWords = false;
   List<EchoRound> _rounds = const [];
+  (String, int)? _sampleKey;
+  EchoRound? _sampleRound;
   int _idx = 0;
   String? _answered;
   int _hits = 0;
@@ -277,6 +280,27 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
       hardShare: p.hardShare,
       rng: random,
     );
+  }
+
+  EchoRound? _setupRound() {
+    final key = (_target, _ladder.level);
+    if (_sampleKey == key) return _sampleRound;
+    final p = echoLevelParams(_ladder.level);
+    final random = Random(541 + _ladder.level).nextDouble;
+    final rounds = _study
+        ? buildLearningEchoRounds(
+            vocabulary: _vocab!,
+            store: null,
+            letters: _letters,
+            params: p,
+            language: _target,
+            random: random,
+            mandarin: _mandarin,
+            sampleCount: 4,
+          )
+        : _makeRounds(p, random, count: 4);
+    _sampleKey = key;
+    return _sampleRound = rounds.firstOrNull;
   }
 
   void _beginRound() {
@@ -595,6 +619,7 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   }) {
     final theme = Theme.of(context);
     final rule = _rule(_ladder.level);
+    final sample = shellOwnsStart ? _setupRound() : null;
     return SizedBox(
       height: h,
       child: ListView(
@@ -605,6 +630,14 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
               slug: 'pseudoword-echo',
               icon: Icons.record_voice_over_outlined,
               ladder: _ladder,
+              previewHeight: 206,
+              preview: HearingSetupExample(
+                key: Key('echo-setup-field-$_target-${_ladder.level}'),
+                prompt: L.t('pwEchoPickSpelling'),
+                options: sample == null
+                    ? const SizedBox.shrink()
+                    : _options(context, sample, preview: true),
+              ),
               onPick: (level) {
                 if (_starting) return;
                 setState(() {
@@ -698,8 +731,9 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
     ),
   );
 
-  Widget _options(BuildContext context, EchoRound r) {
+  Widget _options(BuildContext context, EchoRound r, {bool preview = false}) {
     final scheme = Theme.of(context).colorScheme;
+    final answered = preview ? null : _answered;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: LayoutBuilder(
@@ -713,28 +747,29 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
                 height: 56,
                 child: FilledButton(
                   key: Key('echo-option-$o'),
-                  onPressed: _answered == null && _sound.canAnswer
+                  onPressed: !preview && answered == null && _sound.canAnswer
                       ? () => _pick(o)
                       : null,
                   style: FilledButton.styleFrom(
-                    backgroundColor: _answered == null
+                    backgroundColor: answered == null
                         ? scheme.surfaceContainerHighest
                         : o == r.word
                         ? _good
-                        : o == _answered
+                        : o == answered
                         ? _bad
                         : scheme.surfaceContainerHighest,
                     foregroundColor:
-                        _answered != null && (o == r.word || o == _answered)
+                        answered != null && (o == r.word || o == answered)
                         ? Colors.white
                         : scheme.onSurface,
-                    disabledBackgroundColor: _answered == null
+                    disabledBackgroundColor: preview
+                        ? scheme.surfaceContainerHighest
+                        : answered == null
                         ? null
-                        : (o == r.word
-                              ? _good
-                              : (o == _answered ? _bad : null)),
-                    disabledForegroundColor:
-                        _answered != null && (o == r.word || o == _answered)
+                        : (o == r.word ? _good : (o == answered ? _bad : null)),
+                    disabledForegroundColor: preview
+                        ? scheme.onSurface
+                        : answered != null && (o == r.word || o == answered)
                         ? Colors.white
                         : null,
                   ),

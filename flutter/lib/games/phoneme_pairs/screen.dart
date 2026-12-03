@@ -22,6 +22,7 @@ import '../../shell/voice.dart';
 import '../languages/json_asset.dart';
 import '../languages/lang_names.dart';
 import '../hearing_common/lesson_cue.dart';
+import '../hearing_common/setup_example.dart';
 import '../hearing_common/setup_notice.dart';
 import 'lesson.dart';
 import '../languages/lang_picker.dart';
@@ -546,6 +547,13 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
     required bool shellOwnsStart,
   }) {
     final theme = Theme.of(context);
+    final pool = phPool(
+      _data!.pairs[_target] ?? _data!.pairs['en']!,
+      phLevelParams(_ladder.level).easyOnly,
+    );
+    final sample = shellOwnsStart && pool.isNotEmpty
+        ? buildPhTrials(pool, 1, Random(253 + _ladder.level).nextDouble).single
+        : null;
     return SizedBox(
       height: h,
       child: ListView(
@@ -556,6 +564,14 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
               slug: 'phoneme-pairs',
               icon: Icons.hearing,
               ladder: _ladder,
+              previewHeight: 224,
+              preview: HearingSetupExample(
+                key: Key('ph-setup-field-$_target-${_ladder.level}'),
+                prompt: L.t('phPairsPickHint'),
+                options: sample == null
+                    ? const SizedBox.shrink()
+                    : _pair(context, sample, preview: true),
+              ),
               onPick: (level) {
                 if (!_starting) setState(() => _ladder.selectForSetup(level));
               },
@@ -648,7 +664,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
     ),
   );
 
-  Widget _pair(BuildContext context, PhTrial t) {
+  Widget _pair(BuildContext context, PhTrial t, {bool preview = false}) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -662,22 +678,25 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
               height: 64,
               child: FilledButton(
                 key: Key('ph-word-$i'),
-                onPressed: _answered == null && _sound.canAnswer
+                onPressed: !preview && _answered == null && _sound.canAnswer
                     ? () => _answer(i)
                     : null,
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.surfaceContainerHighest,
                   foregroundColor: scheme.onSurface,
                   // Слепой режим — ни цвета, ни подсветки: верность только звуком.
-                  disabledBackgroundColor: !_params.blind && _answered != null
+                  disabledBackgroundColor: preview
+                      ? scheme.surfaceContainerHighest
+                      : !_params.blind && _answered != null
                       ? (i == t.correctIdx
                             ? _good
                             : (i == _answered ? _bad : null))
                       : null,
-                  disabledForegroundColor:
-                      !_params.blind &&
-                          _answered != null &&
-                          (i == t.correctIdx || i == _answered)
+                  disabledForegroundColor: preview
+                      ? scheme.onSurface
+                      : !_params.blind &&
+                            _answered != null &&
+                            (i == t.correctIdx || i == _answered)
                       ? Colors.white
                       : null,
                 ),

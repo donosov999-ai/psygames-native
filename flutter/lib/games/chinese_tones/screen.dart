@@ -21,6 +21,7 @@ import '../../shell/setup_scroll.dart';
 import '../../shell/voice.dart';
 import '../languages/json_asset.dart';
 import '../hearing_common/lesson_cue.dart';
+import '../hearing_common/setup_example.dart';
 import '../hearing_common/setup_notice.dart';
 import '../languages/lang_names.dart';
 import '../languages/learning_course.dart';
@@ -470,6 +471,15 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
     required bool shellOwnsStart,
   }) {
     final theme = Theme.of(context);
+    final params = ctLevelParams(_ladder.level);
+    final sample = shellOwnsStart
+        ? buildCtTrials(
+            _playBank ?? _bank!,
+            1,
+            params.pinyinMode,
+            Random(403 + _ladder.level).nextDouble,
+          ).single
+        : null;
     return SizedBox(
       height: h,
       child: ListView(
@@ -480,6 +490,17 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
               slug: 'chinese-tones',
               icon: Icons.music_note_outlined,
               ladder: _ladder,
+              previewHeight: params.pinyinMode ? 304 : 170,
+              preview: HearingSetupExample(
+                key: Key('ct-setup-field-${_ladder.level}'),
+                prompt: L.t(params.pinyinMode ? 'ctPickPinyin' : 'ctPickTone'),
+                options: _options(
+                  context,
+                  sample!,
+                  preview: true,
+                  pinyinMode: params.pinyinMode,
+                ),
+              ),
               onPick: (level) {
                 if (!_starting) setState(() => _ladder.selectForSetup(level));
               },
@@ -575,35 +596,42 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
     ),
   );
 
-  Widget _options(BuildContext context, CtTrial t) {
+  Widget _options(
+    BuildContext context,
+    CtTrial t, {
+    bool preview = false,
+    bool? pinyinMode,
+  }) {
+    final pinyin = pinyinMode ?? _params.pinyinMode;
     final scheme = Theme.of(context).colorScheme;
     Widget button(int i) => SizedBox(
       height: 64,
       child: FilledButton(
         key: Key('ct-option-$i'),
-        onPressed: _answered == null && _sound.canAnswer
+        onPressed: !preview && _answered == null && _sound.canAnswer
             ? () => _answer(i)
             : null,
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           backgroundColor: scheme.surfaceContainerHighest,
           foregroundColor: scheme.onSurface,
-          disabledBackgroundColor: _answered == null
+          disabledBackgroundColor: preview
+              ? scheme.surfaceContainerHighest
+              : _answered == null
               ? null
               : (i == t.correctIdx ? _good : (i == _answered ? _bad : null)),
-          disabledForegroundColor:
-              _answered != null && (i == t.correctIdx || i == _answered)
+          disabledForegroundColor: preview
+              ? scheme.onSurface
+              : _answered != null && (i == t.correctIdx || i == _answered)
               ? Colors.white
               : null,
         ),
         child: Semantics(
-          label: _params.pinyinMode
-              ? t.options[i]
-              : '${L.t('ctTone')} ${i + 1}',
+          label: pinyin ? t.options[i] : '${L.t('ctTone')} ${i + 1}',
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (_params.pinyinMode)
+              if (pinyin)
                 Text(
                   t.options[i],
                   style: const TextStyle(
@@ -631,7 +659,7 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
                     );
                   },
                 ),
-              if (!_params.pinyinMode)
+              if (!pinyin)
                 Text('${i + 1}', style: const TextStyle(fontSize: 12)),
             ],
           ),
@@ -640,7 +668,7 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      child: _params.pinyinMode
+      child: pinyin
           ? Column(
               mainAxisSize: MainAxisSize.min,
               children: [

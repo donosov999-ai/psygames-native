@@ -314,6 +314,11 @@ void main() {
   testWidgets('китайский: у кнопок пиньинь из словаря HSK', (tester) async {
     await boot(tester);
     // Язык выбирается выпадающей строкой (общий LangDropdown): открыть, выбрать пункт.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('ph-lang')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('ph-lang')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
