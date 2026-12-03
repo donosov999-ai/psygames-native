@@ -1,22 +1,45 @@
 part of 'screen.dart';
 
+/// Render the visible starting position without allocating hidden ships or
+/// running the opponent simulation.
+class SubmarinesSetupField extends StatelessWidget {
+  const SubmarinesSetupField({super.key, required this.level});
+
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    final rules = subLevelFor(level);
+    return Semantics(
+      excludeSemantics: true,
+      label: '${rules.size}×${rules.size}',
+      child: _SeaBoard(
+        level: rules,
+        sea: Sea(size: rules.size, fleet: rules.fleet, ships: const {}),
+        reveal: false,
+      ),
+    );
+  }
+}
+
 class _SeaBoard extends StatelessWidget {
   const _SeaBoard({
-    required this.board,
+    required this.level,
+    required this.sea,
     required this.reveal,
-    required this.fire,
+    this.fire,
   });
 
-  final SubBoard board;
+  final SubLevel level;
+  final Sea sea;
   final bool reveal;
-  final void Function(int, int) fire;
+  final void Function(int, int)? fire;
 
   @override
   Widget build(BuildContext context) {
     final palette = _SeaPaletteSource.of(context);
-    final sea = board.sea;
     final sunkCells = {for (final id in sea.sunk) ...sea.ships[id]!};
-    final fleet = board.level.fleet;
+    final fleet = level.fleet;
     return LayoutBuilder(
       builder: (context, limits) {
         const fleetHeight = 28.0;
@@ -119,8 +142,8 @@ class _SeaBoard extends StatelessWidget {
   }
 
   Widget _cell(int r, int c, _SeaPalette palette, {required bool sunk}) {
-    final shot = board.sea.shots[(r, c)];
-    final canFire = !reveal && shot == null;
+    final shot = sea.shots[(r, c)];
+    final canFire = fire != null && !reveal && shot == null;
     final state = sunk
         ? L.t('subSunk')
         : (shot == true
@@ -134,7 +157,7 @@ class _SeaBoard extends StatelessWidget {
         behavior: canFire
             ? HitTestBehavior.opaque
             : HitTestBehavior.translucent,
-        onTap: canFire ? () => fire(r, c) : null,
+        onTap: canFire ? () => fire!(r, c) : null,
         child: CustomPaint(
           key: shot == null || sunk
               ? null

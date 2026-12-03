@@ -15,13 +15,13 @@ class DotsBoard extends StatefulWidget {
     required this.level,
     required this.game,
     required this.fieldHeight,
-    required this.onChanged,
+    this.onChanged,
   });
 
   final DotsLevel level;
   final DotsGame game;
   final double fieldHeight;
-  final VoidCallback onChanged;
+  final VoidCallback? onChanged;
 
   @override
   State<DotsBoard> createState() => _DotsBoardState();
@@ -94,7 +94,7 @@ class _DotsBoardState extends State<DotsBoard> {
       _pairId = null;
       _draft = [];
     });
-    widget.onChanged();
+    widget.onChanged?.call();
   }
 
   @override
@@ -104,6 +104,19 @@ class _DotsBoardState extends State<DotsBoard> {
         final cell = _cellSize(c);
         final board = cell * widget.level.size;
         final origin = Offset((c.maxWidth - board) / 2, (widget.fieldHeight - board) / 2);
+        final painted = CustomPaint(
+          size: Size(c.maxWidth, widget.fieldHeight),
+          painter: _DotsPainter(
+            level: widget.level,
+            game: widget.game,
+            draftPair: _pairId,
+            draft: _draft,
+            cell: cell,
+            origin: origin,
+            scheme: Theme.of(context).colorScheme,
+          ),
+        );
+        if (widget.onChanged == null) return painted;
         return GestureDetector(
           onPanStart: (d) {
             final cc = _cellAt(d.localPosition, cell, origin);
@@ -114,18 +127,7 @@ class _DotsBoardState extends State<DotsBoard> {
             if (cc != null) _extend(cc);
           },
           onPanEnd: (_) => _finish(),
-          child: CustomPaint(
-            size: Size(c.maxWidth, widget.fieldHeight),
-            painter: _DotsPainter(
-              level: widget.level,
-              game: widget.game,
-              draftPair: _pairId,
-              draft: _draft,
-              cell: cell,
-              origin: origin,
-              scheme: Theme.of(context).colorScheme,
-            ),
-          ),
+          child: painted,
         );
       },
     );

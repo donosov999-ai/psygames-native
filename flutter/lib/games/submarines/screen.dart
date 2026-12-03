@@ -230,7 +230,8 @@ class _SubmarinesScreenState extends State<SubmarinesScreen> {
     );
   }
 
-  Widget _sea(SubBoard b) => _SeaBoard(board: b, reveal: _over, fire: _fire);
+  Widget _sea(SubBoard b) =>
+      _SeaBoard(level: b.level, sea: b.sea, reveal: _over, fire: _fire);
 
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
   /// Раскрытый флот остаётся виден — уменьшенной доской в подробностях итога.

@@ -21,6 +21,7 @@ class GameSetupPreview extends StatelessWidget {
 
   final String? art;
   final Widget fallback;
+  static const double height = 146;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -28,7 +29,7 @@ class GameSetupPreview extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: SizedBox(
       width: double.infinity,
-      height: 146,
+      height: height,
       child: Center(
         child: art == null
             ? fallback

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/dots_connect/board.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/shell/catalog_screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_art.dart';
 import 'package:psygames_flutter/shell/hub_mode_home.dart';
+import 'package:psygames_flutter/shell/hub_mode_picker.dart' show HubModeHomeChoice;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
@@ -22,6 +25,8 @@ void main() {
       'psygames_puzzles_same_game_level_nzt48': '3',
       'psygames_puzzles_same game_level_nzt48': '4',
       'psygames_water_sort_level_nzt48': '2',
+      'psygames_dots_connect_level_nzt48': '7',
+      'psygames_submarines_level_nzt48': '7',
     });
   });
 
@@ -179,6 +184,96 @@ void main() {
       expect(state.get('psygames_puzzles_same game_level_nzt48'), '4');
     },
   );
+
+  for (final (slug, levelKey, label, size) in [
+    ('dots-connect', 'dots_connect', 'dotsConnect', 6),
+    ('submarines', 'submarines', 'submarines', 8),
+  ]) {
+    testWidgets('$slug previews the saved level, then plays the chosen board', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final route = '/games/$slug';
+      final state = await SharedState.open();
+      final before = state.snapshot();
+      final nav = GlobalKey<NavigatorState>();
+      await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const SizedBox()));
+      final opened = nav.currentState!.push<HubModeHomeChoice>(
+        MaterialPageRoute(
+          builder: (_) => HubModeHome(
+            state: state,
+            mode: (
+              route: route,
+              name: L.t(label),
+              description: '',
+              art: null,
+              icon: Icons.grid_on,
+              level: 7,
+              levelKey: levelKey,
+            ),
+          ),
+        ),
+      );
+      Finder sample(int level) => find.byKey(ValueKey('hub-field-$route-$level'));
+      Future<void> waitFor(Finder finder) async {
+        await t.runAsync(() async {
+          for (var i = 0; i < 80 && finder.evaluate().isEmpty; i++) {
+            await t.pump(const Duration(milliseconds: 32));
+            await Future<void>.delayed(const Duration(milliseconds: 15));
+          }
+        });
+        await t.pumpAndSettle();
+        expect(finder, findsOneWidget);
+      }
+
+      await waitFor(sample(7));
+      final trail = find.byType(LevelSetupTrail);
+      expect(t.widget<LevelSetupTrail>(trail).current, 7);
+      final levelSix = find.byKey(const Key('level-node-6'));
+      await t.ensureVisible(levelSix);
+      await t.tap(levelSix);
+      await t.pumpAndSettle();
+      expect(t.widget<LevelSetupTrail>(trail).current, 6);
+      expect(sample(6), findsOneWidget);
+      expect(sample(7), findsNothing);
+      expect(state.snapshot(), before);
+      final shot = find.byKey(const Key('sub-cell-0-0'));
+      final endCell = find.byKey(ValueKey('sub-cell-${size - 1}-${size - 1}'));
+      final beyond = find.byKey(ValueKey('sub-cell-$size-$size'));
+      if (slug == 'dots-connect') {
+        final board = t.widget<DotsBoard>(find.byType(DotsBoard));
+        expect(board.level.size, size);
+        expect(board.game.paths, isEmpty);
+        expect(board.onChanged, isNull);
+      } else {
+        expect(endCell, findsOneWidget);
+        expect(beyond, findsNothing);
+        expect(t.widget<GestureDetector>(shot).onTap, isNull);
+        expect(find.byKey(const Key('sub-ship-ship0')), findsNothing);
+      }
+      await t.tap(find.byKey(const Key('hub-mode-home-start')));
+      await t.pumpAndSettle();
+      final choice = (await opened)!;
+      expect(choice.params, {'auto': '1', 'menuReplayLevel': '6'});
+      expect(state.snapshot(), before);
+
+      GamePreset.set(choice.params);
+      addTearDown(GamePreset.clear);
+      await t.pumpWidget(MaterialApp(home: HybridApp.native[route]!(state)));
+      if (slug == 'dots-connect') {
+        await waitFor(find.byType(DotsBoard));
+        final live = t.widget<DotsBoard>(find.byType(DotsBoard));
+        expect(live.level.size, size);
+        expect(live.onChanged, isNotNull);
+      } else {
+        await waitFor(endCell);
+        expect(beyond, findsNothing);
+        expect(t.widget<GestureDetector>(shot).onTap, isNotNull);
+        expect(find.byKey(const Key('sub-ship-ship0')), findsNothing);
+      }
+      expect(state.get('psygames_${levelKey}_level_nzt48'), '7');
+    });
+  }
 
   testWidgets('setup changes the selected level rule without marking it seen', (
     t,

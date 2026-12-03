@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
@@ -17,6 +16,7 @@ import '../../shell/lesson_player.dart';
 import '../../shell/module_strings.dart';
 import '../../shell/shared_state.dart';
 import 'board.dart';
+import 'level_bank.dart';
 import 'model.dart';
 
 /// Экран «Соедини точки» на общем каркасе — пилотная игра переезда на Flutter.
@@ -55,10 +55,9 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   }
 
   Future<void> _boot() async {
-    final raw = await rootBundle.loadString('assets/levels/dots_connect.json');
+    final set = await loadDotsLevelBank();
     await _ladder.load();
     final strings = await ModuleStrings.load('dots-connect');
-    final set = DotsLevelSet.fromJsonString(raw);
     if (!mounted) return;
     setState(() {
       _strings = strings;

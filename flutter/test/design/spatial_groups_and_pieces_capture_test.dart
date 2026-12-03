@@ -857,6 +857,41 @@ void main() {
     closeCaptureHost();
   });
 
+  testWidgets('capture passive dots and submarine level previews', (tester) async {
+    for (final (slug, levelKey, title, hub) in [
+      ('dots-connect', 'dots_connect', 'dotsConnect', 'spatial'),
+      ('submarines', 'submarines', 'submarines', 'search'),
+    ]) {
+      final route = '/games/$slug';
+      final key = await mount(
+        tester,
+        '/games/$hub-hub',
+        (state) => HubModeHome(
+          mode: (
+            route: route,
+            name: L.t(title),
+            description: L.t('${title}Desc'),
+            art: null,
+            icon: Icons.extension,
+            level: 7,
+            levelKey: levelKey,
+          ),
+          state: state,
+        ),
+        saves: {
+          'psygames_${levelKey}_level_nzt48': '7',
+          'psygames_${levelKey}_stars_nzt48': '{"5":2,"6":3}',
+        },
+      );
+      final preview = find.byKey(ValueKey('hub-field-$route-7'));
+      expect(preview, findsOneWidget);
+      expect(find.byKey(const Key('hub-mode-home-start')).hitTestable(), findsOneWidget);
+      await frame(tester, key, '$slug-first-home');
+      await tester.pumpWidget(const SizedBox());
+    }
+    closeCaptureHost();
+  });
+
   testWidgets('capture passive Tatham level previews', (tester) async {
     final previous = TathamEngine.debugLibraryPath;
     TathamEngine.debugLibraryPath =

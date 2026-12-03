@@ -17,6 +17,7 @@ import 'direction_pad.dart';
 import 'game_pet.dart';
 import 'game_shell.dart' show GameExit, GameHeaderBug;
 import 'hub_mode_picker.dart';
+import 'hub_setup_fields.dart';
 import 'l10n.dart';
 import 'level_map.dart';
 import 'level_rules.dart';
@@ -90,6 +91,7 @@ class _HubModeHomeState extends State<HubModeHome> {
       Map<int, int> stars,
       List<PuzzleStep> steps,
       DirectionControlsPreference? directions,
+      HubSetupField? preview,
     })?
   >
   _load() async {
@@ -102,6 +104,7 @@ class _HubModeHomeState extends State<HubModeHome> {
     );
     var steps = const <PuzzleStep>[];
     DirectionControlsPreference? directions;
+    HubSetupField? preview;
     var last = math.min(999, best + 4);
     if (_hasSpatialFree) {
       last = 50;
@@ -152,6 +155,13 @@ class _HubModeHomeState extends State<HubModeHome> {
       } catch (_) {
         // The game itself owns the engine and will report any startup error.
       }
+    } else {
+      try {
+        preview = await loadHubSetupField(_route.path);
+        last = preview?.lastLevel ?? last;
+      } catch (_) {
+        // A missing bundled field must not remove the game's entrance.
+      }
     }
     return (
       current: current.clamp(1, last),
@@ -160,6 +170,7 @@ class _HubModeHomeState extends State<HubModeHome> {
       stars: await _store.readStars(key),
       steps: steps,
       directions: directions,
+      preview: preview,
     );
   }
 
@@ -204,18 +215,22 @@ class _HubModeHomeState extends State<HubModeHome> {
       fallback: fallback,
     );
     final puzzle = StandaloneGameHomes.puzzleMode(_mode.route);
-    if (puzzle == null) return cover;
     return FutureBuilder(
       future: _progress,
       builder: (context, snapshot) {
         final progress = snapshot.data;
-        if (progress == null || progress.steps.isEmpty) return cover;
+        if (progress == null) return cover;
+        final level = (_selectedLevel ?? progress.current).clamp(1, progress.last);
+        if (progress.preview case final preview?) {
+          return GameSetupPreview(
+            key: ValueKey('hub-field-${_route.path}-$level'),
+            art: null,
+            fallback: IgnorePointer(child: preview.board(level)),
+          );
+        }
+        if (puzzle == null || progress.steps.isEmpty) return cover;
         final mode = PuzzleModes.all[puzzle];
         if (mode == null) return cover;
-        final level = (_selectedLevel ?? progress.current).clamp(
-          1,
-          progress.steps.length,
-        );
         return PuzzleSetupPreview(
           key: ValueKey(puzzle),
           mode: puzzle,
