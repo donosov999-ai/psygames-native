@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
@@ -229,7 +228,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
     final key = (chosen != null && sets.available(chosen, _ladder.best))
         ? chosen
         : sets.defaultFor(widget.state.activeProfile, _ladder.best);
-    final raw = await rootBundle.loadString('assets/levels/${sets.byKey(key).file}');
+    final raw = await loadGoodsLevelData(sets.byKey(key));
     /*
      * 🔴 РАЗДАЧА БЕРЁТСЯ ПО ШИРИНЕ ЭКРАНА, А НЕ ОДНА НА ВСЕХ. На телефоне сетка
      * узкая (3 колонки, больше рядов — «вниз экран тянется, вбок нет»), и от неё
@@ -305,7 +304,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
     _cancelCommit();
     _motion.cancel();
     unawaited(_audio.stop());
-    final raw = await rootBundle.loadString('assets/levels/${sets.byKey(key).file}');
+    final raw = await loadGoodsLevelData(sets.byKey(key));
     if (!mounted) return;
     final set = GoodsLevelSet.fromJsonString(raw, width: MediaQuery.of(context).size.width);
     await widget.state.set(_setStoreKey, key);

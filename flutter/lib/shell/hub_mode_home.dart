@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../games/goods_sort/model.dart' show GoodsLevelSet;
 import '../games/goods_sort/sets.dart';
+import '../games/goods_sort/setup_preview.dart';
 import '../games/kids_sort/input_preference.dart';
 import '../games/math_sprint/model.dart' show sprintSeconds;
 import '../games/math_sprint/preferences.dart';
@@ -63,6 +65,7 @@ class _HubModeHomeState extends State<HubModeHome> {
   bool get _hasKidsInput => _route.path == '/games/kids-sort';
   bool get _hasGoodsSet => _route.path == '/games/goods-sort';
   late final _goods = _loadGoods();
+  final _goodsBanks = <({String file, double width}), Future<GoodsLevelSet>>{};
   late final _sharedRules = LevelRules.load();
 
   Future<({GoodsSets sets, int reached, String current})?> _loadGoods() async {
@@ -221,6 +224,7 @@ class _HubModeHomeState extends State<HubModeHome> {
         final progress = snapshot.data;
         if (progress == null) return cover;
         final level = (_selectedLevel ?? progress.current).clamp(1, progress.last);
+        if (_hasGoodsSet) return _goodsPreview(level, cover);
         if (progress.preview case final preview?) {
           return GameSetupPreview(
             key: ValueKey('hub-field-${_route.path}-$level'),
@@ -242,6 +246,51 @@ class _HubModeHomeState extends State<HubModeHome> {
       },
     );
   }
+
+  Widget _goodsPreview(int level, Widget unavailable) => FutureBuilder(
+    future: _goods,
+    builder: (context, snapshot) {
+      final options = snapshot.data;
+      if (options == null) return unavailable;
+      final selected = _goodsSet ?? options.current;
+      final set = options.sets.byKey(selected);
+      final width = MediaQuery.sizeOf(context).width;
+      final bank = _goodsBanks.putIfAbsent(
+        (file: set.file, width: width),
+        () async => GoodsLevelSet.fromJsonString(
+          await loadGoodsLevelData(set),
+          width: width,
+        ),
+      );
+      return FutureBuilder(
+        future: bank,
+        builder: (_, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const GameSetupPreview(
+              art: null,
+              fallback: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            );
+          }
+          final source = snapshot.data;
+          if (source == null || source.levels.isEmpty) return unavailable;
+          return GameSetupPreview(
+            key: ValueKey('hub-field-${_route.path}-$level'),
+            art: null,
+            fallback: IgnorePointer(
+              child: GoodsSetupField(
+                key: ValueKey('goods-preview-$selected-$level'),
+                level: source.byLevel(level),
+                profile: widget.state.activeProfile,
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
 
   Widget _goodsOptions() => FutureBuilder(
     future: _goods,

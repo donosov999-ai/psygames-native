@@ -8,6 +8,11 @@ import '../../shell/shared_state.dart';
 String goodsSetKey(SharedState state) =>
     '${SharedState.prefix}goods_sort_set_${state.activeProfile}';
 
+Future<String> loadGoodsLevelData(GoodsSet set) async {
+  final bytes = await rootBundle.load('assets/levels/${set.file}');
+  return utf8.decode(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+}
+
 /// Keep literal l10n keys so embed-l10n can find them.
 String goodsSetTitle(String key, GoodsSets? sets) {
   final word = switch (key) {

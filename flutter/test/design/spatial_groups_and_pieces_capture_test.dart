@@ -871,6 +871,7 @@ void main() {
       ('animal-queue', 'animal_queue', 'animalQueue', 'sorting', 8),
       ('kids-sort', 'kids_sort', 'kidsSort', 'sorting', 5),
       ('visual-search', 'visual_search', 'visualSearch', 'search', 16),
+      ('goods-sort', 'goods_sort', 'goodsSort', 'sorting', 12),
     ]) {
       final route = '/games/$slug';
       final key = await mount(

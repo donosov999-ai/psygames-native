@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/animal_queue/screen.dart' show AnimalQueueBoard;
 import 'package:psygames_flutter/games/cake_sort/board.dart';
 import 'package:psygames_flutter/games/dots_connect/board.dart';
+import 'package:psygames_flutter/games/goods_sort/board.dart';
+import 'package:psygames_flutter/games/goods_sort/sets.dart';
 import 'package:psygames_flutter/games/hanoi/board.dart';
 import 'package:psygames_flutter/games/kids_sort/screen.dart' show KidsSortSetupField;
 import 'package:psygames_flutter/games/puzzles/frame.dart';
@@ -564,6 +566,88 @@ void main() {
       }
       expect(state.snapshot(), before);
       expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final (width, columns, rows) in [(320.0, 3, 6), (620.0, 4, 4)]) {
+    testWidgets('goods home previews the chosen set and width $width before committing', (t) async {
+      t.view.physicalSize = Size(width, 720);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      const path = '/games/goods-sort';
+      final state = await SharedState.open();
+      await state.set('psygames_goods_sort_level_nzt48', '12');
+      await state.set(goodsSetKey(state), 'mix');
+      final before = state.snapshot();
+      final nav = GlobalKey<NavigatorState>();
+      await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const SizedBox()));
+      final opened = nav.currentState!.push<HubModeHomeChoice>(
+        MaterialPageRoute(
+          builder: (_) => HubModeHome(
+            state: state,
+            mode: const (
+              route: path,
+              name: 'goods',
+              description: '',
+              art: null,
+              icon: Icons.shopping_basket,
+              level: 12,
+              levelKey: 'goods_sort',
+            ),
+          ),
+        ),
+      );
+      Future<void> waitFor(Finder finder) async {
+        await t.runAsync(() async {
+          for (var i = 0; i < 80 && finder.evaluate().isEmpty; i++) {
+            await t.pump(const Duration(milliseconds: 32));
+            await Future<void>.delayed(const Duration(milliseconds: 15));
+          }
+        });
+        await t.pumpAndSettle();
+        expect(finder, findsOneWidget);
+      }
+
+      final field = find.byType(GoodsField);
+      await waitFor(find.byKey(const Key('goods-preview-mix-12')));
+      final mix = t.widget<GoodsField>(field);
+      final toys = find.byKey(const Key('hub-goods-set-toys'));
+      expect(t.widget<ChoiceChip>(find.byKey(const Key('hub-goods-set-pets'))).onSelected, isNull);
+      await t.ensureVisible(toys);
+      await t.tap(toys);
+      await t.pump();
+      t.state<ScrollableState>(find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ).first).position.jumpTo(0);
+      await waitFor(find.byKey(const Key('goods-preview-toys-12')));
+      final preview = t.widget<GoodsField>(field);
+      expect(preview.board.cells, isNot(mix.board.cells));
+      expect(preview.level.cols, columns);
+      expect(preview.level.rows, rows);
+      expect(preview.interactive, isFalse);
+      expect(preview.covered, preview.level.covered);
+      expect(find.byType(DragTarget<GoodsPick>), findsNothing);
+      final frame = t.getRect(field).inflate(0.5);
+      for (var i = 0; i < preview.board.cells.length; i++) {
+        final niche = t.getRect(find.byKey(ValueKey('niche-$i')));
+        expect(frame.contains(niche.bottomRight), isTrue);
+      }
+      expect(state.snapshot(), before);
+      await t.tap(find.byKey(const Key('hub-mode-home-start')));
+      await t.pumpAndSettle();
+      final params = (await opened)!.params;
+      expect(state.get(goodsSetKey(state)), 'toys');
+      GamePreset.set(params);
+      addTearDown(GamePreset.clear);
+      await t.pumpWidget(MaterialApp(home: HybridApp.native[path]!(state)));
+      await waitFor(field);
+      final live = t.widget<GoodsField>(field);
+      expect(live.board.cells, preview.board.cells);
+      expect(live.shelf, preview.shelf);
+      expect(live.covered, preview.covered);
+      expect(live.interactive, isTrue);
+      expect(state.get('psygames_goods_sort_level_nzt48'), '12');
     });
   }
 

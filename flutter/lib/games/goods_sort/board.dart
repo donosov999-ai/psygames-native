@@ -44,10 +44,12 @@ class GoodsField extends StatelessWidget {
     required this.onTapNiche,
     required this.onDrop,
     this.motion,
+    this.interactive = true,
   });
 
   final GoodsLevel level;
   final GoodsMotion? motion;
+  final bool interactive;
   final GoodsBoard board;
   final double fieldHeight;
 
@@ -127,6 +129,7 @@ class GoodsField extends StatelessWidget {
                           final int i => Center(
                               child: _Niche(
                                 motion: motion,
+                                interactive: interactive,
                                 index: i,
                                 row: r,
                                 board: board,
@@ -191,10 +194,12 @@ class _Niche extends StatelessWidget {
     required this.onTapNiche,
     required this.onDrop,
     this.motion,
+    required this.interactive,
   });
 
   final int index;
   final GoodsMotion? motion;
+  final bool interactive;
   final int row;
   final GoodsBoard board;
   final GsLayout lay;
@@ -215,24 +220,20 @@ class _Niche extends StatelessWidget {
   Widget build(BuildContext context) {
     final cell = board.cells[index];
     final cap = board.capOf(index);
-    final hint = selection != null && canDrop(selection!, index);
+    final hint = interactive && selection != null && canDrop(selection!, index);
     final box = lay.itemBox(cap);
     final width = lay.nicheW(cap).toDouble();
     final back = board.back;
     final behind = back != null && index < back.length ? back[index].length : 0;
     final flagged = goal.kind == 'free' && goal.niches.contains(index);
 
-    return KeyedSubtree(key: motion?.niche(index), child: DragTarget<GoodsPick>(
-      onWillAcceptWithDetails: (d) => canDrop(d.data, index),
-      onAcceptWithDetails: (d) => onDrop(d.data, index),
-      builder: (context, candidate, rejected) {
-        final active = candidate.isNotEmpty;
+    Widget content(bool active) {
         return Semantics(
-          button: true,
+          button: interactive,
           label: _label(cell, cap),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => onTapNiche(index),
+            onTap: interactive ? () => onTapNiche(index) : null,
             child: Container(
               key: ValueKey('niche-$index'),
               width: width,
@@ -325,7 +326,7 @@ class _Niche extends StatelessWidget {
                     covered: covered,
                     hiddenLevel: hiddenLevel,
                     selection: selection,
-                    enabled: obstacle == null && !frozen,
+                    enabled: interactive && obstacle == null && !frozen,
                     onPick: onPickItem,
                   ),
                   // Сколько влезет — видно до хода. Со смешанной ёмкостью ниши
@@ -386,8 +387,18 @@ class _Niche extends StatelessWidget {
             ),
           ),
         );
-      },
-    ));
+    }
+
+    return KeyedSubtree(
+      key: motion?.niche(index),
+      child: !interactive
+          ? content(false)
+          : DragTarget<GoodsPick>(
+              onWillAcceptWithDetails: (d) => canDrop(d.data, index),
+              onAcceptWithDetails: (d) => onDrop(d.data, index),
+              builder: (_, candidate, _) => content(candidate.isNotEmpty),
+            ),
+    );
   }
 
   String _label(List<int> cell, int cap) {
