@@ -45,15 +45,16 @@ class Profile {
 class Profiles {
   static bool allProfilesAllGames = true;
 
-  Profiles._(this.list, this.games, this.flags);
+  Profiles._(this.list, this.games, this.flags, this.catalogPlaylists);
 
   final List<Profile> list;
 
   /// Игра из списка профиля → ключ имени и категория (значок в листе деталей).
   final Map<String, Map<String, dynamic>> games;
   final Map<String, dynamic> flags;
+  final Map<String, dynamic> catalogPlaylists;
 
-  static Profiles empty = Profiles._(const [], const {}, const {});
+  static Profiles empty = Profiles._(const [], const {}, const {}, const {});
   static Profiles current = empty;
 
   int get publicGameCount => (flags['PUBLIC_GAME_COUNT'] as num?)?.toInt() ?? 0;
@@ -79,6 +80,7 @@ class Profiles {
       ],
       {for (final e in ((j['games'] as Map?) ?? const {}).entries) '${e.key}': (e.value as Map).cast<String, dynamic>()},
       ((j['flags'] as Map?) ?? const {}).cast<String, dynamic>(),
+      ((j['catalogPlaylists'] as Map?) ?? const {}).cast<String, dynamic>(),
     );
   }
 

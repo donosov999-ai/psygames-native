@@ -77,7 +77,7 @@ void main() {
         ProfileAudience.all,
         ProfileAge.any,
       );
-      expect(all.map((e) => e.id).toSet(), hasLength(11));
+      expect(all.map((e) => e.id).toSet(), hasLength(12));
       final men = matchingProfiles(
         profiles,
         ProfileAudience.men,
@@ -90,8 +90,8 @@ void main() {
           profiles,
           ProfileAudience.kids,
           ProfileAge.child,
-        ).single.id,
-        'kids',
+        ).map((p) => p.id),
+        ['preschool', 'kids'],
       );
       expect(
         matchingProfiles(
@@ -126,7 +126,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Профили: 11'), findsOneWidget);
+    expect(find.text('Профили: 12'), findsOneWidget);
     final ages = [
       for (final age in ProfileAge.values)
         find.byKey(ValueKey('profile-age-${age.name}')),
@@ -134,14 +134,14 @@ void main() {
     expect(ages.map((age) => tester.getTopLeft(age).dy).toSet(), hasLength(1));
     expect(tester.getBottomRight(ages.last).dx, lessThan(390));
     final first = find.byKey(const ValueKey('picker-profile-free'));
-    final second = find.byKey(const ValueKey('picker-profile-kids'));
+    final second = find.byKey(const ValueKey('picker-profile-preschool'));
     expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);
     expect(tester.getTopLeft(first).dx, lessThan(tester.getTopLeft(second).dx));
     await tester.tap(find.byKey(const ValueKey('profile-audience-women')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('profile-age-adult')));
     await tester.pumpAndSettle();
-    expect(find.text('Профили: 1 из 11'), findsOneWidget);
+    expect(find.text('Профили: 1 из 12'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('picker-info-women')));
     await tester.pumpAndSettle();
     expect(find.text(L.t('profileDesc_women')), findsOneWidget);

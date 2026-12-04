@@ -36,7 +36,7 @@ import { КЛЮЧ_ИМЕНИ, КЛЮЧ_ОПИСАНИЯ, ПО_УМОЛЧАНИЮ
 import {
   resolveSlotPlaylist, установитьСеткуИзФайла, buildFinancialBatteryPlaylist, type PlaylistStep,
 } from '@/src/services/warmup';
-import { заводскойСостав, наложить, вСеткуЗарядки } from '@/src/services/playlistOverride';
+import { CATALOG_PLAYLIST_ROUTES, заводскойСостав, наложить, вСеткуЗарядки } from '@/src/services/playlistOverride';
 import { заводскиеЗарядки } from '@/src/services/warmupData';
 
 const исходныйСостав = заводскойСостав()!;
@@ -224,9 +224,11 @@ describe('снимок состава для редактора плейлист
         всегда: true,
       };
     }),
+    каталогМаршруты: [...CATALOG_PLAYLIST_ROUTES].filter(route => route.startsWith('/games/')),
     профили: PROFILES.map((p) => ({
       id: p.id,
       имя: p.display_name,
+      каталог: исходныйСостав.профили[p.id]?.каталог,
       витрина: p.id === 'whatsnew',
       игры: ALL_PROFILES_ALL_GAMES ? 'all' : p.allowed_games,
       песочница: ALL_PROFILES_ALL_GAMES || (p as unknown as { allow_sandbox?: boolean }).allow_sandbox === true,

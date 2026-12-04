@@ -844,6 +844,7 @@ class _HubScreenState extends State<HubScreen> {
       }
       params = selected.params;
     }
+    route = _catalogProfile?.playlist?.launchFor(route) ?? route;
     if (widget.onCardTap != null) {
       widget.onCardTap!(route);
     } else {

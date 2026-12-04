@@ -26,7 +26,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { заводскиеЗарядки, заводскойФайл } from '@/src/services/warmupData';
 import { GAMES } from '@/src/constants/games';
-import { заводскиеКарточкиХаба, type ЭлементХаба } from '@/src/constants/hubContents';
+import { HUB_CONTENTS, заводскиеКарточкиХаба, type ЭлементХаба } from '@/src/constants/hubContents';
 import { NATIVE_ONLY_ROUTES } from '@/src/constants/nativeOnlyGames';
 import { естьТакойБлок, БЛОКИ_ГЛАВНОЙ } from '@/src/constants/homeBlocks';
 import { FEATURE_LADDER } from '@/src/services/featureLadder';
@@ -40,10 +40,17 @@ export const КЛЮЧ_СОСТАВА = 'psygames_playlists_override';
 const МЕТКА_ФАЙЛА = 'PsyGames-Playlists';
 const ВЕРСИЯ_ФОРМАТА = 1;
 
+/** Ordered catalogue suggestions, not warm-up steps or access rules. */
+export interface ПлейлистКаталога {
+  старт: string[];
+  дальше: string[];
+}
+
 /** Что редактор может переопределить у одного профиля. Всё необязательно. */
 export interface СоставПрофиля {
   /** 'all' или список id игр. Пустой список НЕ принимается — см. `разобрать`. */
   игры?: 'all' | string[];
+  каталог?: ПлейлистКаталога;
   /**
    * Закрыть игры, которые открыты всем (`ALWAYS_ALLOWED`). Список `игры` этого не
    * умеет: общий доступ отвечает «да» до всякой проверки профиля.
@@ -224,6 +231,45 @@ const МАРШРУТ_ИГРЫ = new Map(GAMES.map((g) => [g.id, g.route]));
  */
 const ИЗВЕСТНЫЕ_МАРШРУТЫ = new Set([...GAMES.map((g) => g.route), ...NATIVE_ONLY_ROUTES]);
 
+const routesForCatalog = new Set([
+  ...GAMES.filter(g => !g.hub && !g.sandbox).map(g => g.route),
+  ...Object.values(HUB_CONTENTS).flatMap(cards => cards.map(c => c.route)),
+  ...NATIVE_ONLY_ROUTES,
+  '/games/picture-pairs?pairsMode=kids',
+  '/games/picture-pairs?pairsMode=levels',
+]);
+for (const game of GAMES) {
+  if (game.hub || game.sandbox) routesForCatalog.delete(game.route);
+}
+export const CATALOG_PLAYLIST_ROUTES: ReadonlySet<string> = routesForCatalog;
+
+function parseCatalogPlaylist(value: unknown, profile: string, dropped: string[]): ПлейлистКаталога | undefined {
+  if (!value || typeof value !== 'object') {
+    dropped.push(`${profile} · каталог: ожидается объект с полями «старт» и «дальше»`);
+    return undefined;
+  }
+  const raw = value as Partial<ПлейлистКаталога>;
+  const seen = new Set<string>();
+  const routes = (list: unknown): string[] => Array.isArray(list) ? list.filter((route): route is string => {
+    if (typeof route !== 'string' || !routesForCatalog.has(route) || !route.startsWith('/games/')) {
+      dropped.push(`${profile} · каталог: неизвестный маршрут «${String(route)}»`);
+      return false;
+    }
+    if (seen.has(route)) {
+      dropped.push(`${profile} · каталог: повтор «${route}»`);
+      return false;
+    }
+    seen.add(route);
+    return true;
+  }) : [];
+  const старт = routes(raw.старт);
+  if (!старт.length) {
+    dropped.push(`${profile} · каталог: нет стартовых игр — оставлен заводской плейлист`);
+    return undefined;
+  }
+  return { старт, дальше: routes(raw.дальше) };
+}
+
 /** Шаг зарядки принимается, только если его игра есть в сборке. */
 function отобратьШаги(
   шаги: unknown,
@@ -391,6 +437,10 @@ export function разобрать(текст: string): РазборСостав
   const состав: Record<string, СоставПрофиля> = {};
   for (const [идПрофиля, сырой] of Object.entries(файл.профили)) {
     const принято: СоставПрофиля = {};
+    if (сырой?.каталог !== undefined) {
+      const каталог = parseCatalogPlaylist(сырой.каталог, идПрофиля, отброшено);
+      if (каталог) принято.каталог = каталог;
+    }
 
     if (сырой?.игры !== undefined) {
       if (сырой.игры === 'all') {
@@ -661,6 +711,14 @@ export function заводскойСостав(): СохранённыйСост
   try {
     const р = разобрать(JSON.stringify(заводскойФайл));
     if (!р.состав) return null;
+    const catalog = require('@/src/constants/profileCatalogPlaylists.json') as Record<string, ПлейлистКаталога>;
+    for (const [profile, value] of Object.entries(catalog)) {
+      const dropped: string[] = [];
+      const parsed = parseCatalogPlaylist(value, profile, dropped);
+      if (parsed && !dropped.length) {
+        (р.состав[profile] ??= {}).каталог = parsed;
+      }
+    }
     return { профили: р.состав, наборы: р.наборы, порядок: р.порядок,
              хабы: р.хабы, замки: р.замки, коллекция: р.коллекция };
   } catch {

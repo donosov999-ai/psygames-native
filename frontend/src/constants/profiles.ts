@@ -25,7 +25,7 @@ export { ALL_PROFILES_ALL_GAMES } from '@/src/constants/accessPolicy';
 
 export type ProfileId =
   | 'odv999'                                              // owner (Денис, full access, locked by master code)
-  | 'chess' | 'kids' | 'vasilyeva' | 'nzt48' | 'free'    // themed batch 1 (commercial)
+  | 'chess' | 'kids' | 'preschool' | 'vasilyeva' | 'nzt48' | 'free'
   | 'drivers' | 'seniors' | 'execs' | 'students'         // themed batch 2 (commercial)
   | 'women'                                               // themed batch 3 (v1.4.0)
   | 'polyglot'                                            // themed batch 4 — изучающие языки
@@ -257,14 +257,14 @@ const CHESS: ProfileDef = {
 const KIDS: ProfileDef = {
   id: 'kids',
   person: 'Ребёнок',
-  display_name: 'Дети 7-12',
+  display_name: 'Дети 7+',
   emoji: '🧒',
   color: '#10b981',
-  description: 'Память · счёт · реакция · без сложных абстракций',
-  long_description: 'Десять игр, которые ребёнок 7-12 лет понимает без объяснений: парные картинки, поиск отличий, Ханойская башня, устный счёт, Шульте, реакция на мишени, анаграммы, судоку 6×6. Сессии короткие (3-5 мин), с позитивным подкреплением и рекордами. Подходит для родителей, развивающих центров, начальной школы.',
-  long_description_en: 'Ten games a 7-12 year old understands with no explanation needed: picture pairs, spot the difference, Tower of Hanoi, mental math, Schulte tables, target reaction, anagrams, 6×6 sudoku. Sessions are short (3-5 min), with positive reinforcement and personal records. Great for parents, learning centers, and elementary school.',
-  audience: 'Дети 7-12 лет, родители',
-  audience_en: 'Kids 7-12, parents',
+  description: 'Память, счёт и первые головоломки для детей от 7 лет.',
+  long_description: 'Шесть игр для начала и ещё четыре, которые можно попробовать следом. В подборке — парные картинки, Морской бой, Кубики Корси и задания на счёт. Полный каталог остаётся доступен.',
+  long_description_en: 'Six games to start with and four to try next, including Picture Pairs, Battleship, Corsi Blocks and counting games. The full catalog is still available.',
+  audience: 'Дети от 7 лет',
+  audience_en: 'Ages 7+',
   session_minutes: '3-5 мин',
   group: 'themed',
   // Ядро v1.2.0 «1+1+1+1 + 5 темовых» (all 4 cats, bias on action — speed/math for fun);
@@ -329,6 +329,25 @@ const KIDS: ProfileDef = {
   // v1.30.0 — вечерний комплекс для детей: спокойные игры перед сном, без гонок на время
   // (НЕ targets/math_sprint/counter — возбуждают). Дольше preview в парах (детям нужно время).
 
+  warmup_enabled: true,
+  financial_brain_day_enabled: false,
+  assessment_enabled: false,
+};
+
+const PRESCHOOL: ProfileDef = {
+  id: 'preschool',
+  person: 'Дошкольник',
+  display_name: 'Дети 4–6',
+  emoji: '🧩',
+  color: '#10b981',
+  description: 'Цвета, формы и память: первые игры без чтения и счёта.',
+  long_description: 'Четыре игры для первого знакомства и ещё две на потом. Начните с цветов, форм и парных картинок. Для первых игр не нужно читать или считать. Полный каталог остаётся доступен.',
+  long_description_en: 'Four games to start with and two to try next. Begin with colors, shapes and picture pairs. The first games require no reading or counting. The full catalog is still available.',
+  audience: 'Дети 4–6 лет',
+  audience_en: 'Ages 4–6',
+  session_minutes: '3-5 мин',
+  group: 'themed',
+  allowed_games: 'all',
   warmup_enabled: true,
   financial_brain_day_enabled: false,
   assessment_enabled: false,
@@ -894,7 +913,8 @@ export const PROFILES: ProfileDef[] = [
   // Themed — порядок по массовости аудитории (женский → массовые → нишевые)
   WOMEN,      // самая массовая казуальная аудитория
   FREE,       // бесплатный вход-воронка
-  KIDS,       // родители/дети — массовый сегмент
+  PRESCHOOL,
+  KIDS,
   SENIORS,    // 50+ Активный ум — массовый
   CHESS,      // шахматисты
   DRIVERS,    // Реакция ПРО — pro-профессии

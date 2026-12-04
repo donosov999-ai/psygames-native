@@ -35,6 +35,7 @@ class ProfilePicker extends StatefulWidget {
 class _ProfilePickerState extends State<ProfilePicker> {
   static const _profileIcons = <String, String>{
     'free': 'picture_pairs',
+    'preschool': 'kids_sort',
     'kids': 'cats',
     'women': 'find_differences',
     'polyglot': 'word_pairs',

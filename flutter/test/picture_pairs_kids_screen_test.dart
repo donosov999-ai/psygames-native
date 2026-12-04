@@ -86,6 +86,24 @@ void main() {
     await leave(tester);
   });
 
+  testWidgets('preschool playlist selects Kids without autostart', (tester) async {
+    GamePreset.set({'pairsMode': 'kids'});
+    await boot(tester, profile: 'preschool');
+    expect(find.byKey(const Key('pp-kids-step')), findsOneWidget);
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('pp-mode-kids'))).selected, isTrue);
+    expect(cardCount(), 0);
+    await leave(tester);
+  });
+
+  testWidgets('school-age playlist selects Levels despite the legacy Kids default', (tester) async {
+    GamePreset.set({'pairsMode': 'levels'});
+    await boot(tester, profile: 'kids');
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('pp-mode-levels'))).selected, isTrue);
+    expect(find.byKey(const Key('pp-kids-step')), findsNothing);
+    expect(cardCount(), 0);
+    await leave(tester);
+  });
+
   /// Что видно на открытой карте: картинка и, у жёлтого двойника, ещё карточка — как номер
   /// карты в модели ([pairsSpriteOf], [pairsIsTwin]). Закрытая — −1.
   int face(WidgetTester tester, int i, {String prefix = ''}) {

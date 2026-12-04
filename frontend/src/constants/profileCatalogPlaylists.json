@@ -1,0 +1,30 @@
+{
+  "preschool": {
+    "старт": [
+      "/games/kids-find",
+      "/games/kids-sort",
+      "/games/picture-pairs?pairsMode=kids",
+      "/games/visual-search"
+    ],
+    "дальше": [
+      "/games/animal-queue",
+      "/games/ball-sort"
+    ]
+  },
+  "kids": {
+    "старт": [
+      "/games/picture-pairs?pairsMode=levels",
+      "/games/ball-sort",
+      "/games/submarines",
+      "/games/corsi",
+      "/games/number-bonds",
+      "/games/sudoku?mode=junior"
+    ],
+    "дальше": [
+      "/games/animal-queue",
+      "/games/schulte",
+      "/games/puzzles?mode=Mosaic",
+      "/games/mental-rotation"
+    ]
+  }
+}

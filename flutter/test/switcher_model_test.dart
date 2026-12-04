@@ -73,7 +73,8 @@ void main() {
       lang(language);
       final m = switcherModelFrom(await SharedState.open(), data, profiles: profiles);
       final ids = (m['profiles']! as List).cast<Map>().map((p) => p['id']);
-      expect(ids, hasLength(11));
+      expect(ids, hasLength(12));
+      expect(ids, containsAll(['preschool', 'kids']));
       expect(ids, isNot(contains('odv999')));
       expect(ids, isNot(contains('whatsnew')));
       expect(jsonEncode(m), isNot(contains('{n}')));

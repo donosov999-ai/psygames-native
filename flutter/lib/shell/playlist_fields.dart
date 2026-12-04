@@ -7,6 +7,11 @@
 abstract final class PlaylistFields {
   /// «профили» — раздел по профилям.
   static const profiles = '\u043f\u0440\u043e\u0444\u0438\u043b\u0438';
+  static const storageKey = 'psygames_playlists_override';
+  /// «каталог», «старт», «дальше»: рекомендации, не упражнения зарядки.
+  static const catalog = '\u043a\u0430\u0442\u0430\u043b\u043e\u0433';
+  static const start = '\u0441\u0442\u0430\u0440\u0442';
+  static const next = '\u0434\u0430\u043b\u044c\u0448\u0435';
 
   /// «порядок» — порядок профилей в выборе (`поПорядку`).
   static const order = '\u043f\u043e\u0440\u044f\u0434\u043e\u043a';

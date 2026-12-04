@@ -6,6 +6,8 @@ import 'catalog.dart';
 import 'design_template.dart';
 import 'catalog_kit.dart';
 import 'catalog_options.dart';
+import 'playlist_fields.dart';
+import 'profile_catalog_playlist.dart';
 import 'game_tile.dart';
 import 'hub_art.dart';
 import 'hub_mode_home.dart';
@@ -72,10 +74,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Catalog? get _catalog => _kit?.catalog;
   String _query = '';
   CatalogFilter? _filter;
+  bool _deepLinkFilter = false;
   final _search = TextEditingController();
   final _list = ScrollController();
   bool _openingSetup = false;
-  ({String profile, String? sessions, String? launches})? _usage;
+  ({String profile, String? sessions, String? launches, String? playlist})? _usage;
 
   void _onHistory() {
     final s = widget.state;
@@ -83,6 +86,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       profile: s.activeProfile,
       sessions: s.get('psygames_sessions'),
       launches: s.get('psygames_play_affinity_v1_${s.activeProfile}'),
+      playlist: s.get(PlaylistFields.storageKey),
     );
     if (next == _usage) return;
     _usage = next;
@@ -99,6 +103,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     super.initState();
     _query = widget.initialQuery.trim();
     _filter = widget.initialFilter;
+    _deepLinkFilter = _filter != null;
     _search.text = _query;
     widget.state.writes.addListener(_onHistory);
     _boot();
@@ -131,12 +136,17 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   bool get _profileOnly =>
       widget.embedded && CatalogOptions.profileOnly(widget.state);
+  ProfileCatalogPlaylist? get _playlist => _profileOnly
+      ? ProfileCatalogPlaylist.read(widget.state, _catalog)
+      : null;
   CatalogOrder get _order => widget.embedded
       ? CatalogOptions.order(widget.state)
       : CatalogOrder.recommended;
-  bool get _listView =>
-      widget.embedded &&
-      widget.state.get(CatalogOptions.key(widget.state, 'view')) == 'list';
+  bool get _listView {
+    if (!widget.embedded) return false;
+    final chosen = widget.state.get(CatalogOptions.key(widget.state, 'view'));
+    return chosen == null ? _playlist != null : chosen == 'list';
+  }
 
   Future<void> _saveOption(String key, String value) async {
     await widget.state.set(CatalogOptions.key(widget.state, key), value);
@@ -145,7 +155,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   String? _iconFile(CatalogEntry e) => _kit!.iconFile(e);
 
-  Future<void> _open(CatalogEntry e) async {
+  Future<void> _open(CatalogEntry e, {String? selectedRoute}) async {
     if (widget.embedded && e.hub) {
       final uri = Uri.parse(e.route);
       _openRoute(
@@ -161,11 +171,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
       );
       return;
     }
+    final launch = selectedRoute ?? _playlist?.launchFor(e.route) ?? e.route;
     if (!widget.standaloneGameHomes ||
         e.hub ||
         !(StandaloneGameHomes.all.contains(e.route) ||
             StandaloneGameHomes.isTathamCard(e.route))) {
-      _openRoute(e.route);
+      _openRoute(launch);
       return;
     }
     if (_openingSetup) return;
@@ -204,7 +215,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       if (result.tab case final tab?) {
         _openRoute(tab);
       } else {
-        final uri = Uri.parse(e.route);
+        final uri = Uri.parse(launch);
         _openRoute(
           uri
               .replace(
@@ -232,6 +243,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   @override
   Widget build(BuildContext context) {
     final c = _catalog;
+    final playlist = _playlist;
     final web = WebTheme.of(context);
     final body = c == null
         ? const Center(child: CircularProgressIndicator())
@@ -267,7 +279,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
-                    if (_query.trim().isEmpty &&
+                    if (playlist == null && _query.trim().isEmpty &&
                         (widget.embedded || _filter == null))
                       RecentPlaysStrip(
                         key: const ValueKey('catalog-recently-played'),
@@ -291,9 +303,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       )),
                       child:
                           (widget.embedded
-                              ? _query.trim().isNotEmpty
+                              ? _query.trim().isNotEmpty || _deepLinkFilter
                               : _searching)
                           ? _flat(c)
+                          : playlist != null && _filter == null
+                          ? _playlistSections(c, playlist)
                           : _sections(c),
                     ),
                   ],
@@ -466,7 +480,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
             position: PopupMenuPosition.under,
             popUpAnimationStyle: AnimationStyle.noAnimation,
             onSelected: (choice) async {
-              setState(() => _filter = choice.$2);
+              setState(() {
+                _filter = choice.$2;
+                _deepLinkFilter = false;
+              });
               await _saveOption('scope', choice.$1 ? 'profile' : 'all');
             },
             itemBuilder: (_) => [
@@ -690,10 +707,108 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
+  Widget _playlistSections(Catalog c, ProfileCatalogPlaylist playlist) {
+    final kit = _kit!;
+    final ranking = CatalogRanking(widget.state, c);
+    final hubMembers = [
+      for (final hub in c.games.where((e) => e.hub))
+        (hub: hub, members: kit.members(hub.route)),
+    ];
+    Widget stage(String title, List<String> routes) {
+      final groups = <String, List<({String route, CatalogEntry card})>>{};
+      for (final route in routes) {
+        final card = ProfileCatalogPlaylist.entryFor(c, route);
+        if (card == null) continue;
+        final hub = card.hubRoute ??
+            hubMembers.where((h) => h.members.contains(card.route)).firstOrNull?.hub.route;
+        final label = hub == null
+            ? kit.category(card.category ?? '')?.title ?? L.t('tabGames')
+            : kit.byRoute(hub)?.name ?? L.t('tabGames');
+        (groups[label] ??= []).add((route: route, card: card));
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          for (final group in ranking.sort(
+            groups.entries.toList(),
+            _order,
+            title: (g) => g.key,
+            routes: (g) => g.value.map((x) => x.card.route),
+          ))
+            Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(group.key, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 6),
+                  ..._playlistCards(kit, ranking, group.value),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Column(
+      key: const ValueKey('catalog-profile-playlist'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KeyedSubtree(
+          key: const ValueKey('catalog-playlist-start'),
+          child: stage(L.t('catalogPlaylistStart'), playlist.start),
+        ),
+        if (playlist.next.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          KeyedSubtree(
+            key: const ValueKey('catalog-playlist-next'),
+            child: stage(L.t('catalogPlaylistNext'), playlist.next),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _playlistCards(
+    CatalogKit kit,
+    CatalogRanking ranking,
+    List<({String route, CatalogEntry card})> entries,
+  ) {
+    final sorted = ranking.sort(
+      entries, _order, title: (x) => x.card.name, routes: (x) => [x.card.route],
+    );
+    if (_listView) {
+      return [
+        for (final item in sorted)
+          _row(item.card, selectedRoute: item.route),
+      ];
+    }
+    return [
+      CatalogKit.grid(
+        context,
+        [
+          for (final item in sorted)
+            (_) => kit.tile(
+              widget.state, item.card, hubCount: const {},
+              title: _playlistName(item.card, item.route),
+              onTap: () => _open(item.card, selectedRoute: item.route),
+            ),
+        ],
+        keys: [for (final item in sorted) ValueKey('catalog-playlist-item-${item.route}')],
+      ),
+    ];
+  }
+
+  String _playlistName(CatalogEntry card, String? route) =>
+      route == '/games/picture-pairs?pairsMode=kids'
+          ? '${card.name} · ${L.t('pairsModeKids')}'
+          : card.name;
+
   /// Без поиска — разделы веба плитками: развилки первыми, потом одиночные, в порядке `GAMES`.
   Widget _sections(Catalog c) {
     final v = _visible();
-    final profile = ProfileSelection(widget.state);
+    final profile = ProfileSelection(widget.state, c);
     final profileOnly = _profileOnly;
     final members = {
       for (final hub in c.games.where((g) => g.hub))
@@ -836,7 +951,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   /// Поиск или фильтр — строки найденного по алфавиту, по ВСЕМ играм, в том же окне.
   Widget _flat(Catalog c) {
-    final profile = ProfileSelection(widget.state);
+    final profile = ProfileSelection(widget.state, c);
     final sorted =
         c
             .find(_query, _filter)
@@ -887,12 +1002,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
     child: Text(L.t('catalogNothing'), textAlign: TextAlign.center),
   );
 
-  Widget _row(CatalogEntry e, {int? hubCount}) {
+  Widget _row(CatalogEntry e, {int? hubCount, String? selectedRoute}) {
     final scheme = Theme.of(context).colorScheme;
     final file = _iconFile(e);
     final skill = e.skillKey == null ? '' : L.t(e.skillKey!);
     return Card(
-      key: ValueKey('catalog-list-item-${e.route}'),
+      key: ValueKey('catalog-list-item-${selectedRoute ?? e.route}'),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         key: ValueKey('catalog-row-${e.route}'),
@@ -915,7 +1030,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
               ),
         title: Text(
-          e.name,
+          _playlistName(e, selectedRoute ?? _playlist?.launchFor(e.route)),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Text(
@@ -933,7 +1048,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 label: Text('$hubCount'),
                 visualDensity: VisualDensity.compact,
               ),
-        onTap: () => _open(e),
+        onTap: () => _open(e, selectedRoute: selectedRoute),
       ),
     );
   }

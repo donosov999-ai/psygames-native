@@ -29,7 +29,11 @@ void main() {
       final profiles = Profiles.parse(
         File('assets/profiles.json').readAsStringSync(),
       );
-      for (final profile in profiles.list) {
+      final editorial = profiles.list.where((p) => p.id != 'preschool');
+      expect(editorial, hasLength(11));
+      expect(profiles.catalogPlaylists['preschool'], isA<Map>());
+      expect(ProfileOrder.rankedGames('preschool'), isEmpty);
+      for (final profile in editorial) {
         final ranked = ProfileOrder.rankedGames(profile.id);
         expect(ranked.toSet(), hasLength(20), reason: profile.id);
         expect(
@@ -68,7 +72,8 @@ void main() {
       final profiles = Profiles.parse(
         File('assets/profiles.json').readAsStringSync(),
       );
-      expect(profiles.list, hasLength(11));
+      expect(profiles.list, hasLength(12));
+      expect(profiles.byId('preschool'), isNotNull);
       expect(profiles.byId(id), isNull);
       expect(await profiles.switchTo(state, id), isFalse);
       await state.applyFromWeb(

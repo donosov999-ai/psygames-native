@@ -28,9 +28,20 @@
    "active": true
   },
   {
+   "id": "preschool",
+   "name": "Kids 4–6",
+   "desc": "Colors, shapes and memory: first games without reading or counting",
+   "minutes": "⏱ 3-5 min",
+   "wallet": null,
+   "badge": null,
+   "emoji": "🧩",
+   "color": "#10b981",
+   "active": false
+  },
+  {
    "id": "kids",
-   "name": "Kids 7-12",
-   "desc": "Memory · counting · reaction · no complex abstractions",
+   "name": "Kids 7+",
+   "desc": "Memory, counting and first puzzles for ages 7+",
    "minutes": "⏱ 3-5 min",
    "wallet": null,
    "badge": "/assets/assets/images/profiles/kids.webp",

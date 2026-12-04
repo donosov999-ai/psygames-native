@@ -207,6 +207,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   }
 
   Future<void> _boot() async {
+    final initialMode = GamePreset.isWarmup ? '' : GamePreset.str('pairsMode');
     await _ladder.load();
     final theme = widget.theme ?? await PairsTheme.load(widget.state.activeProfile);
     final kidsStep = int.tryParse(widget.state.get(_kidsKey) ?? '') ?? 0;
@@ -235,13 +236,16 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     setState(() {
       _theme = theme;
       _reset();
-      if (live == null && widget.state.activeProfile == 'kids' &&
-          !GamePreset.autostart) {
+      if (initialMode == 'kids' ||
+          (initialMode != 'levels' && live == null &&
+              widget.state.activeProfile == 'kids' && !GamePreset.autostart)) {
         _setMode(PairsMode.kids);
       }
       if (live != null) {
         _savedAttempt = live;
-        _selectSaved();
+        if (initialMode != 'kids' && (initialMode != 'levels' || !live.free)) {
+          _selectSaved();
+        }
       }
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
@@ -371,7 +375,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   }
 
   void _clearPersonalResume() {
-    if (_personal) unawaited(_resume.clear());
+    if (_personal && !_kidsMode && !_duelMode) unawaited(_resume.clear());
   }
 
   void _startClock() {

@@ -1,4 +1,5 @@
 import 'catalog.dart';
+import 'profile_catalog_playlist.dart';
 import 'profiles.dart';
 import 'recent_plays.dart';
 import 'shared_state.dart';
@@ -21,7 +22,10 @@ abstract final class CatalogOptions {
   }
 
   static CatalogOrder order(SharedState state) =>
-      parseOrder(state.get(key(state, 'order'))) ?? CatalogOrder.recent;
+      parseOrder(state.get(key(state, 'order'))) ??
+      (ProfileCatalogPlaylist.read(state) == null
+          ? CatalogOrder.recent
+          : CatalogOrder.recommended);
 
   static bool profileOnly(SharedState state) {
     final chosen = state.get(key(state, 'scope'));
@@ -33,18 +37,23 @@ abstract final class CatalogOptions {
 }
 
 class ProfileSelection {
-  ProfileSelection(SharedState state)
-    : _ids = _read(
+  ProfileSelection(SharedState state, [Catalog? catalog])
+    : playlist = ProfileCatalogPlaylist.read(state, catalog),
+      _ids = _read(
         Profiles.current.byId(state.activeProfile)?.raw['allowed_games'],
       );
 
   final Set<String>? _ids;
-  bool get restricted => _ids?.isNotEmpty ?? false;
+  final ProfileCatalogPlaylist? playlist;
+  bool get restricted => playlist != null || (_ids?.isNotEmpty ?? false);
 
   static Set<String>? _read(Object? raw) =>
       raw is List ? raw.whereType<String>().toSet() : null;
 
   bool includes(String route, [String? id]) {
+    if (playlist case final list?) {
+      return list.routes.any((r) => r == route || ProfileCatalogPlaylist.cardRoute(r) == route);
+    }
     if (!restricted) return true;
     if (_ids!.contains(id)) return true;
     final uri = Uri.tryParse(route);
@@ -85,7 +94,8 @@ class CatalogRanking {
     required Iterable<String> Function(T) routes,
   }) {
     if (order == CatalogOrder.recommended) return baseline;
-    String alpha(T item) => title(item).toLowerCase().replaceAll('ё', 'е');
+    String alpha(T item) =>
+        title(item).toLowerCase().replaceAll('\u0451', '\u0435');
     final keyed = [
       for (final (index, item) in baseline.indexed)
         (

@@ -128,7 +128,8 @@ describe('Переключатель профилей — эталон моде�
   it('en: заводской состав и порядок', async () => {
     const m = await снять('en', { profile: 'nzt48', language: 'en', prep: { psygames_tokens_v1: { nzt48: 33 } } });
     const ids = m.profiles.map((p: any) => p.id);
-    expect(ids).toHaveLength(11);
+    expect(ids).toHaveLength(12);
+    expect(ids).toEqual(expect.arrayContaining(['preschool', 'kids']));
     expect(ids).not.toContain('odv999');
     expect(ids).not.toContain('whatsnew');
     expect(m.profiles.find((p: any) => p.id === 'nzt48').active).toBe(true);

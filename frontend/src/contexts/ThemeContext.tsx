@@ -62,6 +62,7 @@ export const PROFILE_THEME: Record<ProfileId, { mood: 'dark' | 'light'; accent: 
   whatsnew:  { mood: 'dark',  accent: '#22c55e' }, // зелёный — витрина свежего, рядом с профилем владельца
   women:     { mood: 'light', accent: '#ec4899' }, // роза — мягкий светлый
   kids:      { mood: 'light', accent: '#10b981' }, // сочный зелёный — игровой
+  preschool: { mood: 'light', accent: '#10b981' },
   seniors:   { mood: 'light', accent: '#7c3aed' }, // спокойный фиолет, высокий контраст
   students:  { mood: 'light', accent: '#f97316' }, // свежий оранж
   vasilyeva: { mood: 'light', accent: '#0ea5e9' }, // небесно-синий

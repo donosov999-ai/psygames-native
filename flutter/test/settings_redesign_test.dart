@@ -219,7 +219,7 @@ void main() {
             w.key is ValueKey<String> &&
             (w.key! as ValueKey<String>).value.startsWith('profile-'),
       );
-      expect(tiles, findsNWidgets(11));
+      expect(tiles, findsNWidgets(12));
       expect(
         t.widget<ListTile>(tiles.first).key,
         t.widget<ListTile>(current).key,

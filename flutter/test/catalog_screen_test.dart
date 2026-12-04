@@ -12,6 +12,8 @@ import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_tile.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/playlist_fields.dart';
+import 'package:psygames_flutter/shell/profile_catalog_playlist.dart';
 import 'package:psygames_flutter/shell/profiles.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -74,6 +76,79 @@ void main() {
   });
 
   group('модель', () {
+    test('both age playlists resolve the agreed native catalogue routes', () async {
+      final profiles = Profiles.parse(File('assets/profiles.json').readAsStringSync());
+      Profiles.useForTest(profiles);
+      final catalog = _catalog();
+      expect(profiles.byId('kids')!.games, isNull);
+      expect(profiles.byId('preschool')!.games, isNull);
+      for (final (profile, startCount, nextCount) in [('preschool', 4, 2), ('kids', 6, 4)]) {
+        await state.set(Profiles.activeKey, profile);
+        final list = ProfileCatalogPlaylist.read(state, catalog)!;
+        expect(list.start, hasLength(startCount));
+        expect(list.next, hasLength(nextCount));
+        final primary = '/games/picture-pairs?pairsMode=${profile == 'kids' ? 'levels' : 'kids'}';
+        expect(list.start, contains(primary));
+        expect(list.launchFor('/games/picture-pairs'), primary);
+        expect(CatalogOptions.profileOnly(state), isTrue);
+        expect(ProfileSelection(state, catalog).includes('/games/n-back'), isFalse);
+      }
+      await state.set(PlaylistFields.storageKey, jsonEncode({
+        PlaylistFields.profiles: {'kids': {PlaylistFields.catalog: {
+          PlaylistFields.start: ['/games/does-not-exist'],
+        }}},
+      }));
+      expect(ProfileCatalogPlaylist.read(state, catalog)!.start, hasLength(6));
+    });
+
+    testWidgets('preschool tabs use the exact playlist mode and keep full catalogue a tap away', (t) async {
+      Profiles.useForTest(Profiles.parse(File('assets/profiles.json').readAsStringSync()));
+      L.useForTest('ru', _dict('ru'));
+      await state.set(Profiles.activeKey, 'preschool');
+      final opened = <String>[];
+      await _open(t, CatalogScreen(state: state, catalog: _catalog(), onOpen: opened.add, embedded: true),
+        size: const Size(320, 800));
+      final start = find.byKey(const ValueKey('catalog-playlist-start'));
+      final next = find.byKey(const ValueKey('catalog-playlist-next'));
+      expect(find.descendant(of: start, matching: find.byType(ListTile)), findsNWidgets(4));
+      expect(find.descendant(of: next, matching: find.byType(ListTile)), findsNWidgets(2));
+      final pairs = find.byKey(const ValueKey('catalog-list-item-/games/picture-pairs?pairsMode=kids'));
+      await t.ensureVisible(pairs);
+      await t.pumpAndSettle();
+      await t.tap(pairs);
+      expect(opened, ['/games/picture-pairs?pairsMode=kids']);
+      t.widget<ListView>(find.byKey(const ValueKey('catalog-list'))).controller!.jumpTo(0);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('catalog-filter')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Все игры').last);
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('catalog-profile-playlist')), findsNothing);
+      expect(find.byKey(const ValueKey('catalog-sections')), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('saved composition changes the playlist without restarting the catalog', (t) async {
+      Profiles.useForTest(Profiles.parse(File('assets/profiles.json').readAsStringSync()));
+      await state.set(Profiles.activeKey, 'kids');
+      final opened = <String>[];
+      await _open(t, CatalogScreen(state: state, catalog: _catalog(), onOpen: opened.add, embedded: true));
+      expect(find.byKey(const ValueKey('catalog-list-item-/games/picture-pairs?pairsMode=levels')), findsOneWidget);
+      await state.set(PlaylistFields.storageKey, jsonEncode({
+        PlaylistFields.profiles: {'kids': {PlaylistFields.catalog: {
+          PlaylistFields.start: ['/games/kids-find'],
+          PlaylistFields.next: <String>[],
+        }}},
+      }));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('catalog-playlist-next')), findsNothing);
+      final game = find.byKey(const ValueKey('catalog-list-item-/games/kids-find'));
+      expect(game, findsOneWidget);
+      await t.tap(game);
+      expect(opened, ['/games/kids-find']);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('история под поиском берётся из партий, а не из открытий и рекомендаций', (t) async {
       final routes = <String>[];
       final id = state.activeProfile;

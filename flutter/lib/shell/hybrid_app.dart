@@ -914,7 +914,7 @@ class _HybridAppState extends State<HybridApp> {
     if (play) {
       try {
         final catalog = await Catalog.load();
-        game = firstProfileGame(id, catalog, HybridApp.native.containsKey);
+        game = firstProfileGame(id, catalog, HybridApp.native.containsKey, state: widget.state);
       } catch (_) {
         // Saving a profile must still succeed if a bundled catalogue is unreadable.
       }

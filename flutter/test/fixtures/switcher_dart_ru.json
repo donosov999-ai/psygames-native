@@ -16,8 +16,8 @@
   "profiles": [
    {
     "id": "kids",
-    "name": "Дети 7-12",
-    "desc": "Память · счёт · реакция · без сложных абстракций",
+    "name": "Дети 7+",
+    "desc": "Память, счёт и первые головоломки для детей от 7 лет",
     "minutes": "⏱ 3-5 мин",
     "wallet": null,
     "badge": "/assets/images/profiles/kids.webp",
@@ -56,6 +56,17 @@
     "badge": "/assets/images/profiles/free.webp",
     "emoji": "🎁",
     "color": "#f59e0b",
+    "active": false
+   },
+   {
+    "id": "preschool",
+    "name": "Дети 4–6",
+    "desc": "Цвета, формы и память: первые игры без чтения и счёта",
+    "minutes": "⏱ 3-5 мин",
+    "wallet": null,
+    "badge": null,
+    "emoji": "🧩",
+    "color": "#10b981",
     "active": false
    },
    {

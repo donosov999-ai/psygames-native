@@ -1,4 +1,5 @@
 import 'catalog.dart';
+import 'profile_catalog_playlist.dart';
 import 'profile_order.dart';
 import 'profiles.dart';
 import 'shared_state.dart';
@@ -11,6 +12,7 @@ const firstProfileKey = 'psygames_first_run_done';
 const legacyOnboardingKey = 'psygames_onboarded';
 const _pickerOrder = [
   'free',
+  'preschool',
   'kids',
   'women',
   'polyglot',
@@ -85,14 +87,15 @@ List<Profile> matchingProfiles(
 ) {
   final group = switch (audience) {
     ProfileAudience.all => null,
-    ProfileAudience.kids => const {'kids'},
+    ProfileAudience.kids => const {'preschool', 'kids'},
     ProfileAudience.men => const {..._generalAdult, 'students', 'seniors'},
     ProfileAudience.women => const {'women'},
   };
   final band = switch (age) {
     ProfileAge.any => null,
-    ProfileAge.child => const {'kids', 'free'},
+    ProfileAge.child => const {'preschool', 'kids', 'free'},
     ProfileAge.teen => const {
+      'kids',
       'students',
       'free',
       'polyglot',
@@ -115,13 +118,23 @@ List<Profile> matchingProfiles(
 String? firstProfileGame(
   String profile,
   Catalog catalog,
-  bool Function(String) native,
-) {
+  bool Function(String) native, {
+  SharedState? state,
+}) {
   const fallback = '/games/picture-pairs';
   final playable = {
     for (final game in catalog.entries)
       if (!game.hub && !game.hidden) game.route,
   };
+  final playlist = state?.activeProfile == profile
+      ? ProfileCatalogPlaylist.read(state!, catalog)
+      : ProfileCatalogPlaylist.factory(profile, catalog);
+  for (final route in playlist?.start ?? const <String>[]) {
+    if (ProfileCatalogPlaylist.entryFor(catalog, route) != null &&
+        native(Uri.parse(route).path)) {
+      return route;
+    }
+  }
   for (final route in [...ProfileOrder.rankedGames(profile), fallback]) {
     if (playable.contains(route) && native(Uri.parse(route).path)) return route;
   }

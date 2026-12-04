@@ -117,11 +117,11 @@ const settingsProfileKeys = <String>[
   'profileName_nzt48', 'profileName_execs', 'profileName_drivers', 'profileName_chess',
   'profileName_odv999', 'profileName_whatsnew', 'profileName_women', 'profileName_kids',
   'profileName_seniors', 'profileName_students', 'profileName_vasilyeva', 'profileName_free',
-  'profileName_polyglot',
+  'profileName_polyglot', 'profileName_preschool',
   'profileDesc_nzt48', 'profileDesc_execs', 'profileDesc_drivers', 'profileDesc_chess',
   'profileDesc_odv999', 'profileDesc_whatsnew', 'profileDesc_women', 'profileDesc_kids',
   'profileDesc_seniors', 'profileDesc_students', 'profileDesc_vasilyeva', 'profileDesc_free',
-  'profileDesc_polyglot',
+  'profileDesc_polyglot', 'profileDesc_preschool',
 ];
 
 /// Поле «профили» сохранённого состава (`СохранённыйСостав` в `playlistOverride.ts`) — имя
