@@ -22,11 +22,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// идти `pump`-ом.
 class FakeVoice implements VoiceBackend {
   final said = <String>[];
+  final urls = <String>[];
+  bool hasVoice = true;
   bool plays = true;
   bool canSpeak = true;
   final languages = <String>[];
   @override
-  Future<bool> playUrl(String url, double rate) async => false;
+  Future<bool> playUrl(String url, double rate) async { urls.add(url); return false; }
   @override
   Future<bool> speakSystem(String text, String bcp47, double rate) async {
     said.add(text);
@@ -35,7 +37,7 @@ class FakeVoice implements VoiceBackend {
   }
 
   @override
-  Future<bool> hasSystemVoice(String bcp47) async => true;
+  Future<bool> hasSystemVoice(String bcp47) async => hasVoice;
   @override
   Future<void> cancel() async {}
 }
@@ -70,8 +72,8 @@ void main() {
     SessionReport.sink = null;
   });
 
-  Future<FakeVoice> boot(WidgetTester tester, {bool keyboard = true}) async {
-    final v = FakeVoice();
+  Future<FakeVoice> boot(WidgetTester tester, {bool keyboard = true, FakeVoice? backend}) async {
+    final v = backend ?? FakeVoice();
     await tester.pumpWidget(
       MaterialApp(
         home: DictationScreen(
@@ -98,6 +100,84 @@ void main() {
       await tester.pump();
     }
   }
+
+  for (final existing in [false, true]) {
+    testWidgets('unscored practice joins original game: existing=$existing', (tester) async {
+      if (existing) {
+        await state.set(SharedState.levelKey('dictation', 'nzt48'), '2');
+        await state.set('psygames_dictation_stars_nzt48', '{"1":3}');
+      }
+      final beforeLevel = state.get(SharedState.levelKey('dictation', 'nzt48'));
+      final beforeStars = state.get('psygames_dictation_stars_nzt48');
+      final sent = <Map<String, dynamic>>[];
+      SessionReport.sink = (j) async => sent.add(jsonDecode(j) as Map<String, dynamic>);
+      final voice = await boot(tester);
+      await tester.tap(find.byKey(const Key('dict-practice')));
+      await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
+      for (var stage = 1; stage <= 2; stage++) {
+        for (var i = 0; i < 4; i++) {
+          expect(dictationPracticePhrases(stage).map((p) => p.text), contains(voice.said.last));
+          await type(tester, voice.said.last);
+          await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
+        }
+      }
+      expect(voice.urls, isEmpty);
+      expect(state.get(SharedState.levelKey('dictation', 'nzt48')), beforeLevel);
+      expect(state.get('psygames_dictation_stars_nzt48'), beforeStars);
+      expect(sent, isEmpty);
+      expect(voice.said.last, contains(' '));
+      expect(voice.said.last.length, greaterThan(8));
+      await type(tester, voice.said.last);
+      await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('2/4'), findsWidgets);
+    }, skip: languageLearningPilot);
+  }
+
+  testWidgets('no system voice prevents the practice run', (tester) async {
+    final voice = FakeVoice()..hasVoice = false;
+    await boot(tester, backend: voice);
+    await tester.tap(find.byKey(const Key('dict-practice')));
+    await tester.pump();
+    expect(find.byKey(const Key('dict-voice-warning')), findsOneWidget);
+    expect(find.byKey(const Key('dict-input')), findsNothing);
+    expect(voice.said, isEmpty);
+    expect(voice.urls, isEmpty);
+  }, skip: languageLearningPilot);
+
+  testWidgets('existing profile ordinary start retains original level material', (tester) async {
+    await state.set(SharedState.levelKey('dictation', 'nzt48'), '2');
+    final voice = await boot(tester);
+    await tester.tap(find.byKey(const Key('dict-start')));
+    await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
+    expect(voice.said.first.length, greaterThan(8));
+    expect(dictationPracticePhrases(2).map((p) => p.text), isNot(contains(voice.said.first)));
+    expect(state.get(SharedState.levelKey('dictation', 'nzt48')), '2');
+  });
+
+  testWidgets('language pilot omits practice and plays its own learning round', (tester) async {
+    final voice = await boot(tester);
+    expect(find.byKey(const Key('dict-practice')), findsNothing);
+    expect(find.byKey(const Key('dict-start')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('dict-start')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(voice.said, isNotEmpty);
+    expect(find.byKey(const Key('dict-input')), findsOneWidget);
+    await type(tester, voice.said.last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final learning = LearningStore(state, now: DateTime.now).read('en');
+    expect(learning.words.values.any((word) => word.heard), isTrue);
+    expect(find.byKey(const Key('dict-practice')), findsNothing);
+  }, skip: !languageLearningPilot);
+
+  testWidgets('warmup uses existing pool and never exposes practice', (tester) async {
+    GamePreset.set({'wu': '1'});
+    final voice = await boot(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('dict-practice')), findsNothing);
+    expect(voice.said.first.length, greaterThan(8));
+  });
 
   testWidgets(
     '🔴 партия целиком: набрано прозвучавшее — уровень вырос, отчёт один',
