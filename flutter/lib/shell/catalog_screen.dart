@@ -5,6 +5,7 @@ import 'main_tab_backdrop.dart';
 import 'catalog.dart';
 import 'design_template.dart';
 import 'catalog_kit.dart';
+import 'catalog_options.dart';
 import 'game_tile.dart';
 import 'hub_art.dart';
 import 'hub_mode_home.dart';
@@ -128,9 +129,38 @@ class _CatalogScreenState extends State<CatalogScreen> {
   ({Set<String>? games, Map<String, int> hubCount}) _visible() =>
       _kit!.visible(widget.state);
 
+  bool get _profileOnly =>
+      widget.embedded && CatalogOptions.profileOnly(widget.state);
+  CatalogOrder get _order => widget.embedded
+      ? CatalogOptions.order(widget.state)
+      : CatalogOrder.recommended;
+  bool get _listView =>
+      widget.embedded &&
+      widget.state.get(CatalogOptions.key(widget.state, 'view')) == 'list';
+
+  Future<void> _saveOption(String key, String value) async {
+    await widget.state.set(CatalogOptions.key(widget.state, key), value);
+    if (mounted) setState(() {});
+  }
+
   String? _iconFile(CatalogEntry e) => _kit!.iconFile(e);
 
   Future<void> _open(CatalogEntry e) async {
+    if (widget.embedded && e.hub) {
+      final uri = Uri.parse(e.route);
+      _openRoute(
+        uri
+            .replace(
+              queryParameters: {
+                ...uri.queryParameters,
+                CatalogOptions.orderParam: _order.name,
+                if (_profileOnly) CatalogOptions.profileParam: '1',
+              },
+            )
+            .toString(),
+      );
+      return;
+    }
     if (!widget.standaloneGameHomes ||
         e.hub ||
         !(StandaloneGameHomes.all.contains(e.route) ||
@@ -175,10 +205,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
         _openRoute(tab);
       } else {
         final uri = Uri.parse(e.route);
-        _openRoute(uri.replace(queryParameters: {
-          ...uri.queryParameters,
-          ...result.params,
-        }).toString());
+        _openRoute(
+          uri
+              .replace(
+                queryParameters: {...uri.queryParameters, ...result.params},
+              )
+              .toString(),
+        );
       }
     } finally {
       _openingSetup = false;
@@ -234,15 +267,35 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
-                    if (!_searching)
+                    if (_query.trim().isEmpty &&
+                        (widget.embedded || _filter == null))
                       RecentPlaysStrip(
                         key: const ValueKey('catalog-recently-played'),
                         games: RecentPlays.read(widget.state, c).latest,
+                        kit: _kit!,
                         onOpen: _openRoute,
                       ),
-                    _filterField(c),
+                    if (widget.embedded)
+                      _catalogToolbar(c)
+                    else
+                      _filterField(c),
                     const SizedBox(height: 12),
-                    if (_searching) _flat(c) else _sections(c),
+                    KeyedSubtree(
+                      key: ValueKey((
+                        widget.state.activeProfile,
+                        _order,
+                        _listView,
+                        _profileOnly,
+                        _filter,
+                        _query,
+                      )),
+                      child:
+                          (widget.embedded
+                              ? _query.trim().isNotEmpty
+                              : _searching)
+                          ? _flat(c)
+                          : _sections(c),
+                    ),
                   ],
                 ),
               ),
@@ -319,6 +372,169 @@ class _CatalogScreenState extends State<CatalogScreen> {
   bool get _aurora =>
       Theme.of(context).extension<UiTemplateTheme>()?.template ==
       UiTemplate.aurora;
+
+  Widget _menuFace({String? label, IconData? icon}) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: WebTheme.of(context).surface,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: SizedBox(
+        height: 44,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 4,
+            children: [
+              if (icon != null) Icon(icon, size: 16),
+              if (label != null)
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium,
+                  ),
+                ),
+              const Icon(Icons.expand_more, size: 14),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  PopupMenuItem<T> _choice<T>(T value, String title, bool selected) =>
+      PopupMenuItem<T>(
+        value: value,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 24,
+              child: selected ? const Icon(Icons.check, size: 18) : null,
+            ),
+            const SizedBox(width: 8),
+            Flexible(child: Text(title)),
+          ],
+        ),
+      );
+
+  Widget _catalogToolbar(Catalog c) {
+    final scope = _profileOnly;
+    final filter = _filter;
+    final scopeLabel = filter == null
+        ? (scope ? L.t('catalogProfileScope') : L.t('allGames'))
+        : filter.value == CatalogFilter.hubsValue
+        ? L.t('allForks')
+        : filter.skill
+        ? skillTitle(filter.value)
+        : _kit!.category(filter.value)?.title ?? L.t('allGames');
+    final sortLabels = {
+      CatalogOrder.recent: (
+        L.t('catalogSortRecent'),
+        L.t('catalogSortRecentShort'),
+      ),
+      CatalogOrder.alphabet: (
+        L.t('catalogSortAlphabet'),
+        L.t('catalogSortAlphabetShort'),
+      ),
+      CatalogOrder.frequent: (
+        L.t('catalogSortFrequent'),
+        L.t('catalogSortFrequentShort'),
+      ),
+      CatalogOrder.recommended: (
+        L.t('catalogSortRecommended'),
+        L.t('catalogSortRecommendedShort'),
+      ),
+    };
+    final sortLabel = sortLabels[_order]!;
+    final viewLabel = _listView
+        ? L.t('catalogListView')
+        : L.t('catalogGridView');
+    return Row(
+      key: const ValueKey('catalog-toolbar'),
+      spacing: 6,
+      children: [
+        Expanded(
+          flex: 10,
+          child: PopupMenuButton<(bool, CatalogFilter?)>(
+            key: const ValueKey('catalog-filter'),
+            tooltip: L.t('catalogFilter'),
+            position: PopupMenuPosition.under,
+            popUpAnimationStyle: AnimationStyle.noAnimation,
+            onSelected: (choice) async {
+              setState(() => _filter = choice.$2);
+              await _saveOption('scope', choice.$1 ? 'profile' : 'all');
+            },
+            itemBuilder: (_) => [
+              _choice<(bool, CatalogFilter?)>(
+                (false, null),
+                L.t('allGames'),
+                !scope && filter == null,
+              ),
+              _choice<(bool, CatalogFilter?)>(
+                (true, null),
+                L.t('catalogProfileScope'),
+                scope && filter == null,
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                value: (scope, const CatalogFilter.hubs()),
+                child: Text(L.t('allForks')),
+              ),
+              for (final category in c.categories)
+                PopupMenuItem(
+                  value: (scope, CatalogFilter.section(category.id)),
+                  child: Text(category.title),
+                ),
+              const PopupMenuDivider(),
+              for (final skill in c.skills)
+                PopupMenuItem(
+                  value: (scope, CatalogFilter.skill(skill)),
+                  child: Text(skillTitle(skill)),
+                ),
+            ],
+            child: _menuFace(label: scopeLabel),
+          ),
+        ),
+        Expanded(
+          flex: 12,
+          child: PopupMenuButton<CatalogOrder>(
+            key: const ValueKey('catalog-sort'),
+            tooltip: "${L.t('catalogSort')}: ${sortLabel.$1}",
+            position: PopupMenuPosition.under,
+            popUpAnimationStyle: AnimationStyle.noAnimation,
+            onSelected: (order) => _saveOption('order', order.name),
+            itemBuilder: (_) => [
+              for (final order in CatalogOrder.values)
+                _choice(order, sortLabels[order]!.$1, order == _order),
+            ],
+            child: _menuFace(label: sortLabel.$2, icon: Icons.swap_vert),
+          ),
+        ),
+        SizedBox(
+          width: 52,
+          child: PopupMenuButton<bool>(
+            key: const ValueKey('catalog-view'),
+            tooltip: "${L.t('catalogView')}: $viewLabel",
+            position: PopupMenuPosition.under,
+            popUpAnimationStyle: AnimationStyle.noAnimation,
+            onSelected: (list) => _saveOption('view', list ? 'list' : 'grid'),
+            itemBuilder: (_) => [
+              _choice(false, L.t('catalogGridView'), !_listView),
+              _choice(true, L.t('catalogListView'), _listView),
+            ],
+            child: _menuFace(
+              icon: _listView ? Icons.view_list_outlined : Icons.grid_view,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   /// «Аврора» (лист 01/02 Codex): фильтр — строка чипов вместо выпадающего списка. Те же
   /// варианты: все игры, все развилки, разделы; навыки — последним чипом, открывает список.
@@ -477,7 +693,38 @@ class _CatalogScreenState extends State<CatalogScreen> {
   /// Без поиска — разделы веба плитками: развилки первыми, потом одиночные, в порядке `GAMES`.
   Widget _sections(Catalog c) {
     final v = _visible();
-    final shown = c.sectionGames(v.games);
+    final profile = ProfileSelection(widget.state);
+    final profileOnly = _profileOnly;
+    final members = {
+      for (final hub in c.games.where((g) => g.hub))
+        hub.route: {
+          for (final route in _kit!.members(hub.route))
+            if (!profileOnly ||
+                profile.includes(route, _kit!.byRoute(route)?.id))
+              route,
+        },
+    };
+    final shown = [
+      for (final entry in c.sectionGames(v.games))
+        if ((!profileOnly ||
+                (entry.hub
+                    ? (members[entry.route]?.isNotEmpty ?? false)
+                    : profile.includes(entry.route, entry.id))) &&
+            (_filter == null ||
+                _filter!.accepts(entry) ||
+                entry.hub &&
+                    _filter!.skill &&
+                    (members[entry.route]?.any(
+                          (route) =>
+                              _kit!.byRoute(route)?.skillKey == _filter!.value,
+                        ) ??
+                        false)))
+          entry,
+    ];
+    if (shown.isEmpty) return _empty();
+    final hubCount = profileOnly
+        ? {for (final item in members.entries) item.key: item.value.length}
+        : v.hubCount;
     final preferredHubs = ProfileOrder.hubs(widget.state.activeProfile);
     final preferredGames = ProfileOrder.rankedGames(widget.state.activeProfile);
     final affinity = PlayingAffinity.from(widget.state);
@@ -489,13 +736,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
         for (final g in shown)
           if (g.hub && g.route == route) ?g.category,
     ];
-    final categories = PlayingAffinity.promote(
+    final baselineCategories = PlayingAffinity.promote(
       ProfileOrder.first(c.categories, preferredCategories, (cat) => cat.id),
       (cat) => shown
           .where((e) => e.category == cat.id)
           .fold(0, (int top, e) => activity(e) > top ? activity(e) : top),
     );
-    List<CatalogEntry> inCategory(String id) => PlayingAffinity.promote([
+    List<CatalogEntry> baselineGames(String id) => PlayingAffinity.promote([
       ...ProfileOrder.first(
         shown.where((g) => g.category == id && g.hub).toList(),
         preferredHubs,
@@ -507,28 +754,49 @@ class _CatalogScreenState extends State<CatalogScreen> {
         (card) => card.route,
       ),
     ], activity);
+    final order = _order;
+    final ranking = CatalogRanking(widget.state, c);
+    Iterable<String> routes(CatalogEntry entry) =>
+        entry.hub ? (members[entry.route] ?? const <String>{}) : [entry.route];
+    final categories = ranking.sort(
+      baselineCategories,
+      order,
+      title: (cat) => cat.title,
+      routes: (cat) => shown.where((e) => e.category == cat.id).expand(routes),
+    );
+    final byCategory = {
+      for (final cat in categories)
+        cat.id: ranking.sort(
+          baselineGames(cat.id),
+          order,
+          title: (g) => g.name,
+          routes: routes,
+        ),
+    };
     var entryIndex = 0;
     final entryOrder = <CatalogEntry, int>{
       for (final cat in categories)
-        for (final g in inCategory(cat.id)) g: entryIndex++,
+        for (final g in byCategory[cat.id]!) g: entryIndex++,
     };
     return Column(
       key: const ValueKey('catalog-sections'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final cat in categories)
-          if (shown.any((g) => g.category == cat.id))
+          if (byCategory[cat.id]!.isNotEmpty)
             Padding(
+              key: ValueKey('catalog-group-${cat.id}'),
               // Раздел — отступ 24 снизу (`CategorySections`, styles.section).
               padding: const EdgeInsets.only(bottom: 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _sectionHeader(
-                    cat,
-                    shown.where((g) => g.category == cat.id).length,
-                  ),
-                  _grid(inCategory(cat.id), v.hubCount, entryOrder),
+                  _sectionHeader(cat, byCategory[cat.id]!.length),
+                  if (_listView)
+                    for (final entry in byCategory[cat.id]!)
+                      _row(entry, hubCount: hubCount[entry.route])
+                  else
+                    _grid(byCategory[cat.id]!, hubCount, entryOrder),
                 ],
               ),
             ),
@@ -568,8 +836,28 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   /// Поиск или фильтр — строки найденного по алфавиту, по ВСЕМ играм, в том же окне.
   Widget _flat(Catalog c) {
-    final sorted = c.find(_query, _filter)
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final profile = ProfileSelection(widget.state);
+    final sorted =
+        c
+            .find(_query, _filter)
+            .where(
+              (entry) =>
+                  !_profileOnly ||
+                  (entry.hub
+                      ? _kit!
+                            .members(entry.route)
+                            .any(
+                              (route) => profile.includes(
+                                route,
+                                _kit!.byRoute(route)?.id,
+                              ),
+                            )
+                      : profile.includes(entry.route, entry.id)),
+            )
+            .toList()
+          ..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
     var found = sorted;
     if (_query.trim().isEmpty && _filter?.value == CatalogFilter.hubsValue) {
       final scores = PlayingAffinity.from(widget.state).hubs(c);
@@ -582,13 +870,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         (card) => scores[card.route] ?? 0,
       );
     }
-    if (found.isEmpty) {
-      return Padding(
-        key: const ValueKey('catalog-nothing'),
-        padding: const EdgeInsets.all(24),
-        child: Text(L.t('catalogNothing'), textAlign: TextAlign.center),
-      );
-    }
+    if (found.isEmpty) return _empty();
     final counts = _visible().hubCount;
     return Column(
       key: const ValueKey('catalog-flat'),
@@ -599,11 +881,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
+  Widget _empty() => Padding(
+    key: const ValueKey('catalog-nothing'),
+    padding: const EdgeInsets.all(24),
+    child: Text(L.t('catalogNothing'), textAlign: TextAlign.center),
+  );
+
   Widget _row(CatalogEntry e, {int? hubCount}) {
     final scheme = Theme.of(context).colorScheme;
     final file = _iconFile(e);
     final skill = e.skillKey == null ? '' : L.t(e.skillKey!);
     return Card(
+      key: ValueKey('catalog-list-item-${e.route}'),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         key: ValueKey('catalog-row-${e.route}'),

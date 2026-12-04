@@ -22,6 +22,8 @@ export default function WhatsNewModal() {
   // хранилищем (задача e780e5b0): окно версий там всплывало бы поверх формы. Адрес —
   // из window, а не из роутера: окно монтируется в корне и в пробах без роутера.
   const onFeedbackPage = typeof window !== 'undefined' && window.location?.pathname === '/feedback';
+  const inMobileShell = typeof document !== 'undefined' &&
+    document.querySelector('meta[name="psygames-mobile-shell"][content="1"]') !== null;
   const [entries, setEntries] = React.useState<WhatsNewEntry[]>([]);
   // v1.165 — обратный контур: что починили ПО РЕПОРТАМ этого человека. Раньше он
   // писал в пустоту: правки по его словам уезжали в Play, а он об этом не узнавал.
@@ -29,6 +31,9 @@ export default function WhatsNewModal() {
   const [mine, setMine] = React.useState<FixedReport[]>([]);
 
   React.useEffect(() => {
+    // The mobile app owns the update history. Do not mount a web popup or
+    // mark notes as read while they are hidden behind a Flutter screen.
+    if (inMobileShell || onFeedbackPage) return;
     let active = true;
     (async () => {
       const seen = await getSeenVersion();
@@ -47,7 +52,7 @@ export default function WhatsNewModal() {
       }
     })().catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [inMobileShell, onFeedbackPage]);
 
   const close = async () => {
     setVisible(false);
@@ -55,7 +60,7 @@ export default function WhatsNewModal() {
     void markShown(mine.map((r) => r.id)).catch(() => {});
   };
 
-  if (!visible || onFeedbackPage) return null;
+  if (!visible || inMobileShell || onFeedbackPage) return null;
   const cur = currentVersion();
 
   return (

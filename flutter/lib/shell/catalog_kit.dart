@@ -86,6 +86,13 @@ class CatalogKit {
   String? iconFile(CatalogEntry e) =>
       ((icons['byNameKey'] as Map?)?[e.nameKey] ?? (icons['byRoute'] as Map?)?[e.route]) as String?;
 
+  Set<String> members(String route) => {
+    ...?catalog.hubMembership[route],
+    for (final layout in (hubs['layouts'] as Map? ?? const {}).values)
+      if (layout is Map && layout[route] is List)
+        ...((layout[route] as List).whereType<String>()),
+  };
+
   CatalogEntry? byRoute(String route) {
     for (final g in catalog.games) {
       if (g.route == route) return g;

@@ -117,6 +117,15 @@ void main() {
       RecentPlays.read(state, catalog).favourite?.route,
       '/games/math-sprint',
     );
+    expect(
+      RecentPlays.read(state, catalog).mostPlayed.map((game) => game.route),
+      [
+        '/games/math-sprint',
+        '/games/puzzles?mode=Bridges',
+        '/games/picture-pairs',
+        '/games/sudoku',
+      ],
+    );
     await state.set('psygames_active_profile', 'chess');
     expect(routes(), ['/games/corsi']);
   });

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/span_hub/screen.dart';
@@ -7,6 +9,7 @@ import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/profiles.dart';
 import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,6 +67,23 @@ void main() {
     '/games/ospan': 'OSpan: счёт+память',
     '/games/mnemonics': 'Мнемоника: порядок',
   };
+
+  testWidgets('catalogue scope and recency are respected inside the same hub', (tester) async {
+    final state = await SharedState.open();
+    await tester.runAsync(Profiles.load);
+    await state.set('psygames_active_profile', 'free');
+    await state.set('psygames_sessions', jsonEncode([
+      {'profile_id': 'free', 'game_type': 'n_back', 'timestamp': '2026-12-03T08:00:00Z'},
+      {'profile_id': 'free', 'game_type': 'picture_pairs', 'timestamp': '2026-12-04T08:00:00Z'},
+    ]));
+    GamePreset.set({'catalogOrder': 'recent', 'catalogProfile': '1'});
+    await boot(tester, SpanHubScreen(state: state, isNative: (r) => true));
+    final pairs = tester.getTopLeft(card('/games/picture-pairs'));
+    final nback = tester.getTopLeft(card('/games/n-back'));
+    expect(pairs.dy < nback.dy || pairs.dy == nback.dy && pairs.dx < nback.dx, isTrue);
+    expect(card('/games/digit-span'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('показывает все восемь упражнений раздела, каждое своим названием', (tester) async {
     final state = await SharedState.open();

@@ -64,6 +64,22 @@ describe('real update notice and durable acknowledgement', () => {
     typeof n.props.testID === 'string' && n.props.testID.startsWith('release-notes-'))
     .map((n) => n.props.testID.replace('release-notes-', ''));
 
+  test('embedded mobile document never mounts the web notice or acknowledges it', async () => {
+    await AsyncStorage.setItem(KEY, '2.56.9');
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    const querySelector = jest.fn(() => ({}));
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { querySelector } });
+    try {
+      await open();
+      expect(querySelector).toHaveBeenCalledWith('meta[name="psygames-mobile-shell"][content="1"]');
+      expect(root.toJSON()).toBeNull();
+      expect(await AsyncStorage.getItem(KEY)).toBe('2.56.9');
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, 'document', descriptor);
+      else Reflect.deleteProperty(globalThis, 'document');
+    }
+  });
+
   test.each(['ru', 'en'])('all skipped descriptions appear in %s, acknowledgement survives reopen', async (language) => {
     mockLanguage = language;
     await AsyncStorage.setItem(KEY, '2.56.9');

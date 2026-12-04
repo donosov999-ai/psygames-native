@@ -5,7 +5,9 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import 'aurora_glass.dart';
 import 'catalog.dart';
+import 'catalog_options.dart';
 import 'chrome_art.dart';
+import 'game_preset.dart';
 import 'hub_art.dart';
 import 'hub_mode_home.dart';
 import 'hub_mode_picker.dart';
@@ -312,10 +314,16 @@ class _HubScreenState extends State<HubScreen> {
   Catalog? _catalog;
   String _query = '';
   String? _skill;
+  late final CatalogOrder? _catalogOrder;
+  late final ProfileSelection? _catalogProfile;
 
   @override
   void initState() {
     super.initState();
+    _catalogOrder = CatalogOptions.parseOrder(GamePreset.params[CatalogOptions.orderParam]);
+    _catalogProfile = GamePreset.params[CatalogOptions.profileParam] == '1'
+        ? ProfileSelection(widget.state)
+        : null;
     _boot();
   }
 
@@ -697,7 +705,7 @@ class _HubScreenState extends State<HubScreen> {
 
   List<String> _modeNames(HubCard card) {
     final group = _groupMembers[card.route];
-    if (group != null) return group.map((m) => m.name).toList();
+    if (group != null) return _orderedModes(group.where(_inCatalogProfile).toList()).map((m) => m.name).toList();
     final suite = GameSuites.of(card.route, _suites);
     if (suite == null) return const [];
     return GameSuites.openModes(
@@ -713,6 +721,18 @@ class _HubScreenState extends State<HubScreen> {
     return null;
   }
 
+  bool _inCatalogProfile(HubCard card) =>
+      _catalogProfile?.includes(card.route, _entry(card)?.id) ?? true;
+
+  List<HubCard> _orderedModes(List<HubCard> modes) {
+    final catalog = _catalog;
+    final order = _catalogOrder;
+    if (catalog == null || order == null) return modes;
+    return CatalogRanking(widget.state, catalog).sort(
+      modes, order, title: (mode) => mode.name, routes: (mode) => [mode.route],
+    );
+  }
+
   /// Навыки карточек этой развилки. Один навык на всех (сорок режимов Тэтхэма наследуют
   /// навык «Головоломок») — фильтра нет: список из одной строки ничего не отбирает.
   List<String> _skills(List<HubCard> cards) {
@@ -722,6 +742,7 @@ class _HubScreenState extends State<HubScreen> {
   }
 
   bool _shows(HubCard c) {
+    if (!_inCatalogProfile(c)) return false;
     final e = _entry(c);
     if (_skill != null && e?.skillKey != _skill) return false;
     if (_query.trim().isEmpty) return true;
@@ -768,17 +789,21 @@ class _HubScreenState extends State<HubScreen> {
     var route = c.route;
     var params = const <String, String>{};
     String? resumeMode;
-    final group = _groupMembers[route];
+    final rawGroup = _groupMembers[route];
+    final group = rawGroup == null
+        ? null
+        : _orderedModes(rawGroup.where(_inCatalogProfile).toList());
     if (group != null) {
+      if (group.isEmpty) return;
       final nativeHomes = {
         for (final mode in group)
           if (_nativeModeRoutes.contains(mode.route)) mode.route,
       };
       final q = _query.trim().toLowerCase();
       final matched =
-          initialModeRoute ??
+          (group.any((mode) => mode.route == initialModeRoute) ? initialModeRoute : null) ??
           (q.isEmpty
-              ? c.route
+              ? (group.any((mode) => mode.route == c.route) ? c.route : group.first.route)
               : group
                     .firstWhere(
                       (mode) => mode.name.toLowerCase().contains(q),
@@ -1247,7 +1272,7 @@ class _HubScreenState extends State<HubScreen> {
                 _groupRepresentatives[card.route] ?? card,
           ];
     final affinity = PlayingAffinity.from(widget.state);
-    final cards = visible == null || !_adaptiveOrder
+    final adaptive = visible == null || !_adaptiveOrder
         ? visible
         : PlayingAffinity.promote(visible, (card) {
             var top = affinity.score(card.route, card.levelKey);
@@ -1257,6 +1282,15 @@ class _HubScreenState extends State<HubScreen> {
             }
             return top;
           });
+    final catalog = _catalog;
+    final order = _catalogOrder;
+    final cards = adaptive == null || catalog == null || order == null
+        ? adaptive
+        : CatalogRanking(widget.state, catalog).sort(
+            adaptive, order, title: (card) => card.name,
+            routes: (card) => _groupMembers[card.route]
+                ?.where(_inCatalogProfile).map((mode) => mode.route) ?? [card.route],
+          );
     final skills = all == null ? const <String>[] : _skills(all);
     if (ChromeArt.aurora(context)) return _aurora(cards, skills);
     return Scaffold(

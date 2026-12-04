@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../games/counting_hub/groups.dart' show numberRunFreeRoute;
 import '../games/sum_mixed/route.dart';
 import 'catalog.dart';
+import 'catalog_kit.dart';
 import 'hub_screen.dart' show hubIcon;
 import 'l10n.dart';
 import 'sessions.dart';
@@ -11,7 +12,7 @@ import 'shared_state.dart';
 /// One history for both tabs. Menu visits, recommendations and launches are
 /// deliberately not inputs; some real boards record a zero duration.
 class RecentPlays {
-  RecentPlays._(this.latest, this.favourite);
+  RecentPlays._(this.latest, this.mostPlayed, this.favourite, this.activity);
 
   factory RecentPlays.read(
     SharedState state,
@@ -119,26 +120,43 @@ class RecentPlays {
     final ranked = <String, CatalogEntry>{};
     final personal = <String, CatalogEntry>{};
     final counts = <String, int>{};
+    final personalCounts = <String, int>{};
     for (final row in rows) {
       final route = row.entry.route;
       ranked.putIfAbsent(route, () => row.entry);
+      counts.update(route, (n) => n + 1, ifAbsent: () => 1);
       if (row.warmup) continue;
       personal.putIfAbsent(route, () => row.entry);
-      counts.update(route, (n) => n + 1, ifAbsent: () => 1);
+      personalCounts.update(route, (n) => n + 1, ifAbsent: () => 1);
     }
     CatalogEntry? favourite;
     var maxPlays = 0;
     for (final entry in personal.values) {
-      final n = counts[entry.route]!;
+      final n = personalCounts[entry.route]!;
       if (n <= maxPlays) continue;
       favourite = entry;
       maxPlays = n;
     }
-    return RecentPlays._(ranked.values.take(limit).toList(), favourite);
+    final byFrequency = ranked.values.indexed.toList()
+      ..sort((a, b) {
+        final count = counts[b.$2.route]!.compareTo(counts[a.$2.route]!);
+        return count != 0 ? count : a.$1.compareTo(b.$1);
+      });
+    return RecentPlays._(
+      ranked.values.take(limit).toList(),
+      byFrequency.take(4).map((item) => item.$2).toList(),
+      favourite,
+      {
+        for (final (index, route) in ranked.keys.indexed)
+          route: (recency: ranked.length - index, rounds: counts[route]!),
+      },
+    );
   }
 
   final List<CatalogEntry> latest;
+  final List<CatalogEntry> mostPlayed;
   final CatalogEntry? favourite;
+  final Map<String, ({int recency, int rounds})> activity;
 
   static String? _savedMode(String game, Object? raw) {
     if (raw is! String) return null;
@@ -165,11 +183,95 @@ class RecentPlaysStrip extends StatelessWidget {
   const RecentPlaysStrip({
     super.key,
     required this.games,
+    required this.kit,
     required this.onOpen,
+    this.frequent = false,
   });
 
   final List<CatalogEntry> games;
+  final CatalogKit kit;
   final ValueChanged<String> onOpen;
+  final bool frequent;
+
+  String? _iconFile(CatalogEntry game) {
+    final byRoute = kit.icons['byRoute'] as Map?;
+    // A mode can have its own artwork. Use the base game's icon only when it
+    // doesn't, so a direct entry never turns into a generic shortcut.
+    return (byRoute?[game.route] as String?) ??
+        kit.iconFile(game) ??
+        (byRoute?[Uri.tryParse(game.route)?.path] as String?);
+  }
+
+  String _caption(CatalogEntry game) => switch (game.nameKey) {
+    'digitSpan' when L.locale == 'ru' => L.t('label_digits_numbers'),
+    'nBack' ||
+    'mnemonics' ||
+    'wordPairs' => game.name.split(RegExp('[:：]')).first.trim(),
+    _ => game.name,
+  };
+
+  Widget _shortcut(BuildContext context, CatalogEntry game, double width) {
+    final theme = Theme.of(context);
+    final file = _iconFile(game);
+    final fallback = ColoredBox(
+      color: theme.colorScheme.secondaryContainer,
+      child: Icon(
+        hubIcon(game.icon),
+        color: theme.colorScheme.onSecondaryContainer,
+        size: 24,
+      ),
+    );
+    void open() => onOpen(game.route);
+    return SizedBox(
+      width: width,
+      child: Semantics(
+        key: ValueKey('${frequent ? 'most-played' : 'recent'}-${game.route}'),
+        label: game.name,
+        button: true,
+        onTap: open,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: game.name,
+          child: InkWell(
+            onTap: open,
+            borderRadius: BorderRadius.circular(11),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Column(
+                children: [
+                  SizedBox.square(
+                    dimension: 48,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(11),
+                      child: file == null
+                          ? fallback
+                          : Image.asset(
+                              'assets/game_icons/$file',
+                              fit: BoxFit.cover,
+                              excludeFromSemantics: true,
+                              errorBuilder: (_, _, _) => fallback,
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _caption(game),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -180,27 +282,27 @@ class RecentPlaysStrip extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            L.t('homeRecentlyPlayed'),
-            style: Theme.of(context).textTheme.titleSmall,
+            frequent ? L.t('homeMostPlayed') : L.t('homeRecentlyPlayed'),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontSize: 17, fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final game in games)
-                ActionChip(
-                  key: ValueKey('recent-${game.route}'),
-                  avatar: Icon(hubIcon(game.icon), size: 16),
-                  label: Text(
-                    game.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  tooltip: game.name,
-                  onPressed: () => onOpen(game.route),
-                ),
-            ],
+          const SizedBox(height: 8),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = 8.0;
+              // At phone widths below 340 pt (32 pt gutters), show the three
+              // newest games without wrapping or hiding them off-screen.
+              final slots = !frequent && constraints.maxWidth < 308 ? 3 : 4;
+              final width = (constraints.maxWidth - (slots - 1) * gap) / slots;
+              return Row(
+                spacing: gap,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final game in games.take(slots))
+                    _shortcut(context, game, width),
+                ],
+              );
+            },
           ),
         ],
       ),

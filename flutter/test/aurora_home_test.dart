@@ -101,19 +101,74 @@ void main() {
     expect(opened, ['/shop', '/streak-calendar', '/achievements', '/pet', '/settings', '/friends']);
   });
 
-  testWidgets('«Аврора»: «Любимые разделы» — плитки разделов, нажатие → «Игры» с этим разделом (Q1 Дениса 29.10)', (t) async {
-    await mount(t, template: UiTemplate.aurora);
-    final fav = (model['blocks'] as List).cast<Map>().firstWhere((b) => b['kind'] == 'favourites');
-    final first = ((fav['sections'] as List).first as Map)['category'] as String;
-    final list = find.descendant(of: key('home-list'), matching: find.byType(Scrollable)).first;
-    await t.scrollUntilVisible(key('home-section-tile-$first'), 200, scrollable: list);
-    expect(find.descendant(of: key('home-favourites'), matching: find.byType(GridView)), findsNothing);
-    expect(key('home-section-$first'), findsNothing, reason: 'ряда игр раздела под «Авророй» нет');
-    await t.ensureVisible(key('home-section-tile-$first'));
-    await t.pump();
-    await t.tap(key('home-section-tile-$first'));
-    expect(tabs, ['/games?filter=section:$first']);
-  });
+  for (final (width, slots, scale) in [(390.0, 4, 1.0), (320.0, 3, 2.0)]) {
+    testWidgets('«Аврора»: $slots настоящие иконки в одном ряду на $width pt', (t) async {
+      const recent = [
+        ('n_back', 'n-back', 'N-back'),
+        ('digit_span', 'digit-span', 'Цифры'),
+        ('word_pairs', 'word-pairs', 'Пары слов'),
+        ('mnemonics', 'mnemonics', 'Мнемоника'),
+      ];
+      await state.set('psygames_sessions', jsonEncode([
+        {
+          'profile_id': state.activeProfile,
+          'game_type': 'word_pairs',
+          'timestamp': '2026-11-30T10:00:00Z',
+        },
+        for (var i = recent.length - 1; i >= 0; i--)
+          {
+            'profile_id': state.activeProfile,
+            'game_type': recent[i].$1,
+            'timestamp': '2026-12-01T10:0${4 - i}:00Z',
+          },
+      ]));
+      await mount(t, template: UiTemplate.aurora, size: Size(width * 2, 6000), textScale: scale);
+      final strip = key('home-recently-played');
+      expect(find.descendant(of: strip, matching: find.byType(Image)), findsNWidgets(slots));
+      expect(find.text('Недавно сыгранные'), findsOneWidget);
+      final positions = <Offset>[];
+      for (final (id, slug, label) in recent.take(slots)) {
+        final tile = key('recent-/games/$slug');
+        final img = find.descendant(of: tile, matching: find.byType(Image));
+        final caption = find.descendant(of: tile, matching: find.text(label));
+        expect((t.widget<Image>(img).image as AssetImage).assetName, 'assets/game_icons/$id.webp');
+        expect(t.getSize(img), const Size.square(48));
+        expect(t.getRect(caption).top, greaterThan(t.getRect(img).bottom));
+        expect(t.widget<Text>(caption).maxLines, 1);
+        expect(t.widget<Text>(caption).overflow, TextOverflow.ellipsis);
+        positions.add(t.getTopLeft(img));
+      }
+      expect(positions.map((p) => p.dy).toSet(), hasLength(1));
+      expect(positions.map((p) => p.dx), orderedEquals(positions.map((p) => p.dx).toList()..sort()));
+      final nback = key('recent-/games/n-back');
+      final handle = t.ensureSemantics();
+      try {
+        await t.pump();
+        expect(t.getSemantics(nback), isSemantics(
+          isButton: true,
+          hasTapAction: true,
+          label: 'N-back: оперативная память',
+        ));
+      } finally {
+        handle.dispose();
+      }
+      await t.tap(nback);
+      expect(opened, ['/games/n-back']);
+      final top = key('home-most-played');
+      expect(find.text('Топ-4 игр'), findsOneWidget);
+      expect(find.descendant(of: top, matching: find.byType(Image)), findsNWidgets(4));
+      final topPositions = [
+        for (final slug in ['word-pairs', 'n-back', 'digit-span', 'mnemonics'])
+          t.getTopLeft(key('most-played-/games/$slug')),
+      ];
+      expect(topPositions.map((p) => p.dy).toSet(), hasLength(1));
+      expect(topPositions.map((p) => p.dx), orderedEquals(topPositions.map((p) => p.dx).toList()..sort()));
+      final fav = (model['blocks'] as List).cast<Map>().firstWhere((b) => b['kind'] == 'favourites');
+      expect(find.text(fav['title'] as String), findsNothing);
+      expect(key('home-favourites'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('«Аврора»: компактная главная (реф 30.10) — порядок блоков и маленькие плитки с прежними переходами', (t) async {
     // Высокий экран — ленивый список строит все блоки сразу, порядок меряется без прокрутки.
@@ -177,9 +232,6 @@ void main() {
     for (final id in ['schulte_table', 'warmup', 'relaxation', 'challenge']) {
       expect(t.getSemantics(key('home-card-$id')), isSemantics(isButton: true, hasTapAction: true), reason: id);
     }
-    final fav = (model['blocks'] as List).cast<Map>().firstWhere((b) => b['kind'] == 'favourites');
-    final first = ((fav['sections'] as List).first as Map)['category'] as String;
-    expect(t.getSemantics(key('home-section-tile-$first')), isSemantics(isButton: true, hasTapAction: true));
     handle.dispose();
   });
 
@@ -222,11 +274,6 @@ void main() {
     expect(key('aurora-home-top'), findsNothing);
     expect(key('aurora-home-stats'), findsNothing);
     expect(key('home-header'), findsOneWidget);
-    final fav = (model['blocks'] as List).cast<Map>().firstWhere((b) => b['kind'] == 'favourites');
-    final first = ((fav['sections'] as List).first as Map)['category'] as String;
-    await t.scrollUntilVisible(key('home-section-$first'), 200,
-        scrollable: find.descendant(of: key('home-list'), matching: find.byType(Scrollable)).first);
-    expect(key('home-section-tile-$first'), findsNothing, reason: 'Classic — прежний раздел с рядом игр');
   });
 
   testWidgets('«Аврора»: 320 pt и шрифт ×2 — ничего не вылезает за края', (t) async {

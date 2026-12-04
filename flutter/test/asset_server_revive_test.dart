@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +34,15 @@ void main() {
     server = await AssetServer.start();
   });
   tearDown(() => server.stop());
+
+  test('mobile HTML marks the host before the first script, preserving text', () {
+    final doc = '<!doctype html><html><head lang="ru"><script src="boot.js"></script>'
+        '</head><body>Что нового</body></html>';
+    final output = utf8.decode(AssetServer.markMobileDocument(utf8.encode(doc)));
+    expect(output, contains('<head lang="ru"><meta name="psygames-mobile-shell" content="1"><script'));
+    expect(output, contains('<body>Что нового</body>'));
+    expect(output, startsWith('<!doctype html>'));
+  });
 
   test('живой сервер проверку проходит и не пересоздаётся', () async {
     final origin = server.origin;

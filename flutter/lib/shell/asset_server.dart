@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -292,8 +293,23 @@ class AssetServer {
         "form-action 'none'; frame-src 'none'; object-src 'none'",
       );
     }
-    req.response.add(data);
+    req.response.add(
+      (Platform.isIOS || Platform.isAndroid) && key.endsWith('.html')
+          ? markMobileDocument(data)
+          : data,
+    );
     await req.response.close();
+  }
+
+  /// The page must know before React mounts, not via a later WebView callback.
+  @visibleForTesting
+  static List<int> markMobileDocument(List<int> data) {
+    final html = utf8.decode(data);
+    final head = RegExp(r'<head\b[^>]*>', caseSensitive: false).firstMatch(html);
+    if (head == null) return data;
+    return utf8.encode(html.replaceRange(
+      head.end, head.end, '<meta name="psygames-mobile-shell" content="1">',
+    ));
   }
 
   /// Есть ли файл во ВЛОЖЕННОЙ сборке (а не на диске): пробам нужно знать, что

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/aurora_hub_tile.dart';
 import 'package:psygames_flutter/shell/catalog.dart';
+import 'package:psygames_flutter/shell/catalog_options.dart';
 import 'package:psygames_flutter/shell/catalog_screen.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_tile.dart';
@@ -34,7 +35,7 @@ Catalog _catalog() {
       if (v != null) (names[e.nameKey] ??= []).add(v);
     }
   }
-  return Catalog(categories: base.categories, games: base.games, entries: base.entries, names: names);
+  return Catalog(categories: base.categories, games: base.games, entries: base.entries, names: names, hubMembership: base.hubMembership);
 }
 
 Future<void> _open(WidgetTester t, Widget screen, {Size size = const Size(390, 844), ThemeData? theme}) async {
@@ -91,10 +92,17 @@ void main() {
       expect(t.getTopLeft(search).dy, lessThan(t.getTopLeft(bridge).dy));
       final filter = find.byKey(const ValueKey('catalog-filter'));
       expect(t.getBottomLeft(bridge).dy, lessThan(t.getTopLeft(filter).dy));
-      expect(find.byType(ActionChip).evaluate().take(2).map((e) => e.widget.key),
-          [const ValueKey('recent-/games/puzzles?mode=Bridges'), const ValueKey('recent-/games/math-sprint')]);
       expect(math, findsOneWidget);
-      expect(find.byKey(const ValueKey('recent-/games/anagrams?mode=square')), findsOneWidget);
+      final anagram = find.byKey(const ValueKey('recent-/games/anagrams?mode=square'));
+      expect(anagram, findsOneWidget);
+      final tiles = [bridge, math, anagram];
+      expect(find.byKey(const ValueKey('home-most-played')), findsNothing);
+      final positions = tiles.map(t.getTopLeft).toList();
+      expect(positions.map((p) => p.dy).toSet(), hasLength(1));
+      expect(positions[0].dx, lessThan(positions[1].dx));
+      expect(positions[1].dx, lessThan(positions[2].dx));
+      final image = t.widget<Image>(find.descendant(of: bridge, matching: find.byType(Image)));
+      expect((image.image as AssetImage).assetName, 'assets/game_icons/puzzle_bridges.webp');
       expect(find.byKey(const ValueKey('recent-/games/sudoku')), findsNothing);
       expect(find.byKey(const ValueKey('recent-/games/corsi')), findsNothing);
       await t.tap(bridge);
@@ -108,6 +116,8 @@ void main() {
       await t.pump();
       expect(bridge, findsNothing);
       expect(find.byKey(const ValueKey('recent-/games/corsi')), findsOneWidget);
+      await state.set(CatalogOptions.key(state, 'scope'), 'all');
+      await t.pumpAndSettle();
       final searchY = t.getTopLeft(search).dy;
       await t.drag(find.byKey(const ValueKey('catalog-list')), const Offset(0, -350));
       await t.pumpAndSettle();
@@ -117,6 +127,58 @@ void main() {
       await _type(t, const ValueKey('catalog-search'), '/games/word-pairs');
       expect(list.controller!.offset, 0);
       expect(find.byKey(const ValueKey('catalog-row-/games/word-pairs')).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('one toolbar: scope, recency and list preserve the hubs', (t) async {
+      L.useForTest('ru', _dict('ru'));
+      await state.set('psygames_active_profile', 'free');
+      final routes = <String>[];
+      final catalog = _catalog();
+      await state.set('psygames_sessions', jsonEncode([
+        {'profile_id': 'free', 'game_type': 'stroop', 'timestamp': '2026-12-02T08:00:00Z'},
+        {'profile_id': 'free', 'game_type': 'stroop', 'timestamp': '2026-12-03T08:00:00Z'},
+        {'profile_id': 'free', 'game_type': 'math_sprint', 'timestamp': '2026-12-04T08:00:00Z'},
+      ]));
+      await _open(t, CatalogScreen(state: state, catalog: catalog, onOpen: routes.add, embedded: true),
+        size: const Size(320, 800));
+      Finder key(String key) => find.byKey(ValueKey(key));
+      final controls = ['catalog-filter', 'catalog-sort', 'catalog-view'].map(key).toList();
+      expect(controls.map((f) => t.getTopLeft(f).dy).toSet(), hasLength(1));
+      expect(find.text('Недавно'), findsOneWidget);
+      final countHub = key('catalog-tile-/games/counting-hub');
+      final conflictHub = key('catalog-tile-/games/attention-conflict');
+      final a = t.getTopLeft(countHub);
+      final b = t.getTopLeft(conflictHub);
+      expect(a.dy < b.dy || a.dy == b.dy && a.dx < b.dx, isTrue);
+      expect(key('catalog-tile-/games/math-sprint'), findsNothing);
+      await t.tap(key('catalog-view'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Список'));
+      await t.pumpAndSettle();
+      final countRow = key('catalog-row-/games/counting-hub');
+      final conflictRow = key('catalog-row-/games/attention-conflict');
+      expect(t.getTopLeft(countRow).dy, lessThan(t.getTopLeft(conflictRow).dy));
+      expect(key('catalog-flat'), findsNothing);
+      expect(state.get(CatalogOptions.key(state, 'view')), 'list');
+      await t.tap(key('catalog-sort'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Чаще играли'));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(conflictRow).dy, lessThan(t.getTopLeft(countRow).dy));
+      await t.tap(key('catalog-sort'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Недавно играли'));
+      await t.pumpAndSettle();
+      await t.tap(key('catalog-filter'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('По профилю'));
+      await t.pumpAndSettle();
+      expect(state.get(CatalogOptions.key(state, 'scope')), 'profile');
+      await t.ensureVisible(countRow);
+      await t.tap(countRow);
+      final opened = Uri.parse(routes.single);
+      expect(opened.path, '/games/counting-hub');
+      expect(opened.queryParameters, {'catalogOrder': 'recent', 'catalogProfile': '1'});
     });
     for (final (profile, route) in [
       ('chess', '/games/chess-hub'),
@@ -380,7 +442,8 @@ void main() {
       await _open(t, CatalogScreen(state: state, embedded: true, onOpen: (r) => opened = r));
       await t.tap(find.byKey(const ValueKey('catalog-tile-/games/span')));
       await t.pump();
-      expect(opened, '/games/span');
+      expect(Uri.parse(opened!).path, '/games/span');
+      expect(Uri.parse(opened!).queryParameters['catalogOrder'], 'recent');
       expect(find.byType(CatalogScreen), findsOneWidget);
     });
 

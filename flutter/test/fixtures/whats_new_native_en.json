@@ -7,6 +7,15 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.17",
+   "date": "2026-12-04",
+   "items": [
+    "Browse games as tiles or a list, switch between the full catalogue and your profile selection, and sort without losing hubs",
+    "Reopen recently played games from compact shortcuts and see your four most-played games on Home",
+    "The mobile app no longer flashes the update notice on launch; read the notes in What’s new"
+   ]
+  },
+  {
    "version": "v2.74.16",
    "date": "2026-12-03",
    "items": [

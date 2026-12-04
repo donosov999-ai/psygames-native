@@ -8,7 +8,6 @@ import 'package:flutter/rendering.dart';
 import 'aurora_home_hero.dart';
 import 'aurora_home_header.dart';
 import 'reward_effects.dart';
-import 'aurora_hub_tile.dart';
 import 'aurora_readability.dart';
 import 'chrome_art.dart';
 import 'catalog_kit.dart';
@@ -246,8 +245,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   List<Widget> _welcome(_M model) {
-    final catalog = _kit?.catalog;
-    final plays = catalog == null ? null : RecentPlays.read(widget.state, catalog);
+    final kit = _kit;
+    final plays = kit == null ? null : RecentPlays.read(widget.state, kit.catalog);
     final local = HomeScreen.wall(HomeScreen.now());
     final date = '${local.year}-${local.month}-${local.day}';
     final profile = widget.state.activeProfile;
@@ -260,12 +259,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     return [
       if (award is int && award > 0) _loginBonus(model, award, plays),
-      if (plays != null)
+      if (plays != null && kit != null) ...[
         RecentPlaysStrip(
           key: const ValueKey('home-recently-played'),
           games: plays.latest,
+          kit: kit,
           onOpen: widget.onOpen,
         ),
+        RecentPlaysStrip(
+          key: const ValueKey('home-most-played'),
+          games: plays.mostPlayed,
+          kit: kit,
+          onOpen: widget.onOpen,
+          frequent: true,
+        ),
+      ],
     ];
   }
 
@@ -407,7 +415,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       else ...[
                         ..._welcome(m),
                         ?_coachTasks(),
-                        for (final b in _list(m['blocks'])) _block(context, b),
+                        for (final b in _feedBlocks(m)) _block(context, b),
                         WeeklyRhythmCard(state: widget.state),
                         ?_savedGoal(m),
                       ],
@@ -465,13 +473,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /*
    * «АВРОРА», КОМПАКТНАЯ ГЛАВНАЯ (HOME_DESIGN_REF.md, 30.10.2026). Сверху — то, что на рефе:
    * режим, зарядка, поиск с фильтром, «Продолжить», счётчики, цель, «Сегодня»; затем ряды
-   * маленьких плиток (рекомендации, практики, частые разделы); подсказка лестницы и сундук —
-   * ниже. Блоки те же, что у Classic, и из той же модели веба: ни один не пропадает и не
-   * дублируется, неизвестный новый блок встаёт в конец.
+   * маленьких плиток (рекомендации, практики); подсказка лестницы и сундук — ниже.
+   * Неизвестный новый блок встаёт в конец; топ игр заменяет старый топ разделов.
    */
   List<Widget> _auroraList(BuildContext context, _M m, AuroraHomeTop top) {
-    const order = ['search', 'resume', '#stats', 'goal', 'today', 'reco', 'practices', 'favourites', 'ladder', 'chest', 'allForks'];
-    final blocks = _list(m['blocks']);
+    const order = ['search', 'resume', '#stats', 'goal', 'today', 'reco', 'practices', 'ladder', 'chest', 'allForks'];
+    final blocks = _feedBlocks(m);
     final out = <Widget>[...top.modeAndUpdate(context), ?_auroraHero(m), ..._welcome(m), ?_coachTasks()];
     final used = <int>{};
     for (final k in order) {
@@ -490,6 +497,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     return out;
   }
+
+  List<_M> _feedBlocks(_M m) => [
+    for (final b in _list(m['blocks']))
+      if (b['kind'] != 'favourites') b,
+  ];
 
   /// «Задания от преподавателя» (кабинет, флаг PSY_COACH): только у ученика с заданиями, иначе пусто.
   Widget? _coachTasks() => PsyGamesCoach.instance?.studentCard(onOpen: widget.onOpen);
@@ -539,15 +551,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               onAll: () => widget.onTab('/games'));
         }
         return _HeroBlock(b: b, origin: widget.origin, onOpen: widget.onOpen, act: _act, ion: 'leaf-outline', iconSize: 19, accent: const Color(0xFF10B981));
-      case 'favourites':
-        return _Favourites(b: b, kit: _kit, state: widget.state, onOpen: widget.onOpen, onTab: widget.onTab);
       case 'allForks':
         return _AllForks(b: b, onTab: widget.onTab);
     }
     return const SizedBox.shrink();
   }
 }
-
 // ───────────────────────────── Шапка ─────────────────────────────
 
 /// Полоса прогресса — дорожка во всю отведённую ширину и заливка слева долей [ratio].
@@ -1738,115 +1747,6 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-/// «Любимые разделы» — `CategorySections rows={1}`: тем же [CatalogKit], что вкладка «Игры».
-class _Favourites extends StatelessWidget {
-  const _Favourites({required this.b, required this.kit, required this.state, required this.onOpen, required this.onTab});
-  final _M b;
-  final CatalogKit? kit;
-  final SharedState state;
-  final ValueChanged<String> onOpen;
-  final ValueChanged<String> onTab;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = kit;
-    if (k == null) return const SizedBox.shrink();
-    final accent = _accentOf(context);
-    if (Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora) return _aurora(context, k, accent);
-    final hubCount = k.visible(state).hubCount;
-    return Column(key: const ValueKey('home-favourites'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _sectionHeader(
-        context,
-        title: _s(b['title']),
-        trailing: GestureDetector(
-          key: const ValueKey('home-all-games'),
-          onTap: () => onTab('/games'),
-          child: Text(_s(b['allLabel']), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: accent)),
-        ),
-      ),
-      for (final s in _list(b['sections']))
-        if (k.category(_s(s['category'])) case final cat?)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 24),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              CatalogKit.sectionHeader(context, cat, (s['total'] as num? ?? 0).toInt(), key: ValueKey('home-section-${cat.id}')),
-              CatalogKit.grid(context, [
-                for (final r in (s['routes'] as List? ?? const []))
-                  if (k.byRoute('$r') case final g?) (_) => k.tile(state, g, hubCount: hubCount, onTap: () => onOpen(g.route)),
-              ]),
-              if (s['more'] != null)
-                GestureDetector(
-                  key: ValueKey('home-more-${cat.id}'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onTab('/games'),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 4, top: 6),
-                    child: Text(_s(s['more']), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: accent)),
-                  ),
-                ),
-            ]),
-          ),
-    ]);
-  }
-
-  /*
-   * «АВРОРА», ЛИСТ 01 — «ЛЮБИМЫЕ РАЗДЕЛЫ» ПЛИТКАМИ РАЗДЕЛОВ (решение Дениса 29.10, Q1),
-   * размером «Быстрого доступа» — до 4 в ряд (компактный реф главной 30.10).
-   *
-   * Те же разделы модели веба, что в Classic, но вместо раздела с рядом игр — плитка раздела
-   * с картинкой (две на раздел, тёмная и светлая; `assets/aurora_sections/`), подпись и число
-   * игр кодом. Нажатие ведёт во вкладку «Игры» с этим разделом в фильтре
-   * (`/games?filter=section:<раздел>`, разбор — `hybrid_app.dart`). Быстрый вход в отдельные
-   * игры Денис осознанно отдал вкладке «Игры». Раздел без картинки рисуется прежним блоком.
-   */
-  Widget _aurora(BuildContext context, CatalogKit k, Color accent) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final hubCount = k.visible(state).hubCount;
-    final tiles = <Widget>[];
-    final rest = <Widget>[];
-    for (final s in _list(b['sections'])) {
-      final cat = k.category(_s(s['category']));
-      if (cat == null) continue;
-      final asset = AuroraHubTile.sectionAssetFor(cat.id, dark: dark);
-      if (asset == null) {
-        rest.add(Padding(
-          padding: const EdgeInsets.only(bottom: 24),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            CatalogKit.sectionHeader(context, cat, (s['total'] as num? ?? 0).toInt(), key: ValueKey('home-section-${cat.id}')),
-            CatalogKit.grid(context, [
-              for (final r in (s['routes'] as List? ?? const []))
-                if (k.byRoute('$r') case final g?) (_) => k.tile(state, g, hubCount: hubCount, onTap: () => onOpen(g.route)),
-            ]),
-          ]),
-        ));
-        continue;
-      }
-      tiles.add(_AuroraSectionMini(
-        key: ValueKey('home-section-tile-${cat.id}'),
-        asset: asset,
-        title: cat.title,
-        count: (s['total'] as num?)?.toInt(),
-        onTap: () => onTab('/games?filter=section:${cat.id}'),
-      ));
-    }
-    return Column(key: const ValueKey('home-favourites'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _sectionHeader(
-        context,
-        title: _s(b['title']),
-        trailing: GestureDetector(
-          key: const ValueKey('home-all-games'),
-          onTap: () => onTab('/games'),
-          child: Text(_s(b['allLabel']), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: accent)),
-        ),
-      ),
-      if (tiles.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 20), child: _miniGrid(tiles)),
-      ...rest,
-    ]);
-  }
-}
-
 /// Окно цели серии — `StreakGoalSheet.tsx`: питомец с репликой, три срока, факт о сегодняшнем дне, «Не сейчас».
 class _GoalSheet extends StatelessWidget {
   const _GoalSheet({required this.model, required this.origin, required this.close, required this.act});
@@ -2169,68 +2069,6 @@ class _AuroraMiniTile extends StatelessWidget {
             ]),
           ),
         ),
-    );
-  }
-}
-
-/// Плитка раздела «Чаще всего играешь» в «Авроре»: картинка раздела (объект — справа на
-/// иллюстрации 2:1, поэтому кадр берётся с правого края), название отдельной строкой (в одну
-/// строку с числом на ширине 76 pt «Внимание» обрезалось), под ним число игр и › — переход
-/// к списку раздела, не запуск, поэтому не ▶.
-class _AuroraSectionMini extends StatelessWidget {
-  const _AuroraSectionMini({super.key, required this.asset, required this.title, required this.count, required this.onTap});
-  final String asset;
-  final String title;
-  final int? count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final text = auroraToken('text', dark: dark)!;
-    final secondary = auroraToken('textSecondary', dark: dark)!;
-    final seed = asset.codeUnits.fold<int>(0, (sum, code) => sum * 31 + code);
-    final panel = const ['streak', 'shop', 'achievements', 'friends', 'league'][seed.abs() % 5];
-    return Semantics(
-      button: true,
-      label: count == null ? title : '$title, $count',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Container(
-        decoration: BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_$panel')),
-        child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-              child: ClipRRect(borderRadius: BorderRadius.circular(10), child: AspectRatio(
-                aspectRatio: 1.25,
-                child: Image.asset(asset, fit: BoxFit.cover, alignment: const Alignment(0.55, 0)),
-              )),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 5, 4, 4),
-              child: Text(title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, height: 1.15, fontWeight: FontWeight.w700, color: text)),
-            ),
-            const Spacer(),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (count != null) Flexible(child: Text('$count', maxLines: 1, style: TextStyle(fontSize: 11, color: secondary))),
-                Icon(Icons.chevron_right, size: 18, color: text),
-              ]),
-            ),
-          ]),
-        ),
-      )),
     );
   }
 }
