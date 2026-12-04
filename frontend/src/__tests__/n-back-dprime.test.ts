@@ -331,6 +331,8 @@ describe('подписи разбора знают все двенадцать �
     const used = new Set<string>();
     for (const m of code.matchAll(/\b\w*[Ss]trings\.(\w+)\b/g)) used.add(m[1]);
     for (const m of code.matchAll(/Strings\([^)]*\)\.(\w+)/g)) used.add(m[1]);
+    // Flutter-экран (2.74.15+: практики N-back в оболочке) читает тот же словарь как strings.t('ключ').
+    for (const m of code.matchAll(/\bstrings\.t\(\s*'(\w+)'/g)) used.add(m[1]);
     return used;
   }
 
@@ -345,7 +347,12 @@ describe('подписи разбора знают все двенадцать �
       }
     };
     walk(MODULE_DIR);
-    return code + stripComments(read(SCREEN));
+    const flutterDir = join(__dirname, '..', '..', '..', 'flutter', 'lib', 'games', 'n_back');
+    let dart = '';
+    for (const f of readdirSync(flutterDir) as string[]) if (f.endsWith('.dart')) dart += stripComments(read(join(flutterDir, f)));
+    // Тернарник «a ? 'k1' : 'k2'» внутри strings.t(...) — оба ключа выводятся.
+    for (const m of dart.matchAll(/strings\.t\(([^()]*)\)/g)) for (const k of m[1].matchAll(/'(\w+)'/g)) code += ` strings.t('${k[1]}')`;
+    return code + dart + stripComments(read(SCREEN));
   }
 
   const strings = (l: string): Record<string, string> =>
@@ -355,7 +362,9 @@ describe('подписи разбора знают все двенадцать �
    * Совпадение с английским разрешено поимённо и с причиной. Пусто — и хорошо:
    * значит, ни одна строка не осталась английской заглушкой.
    */
-  const SAME_AS_EN: Record<string, string> = {};
+  const SAME_AS_EN: Record<string, string> = {
+    'es.colorButton': 'по-испански «цвет» и есть Color — совпадение языка, не заглушка',
+  };
 
   it('есть что проверять — иначе гейт зелен вслепую', () => {
     expect(APP_LOCALES.length).toBe(12);

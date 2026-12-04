@@ -134,6 +134,7 @@ describe('«Что нового» не всплывает поверх форм�
   it('на маршруте /feedback окно версий не рисуется', () => {
     const s = readFileSync(join(__dirname, '..', 'components', 'WhatsNewModal.tsx'), 'utf8');
     expect(s).toMatch(/window\.location\?\.pathname === '\/feedback'/);
-    expect(s).toMatch(/if \(!visible \|\| onFeedbackPage\) return null;/);
+    // 2.74.17: в мобильной оболочке окно не рисуется вовсе (заметки — в «Что нового»).
+    expect(s).toMatch(/if \(!visible (\|\| inMobileShell )?\|\| onFeedbackPage\) return null;/);
   });
 });

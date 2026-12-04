@@ -20,7 +20,7 @@ const LOGOS = [
 // теперь у ВСЕХ 12 профилей СВОЙ уникальный вордмарк (индексы 0-11 без повторов).
 // Было: seniors=vasilyeva=8, polyglot=students=4, free=odv999=6 делили лого.
 const PROFILE_LOGO: Record<string, number> = {
-  odv999: 6, nzt48: 1, chess: 2, kids: 3, students: 4, drivers: 5,
+  odv999: 6, nzt48: 1, chess: 2, kids: 3, preschool: 3, students: 4, drivers: 5,
   women: 0, vasilyeva: 8, execs: 7, seniors: 9, polyglot: 10, free: 11,
 };
 
@@ -55,7 +55,7 @@ export const LOGO_VARIANTS = LOGOS;
  * часть картинки. Тёмная остаётся только там, где знак иначе гибнет.
  */
 export type LogoPlate = 'light' | 'dark';
-const PLATE_DARK = new Set(['nzt48', 'chess', 'kids', 'vasilyeva']);
+const PLATE_DARK = new Set(['nzt48', 'chess', 'kids', 'preschool', 'vasilyeva']);
 //  nzt48      — неон с собственным тёмным ореолом: на светлом плашка даёт кляксу
 //  chess      — золотой сериф: на белом истончается и сереет, на тёмном светится
 //  kids       — радуга: жёлтые буквы на белом проваливаются

@@ -17,7 +17,7 @@ import { PROFILES } from '@/src/constants/profiles';
 import { PROFILE_BACKGROUNDS } from '@/src/constants/profileBackgrounds';
 import { PROFILE_BADGES } from '@/src/constants/profileBadges';
 import { logoForProfile, logoPlateFor, LOGO_VARIANTS } from '@/src/constants/profileLogos';
-import { PROFILE_THEME_SPEC, themeArtFor, THEME_KEYS } from '@/src/constants/profileThemes';
+import { PROFILE_THEME_SPEC, themeArtFor, THEME_KEYS, THEME_ALIAS } from '@/src/constants/profileThemes';
 
 declare const __dirname: string;
 declare function require(m: string): any;
@@ -38,7 +38,7 @@ describe('бренд-бук: у каждого профиля есть чем с
       const missing = [
         PROFILE_BACKGROUNDS[p.id] ? null : 'фон',
         PROFILE_BADGES[p.id] ? null : 'значок',
-        PROFILE_THEME_SPEC[p.id] ? null : 'тема карты',
+        PROFILE_THEME_SPEC[THEME_ALIAS[p.id] ?? p.id] ? null : 'тема карты',
       ].filter(Boolean);
       if (missing.length) naked.push(`${p.id}: нет ${missing.join(', ')}`);
     }
@@ -53,7 +53,10 @@ describe('бренд-бук: у каждого профиля есть чем с
   });
 
   it('у каждого профиля СВОЙ вордмарк — общий знак остаётся фолбэком, а не правилом', () => {
-    const used = PROFILES.map((p) => LOGO_VARIANTS.indexOf(logoForProfile(p.id)));
+    // «Дети 4–6» (preschool) делят радугу logo3 с «Детьми» поимённо: своего вордмарка
+    // не нарисовано, а свободных из 12 нет. Нарисуют — убрать отсюда.
+    const SHARED = new Set(['preschool']);
+    const used = PROFILES.filter((p) => !SHARED.has(p.id)).map((p) => LOGO_VARIANTS.indexOf(logoForProfile(p.id)));
     const dupes = used.filter((v, i) => used.indexOf(v) !== i);
     // Одно совпадение допустимо: у профиля без своей записи фолбэк — logo6.
     expect(dupes.length).toBeLessThanOrEqual(1);
@@ -76,7 +79,7 @@ describe('бренд-бук: темы карты уровней', () => {
   });
 
   it('профиль без темы получает нейтральный free, а не пустоту', () => {
-    const withoutTheme = PROFILES.filter((p) => !PROFILE_THEME_SPEC[p.id]);
+    const withoutTheme = PROFILES.filter((p) => !PROFILE_THEME_SPEC[p.id] && !THEME_ALIAS[p.id]);
     for (const p of withoutTheme) {
       expect(themeArtFor(p.id)).toBe(themeArtFor('free'));
     }

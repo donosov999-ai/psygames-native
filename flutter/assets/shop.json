@@ -862,7 +862,7 @@
    "cost": 2400,
    "nameKey": "cosName_profile_item",
    "descKey": "cosDesc_theme_generic",
-   "profileName": "Дети 7-12",
+   "profileName": "Дети 7+",
    "swatch": {
     "kind": "image",
     "uri": "/assets/images/level-map-themes/kids.webp"
@@ -888,7 +888,7 @@
    "cost": 2400,
    "nameKey": "cosName_profile_item",
    "descKey": "cosDesc_theme_generic",
-   "profileName": "NZT-48 (полный)",
+   "profileName": "NZT-48",
    "swatch": {
     "kind": "image",
     "uri": "/assets/images/level-map-themes/nzt48.webp"
@@ -992,7 +992,7 @@
    "cost": 900,
    "nameKey": "cosName_profile_item",
    "descKey": "cosDesc_background_generic",
-   "profileName": "Дети 7-12",
+   "profileName": "Дети 7+",
    "swatch": {
     "kind": "image",
     "uri": "/assets/images/profile-bg/kids.webp"
@@ -1083,7 +1083,7 @@
    "cost": 1650,
    "nameKey": "cosName_profile_item",
    "descKey": "cosDesc_background_generic",
-   "profileName": "NZT-48 (полный)",
+   "profileName": "NZT-48",
    "swatch": {
     "kind": "image",
     "uri": "/assets/images/profile-bg/nzt48.webp"
@@ -1135,7 +1135,7 @@
    "cost": 900,
    "nameKey": "cosName_profile_item",
    "descKey": "cosDesc_badge_generic",
-   "profileName": "Дети 7-12",
+   "profileName": "Дети 7+",
    "swatch": {
     "kind": "image",
     "uri": "/assets/images/profiles/kids.webp"
@@ -1239,7 +1239,7 @@
    "cost": 1650,
    "nameKey": "cosName_profile_item",
    "descKey": "cosDesc_badge_generic",
-   "profileName": "NZT-48 (полный)",
+   "profileName": "NZT-48",
    "swatch": {
     "kind": "image",
     "uri": "/assets/images/profiles/nzt48.webp"
@@ -1277,6 +1277,7 @@
   "whatsnew": "candy",
   "women": "pastel",
   "free": "rainbow",
+  "preschool": "candy",
   "kids": "rainbow",
   "seniors": "pastel",
   "chess": "elegant",

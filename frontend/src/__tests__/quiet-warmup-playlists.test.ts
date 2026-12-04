@@ -17,7 +17,7 @@ afterEach(() => {
   setQuietWarmupActive(false);
 });
 
-it('all 1092 factory cells, all named sets and Language flow contain no blocked game', () => {
+it('all 1176 factory cells, all named sets and Language flow contain no blocked game', () => {
   let count = 0;
   for (const cfg of Object.values(factory.профили)) {
     установитьСеткуИзФайла(вСеткуЗарядки(cfg.сетка));
@@ -27,7 +27,7 @@ it('all 1092 factory cells, all named sets and Language flow contain no blocked 
       count++;
     }
   }
-  expect(count).toBe(1092);
+  expect(count).toBe(1176); // 14 профилей × 7 дней × 4 слота × 3 длины (preschool — 14-й)
   expect(factory.наборы.flatMap(n => n.шаги).some(s => banned.has(s.game_id))).toBe(false);
   expect(игрыПодряд().some(id => banned.has(id))).toBe(false);
   const routes = new Map(GAMES.map(g => [g.id, g.route]));

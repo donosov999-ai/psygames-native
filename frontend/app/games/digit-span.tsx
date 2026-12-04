@@ -367,7 +367,7 @@ export default function DigitSpanGame() {
    // персист-уровень (как у судоку): старт от достигнутого, растёт
   const { isPreset, autostart, str, num, isCalm } = useGamePreset();
 
-  const [delivery, setDelivery] = useState<Delivery>(() => (str('delivery', 'all') as Delivery));
+  const [delivery, setDelivery] = useState<Delivery>(() => (str('delivery', 'screen') as Delivery));
   const ttsBlock = useTtsBlock(language);
   /**
    * 🔴 У КАЖДОГО СПОСОБА ПОДАЧИ СВОЯ ЛЕСТНИЦА. Разведено 07.09.2026.
