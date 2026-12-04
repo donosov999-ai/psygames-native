@@ -219,6 +219,14 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     return buildDeck(corpus, level, seed: seed, only: _only);
   }
 
+  bool _starter(int level) =>
+      level == 1 &&
+      _mode == 'levels' &&
+      !_flow &&
+      !GamePreset.autostart &&
+      !GamePreset.isTransit &&
+      GamePreset.flag('chessStartPilot');
+
   void _start() {
     final corpus = _corpus;
     if (corpus == null) return;
@@ -226,7 +234,8 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     final seed =
         widget.seed ?? DateTime.now().millisecondsSinceEpoch % 100000 + _starts;
     _starts++;
-    final deck = _deckFor(corpus, level, seed);
+    final original = _deckFor(corpus, level, seed);
+    final deck = _starter(level) ? scholarsStarterDeck(original) : original;
     if (deck.isEmpty) return;
     _watch
       ..reset()
@@ -378,11 +387,16 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     final corpus = _corpus ?? await ScholarsCorpus.load();
     if (!mounted) return;
     final level = _phase == _Phase.playing ? _runLevel : _ladder.level;
-    final steps = scholarsLessonFromDeck(
-      _deckFor(corpus, level, widget.seed ?? level * 131 + _starts),
-    );
+    // В пилоте разбор показывает отдельную позицию, которой нет в партии.
+    // Обычный разбор своего подхода по-прежнему делает его учебным.
+    final starterExample = _phase == _Phase.config && _starter(level);
+    final steps = starterExample
+        ? scholarsLessonSteps(scholarsStarterExample)
+        : scholarsLessonFromDeck(
+            _deckFor(corpus, level, widget.seed ?? level * 131 + _starts),
+          );
     if (steps.isEmpty) return;
-    LessonUsed.mark();
+    if (!starterExample) LessonUsed.mark();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LessonPlayerScreen(

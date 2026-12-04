@@ -1,3 +1,4 @@
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -74,6 +75,79 @@ void main() {
     await tester.tap(find.byKey(Key('kq-$cell')));
     await tester.pump();
   }
+
+  Future<void> showStarterLesson(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final lesson = tester.widget<LessonPlayerScreen>(find.byType(LessonPlayerScreen));
+    expect(lesson.steps, isNotEmpty);
+    await tester.tap(find.byKey(const Key('lesson-next')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('lesson-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('level-result-score')), findsNothing);
+  }
+
+  testWidgets('soft start pilot: place the fourth queen on a different board', (tester) async {
+    GamePreset.set({'chessStartPilot': '1'});
+    addTearDown(GamePreset.clear);
+    await open(tester);
+    await showStarterLesson(tester);
+    await tester.tap(find.byKey(const Key('kq-start')));
+    await tester.pump();
+    final original = queensDeckFor(corpus, 1, seed: 5);
+    final deck = queensStarterDeck(original);
+    expect(deck.take(3).map((p) => p.n - p.board.givens.length), [1, 2, 3]);
+    expect(deck[2].id, original[2].id);
+    for (final puzzle in deck) {
+      final b = puzzle.board;
+      for (final cell in b.solutions.first.difference(b.givens)) {
+        await tapCell(tester, cell);
+      }
+      expect(text(tester, 'kq-verdict'), '✓');
+      await wait(tester, 1000);
+    }
+    await wait(tester, 300);
+    expect(text(tester, 'level-result-score'), '${L.t('hud_correct')}: 5/5');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump(const Duration(milliseconds: 400));
+    final b = queensDeckFor(corpus, 2, seed: 5).first.board;
+    for (final cell in b.solutions.first.difference(b.givens)) {
+      await tapCell(tester, cell);
+    }
+    expect(text(tester, 'kq-verdict'), '✓');
+  });
+
+  testWidgets('soft start pilot: lesson then independent full round', (tester) async {
+    GamePreset.set({'chessStartPilot': '1'});
+    addTearDown(GamePreset.clear);
+    await open(tester, mode: KqMode.tour);
+    await showStarterLesson(tester);
+    await tester.tap(find.byKey(const Key('kq-start')));
+    await tester.pump();
+    final original = toursDeckFor(corpus, 1, seed: 5);
+    final deck = tourStarterDeck(original);
+    expect(deck.map((p) => p.board.free), [3, 6, 9, 12]);
+    expect(deck.last.id, original.last.id);
+    for (final puzzle in deck) {
+      expect(text(tester, 'kq-count'), startsWith('54 '));
+      for (final cell in puzzle.reference.skip(1)) {
+        await tapCell(tester, cell);
+      }
+      expect(text(tester, 'kq-verdict'), '✓');
+      await wait(tester, 1000);
+    }
+    await wait(tester, 300);
+    expect(text(tester, 'level-result-score'), '${L.t('hud_correct')}: ${original.length}/${original.length}');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump(const Duration(milliseconds: 400));
+    final regular = toursDeckFor(corpus, 2, seed: 5).first;
+    for (final cell in regular.reference.skip(1)) {
+      await tapCell(tester, cell);
+    }
+    expect(text(tester, 'kq-verdict'), '✓');
+  });
 
   testWidgets('ферзи, ступень 1: пять задач решены касаниями — ступень выше', (
     tester,

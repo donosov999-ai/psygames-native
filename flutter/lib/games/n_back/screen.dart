@@ -37,7 +37,7 @@ import 'model.dart';
 ///     они же стоят на паузе и под разбором; таймеры проб — [gameTimeout];
 ///   · 177a13df — шаг «Оценки» опознаёт партию по меткам шага дословно и берёт d′ из
 ///     details: метки и details пишутся ровно как в вебе (`saveSession` n-back.tsx).
-enum NbPhase { ready, playing, countEntry, countResult, done, revealed, audioUnavailable }
+enum NbPhase { ready, intro, playing, countEntry, countResult, done, revealed, audioUnavailable }
 
 /// Подписи разбора партии (точность, d′, потоки) — словарь модуля на 12 языков
 /// `assets/l10n/n_back.json`, выгрузка `core/i18n.ts` экспортёром эталона.
@@ -127,6 +127,13 @@ class _NBackScreenState extends State<NBackScreen> {
   int _gapMs = 1100;
   bool _lit = false;
   bool _selfPaced = false;
+  bool _introShown = false;
+  int _introStep = 0;
+  int _introPracticeStage = 0;
+  int _introPracticeIndex = 0;
+  bool _introPracticeWrong = false;
+  static const _introCells = [4, 4, 7, 7, 2, 8, 8, 1, 3, 3, 0, 0, 5, 6, 6, 2, 4, 4, 8, 1];
+  int _introPracticeCell(int index) => _introCells[(index + (_introPracticeStage == 2 ? 5 : 0)) % _introCells.length];
   bool _shapePractice = false;
   bool _colorPractice = false;
   bool _multiPractice = false;
@@ -239,11 +246,45 @@ class _NBackScreenState extends State<NBackScreen> {
 
   void _start() {
     if (_phase != NbPhase.ready || _game == null) return;
+    final otherMode = _shapePractice || _colorPractice || _multiPractice || _crossPractice ||
+        _reversePractice || _countPractice || _arithmeticPractice || _selfPaced;
+    if (!_introShown && _ladder.level == 1 && !otherMode &&
+        !GamePreset.isWarmup && !GamePreset.isTransit && !GamePreset.autostart) {
+      setState(() { _introStep = 0; _introPracticeStage = 0; _introPracticeIndex = 0; _introPracticeWrong = false; _phase = NbPhase.intro; });
+      return;
+    }
+    _startRound();
+  }
+
+  void _startRound() {
     setState(() => _phase = NbPhase.playing);
     _startedAt = gameNow();
     _streak = 0;
     if (_arithmeticPractice) { setState(() => _arithmetic!.next()); return; }
     _timer = gameTimeout(const Duration(milliseconds: 600), _nextTrial);
+  }
+
+  void _advanceIntro() {
+    if (_phase != NbPhase.intro || isGameHeld()) return;
+    if (_introStep < 2) { setState(() => _introStep++); return; }
+    setState(() { _introPracticeStage = 1; _introPracticeIndex = 0; });
+  }
+
+  void _answerIntroPractice(bool? match) {
+    if (_phase != NbPhase.intro || _introPracticeStage == 0 || isGameHeld()) return;
+    if (_introPracticeIndex > 0 && match != (_introPracticeCell(_introPracticeIndex) == _introPracticeCell(_introPracticeIndex - 1))) {
+      setState(() => _introPracticeWrong = true);
+      return;
+    }
+    final length = _introPracticeStage == 1 ? 5 : _trials;
+    if (_introPracticeIndex + 1 < length) {
+      setState(() { _introPracticeIndex++; _introPracticeWrong = false; });
+    } else if (_introPracticeStage == 1) {
+      setState(() { _introPracticeStage = 2; _introPracticeIndex = 0; _introPracticeWrong = false; });
+    } else {
+      _introShown = true;
+      _startRound();
+    }
   }
 
   void _nextTrial() {
@@ -454,15 +495,15 @@ class _NBackScreenState extends State<NBackScreen> {
     final shown = _arithmeticPractice ? min(_arithmetic!.index + 1, g.trials) : (g.index < 0 ? 0 : min(g.index + 1, g.trials));
     final home = showPersonalGameHome(_phase == NbPhase.ready);
     final isPractice = _shapePractice || _colorPractice || _multiPractice ||
-        _crossPractice || _reversePractice || _countPractice || _arithmeticPractice || _selfPaced;
+        _crossPractice || _reversePractice || _countPractice || _arithmeticPractice || _selfPaced || _phase == NbPhase.intro;
     return GameShell(
       practice: isPractice ? true : null,
       levelMap: !isPractice,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
-      levelRule: _shapePractice || _colorPractice || _multiPractice || _crossPractice || _reversePractice || _countPractice || _arithmeticPractice || _selfPaced ? null : LevelRuleSpot(gameId: 'n_back', level: _ladder.level, state: widget.state, calm: calm),
+      levelRule: isPractice ? null : LevelRuleSpot(gameId: 'n_back', level: _ladder.level, state: widget.state, calm: calm),
       title: L.t('nBack'),
-      onLesson: () => openDemoLesson(context, title: L.t('nBack'), trials: _arithmeticPractice ? nBackArithmeticLessonTrials(_strings) : _countPractice ? nBackCountLessonTrials(_strings) : _shapePractice ? nBackShapeLessonTrials(_strings) : _colorPractice ? nBackColorLessonTrials(_strings) : _multiPractice ? nBackMultiLessonTrials(_strings) : _crossPractice ? nBackCrossLessonTrials(_strings) : _reversePractice ? nBackReverseLessonTrials(_strings) : nBackLessonTrials(gridSize: g.gridSize)),
+      onLesson: _phase == NbPhase.intro ? null : () => openDemoLesson(context, title: L.t('nBack'), trials: _arithmeticPractice ? nBackArithmeticLessonTrials(_strings) : _countPractice ? nBackCountLessonTrials(_strings) : _shapePractice ? nBackShapeLessonTrials(_strings) : _colorPractice ? nBackColorLessonTrials(_strings) : _multiPractice ? nBackMultiLessonTrials(_strings) : _crossPractice ? nBackCrossLessonTrials(_strings) : _reversePractice ? nBackReverseLessonTrials(_strings) : nBackLessonTrials(gridSize: g.gridSize)),
       hud: [
         // Aurora renders its HUD directly, so include the shared practice label
         // with priority over optional counters on narrow screens.
@@ -470,13 +511,15 @@ class _NBackScreenState extends State<NBackScreen> {
           HudItem(label: L.t('sudokuPracticeOnly'), value: L.t('sudokuPracticeBadge'),
             widthSample: L.t('sudokuPracticeBadge'), icon: Icons.school_outlined,
             priority: HudPriority.essential),
+        if (_phase == NbPhase.intro && _introPracticeStage > 0)
+          HudItem(label: L.t('round'), value: '${_introPracticeIndex + 1}/${_introPracticeStage == 1 ? 5 : _trials}', icon: Icons.repeat),
         // Глубина ТЕКУЩЕЙ пробы: с L27 она меняется внутри партии (ось 9).
-        HudItem(label: 'N', value: '${g.nHere}', icon: Icons.layers_outlined),
-        HudItem(label: L.t('round'), value: '$shown/${g.trials}', icon: Icons.repeat),
-        if (!_countPractice && !_arithmeticPractice) HudItem(label: L.t('hud_correct'), value: '${g.hits + g.aHits}', icon: Icons.check_circle_outline),
-        if (!_shapePractice && !_colorPractice && !_multiPractice && !_crossPractice && !_reversePractice && !_countPractice && !_arithmeticPractice && !_selfPaced && (_bestStreak ?? 0) > 0)
+        if (_phase != NbPhase.intro) HudItem(label: 'N', value: '${g.nHere}', icon: Icons.layers_outlined),
+        if (_phase != NbPhase.intro) HudItem(label: L.t('round'), value: '$shown/${g.trials}', icon: Icons.repeat),
+        if (_phase != NbPhase.intro && !_countPractice && !_arithmeticPractice) HudItem(label: L.t('hud_correct'), value: '${g.hits + g.aHits}', icon: Icons.check_circle_outline),
+        if (_phase != NbPhase.intro && !_shapePractice && !_colorPractice && !_multiPractice && !_crossPractice && !_reversePractice && !_countPractice && !_arithmeticPractice && !_selfPaced && (_bestStreak ?? 0) > 0)
           HudItem(label: L.t('hud_best'), value: '$_bestStreak', icon: Icons.emoji_events_outlined),
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+        if (_phase != NbPhase.intro) HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
       ],
       field: (context, h) => switch (_phase) {
         NbPhase.ready => _Ready(
@@ -516,6 +559,7 @@ class _NBackScreenState extends State<NBackScreen> {
             }),
             onStart: _start,
           ),
+        NbPhase.intro => _NBackIntro(step: _introStep, cell: _introPracticeStage == 0 ? null : _introPracticeCell(_introPracticeIndex), first: _introPracticeIndex == 0, wrong: _introPracticeWrong),
         NbPhase.playing => _arithmeticPractice ? _ArithmeticPlaying(game: _arithmetic!, strings: _strings)
           : _Playing(game: g, lit: _lit, height: h, shapePractice: _shapePractice, countPractice: _countPractice, selfPaced: _selfPaced, strings: _strings),
         NbPhase.countEntry => Center(child: Padding(
@@ -558,7 +602,7 @@ class _NBackScreenState extends State<NBackScreen> {
           FilledButton(onPressed: () => setState(_reset), child: Text(L.t('restart'))),
         ])),
       },
-      auxRow: AuxBar(children: [
+      auxRow: _phase == NbPhase.intro ? null : AuxBar(children: [
         AuxAction(
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),
@@ -567,7 +611,24 @@ class _NBackScreenState extends State<NBackScreen> {
         // В паузе — общее «Заново» каркаса (пересоздаёт экран, новая партия с нуля); под «Авророй» только там.
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
       ]),
-      toolbar: _phase == NbPhase.countEntry
+      toolbar: _phase == NbPhase.intro && _introPracticeStage > 0
+          ? Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Row(children: [
+              if (_introPracticeIndex == 0) Expanded(child: FilledButton(key: const Key('nb-intro-practice-next'), onPressed: () => _answerIntroPractice(null), child: Text(L.t('nextLabel'))))
+              else ...[
+                Expanded(child: FilledButton(key: const Key('nb-intro-practice-match'), onPressed: () => _answerIntroPractice(true), child: Text(L.t('match')))),
+                const SizedBox(width: 8),
+                Expanded(child: FilledButton(key: const Key('nb-intro-practice-no'), onPressed: () => _answerIntroPractice(false), child: Text(L.t('no')))),
+              ],
+            ]))
+          : _phase == NbPhase.intro
+          ? Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: SizedBox(
+              width: double.infinity, height: 56,
+              child: FilledButton(
+                key: Key('nb-intro-action-$_introStep'), onPressed: _advanceIntro,
+                child: Text(_introStep == 0 ? L.t('nextLabel') : _introStep == 1 ? L.t('match') : L.t('no')),
+              ),
+            ))
+          : _phase == NbPhase.countEntry
           ? Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Row(children: [
               IconButton(key: const Key('nb-count-minus'), tooltip: _strings.t('countLess'), onPressed: _countAnswer > 0 ? () => setState(() => _countAnswer--) : null, icon: const Icon(Icons.remove_circle_outline)),
               SizedBox(width: 40, child: Text('$_countAnswer', key: const Key('nb-count-answer'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium)),
@@ -858,6 +919,28 @@ class _ArithmeticReview extends StatelessWidget {
     ),
     FilledButton(onPressed: onAgain, child: Text(L.t('restart'))),
   ])));
+}
+
+/// A self-paced, unscored example; real trials start only after the third step.
+class _NBackIntro extends StatelessWidget {
+  const _NBackIntro({required this.step, this.cell, this.first = false, this.wrong = false});
+  final int step;
+  final int? cell;
+  final bool first;
+  final bool wrong;
+  @override
+  Widget build(BuildContext context) => Center(child: LayoutBuilder(builder: (context, box) {
+    final side = min(220.0, min(box.maxWidth - 32, box.maxHeight * .52)).clamp(0.0, 220.0);
+    final text = cell != null ? (first ? L.t('rememberLast') : '${L.t('match')}?') : step == 0 ? L.t('rememberLast') : step == 1
+      ? L.f('nBackMatchWhenSame', {'match': L.t('match')}) : '${L.t('match')}?';
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      const _DepthRule(steps: 1),
+      NbGrid(key: const Key('nb-intro-grid'), side: side, gridSize: 3, lit: cell ?? (step < 2 ? 4 : 7)),
+      const SizedBox(height: 12),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(text, key: const Key('nb-intro-instruction'), textAlign: TextAlign.center)),
+      if (wrong) Text(L.t('incorrect'), key: const Key('nb-intro-practice-wrong')),
+    ]);
+  }));
 }
 
 class _Playing extends StatelessWidget {

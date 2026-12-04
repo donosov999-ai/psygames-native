@@ -239,12 +239,18 @@ class QueensRun extends KqRun {
 }
 
 class TourRun extends KqRun {
-  TourRun({required super.level, required this.deck, required super.now})
+  TourRun({
+    required super.level,
+    required this.deck,
+    required super.now,
+    this.fixedSeconds,
+  })
     : assert(deck.isNotEmpty) {
     open();
   }
 
   final List<TourPuzzle> deck;
+  final int? fixedSeconds;
   late TourBoard board;
   List<int> path = const [];
 
@@ -256,7 +262,7 @@ class TourRun extends KqRun {
   @override
   int get puzzleId => puzzle.id;
   @override
-  int get seconds => kqSeconds(KqMode.tour, free: board.free);
+  int get seconds => fixedSeconds ?? kqSeconds(KqMode.tour, free: board.free);
   @override
   bool get boardSolved => board.solved(path);
   @override

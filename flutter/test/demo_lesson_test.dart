@@ -111,6 +111,11 @@ void main() {
 
     expect(find.byKey(const Key('game-lesson')), findsOneWidget, reason: 'кнопки разбора нет');
     await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    if (find.byKey(const Key('stroop-demo-option')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('stroop-demo-option')));
+      await tester.pumpAndSettle();
+    }
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     // Переход маршрута дошёл до конца: экран настройки под карточкой — за кадром. На нём с

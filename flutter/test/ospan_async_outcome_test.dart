@@ -11,6 +11,7 @@ import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/span_gentle_test_helpers.dart';
 
 String textOf(WidgetTester tester, String key) =>
     tester.widget<Text>(find.byKey(Key(key))).data!;
@@ -56,6 +57,7 @@ Future<void> boot(WidgetTester tester, SharedState state) async {
     expect(find.byKey(const Key('равенство')), findsNothing);
     await tester.tap(start);
     await tester.pumpAndSettle();
+    await completeOspanIntro(tester);
   }
   expect(find.byKey(const Key('равенство')), findsOneWidget);
 }

@@ -79,6 +79,7 @@ class _StroopScreenState extends State<StroopScreen> {
   StroopPhase _phase = StroopPhase.ready;
   StroopOutcome? _flash;
   Timer? _window;
+  bool _introOpen = false;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -136,6 +137,36 @@ class _StroopScreenState extends State<StroopScreen> {
       _mode = m;
       _reset();
     });
+  }
+
+  Future<void> _openLesson() async {
+    final canPractice = showPersonalGameHome(_phase == StroopPhase.ready) &&
+        !GamePreset.isWarmup && _ladder.level == 1 && _mode == 'ink';
+    if (!canPractice) {
+      await openDemoLesson(context, title: L.t('stroop'), trials: _demoTrials());
+      return;
+    }
+    if (_introOpen) return;
+    _introOpen = true;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(L.t('teachButton')),
+        content: Text(L.t('abilityPracticeNote')),
+        actions: [
+          TextButton(key: const Key('stroop-demo-option'), onPressed: () => Navigator.pop(context, 'demo'), child: Text(L.t('teachTitle'))),
+          FilledButton(key: const Key('stroop-practice-option'), onPressed: () => Navigator.pop(context, 'practice'), child: Text(L.t('abName_practice_run'))),
+        ],
+      ),
+    );
+    if (!mounted) { _introOpen = false; return; }
+    if (choice == 'demo') {
+      await openDemoLesson(context, title: L.t('stroop'), trials: _demoTrials());
+    } else if (choice == 'practice') {
+      final completed = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _StroopIntro(palette: _game!.palette));
+      if (mounted && completed == true) _start();
+    }
+    _introOpen = false;
   }
 
   void _start() {
@@ -274,11 +305,7 @@ class _StroopScreenState extends State<StroopScreen> {
       ],
       onLesson: _game == null
           ? null
-          : () => openDemoLesson(
-              context,
-              title: L.t('stroop'),
-              trials: _demoTrials(),
-            ),
+          : _openLesson,
       field: (context, h) => _Field(
         game: g,
         phase: _phase,
@@ -629,4 +656,101 @@ class _Answers extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Учебные ответы не вызывают модель партии, лестницу или сохранение.
+class _StroopIntro extends StatefulWidget {
+  const _StroopIntro({required this.palette});
+  final List<StroopColor> palette;
+  @override
+  State<_StroopIntro> createState() => _StroopIntroState();
+}
+
+class _StroopIntroState extends State<_StroopIntro> {
+  int step = 0;
+  bool wrong = false;
+  @override
+  Widget build(BuildContext context) {
+    if (step == 6) {
+      return AlertDialog(
+        title: Text('${L.t('level')} 1'),
+        content: Text(L.t('stroopLvlParams').replaceFirst('{n}', '20').replaceFirst('{w}', '3.5').replaceFirst('{p}', '50')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(L.t('close'))),
+          TextButton(key: const Key('stroop-intro-repeat'), onPressed: () => setState(() { step = 0; wrong = false; }), child: Text(L.t('retry'))),
+          FilledButton(key: const Key('stroop-intro-begin'), onPressed: () => Navigator.of(context).pop(true), child: Text(L.t('start'))),
+        ],
+      );
+    }
+    final palette = widget.palette;
+    final ink = palette[step % palette.length];
+    final word = palette[(step + 1) % palette.length];
+    final conflict = step >= 3;
+    return AlertDialog(
+      title: Text(L.t('teachTitle')),
+      content: SingleChildScrollView(
+        child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(L.t('stroopHintInk')),
+          const SizedBox(height: 16),
+          if (conflict)
+            _StroopWord(
+              trial: StroopTrial(
+                word: word,
+                ink: ink,
+                congruent: false,
+                decoys: const [],
+              ),
+              wordKey: const Key('stroop-intro-stimulus'),
+            )
+          else
+            Container(
+              key: const Key('stroop-intro-color'),
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: _hex(ink.hex),
+                shape: BoxShape.circle,
+              ),
+            ),
+          const SizedBox(height: 12),
+          Text('${step + 1}/6', key: const Key('stroop-intro-step')),
+          if (wrong)
+            Text(L.t('incorrect'), key: const Key('stroop-intro-error')),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final c in palette)
+                FilledButton(
+                  key: Key('stroop-intro-${c.name}'),
+                  onPressed: () {
+                    if (c.name != ink.name) {
+                      setState(() => wrong = true);
+                      return;
+                    }
+                    setState(() {
+                      step++;
+                      wrong = false;
+                    });
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _hex(c.hex),
+                    foregroundColor: _hex(stroopLabelColor(c.hex)),
+                  ),
+                  child: Text(stroopWord(c)),
+                ),
+            ],
+          ),
+        ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(L.t('close')),
+        ),
+      ],
+    );
+  }
 }

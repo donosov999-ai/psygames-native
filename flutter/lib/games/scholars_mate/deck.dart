@@ -122,6 +122,107 @@ int Function() _rng(int seed) {
   };
 }
 
+/// №302: у края доски ферзь ставит мат с поддержкой короля.
+const scholarsStarterExample = ScholarsPuzzle(
+  kind: ScholarsKind.mate,
+  fen: '7k/8/5KQ1/8/8/8/8/8 w - - 0 1',
+  solutions: ['g6g7'],
+  san: ['Qg7#'],
+);
+
+// Та же цель в другой части доски, без стрелки и подсказки из показа.
+const scholarsStarterTrial = ScholarsPuzzle(
+  kind: ScholarsKind.mate,
+  fen: '8/8/8/8/8/1QK5/8/k7 w - - 0 1',
+  solutions: ['b3b2'],
+  san: ['Qb2#'],
+);
+
+// Порядок задаёт только плотность доски. На всех ступенях цель — мат в один
+// тем же ферзём с поддержкой короля. У каждой стороны свой ряд позиций.
+const _whiteStarterBridge = <ScholarsPuzzle>[
+  ScholarsPuzzle(
+    kind: ScholarsKind.mate,
+    fen: '8/1p6/8/8/8/5KQ1/1P6/7k w - - 0 1',
+    solutions: ['g3g2'],
+    san: ['Qg2#'],
+  ),
+  ScholarsPuzzle(
+    kind: ScholarsKind.mate,
+    fen: '8/4ppp1/8/8/8/1QK5/4PPP1/k7 w - - 0 1',
+    solutions: ['b3b2'],
+    san: ['Qb2#'],
+  ),
+  ScholarsPuzzle(
+    kind: ScholarsKind.mate,
+    fen: '8/ppppppp1/8/8/8/5KQ1/PPPPP3/7k w - - 0 1',
+    solutions: ['g3g2'],
+    san: ['Qg2#'],
+  ),
+  ScholarsPuzzle(
+    kind: ScholarsKind.mate,
+    fen: '8/pppppppp/8/8/8/1QK5/3PPPPP/k2NBBNR w - - 0 1',
+    solutions: ['b3b2'],
+    san: ['Qb2#'],
+  ),
+  ScholarsPuzzle(
+    kind: ScholarsKind.mate,
+    fen: 'rnb2bnr/pppppppp/8/8/8/5KQ1/PPPPP3/RNBBN2k w - - 0 1',
+    solutions: ['g3g2'],
+    san: ['Qg2#'],
+  ),
+];
+
+const _blackStarterBridge = <ScholarsPuzzle>[
+  ScholarsPuzzle(
+    kind: ScholarsKind.mate,
+    fen: '7K/1p6/5kq1/8/8/8/1P6/8 b - - 0 1',
+    solutions: ['g6g7'],
+    san: ['Qg7#'],
+  ),
+  ScholarsPuzzle(
+    kind: ScholarsKind.mate,
+    fen: 'K7/4ppp1/1qk5/8/8/8/4PPP1/8 b - - 0 1',
+    solutions: ['b6b7'],
+    san: ['Qb7#'],
+  ),
+  ScholarsPuzzle(
+    kind: ScholarsKind.mate,
+    fen: '7K/ppppp3/5kq1/8/8/8/PPPPPPP1/8 b - - 0 1',
+    solutions: ['g6g7'],
+    san: ['Qg7#'],
+  ),
+  ScholarsPuzzle(
+    kind: ScholarsKind.mate,
+    fen: 'K2nbbnr/3ppppp/1qk5/8/8/8/PPPPPPPP/8 b - - 0 1',
+    solutions: ['b6b7'],
+    san: ['Qb7#'],
+  ),
+  ScholarsPuzzle(
+    kind: ScholarsKind.mate,
+    fen: 'rnbbn2K/ppppp3/5kq1/8/8/8/PPPPPPPP/RNB2BNR b - - 0 1',
+    solutions: ['g6g7'],
+    san: ['Qg7#'],
+  ),
+];
+
+List<ScholarsPuzzle> scholarsStarterDeck(List<ScholarsPuzzle> deck) {
+  if (deck.length < 7) return deck;
+  final white = sideToMove(deck.first) == 'w';
+  return [
+    white
+        ? scholarsStarterTrial
+        : const ScholarsPuzzle(
+            kind: ScholarsKind.mate,
+            fen: 'K7/8/1qk5/8/8/8/8/8 b - - 0 1',
+            solutions: ['b6b7'],
+            san: ['Qb7#'],
+          ),
+    ...(white ? _whiteStarterBridge : _blackStarterBridge),
+    ...deck.skip(6),
+  ];
+}
+
 String _shownKey(ScholarsPuzzle p) => '${p.fen}|${p.pre ?? ''}';
 
 /// Набор на подход.

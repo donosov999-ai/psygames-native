@@ -126,6 +126,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
   SwitchPhase _phase = SwitchPhase.ready;
   SwitchOutcome? _flash;
   Timer? _timer;
+  bool _introOpen = false;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -180,6 +181,36 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
     _flash = null;
     _passed = false;
     _counted = false;
+  }
+
+  Future<void> _openLesson() async {
+    final canPractice = showPersonalGameHome(_phase == SwitchPhase.ready) &&
+        !GamePreset.isWarmup && _ladder.level == 1 && _mode == StimMode.mix;
+    if (!canPractice) {
+      await openDemoLesson(context, title: L.t('switchingTask'), trials: _demoTrials());
+      return;
+    }
+    if (_introOpen) return;
+    _introOpen = true;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(L.t('teachButton')),
+        content: Text(L.t('abilityPracticeNote')),
+        actions: [
+          TextButton(key: const Key('switching-demo-option'), onPressed: () => Navigator.pop(context, 'demo'), child: Text(L.t('teachTitle'))),
+          FilledButton(key: const Key('switching-practice-option'), onPressed: () => Navigator.pop(context, 'practice'), child: Text(L.t('abName_practice_run'))),
+        ],
+      ),
+    );
+    if (!mounted) { _introOpen = false; return; }
+    if (choice == 'demo') {
+      await openDemoLesson(context, title: L.t('switchingTask'), trials: _demoTrials());
+    } else if (choice == 'practice') {
+      final completed = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _SwitchingIntro(mode: _mode));
+      if (mounted && completed == true) _start();
+    }
+    _introOpen = false;
   }
 
   void _start() {
@@ -298,7 +329,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
       ],
       onLesson: _game == null
           ? null
-          : () => openDemoLesson(context, title: L.t('switchingTask'), trials: _demoTrials()),
+          : _openLesson,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -647,4 +678,89 @@ class _Btn extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Три блока: число, буква, затем чередование. Учебные ответы не записываются.
+class _SwitchingIntro extends StatefulWidget {
+  const _SwitchingIntro({required this.mode});
+  final StimMode mode;
+  @override
+  State<_SwitchingIntro> createState() => _SwitchingIntroState();
+}
+
+class _SwitchingIntroState extends State<_SwitchingIntro> {
+  static const tasks = [0, 0, 1, 1, 0, 1, 0, 1];
+  static const nums = [3, 4, 3, 4, 3, 4, 4, 3];
+  static const letters = ['A', 'B', 'A', 'B', 'B', 'A', 'B', 'A'];
+  int step = 0;
+  bool wrong = false;
+  @override
+  Widget build(BuildContext context) {
+    if (step == 8) {
+      return AlertDialog(
+        title: Text('${L.t('level')} 1'),
+        content: Text(L.t('switchLvlParams').replaceFirst('{n}', '12').replaceFirst('{w}', '3.4').replaceFirst('{p}', '50')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(L.t('close'))),
+          TextButton(key: const Key('switching-intro-repeat'), onPressed: () => setState(() { step = 0; wrong = false; }), child: Text(L.t('retry'))),
+          FilledButton(key: const Key('switching-intro-begin'), onPressed: () => Navigator.of(context).pop(true), child: Text(L.t('start'))),
+        ],
+      );
+    }
+    final idx = tasks[step];
+    final meta = taskMeta(widget.mode, idx);
+    final left = judgeLeft(widget.mode, idx, nums[step], letters[step]);
+    return AlertDialog(
+      title: Text(L.t('teachTitle')),
+      content: SingleChildScrollView(
+        child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(fit: BoxFit.scaleDown, child: _CueBadge(meta: meta, isSwitch: step >= 4 && tasks[step - 1] != idx)),
+          const SizedBox(height: 16),
+          Text(
+            '${nums[step]}${letters[step]}',
+            key: const Key('switching-intro-stimulus'),
+            style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800),
+          ),
+          Text('${step + 1}/8', key: const Key('switching-intro-step')),
+          if (wrong)
+            Text(L.t('incorrect'), key: const Key('switching-intro-error')),
+          Row(
+            children: [
+              for (final pick in [true, false])
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: FilledButton(
+                      key: Key('switching-intro-${pick ? 'left' : 'right'}'),
+                      onPressed: () {
+                        if (pick != left) {
+                          setState(() => wrong = true);
+                          return;
+                        }
+                        setState(() {
+                          step++;
+                          wrong = false;
+                        });
+                      },
+                      child: FittedBox(
+                        child: Text(pick ? meta.left : meta.right),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(L.t('close')),
+        ),
+      ],
+    );
+  }
 }
