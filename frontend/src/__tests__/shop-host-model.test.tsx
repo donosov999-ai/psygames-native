@@ -211,6 +211,7 @@ describe('«Магазин» под оболочкой', () => {
   });
 
   it('🔴 купить товар и надеть/снять — те же функции экрана', async () => {
+    await addTokens(PID, 1000);   // 2.74.x: дешёвый акцент стоит 900 — 350 из beforeEach не хватает ни на что
     const { last, act } = await смонтировать();
     const b0 = Number(last().balance);
     const товар = items(last()).find((i: any) => !i.owned && i.btn.enabled);

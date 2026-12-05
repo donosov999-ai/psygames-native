@@ -25,8 +25,8 @@ class HanoiBoard extends StatelessWidget {
     required this.fieldHeight,
     required this.selected,
     this.hint,
-    required this.onTapPeg,
-    required this.onDrop,
+    this.onTapPeg,
+    this.onDrop,
   });
 
   final HanoiState state;
@@ -37,13 +37,16 @@ class HanoiBoard extends StatelessWidget {
 
   /// Ход-подсказка: оба стержня в рамке роли «подсветка» (`GameColors.highlight`).
   final HanoiMove? hint;
-  final void Function(int peg) onTapPeg;
-  final void Function(int from, int to) onDrop;
+  final void Function(int peg)? onTapPeg;
+  final void Function(int from, int to)? onDrop;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final highlight = GameColors.of(context).highlight;
+    final tap = onTapPeg;
+    final drop = onDrop;
+    final interactive = tap != null && drop != null;
     return LayoutBuilder(
       builder: (context, c) {
         final n = state.pegs.length;
@@ -71,11 +74,8 @@ class HanoiBoard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   for (var i = 0; i < n; i += 1)
-                    DragTarget<int>(
-                      onWillAcceptWithDetails: (d) => state.canMove(d.data, i),
-                      onAcceptWithDetails: (d) => onDrop(d.data, i),
-                      builder: (context, candidate, rejected) {
-                        final active = candidate.isNotEmpty;
+                    Builder(builder: (context) {
+                      Widget peg(bool active) {
                         // 🔴 ЦЕЛЬ ВИДНА НА САМОМ ПОЛЕ (отзыв af75de31, 14.10.2026: «what i had
                         // to do»). На старте три стержня выглядели одинаково, и куда нести
                         // башню, знал только тот, кто открыл правила. Цель — последний
@@ -84,9 +84,9 @@ class HanoiBoard extends StatelessWidget {
                         final hinted = hint != null && (hint!.from == i || hint!.to == i);
                         return GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () => onTapPeg(i),
+                          onTap: interactive ? () => tap(i) : null,
                           child: Semantics(
-                            button: true,
+                            button: interactive,
                             selected: selected == i,
                             label: (state.pegs[i].isEmpty
                                     ? '${L.t('a11yPeg')} ${i + 1}: ${L.t('a11yEmpty')}'
@@ -169,7 +169,7 @@ class HanoiBoard extends StatelessWidget {
                                         width: baseW + (state.pegs[i][k] - 1) * step,
                                         height: discH - 2,
                                         peg: i,
-                                        top: k == state.pegs[i].length - 1,
+                                        top: interactive && k == state.pegs[i].length - 1,
                                       ),
                                     ),
                                 ],
@@ -177,8 +177,14 @@ class HanoiBoard extends StatelessWidget {
                             ),
                           ),
                         );
-                      },
-                    ),
+                      }
+                      if (!interactive) return peg(false);
+                      return DragTarget<int>(
+                        onWillAcceptWithDetails: (d) => state.canMove(d.data, i),
+                        onAcceptWithDetails: (d) => drop(d.data, i),
+                        builder: (_, candidate, _) => peg(candidate.isNotEmpty),
+                      );
+                    }),
                 ],
               ),
             ),

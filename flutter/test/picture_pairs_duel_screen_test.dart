@@ -4,6 +4,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/picture_pairs/duel.dart';
 import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
@@ -82,13 +84,13 @@ void main() {
     PairsBotLevel bot = PairsBotLevel.kitten,
     int group = 2,
   }) async {
-    await tester.tap(find.text(L.t('pairsModeDuel')));
+    await tapSetupControl(tester, find.text(L.t('pairsModeDuel')));
     await tester.pump();
-    await tester.tap(find.byKey(Key('pp-group-$group')));
+    await tapSetupControl(tester, find.byKey(Key('pp-group-$group')));
     await tester.pump();
-    await tester.tap(find.byKey(Key('pp-pairs-$pairs')));
+    await tapSetupControl(tester, find.byKey(Key('pp-pairs-$pairs')));
     await tester.pump();
-    await tester.tap(find.byKey(Key('pp-bot-${bot.name}')));
+    await tapSetupControl(tester, find.byKey(Key('pp-bot-${bot.name}')));
     await tester.pump();
   }
 
@@ -275,10 +277,10 @@ void main() {
     await chooseDuel(tester, bot: PairsBotLevel.kitten);
     String memory() => tester.widget<Text>(find.byKey(const Key('pp-bot-memory'))).data ?? '';
     expect(memory(), L.t('pairsBotRemembersN').replaceAll('{n}', '2'));
-    await tester.tap(find.byKey(const Key('pp-bot-fox')));
+    await tapSetupControl(tester, find.byKey(const Key('pp-bot-fox')));
     await tester.pump();
     expect(memory(), L.t('pairsBotRemembersN').replaceAll('{n}', '3'));
-    await tester.tap(find.byKey(const Key('pp-bot-owl')));
+    await tapSetupControl(tester, find.byKey(const Key('pp-bot-owl')));
     await tester.pump();
     expect(memory(), L.t('pairsBotRemembersAll'));
     await leave(tester);
@@ -300,15 +302,15 @@ void main() {
     }
 
     scan('уровни');
-    await tester.tap(find.text(L.t('sudokuModeFree')));
+    await tapSetupControl(tester, find.text(L.t('sudokuModeFree')));
     await tester.pump();
     scan('свободно');
     await chooseDuel(tester, bot: PairsBotLevel.owl);
     scan('дуэль');
-    await tester.tap(find.byKey(const Key('pp-group-3')));
+    await tapSetupControl(tester, find.byKey(const Key('pp-group-3')));
     await tester.pump();
     scan('дуэль на тройках');
-    await tester.tap(find.text(L.t('pairsModeKids')));
+    await tapSetupControl(tester, find.text(L.t('pairsModeKids')));
     await tester.pump();
     scan('малыши');
     expect('латинских слов: ${latin.length}${latin.isEmpty ? '' : ' — ${latin.take(6).join('; ')}'}', 'латинских слов: 0');

@@ -24,8 +24,9 @@
  * и все берут их из объекта профиля. Поэтому правка одна, а не двадцать девять.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { заводскиеЗарядки, заводскойФайл } from '@/src/services/warmupData';
 import { GAMES } from '@/src/constants/games';
-import { заводскиеКарточкиХаба, type ЭлементХаба } from '@/src/constants/hubContents';
+import { HUB_CONTENTS, заводскиеКарточкиХаба, type ЭлементХаба } from '@/src/constants/hubContents';
 import { NATIVE_ONLY_ROUTES } from '@/src/constants/nativeOnlyGames';
 import { естьТакойБлок, БЛОКИ_ГЛАВНОЙ } from '@/src/constants/homeBlocks';
 import { FEATURE_LADDER } from '@/src/services/featureLadder';
@@ -39,10 +40,17 @@ export const КЛЮЧ_СОСТАВА = 'psygames_playlists_override';
 const МЕТКА_ФАЙЛА = 'PsyGames-Playlists';
 const ВЕРСИЯ_ФОРМАТА = 1;
 
+/** Ordered catalogue suggestions, not warm-up steps or access rules. */
+export interface ПлейлистКаталога {
+  старт: string[];
+  дальше: string[];
+}
+
 /** Что редактор может переопределить у одного профиля. Всё необязательно. */
 export interface СоставПрофиля {
   /** 'all' или список id игр. Пустой список НЕ принимается — см. `разобрать`. */
   игры?: 'all' | string[];
+  каталог?: ПлейлистКаталога;
   /**
    * Закрыть игры, которые открыты всем (`ALWAYS_ALLOWED`). Список `игры` этого не
    * умеет: общий доступ отвечает «да» до всякой проверки профиля.
@@ -183,7 +191,7 @@ export function вСеткуЗарядки(сетка: СоставПрофил�
       const слот = СЛОТ_ПО_ИМЕНИ[имя];
       if (!слот) continue;
       for (const [ключДлины, шаги] of Object.entries(длины ?? {})) {
-        if (!шаги || !шаги.length) continue;
+        if (!Array.isArray(шаги)) continue;
         const длина = Number(ключДлины) as Длительность;
         ((out[д] ||= {})[слот] ||= {})[длина] = шаги;
         есть = true;
@@ -222,6 +230,45 @@ const МАРШРУТ_ИГРЫ = new Map(GAMES.map((g) => [g.id, g.route]));
  * (VER 2, 30.09.2026 — без них разбор отбрасывал «Очередь зверей» и «Цвета и формы»).
  */
 const ИЗВЕСТНЫЕ_МАРШРУТЫ = new Set([...GAMES.map((g) => g.route), ...NATIVE_ONLY_ROUTES]);
+
+const routesForCatalog = new Set([
+  ...GAMES.filter(g => !g.hub && !g.sandbox).map(g => g.route),
+  ...Object.values(HUB_CONTENTS).flatMap(cards => cards.map(c => c.route)),
+  ...NATIVE_ONLY_ROUTES,
+  '/games/picture-pairs?pairsMode=kids',
+  '/games/picture-pairs?pairsMode=levels',
+]);
+for (const game of GAMES) {
+  if (game.hub || game.sandbox) routesForCatalog.delete(game.route);
+}
+export const CATALOG_PLAYLIST_ROUTES: ReadonlySet<string> = routesForCatalog;
+
+function parseCatalogPlaylist(value: unknown, profile: string, dropped: string[]): ПлейлистКаталога | undefined {
+  if (!value || typeof value !== 'object') {
+    dropped.push(`${profile} · каталог: ожидается объект с полями «старт» и «дальше»`);
+    return undefined;
+  }
+  const raw = value as Partial<ПлейлистКаталога>;
+  const seen = new Set<string>();
+  const routes = (list: unknown): string[] => Array.isArray(list) ? list.filter((route): route is string => {
+    if (typeof route !== 'string' || !routesForCatalog.has(route) || !route.startsWith('/games/')) {
+      dropped.push(`${profile} · каталог: неизвестный маршрут «${String(route)}»`);
+      return false;
+    }
+    if (seen.has(route)) {
+      dropped.push(`${profile} · каталог: повтор «${route}»`);
+      return false;
+    }
+    seen.add(route);
+    return true;
+  }) : [];
+  const старт = routes(raw.старт);
+  if (!старт.length) {
+    dropped.push(`${profile} · каталог: нет стартовых игр — оставлен заводской плейлист`);
+    return undefined;
+  }
+  return { старт, дальше: routes(raw.дальше) };
+}
 
 /** Шаг зарядки принимается, только если его игра есть в сборке. */
 function отобратьШаги(
@@ -390,6 +437,10 @@ export function разобрать(текст: string): РазборСостав
   const состав: Record<string, СоставПрофиля> = {};
   for (const [идПрофиля, сырой] of Object.entries(файл.профили)) {
     const принято: СоставПрофиля = {};
+    if (сырой?.каталог !== undefined) {
+      const каталог = parseCatalogPlaylist(сырой.каталог, идПрофиля, отброшено);
+      if (каталог) принято.каталог = каталог;
+    }
 
     if (сырой?.игры !== undefined) {
       if (сырой.игры === 'all') {
@@ -476,7 +527,7 @@ export function разобрать(текст: string): РазборСостав
               continue;
             }
             const годные = отобратьШаги(шаги, идПрофиля, `сетка ${ИМЯ_ДНЯ[д]}/${имяСлота}/${ключДлины}`, отброшено);
-            if (!годные || годные.length === 0) continue;
+            if (!годные || (!годные.length && Array.isArray(шаги) && шаги.length > 0)) continue;
             ((сетка[ключДня] ||= {})[имяСлота] ||= {})[ключДлины] = годные;
           }
         }
@@ -655,18 +706,71 @@ export interface СохранённыйСостав {
  * Теперь слоёв два: заводской файл из сборки и, поверх него, загруженный руками.
  * Пустое хранилище = заводской состав, а не «состава нет».
  */
-const ЗАВОДСКОЙ_ФАЙЛ: unknown = require('@/src/constants/defaultPlaylists.json');
-
 /** Заводской состав из сборки. Разбирается тем же путём, что и загруженный. */
 export function заводскойСостав(): СохранённыйСостав | null {
   try {
-    const р = разобрать(JSON.stringify(ЗАВОДСКОЙ_ФАЙЛ));
+    const р = разобрать(JSON.stringify(заводскойФайл));
     if (!р.состав) return null;
+    const catalog = require('@/src/constants/profileCatalogPlaylists.json') as Record<string, ПлейлистКаталога>;
+    for (const [profile, value] of Object.entries(catalog)) {
+      const dropped: string[] = [];
+      const parsed = parseCatalogPlaylist(value, profile, dropped);
+      if (parsed && !dropped.length) {
+        (р.состав[profile] ??= {}).каталог = parsed;
+      }
+    }
     return { профили: р.состав, наборы: р.наборы, порядок: р.порядок,
              хабы: р.хабы, замки: р.замки, коллекция: р.коллекция };
   } catch {
     return null;
   }
+}
+
+/** Older imports are overlays, not a frozen copy of every unset factory cell. */
+export function совместитьСоставы(base: СохранённыйСостав, saved: Partial<СохранённыйСостав> & Pick<СохранённыйСостав, 'профили'>): СохранённыйСостав {
+  const профили = { ...base.профили };
+  for (const [id, override] of Object.entries(saved.профили)) {
+    if (!override || typeof override !== 'object') continue;
+    const factory = base.профили[id];
+    const сетка: NonNullable<СоставПрофиля['сетка']> = {};
+    for (const [day, slots] of Object.entries(factory?.сетка ?? {})) {
+      if (!slots) continue;
+      for (const [slot, lengths] of Object.entries(slots)) {
+        // A legacy fixed slot (or an explicit weekday morning) overrides
+        // inherited grid cells, but not a cell explicitly provided with it.
+        const fixed = override[slot as 'утро' | 'день' | 'вечер' | 'ночь'] !== undefined;
+        const weekly = slot === 'утро' && override.по_дням?.[Number(day) as Weekday] !== undefined;
+        if (!fixed && !weekly) (сетка[day] ||= {})[slot] = { ...lengths };
+      }
+    }
+    for (const [day, slots] of Object.entries(override.сетка ?? {})) {
+      for (const [slot, lengths] of Object.entries(slots ?? {})) {
+        ((сетка[day] ||= {})[slot] ||= {});
+        сетка[day]![slot] = { ...сетка[day]![slot], ...lengths };
+      }
+    }
+    профили[id] = { ...factory, ...override, сетка };
+    if (Array.isArray(override.наборы)) {
+      профили[id].наборы = [...new Set(override.наборы.map(
+        n => заводскиеЗарядки.переименования_наборов[n] ?? n,
+      ))];
+    }
+    if (override.по_дням !== undefined && override.утро === undefined) {
+      delete профили[id].утро;
+    }
+  }
+  const sets = new Map(base.наборы.map(n => [n.id, n]));
+  if (Array.isArray(saved.наборы)) for (const n of saved.наборы) {
+    if (typeof n?.id === 'string' && Array.isArray(n.шаги)
+        && !заводскиеЗарядки.переименования_наборов[n.id]) sets.set(n.id, n);
+  }
+  return {
+    профили, наборы: [...sets.values()],
+    порядок: saved.порядок ?? base.порядок,
+    хабы: saved.хабы ?? base.хабы,
+    замки: saved.замки ?? base.замки,
+    коллекция: saved.коллекция ?? base.коллекция,
+  };
 }
 
 /** Прочитать сохранённый состав. Пусто в хранилище = заводской файл из сборки. */
@@ -675,7 +779,9 @@ export async function загрузить(): Promise<СохранённыйСос
     const текст = await AsyncStorage.getItem(КЛЮЧ_СОСТАВА);
     if (!текст) return заводскойСостав();
     const прочитано = JSON.parse(текст) as Partial<СохранённыйСостав>;
-    if (!прочитано?.профили || typeof прочитано.профили !== 'object') return null;
+    if (!прочитано?.профили || typeof прочитано.профили !== 'object') return заводскойСостав();
+    const base = заводскойСостав();
+    if (base) return совместитьСоставы(base, { ...прочитано, профили: прочитано.профили });
     return {
       профили: прочитано.профили,
       наборы: Array.isArray(прочитано.наборы) ? прочитано.наборы : [],

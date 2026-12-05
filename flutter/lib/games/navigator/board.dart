@@ -3,9 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart'
     show DeviceGestureSettings, DragStartBehavior;
 import 'package:flutter/material.dart';
+import '../../shell/board_tile_style.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../../shell/direction_pad.dart';
+import '../../shell/game_play_surface.dart';
 import 'geometry.dart';
 import 'session.dart';
 import 'strings.dart';
@@ -25,17 +28,17 @@ Color navigatorOn(Color background) =>
     ? Colors.white
     : Colors.black;
 
-/// Глифы кнопок ответа — те же, что у веба; ими же подписан ответ в разборе.
+/// Глифы для текстовых ответов в разборе.
 const navigatorDirectionGlyphs = {
   Cardinal.north: '↑',
   Cardinal.east: '→',
   Cardinal.south: '↓',
   Cardinal.west: '←',
 };
-const navigatorTurnGlyphs = {
-  Turn.left: '↰',
-  Turn.straight: '↑',
-  Turn.right: '↱',
+const _turnIcons = {
+  Turn.left: Icons.turn_left_rounded,
+  Turn.straight: Icons.arrow_upward_rounded,
+  Turn.right: Icons.turn_right_rounded,
 };
 const navigatorHomeGlyphs = {
   HomeSector.north: '↑',
@@ -105,7 +108,8 @@ class NavigatorMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tile = BoardTileStyle.of(context);
+    final board = tile.colors;
     final round = session.round;
     final n = round.gridSize;
     final cell = side / n;
@@ -135,25 +139,24 @@ class NavigatorMap extends StatelessWidget {
         final isCurrent = showCurrent && key == current;
         final isStart = ri == 0;
         final isFinish = ri == round.routeSteps;
-        final background = isCurrent
-            ? navigatorGradient[1]
-            : onRoute
-            ? navigatorGradient[0]
-            : branches.contains(key)
-            ? scheme.surfaceContainerHighest
-            : scheme.surface;
-        final ink = navigatorOn(background);
+        final selected = onRoute || isCurrent;
+        final background = branches.contains(key) && !selected
+            ? board.cellAlt
+            : tile.fill(selected: selected);
+        final ink = board.onCell;
+        final gap = math.min(BoardTileStyle.gap, cell * .09);
         cells.add(
           Positioned(
             key: Key('nav-cell-$x-$y'),
-            left: visual.x * cell,
-            top: visual.y * cell,
-            width: cell,
-            height: cell,
+            left: visual.x * cell + gap / 2,
+            top: visual.y * cell + gap / 2,
+            width: cell - gap,
+            height: cell - gap,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: background,
-                border: Border.all(color: scheme.outlineVariant, width: 0.5),
+                borderRadius: BorderRadius.circular(BoardTileStyle.radius),
+                border: Border.fromBorderSide(tile.edge(selected: selected)),
               ),
               child: Stack(
                 alignment: Alignment.center,
@@ -233,9 +236,8 @@ class NavigatorMap extends StatelessWidget {
         height: side,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: scheme.surface,
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: scheme.outlineVariant),
         ),
         child: Stack(children: cells),
       ),
@@ -252,11 +254,15 @@ class NavigatorSwipeSurface extends StatefulWidget {
     required this.hint,
     required this.onSwipe,
     this.compact = false,
+    this.child,
+    this.surfaceKey = const Key('nav-swipe'),
   });
 
   final String label;
   final String hint;
   final void Function(double dx, double dy) onSwipe;
+  final Widget? child;
+  final Key surfaceKey;
 
   /// Низкое поле (360×640): ниже и мельче — иначе ответ уходит за край.
   final bool compact;
@@ -271,6 +277,7 @@ class _NavigatorSwipeSurfaceState extends State<NavigatorSwipeSurface> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final board = GamePlaySurface.boardOf(context);
     // 🔴 ЖЕСТ БЕРЁТСЯ С 12 ТОЧЕК, КАК У ВЕБА (`onMoveShouldSetPanResponder: hypot >= 12`). У Flutter
     // протяжка по умолчанию начинается с 36 точек, а засчитывает ядро с 24: свайп в 24–36 точек в
     // вебе — ответ, здесь пропал бы молча. И вертикальный свайп перехватила бы прокрутка поля — её
@@ -281,7 +288,7 @@ class _NavigatorSwipeSurfaceState extends State<NavigatorSwipeSurface> {
       child: Semantics(
         label: '${widget.label}. ${widget.hint}',
         child: GestureDetector(
-          key: const Key('nav-swipe'),
+          key: widget.surfaceKey,
           behavior: HitTestBehavior.opaque,
           // Сдвиг — от точки КАСАНИЯ, как `gesture.dx` у `PanResponder` веба. По умолчанию жест
           // отсчитывается от места, где он выиграл спор жестов, и первые 18 точек пропадают:
@@ -291,13 +298,13 @@ class _NavigatorSwipeSurfaceState extends State<NavigatorSwipeSurface> {
           onPanUpdate: (d) => _travel += d.delta,
           onPanEnd: (_) => widget.onSwipe(_travel.dx, _travel.dy),
           onPanCancel: () => _travel = Offset.zero,
-          child: Container(
+          child: widget.child ?? Container(
             constraints: BoxConstraints(minHeight: widget.compact ? 64 : 96),
             padding: EdgeInsets.all(widget.compact ? 8 : 14),
             decoration: BoxDecoration(
-              color: scheme.surface,
+              color: board.cell,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: scheme.outlineVariant),
+              border: Border.all(color: board.boardLine),
             ),
             child: ExcludeSemantics(
               child: Column(
@@ -332,9 +339,7 @@ class _NavigatorSwipeSurfaceState extends State<NavigatorSwipeSurface> {
   }
 }
 
-/// Кнопки ответа. Раскладка — как `flexWrap` веба: основа 21 % ширины, но не уже 82, и строка
-/// растягивает свои кнопки на всю ширину. Поэтому на 344 точках в ряд входят три кнопки, а не
-/// четыре, — ровно как в вебе на телефоне шириной 360.
+/// The compass/route uses the shared physical pad; relative turns keep a row.
 class NavigatorChoices extends StatelessWidget {
   const NavigatorChoices({
     super.key,
@@ -355,32 +360,35 @@ class NavigatorChoices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final round = session.round;
-    final items = <({String id, String glyph, String label, Object value})>[
-      if (round.mode == NavigatorMode.routeRecall)
-        for (final d in Cardinal.values)
-          (
-            id: d.wire,
-            glyph: navigatorDirectionGlyphs[d]!,
-            label: strings.direction(d),
-            value: d,
-          ),
-      if (round.mode == NavigatorMode.turnSequence)
-        for (final t in Turn.values)
-          (
-            id: t.wire,
-            glyph: navigatorTurnGlyphs[t]!,
-            label: strings.turn(t),
-            value: t,
-          ),
-      if (round.mode == NavigatorMode.homeDirection)
-        for (final h in HomeSector.values)
-          (
-            id: h.wire,
-            glyph: navigatorHomeGlyphs[h]!,
-            label: strings.home(h),
-            value: h,
-          ),
-    ];
+    const positions = {
+      'north': PadDirection.up,
+      'south': PadDirection.down,
+      'west': PadDirection.left,
+      'east': PadDirection.right,
+      'north-west': PadDirection.upLeft,
+      'north-east': PadDirection.upRight,
+      'south-west': PadDirection.downLeft,
+      'south-east': PadDirection.downRight,
+    };
+    if (round.mode != NavigatorMode.turnSequence) {
+      return DirectionPad(slots: {
+        if (round.mode == NavigatorMode.routeRecall)
+          for (final direction in Cardinal.values)
+            positions[direction.wire]!: DirectionPadAction(
+              key: Key('nav-choice-${direction.wire}'),
+              label: strings.direction(direction),
+              onPressed: () => onAnswer(direction),
+            )
+        else
+          for (final sector in HomeSector.values)
+            positions[sector.wire]!: DirectionPadAction(
+              key: Key('nav-choice-${sector.wire}'),
+              label: strings.home(sector),
+              onPressed: () => onAnswer(sector),
+            ),
+      });
+    }
+    const items = Turn.values;
     return LayoutBuilder(
       builder: (context, c) {
         const gap = 8.0;
@@ -402,10 +410,10 @@ class NavigatorChoices extends StatelessWidget {
                     if (j > 0) const SizedBox(width: gap),
                     Expanded(
                       child: _ChoiceButton(
-                        key: Key('nav-choice-${row[j].id}'),
-                        glyph: row[j].glyph,
-                        label: row[j].label,
-                        onPressed: () => onAnswer(row[j].value),
+                        key: Key('nav-choice-${row[j].wire}'),
+                        icon: _turnIcons[row[j]]!,
+                        label: strings.turn(row[j]),
+                        onPressed: () => onAnswer(row[j]),
                       ),
                     ),
                   ],
@@ -423,12 +431,12 @@ class NavigatorChoices extends StatelessWidget {
 class _ChoiceButton extends StatelessWidget {
   const _ChoiceButton({
     super.key,
-    required this.glyph,
+    required this.icon,
     required this.label,
     required this.onPressed,
   });
 
-  final String glyph;
+  final IconData icon;
   final String label;
   final VoidCallback onPressed;
 
@@ -455,15 +463,7 @@ class _ChoiceButton extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      glyph,
-                      style: const TextStyle(
-                        fontSize: 25,
-                        height: 1.16,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF2563EB),
-                      ),
-                    ),
+                    Icon(icon, size: 25, color: const Color(0xFF2563EB)),
                     const SizedBox(height: 2),
                     Text(
                       label,
@@ -547,14 +547,10 @@ class NavigatorTurnStudy extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            navigatorTurnGlyphs[round.turns[i]]!,
-                            style: TextStyle(
-                              fontSize: compact ? 24 : 30,
-                              height: 1.13,
-                              fontWeight: FontWeight.w900,
-                              color: ink,
-                            ),
+                          Icon(
+                            _turnIcons[round.turns[i]]!,
+                            size: compact ? 24 : 30,
+                            color: ink,
                           ),
                           Text(
                             '${i + 1}',

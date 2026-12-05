@@ -15,7 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Модель — образец, который выгружает веб-проба `home-model.test.ts` настоящей `buildHomeModel`
 /// (`test/fixtures/home_model_ru.json`): натив проверяется на той форме, что шлёт страница.
 ///   · шапка: монеты, уровень, серия, чип профиля, четыре кнопки; значки — шрифтом Ionicons веба;
-///   · лента — блоки в порядке веба; «Сегодня» — три строки и «ещё N»;
+///   · лента — блоки в порядке веба, кроме заменённого историей блока частых разделов;
 ///   · нажатия-переходы уходят оболочке адресом (с параметрами вечера), нажатия-решения — вебу
 ///     действием (цель, вызов дня, поиск);
 ///   · окно цели серии открывается моделью поверх экрана и закрывается выбором.
@@ -100,7 +100,7 @@ void main() {
 
   testWidgets('🔴 лента — блоки в порядке веба', (t) async {
     await mount(t);
-    final order = ['home-search', 'home-ladder', 'home-chest', 'home-resume', 'home-goal', 'home-today', 'home-reco', 'home-practices', 'home-favourites', 'home-all-forks'];
+    final order = ['home-search', 'home-ladder', 'home-chest', 'home-resume', 'home-goal', 'home-today', 'home-reco', 'home-practices', 'home-all-forks'];
     double? last;
     for (final k in order) {
       await scrollTo(t, k);
@@ -108,6 +108,13 @@ void main() {
       if (last != null) expect(y > last, isTrue, reason: '$k ниже предыдущего');
       last = y;
     }
+  });
+
+  testWidgets('«Продолжить: Судоку» открывает партию, а не настройки', (t) async {
+    await mount(t);
+    await scrollTo(t, 'home-resume');
+    await t.tap(key('home-resume'));
+    expect(opened, ['/games/sudoku?resume=1']);
   });
 
   testWidgets('🔴 «Сегодня»: три строки, ×2, «ещё 1»; блок ведёт в статистику, сумма — в магазин', (t) async {
@@ -171,19 +178,13 @@ void main() {
     expect(js.last, contains('search("мосты")'));
   });
 
-  testWidgets('любимые разделы: плитки каталога, «Все игры ›» и «ещё N» ведут во вкладку', (t) async {
-    await mount(t);
-    await scrollTo(t, 'home-favourites');
-    expect(key('home-section-attention'), findsOneWidget);
-    expect(find.descendant(of: key('home-favourites'), matching: find.byType(GridView)), findsNothing);
-    await t.tap(key('home-all-games'));
-    await scrollTo(t, 'home-more-attention');
-    await t.tap(key('home-more-attention'));
-    expect(tabs, ['/games', '/games']);
-  });
-
-  testWidgets('🔴 окно цели серии: открывается моделью поверх, выбор уходит вебу и закрывает окно', (t) async {
+  testWidgets('обновление не открывает окно серии; сохранённая цель доступна по нажатию', (t) async {
+    await state.set('psygames_streak_goal_${state.activeProfile}', '{"days":7,"startedAt":"2026-11-20"}');
     await mount(t, sheet: true);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(key('goal-sheet'), findsNothing);
+    await scrollTo(t, 'home-saved-series-goal');
+    await t.tap(key('home-saved-series-goal'));
     await t.pump(const Duration(milliseconds: 400));
     expect(key('goal-sheet'), findsOneWidget);
     expect(key('goal-option-7'), findsOneWidget);
@@ -193,6 +194,61 @@ void main() {
     await t.pump();
     expect(js.last, contains('goalPick(14)'));
     expect(key('goal-sheet'), findsNothing);
+  });
+
+  testWidgets('Синапс показывает реальное начисление; действия ведут к зарядке и в любимую игру', (t) async {
+    final oldNow = HomeScreen.now;
+    final oldWall = HomeScreen.wall;
+    HomeScreen.now = () => DateTime.utc(2026, 12, 2).millisecondsSinceEpoch;
+    HomeScreen.wall = (ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    addTearDown(() {
+      HomeScreen.now = oldNow;
+      HomeScreen.wall = oldWall;
+    });
+    final profile = state.activeProfile;
+    await state.set('psygames_streak_v1', jsonEncode({profile: {
+      'last': '2026-12-2', 'streak': 2, 'awardedToday': 20,
+    }}));
+    await state.set('psygames_sessions', jsonEncode([
+      {'profile_id': profile, 'game_type': 'corsi', 'timestamp': '2026-12-01T10:00:00Z'},
+      {'profile_id': profile, 'game_type': 'math_sprint', 'timestamp': '2026-11-30T10:00:00Z'},
+      {'profile_id': profile, 'game_type': 'corsi', 'timestamp': '2026-11-29T10:00:00Z'},
+    ]));
+    await mount(t);
+    expect(key('goal-sheet'), findsNothing);
+    expect(find.text('Бонус за вход: +20 ⭐'), findsOneWidget);
+    expect(key('recent-/games/corsi'), findsOneWidget);
+    await t.tap(key('home-login-workout'));
+    await t.tap(key('home-login-favourite'));
+    expect(tabs, ['/warmup-picker']);
+    expect(opened, ['/games/corsi']);
+  });
+
+  testWidgets('Главная обновляет историю после новой сыгранной партии', (t) async {
+    await mount(t);
+    expect(find.text('Недавно сыгранные'), findsNothing);
+    final mode = key('recent-/games/sudoku?mode=junior');
+    await state.set('psygames_sessions', jsonEncode([
+      {
+        'profile_id': state.activeProfile,
+        'game_type': 'sudoku',
+        'mode': 'junior-2',
+        'timestamp': '2026-12-01T10:00:00Z',
+        'passed': false,
+      },
+    ]));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Недавно сыгранные'), findsOneWidget);
+    expect(mode, findsOneWidget);
+    expect(key('recent-/games/sudoku'), findsNothing);
+    final image = t.widget<Image>(find.descendant(of: mode, matching: find.byType(Image)));
+    expect((image.image as AssetImage).assetName, 'assets/game_icons/sudoku_junior.webp');
+    await t.tap(mode);
+    expect(opened, ['/games/sudoku?mode=junior']);
+    await scrollTo(t, 'home-all-forks');
+    final fav = (model['blocks'] as List).cast<Map>().firstWhere((b) => b['kind'] == 'favourites');
+    expect(find.text(fav['title'] as String), findsNothing);
+    expect(key('home-favourites'), findsNothing);
   });
 
   testWidgets('модели ещё нет — значок загрузки, а не пустой экран', (t) async {

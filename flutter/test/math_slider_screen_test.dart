@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/math_slider/model.dart';
 import 'package:psygames_flutter/games/math_slider/screen.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// ответ, проба знает из той же раздачи по зерну — уровень задаёт зерно
 /// `math-slider-<уровень>`, поэтому доска у экрана и у пробы одна.
 void main() {
+  tearDown(GamePreset.clear);
   setUpAll(() async {
     // Подписи — из общего словаря, как в приложении (экран переведён на L.t, задача 4b6f863e).
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +27,131 @@ void main() {
 
   late SharedState state;
 
+  double estimateOnScreen(WidgetTester tester) {
+    final s = tester.widget<Semantics>(find.byKey(const Key('маркер')));
+    final label = s.properties.label ?? '';
+    final raw = label.split('оценка').last.trim().replaceAll(',', '.');
+    return double.parse(raw);
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('personal home shows the selected real field without starting ($brightness)', (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 568)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      LevelLadder.newScreen();
+      SharedPreferences.setMockInitialValues({
+        'psygames_math_slider_level_nzt48': '55',
+        'psygames_math_slider_stars_nzt48': '{"54":3}',
+      });
+      state = await SharedState.open();
+      await tester.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(classicShellTheme(brightness), UiTemplate.aurora),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.4)),
+          child: child!,
+        ),
+        home: MathSliderScreen(state: state),
+      ));
+      await tester.pumpAndSettle();
+      final preview = find.byKey(const Key('math-slider-preview-question'));
+      final graph = find.byKey(const Key('math-slider-preview-graph'));
+      final trail = find.byKey(const Key('setup-level-trail'));
+      final scale = find.byKey(const Key('math-slider-preview-scale'));
+      final start = find.byKey(const Key('game-start')).hitTestable();
+      final confirm = find.byKey(const Key('подтвердить'));
+      final initial = generateMathSliderQuestions('math-slider-55', 55, 1).single;
+      expect(tester.widget<Text>(preview).data, initial.text);
+      expect(graph, findsOneWidget);
+      expect(tester.getRect(scale).bottom, lessThan(tester.getRect(trail).top));
+      expect(find.byKey(const Key('setup-level-stars-54')), findsOneWidget);
+      expect(start, findsOneWidget);
+      final initialEstimate = estimateOnScreen(tester);
+      await tester.dragFrom(tester.getCenter(scale), const Offset(45, 0));
+      await tester.pump(const Duration(seconds: 5));
+      expect(estimateOnScreen(tester), initialEstimate);
+      expect(confirm, findsNothing);
+      expect(find.byKey(const Key('разбор')), findsNothing);
+      expect(find.byKey(const Key('шкала')), findsNothing);
+
+      final previous = find.descendant(of: trail, matching: find.text('54')).hitTestable();
+      await tester.tap(previous);
+      await tester.pumpAndSettle();
+      final selected = generateMathSliderQuestions('math-slider-54', 54, 1).single;
+      expect(tester.widget<Text>(preview).data, selected.text);
+      final midpoint = snapValue(selected.midpoint, selected.scale);
+      expect(estimateOnScreen(tester), midpoint);
+      expect(state.get('psygames_math_slider_level_nzt48'), '55');
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(start);
+      await tester.pumpAndSettle();
+      expect(preview, findsNothing);
+      expect(confirm, findsOneWidget);
+      expect(find.text(generateTrainingQuestion('math-slider-54').text), findsOneWidget);
+    });
+
+    testWidgets('large amber estimate stays in bounds and clear of the exact answer ($brightness)', (tester) async {
+      tester.view
+        ..physicalSize = const Size(360, 780)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'psygames_math_slider_level_nzt48': '2',
+      });
+      state = await SharedState.open();
+      await tester.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(classicShellTheme(brightness), UiTemplate.aurora),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.4)),
+          child: child!,
+        ),
+        home: MathSliderScreen(state: state),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pumpAndSettle();
+      final scale = find.byKey(const Key('шкала'));
+      final estimate = find.byKey(const Key('slider-estimate-value'));
+      final digits = find.descendant(of: estimate, matching: find.byType(Text));
+      final text = tester.widget<Text>(digits);
+      final bubble = tester.widget<Container>(
+        find.descendant(of: estimate, matching: find.byType(Container)),
+      );
+      final fill = (bubble.decoration! as BoxDecoration).color!;
+      expect(text.style!.fontSize, 28);
+      expect(HSLColor.fromColor(fill).hue, inInclusiveRange(25, 50));
+      expect((fill.computeLuminance() + .05) / (text.style!.color!.computeLuminance() + .05),
+          greaterThanOrEqualTo(7));
+
+      final track = tester.getRect(scale);
+      for (final edge in [track.left + 1, track.right - 1]) {
+        await tester.tapAt(Offset(edge, track.top + 72));
+        await tester.pump();
+        final badge = tester.getRect(estimate);
+        expect(badge.left, greaterThanOrEqualTo(track.left));
+        expect(badge.right, lessThanOrEqualTo(track.right + .01));
+      }
+
+      final q = generateTrainingQuestion('math-slider-2');
+      final x = track.left + 26 +
+          (q.answer - q.scale.min) / q.scale.width * (track.width - 52);
+      await tester.tapAt(Offset(x, track.top + 72));
+      await tester.pump();
+      final confirm = find.byKey(const Key('подтвердить'));
+      final style = tester.widget<FilledButton>(confirm).style!;
+      final fillConfirm = style.backgroundColor!.resolve({})!;
+      expect(HSLColor.fromColor(fillConfirm).hue, inInclusiveRange(25, 60));
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(estimate).overlaps(tester.getRect(find.byKey(const Key('ответ')))), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   Future<void> open(WidgetTester tester, {int level = 1}) async {
+    LevelLadder.newScreen();
     SharedPreferences.setMockInitialValues({
       if (level != 1) '${SharedState.prefix}math_slider_level_nzt48': '$level',
     });
@@ -29,13 +159,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: MathSliderScreen(state: state)));
     await tester.pump();
     await tester.pump();
-  }
-
-  double estimateOnScreen(WidgetTester tester) {
-    final s = tester.widget<Semantics>(find.byKey(const Key('маркер')));
-    final label = s.properties.label ?? '';
-    final raw = label.split('оценка').last.trim().replaceAll(',', '.');
-    return double.parse(raw);
+    if (!GamePreset.autostart) {
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
+    }
   }
 
   /// Ведёт маркер пальцем к нужному значению шкалы и возвращает, что вышло.
@@ -82,7 +209,7 @@ void main() {
     await dragTo(tester, training.scale, training.answer);
     await tester.tap(find.byKey(const Key('подтвердить')));
     await tester.pump();
-    expect(find.byKey(const Key('answer-mark-good')), findsOneWidget);
+    expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
     expect(find.text(L.t('sliderTrialValue')), findsOneWidget, reason: 'счётчик заданий ещё не начался');
     await tester.tap(find.byKey(const Key('дальше')));
     await tester.pump();
@@ -103,6 +230,29 @@ void main() {
 
     expect(find.byKey(const Key('level-result-score')), findsOneWidget, reason: 'итог — общий каркаса');
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget, reason: 'точность ≥ 90% — уровень взят');
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.advanceLadder!.lastUnlock, (from: 1, to: 2, stars: 3));
+    expect(state.get('psygames_math_slider_level_nzt48'), '2');
+  });
+
+  testWidgets('a different level specified in a direct link cannot advance the personal ladder', (tester) async {
+    GamePreset.set({'auto': '1', 'level': '1', 'trials': '1'});
+    await open(tester, level: 4);
+    expect(find.byKey(const Key('game-start')), findsNothing);
+    final training = generateTrainingQuestion('math-slider-1');
+    final trial = generateMathSliderQuestions('math-slider-1', 1, 1).single;
+    for (final question in [training, trial]) {
+      await dragTo(tester, question.scale, question.answer);
+      await tester.tap(find.byKey(const Key('подтвердить')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('дальше')));
+      await tester.pump();
+    }
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.report, isNotNull);
+    expect(state.get('psygames_math_slider_level_nzt48'), '4');
+    expect(state.get('psygames_math_slider_stars_nzt48'), isNull);
+    expect(find.byKey(const Key('level-advance-trail')), findsNothing);
   });
 
   testWidgets('🔴 куда бы ни попал палец, оценка прилипает к шагу шкалы', (tester) async {
@@ -219,7 +369,7 @@ void main() {
       await dragTo(tester, q.scale, far);
       await tester.tap(find.byKey(const Key('подтвердить')));
       await tester.pump();
-      expect(find.byKey(const Key('answer-mark-bad')), findsOneWidget);
+      expect(find.byKey(const Key('answer-feedback-center-bad')), findsOneWidget);
       await tester.tap(find.byKey(const Key('дальше')));
       await tester.pump();
     }

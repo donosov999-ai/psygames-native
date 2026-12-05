@@ -9,6 +9,8 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/board_puzzle.dart';
 import '../../shell/board_solver.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -17,7 +19,9 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'model.dart';
+import 'parking_art.dart';
 
 /// ЭКРАН «ОСВОБОДИ ПУТЬ» — развилка «Пространство», движок MindLab (решение Дениса
 /// 30.09.2026: «добавляем нативно, дорабатываем потом»). Веб-двойника нет: игра
@@ -80,6 +84,12 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
   final List<TjBoard> _history = [];
   int _moves = 0;
   bool _won = false;
+  bool _setupOpen = false;
+  bool _settled = false;
+  bool _countedWin = false;
+  int _attempt = 0;
+
+  int get _selectedLevel => _ladder!.level.clamp(1, _bank.length);
 
   @override
   void initState() {
@@ -100,18 +110,26 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     setState(() {
       _bank = bank;
       _ladder = ladder;
-      _deal();
+      _setupOpen = showPersonalGameHome(true);
+      if (!_setupOpen) _dealAt(GamePreset.num('level', _selectedLevel).clamp(1, _bank.length));
     });
   }
 
-  void _deal() {
-    final level = _ladder!.level.clamp(1, _bank.length);
+  void _dealAt(int level) {
+    _attempt += 1;
+    _ladder!.restoreAttemptLevel(level);
+    _ladder!.startIndependentAttempt();
+    LessonUsed.reset();
+    _answerFeedback.clear();
     _levelNo = level;
     _level = _bank[level - 1];
     _board = _level!.board;
     _history.clear();
     _moves = 0;
     _won = false;
+    _setupOpen = false;
+    _settled = false;
+    _countedWin = false;
   }
 
   Future<void> _move(int car, int to) async {
@@ -134,9 +152,11 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
 
   Future<void> _report() async {
     final level = _level!;
+    final attempt = _attempt;
     final extra = math.max(0, _moves - level.minMoves);
-    await _ladder!.win(
+    final counted = await _ladder!.win(
       errors: extra,
+      stars: _stars,
       // Счёт — доля минимума в сделанных ходах: 100 — решено кратчайшим путём.
       score: (100 * level.minMoves / math.max(_moves, 1)).round(),
       details: {
@@ -146,7 +166,12 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
         'completed': true,
       },
     );
-    if (mounted) setState(() {});
+    if (mounted && attempt == _attempt) {
+      setState(() {
+        _countedWin = counted;
+        _settled = true;
+      });
+    }
   }
 
   void _undo() {
@@ -157,14 +182,17 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     });
   }
 
-  void _restart() => setState(() {
-        _board = _level!.board;
-        _history.clear();
-        _moves = 0;
-        _won = false;
-      });
+  void _restart() => setState(() => _dealAt(_levelNo));
 
-  void _next() => setState(_deal);
+  void _next() {
+    final unlocked = _countedWin && _ladder!.lastUnlock?.from == _levelNo;
+    setState(() => _dealAt(unlocked ? _ladder!.lastUnlock!.to : _levelNo));
+  }
+
+  void _showSetup() => setState(() {
+    _setupOpen = true;
+    if (_won) _board = null;
+  });
 
   int get _stars {
     final min = _level!.minMoves;
@@ -183,7 +211,7 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     final from = _board;
     if (from == null) return;
     final raw = await BoardLesson(const TrafficJamPuzzle(), from, maxStates: 250000).steps();
-    if (!mounted || raw.isEmpty) return;
+    if (!mounted || raw.isEmpty || !identical(from, _board) || _won || _setupOpen) return;
     final steps = [
       for (var i = 0; i < raw.length; i += 1)
         LessonStep(
@@ -212,20 +240,63 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     super.dispose();
   }
 
+  Widget _setup(LevelLadder ladder) {
+    final level = _selectedLevel;
+    final task = _bank[level - 1];
+    final active = _levelNo == level && !_won ? _board : null;
+    return GameShell(
+      title: L.t('trafficJam'),
+      profilePlaySurface: true,
+      allowPause: false,
+      startAction: GameStartAction(onTap: () => setState(() {
+        if (active == null) {
+          _dealAt(level);
+        } else {
+          _setupOpen = false;
+        }
+      })),
+      field: (context, h) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          GameSetupLead.ranked(
+            slug: 'traffic-jam', icon: Icons.directions_car_outlined, ladder: ladder,
+            preview: Padding(
+              key: ValueKey('traffic-jam-preview-$level'),
+              padding: const EdgeInsets.all(6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _TrafficBoard(board: active ?? task.board, side: 254),
+              ),
+            ),
+            onPick: (level) => setState(() => ladder.selectForSetup(level)),
+          ),
+          Text(L.t('trafficJamDesc')),
+          const SizedBox(height: 8),
+          Text('${L.t('trafficJamMoves')}: ${active != null ? _moves : 0}/${task.minMoves}'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final board = _board;
     final ladder = _ladder;
-    if (board == null || ladder == null) {
+    if (ladder == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    if (_setupOpen || board == null) return _setup(ladder);
     return GameShell(
       title: L.t('trafficJam'),
+      allowPause: !_won || GamePreset.isWarmup,
+      playLevel: (level) async => setState(() => _dealAt(level)),
+      profilePlaySurface: true,
       onLesson: _won ? null : _openLesson,
       hud: [
         HudItem(label: L.t('level'), value: '$_levelNo', icon: Icons.flag_outlined),
         // Ходы ПРОТИВ МИНИМУМА: без этого числа человек не знает, хорошо ли решил.
-        HudItem(label: L.t('trafficJamMoves'), value: '$_moves/${_level!.minMoves}', icon: Icons.swap_horiz),
+        HudItem(label: L.t('trafficJamMoves'), value: '$_moves/${_level!.minMoves}',
+          widthSample: '888/${_level!.minMoves}', icon: Icons.swap_horiz),
       ],
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
@@ -234,7 +305,10 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
           ? SizedBox(height: h, child: _result())
           : LayoutBuilder(
               builder: (context, c) {
-                final side = math.max(160.0, math.min(c.maxWidth - 32, h - 16));
+                final side = math.max(0.0, math.min(
+                  560.0,
+                  math.min(c.maxWidth - 18, (h - 20) * ParkingGeometry.aspectRatio),
+                ));
                 return Center(
                   child: _TrafficBoard(
                     key: const ValueKey('tj-board'),
@@ -252,30 +326,28 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
       ]),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
+        if (showPersonalGameHome(true))
+          PauseAction(label: L.t('settings'), icon: Icons.tune, onPressed: _showSetup),
       ],
     );
   }
 
-  /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующую доску.
-  /// Проигрыша нет — итог только у решённой доски. Свои звёзды игры (ходы против минимума) — в счёте.
-  Widget _result() => LevelResult(
+  /// The app's outcome owns the stars; use the game's move-based award when
+  /// recording the win so the map and result cannot disagree.
+  Widget _result() => LevelResult.rankedRound(
         passed: true,
-        level: _levelNo,
-        score: '${'★' * _stars} · ${L.t('trafficJamMoves')}: $_moves/${_level!.minMoves}',
-        onNext: _next,
+        countedWin: _countedWin,
+        settled: _settled,
+        playedLevel: _levelNo,
+        ladder: _ladder!,
+        score: '${L.t('trafficJamMoves')}: $_moves/${_level!.minMoves}',
+        next: _next,
+        settings: _showSetup,
       );
 }
 
-/// Цвета машин: красная — своя, остальные различимы между собой и с ней.
-const _carColors = <Color>[
-  Color(0xFF1E88E5), Color(0xFF43A047), Color(0xFFFB8C00), Color(0xFF8E24AA),
-  Color(0xFF00897B), Color(0xFF6D4C41), Color(0xFF3949AB), Color(0xFFC0CA33),
-  Color(0xFF546E7A), Color(0xFFD81B60), Color(0xFF00ACC1), Color(0xFF7CB342),
-  Color(0xFFFFB300), Color(0xFF5E35B1),
-];
-const _red = Color(0xFFE53935);
-
-/// Доска: клетки, выезд справа от третьего ряда и машины. Рисует игру и разбор.
+/// Парковка и машины используют одни координаты для рисунка и жестов.
+/// Одна и та же сцена в партии и в разборе.
 class _TrafficBoard extends StatefulWidget {
   const _TrafficBoard({super.key, required this.board, required this.side, this.onMove, this.highlight});
 
@@ -299,137 +371,123 @@ class _TrafficBoardState extends State<_TrafficBoard> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    // Справа — полоса под знак выезда, поэтому клетка считается от стороны минус полоса.
-    final exitLane = widget.side / 14;
-    final cell = (widget.side - exitLane) / tjSize;
+    if (widget.side <= 0) return const SizedBox.shrink();
+    final geometry = ParkingGeometry(widget.side);
+    final colors = GameColors.of(context);
     final b = widget.board;
+    final dragging = _drag;
+    final range = _range;
+    final Rect? slideRange = dragging == null || range == null || range.$1 == range.$2
+        ? null
+        : geometry.carRect(b.cars[dragging], range.$1).expandToInclude(
+            geometry.carRect(b.cars[dragging], range.$2),
+          );
     return SizedBox(
-      width: cell * tjSize + exitLane,
-      height: cell * tjSize,
+      width: geometry.width,
+      height: geometry.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned(
-            left: 0,
-            top: 0,
-            width: cell * tjSize,
-            height: cell * tjSize,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(cell * 0.18),
-                border: Border.all(color: scheme.outline, width: 2),
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                key: const Key('tj-parking'),
+                painter: ParkingLotPainter(
+                  dark: Theme.of(context).brightness == Brightness.dark,
+                  colors: colors,
+                  exitClear: b.range(0).$2 + b.cars.first.length == tjSize,
+                  slideRange: slideRange,
+                ),
               ),
             ),
           ),
-          for (var r = 0; r < tjSize; r++)
-            for (var c = 0; c < tjSize; c++)
-              Positioned(
-                left: c * cell + cell * 0.08,
-                top: r * cell + cell * 0.08,
-                width: cell * 0.84,
-                height: cell * 0.84,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.surface,
-                    borderRadius: BorderRadius.circular(cell * 0.12),
-                  ),
-                ),
-              ),
-          // Выезд: разрыв рамки и стрелка справа от ряда красной машины.
-          Positioned(
-            left: cell * tjSize - 3,
-            top: tjExitRow * cell + cell * 0.1,
-            width: 6,
-            height: cell * 0.8,
-            child: ColoredBox(color: scheme.surfaceContainerHighest),
-          ),
-          Positioned(
-            left: cell * tjSize,
-            top: tjExitRow * cell,
-            width: exitLane,
-            height: cell,
-            child: Icon(Icons.arrow_forward, color: _red, size: exitLane * 0.95),
-          ),
-          for (var i = 0; i < b.cars.length; i++) _car(i, cell),
+          for (var i = 0; i < b.cars.length; i++)
+            if (i != dragging) _car(i, geometry, colors),
+          if (dragging != null) _car(dragging, geometry, colors),
         ],
       ),
     );
   }
 
-  Widget _car(int i, double cell) {
+  Widget _car(int i, ParkingGeometry geometry, GameColors colors) {
     final car = widget.board.cars[i];
     final pos = widget.board.positions[i];
     final shift = _drag == i ? _offset : 0.0;
-    final left = (car.horizontal ? pos * cell + shift : car.fixed * cell) + cell * 0.06;
-    final top = (car.horizontal ? car.fixed * cell : pos * cell + shift) + cell * 0.06;
-    final w = (car.horizontal ? car.length : 1) * cell - cell * 0.12;
-    final h = (car.horizontal ? 1 : car.length) * cell - cell * 0.12;
-    final color = i == 0 ? _red : _carColors[(i - 1) % _carColors.length];
-    final lit = widget.highlight == i;
-    final body = DecoratedBox(
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(cell * 0.22),
-        border: Border.all(color: lit ? const Color(0xFFFFD54F) : Colors.black26, width: lit ? 4 : 1.5),
-        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3, offset: Offset(0, 2))],
+    final cell = geometry.cell;
+    final body = CustomPaint(
+      painter: ParkingCarPainter(
+        index: i,
+        horizontal: car.horizontal,
+        long: car.length > 2,
+        highlight: widget.highlight == i || _drag == i,
+        accent: colors.reward,
       ),
-      child: i == 0 ? Center(child: Icon(Icons.directions_car, color: Colors.white, size: cell * 0.5)) : null,
     );
     final onMove = widget.onMove;
-    return Positioned(
-      left: left,
-      top: top,
-      width: w,
-      height: h,
+    return Positioned.fromRect(
+      key: ValueKey('tj-slot-$i'),
+      rect: geometry.carRect(car, pos, shift),
       child: Semantics(
         button: onMove != null,
         label: i == 0 ? L.t('trafficJam') : null,
         child: onMove == null
             ? body
-            : GestureDetector(
-                key: ValueKey('tj-car-$i'),
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: car.horizontal ? (_) => _start(i) : null,
-                onHorizontalDragUpdate: car.horizontal ? (d) => _update(d.delta.dx, cell) : null,
-                onHorizontalDragEnd: car.horizontal ? (_) => _end(cell) : null,
-                onVerticalDragStart: car.horizontal ? null : (_) => _start(i),
-                onVerticalDragUpdate: car.horizontal ? null : (d) => _update(d.delta.dy, cell),
-                onVerticalDragEnd: car.horizontal ? null : (_) => _end(cell),
-                child: body,
+            : Listener(
+                // Flutter can finish an already accepted drag on pointer
+                // cancellation. Clear it before the recognizer can snap it.
+                onPointerCancel: (_) => _cancel(i),
+                child: GestureDetector(
+                  key: ValueKey('tj-car-$i'),
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: car.horizontal ? (_) => _start(i) : null,
+                  onHorizontalDragUpdate: car.horizontal ? (d) => _update(i, d.delta.dx, cell) : null,
+                  onHorizontalDragEnd: car.horizontal ? (_) => _end(i, cell) : null,
+                  onHorizontalDragCancel: car.horizontal ? () => _cancel(i) : null,
+                  onVerticalDragStart: car.horizontal ? null : (_) => _start(i),
+                  onVerticalDragUpdate: car.horizontal ? null : (d) => _update(i, d.delta.dy, cell),
+                  onVerticalDragEnd: car.horizontal ? null : (_) => _end(i, cell),
+                  onVerticalDragCancel: car.horizontal ? null : () => _cancel(i),
+                  child: body,
+                ),
               ),
       ),
     );
   }
 
-  void _start(int i) => setState(() {
-        _drag = i;
-        _offset = 0;
-        _range = widget.board.range(i);
-      });
+  void _start(int i) {
+    if (_drag != null) return;
+    setState(() {
+      _drag = i;
+      _offset = 0;
+      _range = widget.board.range(i);
+    });
+  }
 
-  void _update(double delta, double cell) {
-    final i = _drag;
+  void _update(int i, double delta, double cell) {
     final range = _range;
-    if (i == null || range == null) return;
+    if (_drag != i || range == null) return;
     final pos = widget.board.positions[i];
     setState(() {
       _offset = (_offset + delta).clamp((range.$1 - pos) * cell, (range.$2 - pos) * cell);
     });
   }
 
-  void _end(double cell) {
-    final i = _drag;
+  void _end(int i, double cell) {
     final range = _range;
+    if (_drag != i || range == null) return;
+    final offset = _offset;
+    _cancel(i);
+    final pos = widget.board.positions[i];
+    final to = (pos + (offset / cell).round()).clamp(range.$1, range.$2);
+    if (to != pos) widget.onMove?.call(i, to);
+  }
+
+  void _cancel(int i) {
+    if (_drag != i) return;
     setState(() {
       _drag = null;
       _range = null;
+      _offset = 0;
     });
-    if (i == null || range == null) return;
-    final pos = widget.board.positions[i];
-    final to = (pos + (_offset / cell).round()).clamp(range.$1, range.$2);
-    _offset = 0;
-    if (to != pos) widget.onMove?.call(i, to);
   }
 }

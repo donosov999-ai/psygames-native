@@ -1,5 +1,7 @@
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'l10n.dart';
@@ -33,6 +35,8 @@ class DemoTrial {
     this.ruleKey,
     this.rule,
     this.art,
+    this.playAudio,
+    this.stopAudio,
   });
 
   /// Сам стимул — то, что человек видит в партии.
@@ -67,6 +71,15 @@ class DemoTrial {
   /// Ключ словаря с ИМЕНЕМ ПРАВИЛА этой пробы. У Струпа правило меняется внутри
   /// партии, поэтому ключ живёт на пробе, а не на игре.
   final String? ruleKey;
+  final Future<String?> Function(bool Function() current)? playAudio;
+  final Future<void> Function()? stopAudio;
+
+  bool get hasStimulus =>
+      text.trim().isNotEmpty ||
+      art != null ||
+      (sub?.trim().isNotEmpty ?? false) ||
+      (answer?.trim().isNotEmpty ?? false) ||
+      playAudio != null;
 }
 
 /// Карточка одного примера — общая на все игры семейства.
@@ -103,7 +116,7 @@ class DemoCard extends StatelessWidget {
                   child: FittedBox(fit: BoxFit.scaleDown, child: trial.art!),
                 ),
               )
-            else
+            else if (trial.text.trim().isNotEmpty)
               Text(
                 trial.text,
                 key: const Key('demo-stimulus'),
@@ -118,6 +131,8 @@ class DemoCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(trial.sub!, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13)),
             ],
+            if (trial.playAudio != null)
+              _DemoAudioButton(key: ObjectKey(trial), trial: trial),
             if (trial.answer != null) ...[
               const SizedBox(height: 16),
               DecoratedBox(
@@ -145,6 +160,59 @@ class DemoCard extends StatelessWidget {
   }
 }
 
+class _DemoAudioButton extends StatefulWidget {
+  const _DemoAudioButton({super.key, required this.trial});
+
+  final DemoTrial trial;
+
+  @override
+  State<_DemoAudioButton> createState() => _DemoAudioButtonState();
+}
+
+class _DemoAudioButtonState extends State<_DemoAudioButton> {
+  bool _busy = false;
+
+  Future<void> _play() async {
+    final route = ModalRoute.of(context);
+    setState(() => _busy = true);
+    String? message;
+    try {
+      message = await widget.trial.playAudio!(
+        () => mounted && (route?.isCurrent ?? true),
+      );
+    } catch (_) {
+      message = L.t('srsPronunciationUnavailable');
+    }
+    if (mounted) {
+      setState(() => _busy = false);
+      if (message != null && (route?.isCurrent ?? true)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_busy) unawaited(widget.trial.stopAudio?.call());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: const Key('demo-listen'),
+    onPressed: _busy ? null : _play,
+    tooltip: L.t('srsListen'),
+    icon: _busy
+        ? const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.volume_up_rounded),
+  );
+}
+
 /// Открыть разбор-показ. Игра отдаёт примеры — всё остальное общее.
 ///
 /// ⚠️ Отметку «партия с разбором не засчитывается» ставит эта же точка входа, а
@@ -154,22 +222,26 @@ Future<void> openDemoLesson(
   BuildContext context, {
   required String title,
   required List<DemoTrial> trials,
+  bool markRound = true,
 }) {
-  LessonUsed.mark();
+  if (trials.isEmpty) return Future<void>.value();
+  if (markRound) LessonUsed.mark();
   return Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => LessonPlayerScreen(
       title: title,
+      staticNote: trials.length == 1 && !trials.single.hasStimulus,
       steps: [
         for (final t in trials)
           LessonStep(techniqueKey: t.ruleKey, text: t.rule, payload: t),
       ],
-      board: (context, side, shown) => Padding(
-        padding: const EdgeInsets.all(8),
-        child: DemoCard(
-          trial: trials[shown.clamp(0, trials.length - 1)],
-          side: side,
-        ),
-      ),
+      board: (context, side, shown) {
+        final trial = trials[shown.clamp(0, trials.length - 1)];
+        if (!trial.hasStimulus) return null;
+        return Padding(
+          padding: const EdgeInsets.all(8),
+          child: DemoCard(trial: trial, side: side),
+        );
+      },
     ),
   ));
 }

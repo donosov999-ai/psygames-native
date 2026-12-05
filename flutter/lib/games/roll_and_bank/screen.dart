@@ -4,13 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
-import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'model.dart';
@@ -48,6 +49,9 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
   late final LevelLadder _ladder;
   late final math.Random _rnd;
   RollAndBank? _game;
+  bool _loaded = false;
+  bool _settled = false;
+  bool _counted = false;
   int _levelNo = 1;
   Timer? _botTimer;
   String _note = '';
@@ -58,7 +62,9 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
   void initState() {
     super.initState();
     _rnd = math.Random(widget.seed);
-    _ladder = LevelLadder(gameId: 'roll_and_bank', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(gameId: 'roll_and_bank', store: SharedLevelStore(widget.state),
+        maxLevel: rollAndBankSteps,
+        lastLevel: rollAndBankSteps);
     _boot();
   }
 
@@ -72,7 +78,10 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    setState(_deal);
+    setState(() {
+      _loaded = true;
+      if (!showPersonalGameHome(true)) _deal();
+    });
   }
 
   void _deal() {
@@ -87,6 +96,8 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
       rnd: _rnd,
     );
     _game = game;
+    _settled = false;
+    _counted = false;
     // Таблица решения считается в изоляте, пока ходит человек: первый ход — его.
     if (step.solved && game.policy == null) {
       RollAndBankPolicy.warm(step.goal).then((p) => game.policy = p);
@@ -182,15 +193,25 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
     };
     final seconds = DateTime.now().difference(_started).inSeconds;
     setState(() => _note = g.winner == 0 ? L.t('rbWin') : L.t('rbLose'));
+    var counted = false;
     if (g.winner == 0) {
-      await _ladder.win(errors: g.busts, timeSeconds: seconds, score: g.position[0], details: details);
+      counted = await _ladder.win(errors: g.busts, timeSeconds: seconds, score: g.position[0], details: details);
     } else {
       await _ladder.fail(errors: g.busts, timeSeconds: seconds, score: g.position[0], details: details);
     }
-    if (mounted) setState(() {});
+    if (!mounted || !identical(g, _game)) return;
+    setState(() {
+      _settled = true;
+      _counted = counted;
+    });
   }
 
   void _next() => setState(_deal);
+
+  void _retry() => setState(() {
+    _ladder.selectForSetup(_levelNo);
+    _deal();
+  });
 
   /*
    * РАЗБОР — ПРИЁМ, А НЕ ПОДСКАЗКА «ОСТАНОВИСЬ ЗДЕСЬ»: считать ожидание броска против
@@ -226,7 +247,44 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      if (!_loaded) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      final step = rollAndBankStep(_ladder.level);
+      return GameShell(
+        title: L.t('rollAndBank'),
+        allowPause: false,
+        startAction: GameStartAction(onTap: _next),
+        field: (context, h) => SetupScroll(
+          height: h,
+          onStart: null,
+          shellOwnsStart: true,
+          children: [
+            AttentionHomeLead(
+              route: '/games/roll-and-bank',
+              state: widget.state,
+              ladder: _ladder,
+              previewHeight: 208,
+              preview: SizedBox.expand(
+                child: _Board(
+                  game: RollAndBank(
+                    goal: step.goal,
+                    headStart: step.headStart,
+                    rnd: math.Random(1),
+                  ),
+                  burnt: false,
+                  preview: true,
+                ),
+              ),
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
+            Text(L.t('rollAndBankDesc'), textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text('${L.t('rbGoal')}: ${step.goal}', key: const Key('rb-setup-goal')),
+            if (step.headStart > 0) Text(L.f('rbHeadStart', {'n': '${step.headStart}'})),
+          ],
+        ),
+      );
     }
     return GameShell(
       title: L.t('rollAndBank'),
@@ -236,24 +294,27 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
         HudItem(label: L.t('rbGoal'), value: '${g.goal}', icon: Icons.sports_score),
         HudItem(label: L.t('rbBusts'), value: '${g.busts}', icon: Icons.local_fire_department_outlined),
       ],
-      // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход к следующей партии; исход —
-      // строкой счёта, конечные позиции обеих дорожек — в подробностях.
+      // Do not show the next action before the result and personal stars are saved.
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
         child: g.over
           ? SizedBox(
               height: h,
-              child: LevelResult(
+              child: !_settled ? const Center(child: CircularProgressIndicator()) : attentionRoundResult(
                 passed: g.winner == 0,
-                level: _levelNo,
+                ladder: _ladder,
+                played: _levelNo,
+                counted: _counted,
+                retry: _retry,
+                playOn: _next,
+                nextLevelKey: const Key('level-result-next'),
                 score: _note,
                 details: Text(
                   '${L.t('rbYou')}: ${g.position[0]}/${g.goal} · ${L.t('rbBot')}: ${g.position[1]}/${g.goal}',
                   key: const ValueKey('rb-final'),
                   textAlign: TextAlign.center,
                 ),
-                onNext: _next,
               ),
             )
           : Column(
@@ -314,10 +375,11 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
 
 /// Две дорожки (ты и бот) и кубик между ними.
 class _Board extends StatelessWidget {
-  const _Board({required this.game, required this.burnt});
+  const _Board({required this.game, required this.burnt, this.preview = false});
 
   final RollAndBank game;
   final bool burnt;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -337,10 +399,10 @@ class _Board extends StatelessWidget {
               active: !game.over && game.side == 0,
             ),
             SizedBox(
-              key: const ValueKey('rb-die'),
+              key: ValueKey(preview ? 'rb-setup-die' : 'rb-die'),
               width: die,
               height: die,
-              child: CustomPaint(painter: _DiePainter(game.lastRoll, burnt)),
+              child: CustomPaint(painter: _DiePainter(preview ? 4 : game.lastRoll, burnt)),
             ),
             _Lane(
               label: L.t('rbBot'),

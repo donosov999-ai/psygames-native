@@ -331,6 +331,7 @@ export const GOOD_SETS_KEYS: string[] = GOOD_SETS.map((s) => s.key);
  */
 export const PROFILE_GOOD_SET: Record<string, string> = {
   kids: 'toys',
+  preschool: 'toys',
   free: 'pets',
   chess: 'mix',
   odv999: 'mix',
@@ -504,6 +505,7 @@ export type ShelfStyle = (typeof SHELF_STYLES)[number];
 /** Профиль → стиль шкафа. Незнакомый профиль получает берёзу. */
 export const SHELF_BY_PROFILE: Record<string, ShelfStyle> = {
   kids: 'mint',            // детям светлое и мягкое
+  preschool: 'mint',
   vasilyeva: 'pink',       // Валин профиль
   women: 'pink',           // «Микро-релакс» — тёплый и спокойный
   nzt48: 'walnut',         // тёмное дерево под серьёзный профиль

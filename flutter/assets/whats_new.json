@@ -1,6 +1,246 @@
 {
  "entries": [
   {
+   "version": "2.74.17",
+   "date": "2026-12-04",
+   "en": [
+    "Browse games as tiles or a list, switch between the full catalogue and your profile selection, and sort without losing hubs",
+    "Reopen recently played games from compact shortcuts and see your four most-played games on Home",
+    "The mobile app no longer flashes the update notice on launch; read the notes in What’s new"
+   ],
+   "ru": [
+    "В каталоге появился выбор между плитками и списком, всеми играми и подборкой по профилю; сортировка сохраняет хабы",
+    "Недавние игры собраны в ряд иконок, а на «Главной» появился топ-4 по числу партий",
+    "При запуске мобильного приложения больше не всплывает веб-окно обновления; заметки остались в разделе «Что нового»"
+   ]
+  },
+  {
+   "version": "2.74.16",
+   "date": "2026-12-03",
+   "en": [
+    "Schulte Tables add levels 19–58 with up to four independent sequences, letters and pictograms",
+    "Try new N-back practices, including color, sound, backward blocks and arithmetic",
+    "Profile ranks now continue past Cyberbrain up to level 100"
+   ],
+   "ru": [
+    "В таблицах Шульте появились уровни 19–58: до четырёх независимых рядов, буквы и пиктограммы",
+    "В N-back добавлены тренировки с цветом, звуком, обратным порядком и арифметикой",
+    "Ранги профиля продолжаются после «Кибермозга» до 100-го уровня"
+   ]
+  },
+  {
+   "version": "2.74.15",
+   "date": "2026-12-03",
+   "en": [
+    "N-back has boards up to 9×9, changing look-back depth and new look-alike repeats on later levels",
+    "Preview and resume unfinished Picture Pairs and Memory Palace sessions",
+    "Start the Night Workout directly from Relaxation"
+   ],
+   "ru": [
+    "В N-back появились поля до 9×9, смена глубины и новые ложные совпадения на поздних уровнях",
+    "Парные картинки и Дворец памяти показывают незавершённую партию перед продолжением",
+    "Ночная зарядка запускается прямо из раздела «Расслабление»"
+   ]
+  },
+  {
+   "version": "2.74.14",
+   "date": "2026-12-03",
+   "en": [
+    "Game setup screens show a real board or task example before you start",
+    "N-back makes the current number of steps to look back easier to see",
+    "Workouts show completed, skipped and current steps on one progress bar"
+   ],
+   "ru": [
+    "Перед стартом на экранах игр видно настоящее поле или пример задания",
+    "В N-back заметнее, на сколько ходов назад нужно смотреть",
+    "Полоса зарядки показывает пройденные, пропущенные и текущий шаг"
+   ]
+  },
+  {
+   "version": "2.74.13",
+   "date": "2026-12-03",
+   "en": [
+    "More games open with a preview, settings and a level path before play",
+    "Level wins show earned stars, sparks and Synapse walking to the next level",
+    "Workouts have clearer controls; Word Sort starts in Baskets mode",
+    "Pipes and Word Pairs report time actually played",
+    "Home shows recently played games and daily check-in rewards"
+   ],
+   "ru": [
+    "У большего числа игр появились предпросмотр, настройки и карта уровней до старта",
+    "После победы видны звёзды, салют и переход Синапса к следующему уровню",
+    "В зарядке понятнее управление; «Сортировка слов» запускается в режиме «Корзины»",
+    "«Трубы» и «Пары слов» показывают фактическое время игры",
+    "На главной видны недавно сыгранные игры и ежедневные награды за вход"
+   ]
+  },
+  {
+   "version": "2.74.12",
+   "date": "2026-11-30",
+   "en": [
+    "Counting has six game families with quick start and individual mode settings",
+    "Bilingual vocabulary shows both words at once and offers four answers in your base language",
+    "Math Scale has larger numbers on the marker and a softer highlight"
+   ],
+   "ru": [
+    "В «Счёте» шесть минихабов с быстрым запуском и настройками каждого режима",
+    "В билингво оба слова снова видны одновременно, а четыре ответа даны на базовом языке",
+    "На «Математической шкале» число над меткой крупнее, а её цвет спокойнее"
+   ]
+  },
+  {
+   "version": "2.74.11",
+   "date": "2026-11-30",
+   "en": [
+    "Choose from all profiles on one screen, with optional age and audience filters",
+    "Frequently played games and their categories move higher in your profile. All games stay available",
+    "Set an optional weekly goal instead of seeing a recurring streak prompt"
+   ],
+   "ru": [
+    "Все профили на одном экране, с необязательными фильтрами по возрасту и аудитории",
+    "Часто запускаемые игры и их разделы поднимаются в вашем профиле. Все игры остаются доступны",
+    "Вместо повторяющегося окна серии можно выбрать добровольную цель на неделю"
+   ]
+  },
+  {
+   "version": "2.74.10",
+   "date": "2026-11-30",
+   "en": [
+    "Counting shows all three Make the Sum modes, both Number Run modes, and related exercises together without merging their progress",
+    "Mahjong has colorful tiles again and restores the same board, score, and remaining moves after you leave",
+    "Visual Search groups the two Monster modes; Sea Battle has a new board with distinct miss, hit, and sunk-ship markers",
+    "Pick a Connect the Chain or Navigator mode before playing and replay unlocked levels from the horizontal path",
+    "Take more time to see earned stars and watch Synapse reach the next level; vocabulary reviews do not award level stars"
+   ],
+   "ru": [
+    "В «Счёте» видны три режима «Собери сумму» и два режима «Числового забега»; родственные упражнения стоят рядом, прогресс раздельный",
+    "В Маджонге снова цветные фишки; после выхода восстанавливаются та же доска, счёт и запас отмен и перемешиваний",
+    "В «Поиске глазами» два режима «Монстров» под одной карточкой; у «Морского боя» новое поле с различимыми промахами, попаданиями и потопленными кораблями",
+    "Выбирайте режим «Соедини цепочку» или «Навигатора» до начала партии и переигрывайте открытые уровни с горизонтальной дорожки",
+    "Больше времени, чтобы увидеть звёзды и переход Синапса; обычное повторение слов не начисляет звёзды уровня"
+   ]
+  },
+  {
+   "version": "2.74.9",
+   "date": "2026-11-29",
+   "en": [
+    "Spatial and Counting puzzles have grouped mode pickers with separate progress",
+    "Sum targets are larger; Tents and Undead have new game pieces",
+    "Vocabulary has 1,500 offline cards in 12 languages and redesigned SRS for kids and adults",
+    "Synapse walks to newly unlocked levels and earned stars stay visible",
+    "Profiles reorder games and hubs; Workouts suggests a program for the time of day",
+    "Improved puzzle walkthroughs; revealing an answer does not complete a level"
+   ],
+   "ru": [
+    "В «Пространстве» и «Счёте» родственные игры объединены, прогресс каждого режима сохранён",
+    "В «Собери сумму» цель крупнее; в «Палатках» и «Нежити» новые фигурки",
+    "1500 офлайн-карточек на 12 языках и новый дизайн SRS для детей и взрослых",
+    "Синапс ведёт к открытому уровню, заработанные звёзды остаются на карте",
+    "Профили меняют порядок игр; зарядка предлагает программу по времени суток",
+    "Разборы улучшены; показ решения не засчитывает уровень"
+   ]
+  },
+  {
+   "version": "2.74.8",
+   "date": "2026-11-29",
+   "en": [
+    "Clear the Road now has detailed cars, parking lanes and a highlighted exit",
+    "Game boards are better centered, and Odd or Even has clearer tiles in both themes",
+    "Share vocabulary progress across language games and SRS, with offline word recognition",
+    "Replay completed Sudoku levels and see the next level on the map after a win"
+   ],
+   "ru": [
+    "В «Освободи путь» теперь детализированные машины, разметка парковки и подсветка выезда",
+    "Игровые поля выровнены по центру, а клетки «Чёт–нечёт» лучше различимы в обеих темах",
+    "Прогресс слов общий для языковых игр и SRS, распознавание слов работает офлайн",
+    "В Судоку можно переиграть пройденные уровни, а после победы карта показывает следующий"
+   ]
+  },
+  {
+   "version": "2.74.7",
+   "date": "2026-11-29",
+   "en": [
+    "In Sudoku, choose a level before playing and replay completed levels without losing progress",
+    "A Sudoku win celebrates on the board, then the level map shows where you go next",
+    "Game controls are more consistent, and Math Sprint checks complete answers automatically"
+   ],
+   "ru": [
+    "В Судоку можно выбрать уровень перед стартом и переиграть пройденное без потери прогресса",
+    "Судоку отмечает победу на доске, а затем показывает переход на карте уровней",
+    "Управление в играх стало единообразнее, а Матспринт проверяет полный ответ автоматически"
+   ]
+  },
+  {
+   "version": "2.74.6",
+   "date": "2026-11-29",
+   "en": [
+    "Choose a starting set in 12 languages and carry vocabulary progress across language games and SRS",
+    "Vocabulary SRS keeps bilingual settings and existing review schedules",
+    "The word recognition test works without an internet connection",
+    "Listening games let you retry audio before answering when a prompt does not play"
+   ],
+   "ru": [
+    "Выбирайте стартовый набор на 12 языках: прогресс по словам общий для языковых игр и SRS",
+    "Словарь SRS сохраняет настройки билингво и прежнее расписание повторов",
+    "Тест на распознавание слов работает без интернета",
+    "Если задание в слуховой игре не прозвучало, звук можно повторить до ответа"
+   ]
+  },
+  {
+   "version": "2.74.5",
+   "date": "2026-11-28",
+   "en": [
+    "All five main tabs now use the same header, bottom navigation, and profile background",
+    "Choose the crystal color and background together in Appearance settings"
+   ],
+   "ru": [
+    "У всех пяти главных вкладок теперь общие шапка, нижняя панель и фон профиля",
+    "Цвет кристаллов и фон можно настроить в одном разделе оформления"
+   ]
+  },
+  {
+   "version": "2.74.4",
+   "date": "2026-11-27",
+   "en": [
+    "Choose an illustrated workout by time of day and see its exercises in a compact grid",
+    "The Games catalogue shows illustrated hubs in two columns again",
+    "Synapse is easier to see, and game help and the red report icon are larger"
+   ],
+   "ru": [
+    "У зарядок по времени суток появились иллюстрации и компактная сетка упражнений",
+    "В каталоге «Игры» снова видны иллюстрированные хабы в две колонки",
+    "Синапса лучше видно, а справка и красный жук в играх стали крупнее"
+   ]
+  },
+  {
+   "version": "2.74.3",
+   "date": "2026-11-27",
+   "en": [
+    "Answer feedback no longer shifts the game board or keyboard",
+    "In workouts, skip an exercise or swap it for another of the same kind",
+    "In Sudoku, a purchased second life lets a completed puzzle count toward the next level"
+   ],
+   "ru": [
+    "Галочка и крестик больше не сдвигают игровое поле и клавиатуру",
+    "В зарядке можно пропустить упражнение или заменить его другим того же типа",
+    "В судоку купленная вторая жизнь позволяет завершить головоломку и перейти на следующий уровень"
+   ]
+  },
+  {
+   "version": "2.74.2",
+   "date": "2026-11-21",
+   "en": [
+    "Vocabulary SRS has 927 entries in 12 languages, including modern terms, and remembers your bilingual settings",
+    "New words are mixed; English and Spanish cards include pronunciation and phonetic transcription",
+    "Cloze has more English and Spanish sentences and lets you listen to the complete sentence after answering"
+   ],
+   "ru": [
+    "В словаре SRS 927 карточек на 12 языках, включая современные термины; настройки билингво сохраняются",
+    "Новые слова перемешаны; для английских и испанских карточек доступны озвучка и транскрипция",
+    "В Cloze больше фраз на английском и испанском; после ответа можно прослушать фразу целиком"
+   ]
+  },
+  {
    "version": "2.74.1",
    "date": "2026-11-20",
    "en": [

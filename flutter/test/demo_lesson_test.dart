@@ -37,6 +37,38 @@ void main() {
   setUpAll(() async => L.load('ru'));
   tearDown(LessonUsed.reset);
 
+  testWidgets('текстовый совет не рисует пустое поле и не исчезает по таймеру', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => TextButton(
+      onPressed: () => openDemoLesson(context, title: 'BART', trials: const [
+        DemoTrial(text: ' ', rule: 'Подсказка к стратегии'),
+      ]),
+      child: const Text('Open'),
+    ))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lesson-board')), findsNothing);
+    expect(find.byKey(const Key('lesson-play')), findsNothing);
+    await tester.pump(const Duration(seconds: 12));
+    expect(find.text('Подсказка к стратегии'), findsOneWidget);
+  });
+
+  testWidgets('в общем разборе поле появляется только на шаге со стимулом', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => TextButton(
+      onPressed: () => openDemoLesson(context, title: 'Review', trials: const [
+        DemoTrial(text: '', rule: 'Сначала правило'),
+        DemoTrial(text: '42', rule: 'Затем пример'),
+      ]),
+      child: const Text('Open'),
+    ))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lesson-board')), findsNothing);
+    await tester.tap(find.byKey(const Key('lesson-next')));
+    await tester.pump();
+    expect(find.byKey(const Key('lesson-board')), findsOneWidget);
+    expect(find.text('42'), findsOneWidget);
+  });
+
   test('🔴 ответ из разбора партия засчитывает как верный', () {
     for (final palette in [stroopColorsDefault, stroopColorsColorblind]) {
       final demo = stroopDemoTrials(palette);
@@ -130,8 +162,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byType(FlankerRow), findsOneWidget,
+    // The setup screen behind the lesson also uses the game's renderer.
+    final stimulus = find.descendant(
+      of: find.byKey(const Key('demo-stimulus')),
+      matching: find.byType(FlankerRow),
+    );
+    expect(stimulus, findsOneWidget,
         reason: 'ряд нарисован не виджетом игры — разбор показывает не ту задачу');
+    expect(tester.widget<FlankerRow>(stimulus).trial.center, flankerDemoTrials().first.center);
     expect(find.byKey(const Key('demo-answer')), findsOneWidget);
     expect(find.text('Верно: Вправо'), findsOneWidget, reason: 'ответ не назван словом');
   });
@@ -166,7 +204,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byType(GoNoGoStimulus), findsOneWidget, reason: 'стимул нарисован не виджетом игры');
+    final stimulus = find.descendant(
+      of: find.byKey(const Key('demo-stimulus')),
+      matching: find.byType(GoNoGoStimulus),
+    );
+    expect(stimulus, findsOneWidget, reason: 'стимул нарисован не виджетом игры');
+    expect(tester.widget<GoNoGoStimulus>(stimulus).stim, GoNoGoStim.go);
     expect(find.text('Верно: нажать'), findsOneWidget, reason: 'первый пример — GO, и ответ «нажать»');
   });
 

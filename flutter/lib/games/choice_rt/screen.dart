@@ -8,13 +8,16 @@ import '../../shell/boss_round.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_play_surface.dart';
 import '../../shell/l10n.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
+import '../../shell/direction_pad.dart';
 
 /// «Выбор-реакция» на Flutter.
 ///
@@ -56,6 +59,7 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
   ChoiceOutcome? _flash;
   Timer? _timer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   @override
@@ -82,18 +86,13 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   void _reset() {
     _timer?.cancel();
     _game = ChoiceRtGame(level: _ladder.level, nowMs: widget.clock, rnd: widget.rnd);
     _phase = ChoiceRtPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -177,16 +176,20 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
     final passed = g.accuracy >= choiceRtPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo, color: const Color(0xFFFDC830));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail();
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = ChoiceRtPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -195,19 +198,25 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == ChoiceRtPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
+      profilePlaySurface: true,
+      directionControls: DirectionControlsPreference(
+        widget.state, 'choice_rt', defaultVisible: true, requiredForPlay: true,
+      ),
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
       title: L.t('choiceRt'),
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
-        HudItem(label: L.t('round'), value: '${g.round}/${g.trialsTotal}', icon: Icons.numbers),
-        HudItem(label: L.t('hud_correct'), value: '${g.hits}', icon: Icons.check),
-        HudItem(label: L.t('reaction'), value: '${g.meanRtMs ?? 0}', icon: Icons.bolt),
+        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined, widthSample: '88'),
+        HudItem(label: L.t('round'), value: '${g.round}/${g.trialsTotal}', icon: Icons.numbers, widthSample: '88/88'),
+        HudItem(label: L.t('hud_correct'), value: '${g.hits}', icon: Icons.check, widthSample: '88'),
+        HudItem(label: L.t('reaction'), value: '${g.meanRtMs ?? 0}', icon: Icons.bolt, widthSample: '8888'),
       ],
       onLesson: _game == null
           ? null
           : () => openDemoLesson(context, title: L.t('choiceRt'), trials: _demoTrials(context)),
-      suiteSwitch: _phase == ChoiceRtPhase.ready ? SuiteSwitch(route: '/games/choice-rt', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -216,24 +225,64 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/choice-rt', state: widget.state, ladder: _ladder,
+          preview: _ChoiceRtGlyph(
+            icon: choiceGlyphIcon(g.params.glyph, g.params.dirs.first),
+          ),
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
         },
       ),
         ),
-      toolbar: _phase == ChoiceRtPhase.playing ? _Pad(game: g, onPick: _answer) : null,
+      toolbar: _phase == ChoiceRtPhase.playing
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(L.t('choiceRtHint'), textAlign: TextAlign.center),
+              ),
+              _Pad(game: g, onPick: _answer),
+            ])
+          : null,
     );
   }
 }
 
 const Color _good = Color(0xFF22C55E);
 const Color _bad = Color(0xFFEF4444);
+
+class _ChoiceRtGlyph extends StatelessWidget {
+  const _ChoiceRtGlyph({required this.icon, this.glyphKey});
+
+  final IconData icon;
+  final Key? glyphKey;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    icon,
+    key: glyphKey,
+    size: 72,
+    color: GamePlaySurface.boardOf(context).onCell,
+  );
+}
 
 /// Знак направления: три начертания, одно на уровень.
 IconData choiceGlyphIcon(ChoiceGlyph glyph, ChoiceDirection d) {
@@ -268,18 +317,22 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
   });
 
   final ChoiceRtGame game;
   final ChoiceRtPhase phase;
   final ChoiceOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
 
   /// Высота поля приходит числом от каркаса.
@@ -288,16 +341,18 @@ class _Field extends StatelessWidget {
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
     switch (phase) {
       case ChoiceRtPhase.ready:
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('choiceRtHint'), textAlign: TextAlign.center),
@@ -313,114 +368,98 @@ class _Field extends StatelessWidget {
             const SizedBox(height: 4),
             Text(L.t('passCorrect80Window'),
                 style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case ChoiceRtPhase.done:
-        return _Centered(
+        return SizedBox(
           height: height,
-          children: [
-            Text(
-              passed
-                  ? L.t('levelDone').replaceAll('{n}', '${game.level}')
-                  : L.t('sameLevelRetry'),
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text('${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal} · '
-                '${L.t('hud_errors')}: ${game.errors}'),
-            Text(game.meanRtMs == null
-                ? '${L.t('meanReaction')}: —'
-                : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}'),
-            BossOutcomeLine(boss),
-            const SizedBox(height: 16),
-            if (nextLevel != null)
-              FilledButton(
-                key: const Key('level-next'),
-                onPressed: onContinue,
-                child: Text(L.t('nextLevelBtn').replaceAll('{n}', '$nextLevel')),
-              )
-            else
-              FilledButton(onPressed: onAgain, child: Text(L.t('retry'))),
-          ],
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal} · '
+                    '${L.t('hud_errors')}: ${game.errors}',
+                  ),
+                  Text(
+                    game.meanRtMs == null
+                        ? '${L.t('meanReaction')}: —'
+                        : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}',
+                  ),
+                  BossOutcomeLine(boss),
+                ],
+              ),
+          ),
         );
       case ChoiceRtPhase.playing:
+        final board = GamePlaySurface.boardOf(context);
         final border = switch (flash) {
           ChoiceOutcome.hit => _good,
           ChoiceOutcome.heldOnNeutral => _good,
-          null => Theme.of(context).dividerColor,
+          null => board.boardLine,
           _ => _bad,
         };
         final stim = game.stimulus;
         return SizedBox(
           height: height,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 180,
-                height: 180,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: border, width: flash == null ? 1 : 3),
-                ),
-                child: Center(
-                  child: !game.stimulusShown
-                      // До показа — точка фиксации.
-                      ? const Text('•', style: TextStyle(fontSize: 36))
-                      : stim == null
-                          // Нейтраль — полноправный стимул, а не отсутствие стимула:
-                          // круг означает «жать нельзя».
-                          ? Icon(Icons.circle_outlined,
-                              key: const Key('choicert-neutral'),
-                              size: 72,
-                              color: Theme.of(context).colorScheme.onSurface)
-                          : Icon(choiceGlyphIcon(game.params.glyph, stim),
-                              key: Key('choicert-stim-${stim.name}'),
-                              size: 72,
-                              color: Theme.of(context).colorScheme.onSurface),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 180, maxHeight: 180),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: DecoratedBox(
+                  key: const Key('choicert-stimulus'),
+                  decoration: BoxDecoration(
+                    color: board.cell,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: border, width: flash == null ? 1 : 3),
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: !game.stimulusShown
+                              ? const Text('•', style: TextStyle(fontSize: 36))
+                              : stim == null
+                                  ? const _ChoiceRtGlyph(
+                                      icon: Icons.circle_outlined, glyphKey: Key('choicert-neutral'))
+                                  : _ChoiceRtGlyph(
+                                      icon: choiceGlyphIcon(game.params.glyph, stim),
+                                      glyphKey: Key('choicert-stim-${stim.name}')),
+                        ),
+                      ),
+                      if (flash != null)
+                        PositionedDirectional(
+                          top: 6,
+                          end: 6,
+                          child: switch (flash) {
+                            ChoiceOutcome.hit => const Icon(Icons.check_circle, color: _good, key: Key('choicert-hit')),
+                            ChoiceOutcome.heldOnNeutral => const Icon(Icons.check_circle, color: _good, key: Key('choicert-held')),
+                            ChoiceOutcome.falseAlarm => const Icon(Icons.cancel, color: _bad, key: Key('choicert-false-alarm')),
+                            ChoiceOutcome.wrong => const Icon(Icons.cancel, color: _bad, key: Key('choicert-wrong')),
+                            ChoiceOutcome.miss => const Icon(Icons.timer_off, color: _bad, key: Key('choicert-miss')),
+                            null => const SizedBox.shrink(),
+                          },
+                        ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(L.t('choiceRtHint'), textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 28,
-                child: switch (flash) {
-                  ChoiceOutcome.hit => const Icon(Icons.check_circle, color: _good, key: Key('choicert-hit')),
-                  ChoiceOutcome.heldOnNeutral =>
-                    const Icon(Icons.check_circle, color: _good, key: Key('choicert-held')),
-                  ChoiceOutcome.falseAlarm =>
-                    const Icon(Icons.cancel, color: _bad, key: Key('choicert-false-alarm')),
-                  ChoiceOutcome.wrong => const Icon(Icons.cancel, color: _bad, key: Key('choicert-wrong')),
-                  ChoiceOutcome.miss => const Icon(Icons.timer_off, color: _bad, key: Key('choicert-miss')),
-                  null => const SizedBox.shrink(),
-                },
-              ),
-            ],
+            ),
           ),
         );
     }
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      );
 }
 
 /// Крестовина «перевёрнутой Т»: вверх сверху, влево-вниз-вправо снизу.
@@ -438,48 +477,23 @@ class _Pad extends StatelessWidget {
 
   static const double _cell = 64;
 
-  Widget _slot(BuildContext context, ChoiceDirection d) {
-    final live = game.activeDirs.contains(d);
-    if (!live) {
-      return const SizedBox(key: Key('choicert-empty'), width: _cell, height: _cell);
-    }
-    return TapLatency(
-      where: 'Flutter/ChoiceRt',
-      child: SizedBox(
-        width: _cell,
-        height: _cell,
-        child: FilledButton(
-          key: Key('choicert-answer-${d.name}'),
-          onPressed: () => onPick(d),
-          style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-          child: Icon(choiceGlyphIcon(game.params.glyph, d), size: 28),
-        ),
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.ltr,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _slot(context, ChoiceDirection.up),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _slot(context, ChoiceDirection.left),
-                  const SizedBox(width: 8),
-                  _slot(context, ChoiceDirection.down),
-                  const SizedBox(width: 8),
-                  _slot(context, ChoiceDirection.right),
-                ],
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: DirectionPad(
+          cell: _cell,
+          gap: 8,
+          rowGap: 8,
+          emptyKey: const Key('choicert-empty'),
+          latencyTag: 'Flutter/ChoiceRt',
+          slots: {
+            for (final d in game.activeDirs)
+              PadDirection.values.byName(d.name): DirectionPadAction(
+                key: Key('choicert-answer-${d.name}'),
+                onPressed: () => onPick(d),
+                icon: choiceGlyphIcon(game.params.glyph, d),
               ),
-            ],
-          ),
+          },
         ),
       );
 }

@@ -213,6 +213,10 @@ void main() {
         ('точки', DotsConnectScreen(state: state) as Widget, DotsBoard),
       ]) {
         await openWithRealTime(tester, screen, board);
+        if (board == OneLineBoard) {
+          bad.addAll(faults(tester, code, '$name, настройки'));
+          await tapKey(tester, 'game-start');
+        }
         expect(find.byType(board), findsOneWidget, reason: '$code, $name: экран дошёл до доски');
         expect(tester.takeException(), isNull, reason: '$code, $name: раскладка партии');
         bad.addAll(faults(tester, code, '$name, партия'));

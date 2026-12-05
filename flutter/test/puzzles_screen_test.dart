@@ -3,6 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
@@ -12,6 +15,8 @@ import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/undead_glyph.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
+import 'package:psygames_flutter/shell/warmup_progress.dart';
+import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// ЭКРАН ГОЛОВОЛОМОК ИГРАЕТСЯ НАЖАТИЯМИ, И ДВИЖОК ПОД НИМ — НАСТОЯЩИЙ.
@@ -44,11 +49,10 @@ void main() {
     state = await SharedState.open();
   });
 
-  Future<void> boot(WidgetTester tester, String mode) async {
+  Future<void> boot(WidgetTester tester, String mode, {Widget Function(Widget)? wrap}) async {
     await tester.runAsync(() async {
-      await tester.pumpWidget(MaterialApp(
-        home: PuzzlesScreen(state: state, mode: mode, libraryPath: libPath, seed: 20261011),
-      ));
+      final game = PuzzlesScreen(state: state, mode: mode, libraryPath: libPath, seed: 20261011);
+      await tester.pumpWidget(wrap?.call(game) ?? MaterialApp(home: game));
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -221,7 +225,7 @@ void main() {
    * До этого проба требовала, чтобы решатель ПОДНИМАЛ ступень, — то есть закрепляла
    * дефект: веб (`frontend/app/games/puzzles.tsx`, «разбор») ступень за просмотр ответа
    * не двигает ни вверх, ни вниз, а отчёты тестировщиков 8a1b20d6 и 67561a7f были ровно
-   * про этот исход. Теперь проба держит правильное: ответ показан, «Дальше» есть,
+   * про этот исход. Теперь проба держит правильное: ответ показан, видна кнопка повтора,
    * ступень прежняя, следующая раздача — на той же ступени.
    */
   testWidgets('🔴 «Показать решение» доводит доску до ответа, но ступень не двигает', (tester) async {
@@ -231,15 +235,91 @@ void main() {
     await tester.tap(find.byTooltip('Показать решение'));
     await tester.pump();
 
-    expect(find.byKey(const Key('next')), findsOneWidget, reason: 'ответ показан — дальше идти можно');
+    final retry = find.byKey(const Key('puzzle-solution-retry'));
+    expect(retry, findsOneWidget, reason: 'после разбора доступен повтор');
+    expect(find.byKey(const Key('next')), findsNothing,
+        reason: 'просмотр не открывает следующий уровень');
+    expect(PuzzlesScreen.debugEngine!.status, 1);
     expect(state.get('psygames_puzzles_solo_level_nzt48'), '1',
         reason: 'ступень за просмотр ответа не растёт — как в вебе');
 
-    // «Дальше» раздаёт новую доску той же ступени, а не оставляет решённую.
-    await tester.tap(find.byKey(const Key('next')));
+    await tester.tap(retry);
     await tester.pump();
     expect(find.byKey(const Key('next')), findsNothing);
+    expect(retry, findsNothing);
+    expect(PuzzlesScreen.debugEngine!.status, 0);
     expect(find.text('1/5'), findsOneWidget);
+  });
+
+  testWidgets('Palisade: accessible HUD, then independent retry on the same workout step', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final semantics = tester.ensureSemantics();
+    GamePreset.set({'wu': '1'});
+    addTearDown(GamePreset.clear);
+    final reports = <String>[];
+    SessionReport.sink = (body) async => reports.add(body);
+    addTearDown(() => SessionReport.sink = null);
+    final info = ValueNotifier<WarmupStepInfo?>(
+      const WarmupStepInfo(
+        idx: 1, total: 4, title: 'Частокол',
+        progress: WarmupProgress(active: 1, total: 4, playedSteps: [0]),
+      ),
+    );
+    addTearDown(info.dispose);
+    await boot(tester, 'Palisade', wrap: (game) => MaterialApp(
+      theme: applyUiTemplate(classicShellTheme(Brightness.dark), UiTemplate.aurora),
+      home: WarmupStepFrame(info: info, onSkip: () => fail('retry must not skip'), child: game),
+    ));
+    final level = '${L.t('puzzleHudLevel')}: 1/4';
+    final board = '${L.t('puzzleHudBoard')}: 5×5, области по 5 клеток';
+    expect(find.bySemanticsLabel(level), findsOneWidget);
+    expect(find.bySemanticsLabel(board), findsOneWidget);
+    expect(find.text('5×5 · 5'), findsOneWidget);
+    expect(find.byKey(const Key('warmup-skip-step')), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(L.t('puzzleShowSolution')));
+    await tester.pump();
+    final retry = find.byKey(const Key('puzzle-solution-retry'));
+    expect(find.descendant(of: retry, matching: find.text(L.t('sdkStartOver'))), findsOneWidget);
+    expect(find.text(L.t('fractalSolutionUsed')), findsOneWidget);
+    expect(reports, isEmpty);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(PuzzlesScreen.debugEngine!.status, 0);
+    expect(retry, findsNothing);
+    expect(find.bySemanticsLabel(level), findsOneWidget);
+    final strip = find.byKey(const Key('warmup-position'));
+    expect(tester.widget<WarmupProgressStrip>(strip).progress.segments, [
+      WarmupSegmentState.played, WarmupSegmentState.active,
+      WarmupSegmentState.pending, WarmupSegmentState.pending,
+    ]);
+    expect(find.textContaining('2/4'), findsNothing);
+    expect(reports, isEmpty);
+    semantics.dispose();
+  });
+
+  testWidgets('Rectangles 7×7 trims only the unused engine border', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await boot(tester, 'Rectangles');
+    final board = tester.getRect(find.byKey(const Key('board')));
+    final render = tester.widget<CustomPaint>(
+      find.descendant(of: find.byKey(const Key('board')), matching: find.byType(CustomPaint)).first,
+    ).painter! as PuzzlePainter;
+    final engine = PuzzlesScreen.debugEngine!;
+    final crop = render.viewport!;
+    expect(crop.width, lessThan(engine.size.w * .92));
+    expect(crop.center.dx, closeTo(engine.size.w / 2, 1));
+    expect(crop.center.dy, closeTo(engine.size.h / 2, 1));
+    expect(board.width, greaterThan(375));
+    expect(tester.getRect(find.byKey(const Key('game-field'))).contains(board.center), isTrue);
+    final before = engine.statePos;
+    await tester.dragFrom(board.topLeft + board.size.bottomRight(Offset.zero) * .23,
+        board.size.bottomRight(Offset.zero) * .30);
+    await tester.pump();
+    expect(engine.statePos, greaterThan(before));
   });
 
   /// ⚠️ СРАВНИВАЕТСЯ СОДЕРЖИМОЕ КАДРА, А НЕ ОБЪЕКТ ХУДОЖНИКА. Первая редакция этой

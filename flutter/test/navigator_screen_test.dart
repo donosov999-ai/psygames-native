@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/navigator/strings.dart';
 import 'package:psygames_flutter/games/navigator/types.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/lesson_player.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -101,10 +102,74 @@ void main() {
     return ladder.level;
   }
 
+  testWidgets('три режима видны до старта, старую ступень можно переиграть', (tester) async {
+    GamePreset.set({'hubLevelSetup': '1'});
+    await state.set('psygames_navigator_level_nzt48', '3');
+    await state.set('psygames_navigator_stars_nzt48', '{"1":3,"2":2}');
+    await open(tester, window: const Size(312, 650));
+    expect(find.byKey(const Key('setup-level-stars-2')), findsOneWidget);
+    expect(shown('nav-setup-mode-route-recall'), isTrue);
+    expect(shown('nav-setup-mode-turn-sequence'), isTrue);
+    expect(shown('nav-setup-mode-home-direction'), isTrue);
+    final preview = find.byKey(const Key('nav-setup-field'));
+    expect(preview, findsOneWidget);
+    expect(shown('nav-play'), isFalse);
+    expect(shown('nav-ready'), isFalse);
+    final original = state.snapshot();
+    await tester.tapAt(tester.getCenter(preview));
+    await tester.pump(const Duration(seconds: 20));
+    expect(state.snapshot(), original);
+    expect(reports, isEmpty);
+    await press(tester, 'nav-setup-mode-turn-sequence');
+    final example = tester.widget<NavigatorTurnStudy>(
+      find.descendant(of: preview, matching: find.byType(NavigatorTurnStudy)),
+    ).session;
+    expect(example.phase, NavigatorPhase.rules);
+    expect(example.startedAt, isNull);
+    expect(example.config.level, 2);
+    expect(
+      find.descendant(of: preview, matching: find.byType(Icon)),
+      findsNWidgets(example.round.turns.length),
+    );
+    expect(state.get('psygames_navigator_level_nzt48'), '3');
+    await press(tester, 'nav-start');
+    expect(preview, findsNothing);
+    final playing = tester.widget<NavigatorTurnStudy>(
+      find.byType(NavigatorTurnStudy),
+    ).session;
+    expect(playing.config.seed, isNot(example.config.seed));
+    expect(playing.phase, NavigatorPhase.study);
+    await press(tester, 'nav-ready');
+    for (var i = 0; i < 5 && shown('nav-continue'); i++) {
+      await press(tester, 'nav-continue');
+    }
+    expect(shown('nav-swipe'), isTrue);
+    expect(shown('setup-level-trail'), isFalse);
+    expect(LevelLadder.current?.level, 2);
+    expect(state.get('psygames_navigator_level_nzt48'), '3');
+    expect(reports, isEmpty);
+  });
+
+  testWidgets('зарядка открывает указанный маршрут сразу, без настроек хаба', (tester) async {
+    GamePreset.set({
+      'wu': '1',
+      'mode': 'turn-sequence',
+      'level': '2',
+      'hubLevelSetup': '1',
+    });
+    await open(tester);
+    expect(shown('nav-start'), isFalse);
+    expect(shown('nav-setup-field'), isFalse);
+    expect(shown('setup-level-trail'), isFalse);
+    expect(shown('nav-play'), isTrue);
+    expect(shown('nav-ready'), isTrue);
+  });
+
   testWidgets('🔴 «Маршрут» клавишами: верный путь засчитан, лестница шагнула, партия ушла в статистику',
       (tester) async {
     await open(tester);
     expect(shown('nav-rules'), isTrue);
+    expect(shown('setup-level-trail'), isTrue, reason: 'прямой вход тоже показывает главную');
     await toRecall(tester);
     final round = roundFor(1);
     expect(round.mode, NavigatorMode.routeRecall);
@@ -119,10 +184,30 @@ void main() {
     expect(reports.single['game_type'], 'navigator');
     expect(reports.single['mode'], 'route-recall');
     expect(reports.single['errors'], 0);
+    expect(LevelLadder.current?.lastUnlock, (from: 1, to: 2, stars: 3));
+    expect(shown('level-result-stars'), isTrue);
     expect(await storedLevel(), 2, reason: 'пройденная ступень поднимает лестницу');
     expect(find.byKey(const Key('level-result-next')), findsOneWidget, reason: 'итог — общий каркаса');
     await press(tester, 'level-result-next');
-    expect(shown('nav-rules'), isTrue, reason: 'следующая партия начинается с правил');
+    expect(shown('nav-ready'), isTrue, reason: 'следующая ступень начинает изучение без ещё одного нажатия');
+  });
+
+  testWidgets('верный маршрут после разбора не даёт победу и звёзды', (tester) async {
+    await open(tester);
+    await toRecall(tester);
+    LessonUsed.mark();
+    final round = roundFor(1);
+    for (final d in round.routeDirections) {
+      await tester.sendKeyEvent(arrows[rotateCardinal(d, round.mapRotation)]!);
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
+    expect(shown('level-result-stars'), isFalse);
+    expect(shown('level-result-next'), isTrue, reason: 'можно сыграть заново');
+    expect(LevelLadder.current?.lastUnlock, isNull);
+    expect(await storedLevel(), 1);
+    expect(reports, hasLength(1));
   });
 
   testWidgets('🔴 свайп отвечает так же, как клавиша; короткий не засчитан, неверный — лишний шаг', (tester) async {
@@ -219,7 +304,7 @@ void main() {
     expect(round.mode, NavigatorMode.homeDirection);
     for (final h in HomeSector.values) {
       expect(shown('nav-choice-${h.wire}'), isTrue, reason: 'кнопка ${h.wire}');
-      expect(find.text(nav.home(h)), findsOneWidget, reason: 'подпись ${h.wire} — из словаря модуля');
+      expect(find.byTooltip(nav.home(h)), findsOneWidget, reason: 'подпись ${h.wire} — из словаря модуля');
     }
     await press(tester, 'nav-choice-${rotateHomeSector(round.correctHomeSector, round.mapRotation).wire}');
     expect(reports, hasLength(1));
@@ -333,6 +418,21 @@ void main() {
     final field = tester.getRect(find.byKey(const Key('game-field')));
     final last = tester.getRect(find.byKey(const Key('nav-choice-west')));
     expect(last.bottom, lessThanOrEqualTo(field.bottom + 0.5), reason: 'кнопки ответа не уходят под край поля');
+  });
+
+  testWidgets('без крестовины маршрут можно ответить свайпом прямо по карте', (tester) async {
+    await state.set('psygames_direction_controls_navigator', '0');
+    await open(tester, window: const Size(360, 640));
+    await toRecall(tester);
+    expect(shown('nav-choice-north'), isFalse);
+    final map = find.byKey(const Key('nav-map-swipe'));
+    expect(map.hitTestable(), findsOneWidget);
+    final round = roundFor(1);
+    for (final d in round.routeDirections) {
+      await tester.drag(map, swipeFor(rotateCardinal(d, round.mapRotation)));
+      await tester.pump();
+    }
+    expect(reports.single['errors'], 0);
   });
 
   testWidgets('🔴 время паузы не входит в длительность партии', (tester) async {

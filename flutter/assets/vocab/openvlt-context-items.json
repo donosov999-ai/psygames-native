@@ -1,0 +1,955 @@
+{
+  "source": "https://docs.google.com/spreadsheets/d/1wxez5KNW7ZC1i4RUjbj1F8gqZOY9eopW07FesHAfx4M/export?format=csv&gid=2015164192",
+  "sha256": "72bdfc585f6b759882440f4bda7ca6a1e146c66ca2b817012de29a35f999ebf7",
+  "sourceRows": 136,
+  "omitted": {
+    "duplicate label": 1
+  },
+  "items": [
+    {
+      "id": "67190",
+      "answer": "WORLD",
+      "level": "A0",
+      "sentence": "The ___ is big.",
+      "hint": "the earth and everything on it"
+    },
+    {
+      "id": "49360",
+      "answer": "NEW",
+      "level": "A0",
+      "sentence": "She bought a ___ car yesterday.",
+      "hint": "not old"
+    },
+    {
+      "id": "49915",
+      "answer": "COUNTRY",
+      "level": "A0",
+      "sentence": "Russia is a big ___.",
+      "hint": "a land ruled by its own leaders"
+    },
+    {
+      "id": "1489",
+      "answer": "START",
+      "level": "A0",
+      "sentence": "Let's ___ working now.",
+      "hint": "to begin to do something"
+    },
+    {
+      "id": "28958",
+      "answer": "FOOD",
+      "level": "A0",
+      "sentence": "We need ___ to live and stay healthy.",
+      "hint": "the things that people and animals eat"
+    },
+    {
+      "id": "43542",
+      "answer": "FAMILY",
+      "level": "A0",
+      "sentence": "There are four people in my ___.",
+      "hint": "people who are related"
+    },
+    {
+      "id": "27561",
+      "answer": "BUY",
+      "level": "A0",
+      "sentence": "I want to ___ a new book.",
+      "hint": "to get something by paying money"
+    },
+    {
+      "id": "14013",
+      "answer": "CAR",
+      "level": "A0",
+      "sentence": "The ___ is new.",
+      "hint": "a road vehicle with four wheels"
+    },
+    {
+      "id": "49769",
+      "answer": "PERSON",
+      "level": "A0",
+      "sentence": "She is a happy ___.",
+      "hint": "a man, woman or child"
+    },
+    {
+      "id": "6653",
+      "answer": "MONTH",
+      "level": "A0",
+      "sentence": "A ___ has about 30 days.",
+      "hint": "one of the twelve periods in a year"
+    },
+    {
+      "id": "68182",
+      "answer": "ANIMAL",
+      "level": "A0",
+      "sentence": "A dog is an ___.",
+      "hint": "a living organism that can move and consume food"
+    },
+    {
+      "id": "2997",
+      "answer": "LIVE",
+      "level": "A0",
+      "sentence": "They ___ in a small house.",
+      "hint": "to have your home in a place"
+    },
+    {
+      "id": "56529",
+      "answer": "MINUTE",
+      "level": "A0",
+      "sentence": "I will come in one ___.",
+      "hint": "a time of sixty seconds"
+    },
+    {
+      "id": "49767",
+      "answer": "PARENT",
+      "level": "A0",
+      "sentence": "I am the ___ of two small children.",
+      "hint": "a father or mother"
+    },
+    {
+      "id": "95883",
+      "answer": "EASY",
+      "level": "A0",
+      "sentence": "The game was ___.",
+      "hint": "not hard to do"
+    },
+    {
+      "id": "51838",
+      "answer": "INTERNATIONAL",
+      "level": "A1",
+      "sentence": "She goes to an ___ school.",
+      "hint": "in or from different countries"
+    },
+    {
+      "id": "69852",
+      "answer": "FATHER",
+      "level": "A0",
+      "sentence": "My ___ helps me with my schoolwork.",
+      "hint": "a male parent"
+    },
+    {
+      "id": "37724",
+      "answer": "SCIENTIST",
+      "level": "A2",
+      "sentence": "The ___ studies how the world works.",
+      "hint": "a person who is trained in science"
+    },
+    {
+      "id": "73815",
+      "answer": "DIFFICULT",
+      "level": "A1",
+      "sentence": "The book was ___ to read.",
+      "hint": "hard"
+    },
+    {
+      "id": "49755",
+      "answer": "HAIR",
+      "level": "A1",
+      "sentence": "She has long ___.",
+      "hint": "a thread-like strand on the skin"
+    },
+    {
+      "id": "48310",
+      "answer": "LANGUAGE",
+      "level": "A1",
+      "sentence": "We use ___ to talk.",
+      "hint": "a way of communicating using words or symbols"
+    },
+    {
+      "id": "51336",
+      "answer": "SHIP",
+      "level": "A2",
+      "sentence": "She traveled on a large ___.",
+      "hint": "a large boat for long distance travel"
+    },
+    {
+      "id": "38741",
+      "answer": "MACHINE",
+      "level": "A2",
+      "sentence": "The ___ helps us do work faster.",
+      "hint": "a device that uses power to work"
+    },
+    {
+      "id": "61778",
+      "answer": "PHOTO",
+      "level": "A1",
+      "sentence": "He took a ___ of the girl.",
+      "hint": "a picture"
+    },
+    {
+      "id": "39059",
+      "answer": "BEACH",
+      "level": "A2",
+      "sentence": "We walked on the ___ near the water.",
+      "hint": "an area of sand beside the sea"
+    },
+    {
+      "id": "20607",
+      "answer": "WHITE",
+      "level": "A0",
+      "sentence": "The light is ___.",
+      "hint": "the color of fresh snow and milk"
+    },
+    {
+      "id": "4383",
+      "answer": "PAST",
+      "level": "A2",
+      "sentence": "She often thinks about the ___.",
+      "hint": "the time that existed before now"
+    },
+    {
+      "id": "43140",
+      "answer": "ANSWER",
+      "level": "A1",
+      "sentence": "She asked a question, and he gave an ___.",
+      "hint": "a response to a question"
+    },
+    {
+      "id": "43723",
+      "answer": "MUSEUM",
+      "level": "A2",
+      "sentence": "We visit the ___ to see art.",
+      "hint": "a place that shows important objects"
+    },
+    {
+      "id": "50094",
+      "answer": "PEOPLE",
+      "level": "A0",
+      "sentence": "There are four ___ in my family.",
+      "hint": "everyone who belongs to a nation or race"
+    },
+    {
+      "id": "100109",
+      "answer": "TEST",
+      "level": "A1",
+      "sentence": "The ___ was very difficult.",
+      "hint": "a set of questions measuring skill"
+    },
+    {
+      "id": "2821",
+      "answer": "TASK",
+      "level": "A2",
+      "sentence": "She finished the ___ early.",
+      "hint": "a piece of work that must be done"
+    },
+    {
+      "id": "17882",
+      "answer": "PREFER",
+      "level": "A2",
+      "sentence": "I ___ tea to coffee in the morning.",
+      "hint": "to like more than something else"
+    },
+    {
+      "id": "46736",
+      "answer": "EMERGENCY",
+      "level": "A2",
+      "sentence": "Walk towards the exit if there is an ___.",
+      "hint": "a situation that needs immediate action"
+    },
+    {
+      "id": "40576",
+      "answer": "GIFT",
+      "level": "A2",
+      "sentence": "She gave him a ___ for his birthday.",
+      "hint": "something given to a person"
+    },
+    {
+      "id": "49782",
+      "answer": "MODERN",
+      "level": "A2",
+      "sentence": "The house is very ___.",
+      "hint": "belonging to the present time"
+    },
+    {
+      "id": "97123",
+      "answer": "PARK",
+      "level": "A1",
+      "sentence": "The ___ has a big field.",
+      "hint": "area designed for specific use"
+    },
+    {
+      "id": "47019",
+      "answer": "MIDDLE",
+      "level": "A2",
+      "sentence": "The table is in the ___ of the room.",
+      "hint": "the center part of something"
+    },
+    {
+      "id": "45340",
+      "answer": "DRIVER",
+      "level": "A2",
+      "sentence": "The ___ stops the car at the red light.",
+      "hint": "someone who operates a vehicle"
+    },
+    {
+      "id": "45141",
+      "answer": "HUNGRY",
+      "level": "B1",
+      "sentence": "We ate a lot because he was ___.",
+      "hint": "needing or wanting to eat"
+    },
+    {
+      "id": "80492",
+      "answer": "ADULT",
+      "level": "A2",
+      "sentence": "The child will become an ___ in a few years.",
+      "hint": "a person or animal that is fully grown"
+    },
+    {
+      "id": "12233",
+      "answer": "PLASTIC",
+      "level": "A2",
+      "sentence": "The toy is made of ___.",
+      "hint": "a light, strong material used to make many things"
+    },
+    {
+      "id": "47860",
+      "answer": "FESTIVAL",
+      "level": "B1",
+      "sentence": "The music ___ happens every summer.",
+      "hint": "a set of special events and performances"
+    },
+    {
+      "id": "41334",
+      "answer": "OWNER",
+      "level": "A2",
+      "sentence": "The dog ran to its ___ when called.",
+      "hint": "a person who owns something"
+    },
+    {
+      "id": "18858",
+      "answer": "SEAT",
+      "level": "A1",
+      "sentence": "Please take a ___.",
+      "hint": "a place where a person can sit"
+    },
+    {
+      "id": "69357",
+      "answer": "LAND",
+      "level": "A1",
+      "sentence": "The ___ in Tokyo is expensive.",
+      "hint": "the solid surface of the Earth"
+    },
+    {
+      "id": "16972",
+      "answer": "WALL",
+      "level": "A1",
+      "sentence": "There is a picture on the ___.",
+      "hint": "the sides of a room or building"
+    },
+    {
+      "id": "18062",
+      "answer": "CAREFUL",
+      "level": "A2",
+      "sentence": "Be ___ when you cross the busy street.",
+      "hint": "giving much attention to avoid mistakes"
+    },
+    {
+      "id": "14099",
+      "answer": "APARTMENT",
+      "level": "A2",
+      "sentence": "She lives in a small ___.",
+      "hint": "a set of rooms that is used as a home"
+    },
+    {
+      "id": "69535",
+      "answer": "COAST",
+      "level": "B1",
+      "sentence": "They watched the boats from the ___.",
+      "hint": "a land area next to a sea"
+    },
+    {
+      "id": "48036",
+      "answer": "THROW",
+      "level": "A1",
+      "sentence": "He can ___ the ball very far.",
+      "hint": "to send an object through the air"
+    },
+    {
+      "id": "47130",
+      "answer": "SLOWLY",
+      "level": "A2",
+      "sentence": "She walked ___ down the street.",
+      "hint": "in an unhurried manner"
+    },
+    {
+      "id": "48174",
+      "answer": "IMMEDIATELY",
+      "level": "A2",
+      "sentence": "We must leave ___.",
+      "hint": "without any delay or distance"
+    },
+    {
+      "id": "5365",
+      "answer": "COMPETE",
+      "level": "B1",
+      "sentence": "They ___ to win the race every year.",
+      "hint": "to try to do better than others"
+    },
+    {
+      "id": "38725",
+      "answer": "DAILY",
+      "level": "A2",
+      "sentence": "She reads the ___ news with her morning coffee.",
+      "hint": "happening every day"
+    },
+    {
+      "id": "70907",
+      "answer": "FLOOR",
+      "level": "A0",
+      "sentence": "Please clean the ___.",
+      "hint": "the part of a room you stand on"
+    },
+    {
+      "id": "11995",
+      "answer": "DRAGON",
+      "level": "B2",
+      "sentence": "I see a ___ breathing fire at me.",
+      "hint": "imaginary animal with wings and fire coming out of his mouth"
+    },
+    {
+      "id": "69486",
+      "answer": "VIRUS",
+      "level": "B1",
+      "sentence": "The ___ made many people sick last winter.",
+      "hint": "a tiny living thing that causes disease"
+    },
+    {
+      "id": "97530",
+      "answer": "FRONT",
+      "level": "A2",
+      "sentence": "The ___ door of the house is open.",
+      "hint": "being the foremost part"
+    },
+    {
+      "id": "51380",
+      "answer": "PROVINCE",
+      "level": "B2",
+      "sentence": "It is the largest ___ in China.",
+      "hint": "area in a country with a government"
+    },
+    {
+      "id": "17246",
+      "answer": "SMILE",
+      "level": "A2",
+      "sentence": "They ___ at the camera.",
+      "hint": "to show happiness on your face"
+    },
+    {
+      "id": "50540",
+      "answer": "LEAF",
+      "level": "B1",
+      "sentence": "The ___ fell from the tree.",
+      "hint": "the flat and green parts of a plant"
+    },
+    {
+      "id": "47912",
+      "answer": "TELEVISION",
+      "level": "A1",
+      "sentence": "We watch the news on ___.",
+      "hint": "the system of broadcasting videos"
+    },
+    {
+      "id": "14725",
+      "answer": "EXCELLENT",
+      "level": "A2",
+      "sentence": "The student's homework was ___.",
+      "hint": "very good or having high quality"
+    },
+    {
+      "id": "11069",
+      "answer": "FAST",
+      "level": "B1",
+      "sentence": "The car moves ___.",
+      "hint": "with a lot of speed"
+    },
+    {
+      "id": "101205",
+      "answer": "WINE",
+      "level": "A1",
+      "sentence": "She drinks ___ with dinner every night.",
+      "hint": "an alcoholic drink made from grapes"
+    },
+    {
+      "id": "19809",
+      "answer": "EQUAL",
+      "level": "A2",
+      "sentence": "Each team has an ___ number of people.",
+      "hint": "same in amount, degree or quality"
+    },
+    {
+      "id": "36827",
+      "answer": "HONEST",
+      "level": "B1",
+      "sentence": "She is always ___ when she talks.",
+      "hint": "truthful"
+    },
+    {
+      "id": "57231",
+      "answer": "LIP",
+      "level": "A2",
+      "sentence": "He cut his bottom ___.",
+      "hint": "Mouth edge."
+    },
+    {
+      "id": "45147",
+      "answer": "UNCLE",
+      "level": "A2",
+      "sentence": "This ___ is my mom's brother.",
+      "hint": "the brother of one's mother or father"
+    },
+    {
+      "id": "46162",
+      "answer": "INSPIRATION",
+      "level": "B2",
+      "sentence": "My father is the biggest ___ in my life.",
+      "hint": "something that helps you do things"
+    },
+    {
+      "id": "82518",
+      "answer": "UNUSUAL",
+      "level": "B1",
+      "sentence": "The color of her eyes is ___.",
+      "hint": "not normal or common"
+    },
+    {
+      "id": "57041",
+      "answer": "GRASS",
+      "level": "B1",
+      "sentence": "The park has a lot of ___ to play on.",
+      "hint": "plants that have narrow green leaves"
+    },
+    {
+      "id": "47053",
+      "answer": "CORRUPTION",
+      "level": "B2",
+      "sentence": "The president reduced government ___.",
+      "hint": "dishonest behavior by powerful people"
+    },
+    {
+      "id": "236599",
+      "answer": "JOKE",
+      "level": "B1",
+      "sentence": "The ___ made him laugh.",
+      "hint": "something done to make people laugh"
+    },
+    {
+      "id": "34369",
+      "answer": "RECIPE",
+      "level": "B1",
+      "sentence": "Follow the ___ to make a great cake.",
+      "hint": "a procedure to follow when cooking"
+    },
+    {
+      "id": "50085",
+      "answer": "FRIENDSHIP",
+      "level": "B2",
+      "sentence": "Their ___ lasted for many years.",
+      "hint": "a relationship between close people"
+    },
+    {
+      "id": "45667",
+      "answer": "SYMBOL",
+      "level": "B1",
+      "sentence": "The heart is a ___ of love.",
+      "hint": "one that represents a larger quality"
+    },
+    {
+      "id": "43625",
+      "answer": "SHOUT",
+      "level": "B1",
+      "sentence": "He had to ___ because the music was loud.",
+      "hint": "to talk in a loud voice"
+    },
+    {
+      "id": "20976",
+      "answer": "POLITICIAN",
+      "level": "A2",
+      "sentence": "The ___ works hard to help the people.",
+      "hint": "a person who is active in the government"
+    },
+    {
+      "id": "53239",
+      "answer": "VIRTUAL",
+      "level": "B2",
+      "sentence": "She took a ___ tour of the museum.",
+      "hint": "existing online or on a computer"
+    },
+    {
+      "id": "36188",
+      "answer": "BEST",
+      "level": "A1",
+      "sentence": "She is the ___ teacher.",
+      "hint": "in the greatest degree or most"
+    },
+    {
+      "id": "36999",
+      "answer": "INSTRUMENT",
+      "level": "B1",
+      "sentence": "She plays an ___ in the school band.",
+      "hint": "something used to create music"
+    },
+    {
+      "id": "27213",
+      "answer": "BOOST",
+      "level": "B1",
+      "sentence": "Good sleep can ___ your energy.",
+      "hint": "to increase or make something better"
+    },
+    {
+      "id": "51093",
+      "answer": "TRIGGER",
+      "level": "B2",
+      "sentence": "Smoke from the fire will ___ the alarm.",
+      "hint": "to cause to start or happen"
+    },
+    {
+      "id": "37119",
+      "answer": "EMPTY",
+      "level": "A2",
+      "sentence": "The refrigerator is ___.",
+      "hint": "having nothing inside or on it"
+    },
+    {
+      "id": "14901",
+      "answer": "INTERACT",
+      "level": "B2",
+      "sentence": "It's healthy to ___ with other children.",
+      "hint": "to communicate or do things with others"
+    },
+    {
+      "id": "50246",
+      "answer": "ROMANTIC",
+      "level": "B1",
+      "sentence": "They had a ___ dinner on their anniversary.",
+      "hint": "making you have feelings of love"
+    },
+    {
+      "id": "221",
+      "answer": "SANCTION",
+      "level": "B2",
+      "sentence": "The country faced economic ___.",
+      "hint": "an action taken to force a country to obey laws"
+    },
+    {
+      "id": "51413",
+      "answer": "SHINE",
+      "level": "B2",
+      "sentence": "The stars ___ bright in the night sky.",
+      "hint": "to make or produce a bright light"
+    },
+    {
+      "id": "36224",
+      "answer": "LOST",
+      "level": "A2",
+      "sentence": "We got ___ in the big city without a map.",
+      "hint": "not knowing where you are"
+    },
+    {
+      "id": "52264",
+      "answer": "SUSPEND",
+      "level": "B2",
+      "sentence": "The school will ___ classes during the snowstorm.",
+      "hint": "to stop for a period of time"
+    },
+    {
+      "id": "39132",
+      "answer": "STRANGER",
+      "level": "B1",
+      "sentence": "A ___ is a person that you don't know.",
+      "hint": "someone you have never met before"
+    },
+    {
+      "id": "37736",
+      "answer": "PACKAGE",
+      "level": "B1",
+      "sentence": "So, I want a flight and hotel ___.",
+      "hint": "related things bought together"
+    },
+    {
+      "id": "94248",
+      "answer": "PRIVATE",
+      "level": "B2",
+      "sentence": "The school is ___, not run by the government.",
+      "hint": "not paid for or controlled by the government"
+    },
+    {
+      "id": "23464",
+      "answer": "WEIGH",
+      "level": "B1",
+      "sentence": "To find out how heavy it is, you need to ___ it.",
+      "hint": "to measure heaviness"
+    },
+    {
+      "id": "50508",
+      "answer": "CHART",
+      "level": "B1",
+      "sentence": "The ___ shows the number of cars sold each year.",
+      "hint": "information displayed in a table or list"
+    },
+    {
+      "id": "11660",
+      "answer": "COLLAPSE",
+      "level": "B2",
+      "sentence": "The snow caused the bridge to ___.",
+      "hint": "to fall down or break into pieces"
+    },
+    {
+      "id": "12868",
+      "answer": "DEDICATE",
+      "level": "B2",
+      "sentence": "They ___ their time to help others in need.",
+      "hint": "to completely give energy and time"
+    },
+    {
+      "id": "44785",
+      "answer": "VALUABLE",
+      "level": "B1",
+      "sentence": "Time is a ___ resource.",
+      "hint": "being important"
+    },
+    {
+      "id": "46525",
+      "answer": "PRODUCTIVE",
+      "level": "B2",
+      "sentence": "That was a really ___ meeting.",
+      "hint": "doing and achieving a lot of work"
+    },
+    {
+      "id": "41459",
+      "answer": "CAMPUS",
+      "level": "B1",
+      "sentence": "The university has a nice ___.",
+      "hint": "the grounds of a university or school"
+    },
+    {
+      "id": "59976",
+      "answer": "ANXIETY",
+      "level": "B1",
+      "sentence": "He has a lot of ___ about the test tomorrow.",
+      "hint": "a feeling of worry or distress about the future"
+    },
+    {
+      "id": "11183",
+      "answer": "CLIP",
+      "level": "B1",
+      "sentence": "They watched a ___ from the movie online.",
+      "hint": "a short part of a video"
+    },
+    {
+      "id": "25657",
+      "answer": "POT",
+      "level": "B1",
+      "sentence": "She put the plant in a ___ by the window.",
+      "hint": "a container designed to hold or store something"
+    },
+    {
+      "id": "38007",
+      "answer": "DOWNTOWN",
+      "level": "B2",
+      "sentence": "The ___ area is busy with shops and people.",
+      "hint": "the main business district or center of a town or city"
+    },
+    {
+      "id": "17099",
+      "answer": "INTEGRATE",
+      "level": "B2",
+      "sentence": "We need to ___ new ideas into our plan.",
+      "hint": "to combine things to form something"
+    },
+    {
+      "id": "19207",
+      "answer": "GALLERY",
+      "level": "B1",
+      "sentence": "The art ___ is full of beautiful paintings.",
+      "hint": "a room or building showing art"
+    },
+    {
+      "id": "31497",
+      "answer": "RATE",
+      "level": "B2",
+      "sentence": "They will ___ the movie after they watch it.",
+      "hint": "to consider or review something"
+    },
+    {
+      "id": "62021",
+      "answer": "CIVILIZATION",
+      "level": "B2",
+      "sentence": "Modern ___ supports art and science.",
+      "hint": "an organized society of highly developed culture"
+    },
+    {
+      "id": "48381",
+      "answer": "REPLY",
+      "level": "B1",
+      "sentence": "She will ___ to your email.",
+      "hint": "to give an answer"
+    },
+    {
+      "id": "71663",
+      "answer": "WISE",
+      "level": "B2",
+      "sentence": "He makes ___ decisions.",
+      "hint": "having good judgment"
+    },
+    {
+      "id": "25834",
+      "answer": "WITNESS",
+      "level": "B2",
+      "sentence": "I want to ___ the event with my own eyes.",
+      "hint": "to see something happen"
+    },
+    {
+      "id": "12932",
+      "answer": "LOCK",
+      "level": "B1",
+      "sentence": "Please remember to ___ the door when you leave.",
+      "hint": "to close something with a key"
+    },
+    {
+      "id": "88813",
+      "answer": "CLASSIC",
+      "level": "B1",
+      "sentence": "Pizza is a ___ party food.",
+      "hint": "very typical"
+    },
+    {
+      "id": "47893",
+      "answer": "INTERVIEW",
+      "level": "B1",
+      "sentence": "I used English to ___ my foreign guests.",
+      "hint": "to ask questions to get information"
+    },
+    {
+      "id": "39162",
+      "answer": "STRAIGHT",
+      "level": "B1",
+      "sentence": "The road is long and ___ with no turns.",
+      "hint": "free from curves or angles"
+    },
+    {
+      "id": "44594",
+      "answer": "SAVINGS",
+      "level": "B1",
+      "sentence": "She put her ___ in the bank.",
+      "hint": "a fund of money put by as a reserve"
+    },
+    {
+      "id": "68094",
+      "answer": "MIRACLE",
+      "level": "B2",
+      "sentence": "It's a ___ she recovered from her illness.",
+      "hint": "an amazing or unusual event or thing"
+    },
+    {
+      "id": "50309",
+      "answer": "DISCRIMINATION",
+      "level": "B2",
+      "sentence": "People fight against ___ every day.",
+      "hint": "the unfair treatment of some people"
+    },
+    {
+      "id": "50070",
+      "answer": "INTERPRET",
+      "level": "B2",
+      "sentence": "You can ___ the poem in many ways.",
+      "hint": "to understand something in a particular way"
+    },
+    {
+      "id": "46819",
+      "answer": "FREQUENCY",
+      "level": "B2",
+      "sentence": "The ___ of rain in April is very high.",
+      "hint": "the number of times something happens"
+    },
+    {
+      "id": "19956",
+      "answer": "TIGHT",
+      "level": "B1",
+      "sentence": "The shirt is too ___ to wear comfortably.",
+      "hint": "fitting very closely"
+    },
+    {
+      "id": "39642",
+      "answer": "NARROW",
+      "level": "B1",
+      "sentence": "The street is too ___ for two cars to pass.",
+      "hint": "having a small width"
+    },
+    {
+      "id": "39468",
+      "answer": "OCCASIONALLY",
+      "level": "B1",
+      "sentence": "She ___ visits her friend on the weekend.",
+      "hint": "in a manner that happens sometimes"
+    },
+    {
+      "id": "99723",
+      "answer": "ASSEMBLY",
+      "level": "B2",
+      "sentence": "The school held an ___ in the main hall.",
+      "hint": "people gathered for a purpose"
+    },
+    {
+      "id": "48791",
+      "answer": "PRESIDENCY",
+      "level": "B2",
+      "sentence": "His ___ changed the country's path forever.",
+      "hint": "the job or the period of being a country's leader"
+    },
+    {
+      "id": "49541",
+      "answer": "HANDFUL",
+      "level": "B2",
+      "sentence": "She took a ___ of nuts from the bowl.",
+      "hint": "a small quantity or amount of something"
+    },
+    {
+      "id": "97117",
+      "answer": "COPYRIGHT",
+      "level": "B2",
+      "sentence": "The artist has the ___ for her new painting.",
+      "hint": "the exclusive right to make copies of art work"
+    },
+    {
+      "id": "38425",
+      "answer": "EXTENSION",
+      "level": "B2",
+      "sentence": "She asked for an ___ because she was sick.",
+      "hint": "the act of making something longer or larger"
+    },
+    {
+      "id": "46495",
+      "answer": "SWING",
+      "level": "B2",
+      "sentence": "The child loves to play on the ___ at the park.",
+      "hint": "a hanging seat that moves back and forth"
+    },
+    {
+      "id": "49587",
+      "answer": "SIGNIFICANCE",
+      "level": "B2",
+      "sentence": "It was moment of great ___.",
+      "hint": "the importance of something"
+    },
+    {
+      "id": "38888",
+      "answer": "LEAD",
+      "level": "B2",
+      "sentence": "She was the ___ in the school play.",
+      "hint": "the main part or role in a play or show"
+    },
+    {
+      "id": "9422",
+      "answer": "PREDICTION",
+      "level": "B2",
+      "sentence": "Her ___ about the weather was accurate.",
+      "hint": "a statement about what might happen in the future"
+    },
+    {
+      "id": "35672",
+      "answer": "SILENT",
+      "level": "B2",
+      "sentence": "I can be as ___ as a snake.",
+      "hint": "without making any sound"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// НАСТРОЙКА СТРУПА НА МАЛЫХ ЭКРАНАХ: с L5 под строкой уровня встаёт ещё одна — доля проб
 /// с другим правилом (задача 8a507e76). На L15 обе строки самые длинные; длиннее всего они
 /// на немецком и хинди. Проверяется, что новая строка и «Начать» остаются на экране, а
-/// переполнения нет (его Flutter сам роняет исключением). Карточка правила уровня здесь
+/// переполнения нет, а параметры доступны прокруткой без сдвига кнопки. Карточка правила здесь
 /// выключена: она честно всплывает при входе на L15, но проба — про сам экран настройки.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -29,9 +29,14 @@ void main() {
         await tester.pumpAndSettle();
         final line = find.byKey(const Key('stroop-switch-line'));
         expect(line, findsOneWidget, reason: 'на L15 строки о смене правила нет');
-        expect(tester.getRect(line).bottom, lessThanOrEqualTo(size.height), reason: 'строка ушла за край');
         final start = find.text(L.t('start'));
-        expect(tester.getRect(start).bottom, lessThanOrEqualTo(size.height), reason: '«Начать» ушла за край');
+        expect(start.hitTestable(), findsOneWidget);
+        final button = tester.getRect(start);
+        await tester.ensureVisible(line);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(line).bottom, lessThan(button.top));
+        expect(tester.getRect(start), button);
+        expect(start.hitTestable(), findsOneWidget);
       });
     }
   }

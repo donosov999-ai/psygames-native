@@ -132,21 +132,23 @@ class AuroraTabHeader extends StatelessWidget {
     required this.route,
     required this.title,
     this.subtitle = '',
-    this.titleWidget,
     this.pet,
     this.onOpen,
     this.petKey,
     this.settingsKey,
     this.subtitleKey,
     this.leading,
+    this.trailingAction,
+    this.maxTitleLines = 2,
   });
   final String route;
   final String title;
   final String subtitle;
-  final Widget? titleWidget;
 
   /// Nested hubs share the root chrome, but retain their ordinary Back action.
   final Widget? leading;
+  final Widget? trailingAction;
+  final int maxTitleLines;
   final Widget? pet;
   final ValueChanged<String>? onOpen;
   final Key? petKey, settingsKey, subtitleKey;
@@ -156,7 +158,11 @@ class AuroraTabHeader extends StatelessWidget {
     height: 1.2,
     fontWeight: FontWeight.w700,
   );
-  static double titleHeight(BuildContext context, double width) {
+  static double titleHeight(
+    BuildContext context,
+    double width, {
+    bool compact = false,
+  }) {
     var height = MediaQuery.textScalerOf(context).scale(28) * 1.2;
     for (final key in [
       'home',
@@ -173,34 +179,49 @@ class AuroraTabHeader extends StatelessWidget {
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
         maxLines: 2,
-      )..layout(maxWidth: math.max(40, width - 136));
+      )..layout(maxWidth: math.max(40, width - (compact ? 144 : 136)));
       height = math.max(height, painter.height);
       painter.dispose();
     }
     return height;
   }
 
-  static double height(BuildContext context, double width) => math.max(
-    104,
-    20 +
-        titleHeight(context, width) +
-        4 +
-        MediaQuery.textScalerOf(context).scale(14) * 2.5 +
-        10,
+  static double height(
+    BuildContext context,
+    double width, {
+    bool compact = false,
+    bool hasSubtitle = true,
+  }) => _layoutHeight(
+    context,
+    titleHeight(context, width, compact: compact),
+    compact: compact,
+    hasSubtitle: hasSubtitle,
   );
+
+  static double _layoutHeight(
+    BuildContext context,
+    double titleSlot, {
+    required bool compact,
+    required bool hasSubtitle,
+  }) {
+    final subtitleHeight = 4 + MediaQuery.textScalerOf(context).scale(14) * 2.5;
+    if (!compact) return math.max(104, 30 + titleSlot + subtitleHeight);
+    return 20 + math.max(48, titleSlot + (hasSubtitle ? subtitleHeight : 0));
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final dark = Theme.of(context).brightness == Brightness.dark;
       final crystal = CrystalPalette.of(context);
-      final text =
-          crystal?.foreground ?? Theme.of(context).colorScheme.onSurface;
-      final secondary =
-          crystal?.foreground.withValues(alpha: .8) ??
-          Theme.of(context).colorScheme.onSurfaceVariant;
+      // The route drives entry motion, not the chrome style. Nested hubs
+      // retain room for their Back action.
+      final compact = leading == null;
+      final colors = AuroraChromeColors.of(context);
+      final text = colors.ink;
+      final secondary = colors.secondaryInk;
       final open = onOpen ?? TabChromeHost.open;
-      var titleSlot = titleHeight(context, box.maxWidth);
+      var titleSlot = titleHeight(context, box.maxWidth, compact: compact);
       if (leading != null) {
         final painter = TextPainter(
           text: TextSpan(
@@ -209,8 +230,10 @@ class AuroraTabHeader extends StatelessWidget {
           ),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
-          maxLines: 2,
-        )..layout(maxWidth: math.max(40, box.maxWidth - 188));
+          maxLines: maxTitleLines,
+        )..layout(
+          maxWidth: math.max(40, box.maxWidth - 188),
+        );
         titleSlot = math.max(titleSlot, painter.height);
         painter.dispose();
       }
@@ -220,13 +243,18 @@ class AuroraTabHeader extends StatelessWidget {
             tooltip: label,
             onPressed: open == null ? null : () => open(destination),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            constraints: BoxConstraints.tightFor(
+              width: compact ? 48 : 44,
+              height: compact ? 48 : 44,
+            ),
             icon: child,
           );
       final content = Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 12, 10),
+        padding: EdgeInsetsDirectional.fromSTEB(20, compact ? 10 : 20, 12, 10),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: compact
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
           children: [
             if (leading != null) ...[leading!, const SizedBox(width: 4)],
             Expanded(
@@ -238,73 +266,73 @@ class AuroraTabHeader extends StatelessWidget {
                     height: titleSlot,
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child:
-                          titleWidget ??
-                          Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: titleStyle.copyWith(color: text),
-                          ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    height: MediaQuery.textScalerOf(context).scale(14) * 2.5,
-                    child: Text(
-                      subtitle,
-                      key: subtitleKey,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.25,
-                        color: secondary,
+                      child: Text(
+                        title,
+                        maxLines: maxTitleLines,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle.copyWith(color: text),
                       ),
                     ),
                   ),
+                  if (!compact || subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      height: MediaQuery.textScalerOf(context).scale(14) * 2.5,
+                      child: Text(
+                        subtitle,
+                        key: subtitleKey,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.25,
+                          color: secondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            action(
-              petKey,
-              L.t('tabPet'),
-              pet ??
-                  (PetHost.ready
-                      ? GamePet(
-                          state: PetHost.state!,
-                          origin: PetHost.origin!,
-                          size: 38,
-                        )
-                      : Icon(Icons.pets_outlined, size: 26, color: secondary)),
-              '/pet',
-            ),
-            const SizedBox(width: 8),
-            action(
-              settingsKey,
-              L.t('settings'),
-              Image.asset(
-                'assets/aurora_game_chrome/home_icons_approved/settings.png',
-                width: 30,
-                height: 30,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) =>
-                    IonIcon('settings-outline', size: 24, color: text),
+              const SizedBox(width: 8),
+              action(
+                petKey,
+                L.t('tabPet'),
+                pet ??
+                    (PetHost.ready
+                        ? GamePet(
+                            state: PetHost.state!,
+                            origin: PetHost.origin!,
+                            size: GamePet.headerSize,
+                            focusFace: true,
+                            framelessFace: true,
+                          )
+                        : Icon(Icons.pets_outlined, size: 26, color: secondary)),
+                '/pet',
               ),
-              '/settings',
-            ),
+              const SizedBox(width: 8),
+              trailingAction ?? action(
+                settingsKey,
+                L.t('settings'),
+                Image.asset(
+                  'assets/aurora_game_chrome/home_icons_approved/settings.png',
+                  width: GamePet.headerSize,
+                  height: GamePet.headerSize,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) =>
+                      IonIcon('settings-outline', size: GamePet.headerSize, color: text),
+                ),
+                '/settings',
+              ),
           ],
         ),
       );
       return SizedBox(
-        height: math.max(
-          height(context, box.maxWidth),
-          20 +
-              titleSlot +
-              4 +
-              MediaQuery.textScalerOf(context).scale(14) * 2.5 +
-              10,
+        height: _layoutHeight(
+          context,
+          titleSlot,
+          compact: compact,
+          hasSubtitle: subtitle.isNotEmpty,
         ),
         child: DecoratedBox(
           key: const ValueKey('aurora-tab-header'),

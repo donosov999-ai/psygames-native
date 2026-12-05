@@ -8,6 +8,8 @@ import 'package:psygames_flutter/shell/generator/engine.dart';
 import 'package:psygames_flutter/shell/generator/ladder_pool.dart';
 import 'package:psygames_flutter/shell/generator/store.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -120,6 +122,28 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final adaptive = prefs.getKeys().where((k) => k.contains('math_sprint_adaptive')).toSet();
     expect(adaptive, {store().stateKey, store().shadowKey});
+  });
+
+  testWidgets('Math Sprint: a real win opens the shared result and Synapse trail',
+      (tester) async {
+    final before = LevelResult.effects;
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = before);
+    await winRound(tester, seed: 'победа-каркас');
+    final done = find.byKey(const Key('level-result'));
+    expect(done, findsOneWidget);
+    expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final map = find.byKey(const Key('level-advance-trail'));
+    expect(map, findsOneWidget);
+    expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    // Close the route using Navigator so the shared clock hold is released.
+    Navigator.of(tester.element(map)).pop();
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('🔴 провал: исход «не вытянул», победы в счётчике нет, номер лестницы стоит', (tester) async {

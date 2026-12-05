@@ -51,6 +51,8 @@ void main() {
 
     testWidgets('«Найди признак» $tag, 15 карточек: последняя выше кнопки «Проверить»', (tester) async {
       await open(tester, size, '/games/monster-traits', {'psygames_monster_traits_level_kids': '9'});
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
       noError(tester);
       final last = traitCardsFor(9) - 1;
       final card = rectOf(tester, 'mt-card-$last');
@@ -62,6 +64,8 @@ void main() {
     // Самая тесная раскладка — вершина лестницы: 28 персонажей, 6 вопросов и «или…».
     testWidgets('«Кто спрятался?» $tag, вершина: 28 персонажей и вопросы с «или» — сетка выше кнопок', (tester) async {
       await open(tester, size, '/games/hidden-character', {'psygames_hidden_character_level_kids': '$hiddenStepCount'});
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
       noError(tester);
       final n = hiddenStep(hiddenStepCount).suspects;
       expect(find.byKey(const ValueKey('hc-or')), findsOneWidget, reason: 'на вершине есть «или…»');
@@ -75,6 +79,8 @@ void main() {
 
     testWidgets('«Освободи путь» $tag: доска целиком на экране', (tester) async {
       await open(tester, size, '/games/traffic-jam', {});
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
       noError(tester);
       final board = rectOf(tester, 'tj-board');
       expect(board.left, greaterThanOrEqualTo(0));
@@ -85,6 +91,8 @@ void main() {
 
     testWidgets('«Рискни и сохрани» $tag: кубик и обе кнопки на экране', (tester) async {
       await open(tester, size, '/games/roll-and-bank', {});
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
       noError(tester);
       final die = rectOf(tester, 'rb-die');
       final roll = rectOf(tester, 'rb-roll');

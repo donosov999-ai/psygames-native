@@ -77,6 +77,11 @@ describe('flutter/assets/pet.json — свежая выгрузка данных
     const data = JSON.parse(build());
     expect(JSON.stringify(data)).not.toMatch(/\.\.\/|frontend\//);
     for (const sk of SKINS) expect(data.specs[sk].idle.none.uris.length).toBeGreaterThan(0);
-    expect(data.simpleLines.en.length).toBeGreaterThan(5);
+    expect(Object.keys(data.simpleLines)).toEqual(['ar', 'de', 'en', 'es', 'fr', 'hi', 'it', 'ja', 'ko', 'pt', 'ru', 'zh']);
+    for (const [locale, lines] of Object.entries(data.simpleLines) as [string, string[]][]) {
+      expect({ locale, count: lines.length, unique: new Set(lines).size }).toEqual({ locale, count: 70, unique: 70 });
+      expect(lines.every(line => line.trim().length > 0 && [...line].length <= 110)).toBe(true);
+      expect(simpleLinePool(`${locale}-XX`)).toEqual(lines);
+    }
   });
 });

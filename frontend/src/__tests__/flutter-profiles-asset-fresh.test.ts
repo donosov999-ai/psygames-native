@@ -51,11 +51,13 @@ function build(): string {
    */
   const заводской = заводскойСостав()?.профили ?? {};
   const factoryOverlay: Record<string, { игры?: unknown; убрать?: unknown }> = {};
+  const catalogPlaylists: Record<string, unknown> = {};
   for (const [id, мой] of Object.entries(заводской)) {
     const o: { игры?: unknown; убрать?: unknown } = {};
     if ((мой as any).игры !== undefined) o.игры = (мой as any).игры;
     if ((мой as any).убрать !== undefined) o.убрать = (мой as any).убрать;
     if (Object.keys(o).length) factoryOverlay[id] = o;
+    if (мой.каталог !== undefined) catalogPlaylists[id] = мой.каталог;
   }
   const data = {
     // 21.10.2026 (d5e5814a): замков и цен нет — флагов монетизации тоже.
@@ -64,6 +66,7 @@ function build(): string {
     games,
     alwaysAllowed: [...ALWAYS_ALLOWED].sort(),
     factoryOverlay,
+    catalogPlaylists,
   };
   // По записи на строку верхнего уровня: два PR, тронувшие разные профили, сводятся сами.
   const top = (k: string, v: unknown) =>

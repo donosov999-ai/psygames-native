@@ -37,6 +37,9 @@ void main() {
     ));
     await tester.pump();
     await tester.pump();
+    expect(find.byKey(const Key('равенство')), findsNothing);
+    await tester.tap(find.byKey(const Key('ospan-start')));
+    await tester.pump();
   }
 
   String textOf(WidgetTester tester, String key) =>

@@ -13,13 +13,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/number_run/campaign.dart';
 import 'package:psygames_flutter/games/number_run/level.dart';
 import 'package:psygames_flutter/games/number_run/screen.dart';
+import 'package:psygames_flutter/games/runner/answer_cue.dart';
 import 'package:psygames_flutter/games/runner/road.dart';
 import 'package:psygames_flutter/games/runner/solver.dart';
+import 'package:psygames_flutter/shell/answer_feedback.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/js_compat.dart' show jsRound;
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const int seed = 41;
@@ -30,6 +37,7 @@ void main() {
   late List<Map<String, dynamic>> reports;
 
   setUp(() {
+    LevelLadder.newScreen();
     reports = [];
     SessionReport.sink = (json) async => reports.add(jsonDecode(json) as Map<String, dynamic>);
   });
@@ -38,7 +46,10 @@ void main() {
     LessonUsed.reset();
   });
 
-  Future<SharedState> open(WidgetTester tester, {int level = 1, Size screen = const Size(390, 844)}) async {
+  Future<SharedState> open(WidgetTester tester, {
+    int level = 1, Size screen = const Size(390, 844),
+    ValueNotifier<WarmupStepInfo?>? workout,
+  }) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = screen;
     addTearDown(tester.view.reset);
@@ -46,7 +57,12 @@ void main() {
       if (level != 1) '${SharedState.prefix}number_run_level_nzt48': '$level',
     });
     final state = await SharedState.open();
-    await tester.pumpWidget(MaterialApp(home: NumberRunScreen(key: UniqueKey(), state: state, seed: seed)));
+    final game = NumberRunScreen(key: UniqueKey(), state: state, seed: seed);
+    await tester.pumpWidget(MaterialApp(
+      builder: (_, child) => AnswerFeedbackOverlay(child: child!),
+      home: workout == null
+          ? game : WarmupStepFrame(info: workout, onSkip: () => true, child: game),
+    ));
     await tester.pump();
     await tester.pump();
     return state;
@@ -113,23 +129,86 @@ void main() {
   }
 
   testWidgets('настройка: правило, режим, длительность; старт ведёт на дорогу', (tester) async {
-    await open(tester);
-    expect(find.byKey(const Key('nr-rule')), findsOneWidget);
+    final state = await open(tester);
+    final before = state.snapshot();
+    final preview = find.byKey(const Key('nr-setup-course'));
+    final waiting = tester.widget<NumberRoadView>(preview);
+    expect(waiting.course.levelId, 1);
+    expect(waiting.state.status, RoadStatus.ready);
+    expect(waiting.state.elapsed, 0);
+    expect(find.byKey(const Key('nr-road')), findsNothing);
+    await tester.pump(const Duration(seconds: 20));
+    expect(state.snapshot(), before);
+    expect(reports, isEmpty);
+    expect(tester.widget<NumberRoadView>(preview).state.elapsed, 0);
+    await tester.dragFrom(tester.getCenter(preview), const Offset(0, -265));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('nr-rule')).hitTestable(), findsOneWidget);
     expect(find.text('${L.t('level')} 1 · $numberRunLevelSeconds ${L.t('secShort')}'), findsOneWidget);
     await tester.tap(find.byKey(const Key('nr-start')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+    expect(preview, findsNothing);
+    expect(tester.widget<NumberRoadView>(find.byType(NumberRoadView)).course, same(waiting.course));
     expect(find.byKey(const Key('nr-road')), findsOneWidget);
     expect(find.byKey(const Key('nr-car')), findsOneWidget);
     expect(find.byKey(const Key('field-only-pause')), findsOneWidget, reason: 'пауза — одна, плавающая');
+    expect(find.byKey(const Key('warmup-position')), findsNothing);
+    expect(find.byKey(const Key('nr-distance')).hitTestable(), findsOneWidget);
     expect(find.byKey(const Key('nr-steer-center')), findsNothing, reason: 'во весь экран — без ряда кнопок');
   });
 
+  testWidgets('workout runner readout and road start below the shared route', (tester) async {
+    GamePreset.set({'wu': '1'});
+    addTearDown(GamePreset.clear);
+    tester.view.padding = const FakeViewPadding(top: 30, bottom: 18);
+    final workout = ValueNotifier<WarmupStepInfo?>(WarmupStepInfo.fromJson({
+      'active': true, 'idx': 0, 'total': 3, 'title': 'Числовой забег', 'playedSteps': <int>[],
+    }));
+    addTearDown(workout.dispose);
+    await open(tester, workout: workout, screen: const Size(320, 568));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('nr-start')), findsNothing);
+    final rail = tester.getRect(find.byKey(const Key('warmup-position')));
+    final road = find.byKey(const Key('nr-road'));
+    final readout = tester.getRect(find.byKey(const Key('nr-readout-viewport')));
+    expect(rail.top, 30);
+    expect(tester.getRect(road).top, rail.bottom);
+    expect(readout.top, rail.bottom + 8);
+    expect(find.byKey(const Key('nr-distance')).hitTestable(), findsNothing);
+    expect(find.byKey(const Key('nr-clock')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('warmup-skip-step')).hitTestable(), findsOneWidget);
+    await tester.drag(road, const Offset(70, 0));
+    await tester.pump();
+    expect(road, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('подсказка на дороге не выставляет галочку за нейтральный ряд', () {
+    RunnerAnswerCue? cue(String type, [Map<String, Object?> data = const {}]) =>
+        RunnerAnswerCue.fromEvent(RoadEvent({'type': type, ...data}));
+    expect(cue('pickups'), isNull);
+    expect(cue('operation'), isNull);
+    expect(cue('obstacle', {'damage': 0}), isNull);
+    expect(cue('scale', {'delta': 0}), isNull);
+    expect(cue('answer', {'ok': true, 'before': 20, 'after': 23})?.label, '✓ +3');
+    expect(cue('answer', {'ok': false, 'before': 20, 'after': 13})?.label, '✗ −7');
+    expect(cue('pickups', {'exact': {'delta': -2}})?.label, '✗ −2');
+  });
+
   testWidgets('🔴 уровень 1 стрелками: число = ядро на тех же кадрах, финал, итог и запись партии', (tester) async {
+    LevelResult.autoAdvance = true;
+    LevelResult.effects = true;
+    addTearDown(() {
+      LevelResult.autoAdvance = false;
+      LevelResult.effects = false;
+    });
     await open(tester);
     final course = makeLevel(1, seed, countingTasks);
     var finaleFrames = 0;
     final shadow = await drive(tester, course, onFrame: (_) {
+      expect(find.byKey(const Key('answer-feedback-center-good')), findsNothing);
+      expect(find.byKey(const Key('answer-feedback-center-bad')), findsNothing);
       // Финал идёт ДО итога: лестница на экране, а кнопки «дальше» ещё нет.
       if (find.byKey(const Key('nr-finale')).evaluate().isNotEmpty && find.byKey(const Key('level-result-next')).evaluate().isEmpty) {
         finaleFrames++;
@@ -155,6 +234,84 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('${SharedState.prefix}number_run_level_nzt48'), o.passed ? '2' : '1');
     expect(o.passed, isTrue, reason: 'автопилот по пути решателя обязан пробить ≥ 5 стен: ${o.walls}');
+    final ladder = LevelLadder.current!;
+    final savedStars = await ladder.stars();
+    expect(savedStars[1], isPositive);
+    expect(ladder.lastUnlock, (from: 1, to: 2, stars: savedStars[1]!));
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.requireCertifiedAdvance, isTrue);
+    expect(result.report, isNull);
+    expect(find.byType(VictoryLevelTrail), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('nr-result')), findsOneWidget);
+    expect(find.byKey(const Key('level-advance-trail')), findsNothing);
+    for (var i = 0; i < 50 && find.byKey(const Key('level-advance-trail')).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.textContaining('1 → 2'), findsOneWidget);
+    expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('level-advance-trail')), findsOneWidget);
+    for (var i = 0; i < 70 && find.byKey(const Key('nr-road')).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byKey(const Key('nr-road')), findsOneWidget);
+    expect(ladder.level, 2);
+    expect(reports, hasLength(1));
+  });
+
+  testWidgets('a solved demonstration run cannot announce a personal unlock', (tester) async {
+    final state = await open(tester);
+    final before = state.snapshot();
+    LessonUsed.mark();
+    final course = makeLevel(1, seed, countingTasks);
+    final shadow = await drive(tester, course);
+    expect(numberRunOutcome(course, shadow).passed, isTrue);
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.report, isNotNull);
+    expect(LevelLadder.current!.lastUnlock, isNull);
+    expect(await LevelLadder.current!.stars(), isEmpty);
+    expect(state.snapshot(), before);
+    expect(reports.single['details']['lesson'], isTrue);
+  });
+
+  testWidgets('replay on the setup trail keeps personal progress and creates no journey', (tester) async {
+    LevelResult.autoAdvance = true;
+    addTearDown(() => LevelResult.autoAdvance = false);
+    final state = await open(tester, level: 4);
+    final trail = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+    trail.onPick(1);
+    await tester.pump();
+    expect(state.get('psygames_number_run_level_nzt48'), '4');
+    final course = makeLevel(1, seed, countingTasks);
+    final shadow = await drive(tester, course);
+    expect(numberRunOutcome(course, shadow).passed, isTrue);
+    expect(state.get('psygames_number_run_level_nzt48'), '4');
+    final ladder = LevelLadder.current!;
+    expect((await ladder.stars())[1], isPositive);
+    expect(ladder.lastUnlock, isNull);
+    expect(find.byKey(const Key('level-result-countdown')), findsNothing);
+  });
+
+  testWidgets('блиц: компактная отметка рядом с игроком, а движение не ждёт', (tester) async {
+    const level = 4; // first level with actual arithmetic answer gates
+    await open(tester, level: level);
+    final course = makeLevel(level, seed, countingTasks);
+    var cueFrames = 0;
+    var inspected = 0;
+    final shadow = await drive(tester, course, onFrame: (_) {
+      expect(find.byKey(const Key('answer-feedback-center-good')), findsNothing);
+      expect(find.byKey(const Key('answer-feedback-center-bad')), findsNothing);
+      final local = find.byKey(const Key('nr-cue-good'));
+      if (local.evaluate().isEmpty) return;
+      cueFrames++;
+      if (inspected++ != 0) return;
+      final road = tester.getRect(find.byKey(const Key('nr-road')));
+      expect(tester.getSize(local).width, lessThan(92));
+      expect(tester.getCenter(local).dy, greaterThan(road.center.dy));
+    });
+    expect(shadow.answers.any((event) => event.ok == true), isTrue);
+    expect(cueFrames, greaterThan(1), reason: 'a local cue spans moving frames');
   });
 
   testWidgets('🔴 без руления — падение с первого моста: итог «упал», уровень не засчитан', (tester) async {
@@ -174,10 +331,15 @@ void main() {
     await tester.tap(find.text(L.t('sudokuModeFree')));
     await tester.pump();
     expect(find.textContaining(L.t('numberRunMarathonHint')), findsOneWidget);
-    expect(find.text('1/$campaignStageCount'), findsOneWidget);
+    expect(find.byType(LevelSetupTrail), findsNothing);
+    expect(find.byKey(const Key('nr-duration')), findsOneWidget);
+    final waiting = tester.widget<NumberRoadView>(find.byKey(const Key('nr-setup-course')));
+    expect(waiting.course.levelId, 0);
+    expect(waiting.course.stages, hasLength(campaignStageCount));
     await tester.tap(find.byKey(const Key('nr-start')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.widget<NumberRoadView>(find.byType(NumberRoadView)).course, same(waiting.course));
     // Во весь экран шапки нет — этап в капсуле HUD («РАУНД 1/12»), уровня нет.
     expect(find.textContaining('1/$campaignStageCount'), findsOneWidget);
     expect(makeCampaign(seed).rows.length, campaignStageCount * 14);

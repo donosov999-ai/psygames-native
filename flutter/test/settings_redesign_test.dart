@@ -13,6 +13,7 @@ import 'package:psygames_flutter/shell/cloud_pilot.dart';
 import 'package:psygames_flutter/shell/cloud_settings_screen.dart';
 import 'package:psygames_flutter/shell/crystal_palette.dart';
 import 'package:psygames_flutter/shell/gem_palette_material.dart';
+import 'package:psygames_flutter/shell/gem_palette_presets.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -20,12 +21,15 @@ import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/profiles.dart';
 import 'package:psygames_flutter/shell/settings_screen.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/tab_chrome.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud_pilot_test.dart' show PilotFake;
 
 void main() {
   const capture = bool.fromEnvironment('CAPTURE_SETTINGS');
+  const readableCapture = String.fromEnvironment('AURORA_CAPTURE_DIR');
+  const previewProfile = String.fromEnvironment('PROFILE_CHROME_PREVIEW');
   late SharedState state;
   final boundary = GlobalKey();
   var feedback = 0;
@@ -172,7 +176,7 @@ void main() {
   );
 
   Future<void> snap(WidgetTester t, String name) async {
-    if (!capture) return;
+    if (!capture && readableCapture.isEmpty) return;
     // Asset decoding and shader images complete in real async time, not the
     // widget test clock. Never capture a half-loaded material as evidence.
     for (var i = 0; i < 8; i++) {
@@ -187,7 +191,11 @@ void main() {
           boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await render.toImage(pixelRatio: 2);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final file = File('test/design/preview/settings-$name.png');
+      final file = File(
+        readableCapture.isEmpty
+            ? 'test/design/preview/settings-$name.png'
+            : '$readableCapture/$name.png',
+      );
       await file.parent.create(recursive: true);
       await file.writeAsBytes(bytes!.buffer.asUint8List());
       image.dispose();
@@ -197,6 +205,74 @@ void main() {
   tearDown(() {
     TestWidgetsFlutterBinding.instance.platformDispatcher.clearAllTestValues();
   });
+
+  testWidgets(
+    'Profiles puts the current choice first and keeps the full catalog available',
+    (t) async {
+      await open(t);
+      await tap(t, 'settings-open-profiles');
+      final current = find.byKey(Key('profile-${state.activeProfile}'));
+      expect(current, findsOneWidget);
+      final tiles = find.byWidgetPredicate(
+        (w) =>
+            w is ListTile &&
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('profile-'),
+      );
+      expect(tiles, findsNWidgets(12));
+      expect(
+        t.widget<ListTile>(tiles.first).key,
+        t.widget<ListTile>(current).key,
+      );
+      expect(
+        find.text(L.t('auroraProfilesLibrary').replaceAll('{n}', '131')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('feedback-fab')), findsNothing);
+      expect(t.takeException(), isNull);
+      t.view.reset();
+    },
+  );
+
+  testWidgets('each profile card previews its own saved crystal, not the active profile', (t) async {
+    const custom = CrystalPalette(
+      enabled: true,
+      recipe: GemPalettePreset(id: 'custom', label: '', stone: '', hue: 290, saturation: .53, lightness: .15),
+    );
+    await open(t, profile: 'execs', extra: {
+      crystalEnabledKey: '1',
+      '${crystalKeyPrefix}kids': custom.encode(),
+    });
+    await tap(t, 'settings-open-profiles');
+    ColorFilter? card(String id) {
+      final widget = t.widget<Container>(find.byKey(ValueKey('settings-profile-card-$id')));
+      return (widget.decoration as BoxDecoration).image?.colorFilter;
+    }
+    expect(card('kids'), custom.chromeSurface());
+    expect(card('seniors'), CrystalPalette.read(state, profileId: 'seniors').chromeSurface());
+    expect(card('execs'), CrystalPalette.read(state).chromeSurface(emphasized: true));
+    expect(card('kids'), isNot(card('seniors')));
+    expect(state.activeProfile, 'execs');
+    expect(find.byKey(const Key('settings-profile-card-odv999')), findsNothing);
+    expect(find.byKey(const Key('settings-profile-card-whatsnew')), findsNothing);
+  });
+
+  if (readableCapture.isNotEmpty) {
+    for (final mode in ['light', 'dark']) {
+      testWidgets('real profiles $mode: 390.0 ru x1.0', (t) async {
+        await open(
+          t,
+          locale: 'ru',
+          mode: mode,
+          profile: previewProfile.isEmpty ? 'free' : previewProfile,
+          extra: {if (previewProfile.isNotEmpty) crystalEnabledKey: '1'},
+        );
+        await tap(t, 'settings-open-profiles');
+        await snap(t, 'profiles-$mode');
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
 
   testWidgets(
     'hub is compact; all seven sections are explicit and inactive controls are not dumped on root',
@@ -383,6 +459,87 @@ void main() {
   );
 
   testWidgets(
+    'tab background preview uses the shell, save and cancel are independent of stone',
+    (t) async {
+      await open(t, width: 320, scale: 2, locale: 'ru');
+      addTearDown(t.view.reset);
+      await tap(t, 'settings-open-appearance');
+      final before = state.snapshot();
+      final preview = find.byKey(const ValueKey('crystal-shell-preview'));
+      final backdrop = find.descendant(
+        of: preview,
+        matching: find.byKey(const ValueKey('main-tab-backdrop')),
+      );
+      Color previewColor() => t.widget<ColoredBox>(backdrop).color;
+      Future<void> edit(double hue) async {
+        await tap(t, 'settings-customize-background');
+        expect(
+          find.descendant(of: preview, matching: find.byType(AuroraTabHeader)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: preview, matching: find.byType(NativeTabBar)),
+          findsOneWidget,
+        );
+        final old = previewColor();
+        t
+            .widget<Slider>(find.byKey(const ValueKey('gemPaletteBackground')))
+            .onChanged!(hue);
+        await t.pumpAndSettle();
+        expect(previewColor(), isNot(old));
+        expect(
+          state.snapshot(),
+          before,
+          reason: 'the draft must not write settings',
+        );
+      }
+
+      await edit(121);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(state.snapshot(), before);
+
+      await edit(146);
+      final expected = previewColor();
+      await tap(t, 'crystal-save');
+      final persisted = CrystalPalette.read(await SharedState.open());
+      expect(persisted.tabBackgroundHue, 146);
+      expect(persisted.enabled, isFalse);
+      expect(
+        appShellTheme(
+          state,
+          brightness: Brightness.dark,
+        ).scaffoldBackgroundColor,
+        expected,
+      );
+
+      await tap(t, 'settings-preset-diamond');
+      expect(CrystalPalette.read(state).recipe.id, 'diamond');
+      expect(CrystalPalette.read(state).tabBackgroundHue, 146);
+      expect(
+        appShellTheme(
+          state,
+          brightness: Brightness.dark,
+        ).scaffoldBackgroundColor,
+        expected,
+      );
+
+      await state.set('psygames_active_profile', 'chess');
+      expect(CrystalPalette.read(state).tabBackgroundHue, isNull);
+      await state.set('psygames_active_profile', 'free');
+      await t.pumpAndSettle();
+      await tap(t, 'settings-customize-background');
+      expect(previewColor(), expected);
+      await tap(t, 'crystal-background-profile');
+      await tap(t, 'crystal-save');
+      expect(CrystalPalette.read(state).tabBackgroundHue, isNull);
+      expect(CrystalPalette.read(state).recipe.id, 'diamond');
+      expect(state.get('psygames_sudoku_level_free'), '80');
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'configured cloud destination preserves the existing consent boundary; entry does not send data',
     (t) async {
       SharedPreferences.setMockInitialValues({});
@@ -403,7 +560,7 @@ void main() {
   );
 
   testWidgets(
-    'owner tools stay restricted; device Back leaves the subsection before Settings',
+    'retired owner profile cannot expose owner tools; Back leaves subsection first',
     (t) async {
       await open(t);
       await tap(t, 'settings-open-data');
@@ -413,9 +570,8 @@ void main() {
       expect(find.byKey(const Key('settings-open-data')), findsOneWidget);
       await open(t, profile: 'odv999');
       await tap(t, 'settings-open-data');
-      await tap(t, 'settings-owner-tools');
-      expect(find.byKey(const Key('settings-playlists-load')), findsOneWidget);
-      expect(find.byKey(const Key('settings-playlists-reset')), findsNothing);
+      expect(state.activeProfile, 'free');
+      expect(find.byKey(const Key('settings-owner-tools')), findsNothing);
       t.view.reset();
     },
   );

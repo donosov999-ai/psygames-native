@@ -34,12 +34,81 @@ import 'shared_state.dart';
 /// Что сейчас подсвечено: выбранный вариант, верный, верно ли.
 typedef AnswerMarkState = ({Object? picked, Object? correct, bool right});
 
+enum AnswerCuePosition { center, hud }
+
+/// The game emits one answer signal. Only its adapter decides which channels
+/// to forward, substitute or silence; the caller need not change its rules.
+abstract interface class AnswerFeedbackAdapter {
+  AnswerFeedbackDelivery adapt(AnswerMarkState signal);
+}
+
+class AnswerFeedbackDelivery {
+  const AnswerFeedbackDelivery({
+    this.choice,
+    this.center,
+    this.position = AnswerCuePosition.center,
+    this.haptic = false,
+    this.sound = false,
+    this.hold = Duration.zero,
+    this.blockInput = false,
+  });
+
+  final AnswerMarkState? choice, center;
+  final AnswerCuePosition position;
+  final bool haptic, sound;
+  final Duration hold;
+  final bool blockInput;
+}
+
+class StandardAnswerFeedbackAdapter implements AnswerFeedbackAdapter {
+  const StandardAnswerFeedbackAdapter({this.sound = true});
+
+  final bool sound;
+
+  @override
+  AnswerFeedbackDelivery adapt(AnswerMarkState signal) => AnswerFeedbackDelivery(
+    choice: signal,
+    center: signal,
+    haptic: true,
+    sound: sound,
+    hold: AnswerFeedback.hold,
+    blockInput: true,
+  );
+}
+
+/// Speech needs exclusive control of its audio session; the answer still
+/// uses the same visual and haptic channels.
+const spokenAnswerFeedback = StandardAnswerFeedbackAdapter(sound: false);
+
+/// For tables that accept a continuous stream of answers. Keep the board
+/// unobstructed and do not serialize input behind a decoration timer.
+class ContinuousAnswerFeedbackAdapter implements AnswerFeedbackAdapter {
+  const ContinuousAnswerFeedbackAdapter();
+
+  @override
+  AnswerFeedbackDelivery adapt(AnswerMarkState signal) => AnswerFeedbackDelivery(
+    center: signal,
+    position: AnswerCuePosition.hud,
+    haptic: true,
+    sound: true,
+    hold: const Duration(milliseconds: 280),
+  );
+}
+
 class AnswerFeedback {
-  AnswerFeedback(this.state, {GameSoundBackend? backend})
-    : _audio = GameEffectAudio(backend: backend ?? backendFactory(), enabled: () => appSoundOn(state)),
+  AnswerFeedback(
+    this.state, {
+    GameSoundBackend? backend,
+    this.adapter = const StandardAnswerFeedbackAdapter(),
+  })
+    : _audio = GameEffectAudio(
+        backend: backend ?? backendFactory(),
+        enabled: () => appSoundOn(state),
+      ),
       _haptics = AppHaptics(state);
 
   final SharedState state;
+  final AnswerFeedbackAdapter adapter;
   final GameEffectAudio _audio;
   final AppHaptics _haptics;
 
@@ -53,6 +122,8 @@ class AnswerFeedback {
 
   /// Подсветка для [AnswerMark]; `null` — ничего не подсвечено.
   final mark = ValueNotifier<AnswerMarkState?>(null);
+  final centerMark = ValueNotifier<AnswerMarkState?>(null);
+  AnswerCuePosition _position = AnswerCuePosition.center;
 
   int _seq = 0;
   bool _disposed = false;
@@ -60,7 +131,7 @@ class AnswerFeedback {
   Completer<void>? _waiting;
 
   /// Идёт ли отклик: игра на это время не принимает новые ответы.
-  bool get busy => !_disposed && mark.value != null;
+  bool get busy => !_disposed && _waiting != null;
 
   void _cancelWait() {
     _timer?.cancel();
@@ -77,26 +148,41 @@ class AnswerFeedback {
     _cancelWait();
     final ok = right ?? picked == correct;
     final seq = ++_seq;
-    current.value = this;
-    mark.value = (picked: picked, correct: correct, right: ok);
-    unawaited(ok ? _haptics.hit() : _haptics.miss());
-    _audio.emit(ok ? GameSound.correct : GameSound.wrong, 'answer$seq');
-    final done = Completer<void>();
+    final delivery = adapter.adapt((picked: picked, correct: correct, right: ok));
+    final timed = delivery.hold > Duration.zero;
+    final done = timed && delivery.blockInput ? Completer<void>() : null;
     _waiting = done;
-    _timer = gameTimeout(hold, () {
-      if (!_disposed && seq == _seq) mark.value = null;
+    mark.value = delivery.choice;
+    _position = delivery.position;
+    centerMark.value = delivery.center;
+    if (delivery.center != null && delivery.position == AnswerCuePosition.center) {
+      current.value = this;
+    } else if (identical(current.value, this)) {
+      current.value = null;
+    }
+    if (delivery.haptic) unawaited(ok ? _haptics.hit() : _haptics.miss());
+    if (delivery.sound) _audio.emit(ok ? GameSound.correct : GameSound.wrong, 'answer$seq');
+    if (!timed) return;
+    _timer = gameTimeout(delivery.hold, () {
+      if (!_disposed && seq == _seq) _clearVisuals();
       _timer = null;
       if (identical(_waiting, done)) _waiting = null;
-      if (!done.isCompleted) done.complete();
+      if (done != null && !done.isCompleted) done.complete();
     });
-    return done.future;
+    if (done != null) await done.future;
+  }
+
+  void _clearVisuals() {
+    mark.value = null;
+    centerMark.value = null;
+    if (identical(current.value, this)) current.value = null;
   }
 
   /// Снять подсветку сразу (уход с экрана, новая партия).
   void clear() {
     if (_disposed) return;
     _seq++;
-    mark.value = null;
+    _clearVisuals();
     _cancelWait();
   }
 
@@ -105,15 +191,21 @@ class AnswerFeedback {
     _disposed = true;
     _seq++;
     _cancelWait();
-    mark.value = null;
-    if (identical(current.value, this)) current.value = null;
-    mark.dispose();
+    // The game can be unmounted while its shell overlay is still mounted.
+    // Stop input and timers now, but notify the overlay only after the
+    // synchronous frame teardown unlocks the widget tree. _clearVisuals
+    // won't replace a newer game's cue installed in the meantime.
+    await Future<void>.microtask(() {
+      _clearVisuals();
+      mark.dispose();
+      centerMark.dispose();
+    });
     await _audio.dispose();
   }
 }
 
 /// Подсветка варианта: зелёный — выбран и верен или верный при ошибке, красный — выбран и неверен.
-/// Оборачивает любую кнопку или клетку; пока нет отклика — рисует её как есть.
+/// Оборачивает кнопку или клетку; метка рисуется независимо от её дерева.
 class AnswerMark extends StatelessWidget {
   const AnswerMark({super.key, required this.feedback, required this.value, required this.child, this.radius = 12});
 
@@ -123,28 +215,39 @@ class AnswerMark extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<AnswerMarkState?>(
-    valueListenable: feedback.mark,
-    builder: (context, m, _) {
-      final good = m != null && m.correct == value && (m.right || m.picked != value);
-      final bad = m != null && !m.right && m.picked == value;
-      if (!good && !bad) return child;
-      final roles = GameColors.of(context);
-      final color = good ? roles.correct : roles.wrong;
-      return Stack(children: [
-        DecoratedBox(
-          key: Key(good ? 'answer-mark-good' : 'answer-mark-bad'),
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.28),
-            border: Border.all(color: color, width: 3),
-            borderRadius: BorderRadius.circular(radius),
+  Widget build(BuildContext context) {
+    // Legacy games used these values for a whole field, not a choice.
+    // The shared badge already reports their outcome; never tint the board.
+    if (value == 'answer' || value == 'board' || value == 'typing' || value == 'scale') return child;
+    return Stack(
+    fit: StackFit.passthrough,
+    children: [
+      child,
+      Positioned.fill(
+        child: ExcludeSemantics(child: IgnorePointer(
+          child: ValueListenableBuilder<AnswerMarkState?>(
+            valueListenable: feedback.mark,
+            builder: (context, m, _) {
+              final good = m != null && m.correct == value && (m.right || m.picked != value);
+              final bad = m != null && !m.right && m.picked == value;
+              if (!good && !bad) return const SizedBox.shrink();
+              final roles = GameColors.of(context);
+              final color = good ? roles.correct : roles.wrong;
+              return DecoratedBox(
+                key: Key(good ? 'answer-mark-good' : 'answer-mark-bad'),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.28),
+                  border: Border.all(color: color, width: 3),
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+              );
+            },
           ),
-          child: child,
-        ),
-      ]);
-    },
-  );
+        )),
+      ),
+    ],
+    );
+  }
 }
 
 /// Paints the central mark above the game body without affecting input or layout.
@@ -169,40 +272,72 @@ class AnswerFeedbackOverlay extends StatelessWidget {
       child: ValueListenableBuilder<AnswerFeedback?>(
         valueListenable: AnswerFeedback.current,
         builder: (context, feedback, _) {
-          if (feedback == null) return const SizedBox.shrink();
+          if (feedback == null ||
+              feedback._disposed ||
+              feedback._position != AnswerCuePosition.center) {
+            return const SizedBox.shrink();
+          }
           return ValueListenableBuilder<AnswerMarkState?>(
-            valueListenable: feedback.mark,
+            valueListenable: feedback.centerMark,
             builder: (context, mark, _) {
               if (mark == null) return const SizedBox.shrink();
-              final roles = GameColors.of(context);
-              final color = mark.right ? roles.correct : roles.wrong;
-              return Center(
-                child: Container(
-                  key: Key(
-                    mark.right
-                        ? 'answer-feedback-center-good'
-                        : 'answer-feedback-center-bad',
-                  ),
-                  width: 136,
-                  height: 136,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 24),
-                    ],
-                  ),
-                  child: Icon(
-                    mark.right ? Icons.check_rounded : Icons.close_rounded,
-                    size: 96,
-                    color: roles.onStrong,
-                  ),
-                ),
-              );
+              return Center(child: _AnswerBadge(mark: mark));
             },
           );
         },
       ),
     ),
   );
+}
+
+/// A permanent HUD slot: the badge never borrows space from the table.
+class AnswerFeedbackHudCue extends StatelessWidget {
+  const AnswerFeedbackHudCue({super.key, required this.feedback});
+
+  final AnswerFeedback feedback;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 34,
+    height: 34,
+    child: ExcludeSemantics(child: IgnorePointer(
+      child: ValueListenableBuilder<AnswerMarkState?>(
+        valueListenable: feedback.centerMark,
+        builder: (context, mark, _) =>
+            mark == null || feedback._position != AnswerCuePosition.hud
+                ? const SizedBox.shrink()
+                : _AnswerBadge(mark: mark, compact: true),
+      ),
+    )),
+  );
+}
+
+class _AnswerBadge extends StatelessWidget {
+  const _AnswerBadge({required this.mark, this.compact = false});
+  final AnswerMarkState mark;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = GameColors.of(context);
+    final color = mark.right ? roles.correct : roles.wrong;
+    final double size = compact ? 34 : (mark.right ? 68 : 136);
+    final position = compact ? 'hud' : 'center';
+    final outcome = mark.right ? 'good' : 'bad';
+    return Container(
+      key: Key('answer-feedback-$position-$outcome'),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: compact ? 6 : 24)],
+      ),
+      child: Icon(
+        mark.right ? Icons.check_rounded : Icons.close_rounded,
+        size: compact ? 24 : (mark.right ? 48 : 96),
+        color: roles.onStrong,
+      ),
+    );
+  }
 }

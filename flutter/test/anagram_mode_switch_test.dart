@@ -49,13 +49,25 @@ void main() {
     (mode: AnagramMode.square, board: RingBoard),
   ];
 
+  Finder live(Type board) => find.byElementPredicate(
+    (e) => e.widget.runtimeType == board &&
+        e.findAncestorWidgetOfExactType<GameSetupPreview>() == null,
+  );
+
   Future<void> waitFor(WidgetTester tester, Finder f) async {
     await tester.runAsync(() async {
       for (var i = 0; i < 200; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        if (find.byType(SetupScroll).evaluate().isNotEmpty) {
-          await tester.tap(find.text(L.t('start')));
+        final basics = find.byKey(const Key('learning-start-group-0'));
+        if (basics.evaluate().isNotEmpty) {
+          await tester.ensureVisible(basics);
+          if (basics.hitTestable().evaluate().isNotEmpty) {
+            await tester.tap(basics);
+            await tester.pump();
+          }
+        } else if (find.byKey(const Key('game-start')).hitTestable().evaluate().isNotEmpty) {
+          await tester.tap(find.byKey(const Key('game-start')));
           await tester.pump();
         }
         if (f.evaluate().isNotEmpty) break;
@@ -97,7 +109,7 @@ void main() {
       final state = await stateOf('kids');
       final result = await harness(tester, state, s.mode);
       await tester.tap(find.text('open'));
-      await waitFor(tester, find.byType(s.board));
+      await waitFor(tester, live(s.board));
 
       expect(find.byKey(const Key('anagram-mode-switch')), findsOneWidget, reason: 'выбора режима нет — три игры недостижимы');
       await tester.tap(find.byKey(const Key('anagram-mode-switch')));
@@ -134,7 +146,7 @@ void main() {
     GamePreset.set({'wu': '1'});
     await harness(tester, state, AnagramMode.classic);
     await tester.tap(find.text('open'));
-    await waitFor(tester, find.byType(AnagramBoard));
+    await waitFor(tester, live(AnagramBoard));
     expect(find.byKey(const Key('anagram-mode-switch')), findsNothing);
   });
 

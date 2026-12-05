@@ -43,19 +43,16 @@ const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n
 function calmSlotGameIds(): string[] {
   const ids = new Set<string>();
 
-  const warmup = code(fs.readFileSync(path.join(ROOT, 'src/services/warmup.ts'), 'utf8') as string);
-  for (const block of ['EVENING_BY_WEEKDAY', 'NIGHT_STEPS']) {
-    const at = warmup.indexOf(`const ${block}`);
-    if (at === -1) continue;
-    const next = warmup.indexOf('\nconst ', at + 10);
-    const body = next === -1 ? warmup.slice(at) : warmup.slice(at, next);
-    for (const m of body.matchAll(/game_id:\s*'([a-z_0-9]+)'/g)) ids.add(m[1]);
-  }
-
-  const profiles = code(fs.readFileSync(path.join(ROOT, 'src/constants/profiles.ts'), 'utf8') as string);
-  for (const m of profiles.matchAll(/evening_playlist:\s*\[([\s\S]*?)\n\s*\],/g)) {
-    for (const g of m[1].matchAll(/game_id:\s*'([a-z_0-9]+)'/g)) ids.add(g[1]);
-  }
+  // С 2.74.x вечер по дням, ночь и вечерние плейлисты профилей живут в JSON
+  // (warmupData.ts → defaultPlaylists.json), а не в warmup.ts / profiles.ts.
+  const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/constants/defaultPlaylists.json'), 'utf8'));
+  const запас = data.зарядки.запас;
+  const steps: { game_id: string }[] = [
+    ...(Object.values(запас.вечер_по_дням) as { game_id: string }[][]).flat(),
+    ...запас.ночь,
+    ...(Object.values(data.профили) as { вечер?: { game_id: string }[] }[]).flatMap((p) => p.вечер ?? []),
+  ];
+  for (const s of steps) ids.add(s.game_id);
 
   return [...ids];
 }

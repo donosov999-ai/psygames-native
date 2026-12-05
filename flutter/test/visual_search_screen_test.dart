@@ -24,7 +24,8 @@ void main() {
   });
 
   Future<void> open(WidgetTester tester,
-      {int level = 1, int trials = 8, Size? screen, String seed = 'проба'}) async {
+      {int level = 1, int trials = 8, Size? screen, String seed = 'проба',
+       Brightness brightness = Brightness.light}) async {
     if (screen != null) {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = screen;
@@ -38,6 +39,7 @@ void main() {
     });
     state = await SharedState.open();
     await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: brightness),
       home: VisualSearchScreen(
         key: ValueKey('open${opens += 1}'),
         state: state,
@@ -48,6 +50,24 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  testWidgets('поле и образец инвертируются только в светлой теме', (tester) async {
+    for (final brightness in Brightness.values) {
+      await open(tester, brightness: brightness);
+      await tester.pump(const Duration(milliseconds: 250)); // Theme transition
+      final box = tester.widget<Container>(find.byKey(const Key('board')));
+      final paper = (box.decoration! as BoxDecoration).color!;
+      final sample = find.descendant(of: find.byKey(const Key('sample')), matching: find.byType(ColoredBox)).first;
+      final ink = tester.widget<ColoredBox>(sample).color;
+      if (brightness == Brightness.light) {
+        expect(paper.computeLuminance(), greaterThan(.7));
+        expect(ink.computeLuminance(), lessThan(.25));
+      } else {
+        expect(paper.computeLuminance(), lessThan(.2));
+        expect(ink.computeLuminance(), greaterThan(.7));
+      }
+    }
+  });
 
   /// Что нарисовано на предмете — читается подписью, как экранным диктором.
   List<String> marksOf(WidgetTester tester, int i) {

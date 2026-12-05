@@ -12,10 +12,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/pause/breathing.dart';
 import 'package:practice_kit/practice_kit.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -39,18 +42,25 @@ void main() {
     SessionReport.sink = null;
   });
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {VoidCallback? skipGame}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: PauseScreen(
+    final screen = PauseScreen(
         state: state,
         flavor: PauseFlavor.breathing,
         engine: engine,
         copy: copy,
         clock: () => now,
         today: () => DateTime(2026, 9, 30),
+    );
+    final ValueNotifier<WarmupStepInfo?>? info = skipGame == null
+        ? null : ValueNotifier(const WarmupStepInfo(idx: 0, total: 6, title: 'Дыхание'));
+    if (info != null) addTearDown(info.dispose);
+    await tester.pumpWidget(MaterialApp(
+      theme: skipGame == null ? null : applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora),
+      home: info == null ? screen : WarmupStepFrame(
+        info: info, onSkip: () { skipGame!(); return true; }, child: screen,
       ),
     ));
     await tester.pump();
@@ -87,6 +97,7 @@ void main() {
     expect(reports, isEmpty, reason: 'за секунду до конца партии ещё нет');
     await at(tester, 3000 + 96000);
     expect(find.byKey(const Key('pause-done')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
     final r = reports.single;
     expect(r['game_type'], 'breathing', reason: 'история дыхания живых игроков не должна оборваться');
     expect(r['score'], 96);
@@ -102,10 +113,34 @@ void main() {
     GamePreset.set({'tech': 'sigh', 'wu': '1'});
     await open(tester);
     expect(find.byKey(const Key('pause-lead')), findsOneWidget);
+    expect(find.byKey(const Key('practice-native-preview')), findsNothing);
     await at(tester, 3000);
     await at(tester, 3000 + 54000);
     expect(reports.single['difficulty'], 'sigh');
     expect(reports.single['time_seconds'], 54);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+  });
+
+  testWidgets('Дыхание в зарядке: разные подписи, фаза не пропускает игру', (tester) async {
+    var skips = 0;
+    GamePreset.set({'tech': 'box', 'wu': '1'});
+    await open(tester, skipGame: () => skips++);
+    await at(tester, 3000);
+    final wholeGame = find.byKey(const Key('warmup-skip-step'));
+    final phase = find.byKey(const Key('pause-skip'));
+    expect(find.descendant(of: wholeGame, matching: find.text(L.t('skip'))), findsOneWidget);
+    expect(find.descendant(of: phase, matching: find.text(L.t('pauseNextPhase'))), findsOneWidget);
+    await tester.tap(phase);
+    await tester.pump();
+    expect(find.byKey(const Key('pause-playing')), findsOneWidget);
+    expect(reports, isEmpty);
+    expect(skips, 0);
+    await tester.tap(wholeGame);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('skip-step-confirm')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('skip-step-confirm')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(skips, 1);
   });
 
   testWidgets('по времени: минута — и в отчёте 1min', (tester) async {

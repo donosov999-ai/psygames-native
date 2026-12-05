@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
+import 'game_clock.dart';
 import 'l10n.dart';
 import 'warmup_owner.dart';
+import 'warmup_progress.dart';
 
 /// 🔴 МОСТ МЕЖДУ ДВУМЯ НАТИВНЫМИ ШАГАМИ ЗАРЯДКИ — НАТИВНЫЙ.
 ///
@@ -32,6 +35,7 @@ class WarmupStepDone {
     this.score = 0,
     this.seconds = 0,
     this.owner,
+    this.progress,
   });
 
   /// Номер сыгранного шага, с нуля.
@@ -48,6 +52,7 @@ class WarmupStepDone {
   final num score;
   final num seconds;
   final WarmupOwner? owner;
+  final WarmupProgress? progress;
 
   static WarmupStepDone? fromJson(Map<String, Object?> m) {
     final next = m['next'];
@@ -62,6 +67,11 @@ class WarmupStepDone {
       fromIdx: from.toInt(),
       owner: WarmupOwner.fromJson(m['owner']),
       total: total.toInt(),
+      progress: WarmupProgress.fromHost(
+        from.toInt() + 1,
+        total.toInt(),
+        m['playedSteps'],
+      ),
       evening: m['evening'] == true,
       nextUrl: url,
       nextTitle: '${next['title'] ?? ''}',
@@ -151,7 +161,6 @@ class _WarmupStepBridgeState extends State<WarmupStepBridge> {
     final d = widget.done;
     final scheme = Theme.of(context).colorScheme;
     final accent = d.evening ? const Color(0xFF7C3AED) : const Color(0xFFF59E0B);
-    final played = d.fromIdx + 1;
     return PopScope(
       // Системное «назад» не уводит молча: тот же вопрос, что у кнопки «Остановить».
       canPop: false,
@@ -166,24 +175,19 @@ class _WarmupStepBridgeState extends State<WarmupStepBridge> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '${d.evening ? '🌙 ${L.t('complexEvening')}' : '⚡ ${L.t('complexWarmup')}'} · $played/${d.total}',
+                  d.evening ? L.t('complexEvening') : L.t('complexWarmup'),
                   key: const Key('warmup-bridge-hud'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: accent, fontWeight: FontWeight.w800, letterSpacing: 1),
                 ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: d.total == 0 ? 0 : played / d.total,
-                    minHeight: 6,
-                    color: accent,
-                    backgroundColor: scheme.surfaceContainerHighest,
+                if (d.progress case final progress?)
+                  WarmupProgressStrip(
+                    key: const Key('warmup-bridge-progress'),
+                    progress: progress,
                   ),
-                ),
                 const Spacer(),
                 Text(
-                  '${L.t('bridgeJustPlayed')} · $played/${d.total}',
+                  L.t('bridgeJustPlayed'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700),
                 ),
@@ -262,7 +266,7 @@ class _WarmupStepBridgeState extends State<WarmupStepBridge> {
 
 /// Где человек в серии — ответ веба `__psyWarmupHost.info()`.
 class WarmupStepInfo {
-  const WarmupStepInfo({required this.idx, required this.total, required this.title, this.evening = false, this.owner, this.url});
+  const WarmupStepInfo({required this.idx, required this.total, required this.title, this.evening = false, this.owner, this.url, this.progress});
 
   /// Номер ТЕКУЩЕГО шага, с нуля.
   final int idx;
@@ -271,6 +275,7 @@ class WarmupStepInfo {
   final bool evening;
   final WarmupOwner? owner;
   final String? url;
+  final WarmupProgress? progress;
 
   static WarmupStepInfo? fromJson(Object? m) {
     if (m is! Map || m['active'] != true) return null;
@@ -278,6 +283,7 @@ class WarmupStepInfo {
     final total = m['total'];
     if (idx is! num || total is! num) return null;
     return WarmupStepInfo(idx: idx.toInt(), total: total.toInt(), title: '${m['title'] ?? ''}', evening: m['evening'] == true,
+        progress: WarmupProgress.fromHost(idx.toInt(), total.toInt(), m['playedSteps']),
         owner: WarmupOwner.fromJson(m['owner']), url: m['url'] is String ? m['url'] as String : null);
   }
 }
@@ -288,83 +294,172 @@ class WarmupStepInfo {
 /// `warmup-skip-step` ⏭ с вопросом «Пропустить: <игра>?»), а нативный экран лежит
 /// ПОВЕРХ страницы — и в нативном шаге не было ни номера, ни пропуска. Отчёт
 /// игрока 08.09: «Я 7 таблиц решил, сколько ещё?». Оболочка оборачивает экран шага
-/// этой рамкой сама: каркас игры (`GameShell`) не трогается, и рамка одна на все
-/// нативные игры. Пропуск ведёт туда же, куда веб-⏭ (`skipCurrent`).
-class WarmupStepFrame extends StatelessWidget {
-  const WarmupStepFrame({super.key, required this.info, required this.onSkip, required this.child, this.validateSkip});
+/// этой рамкой сама; `GameShell` ставит действие рядом с паузой. Пропуск ведёт
+/// туда же, куда веб-⏭ (`skipCurrent`).
+class WarmupSkipScope extends InheritedWidget {
+  const WarmupSkipScope({super.key, required this.onSkip, this.stepInfo, required super.child});
 
-  /// Пусто, пока веб не ответил: полоска уже стоит, номер приходит следом —
-  /// чтобы экран игры не прыгал вниз через мгновение после открытия.
-  final ValueListenable<WarmupStepInfo?> info;
   final VoidCallback onSkip;
-  final bool Function(WarmupStepInfo?)? validateSkip;
+  final ValueListenable<WarmupStepInfo?>? stepInfo;
+
+  static VoidCallback? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WarmupSkipScope>()?.onSkip;
+
+  static ValueListenable<WarmupStepInfo?>? stepInfoOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WarmupSkipScope>()?.stepInfo;
+
+  @override
+  bool updateShouldNotify(WarmupSkipScope oldWidget) =>
+      oldWidget.onSkip != onSkip || oldWidget.stepInfo != stepInfo;
+}
+
+/// Keep an exercise's own decorative progress until a real workout route is
+/// available. Preserve its layout when that route arrives so the field stays put.
+class LocalExerciseProgress extends StatelessWidget {
+  const LocalExerciseProgress({super.key, required this.child});
+
   final Widget child;
 
-  Future<void> _askSkip(BuildContext context, WarmupStepInfo? i) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(L.t('skipStep'), key: const Key('skip-step-title')),
-        content: Text('${L.t('skipGameNamed')} ${i?.title ?? ''}?', key: const Key('skip-step-body')),
-        actions: [
-          // Безопасный ответ первым и залитым — как в веб-каркасе.
-          FilledButton(
-            key: const Key('skip-step-stay'),
-            onPressed: () => Navigator.of(c).pop(false),
-            child: Text(L.t('btn_cancel')),
-          ),
-          TextButton(
-            key: const Key('skip-step-confirm'),
-            onPressed: () => Navigator.of(c).pop(true),
-            child: Text(L.t('skipStep')),
-          ),
-        ],
+  @override
+  Widget build(BuildContext context) {
+    final metadata = WarmupSkipScope.stepInfoOf(context);
+    if (metadata == null) return child;
+    return ValueListenableBuilder<WarmupStepInfo?>(
+      valueListenable: metadata,
+      child: child,
+      builder: (_, info, child) => Visibility(
+        visible: info?.progress == null,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: child!,
       ),
     );
-    if (yes == true && (validateSkip?.call(i) ?? true)) onSkip();
+  }
+}
+
+class WarmupStepFrame extends StatefulWidget {
+  const WarmupStepFrame({
+    super.key, required this.info, required this.onSkip, required this.child,
+    this.validateSkip, this.onReplace, this.chromeTheme,
+  });
+
+  /// Optional theme for this step's shared header and actions. The game and
+  /// the rest of the app retain their own themes.
+  final ThemeData? chromeTheme;
+
+  /// Metadata is delivered asynchronously; the shell reserves its own slot.
+  final ValueListenable<WarmupStepInfo?> info;
+  /// True only when the owner of the workout accepted the transition.
+  final FutureOr<bool> Function() onSkip;
+  final bool Function(WarmupStepInfo?)? validateSkip;
+  final Future<bool> Function(WarmupOwner)? onReplace;
+  final Widget child;
+
+  @override
+  State<WarmupStepFrame> createState() => _WarmupStepFrameState();
+}
+
+enum _StepAction { skip, replace }
+enum _StepIssue { replacement, skip }
+
+class _WarmupStepFrameState extends State<WarmupStepFrame> {
+  bool _asking = false;
+
+  Future<void> _askSkip() async {
+    if (_asking) return;
+    _asking = true;
+    final i = widget.info.value;
+    final pause = holdGame();
+    _StepIssue? issue;
+    try {
+      while (mounted) {
+        var answered = false;
+        final choice = await showDialog<_StepAction>(
+          context: context,
+          builder: (c) {
+            final dialogRoute = ModalRoute.of(c);
+            void answer(_StepAction? action) {
+              // A second callback can still be queued while the dialog
+              // animates out. A second Navigator.pop would close the game.
+              if (answered || !c.mounted || dialogRoute?.isCurrent != true) {
+                return;
+              }
+              answered = true;
+              Navigator.of(c).pop(action);
+            }
+
+            final dialog = AlertDialog(
+              title: Text(L.t('skipStep'), key: const Key('skip-step-title')),
+              content: switch (issue) {
+                _StepIssue.replacement => Text(L.t('warmupNoReplacement'), key: const Key('skip-step-no-replacement')),
+                _StepIssue.skip => Text(L.t('warmupSkipFailed'), key: const Key('skip-step-failed')),
+                null => i != null && i.title.isNotEmpty
+                    ? Text(i.title, key: const Key('skip-step-body'))
+                    : null,
+              },
+              actions: [
+                TextButton(
+                  key: const Key('skip-step-stay'),
+                  onPressed: () => answer(null),
+                  child: Text(L.t('btn_cancel')),
+                ),
+                if (issue != _StepIssue.replacement && i?.owner != null && widget.onReplace != null)
+                  TextButton(
+                    key: const Key('skip-step-replace'),
+                    onPressed: () => answer(_StepAction.replace),
+                    child: Text(L.t('warmupReplaceGame')),
+                  ),
+                FilledButton(
+                  key: const Key('skip-step-confirm'),
+                  onPressed: () => answer(_StepAction.skip),
+                  child: Text(i == null || i.total <= 0
+                      ? L.t('skip')
+                      : i.idx + 1 >= i.total
+                          ? L.t('warmupFinish')
+                          : L.t('warmupNextGame')),
+                ),
+              ],
+            );
+            final theme = widget.chromeTheme;
+            return theme == null ? dialog : Theme(data: theme, child: dialog);
+          },
+        );
+        if (!mounted || choice == null || !(widget.validateSkip?.call(i) ?? true)) return;
+        if (choice == _StepAction.skip) {
+          if (await widget.onSkip()) return;
+          issue = _StepIssue.skip;
+        } else {
+          if (await widget.onReplace!(i!.owner!)) return;
+          issue = _StepIssue.replacement;
+        }
+        if (!mounted || !(widget.validateSkip?.call(i) ?? true)) return;
+      }
+    } finally {
+      pause();
+      _asking = false;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
+    final chrome = widget.chromeTheme;
+    final scheme = (chrome ?? Theme.of(context)).colorScheme;
+    final body = Material(
+      key: const Key('warmup-step-surface'),
       color: scheme.surface,
-      child: Column(children: [
-        SafeArea(
-          bottom: false,
-          child: ValueListenableBuilder<WarmupStepInfo?>(
-            valueListenable: info,
-            builder: (context, i, _) {
-              final accent = i?.evening == true ? const Color(0xFF7C3AED) : const Color(0xFFF59E0B);
-              final pos = i == null || i.total < 2 ? '' : ' · ${(i.idx + 1).clamp(1, i.total)}/${i.total}';
-              return SizedBox(
-                height: 36,
-                child: Row(children: [
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      '${i?.evening == true ? '🌙 ${L.t('complexEvening')}' : '⚡ ${L.t('complexWarmup')}'}$pos',
-                      key: const Key('warmup-position'),
-                      semanticsLabel: i == null ? null : '${L.t('unitGames')}: ${i.idx + 1}/${i.total}',
-                      style: TextStyle(color: accent, fontWeight: FontWeight.w800, letterSpacing: 0.5),
-                    ),
-                  ),
-                  IconButton(
-                    key: const Key('warmup-skip-step'),
-                    tooltip: L.t('skipStep'),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _askSkip(context, i),
-                    icon: Icon(Icons.skip_next, color: accent),
-                  ),
-                  const SizedBox(width: 4),
-                ]),
-              );
-            },
-          ),
+      child: SafeArea(
+        bottom: false,
+        child: WarmupSkipScope(
+          onSkip: _askSkip,
+          stepInfo: widget.info,
+          child: widget.child,
         ),
-        // Верхний отступ съеден полоской — экрану игры его второй раз не нужно.
-        Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
-      ]),
+      ),
+    );
+    return chrome == null ? body : AppStatusBarStyle(
+      brightness: chrome.brightness,
+      child: body,
     );
   }
 }

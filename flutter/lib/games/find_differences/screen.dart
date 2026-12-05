@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/answer_feedback.dart';
-import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -19,6 +19,7 @@ import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'model.dart';
 
 /// «Найди отличия» на общем каркасе: две почти одинаковые сцены, три раунда.
@@ -38,7 +39,7 @@ class FindDifferencesScreen extends StatefulWidget {
   State<FindDifferencesScreen> createState() => _FindDifferencesScreenState();
 }
 
-enum _Phase { playing, result }
+enum _Phase { setup, playing, settling, result }
 
 /// Значки вместо тематических спрайтов веба: силуэты РАЗНЫЕ, иначе отличие
 /// «по зверю» превращается в угадывание — та же причина, по которой в SDMT
@@ -67,6 +68,8 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
   double _left_ = 0;
   int _elapsedMs = 0;
   bool _won = false;
+  bool _countedWin = false;
+  int _attempt = 0;
 
   /// Сыгранный уровень — для итога: после победы лестница уже на следующем.
   int _levelPlayed = 1;
@@ -74,10 +77,11 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
   /// Итог боя с боссом после этой партии; `null` — боя не было (веб: `bossWon`).
   bool? _boss;
   bool _ready = false;
-  _Phase _phase = _Phase.playing;
-  Timer? _tick;
-  Timer? _next;
+  _Phase _phase = _Phase.setup;
+  GameTimer? _tick;
+  GameTimer? _betweenRounds;
   SceneSize _scene = const SceneSize(320, 240);
+  ({int level, List<Shape> left, List<Shape> right})? _setupScenes;
 
   @override
   void initState() {
@@ -90,7 +94,7 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
   @override
   void dispose() {
     _tick?.cancel();
-    _next?.cancel();
+    _betweenRounds?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -99,18 +103,17 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      if (!showPersonalGameHome(true)) _begin();
       _ready = true;
     });
   }
 
-  void _reset() {
-    // Новая партия — снова зачётная. Отметку «разбор смотрели» ставит плеер, а
-    // снимать её обязана новая раздача (договор shell/lesson.dart): без этого
-    // один открытый разбор навсегда выключал бы рост уровня — отметка общая.
-    LessonUsed.reset();
+  void _begin() {
+    _attempt += 1;
+    _ladder.startIndependentAttempt();
+    _answerFeedback.clear();
     _tick?.cancel();
-    _next?.cancel();
+    _betweenRounds?.cancel();
     _levelPlayed = _ladder.level;
     _params = levelParams(_ladder.level);
     // Шаг зарядки задаёт число отличий сам (`?diffCount=`, профиль «Дети» шлёт 2–3) — но не выше
@@ -126,6 +129,8 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     _round = 1;
     _roundsWon = 0;
     _won = false;
+    _countedWin = false;
+    _boss = null;
     _phase = _Phase.playing;
     // ⚠️ РАЗДАЧА ЖДЁТ РАЗМЕРА ПОЛЯ. Раньше сцена раздавалась дважды: сперва на
     // размере по умолчанию, потом на настоящем, — и зерно тратилось вхолостую,
@@ -134,6 +139,31 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     _right = const [];
     _diffIdx = const [];
     _found.clear();
+  }
+
+  void _restart({bool play = false, int? level}) {
+    setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      LessonUsed.reset();
+      if (play || GamePreset.isWarmup || GamePreset.isTransit) {
+        _begin();
+      } else {
+        _attempt += 1;
+        _tick?.cancel();
+        _betweenRounds?.cancel();
+        _answerFeedback.clear();
+        _phase = _Phase.setup;
+      }
+    });
+  }
+
+  void _next() {
+    final newlyUnlocked = _countedWin && _ladder.lastUnlock?.from == _levelPlayed;
+    final target = newlyUnlocked ? _ladder.level : _levelPlayed;
+    _restart(
+      play: !LevelRules.cardDue(widget.state, 'find_differences', target),
+      level: newlyUnlocked ? null : target,
+    );
   }
 
   void _deal() {
@@ -153,8 +183,8 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     // Не «много секунд», а НЕТ ограничения: тикающая цифра торопит всё равно,
     // а слот задуман как успокоение перед сном (отчёт «нельзя таймер», 18.08).
     if (GamePreset.isCalm) return;
-    _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (!mounted) return;
+    _tick = gameInterval(const Duration(milliseconds: 100), () {
+      if (!mounted || _phase != _Phase.playing) return;
       _elapsedMs += 100;
       setState(() => _left_ = math.max(0, _params.roundTimeSec - _elapsedMs / 1000));
       if (_left_ <= 0) _endRound(false);
@@ -175,32 +205,40 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
   }
 
   void _endRound(bool cleared) {
+    if (_phase != _Phase.playing) return;
+    final attempt = _attempt;
+    setState(() => _phase = _Phase.settling);
     if (!cleared) unawaited(_answerFeedback.show('answer', null, right: false));   // время вышло
     _tick?.cancel();
     if (cleared) _roundsWon += 1;
-    _next?.cancel();
-    _next = Timer(const Duration(milliseconds: 700), () async {
-      if (!mounted) return;
+    _betweenRounds?.cancel();
+    _betweenRounds = gameTimeout(const Duration(milliseconds: 700), () async {
+      if (!mounted || attempt != _attempt) return;
       if (_round >= _rounds) {
         // Уровень берётся, только если закрыты ВСЕ раунды: недобор — не проход.
         final passed = _roundsWon >= _rounds;
         // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
         bool? boss;
+        var counted = false;
         if (passed) {
-          boss = await BossRound.winThenBoss(context, _ladder,
+          final outcome = await BossRound.countedWinThenBoss(context, _ladder,
               type: BossType.counting, color: const Color(0xFF34E89E));
+          counted = outcome.counted;
+          boss = outcome.boss;
         } else {
           await _ladder.fail();
         }
-        if (!mounted) return;
+        if (!mounted || attempt != _attempt) return;
         setState(() {
           _won = passed;
+          _countedWin = counted;
           _boss = boss;
           _phase = _Phase.result;
         });
         return;
       }
       setState(() {
+        _phase = _Phase.playing;
         _round += 1;
         _deal();
       });
@@ -233,25 +271,97 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     ];
   }
 
+  void _openLesson() =>
+      openDemoLesson(context, title: L.t('findDiff'), trials: _demoTrials());
+
+  Widget _setupField(FdParams params) {
+    final level = _ladder.level;
+    const size = SceneSize(320, 240);
+    var preview = _setupScenes;
+    if (preview == null || preview.level != level) {
+      // Separate sample: studying it neither reveals the timed round nor
+      // consumes its first deal from the real RNG.
+      final rng = createRng('setup-field-$level');
+      final left = generateScene(
+        size.width, size.height, params.objectCount, params.spriteAlphabet, rng,
+      );
+      final right = withDifference(
+        left, params.diffCount, params.spriteAlphabet, rng,
+        subtlety: params.subtlety,
+      ).shapes;
+      preview = _setupScenes = (level: level, left: left, right: right);
+    }
+    return Padding(
+      key: const Key('fd-setup-scenes'),
+      padding: const EdgeInsets.all(6),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _Scene(shapes: preview.left, size: size, found: const {}),
+            const SizedBox(width: 8),
+            _Scene(shapes: preview.right, size: size, found: const {}),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _setup() {
+    final p = levelParams(_ladder.level);
+    return GameShell(
+      title: L.t('findDiff'),
+      allowPause: false,
+      onLesson: _openLesson,
+      startAction: GameStartAction(onTap: () => setState(_begin)),
+      levelRule: LevelRuleSpot(
+        gameId: 'find_differences', level: _ladder.level, state: widget.state, calm: true,
+      ),
+      field: (context, h) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          GameSetupLead.ranked(
+            slug: 'find-differences',
+            icon: Icons.compare_outlined,
+            ladder: _ladder,
+            preview: _setupField(p),
+            previewHeight: 168,
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
+          Text(L.t('findDiffDesc'), style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Text('${L.t('time')}: ${p.roundTimeSec} ${L.t('secShort')}'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_phase == _Phase.setup) return _setup();
+    final inPlay = _phase != _Phase.result;
     return GameShell(
       title: L.t('findDiff'),
-      // Карточка правила — на экране итога: таймер раунда под ней не идёт. После победы на 33-м
-      // лестница уже на 34-м, и человек узнаёт про тонкие отличия ДО их первой партии.
-      levelRule: LevelRuleSpot(
-          gameId: 'find_differences', level: _ladder.level, state: widget.state, calm: _phase == _Phase.result),
-      onLesson: () => openDemoLesson(context, title: L.t('findDiff'), trials: _demoTrials()),
-      hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+      allowPause: inPlay || GamePreset.isWarmup,
+      onLesson: _openLesson,
+      playLevel: (level) async => _restart(level: level),
+      hud: inPlay ? [
+        HudItem(label: L.t('level'), value: '$_levelPlayed', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(label: L.t('round'), value: '$_round/$_rounds', icon: Icons.repeat),
-        HudItem(label: L.t('label_found'), value: '${_found.length}/${_diffIdx.length}', icon: Icons.search),
+        HudItem(
+          label: L.t('label_found'),
+          value: '${_found.length}/${_diffIdx.length}',
+          icon: Icons.search,
+          priority: HudPriority.essential,
+          widthSample: '${_diffIdx.length}/${_diffIdx.length}',
+        ),
         // В тихом шаге показателя времени нет: считать нечего, и цифра торопила бы.
         if (!GamePreset.isCalm)
           HudItem(label: L.t('time'), value: '${_left_.ceil()}', icon: Icons.timer_outlined),
-      ],
+      ] : const [],
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -261,26 +371,27 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
         if (_phase == _Phase.result) {
           return SizedBox(
             height: h,
-            child: LevelResult(
+            child: LevelResult.rankedRound(
               passed: _won,
-              level: _levelPlayed,
+              countedWin: _countedWin,
+              playedLevel: _levelPlayed,
+              ladder: _ladder,
               score: '${L.t('round')} $_roundsWon/$_rounds',
               details: BossOutcomeLine(_boss),
-              onNext: () => setState(_reset),
+              next: _next,
+              settings: () => _restart(),
             ),
           );
         }
         final s = sceneSize(c.maxWidth, h);
-        // Размер сцены нужен раздаче: пересобираем, если каркас дал другое поле.
-        if (s.width != _scene.width || s.height != _scene.height) {
-          _scene = s;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _left.isEmpty) setState(_deal);
-          });
-        }
+        // Размер сцены нужен первой раздаче, не предпросмотру.
+        _scene = s;
         if (_left.isEmpty) {
+          final attempt = _attempt;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _left.isEmpty) setState(_deal);
+            if (mounted && attempt == _attempt && _phase == _Phase.playing && _left.isEmpty) {
+              setState(_deal);
+            }
           });
           return const SizedBox.shrink();
         }
@@ -302,16 +413,14 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
             const SizedBox(height: 12),
             _Scene(key: const Key('сцена-лево'), shapes: _left, size: s, found: const {}, onTap: null),
             const SizedBox(height: 18),
-            _Scene(key: const Key('сцена-право'), shapes: _right, size: s, found: _found, onTap: _tap),
+            _Scene(key: const Key('сцена-право'), shapes: _right, size: s, found: _found,
+                onTap: _phase == _Phase.playing ? _tap : null),
           ]),
         );
       }),
         ),
-      auxRow: AuxBar(children: [
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
-      ]),
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart()),
       ],
     );
   }

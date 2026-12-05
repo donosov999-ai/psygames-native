@@ -45,6 +45,32 @@ void main() {
     await t.pump();
   }
 
+  testWidgets('пауза физически слева и не двигается с числом кнопок или при RTL', (t) async {
+    await t.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    Rect? firstPause;
+    for (final n in [0, 1, 5]) {
+      for (final direction in TextDirection.values) {
+        await t.pumpWidget(MaterialApp(
+          theme: applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora),
+          home: Directionality(textDirection: direction, child: GameShell(
+            title: 'Поле',
+            field: (_, _) => const SizedBox.expand(),
+            auxRow: n == 0 ? null : AuxBar(children: [
+              for (var i = 0; i < n; i++) AuxAction(icon: Icons.undo, label: 'Действие $i'),
+            ]),
+          )),
+        ));
+        final pause = t.getRect(find.byKey(const Key('game-pause')));
+        final bar = t.getRect(find.byKey(const Key('game-bar-aurora')));
+        firstPause ??= pause;
+        expect(pause.center.dx, firstPause.center.dx);
+        expect(pause.width, firstPause.width);
+        expect(pause.center.dx, lessThan(bar.left + bar.width / 4));
+      }
+    }
+  });
+
   testWidgets('«Аврора»: плитки с подписями в одну строку справа от паузы, нажатие работает', (t) async {
     await mount(t, UiTemplate.aurora);
     expect(find.byKey(const Key('aux-bar-aurora')), findsOneWidget);

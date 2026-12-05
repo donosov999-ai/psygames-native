@@ -49,7 +49,7 @@
   },
   "petLabel": "Питомец Синапс",
   "chip": {
-   "name": "NZT-48 (полный)",
+   "name": "NZT-48",
    "image": "/assets/avatars/fox.png",
    "emoji": "💊",
    "bg": "#FFFFFFF2",

@@ -1,0 +1,19 @@
+[
+  {"en":"girl","ru":"девочка","es":"niña","pt":"menina","de":"Mädchen","zh":"女孩","hi":"लड़की","fr":"fille","it":"bambina","ja":"女の子","ko":"여자아이","ar":"فتاة"},
+  {"en":"this one","ru":"вот этот","es":"este","pt":"este","de":"dieser hier","zh":"这个","hi":"यह वाला","fr":"celui-ci","it":"questo","ja":"これ","ko":"이것","ar":"هذا"},
+  {"en":"that one","ru":"вон тот","es":"ese","pt":"esse","de":"der da","zh":"那个","hi":"वह वाला","fr":"celui-là","it":"quello","ja":"それ","ko":"그것","ar":"ذاك"},
+  {"en":"student","ru":"учащийся","es":"estudiante","pt":"estudante","de":"Lernender","zh":"学生","hi":"विद्यार्थी","fr":"élève","it":"studente","ja":"学生","ko":"학생","ar":"طالب"},
+  {"en":"university","ru":"университет","es":"universidad","pt":"universidade","de":"Universität","zh":"大学","hi":"विश्वविद्यालय","fr":"université","it":"università","ja":"大学","ko":"대학교","ar":"جامعة"},
+  {"en":"adult","ru":"взрослый","es":"adulto","pt":"adulto","de":"Erwachsener","zh":"成年人","hi":"वयस्क","fr":"adulte","it":"adulto","ja":"大人","ko":"어른","ar":"بالغ"},
+  {"en":"human life","ru":"человеческая жизнь","es":"vida humana","pt":"vida humana","de":"menschliches Leben","zh":"人生","hi":"मानव जीवन","fr":"vie humaine","it":"vita umana","ja":"人生","ko":"인생","ar":"حياة الإنسان"},
+  {"en":"conversation","ru":"разговор","es":"conversación","pt":"conversa","de":"Gespräch","zh":"谈话","hi":"बात","fr":"conversation","it":"conversazione","ja":"会話","ko":"대화","ar":"محادثة"},
+  {"en":"gaze","ru":"взгляд","es":"mirada","pt":"olhar","de":"Blick","zh":"目光","hi":"नज़र","fr":"regard","it":"sguardo","ja":"視線","ko":"시선","ar":"نظرة"},
+  {"en":"college","ru":"колледж","es":"instituto universitario","pt":"faculdade","de":"Hochschule","zh":"学院","hi":"महाविद्यालय","fr":"établissement d’enseignement supérieur","it":"istituto universitario","ja":"単科大学","ko":"단과대학","ar":"كلية"},
+  {"en":"school principal","ru":"директор школы","es":"director de escuela","pt":"diretor da escola","de":"Schulleiter","zh":"校长","hi":"प्रधानाचार्य","fr":"directeur d’école","it":"dirigente scolastico","ja":"校長","ko":"교장","ar":"مدير المدرسة"},
+  {"en":"to grow up","ru":"вырасти","es":"crecer","pt":"crescer","de":"aufwachsen","zh":"长大","hi":"बड़ा होना","fr":"grandir","it":"crescere","ja":"成長する","ko":"자라다","ar":"يكبر"},
+  {"en":"blackberry","ru":"ежевика","es":"mora","pt":"amora-preta","de":"Brombeere","zh":"黑莓","hi":"ब्लैकबेरी","fr":"mûre","it":"mora","ja":"ブラックベリー","ko":"블랙베리","ar":"توت أسود"},
+  {"en":"hen","ru":"курица","es":"gallina","pt":"galinha","de":"Henne","zh":"母鸡","hi":"मुर्गी","fr":"poule","it":"gallina","ja":"雌鶏","ko":"암탉","ar":"دجاجة"},
+  {"en":"snowman","ru":"снеговик","es":"muñeco de nieve","pt":"boneco de neve","de":"Schneemann","zh":"雪人","hi":"बर्फ़ का पुतला","fr":"bonhomme de neige","it":"pupazzo di neve","ja":"雪だるま","ko":"눈사람","ar":"رجل ثلج"},
+  {"en":"rail","ru":"рельс","es":"riel","pt":"trilho","de":"Schiene","zh":"铁轨","hi":"रेल की पटरी","fr":"rail","it":"rotaia","ja":"レール","ko":"레일","ar":"قضيب سكة"},
+  {"en":"mat","ru":"коврик","es":"esterilla","pt":"esteira","de":"Matte","zh":"垫子","hi":"चटाई","fr":"tapis de sol","it":"tappetino","ja":"マット","ko":"매트","ar":"حصيرة"}
+]

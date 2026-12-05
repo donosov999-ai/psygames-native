@@ -48,6 +48,12 @@ abstract class VoiceBackend {
   Future<void> cancel();
 }
 
+/// Optional native playback of a packaged recording, with no network or
+/// streaming proxy. Ordinary VoiceBackend implementations need not support it.
+abstract interface class AssetVoiceBackend {
+  Future<bool> playAsset(String path, double rate);
+}
+
 /// Где лежат записи. Адреса те же, что у веб-стороны, — корпус один на оба
 /// приложения, и расходиться им нельзя.
 const String voiceBase = 'https://psy-games.pro/voice';
@@ -63,11 +69,17 @@ const Map<String, String> voiceBcp47 = {
   'de': 'de-DE',
   'zh': 'zh-CN',
   'hi': 'hi-IN',
+  'fr': 'fr-FR',
+  'it': 'it-IT',
+  'ja': 'ja-JP',
+  'ko': 'ko-KR',
+  'ar': 'ar-SA',
 };
 
 /// Скорость речи: медленнее 0.6 разваливает слово на звуки, быстрее 1.6
 /// превращает в скороговорку. Границы те же, что в вебе (`tts.ts`, `сыграть`).
-double clampVoiceRate(double rate) => rate < 0.6 ? 0.6 : (rate > 1.6 ? 1.6 : rate);
+double clampVoiceRate(double rate) =>
+    rate < 0.6 ? 0.6 : (rate > 1.6 ? 1.6 : rate);
 
 /// Один голосовой слой на всё приложение.
 class VoiceLayer {
@@ -154,11 +166,13 @@ class VoiceLayer {
   bool hasRecording(String text, String lang) => sampleUrl(text, lang) != null;
 
   /// Есть ли системный голос языка — без учёта записей.
-  Future<bool> hasSystemVoice(String lang) => backend.hasSystemVoice(voiceBcp47[lang] ?? lang);
+  Future<bool> hasSystemVoice(String lang) =>
+      backend.hasSystemVoice(voiceBcp47[lang] ?? lang);
 
   /// Есть ли чем озвучить этот язык: запись или системный голос.
   Future<bool> hasVoice(String lang) async {
-    final hasSamples = (live[lang]?.isNotEmpty ?? false) ||
+    final hasSamples =
+        (live[lang]?.isNotEmpty ?? false) ||
         (samples[lang]?.isNotEmpty ?? false);
     if (hasSamples) return true;
     return backend.hasSystemVoice(voiceBcp47[lang] ?? lang);
@@ -166,14 +180,42 @@ class VoiceLayer {
 
   /// Произнести текст. `true` — прозвучало; `false` — экран обязан показать
   /// заглушку и НЕ делать вид, что упражнение идёт.
-  Future<bool> speak(String text, String lang, {double rate = 0.9}) async {
-    if (!soundOn()) return false;
+  Future<bool> speak(
+    String text,
+    String lang, {
+    double rate = 0.9,
+    bool Function()? stillCurrent,
+    bool requireSystemVoice = false,
+    String? bundledAsset,
+  }) async {
+    bool canSpeak() => soundOn() && (stillCurrent?.call() ?? true);
+    if (!canSpeak()) return false;
     final speed = clampVoiceRate(rate);
-    final url = sampleUrl(text, lang);
-    if (url != null && await backend.playUrl(url, speed)) return true;
-    // Запись не проигралась (нет сети, битый файл) — это не повод молчать:
-    // синтез остаётся вторым шансом, и в вебе он ровно так же второй.
-    return backend.speakSystem(text, voiceBcp47[lang] ?? lang, speed);
+    final player = backend;
+    if (bundledAsset != null && player is AssetVoiceBackend) {
+      if (await (player as AssetVoiceBackend).playAsset(bundledAsset, speed)) {
+        return true;
+      }
+      if (!canSpeak()) return false;
+    }
+    final liveName = live[lang]?[text];
+    final sampleName = samples[lang]?[text];
+    if (liveName != null &&
+        await backend.playUrl('$voiceLiveBase/$lang/$liveName', speed)) {
+      return true;
+    }
+    if (!canSpeak()) return false;
+    if (sampleName != null &&
+        await backend.playUrl('$voiceBase/$lang/$sampleName', speed)) {
+      return true;
+    }
+    // A stale card must not fall back to TTS after remote playback fails.
+    if (!canSpeak()) return false;
+    final locale = voiceBcp47[lang] ?? lang;
+    if (requireSystemVoice && !await backend.hasSystemVoice(locale)) {
+      return false;
+    }
+    return canSpeak() && await backend.speakSystem(text, locale, speed);
   }
 
   /// Проговорить ряд слов по очереди — «слуховой охват» и «эхо псевдослов».

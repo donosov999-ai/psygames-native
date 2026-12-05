@@ -9,6 +9,7 @@ import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/home_inputs.dart';
 import 'package:psygames_flutter/shell/home_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/main_tab_backdrop.dart';
 import 'package:psygames_flutter/shell/screen_ui.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,13 +51,22 @@ void main() {
       ..['auroraCosmetics'] = bought;
     late CatalogKit kit;
     await t.runAsync(() async => kit = await CatalogKit.load());
+    if (bought?['background'] != null) {
+      await state.set('${SharedState.prefix}cosmetics_equipped_${state.activeProfile}',
+          jsonEncode({'background': 'bg_kids', 'accent': 'acc_violet'}));
+    }
     ScreenUi.model(HomeScreen.route).value = m;
     await t.pumpWidget(MaterialApp(
       theme: applyUiTemplate(classicShellTheme(Brightness.dark), UiTemplate.aurora),
       home: Scaffold(
-        body: HomeScreen(state: state, origin: 'http://127.0.0.1:1', kit: kit, onOpen: (_) {}, onTab: (_) {}, onSwitcher: () {}, ownModel: false),
+        body: MainTabBackdrop(
+          state: state,
+          origin: 'http://127.0.0.1:1',
+          child: HomeScreen(state: state, origin: 'http://127.0.0.1:1', kit: kit, onOpen: (_) {}, onTab: (_) {}, onSwitcher: () {}, ownModel: false),
+        ),
       ),
     ));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
   }
@@ -65,16 +75,31 @@ void main() {
 
   testWidgets('«Аврора» с покупками: фон под стеклом, кольцо рамки вокруг Синапса, налёт цвета', (t) async {
     await mount(t, {'background': '/assets/images/profile-bg/kids.webp', 'frame': '#f5b50a', 'accent': true});
-    expect(key('home-purchased-bg'), findsOneWidget);
+    expect(key('main-tab-purchased-bg'), findsOneWidget);
     expect(key('home-pet-frame'), findsOneWidget);
-    expect(key('home-accent-tint'), findsOneWidget);
+    expect(key('main-tab-accent-tint'), findsOneWidget);
     expect(key('home-profile-chip'), findsNothing, reason: 'профиль в шапку Главной не возвращаем (канон §2)');
   });
 
   testWidgets('«Аврора» без покупок — как было: ни фона, ни кольца, ни налёта', (t) async {
     await mount(t, {'background': null, 'frame': null, 'accent': false});
-    expect(key('home-purchased-bg'), findsNothing);
+    expect(key('main-tab-purchased-bg'), findsNothing);
     expect(key('home-pet-frame'), findsNothing);
-    expect(key('home-accent-tint'), findsNothing);
+    expect(key('main-tab-accent-tint'), findsNothing);
+  });
+
+  testWidgets('смена профиля сразу меняет общий фон без пересоздания вкладки', (t) async {
+    await mount(t, {'background': '/assets/images/profile-bg/kids.webp'});
+    final before = t.element(key('home-screen'));
+    final storedProfile = state.activeProfile;
+    final next = storedProfile == 'chess' ? 'kids' : 'chess';
+    await state.set('${SharedState.prefix}active_profile', next);
+    await t.pump();
+    expect(state.activeProfile, next);
+    expect(key('main-tab-purchased-bg'), findsNothing);
+    expect(t.element(key('home-screen')), same(before));
+    await state.set('${SharedState.prefix}active_profile', storedProfile);
+    await t.pump();
+    expect(key('main-tab-purchased-bg'), findsOneWidget);
   });
 }

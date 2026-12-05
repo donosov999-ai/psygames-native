@@ -72,6 +72,8 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   int _hits = 0;
   int _errors = 0;
   bool _won = false;
+  bool _countedWin = false;
+  int _run = 0;
 
   /// Сыгранный уровень — для итога (после победы лестница уже на следующем).
   int _levelPlayed = 1;
@@ -121,6 +123,8 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
     _hits = 0;
     _errors = 0;
     _won = false;
+    _countedWin = false;
+    _run += 1;
     _phase = _Phase.playing;
     // С 32-го раундов в среднем больше (ось без предела, model.dart). Шаг зарядки — прежняя
     // длина: пресет лестницу не двигает, а бюджет шага рассчитан на неё.
@@ -149,19 +153,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   /// целью может оказаться именно он, и нажать стало бы не по чему.
   void _deal(double side) {
     _side = side;
-    final inner = math.max(vsItemSize, side - vsItemSize);
-    _items = vsMakeBoard(
-      count: _cfg.count,
-      targetShape: _target.shape,
-      targetColor: _target.color,
-      targetCount: _cfg.targetCount,
-      conjunction: _cfg.conjunction,
-      w: inner,
-      h: inner,
-      rnd: _rng,
-      palette: vsPaletteFor(_ladder.level),
-      decoyCount: _cfg.decoys,
-    );
+    _items = _searchItems(_ladder.level, _cfg, _target, side, _rng);
   }
 
   void _pick(int index) {
@@ -201,19 +193,24 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   Future<void> _advance() async {
     if (!mounted) return;
     if (_round >= _trials) {
+      final run = _run;
       final passed = _errors <= vsErrorsAllowed;
       _levelPlayed = _ladder.level;
       // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
       bool? boss;
+      var counted = false;
       if (passed) {
         boss = await BossRound.winThenBoss(context, _ladder,
-            type: BossType.counting, color: const Color(0xFF536976));
+            type: BossType.counting,
+            color: const Color(0xFF536976),
+            win: () async => counted = await _ladder.win());
       } else {
         await _ladder.fail();
       }
-      if (!mounted) return;
+      if (!mounted || _run != run) return;
       setState(() {
         _won = passed;
+        _countedWin = counted;
         _boss = boss;
         _phase = _Phase.result;
       });
@@ -239,8 +236,8 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: roles.stimulusField, borderRadius: BorderRadius.circular(12)),
-          child: VsGlyph(shape: _target.shape, color: _target.color, size: 36, key: const Key('sample')),
+          decoration: BoxDecoration(color: _searchPaper(context), borderRadius: BorderRadius.circular(12)),
+          child: VsGlyph(shape: _target.shape, color: _target.color, size: 36, adaptive: true, key: const Key('sample')),
         ),
         const SizedBox(width: 12),
         Text(
@@ -261,14 +258,14 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
       DemoTrial(
         text: '',
         rule: L.t('vsFindAll'),
-        art: VsGlyph(shape: formOnly.shape, color: formOnly.color, size: 64),
+        art: VsGlyph(shape: formOnly.shape, color: formOnly.color, size: 64, adaptive: true),
       ),
       DemoTrial(
         text: '',
         // Со восьмого уровня цель задаётся ПАРОЙ признаков, и отвлекающий делит
         // с ней ровно один — про это и правило второго примера.
         rule: L.t('vsFindConj'),
-        art: VsGlyph(shape: pair.shape, color: pair.color, size: 64),
+        art: VsGlyph(shape: pair.shape, color: pair.color, size: 64, adaptive: true),
       ),
     ];
   }
@@ -347,13 +344,14 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: GameColors.of(context).stimulusField,
+                          color: _searchPaper(context),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: VsGlyph(
                           shape: _target.shape,
                           color: _target.color,
                           size: 26,
+                          adaptive: true,
                           key: const Key('sample'),
                         ),
                       ),
@@ -363,36 +361,12 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
               ),
               Expanded(
                 child: Center(
-                  child: Container(
-                    key: const Key('board'),
-                    width: side,
-                    height: side,
-                    decoration: BoxDecoration(
-                      color: GameColors.of(context).stimulusField,
-                      border: Border.all(
-                        color: _phase == _Phase.wrong
-                            ? _auroraOr(context, GameColors.of(context).wrong, const Color(0xFFF43F5E))
-                            : Theme.of(context).colorScheme.outlineVariant,
-                        width: 2,
-                      ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Stack(
-                      children: [
-                        for (var i = 0; i < _items.length; i += 1)
-                          Positioned(
-                            left: _items[i].x - vsItemSize / 2,
-                            top: _items[i].y - vsItemSize / 2,
-                            child: _ItemView(
-                              key: Key('item$i'),
-                              item: _items[i],
-                              onTap: _phase == _Phase.playing
-                                  ? () => _pick(i)
-                                  : null,
-                            ),
-                          ),
-                      ],
-                    ),
+                  child: _SearchSquare(
+                    side: side,
+                    items: _items,
+                    wrong: _phase == _Phase.wrong,
+                    onPick: _phase == _Phase.playing ? _pick : null,
+                    preview: false,
                   ),
                 ),
               ),
@@ -424,13 +398,28 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   }
 
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
-  Widget _result() => LevelResult(
-        passed: _won,
-        level: _levelPlayed,
-        score: '$_hits/$_trials · ${L.t('errors')} $_errors',
-        details: BossOutcomeLine(_boss),
-        onNext: () => setState(_reset),
+  Widget _result() {
+    final score = '$_hits/$_trials · ${L.t('errors')} $_errors';
+    final details = BossOutcomeLine(_boss);
+    if (_won) {
+      return LevelResult.recordedWin(
+        counted: _countedWin,
+        playedLevel: _levelPlayed,
+        ladder: _ladder,
+        score: score,
+        details: details,
+        next: () => setState(_reset),
       );
+    }
+    return LevelResult.adapt(LevelOutcomeAdapter(
+      passed: false,
+      playedLevel: _levelPlayed,
+      advanceLadder: _ladder,
+      score: score,
+      details: details,
+      playNext: () => setState(_reset),
+    ));
+  }
 
   Widget _toolbar(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -444,6 +433,109 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: text.bodySmall,
+      ),
+    );
+  }
+}
+
+List<VsItem> _searchItems(int level, VsCfg cfg, VsTarget target, double side, Rng random) {
+  final inner = math.max(vsItemSize, side - vsItemSize);
+  return vsMakeBoard(
+    count: cfg.count,
+    targetShape: target.shape,
+    targetColor: target.color,
+    targetCount: cfg.targetCount,
+    conjunction: cfg.conjunction,
+    w: inner,
+    h: inner,
+    rnd: random,
+    palette: vsPaletteFor(level),
+    decoyCount: cfg.decoys,
+  );
+}
+
+class VisualSearchSetupField extends StatelessWidget {
+  const VisualSearchSetupField({super.key, required this.level});
+
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    final rng = createRng('visual-search-setup-$level');
+    final cfg = vsLevelParams(level, 1);
+    final target = vsPickTarget(cfg.conjunction, vsPaletteFor(level), rng);
+    const side = 380.0;
+    return Semantics(
+      excludeSemantics: true,
+      label: cfg.conjunction ? L.t('vsFindConj') : L.t('vsFindAll'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: VsGlyph(
+              shape: target.shape,
+              color: target.color,
+              size: 56,
+              adaptive: true,
+            ),
+          ),
+          _SearchSquare(
+            side: side,
+            items: _searchItems(level, cfg, target, side, rng),
+            preview: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchSquare extends StatelessWidget {
+  const _SearchSquare({
+    required this.side,
+    required this.items,
+    required this.preview,
+    this.wrong = false,
+    this.onPick,
+  });
+
+  final double side;
+  final List<VsItem> items;
+  final bool preview;
+  final bool wrong;
+  final void Function(int)? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final pick = onPick;
+    return Container(
+      key: Key(preview ? 'vs-preview-square' : 'board'),
+      width: side,
+      height: side,
+      decoration: BoxDecoration(
+        color: _searchPaper(context),
+        border: Border.all(
+          color: wrong
+              ? _auroraOr(context, GameColors.of(context).wrong, const Color(0xFFF43F5E))
+              : Theme.of(context).colorScheme.outlineVariant,
+          width: 2,
+        ),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Stack(
+        children: [
+          for (var i = 0; i < items.length; i++)
+            Positioned(
+              left: items[i].x - vsItemSize / 2,
+              top: items[i].y - vsItemSize / 2,
+              child: _ItemView(
+                key: Key(preview ? 'vs-preview-item-$i' : 'item$i'),
+                item: items[i],
+                onTap: pick == null ? null : () => pick(i),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -478,7 +570,7 @@ class _ItemView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       label: _label,
-      button: true,
+      button: onTap != null,
       child: GestureDetector(
         onTap: onTap,
         child: Container(
@@ -494,7 +586,7 @@ class _ItemView extends StatelessWidget {
             children: [
               Transform.rotate(
                 angle: item.rot * math.pi / 180,
-                child: VsGlyph(shape: item.shape, color: item.color, size: 26),
+                child: VsGlyph(shape: item.shape, color: item.color, size: 26, adaptive: true),
               ),
               if (item.decoy)
                 // Точка в середине — единственное отличие приманки от цели. Своя, а
@@ -503,7 +595,7 @@ class _ItemView extends StatelessWidget {
                   width: 8,
                   height: 8,
                   decoration: BoxDecoration(
-                    color: _color(item.color),
+                    color: _searchInk(context, item.color),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -518,6 +610,24 @@ class _ItemView extends StatelessWidget {
 Color _color(String hex) =>
     Color(int.parse(hex.substring(1), radix: 16) | 0xFF000000);
 
+Color _searchPaper(BuildContext context) {
+  final theme = GameShell.auroraFrameOf(context) ?? Theme.of(context);
+  return theme.brightness == Brightness.light
+      ? theme.colorScheme.surface
+      : GameColors.of(context).stimulusField;
+}
+
+Color _searchInk(BuildContext context, String token) {
+  final source = token.isEmpty ? vsNeutral : token;
+  final color = _color(source);
+  final theme = GameShell.auroraFrameOf(context) ?? Theme.of(context);
+  if (theme.brightness == Brightness.dark) return color;
+  final ink = theme.colorScheme.onSurface;
+  if (source == vsNeutral) return ink;
+  // Keep hue distinctions, including the closely spaced hard-level palette.
+  return Color.lerp(color, ink, .50)!;
+}
+
 /// Фигура рисуется теми же черточками, что в вебе: стебель плюс перекладина на
 /// своём месте. T, plus и I держат стебель по центру, L — слева.
 /// Фигура зрительного поиска. Геометрия — ДОЛЯМИ размера: на 26 точках (доска игры) это
@@ -528,15 +638,17 @@ class VsGlyph extends StatelessWidget {
     required this.shape,
     required this.color,
     required this.size,
+    this.adaptive = false,
   });
 
   final VsShape shape;
   final String color;
   final double size;
+  final bool adaptive;
 
   @override
   Widget build(BuildContext context) {
-    final paint = _color(color.isEmpty ? vsNeutral : color);
+    final paint = adaptive ? _searchInk(context, color) : _color(color.isEmpty ? vsNeutral : color);
     final u = size / 26;
     final sw = 3.0 * u;
     final centerStem =

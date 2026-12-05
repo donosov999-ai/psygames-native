@@ -100,18 +100,27 @@ void main() {
   late Trace trace;
   setUp(() async {
     resetHarnessSingletons();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'psygames_first_run_done': '1'});
     state = await SharedState.open(); await GameRules.load(); await LevelRules.load();
     server = await AssetServer.start(); web = FakeWebViewPlatform(); wv.WebViewPlatform.instance = web; trace = Trace();
   });
   tearDown(() async => server.stop());
-  Future<void> mount(WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(navigatorObservers: [trace], home: HybridApp(state: state, server: server)));
-    await tester.pump(const Duration(milliseconds: 400));
+  Future<void> playOneLine(WidgetTester tester) async {
     web.controllers.first.emit(SharedState.channel, {'op':'route', 'url':'${server.origin}/games/one-line'});
+    final start = find.byKey(const Key('game-start')).hitTestable();
+    for (var i = 0; i < 40 && start.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(start, findsOneWidget);
+    await tester.tap(start);
     for (var i = 0; i < 40 && find.byIcon(Icons.pause).evaluate().isEmpty; i++) { await tester.pump(const Duration(milliseconds: 100)); }
     expect(find.byType(OneLineScreen), findsOneWidget);
     expect(find.byIcon(Icons.pause), findsWidgets);
+  }
+  Future<void> mount(WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(navigatorObservers: [trace], home: HybridApp(state: state, server: server)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await playOneLine(tester);
   }
   Future<void> sendWebOnlyRoute(WidgetTester tester) async {
     web.controllers.first.emit(SharedState.channel, {'op':'route', 'url':'${server.origin}/'});
@@ -140,8 +149,7 @@ void main() {
 
     // Start the second case with a game even when the first close is fixed.
     if (find.byType(OneLineScreen, skipOffstage: false).evaluate().isEmpty) {
-      web.controllers.first.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}/games/one-line'});
-      for (var i = 0; i < 5; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+      await playOneLine(tester);
     }
     await tester.tap(find.byIcon(Icons.pause).first);
     for (var i = 0; i < 5; i++) { await tester.pump(const Duration(milliseconds: 100)); }
@@ -168,8 +176,7 @@ void main() {
       {'pause.gameAfter': false, 'feedback.gameAfter': false, 'feedback.afterDepth': 1},
       reason: 'each web-only route must dismiss the native game and its overlays',
     );
-    web.controllers.first.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}/games/one-line'});
-    for (var i = 0; i < 5; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    await playOneLine(tester);
     await tester.tap(find.byIcon(Icons.pause).first);
     for (var i = 0; i < 5; i++) { await tester.pump(const Duration(milliseconds: 100)); }
     web.controllers.first.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}/games/stroop?wu=1'});

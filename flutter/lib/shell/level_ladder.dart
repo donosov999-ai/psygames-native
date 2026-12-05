@@ -9,6 +9,14 @@ import 'lesson.dart';
 import 'session_report.dart';
 import '../synapse/synapse_feed.dart';
 
+/// Identity of one saved personal victory, distinct even on the same board.
+final class SavedLevelWin {
+  const SavedLevelWin({required this.level, required this.stars});
+
+  final int level;
+  final int stars;
+}
+
 /// Лестница уровней игры — перенос хука usePersistentLevel из React-версии.
 ///
 /// 🔴 ОДНО ОТЛИЧИЕ ОТ ОРИГИНАЛА, И ОНО НАМЕРЕННОЕ. В React-версии достигнутое
@@ -25,6 +33,7 @@ class LevelLadder {
     required this.gameId,
     required LevelStore store,
     this.failStreakThreshold = 3,
+    this.persistFailStreak = false,
     this.maxLevel = 999,
     this.sessionType,
     this.sessionMode,
@@ -49,6 +58,8 @@ class LevelLadder {
 
   final LevelStore _store;
   final int failStreakThreshold;
+  /// Opt in for games whose web version persisted the streak across visits.
+  final bool persistFailStreak;
   final int maxLevel;
 
   /// Последний узел карты уровней, если он не [maxLevel] («Судоку»: потолок — ступень ЗА последней).
@@ -68,11 +79,28 @@ class LevelLadder {
   Map<String, String>? _trainingLaunch;
   Map<String, String> _launchParams = const {};
   SessionLaunch? _sessionLaunch;
+  bool _solutionReview = false;
   String get _levelId => _training ? '${gameId}_warmup' : gameId;
+
+  /// Revealing a worked answer cannot finish an attempt or a workout step.
+  /// The screen must start a fresh attempt before this ladder can award credit.
+  void showSolutionForReview() => _solutionReview = true;
+
+  void startIndependentAttempt() => _solutionReview = false;
 
   /// Уровень, на котором идёт партия: выбранный на переигровку ([pick] ниже достигнутого) или достигнутый.
   int get level => _picked ?? _level;
   int get best => _best;
+  bool get isReplay => _picked != null;
+
+  /// Newly unlocked personal level from the last recorded win on this screen.
+  /// Replays and a win below the personal best do not create a transition.
+  ({int from, int to, int stars})? _lastUnlock;
+  ({int from, int to, int stars})? get lastUnlock =>
+      _loadedOn == _screen ? _lastUnlock : null;
+  SavedLevelWin? _lastSavedWin;
+  SavedLevelWin? get lastSavedWin =>
+      _loadedOn == _screen ? _lastSavedWin : null;
 
   /*
    * 🔴 ПЕРЕИГРОВКА НЕ ПИШЕТ ЛИЧНЫЙ УРОВЕНЬ (задача c3f27cd6, 12.11.2026).
@@ -111,6 +139,12 @@ class LevelLadder {
 
   /// Лестница игры на экране; `null` — у игры нет лестницы или она ещё не загружена.
   static LevelLadder? get current => _active != null && _active!._loadedOn == _screen ? _active : null;
+
+  /// Route the shared HUD and pause map to the selected mode without
+  /// reloading it or resetting its progress and pending replay.
+  void activateForCurrentScreen() {
+    if (_loadedOn == _screen) _active = this;
+  }
   int get failStreak => _failStreak;
 
   /// 🔴 ИСХОД ПАРТИИ — НАРУЖУ, ДЛЯ СТУПЕНИ-ПЕРЕХОДА (задача 4e3d3443).
@@ -135,6 +169,8 @@ class LevelLadder {
       (_launchParams['ladderGame'] ?? '').isNotEmpty;
 
   Future<void> load() async {
+    _lastUnlock = null;
+    _lastSavedWin = null;
     _active = this;
     _loadedOn = _screen;
     _launchParams = GamePreset.params;
@@ -152,6 +188,9 @@ class LevelLadder {
         (_training ? await _store.readInt('$gameId.level') : null) ??
         1;
     _best = await _store.readInt('$_levelId.best') ?? _level;
+    if (persistFailStreak) {
+      _failStreak = (await _store.readInt('$_levelId.failstreak') ?? 0).clamp(0, failStreakThreshold - 1);
+    }
     if (_best < _level) _best = _level;
     // Ступень-переход открывает игру на ЗАДАННОМ уровне (`lvl`), не трогая сохранённый:
     // при переходе лестница не пишет ([win]/[fail]), поэтому уровень меняется только в памяти.
@@ -163,6 +202,11 @@ class LevelLadder {
     final picked = _picks[_levelId];
     _picked = lvl == null && !_training && picked != null && picked < _level ? picked : null;
     if (picked != null && picked >= _level) _picks.remove(_levelId);
+    // An explicit replay from a mode home changes only this attempt.
+    final replay = int.tryParse(_launchParams['menuReplayLevel'] ?? '');
+    if (replay != null && !GamePreset.isWarmup && lvl == null) {
+      selectForSetup(replay);
+    }
   }
 
   /// Победа: следующий уровень, достигнутое подтягивается.
@@ -237,6 +281,7 @@ class LevelLadder {
     bool advance = true,
     int? stars,
   }) async {
+    if (_solutionReview) return false;
     if (_launchParams['wu'] == '1' && !identical(_launchParams, GamePreset.params)) return false;
     // A playlist step may report completion twice while the host changes routes.
     if (_training &&
@@ -247,8 +292,12 @@ class LevelLadder {
     // Mark before awaits, including lessons: a duplicated lesson completion
     // must not become a clean win after LessonUsed.reset().
     if (_training) _trainingWinRecorded = true;
-    _failStreak = 0;
+    if (!persistFailStreak) _failStreak = 0;
+    final winScreen = _loadedOn;
     final before = level;
+    final bestBefore = _best;
+    _lastUnlock = null;
+    _lastSavedWin = null;
     // Переигровка пройденного: звёзды за сыгранный уровень пишутся, достигнутое не двигается — следующая
     // ступень после выбранной всё равно не выше достигнутой. Раунд кончился — выбор снимается.
     final replay = _picked != null;
@@ -261,10 +310,19 @@ class LevelLadder {
     final counted = advance && !_frozen && !lesson;
     LessonUsed.reset();
     if (counted && !replay) {
+      _failStreak = 0;
       if (_level < maxLevel) _level += 1;
       if (_level > _best) _best = _level;
       await _save();
     }
+    final unlocked = counted &&
+        !replay &&
+        !_training &&
+        _level == before + 1 &&
+        _level > bestBefore &&
+        _level <= (lastLevel ?? maxLevel)
+        ? _level
+        : null;
     if (report) {
       // Синапсу (852e4b4a): исход и уровень до/после — их знает только лестница.
       SynapseFeed.expect(
@@ -289,12 +347,26 @@ class LevelLadder {
       );
     }
     reportOutcome(true, lesson: lesson);
-    // Звёзды — ПОСЛЕ отчёта и исхода: ступень-переход ждёт исход в прежнем порядке (fractal_outcome_test).
-    lastWin.value = null;
+    // Keep transit reporting in its existing order, but don't publish a
+    // personal victory or walk until both the level and stars are saved.
+    bool stillHere() => _loadedOn == winScreen && _screen == winScreen;
+    if (stillHere()) lastWin.value = null;
     if (counted && !_training) {
       final earned = stars ?? starsForErrors(errors);
-      lastWin.value = (gameId: gameId, level: before, stars: earned.clamp(1, 3));
-      unawaited(_saveStars(before, earned));
+      try {
+        await _saveStars(before, earned);
+      } catch (error) {
+        debugPrint('[LevelLadder] Stars were not saved ($gameId): ${error.runtimeType}');
+        return false;
+      }
+      if (stillHere()) {
+        final saved = SavedLevelWin(level: before, stars: earned.clamp(1, 3));
+        _lastSavedWin = saved;
+        if (unlocked != null) {
+          _lastUnlock = (from: before, to: unlocked, stars: saved.stars);
+        }
+        lastWin.value = (gameId: gameId, level: saved.level, stars: saved.stars);
+      }
     }
     return counted;
   }
@@ -328,6 +400,7 @@ class LevelLadder {
     bool report = true,
     bool advance = true,
   }) async {
+    if (_solutionReview) return;
     if (_launchParams['wu'] == '1' && !identical(_launchParams, GamePreset.params)) return;
     if (_training && !identical(_trainingLaunch, GamePreset.params)) return;
     final lesson = LessonUsed.inRound;
@@ -392,6 +465,21 @@ class LevelLadder {
     reportOutcome(false);
   }
 
+  /// Restore an unfinished attempt without changing personal progress.
+  void restoreAttemptLevel(int level) {
+    final n = level.clamp(1, maxLevel);
+    if (n == this.level) return;
+    _picked = n;
+  }
+
+  /// Select an already unlocked start level in memory only. Returning to the
+  /// actual personal level cancels the replay so the next win can advance it.
+  void selectForSetup(int level) {
+    if (_training || _frozen || level < 1 || level > _best || level > maxLevel) return;
+    _picked = level == _level ? null : level;
+    _picks.remove(_levelId);
+  }
+
   /// Человек сам выбрал уровень (карта, «Уровень проще / сложнее»).
   ///
   /// Ниже достигнутого — переигровка: только в памяти, на один раунд (см. [_picks]); личный уровень и
@@ -425,7 +513,7 @@ class LevelLadder {
    * своя формула игры — аргументом `stars`, иначе по ошибкам, как в вебе по умолчанию (без ошибок — 3).
    */
   /// Звёзды по числу ошибок: 0 → 3, до двух → 2, больше → 1; ошибок игра не знает → 3 (как `LevelCleared`).
-  /// Звёзды последней засчитанной победы НА ЭКРАНЕ — сразу, не дожидаясь записи. Одна на экран, а не на
+  /// Записанные звёзды последней засчитанной победы на экране. Одна на экран, а не на
   /// лестницу: у «Шульте» лестниц несколько (обычная и три «Серии»), и [current] — последняя загруженная,
   /// а не та, что выиграла. Итог уровня ([LevelResult]) открывается раньше записи и подписан на это.
   static final lastWin = ValueNotifier<({String gameId, int level, int stars})?>(null);
@@ -454,6 +542,7 @@ class LevelLadder {
   Future<void> _save() async {
     await _store.writeInt('$_levelId.level', _level);
     await _store.writeInt('$_levelId.best', _best);
+    if (persistFailStreak) await _store.writeInt('$_levelId.failstreak', _failStreak);
   }
 }
 

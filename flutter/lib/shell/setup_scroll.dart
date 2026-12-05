@@ -5,15 +5,141 @@ library;
 
 import 'package:flutter/material.dart';
 
+import 'game_preset.dart';
 import 'l10n.dart';
+import 'level_ladder.dart';
+import 'level_map.dart';
+
+/// Personal entry is never inserted into a workout, transit, or quick launch.
+bool showPersonalGameHome(bool ready) =>
+    ready && !GamePreset.autostart && !GamePreset.isTransit;
+
+/// A pre-game surface for passive native previews or catalog artwork.
+/// A preview must render data only; never mount a live game here.
+class GameSetupPreview extends StatelessWidget {
+  const GameSetupPreview({
+    super.key,
+    required this.art,
+    required this.fallback,
+    this.previewHeight = height,
+  });
+
+  final String? art;
+  final Widget fallback;
+  final double previewHeight;
+  static const double height = 146;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: SizedBox(
+      width: double.infinity,
+      height: previewHeight,
+      child: Center(
+        child: art == null
+            ? fallback
+            : Image.asset(
+                art!,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => fallback,
+              ),
+      ),
+    ),
+  );
+}
+
+/// Common opening of a native game home: preview, then the real level map.
+/// A free mode keeps its preview but supplies no trail.
+class GameSetupLead extends StatelessWidget {
+  const GameSetupLead({
+    super.key,
+    required this.slug,
+    required this.icon,
+    this.art,
+    this.preview,
+    this.previewHeight = GameSetupPreview.height,
+    this.trail,
+  });
+
+  factory GameSetupLead.ranked({
+    Key? key,
+    required String slug,
+    required IconData icon,
+    String? art,
+    Widget? preview,
+    double previewHeight = GameSetupPreview.height,
+    required LevelLadder ladder,
+    required ValueChanged<int> onPick,
+  }) => GameSetupLead(
+    key: key,
+    slug: slug,
+    icon: icon,
+    art: art,
+    preview: preview,
+    previewHeight: previewHeight,
+    trail: LadderSetupTrail(ladder: ladder, current: ladder.level, onPick: onPick),
+  );
+
+  final String slug;
+  final IconData icon;
+  final String? art;
+  final Widget? preview;
+  final double previewHeight;
+  final Widget? trail;
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = Theme.of(context).brightness.name;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GameSetupPreview(
+          art: preview == null ? art ?? 'assets/hub_art/$mode/$slug.webp' : null,
+          previewHeight: previewHeight,
+          fallback: preview == null
+              ? Icon(icon, size: 44)
+              : IgnorePointer(child: preview!),
+        ),
+        if (trail != null) ...[const SizedBox(height: 12), trail!],
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+}
+
+/// Fits a representative game field in its setup card, without a nested scroll area.
+class CompactGameExample extends StatelessWidget {
+  const CompactGameExample({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: box.maxWidth,
+        child: Padding(padding: const EdgeInsets.all(12), child: child),
+      ),
+    ),
+  );
+}
 
 class SetupScroll extends StatelessWidget {
-  const SetupScroll({super.key, required this.height, required this.children, required this.onStart});
+  const SetupScroll({
+    super.key, required this.height, required this.children, required this.onStart,
+    this.shellOwnsStart = false,
+  });
 
   /// Высота поля — числом от каркаса.
   final double height;
   final List<Widget> children;
   final VoidCallback? onStart;
+
+  /// Newer homes use the common fixed start action from `GameShell`.
+  final bool shellOwnsStart;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -27,7 +153,7 @@ class SetupScroll extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
+          if (!shellOwnsStart) Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
             child: FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ),

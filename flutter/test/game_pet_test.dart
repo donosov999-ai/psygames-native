@@ -48,6 +48,23 @@ void main() {
     expect(urlOf(t), contains('/pet/robot/'));
   });
 
+  testWidgets('в верхнем кружке лицо ×2 с отдельным центром для каждого облика', (t) async {
+    for (final skin in ['cat', 'robot', 'constellation']) {
+      final state = await open({'psygames_pet_skin': skin});
+      await t.pumpWidget(MaterialApp(
+        home: Center(child: GamePet(
+          state: state, origin: 'http://127.0.0.1:1234', size: 42, focusFace: true,
+        )),
+      ));
+      expect(urlOf(t), contains('/pet/$skin/'));
+      final portrait = find.byType(HeaderPetFace);
+      expect(find.descendant(of: portrait, matching: find.byType(ClipOval)), findsOneWidget);
+      final zoom = t.widget<Transform>(find.byKey(const ValueKey('header-pet-face-zoom')));
+      expect(zoom.transform.getMaxScaleOnAxis(), 2);
+      expect(t.getSize(find.byType(GamePet)), const Size.square(42));
+    }
+  });
+
   testWidgets('🔴 настроение переводится в тот же вид, что в вебе', (t) async {
     final s = await open({});
     for (final pair in [

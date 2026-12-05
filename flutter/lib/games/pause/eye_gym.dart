@@ -20,6 +20,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/l10n.dart';
+import '../../shell/warmup_step_bridge.dart';
 
 class EyeStep {
   const EyeStep(this.key, this.pattern, this.dur, this.instrKey);
@@ -246,10 +247,14 @@ const eyeUiKeys = [
 
 /// Поле подхода: инструкция шага, мишень (или ладони, или взгляд вдаль), полоса хода.
 class EyeGymStage extends StatelessWidget {
-  const EyeGymStage({super.key, required this.run, required this.height, this.sideClear = 0});
+  const EyeGymStage({
+    super.key, required this.run, required this.height,
+    this.sideClear = 0, this.preview = false,
+  });
 
   final EyeGymRun run;
   final double height;
+  final bool preview;
 
   /// Отступ подписи шага от правого края — под кнопку паузы, когда поле во весь
   /// экран (`GameShell.fieldOnly`). Слева тот же, чтобы подпись осталась по центру.
@@ -262,9 +267,9 @@ class EyeGymStage extends StatelessWidget {
     final step = run.steps[pos.index];
     final sec = L.t('secShort');
     return Column(
-      key: const Key('pause-eye'),
+      key: preview ? null : const Key('pause-eye'),
       children: [
-        Padding(
+        if (!preview) Padding(
           padding: EdgeInsets.fromLTRB(math.max(16, sideClear), 8, math.max(16, sideClear), 4),
           child: Text(L.t(step.instrKey), key: const Key('pause-eye-instr'), style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
         ),
@@ -281,7 +286,7 @@ class EyeGymStage extends StatelessWidget {
                   decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(16)),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     const Icon(Icons.back_hand_outlined, size: 64, color: Color(0xff1f2937)),
-                    Text(L.t('eyePalmBlink'), style: const TextStyle(color: Color(0xff9ca3af)), textAlign: TextAlign.center),
+                    if (!preview) Text(L.t('eyePalmBlink'), style: const TextStyle(color: Color(0xff9ca3af)), textAlign: TextAlign.center),
                   ]),
                 ),
               );
@@ -290,8 +295,10 @@ class EyeGymStage extends StatelessWidget {
               return Center(
                 child: Column(key: const Key('pause-eye-focus'), mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.visibility_outlined, size: 56, color: theme.colorScheme.primary),
-                  Text('${math.max(0, (step.dur - pos.localSec).ceil())}$sec', style: theme.textTheme.displaySmall),
-                  Text(L.t('eyeFocusSub'), style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+                  if (!preview) ...[
+                    Text('${math.max(0, (step.dur - pos.localSec).ceil())}$sec', style: theme.textTheme.displaySmall),
+                    Text(L.t('eyeFocusSub'), style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+                  ],
                 ]),
               );
             }
@@ -318,10 +325,16 @@ class EyeGymStage extends StatelessWidget {
             );
           }),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: LinearProgressIndicator(value: run.totalSec == 0 ? 1 : run.elapsed / run.totalSec),
-        ),
+        if (!preview)
+          LocalExerciseProgress(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: LinearProgressIndicator(
+                key: const Key('eye-gym-progress'),
+                value: run.totalSec == 0 ? 1 : run.elapsed / run.totalSec,
+              ),
+            ),
+          ),
       ],
     );
   }

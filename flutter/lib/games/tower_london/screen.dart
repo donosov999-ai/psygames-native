@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
@@ -9,6 +8,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_result.dart';
 import '../../shell/preset_cap.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/board_solver.dart';
@@ -17,6 +17,7 @@ import '../../shell/lesson_player.dart';
 import 'puzzle.dart';
 import '../../shell/shared_state.dart';
 import 'board.dart';
+import 'level_bank.dart';
 import 'model.dart';
 
 /// ЭКРАН «ЛОНДОНСКОЙ БАШНИ».
@@ -39,28 +40,9 @@ class TowerLondonScreen extends StatefulWidget {
 
 class _TowerLondonScreenState extends State<TowerLondonScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
-  /// 🔴 ПАРТИЯ ПРОДОЛЖАЕТСЯ САМА (Денис 24.09.2026: «во всех играх переход в
-  /// конце сломан» — то есть его нет ни в одной). Итог видно 1,8 с — тут он
-  /// длиннее, чем у уровневых игр: человеку показывают сумму лишних ходов за
-  /// пять задач, а не одну звезду.
-  Timer? _autoNext;
-
-  void _scheduleNext() {
-    _autoNext?.cancel();
-    _autoNext = Timer(const Duration(milliseconds: 1800), () {
-      if (mounted && _done) setState(_startGame);
-    });
-  }
-
-  void _cancelNext() {
-    _autoNext?.cancel();
-    _autoNext = null;
-  }
 
   @override
   void dispose() {
-    // Открытый таймер после ухода с экрана валит весь прогон проб молча.
-    _cancelNext();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -78,6 +60,11 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
   int _errors = 0;
   bool _done = false;
   bool _passed = false;
+  bool _countedWin = false;
+  bool _outcomeReady = false;
+  bool _reviewing = false;
+  int _attempt = 0;
+  int _playedLevel = 1;
   final List<TolState> _history = [];
 
   @override
@@ -88,11 +75,11 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
   }
 
   Future<void> _boot() async {
-    final raw = await rootBundle.loadString('assets/levels/tower_london.json');
+    final bank = await loadTowerLondonLevelBank();
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _set = TolLevelSet.fromJsonString(raw);
+      _set = bank;
       _startGame();
     });
   }
@@ -124,12 +111,17 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
   }
 
   void _startGame() {
+    _attempt++;
+    _playedLevel = _ladder.level;
     _level = _pickLevel();
     _round = 1;
     _extra = 0;
     _errors = 0;
     _done = false;
     _passed = false;
+    _countedWin = false;
+    _outcomeReady = false;
+    _reviewing = false;
     _startRound();
   }
 
@@ -146,23 +138,28 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
   }
 
   void _restart() {
-    _cancelNext();
     setState(_startGame);
   }
 
   Future<void> _finish() async {
+    final attempt = _attempt;
     final rounds = _rounds;
     _passed = tolPassed(_extra, rounds);
     _done = true;
-    _scheduleNext();
     // Провал опускает уровень только на третий подряд — так работает общая
     // лестница; один промах ничего не стоит.
+    var counted = false;
     if (_passed) {
-      await _ladder.win();
+      counted = await _ladder.win();
     } else {
       await _ladder.fail();
     }
-    if (mounted) setState(() {});
+    if (mounted && _attempt == attempt) {
+      setState(() {
+        _countedWin = counted;
+        _outcomeReady = true;
+      });
+    }
   }
 
   void _tapPeg(int i) {
@@ -210,9 +207,9 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
   }
 
   void _undo() {
-    _cancelNext();
     if (_history.isEmpty) return;
     setState(() {
+      if (_done) _reviewing = true;
       _state = _history.removeLast();
       _moves = _moves > 0 ? _moves - 1 : 0;
       _sel = null;
@@ -281,11 +278,29 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
       hud: [
         // Счётчик уровня при шаге зарядки скрыт: шаг лестницу не двигает.
         if (!GamePreset.isPreset)
-          HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
-        HudItem(label: L.t('hud_puzzle'), value: '$_round/$rounds', icon: Icons.repeat),
+          HudItem(
+            label: L.t('level'),
+            value: '$_playedLevel',
+            icon: Icons.flag_outlined,
+            priority: HudPriority.essential,
+            widthSample: '${_ladder.maxLevel}',
+          ),
+        HudItem(
+          label: L.t('hud_puzzle'),
+          value: '$_round/$rounds',
+          icon: Icons.repeat,
+          priority: HudPriority.essential,
+          widthSample: '$rounds/$rounds',
+        ),
         // Ходы ПРОТИВ МИНИМУМА: игра именно про план, и без минимума человек не
         // знает, хорошо ли он спланировал.
-        HudItem(label: L.t('hud_moves'), value: '$_moves/${puzzle.minMoves}', icon: Icons.swap_horiz),
+        HudItem(
+          label: L.t('hud_moves'),
+          value: '$_moves/${puzzle.minMoves}',
+          icon: Icons.swap_horiz,
+          priority: HudPriority.essential,
+          widthSample: '888/${puzzle.minMoves}',
+        ),
         HudItem(label: L.t('mtExtra'), value: '$_extra', icon: Icons.trending_up),
         // Ошибка здесь — попытка положить шар на ПОЛНЫЙ стержень. Она не
         // отнимает ход, но показывается: молчащий отказ читается как поломка.
@@ -310,42 +325,44 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
         AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty ? null : _undo),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
-      toolbar: _done
-          ? Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    // ⚠️ При шаге зарядки уровень НЕ обещаем: лестница не
-                    // двигается, и «дальше уровень N» был бы прямой неправдой.
-                    _passed
-                        ? (GamePreset.isPreset
-                            // Новая строка идёт ЧЕРЕЗ СЛОВАРЬ, а не литералом:
-                            // храповик `ui_text_debt_does_not_grow` требует, чтобы
-                            // зашитого русского в файле не прибавлялось, и он прав —
-                            // в приложении двенадцать языков.
-                            ? L.f('tolWonPreset', {'e': '$_extra', 'r': '$rounds'})
-                            : '${L.f('tolWonPreset', {'e': '$_extra', 'r': '$rounds'})} · ${L.f('nextLevelBtn', {'n': '${_ladder.level}'})}')
-                        : L.f('tolFailedPreset', {'e': '$_extra', 'r': '$rounds'}),
-                    key: const ValueKey('tol-result'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: _restart,
-                    icon: Icon(_passed ? Icons.arrow_forward : Icons.refresh),
-                    label: Text(_passed ? L.t('eyeStereoNext') : L.t('retry')),
-                  ),
-                ],
-              ),
-            )
-          : null,
+      toolbar: _done ? _outcome(rounds) : null,
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
         if (_history.isNotEmpty) PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
       ],
+    );
+  }
+
+  Widget _outcome(int rounds) {
+    final numbers = {'e': '$_extra', 'r': '$rounds'};
+    final metric = _passed ? L.f('tolWonPreset', numbers) : L.f('tolFailedPreset', numbers);
+    const metricKey = ValueKey('tol-result');
+    final owned = GamePreset.isWarmup || GamePreset.isTransit;
+    if (!_outcomeReady || owned || (_passed && !_countedWin) || _reviewing) {
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        title: L.t('done'),
+        titleKey: metricKey,
+        layout: GameOutcomeLayout.inline,
+        score: '${L.t('mtExtra')}: $_extra/$rounds',
+        action: !_outcomeReady || owned ? null : GameResultAction(
+          key: const Key('level-result-next'),
+          label: L.t('retry'),
+          icon: Icons.replay,
+          onTap: _restart,
+        ),
+      ));
+    }
+    final unlocked = _ladder.lastUnlock;
+    final advanced = _passed && unlocked?.from == _playedLevel;
+    return LevelResult.rankedRound(
+      passed: _passed,
+      countedWin: _countedWin,
+      playedLevel: _playedLevel,
+      ladder: _ladder,
+      layout: GameOutcomeLayout.inline,
+      details: Text(metric, key: metricKey, textAlign: TextAlign.center),
+      next: _restart,
+      nextLabel: advanced ? L.f('nextLevelBtn', {'n': '${unlocked!.to}'}) : L.t('retry'),
     );
   }
 }

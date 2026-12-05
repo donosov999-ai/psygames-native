@@ -12,13 +12,16 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -62,6 +65,7 @@ class _WcstScreenState extends State<WcstScreen> {
   int? _flashIdx;
   bool _flashOk = false;
   bool _ruleShiftNote = false;
+  bool _counted = false;
   Timer? _timer;
 
   @override
@@ -90,6 +94,7 @@ class _WcstScreenState extends State<WcstScreen> {
     _timer?.cancel();
     _game = WcstGame(level: _ladder.level, classic: widget.classic, rnd: widget.rnd);
     _phase = WcstPhase.ready;
+    _counted = false;
     _flashIdx = null;
     _ruleShiftNote = false;
   }
@@ -133,17 +138,23 @@ class _WcstScreenState extends State<WcstScreen> {
     });
   }
 
-  void _finish() {
+  Future<void> _finish() async {
     final g = _game!;
     _timer?.cancel();
-    setState(() => _phase = WcstPhase.done);
     // ⚠️ В классике лестница не трогается: там нет и уровня.
-    if (widget.classic) return;
-    if (g.passed) {
-      _ladder.win(score: g.hits * 10, errors: g.errors);
-    } else {
-      _ladder.fail(score: g.hits * 10, errors: g.errors);
+    var counted = false;
+    if (!widget.classic) {
+      if (g.passed) {
+        counted = await _ladder.win(score: g.hits * 10, errors: g.errors);
+      } else {
+        await _ladder.fail(score: g.hits * 10, errors: g.errors);
+      }
     }
+    if (!mounted || !identical(g, _game)) return;
+    setState(() {
+      _counted = counted;
+      _phase = WcstPhase.done;
+    });
   }
 
   /// 🔴 КАРТОЧКИ БЕЗ ОТВЕТА — И ЭТО НЕ ПРОПУСК. Верного хода на ОТДЕЛЬНОЙ пробе
@@ -155,11 +166,30 @@ class _WcstScreenState extends State<WcstScreen> {
         DemoTrial(text: '', rule: L.t('teachWcstHold')),
       ];
 
+  WcstCard _setupTarget(WcstGame game) {
+    final next = Random(925 + game.level).nextDouble;
+    for (var i = 0; i < 12; i++) {
+      final card = makeTarget(game.discShare, next);
+      if (!wcstRefCards.contains(card)) return card;
+    }
+    return const WcstCard(color: CardColor.r, shape: CardShape.square, count: 2);
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == WcstPhase.ready);
+    void startLevel(int? level) {
+      setState(() {
+        if (level != null) _ladder.selectForSetup(level);
+        _reset();
+      });
+      _start();
+    }
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('wcst'),
       onLesson: () => openDemoLesson(context, title: L.t('wcst'), trials: _demoTrials()),
       hud: [
@@ -180,9 +210,32 @@ class _WcstScreenState extends State<WcstScreen> {
         flashIdx: _flashIdx,
         flashOk: _flashOk,
         ruleShiftNote: _ruleShiftNote,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/wcst', state: widget.state,
+          ladder: widget.classic ? null : _ladder,
+          previewHeight: 210,
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const _ReferenceCards(),
+              const SizedBox(height: 12),
+              _CardView(
+                card: _setupTarget(g),
+                keyName: 'wcst-setup-target', onTap: null, border: null,
+              ),
+            ]),
+          ),
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
+        onAgain: () => startLevel(widget.classic ? null : g.level),
+        onContinue: () => startLevel(null),
         onPick: _pick,
       ),
         ),
@@ -198,9 +251,13 @@ class _Field extends StatelessWidget {
     required this.flashIdx,
     required this.flashOk,
     required this.ruleShiftNote,
+    required this.counted,
+    required this.ladder,
+    required this.setupLead,
     required this.height,
     required this.onStart,
     required this.onAgain,
+    required this.onContinue,
     required this.onPick,
   });
 
@@ -210,20 +267,27 @@ class _Field extends StatelessWidget {
   final int? flashIdx;
   final bool flashOk;
   final bool ruleShiftNote;
+  final bool counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
+  final VoidCallback onContinue;
   final void Function(int) onPick;
 
   @override
   Widget build(BuildContext context) {
     switch (phase) {
       case WcstPhase.ready:
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text(L.t('wcst'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('wcstHint'), textAlign: TextAlign.center),
@@ -236,39 +300,57 @@ class _Field extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case WcstPhase.done:
         final rc = game.ruleCatch;
-        return _Centered(
-          height: height,
+        final details = Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              classic
-                  ? '${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal}'
-                  : (game.passed
-                      ? L.t('levelDone').replaceAll('{n}', '${game.level}')
-                      : L.t('sameLevelRetry')),
-              key: const Key('wcst-verdict'),
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
+              '${L.t('hud_correct')}: ${game.hits} · ${L.t('hud_repeats')}: ${game.perseverative}',
             ),
-            const SizedBox(height: 8),
-            Text('${L.t('hud_correct')}: ${game.hits} · ${L.t('hud_repeats')}: ${game.perseverative}'),
             // ⚠️ Прочерк, а не ноль: сдвигов не было — перехватывать было нечего,
             // и ноль означал бы мгновенный перехват, которого не случалось.
             Text(
-              rc.mean == null ? '${L.t('hud_streak')}: —' : '${L.t('hud_streak')}: ${rc.mean} (${rc.shifts})',
+              rc.mean == null
+                  ? '${L.t('hud_streak')}: —'
+                  : '${L.t('hud_streak')}: ${rc.mean} (${rc.shifts})',
               key: const Key('wcst-catch'),
             ),
             const SizedBox(height: 8),
-            Text(L.t('wcstPass').replaceAll('{c}', '${game.params.persevCap}'),
-                style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onAgain, child: Text(L.t('start'))),
+            Text(
+              L.t('wcstPass').replaceAll('{c}', '${game.params.persevCap}'),
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
           ],
+        );
+        return SizedBox(
+          height: height,
+          child: classic
+                ? LevelResult.adapt(ReportOutcomeAdapter(
+                    title:
+                        '${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal}',
+                    titleKey: const Key('wcst-verdict'),
+                    action: GameResultAction(
+                      label: L.t('start'),
+                      icon: Icons.replay,
+                      onTap: onAgain,
+                    ),
+                    details: details,
+                  ))
+                : attentionRoundResult(
+                    ladder: ladder,
+                    passed: game.passed,
+                    counted: counted,
+                    played: game.level,
+                    titleKey: const Key('wcst-verdict'),
+                    nextLevelKey: const Key('level-next'),
+                    retry: onAgain,
+                    playOn: onContinue,
+                    details: details,
+                  ),
         );
       case WcstPhase.playing:
         final t = game.target!;
@@ -278,25 +360,9 @@ class _Field extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               // Четыре эталона — по ним и сортируют.
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < wcstRefCards.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: TapLatency(
-                        where: 'Flutter/WCST',
-                        child: _CardView(
-                          card: wcstRefCards[i],
-                          keyName: 'wcst-ref-$i',
-                          onTap: () => onPick(i),
-                          border: flashIdx == i
-                              ? (flashOk ? const Color(0xFF22C55E) : const Color(0xFFEF4444))
-                              : null,
-                        ),
-                      ),
-                    ),
-                ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _ReferenceCards(onPick: onPick, flashIdx: flashIdx, flashOk: flashOk),
               ),
               const SizedBox(height: 24),
               _CardView(card: t, keyName: 'wcst-target', onTap: null, border: null),
@@ -314,6 +380,38 @@ class _Field extends StatelessWidget {
           ),
         );
     }
+  }
+}
+
+class _ReferenceCards extends StatelessWidget {
+  const _ReferenceCards({this.onPick, this.flashIdx, this.flashOk = false});
+
+  final ValueChanged<int>? onPick;
+  final int? flashIdx;
+  final bool flashOk;
+
+  @override
+  Widget build(BuildContext context) {
+    final pick = onPick;
+    Widget reference(int index, WcstCard card) {
+      final tile = _CardView(
+        card: card,
+        keyName: pick == null ? 'wcst-setup-ref-$index' : 'wcst-ref-$index',
+        onTap: pick == null ? null : () => pick(index),
+        border: flashIdx == index
+            ? (flashOk ? const Color(0xFF22C55E) : const Color(0xFFEF4444))
+            : null,
+      );
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: pick == null ? tile : TapLatency(where: 'Flutter/WCST', child: tile),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [for (final (index, card) in wcstRefCards.indexed) reference(index, card)],
+    );
   }
 }
 
@@ -382,21 +480,4 @@ class _Shape extends StatelessWidget {
         return Icon(Icons.star, size: size + 4, color: color);
     }
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      );
 }

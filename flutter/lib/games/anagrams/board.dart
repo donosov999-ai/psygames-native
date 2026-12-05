@@ -19,6 +19,7 @@ class AnagramBoard extends StatelessWidget {
     required this.onPick,
     this.revealed = 0,
     this.wrong = false,
+    this.textDirection,
   });
 
   /// Загаданное слово — нужно только для числа клеток и подсказанных букв.
@@ -40,52 +41,55 @@ class AnagramBoard extends StatelessWidget {
 
   /// Слово сдано и не принято — клетки краснеют.
   final bool wrong;
+  final TextDirection? textDirection;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final runes = target.runes.map(String.fromCharCode).toList();
+    final tiles = target.characters.toList();
 
     // Делёж высоты: клетки ответа сверху, колесо — остальное, но не больше ширины.
     final slotH = min(64.0, fieldHeight * 0.18);
     final wheelH = fieldHeight - slotH - 24;
 
     return LayoutBuilder(builder: (context, c) {
-      final side = min(wheelH, c.maxWidth);
+      final side = letterWheelSide(min(wheelH, c.maxWidth), letters.length);
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           SizedBox(
             height: slotH,
             child: Row(
+              textDirection: textDirection,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var i = 0; i < runes.length; i++)
+                for (var i = 0; i < tiles.length; i++)
                   Container(
                     key: ValueKey('slot-$i'),
-                    width: min(44.0, (c.maxWidth - 16) / runes.length - 6),
+                    width: min(44.0, (c.maxWidth - 16) / tiles.length - 6),
                     height: slotH * 0.9,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
+                      color: i < picked.length || i < revealed ? scheme.primaryContainer : scheme.surfaceContainerHighest,
                       border: Border.all(
                         color: wrong
                             ? scheme.error
-                            : (i < revealed ? scheme.primary : scheme.outlineVariant),
-                        width: i < revealed ? 2 : 1.5,
+                            : (i <= picked.length || i < revealed ? scheme.primary : scheme.outline),
+                        width: i == picked.length ? 2.5 : 1.5,
                       ),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(
                       i < picked.length
                           ? letters[picked[i]]
-                          : (i < revealed ? runes[i] : ''),
+                          : (i < revealed ? tiles[i] : ''),
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
                         color: i < picked.length ? scheme.onSurface : scheme.primary,
                       ),
-                    ),
+                    )),
                   ),
               ],
             ),
@@ -105,7 +109,9 @@ class AnagramBoard extends StatelessWidget {
 
 /// Размер плитки колеса и радиус круга, по которому они стоят.
 double ringTileSize(double side) => min(56.0, side / 3.2);
-double ringRadius(double side) => side / 2 - min(30.0, side / 8);
+double letterWheelSide(double available, int letters) =>
+    min(available, 154.0 + max(0, letters - 4) * 30).clamp(0.0, double.infinity);
+double ringRadius(double side) => max(0.0, side / 2 - ringTileSize(side) / 2 - 4);
 
 /// КОЛЕСО БУКВ — ОДНО НА ВСЕ РЕЖИМЫ АНАГРАММ.
 ///
@@ -148,6 +154,7 @@ class LetterRing extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           Container(
+            key: const Key('letter-ring-disc'),
             width: side,
             height: side,
             decoration: BoxDecoration(

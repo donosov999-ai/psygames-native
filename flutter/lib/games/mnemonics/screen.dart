@@ -26,9 +26,12 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
@@ -77,6 +80,9 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
 
   MnemoPhase _phase = MnemoPhase.setup;
   bool _levelRun = false;
+  bool _resultReady = false;
+  bool _counted = false;
+  int _runToken = 0;
   int _runLevel = 1;
   List<String> _items = const [];
   List<String> _shuffled = const [];
@@ -190,6 +196,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
   void _start({required bool byLevel, int? count}) {
     final c = _content;
     if (c == null) return;
+    _runToken++;
     _feedbackTimer?.cancel();
     _answerFeedback.clear();
     final level = _ladder.level;
@@ -325,17 +332,20 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     required String difficulty,
     required int total,
   }) async {
+    final token = _runToken;
     _clock?.cancel();
     setState(() {
       _passed = passed;
       _score = score;
+      _resultReady = false;
       _phase = MnemoPhase.result;
     });
     final details = {'level': _runLevel, 'hits': score, 'errors': _errors, 'item_count': total};
+    var counted = false;
     if (_levelRun || GamePreset.isPreset) {
       // Пресет и партия с разбором лестницу не двигают — это решает сама лестница.
       if (passed) {
-        await _ladder.win(
+        counted = await _ladder.win(
             score: score, timeSeconds: seconds, errors: _errors, mode: _mode, difficulty: difficulty, details: details);
       } else {
         await _ladder.fail(score: score, timeSeconds: seconds, errors: _errors, mode: _mode);
@@ -354,7 +364,12 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
         details: details,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted && _phase == MnemoPhase.result && token == _runToken) {
+      setState(() {
+        _counted = counted;
+        _resultReady = true;
+      });
+    }
   }
 
   /// Тексты разбора — из словаря, теми же ключами, что зовёт веб-учитель.
@@ -479,7 +494,17 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
       );
     }
     final running = _phase != MnemoPhase.setup && _phase != MnemoPhase.result;
+    final home = showPersonalGameHome(_phase == MnemoPhase.setup);
+    final pegLimit = _phase == MnemoPhase.pegs ? pegQuizParams(_pegLevel).limitMs : 0;
     return GameShell(
+      allowPause: !home,
+      timeProgress: pegLimit > 0
+          ? GameTimeProgress(elapsedMs: _questionMs, totalMs: pegLimit)
+          : null,
+      startAction: home ? GameStartAction(
+        key: const ValueKey('mnemonics-start'),
+        onTap: () => _start(byLevel: true),
+      ) : null,
       title: L.t('mnemonics'),
       onLesson: _lessonAvailable ? _openLesson : null,
       hud: _hud(),
@@ -493,7 +518,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
               AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => _start(byLevel: _levelRun)),
             ])
           : null,
-      toolbar: _toolbar(context),
+      toolbar: home ? null : _toolbar(context),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _start(byLevel: _levelRun)),
       ],
@@ -513,7 +538,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
       case MnemoPhase.pegs:
         return _pegsField(context);
       case MnemoPhase.result:
-        return _result(context);
+        return _result();
     }
   }
 
@@ -532,6 +557,13 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     final preset = GamePreset.isPreset;
     return SingleChildScrollView(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (showPersonalGameHome(true))
+          GameSetupLead.ranked(
+            slug: 'mnemonics-order', icon: Icons.link, ladder: _ladder,
+            previewHeight: 224,
+            preview: _setupExample(c, level),
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
         if (!preset)
           Text(
             _mode == 'pegs'
@@ -629,42 +661,97 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     );
   }
 
-  Widget _memorize(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final pegs = _mode == 'numbers' && _aidVisible ? _pegs : null;
-    return SingleChildScrollView(
-      child: Column(children: [
-        Text(
-          // Ключ буквально в вызове: сборщик словаря (embed-l10n) ищет `L.f('ключ'`, выбор мимо него.
-          _mode == 'words'
-              ? L.f('mnemMemorizeWords', {'n': '${_items.length}'})
-              : L.f('mnemMemorizeNumbers', {'n': '${_items.length}'}),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-          for (var i = 0; i < _items.length; i += 1)
-            Container(
-              key: ValueKey('mnemonics-item-$i'),
-              constraints: const BoxConstraints(minWidth: 96),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('${i + 1}', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
-                Text(_items[i], style: TextStyle(fontSize: _mode == 'numbers' ? 28 : 20, fontWeight: FontWeight.w700)),
-                // Опора под числом: слово и разбор по согласным («мёд м=3 + д=1»).
-                if (pegs != null && int.tryParse(_items[i]) != null) ...[
-                  Text(pegs.words[int.parse(_items[i])], key: ValueKey('mnemonics-peg-word-$i')),
-                  Text(pegs.why(int.parse(_items[i])), style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+  Widget _setupExample(MnemonicsContent content, int level) {
+    final pegs = _pegs;
+    final rng = Random(8731 + level);
+    final key = Key('mnemonics-setup-field-$_mode-${_mode == 'pegs' ? _pegLevel : level}');
+    if (_mode == 'pegs' && pegs != null) {
+      final question = makePegQuestion(_pegLevel, pegs, rng.nextDouble);
+      return Padding(
+        key: key,
+        padding: const EdgeInsets.all(14),
+        child: _pegPrompt(question, pegs, key: const Key('mnemonics-setup-peg')),
+      );
+    }
+    final items = dealRow(
+      _mode == 'words' ? 'words' : 'numbers',
+      levelParams(level).itemCount,
+      content.wordsFor(_locale),
+      rng.nextDouble,
+    );
+    final aid = _mode == 'numbers' && (_aidTouched ? _aidVisible : level <= 6) ? pegs : null;
+    return LayoutBuilder(
+      key: key,
+      builder: (context, box) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: box.maxWidth,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _memorizeHeading(context, items.length),
+                const SizedBox(height: 8),
+                for (var i = 0; i < min(items.length, aid == null ? 3 : 2); i++) ...[
+                  _memoryEntry(context, items[i], i, aid, preview: true),
+                  const SizedBox(height: 6),
                 ],
-              ]),
+                if (items.length > (aid == null ? 3 : 2)) const Text('…'),
+              ],
             ),
-        ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _memorizeHeading(BuildContext context, int count) => Text(
+    _mode == 'words'
+        ? L.f('mnemMemorizeWords', {'n': '$count'})
+        : L.f('mnemMemorizeNumbers', {'n': '$count'}),
+    textAlign: TextAlign.center,
+    style: Theme.of(context).textTheme.titleMedium,
+  );
+
+  Widget _memoryEntry(BuildContext context, String item, int index, PegTable? pegs, {bool preview = false}) {
+    final prefix = preview ? 'mnemonics-setup' : 'mnemonics';
+    final scheme = Theme.of(context).colorScheme;
+    final digit = int.tryParse(item);
+    return Container(
+      key: ValueKey('$prefix-item-$index'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        Text('${index + 1}', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13)),
+        const SizedBox(width: 8),
+        Expanded(child: FittedBox(
+          alignment: AlignmentDirectional.centerStart,
+          fit: BoxFit.scaleDown,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item, style: TextStyle(fontSize: _mode == 'numbers' ? 28 : 20, fontWeight: FontWeight.w700)),
+            // Опора под числом: слово и разбор по согласным («мёд м=3 + д=1»).
+            if (pegs != null && digit != null) ...[
+              Text(pegs.words[digit], key: ValueKey('$prefix-peg-word-$index')),
+              Text(pegs.why(digit), style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+            ],
+          ]),
+        )),
       ]),
+    );
+  }
+
+  Widget _memorize(BuildContext context) {
+    final pegs = _mode == 'numbers' && _aidVisible ? _pegs : null;
+    return _DownFirstList(
+      rowHeight: pegs != null ? 90 : 50,
+      heading: _memorizeHeading(context, _items.length),
+      entries: [
+        for (var i = 0; i < _items.length; i++) _memoryEntry(context, _items[i], i, pegs),
+      ],
     );
   }
 
@@ -686,12 +773,13 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
 
   Widget _check(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      child: Column(children: [
+    return _DownFirstList(
+      rowHeight: 56,
+      heading: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(L.t('label_restore_order'), style: Theme.of(context).textTheme.titleMedium),
         Text(L.t('hint_top_to_bottom'), style: TextStyle(color: scheme.onSurfaceVariant)),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+      ]),
+      entries: [
           for (final item in _shuffled)
             _PickButton(
               key: ValueKey('mnemonics-pick-$item'),
@@ -700,8 +788,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
               big: _mode == 'numbers',
               onTap: () => _pick(item),
             ),
-        ]),
-      ]),
+      ],
     );
   }
 
@@ -712,10 +799,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     if (q == null || pegs == null) return const SizedBox.shrink();
     final f = _feedback;
     return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Text(q.direction == PegDirection.toWord ? (pegs.text['askWord'] ?? '') : (pegs.text['askNumber'] ?? ''),
-          style: TextStyle(color: scheme.onSurfaceVariant)),
-      const SizedBox(height: 8),
-      Text(q.prompt, key: const ValueKey('mnemonics-peg-prompt'), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800)),
+      _pegPrompt(q, pegs, key: const ValueKey('mnemonics-peg-prompt')),
       if (f != null) ...[
         const SizedBox(height: 10),
         Text(
@@ -727,19 +811,75 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     ]);
   }
 
-  Widget _result(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _pegPrompt(PegQuestion q, PegTable pegs, {required Key key}) => Builder(
+    builder: (context) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(q.direction == PegDirection.toWord ? (pegs.text['askWord'] ?? '') : (pegs.text['askNumber'] ?? ''),
+            textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 8),
+        Text(q.prompt, key: key, textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800)),
+      ],
+    ),
+  );
+
+  Widget _result() {
     final total = _mode == 'pegs' ? _pegTotal : _items.length;
-    return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Icon(_passed ? Icons.emoji_events_outlined : Icons.replay_outlined,
-          key: const ValueKey('mnemonics-result'), size: 44, color: _passed ? scheme.primary : scheme.onSurfaceVariant),
-      const SizedBox(height: 10),
-      Text('$_score/$total', style: Theme.of(context).textTheme.headlineMedium),
-      const SizedBox(height: 6),
-      Text('${(_elapsedMs / 1000).toStringAsFixed(1)}${L.t('secShort')}'),
-      if (_errors > 0)
-        Text('${L.t('errors')}: $_errors', style: TextStyle(color: scheme.error)),
-    ]);
+    final details = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('${(_elapsedMs / 1000).toStringAsFixed(1)}${L.t('secShort')}'),
+        if (_errors > 0) Text('${L.t('errors')}: $_errors'),
+      ],
+    );
+    final score = '$_score/$total';
+    void settings() => setState(() => _phase = MnemoPhase.setup);
+    void startLevel() => _start(byLevel: true);
+    final regularLevel = _levelRun && !GamePreset.isPreset;
+    if (!_resultReady || !regularLevel) {
+      return LevelResult.adapt(
+        ReportOutcomeAdapter(
+          title: L.t('done'),
+          titleKey: const ValueKey('mnemonics-result'),
+          score: score,
+          details: details,
+          action: _resultReady && !GamePreset.isPreset
+              ? GameResultAction(
+                key: const ValueKey('mnemonics-start'),
+                  label: L.t('start'),
+                  icon: Icons.play_arrow,
+                  onTap: startLevel,
+                )
+              : null,
+          moreActions: _resultReady && !GamePreset.isPreset
+              ? [
+                  GameResultAction(
+                    key: const ValueKey('mnemonics-setup'),
+                    label: L.t('mode'),
+                    icon: Icons.tune_rounded,
+                    onTap: settings,
+                  ),
+                ]
+              : const [],
+        ),
+      );
+    }
+    return LevelResult.rankedRound(
+        passed: _passed,
+        countedWin: _counted,
+        playedLevel: _runLevel,
+        ladder: _ladder,
+        nextKey: const ValueKey('mnemonics-start'),
+        titleKey: const ValueKey('mnemonics-result'),
+        score: score,
+        details: details,
+        next: startLevel,
+        nextLabel: _passed && _ladder.lastUnlock?.from != _runLevel ? L.t('retry') : null,
+        settings: settings,
+        settingsKey: const ValueKey('mnemonics-setup'),
+        settingsLabel: L.t('mode'),
+    );
   }
 
   Widget? _toolbar(BuildContext context) {
@@ -748,7 +888,9 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
           child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: children),
         );
     switch (_phase) {
-      case MnemoPhase.setup || MnemoPhase.result:
+      case MnemoPhase.result:
+        return null;
+      case MnemoPhase.setup:
         return bar([
           FilledButton.icon(
             key: const ValueKey('mnemonics-start'),
@@ -756,12 +898,6 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
             icon: const Icon(Icons.play_arrow),
             label: Text(L.t('start')),
           ),
-          if (_phase == MnemoPhase.result)
-            OutlinedButton(
-              key: const ValueKey('mnemonics-setup'),
-              onPressed: () => setState(() => _phase = MnemoPhase.setup),
-              child: Text(L.t('mode')),
-            ),
         ]);
       case MnemoPhase.memorize:
         return bar([
@@ -800,6 +936,44 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
   }
 }
 
+/// Down the current column before continuing in the next. On a very short
+/// display, the same reading order is retained when the list has to scroll.
+class _DownFirstList extends StatelessWidget {
+  const _DownFirstList({required this.heading, required this.entries, required this.rowHeight});
+
+  final Widget heading;
+  final List<Widget> entries;
+  final double rowHeight;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    heading,
+    const SizedBox(height: 10),
+    Expanded(child: LayoutBuilder(builder: (context, box) {
+      const gap = 6.0;
+      final scale = MediaQuery.textScalerOf(context).scale(20) / 20;
+      final height = rowHeight * max(1.0, scale);
+      final maxColumns = ((box.maxWidth + gap) / (112 + gap)).floor().clamp(1, 3);
+      final visibleRows = max(1, ((box.maxHeight + gap) / (height + gap)).floor());
+      final rows = max(visibleRows, (entries.length / maxColumns).ceil());
+      final columns = (entries.length / rows).ceil();
+      return SingleChildScrollView(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var col = 0; col < columns; col++) ...[
+            if (col > 0) const SizedBox(width: gap),
+            Expanded(child: Column(children: [
+              for (var i = col * rows; i < min((col + 1) * rows, entries.length); i++) ...[
+                if (i > col * rows) const SizedBox(height: gap),
+                SizedBox(width: double.infinity, height: height, child: entries[i]),
+              ],
+            ])),
+          ],
+        ]),
+      );
+    })),
+  ]);
+}
+
 class _PickButton extends StatelessWidget {
   const _PickButton({super.key, required this.label, required this.order, required this.big, required this.onTap});
 
@@ -821,12 +995,12 @@ class _PickButton extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minWidth: 96, minHeight: 52),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (done) Text('$order', style: TextStyle(color: scheme.onPrimary, fontSize: 12)),
             Text(label,
                 style: TextStyle(
                     fontSize: big ? 28 : 20, fontWeight: FontWeight.w700, color: done ? scheme.onPrimary : scheme.onSurface)),
-          ]),
+          ])),
         ),
       ),
     );

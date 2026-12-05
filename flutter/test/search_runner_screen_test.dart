@@ -70,7 +70,15 @@ void main() {
   testWidgets('🔴 уровень проезжается нажатиями: все звёзды — уровень взят', (tester) async {
     await open(tester);
     final lv = makeSearchLevel(1, 7);
+    final preview = find.byKey(const Key('runner-preview-1'));
+    expect(preview, findsOneWidget);
+    final car = find.descendant(of: preview, matching: find.byKey(const Key('runner-car')));
+    final before = tester.getCenter(car);
+    await tester.pump(const Duration(seconds: 10));
+    expect(tester.getCenter(car), before);
+    expect(find.byKey(const Key('runner-road')), findsNothing);
     await drive(tester, lv, (i) => lv.rows[i].answer - 1);
+    expect(preview, findsNothing);
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'уровень не закончился — итог общий каркаса');
     expect(find.textContaining(L.t('nextLabel')), findsWidgets, reason: 'все ряды верно — уровень взят');
     expect(tester.widget<Text>(find.byKey(const Key('level-result-score'))).data,

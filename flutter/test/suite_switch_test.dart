@@ -34,9 +34,9 @@ void main() {
   const all = ['/games/memory-matrix', '/games/corsi', '/games/spatial-span'];
 
   /// Память устройства: активный профиль и состав, посчитанный вебом (`hubVisibility.ts`).
-  Future<SharedState> state({List<String>? positions, String computedFor = 'odv999'}) async {
+  Future<SharedState> state({List<String>? positions, String computedFor = 'free'}) async {
     SharedPreferences.setMockInitialValues({
-      'psygames_active_profile': 'odv999',
+      'psygames_active_profile': 'free',
       for (final k in ['grid6', 'fast', 'two_series', 'decoys']) LevelRules.seenKey('memory_matrix', k): '1',
       if (positions != null)
         'psygames_hub_visible': jsonEncode({
@@ -84,6 +84,9 @@ void main() {
       expect(find.descendant(of: chip(route), matching: find.text(L.t(key))), findsOneWidget, reason: route);
     }
     expect(tester.widget<ChoiceChip>(chip('/games/memory-matrix')).selected, isTrue);
+    await tester.ensureVisible(chip('/games/corsi'));
+    await tester.pump();
+    expect(chip('/games/corsi').hitTestable(), findsOneWidget);
     await tester.tap(chip('/games/corsi'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -97,6 +100,9 @@ void main() {
     final s = await state(positions: all);
     final result = await open(tester, () => CorsiScreen(state: s));
     expect(tester.widget<ChoiceChip>(chip('/games/corsi')).selected, isTrue);
+    await tester.ensureVisible(chip('/games/memory-matrix'));
+    await tester.pump();
+    expect(chip('/games/memory-matrix').hitTestable(), findsOneWidget);
     await tester.tap(chip('/games/memory-matrix'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));

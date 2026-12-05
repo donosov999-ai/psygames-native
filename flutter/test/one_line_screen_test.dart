@@ -40,6 +40,8 @@ void main() {
 
   testWidgets('экран доходит до доски, а не висит на загрузке', (tester) async {
     await _boot(tester, state);
+    expect(find.byKey(const Key('one-line-preview-1')), findsOneWidget);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byType(OneLineBoard), findsOneWidget);
     expect(find.text(L.t('oneLine')), findsOneWidget);
@@ -53,6 +55,8 @@ void main() {
       level = OneLineLevelSet.fromJsonString(raw).byLevel(1);
     });
     await _boot(tester, state);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
 
     // Та же геометрия, что и у доски: сторона от меньшей стороны поля,
     // координаты вершин — доли от 0 до 1.
@@ -74,5 +78,7 @@ void main() {
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget,
         reason: 'маршрут пройден по доске — экран обязан предложить следующий уровень');
     expect(find.text('${level.totalPasses}/${level.totalPasses}'), findsOneWidget);
+    expect(state.get('psygames_one_line_level_nzt48'), '2');
+    expect(state.get('psygames_one_line_stars_nzt48'), '{"1":3}');
   });
 }

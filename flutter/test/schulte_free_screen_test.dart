@@ -8,6 +8,7 @@ import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -107,6 +108,27 @@ void main() {
     for (final k in ['schulte-size-5', 'schulte-content-letters', 'schulte-groups-2', 'schulte-moving-on']) {
       expect(chip(k), findsNothing, reason: '$k — только в «Свободно»');
     }
+  });
+
+  testWidgets('неигровое превью повторяет размер и цветовые группы выбранной таблицы', (tester) async {
+    await open(tester);
+    final preview = chip('schulte-setup-1');
+    final cells = find.descendant(of: preview, matching: find.byType(InkWell));
+    expect(cells, findsNWidgets(25));
+    expect(chip('setup-level-trail'), findsOneWidget);
+
+    await pick(tester, 'schulte-mode-free');
+    await pick(tester, 'schulte-size-10');
+    await pick(tester, 'schulte-groups-4');
+    expect(chip('setup-level-trail'), findsNothing);
+    expect(cells, findsNWidgets(100));
+    expect(tester.widgetList<InkWell>(cells).every((c) => c.onTap == null), isTrue);
+    final texts = find.descendant(of: preview, matching: find.byType(Text));
+    expect(tester.widgetList<Text>(texts).map((text) => text.style?.color).toSet(), hasLength(4));
+    await tester.pump(const Duration(seconds: 3));
+    expect(chip('цель'), findsNothing, reason: 'превью не запускает партию');
+    expect(reports, isEmpty);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('🔴 «Свободно» показывает все модификации веба понятными подписями', (tester) async {
@@ -243,6 +265,8 @@ void main() {
 
       expect(tester.widget<Text>(find.byKey(const Key('цель'))).data, L.t('storyDone'), reason: 'партия закончилась');
       expect(state.get(levelKey), isNull, reason: '🔴 свободная партия лестницу не двигает');
+      expect(tester.widget<LevelResult>(find.byType(LevelResult)).report, isNotNull);
+      expect(find.byKey(const Key('level-result-stars')), findsNothing);
       expect(reports.length, 1, reason: 'партия ушла в статистику ровно один раз');
       final r = reports.single;
       expect(r['game_type'], 'schulte_table');

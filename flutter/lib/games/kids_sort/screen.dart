@@ -2,18 +2,22 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../shell/centered_play_content.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/drop_baskets.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import 'input_preference.dart';
 import 'model.dart';
 
 /// ЭКРАН «ЦВЕТОВ И ФОРМ» — раздел «Сортировки», движок MindLab (решение Дениса
@@ -31,12 +35,6 @@ import 'model.dart';
 /// сменам правила, которых не замечал. Теперь ступень растёт, если в каждой фазе не больше
 /// ошибок, чем позволяет критерий пробы ([KidsSortSession.passed]); иначе — провал, и
 /// третий подряд опускает ступень.
-/// Ключ памяти способа ответа: у каждого профиля свой — ребёнку удобнее перетаскивать, взрослому нажимать.
-String kidsInputKey(SharedState state) => '${SharedState.prefix}kids_sort_input_${state.activeProfile}';
-
-/// Перетаскивание — режим по умолчанию; выбор человека (`tap`) запоминается.
-bool kidsDragMode(SharedState state) => state.get(kidsInputKey(state)) != 'tap';
-
 class KidsSortScreen extends StatefulWidget {
   const KidsSortScreen({super.key, required this.state, this.seed});
 
@@ -59,6 +57,10 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
   bool? _lastOk;
   Timer? _flash;
   bool _finishing = false;
+  bool _personalReady = false;
+  bool _personalCounted = false;
+  int _playedLevel = 1;
+  bool get _externalRun => GamePreset.isWarmup || GamePreset.isTransit;
 
   /// Способ ответа: перетаскивать карточку (по умолчанию) или нажимать на коробку.
   late bool _drag = kidsDragMode(widget.state);
@@ -95,17 +97,25 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     setState(_deal);
   }
 
+  Future<bool>? _recordedWin;
+
   void _deal() {
     _flash?.cancel();
+    _answerFeedback.clear();
+    _ladder.startIndependentAttempt();
+    _playedLevel = _ladder.level;
     _session = KidsSortSession(
       _rnd,
-      nCards: kidsCardsFor(_ladder.level),
-      phases: kidsPhasesFor(_ladder.level),
+      nCards: kidsCardsFor(_playedLevel),
+      phases: kidsPhasesFor(_playedLevel),
     );
     _phase = 1;
     _index = 0;
     _lastOk = null;
     _finishing = false;
+    _recordedWin = null;
+    _personalReady = false;
+    _personalCounted = false;
   }
 
   void _answer(int box) {
@@ -113,7 +123,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     final card = _card;
     if (s == null || card == null) return;
     final ok = s.answer(_phase, card, box);
-    unawaited(_answerFeedback.show('answer', ok ? 'answer' : null, right: ok));
+    final feedback = _answerFeedback.show('answer', ok ? 'answer' : null, right: ok);
     _flash?.cancel();
     setState(() {
       _lastOk = ok;
@@ -127,20 +137,69 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     _flash = Timer(const Duration(milliseconds: 600), () {
       if (mounted) setState(() => _lastOk = null);
     });
+    if (_done && !_externalRun) unawaited(_finishPersonal(s, feedback));
+  }
+
+  Future<void> _finishPersonal(KidsSortSession session, Future<void> feedback) async {
+    var counted = false;
+    if (session.passed) {
+      counted = await _ladder.win(errors: session.errors);
+    } else {
+      await _ladder.fail(errors: session.errors);
+    }
+    await feedback;
+    if (!mounted || !identical(session, _session)) return;
+    setState(() {
+      _personalCounted = counted;
+      _personalReady = true;
+    });
+  }
+
+  String _score(KidsSortSession s) =>
+      '${L.t('errors')}: ${s.errors} · ${L.t('kidsSortPersev')}: ${s.perseverative}';
+
+  Widget _personalOutcome(KidsSortSession session) {
+    if (session.passed && !_personalCounted) {
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        title: L.t('done'),
+        score: _score(session),
+        action: GameResultAction(
+          key: const ValueKey('ks-next'),
+          label: L.t('retry'),
+          icon: Icons.replay,
+          onTap: _restart,
+        ),
+      ));
+    }
+    return LevelResult.adapt(LevelOutcomeAdapter(
+      passed: session.passed,
+      playedLevel: _playedLevel,
+      advanceLadder: _ladder,
+      score: _score(session),
+      playNext: _restart,
+      nextKey: const ValueKey('ks-next'),
+      auto: session.passed,
+    ));
   }
 
   Future<void> _next() async {
     final s = _session;
     if (s == null || !_done || _finishing) return;
-    _finishing = true;
+    setState(() => _finishing = true);
     _flash?.cancel();
-    if (s.passed) {
-      await _ladder.win(errors: s.errors);
-    } else {
-      await _ladder.fail(errors: s.errors);
+    try {
+      if (s.passed) {
+        await (_recordedWin ??= _ladder.win(errors: s.errors));
+        if (!mounted || !identical(_session, s)) return;
+      } else {
+        await _ladder.fail(errors: s.errors);
+      }
+      if (mounted && identical(_session, s)) setState(_deal);
+    } finally {
+      if (mounted && identical(_session, s)) {
+        setState(() => _finishing = false);
+      }
     }
-    if (!mounted || !identical(_session, s)) return;
-    setState(_deal);
   }
 
   void _restart() => setState(_deal);
@@ -193,18 +252,17 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final card = _card;
-    final scheme = Theme.of(context).colorScheme;
     return GameShell(
       title: L.t('kidsSort'),
-      onLesson: _openLesson,
+      onLesson: _done ? null : _openLesson,
       levelRule: LevelRuleSpot(
         gameId: 'kids_sort',
-        level: _ladder.level,
+        level: _playedLevel,
         state: widget.state,
         calm: (_phase == 1 && _index == 0) || _done,
       ),
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+        HudItem(label: L.t('level'), value: '$_playedLevel', icon: Icons.flag_outlined),
         HudItem(label: L.t('errors'), value: '${s.errors}', icon: Icons.error_outline),
         HudItem(
           label: L.t('kidsSortCards'),
@@ -212,7 +270,9 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
           icon: Icons.style_outlined,
         ),
       ],
-      field: (context, h) => AnswerMark(
+      field: (context, h) => _personalReady
+          ? SizedBox(height: h, child: _personalOutcome(s))
+          : AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
         child: DropBasketsScope<int, int>(
@@ -225,8 +285,8 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
         isLive: (id) => card != null && id == _cardId,
         isCorrect: (id, box) => card != null && s.phases[_phase - 1].check(card, box),
         onAnswer: (id, box) => _answer(box),
-        child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        child: CenteredPlayContent(child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
             height: 40,
@@ -256,7 +316,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                '${L.t('errors')}: ${s.errors} · ${L.t('kidsSortPersev')}: ${s.perseverative}',
+                _score(s),
                 key: const ValueKey('ks-summary'),
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center,
@@ -274,41 +334,37 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
                     target: box,
                     label: '',
                     borderRadius: 16,
-                    builder: (context, highlighted) => Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: highlighted ? scheme.primary : scheme.outline,
-                          width: highlighted ? 3 : 2,
-                        ),
-                      ),
-                      child: _CardFace(card: kidsTargets[box], size: min(96, h * 0.2)),
+                    builder: (context, highlighted) => _BasketFace(
+                      card: kidsTargets[box],
+                      size: min(96, h * 0.2),
+                      highlighted: highlighted,
                     ),
                   ),
                 ),
             ],
           ),
         ],
-      ),
+      )),
       ),
         ),
-      auxRow: AuxBar(children: [
+      auxRow: _done ? null : AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
-      toolbar: _done
-          ? Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton.icon(
+      toolbar: _done && _externalRun
+          ? LevelResult.adapt(ReportOutcomeAdapter(
+              layout: GameOutcomeLayout.inline,
+              title: s.passed ? L.t('done') : L.t('sameLevelRetry'),
+              action: GameResultAction(
                 key: const ValueKey('ks-next'),
-                onPressed: _next,
-                icon: const Icon(Icons.arrow_forward),
-                label: Text('${'★' * s.stars} · ${L.t('level')} ${s.passed ? _ladder.level + 1 : _ladder.level}'),
+                onTap: _finishing ? null : _next,
+                icon: Icons.arrow_forward,
+                label: s.passed ? L.t('nextLabel') : L.t('retry'),
               ),
-            )
+            ))
           : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
+        if (!_done)
+          PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
         // «Режим: Перетаскивать · Нажимать» — выбор из двух, каркас кладёт их рядом сегментами.
         PauseAction(
           label: L.t('dropModeDrag'),
@@ -321,6 +377,76 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
           onPressed: () => _setDrag(false),
         ),
       ],
+    );
+  }
+}
+
+/// One offline example, not the live card, and no active baskets.
+class KidsSortSetupField extends StatelessWidget {
+  const KidsSortSetupField({super.key, required this.level});
+
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    final perPhase = kidsCardsFor(level);
+    final total = perPhase * kidsPhasesFor(level);
+    final card = KidsSortTask(KidsRule.color, Random(420 + level), 1).cards.single;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: 220,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _CardFace(key: const Key('ks-preview-card'), card: card, size: 60),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final (i, face) in kidsTargets.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: _BasketFace(key: ValueKey('ks-preview-box-$i'), card: face, size: 28, padding: 6),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text('${L.t('kidsSortCards')}: $total', key: const Key('ks-preview-count')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BasketFace extends StatelessWidget {
+  const _BasketFace({
+    super.key,
+    required this.card,
+    required this.size,
+    this.highlighted = false,
+    this.padding = 12,
+  });
+
+  final KidsCard card;
+  final double size;
+  final bool highlighted;
+  final double padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: EdgeInsets.all(padding),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: highlighted ? scheme.primary : scheme.outline,
+          width: highlighted ? 3 : 2,
+        ),
+      ),
+      child: _CardFace(card: card, size: size),
     );
   }
 }

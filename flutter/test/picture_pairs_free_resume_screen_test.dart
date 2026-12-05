@@ -4,6 +4,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/picture_pairs/model.dart';
 import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
@@ -18,7 +20,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// Расклад считывается с экрана во время показа, как его видит человек. Продолжение
 /// проверяется так, как его встречает человек: ушёл посреди партии (экран снесён) и
-/// вернулся — расклад, собранное и ходы на месте; показ и доигранная партия записи не
+/// вернулся — расклад, собранное и ходы сначала на главной, потом в партии по кнопке;
+/// показ и доигранная партия записи не
 /// оставляют. Отчёт свободной партии перехватывается: метки веба, лестница не двигается.
 void main() {
   late SharedState state;
@@ -66,8 +69,8 @@ void main() {
   int cardCount() => find.byWidgetPredicate((w) => w.key is ValueKey<String> &&
       (w.key! as ValueKey<String>).value.startsWith('карта')).evaluate().length;
 
-  int face(WidgetTester tester, int i) {
-    final f = find.byKey(Key('лицо$i'));
+  int face(WidgetTester tester, int i, {String prefix = ''}) {
+    final f = find.byKey(Key('$prefixлицо$i'));
     if (f.evaluate().isEmpty) return -1;
     final img = tester.widget<Image>(find.descendant(of: f, matching: find.byType(Image)));
     return sprites.indexOf((img.image as AssetImage).assetName);
@@ -102,15 +105,15 @@ void main() {
   }
 
   Future<void> chooseFree(WidgetTester tester, {int pairs = 6, bool photo = true, int previewMs = 500}) async {
-    await tester.tap(find.text(L.t('sudokuModeFree')));
+    await tapSetupControl(tester, find.text(L.t('sudokuModeFree')));
     await tester.pump();
-    await tester.tap(find.byKey(Key('pp-pairs-$pairs')));
+    await tapSetupControl(tester, find.byKey(Key('pp-pairs-$pairs')));
     await tester.pump();
     if (!photo) {
-      await tester.tap(find.byKey(const Key('pp-photo')));
+      await tapSetupControl(tester, find.byKey(const Key('pp-photo')));
       await tester.pump();
     } else {
-      await tester.tap(find.byKey(Key('pp-preview-$previewMs')));
+      await tapSetupControl(tester, find.byKey(Key('pp-preview-$previewMs')));
       await tester.pump();
     }
   }
@@ -243,10 +246,39 @@ void main() {
     expect(state.get(resumeKey), isNotNull, reason: 'живая партия записана');
 
     await leave(tester);
+    final before = state.snapshot();
+    final elapsed = (jsonDecode(before[resumeKey]!)['state']['elapsed'] as num).floor();
     await open(tester);
-    expect(find.byKey(const Key('pp-start')), findsNothing, reason: 'вернулись в партию, а не на старт');
+    final start = find.byKey(const Key('pp-start'));
+    expect(start, findsOneWidget);
+    expect(find.byTooltip(L.t('puzzleShowSolution')), findsNothing);
+    expect(cardCount(), 0, reason: 'игровые карточки ещё не смонтированы');
+    final preview = find.byKey(const Key('picture-pairs-setup-field'));
+    expect(preview, findsOneWidget);
+    for (final (i, card) in tester.widgetList<PairCardView>(
+      find.descendant(of: preview, matching: find.byType(PairCardView)),
+    ).indexed) {
+      expect(card.onTap, isNull);
+      expect(face(tester, i, prefix: 'setup-'),
+          groups[0].contains(i) ? seen[i] : -1);
+    }
+    await tester.pump(const Duration(seconds: 3));
+    expect(hud('time', '$elapsed'), isTrue);
+    expect(state.snapshot(), before);
+    expect(sent, isEmpty);
+
+    final choice = find.byKey(const Key('pp-resume-choice'));
+    await tapSetupControl(tester, choice);
+    await tester.pump();
+    expect(hud('hud_moves', '0'), isTrue);
+    expect(state.snapshot(), before, reason: 'выбор новой партии не стирает сохранение');
+    await tapSetupControl(tester, choice);
+    await tester.pump();
     expect(hud('hud_moves', '2'), isTrue);
     expect(hud('hud_correct', '1/4'), isTrue);
+    await tester.tap(start);
+    await tester.pump();
+    expect(start, findsNothing, reason: 'продолжение не открывает второе меню');
     final back = board(tester);
     for (var i = 0; i < seen.length; i++) {
       expect(back[i], groups[0].contains(i) ? seen[i] : -1,
@@ -258,6 +290,35 @@ void main() {
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'тот же расклад доигран по запомненным местам');
     expect(state.get(resumeKey), isNull, reason: 'доигранная партия записи не оставляет');
     await leave(tester);
+  });
+
+  testWidgets('зарядка запускается сразу и оставляет личный снимок побайтно', (tester) async {
+    await boot(tester);
+    await tester.tap(find.byKey(const Key('pp-start')));
+    await tester.pump();
+    final seen = board(tester);
+    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await collect(tester, groupsOf(seen).values.first);
+    await leave(tester);
+    final personal = state.get(resumeKey);
+    expect(personal, isNotNull);
+
+    GamePreset.set({'wu': '1', 'pairsCount': '4', 'previewMs': '500'});
+    await open(tester);
+    expect(find.byKey(const Key('pp-start')), findsNothing);
+    expect(cardCount(), greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tapCard(tester, 0);
+    await tapCard(tester, 1);
+    await leave(tester);
+    expect(state.get(resumeKey), personal);
+
+    GamePreset.clear();
+    await open(tester);
+    expect(hud('hud_correct', '1/4'), isTrue);
+    expect(find.byKey(const Key('pp-start')), findsOneWidget);
+    await leave(tester);
+    expect(state.get(resumeKey), personal, reason: 'из одного просмотра запись не меняется');
   });
 
   testWidgets('🔴 запись — в конверте веба; показ не пишется; «Заново» стирает запись', (tester) async {

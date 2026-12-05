@@ -77,7 +77,16 @@ function dartFiles(dir) {
 // (`levelDone` у «Лиц и имён», «Дворца памяти», «Пар слов») уцелели случайно:
 // тот же ключ зовётся у них ещё и через `L.t`. Ни одна проба этого не видит —
 // подстановка молча возвращает ключ, а не падает.
-const used = new Set();
+// Preserve strings shipped in the language/attention screens of the previous
+// mobile release, even where today's Dart code no longer calls them literally.
+const used = new Set([
+  'label_target_excl',
+  'auroraStandardProfile',
+  'pgStudyBasicWords', 'pgStudyIKnowTheBasics', 'pgStudyLessCommonWords',
+  'pgStudyQuestionsAboutTheMeaningOf',
+  'hanoiWon', 'hanoiWonMin', 'levelWonNext', 'patResultWin',
+  'qcResultWin', 'trkResultFail', 'unitGames',
+]);
 // ⚠️ Пробелы и перенос строки вокруг точки — тоже вызов: `dart format` разбивает длинную цепочку на
 // `L` и `.t('ключ')` следующей строкой, и слитный шаблон ключ терял (07.10.2026, «Коллекция»: экран
 // показал бы «collectionSub»).
@@ -105,6 +114,9 @@ for (const f of dartFiles(join(FLUTTER, 'lib'))) {
   for (const m of src.matchAll(/const\s+\w*Keys\s*=\s*(?:<String>)?\s*\[([^\]]*)\]/g)) {
     for (const lit of m[1].matchAll(/'([A-Za-z][\w.]*)'/g)) used.add(lit[1]);
   }
+  for (const m of src.matchAll(/\bHubModeGroup\(\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);
+  for (const m of src.matchAll(/\bHubGridSection\(\s*\[[^\]]*\],\s*titleKey:\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);
+  for (const m of src.matchAll(/\botherSectionTitle:\s*'([A-Za-z][\w.]*)'/g)) used.add(m[1]);
 }
 
 // 1б. КЛЮЧИ, КОТОРЫЕ ЗОВУТСЯ ПЕРЕМЕННОЙ, А НЕ ЛИТЕРАЛОМ.
@@ -130,6 +142,8 @@ for (const [file, fields] of [
   ['assets/sources.json', ['key', 'nameKey', 'creditKey']],
   // «Лиги» считают модель на Dart (`progression.dart`): `L.t(league.nameKey)`, `L.t(frame.nameKey)`.
   ['assets/progression.json', ['nameKey']],
+  // Лестница профиля: список растёт вместе с порогами из embed-stats.mjs.
+  ['assets/stats_rules.json', ['levelTitleKeys']],
   // «Коллекция» считает модель на Dart (`collection_model.dart`): `L.t('fig<Key>')`.
   ['assets/collection.json', ['nameKey']],
   // «Магазин» на Dart (`shop_model.dart`): вкладки, разделы, способности и товары — `L.t(c.nameKey)` и др.

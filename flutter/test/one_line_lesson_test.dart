@@ -28,9 +28,11 @@ void main() {
       for (var i = 0; i < 80; i++) {
         await tester.pump(const Duration(milliseconds: 30));
         await Future<void>.delayed(const Duration(milliseconds: 15));
-        if (find.byKey(const Key('game-lesson')).evaluate().isNotEmpty) break;
+        if (find.byKey(const Key('game-start')).evaluate().isNotEmpty) break;
       }
     });
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pump();
 
     expect(find.byKey(const Key('game-lesson')), findsOneWidget, reason: 'кнопки разбора нет');

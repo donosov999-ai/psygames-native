@@ -146,19 +146,21 @@ describe('карточка Play: ночная тема подана как до�
 
 describe('карточка Play: обещанное про ночь есть в коде', () => {
   const warmup = readFront('src/services/warmup.ts');
+  // С 2.74.x запас зарядок живёт в JSON (warmupData.ts → defaultPlaylists.json), не в warmup.ts.
+  const night = JSON.parse(readFront('src/constants/defaultPlaylists.json')).зарядки.запас.ночь as any[];
   const breathing = readFront('app/games/breathing.tsx');
   const theme = readFront('src/contexts/ThemeContext.tsx');
   const settings = readFront('app/settings.tsx');
 
   it('ночной набор существует и это дыхание 4-7-8', () => {
     expect(warmup).toMatch(/const NIGHT_STEPS/);
-    expect(warmup).toMatch(/game_id: 'breathing'/);
-    expect(warmup).toMatch(/tech: 'calm478'/);
+    expect(night.map((s) => s.game_id)).toContain('breathing');
+    expect(night.find((s) => s.game_id === 'breathing')?.settings?.tech).toBe('calm478');
     expect(warmup).toMatch(/buildNightPlaylist/);
   });
 
   it('«приглушённый экран» — не фигура речи: шаг несёт dim, игра берёт ночной градиент', () => {
-    expect(warmup).toMatch(/dim: 1/);
+    expect(night.find((s) => s.game_id === 'breathing')?.settings?.dim).toBe(1);
     expect(breathing).toMatch(/GRADIENT_NIGHT/);
     expect(breathing).toMatch(/dim \? GRADIENT_NIGHT/);
   });

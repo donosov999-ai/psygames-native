@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'main_tab_backdrop.dart';
 import 'package:flutter/semantics.dart';
 
 import 'feedback_fab.dart' show FabRules;
@@ -9,12 +10,14 @@ import 'screen_ui.dart';
 import 'section_header_surface.dart';
 import 'tab_chrome.dart';
 import 'chrome_art.dart';
+import 'aurora_readability.dart';
 import 'game_colors.dart';
 import 'l10n.dart';
 import 'shared_state.dart';
 import 'stats_model.dart';
 import 'training_history.dart' show Wall, deviceWall;
 import 'web_theme.dart';
+import 'weekly_rhythm.dart';
 
 /// «ПРОГРЕСС» `/statistics` НА FLUTTER — ПЕРЕНОС `frontend/app/statistics.tsx` (задача 6ff4a966, правило 4e679f41).
 ///
@@ -163,7 +166,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final accent = Theme.of(context).colorScheme.primary;
     if (m == null) {
       return ColoredBox(
-        color: web.background,
+        color: MainTabBackdrop.surfaceOf(context),
         child: const Center(
           child: CircularProgressIndicator(key: ValueKey('stats-loading')),
         ),
@@ -174,7 +177,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final primary = cssColor(m['primary'], accent);
     return Material(
       key: const ValueKey('stats-screen'),
-      color: web.background,
+      color: MainTabBackdrop.surfaceOf(context),
       child: WebTheme.textDefaults(
         context,
         SafeArea(
@@ -247,8 +250,8 @@ class _StatsScreenState extends State<StatsScreen> {
                               alignment: Alignment.center,
                               decoration: ChromeArt.aurora(context)
                                   ? _tab == id
-                                        ? const BoxDecoration(
-                                            image: ChromeArt.action,
+                                        ? BoxDecoration(
+                                            image: ChromeArt.actionOn(context),
                                           )
                                         : ChromeArt.panel(context)
                                   : BoxDecoration(
@@ -333,7 +336,12 @@ class _StatsScreenState extends State<StatsScreen> {
                           key: const ValueKey('stats-pull-refresh'),
                           onRefresh: _refresh,
                           child: _tab == 'summary'
-                              ? _Summary(m: m, primary: primary)
+                              ? _Summary(
+                                  m: m,
+                                  primary: primary,
+                                  onChooseGame: () => widget.onTab('/games'),
+                                  rhythmState: scope['isAll'] == true ? null : widget.state,
+                                )
                               : _History(
                                   m: m,
                                   primary: primary,
@@ -343,7 +351,8 @@ class _StatsScreenState extends State<StatsScreen> {
                         ),
                       )
                     : _tab == 'summary'
-                    ? _Summary(m: m, primary: primary)
+                    ? _Summary(m: m, primary: primary,
+                        rhythmState: scope['isAll'] == true ? null : widget.state)
                     : _History(
                         m: m,
                         primary: primary,
@@ -401,7 +410,7 @@ class _StatsScreenState extends State<StatsScreen> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: ChromeArt.aurora(context)
             ? on
-                  ? const BoxDecoration(image: ChromeArt.action)
+                  ? BoxDecoration(image: ChromeArt.actionOn(context))
                   : ChromeArt.panel(context)
             : BoxDecoration(
                 color: on ? primary : web.surface,
@@ -425,12 +434,21 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 }
 
-EdgeInsets _scrollPad() => EdgeInsets.fromLTRB(20, 0, 20, FabRules.clearance);
+EdgeInsets _scrollPad(BuildContext context) => EdgeInsets.fromLTRB(
+  20,
+  0,
+  20,
+  AuroraReadability.tab(context, StatsScreen.route)
+      ? AuroraReadability.bottomGap
+      : FabRules.clearance,
+);
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.m, required this.primary});
+  const _Summary({required this.m, required this.primary, this.onChooseGame, this.rhythmState});
   final _M m;
   final Color primary;
+  final VoidCallback? onChooseGame;
+  final SharedState? rhythmState;
 
   @override
   Widget build(BuildContext context) {
@@ -459,8 +477,9 @@ class _Summary extends StatelessWidget {
     );
     return ProgressEntryList(
       key: const ValueKey('stats-summary'),
-      padding: _scrollPad(),
+      padding: _scrollPad(context),
       children: [
+        if (rhythmState case final state?) WeeklyRhythmCard(state: state, inProgress: true),
         Container(
           key: const ValueKey('stats-hero'),
           margin: const EdgeInsets.only(bottom: 14),
@@ -728,12 +747,15 @@ class _Summary extends StatelessWidget {
         if (m['empty'] != null)
           Padding(
             key: const ValueKey('stats-empty'),
-            padding: const EdgeInsets.only(top: 60, bottom: 16),
+            padding: EdgeInsets.only(
+              top: onChooseGame == null ? 60 : 12,
+              bottom: 16,
+            ),
             child: Column(
               children: [
                 IonIcon(
                   'bar-chart-outline',
-                  size: 64,
+                  size: onChooseGame == null ? 64 : 30,
                   color: web.textSecondary,
                 ),
                 Text(
@@ -741,6 +763,20 @@ class _Summary extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 16, color: web.textSecondary),
                 ),
+                if (onChooseGame != null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    key: const ValueKey('stats-choose-game'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: onChooseGame,
+                    child: Text(
+                      L.t('auroraChooseGame'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -931,7 +967,7 @@ class _History extends StatelessWidget {
     if (h['kind'] != 'days') {
       return ProgressEntryList(
         key: const ValueKey('stats-history'),
-        padding: _scrollPad(),
+        padding: _scrollPad(context),
         children: [
           Padding(
             key: ValueKey('stats-history-${h['kind']}'),
@@ -987,7 +1023,7 @@ class _History extends StatelessWidget {
     }
     return ProgressEntryList(
       key: const ValueKey('stats-history'),
-      padding: _scrollPad(),
+      padding: _scrollPad(context),
       children: [
         for (final day in _list(h['days']))
           Padding(

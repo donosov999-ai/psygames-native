@@ -10,6 +10,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -65,6 +66,8 @@ class MemoryMatrixScreen extends StatefulWidget {
 
 class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   late LevelLadder _ladder;
+  bool _settled = false;
+  bool _counted = false;
   late double Function() _rng;
 
   late final _answerFeedback = AnswerFeedback(widget.state);
@@ -139,6 +142,8 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   }
 
   void _reset() {
+    _settled = false;
+    _counted = false;
     _cancelTimers();
     _answerFeedback.clear();
     _level = MatrixLevel(level: _ladder.level, mode: _mode, gridSize: _gridSize, preset: GamePreset.isPreset);
@@ -256,14 +261,20 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
     final difficulty = '${g.gridSize}x${g.gridSize}';
     final mode = '${mmTotalRounds}r';
     final details = <String, Object?>{'level': g.level, 'hits': g.hits, 'finalRound': g.round};
+    var counted = false;
     if (g.passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
           score: g.score, timeSeconds: seconds, errors: g.errors, mode: mode, difficulty: difficulty, details: details);
     } else {
       await _ladder.fail(
           score: g.score, timeSeconds: seconds, errors: g.errors, mode: mode, difficulty: difficulty, details: details);
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_level, g) && _phase == MmPhase.done) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// «Показать решение»: раунд раскрыт, партия кончается без зачёта.
@@ -303,7 +314,10 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
     if (!_loaded || g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final calm = _phase == MmPhase.ready || _phase == MmPhase.done || _phase == MmPhase.revealed;
     final playing = _phase == MmPhase.showing || _phase == MmPhase.hold || _phase == MmPhase.input;
+    final home = showPersonalGameHome(_phase == MmPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('mm-start'), onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх показа (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'memory_matrix', level: _ladder.level, state: widget.state, calm: calm),
       title: L.t('memoryMatrix'),
@@ -322,6 +336,14 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
       ],
       field: (context, h) => _phase == MmPhase.ready
           ? _Ready(
+              lead: home ? GameSetupLead.ranked(
+                slug: 'memory-matrix', icon: Icons.grid_view_rounded, ladder: _ladder,
+                preview: _MatrixSetupPreview(level: g.level, mode: g.mode, gridSize: g.gridSize),
+                onPick: (level) => setState(() {
+                  _ladder.selectForSetup(level);
+                  _reset();
+                }),
+              ) : null,
               state: widget.state,
               level: _ladder.level,
               gridSize: g.gridSize,
@@ -406,16 +428,20 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   /// (раньше кнопка уводила на экран старта), «Настройки» — экран старта с выбором режима. Разбор
   /// последнего раунда (пропущенные и лишние клетки) — в подробностях. Шаг зарядки зачёта не имеет:
   /// итог — «Готово!» без номера уровня, а не «Промах» при нуле ошибок (сверка веб → натив 02.10).
-  Widget _result(MatrixLevel g, double h) => LevelResult(
+  Widget _result(MatrixLevel g, double h) => LevelResult.rankedRound(
         passed: g.preset || g.passed,
-        level: g.preset ? null : g.level,
+        playedLevel: g.level,
+        ladder: _ladder,
+        countedWin: _counted,
+        settled: _settled,
+        personal: !g.preset,
         score: '${L.t('hud_correct')}: ${g.hits} · ${L.t('hud_errors')}: ${g.errors}',
         details: MatrixGridView(gridSize: g.gridSize, side: min(h * 0.4, 240), stateOf: (i) => _cellState(g, i)),
-        onNext: () {
+        next: () {
           setState(_reset);
           _start();
         },
-        onSettings: () => setState(_reset),
+        settings: () => setState(_reset),
       );
 
   /// Состояние клетки — одно слово, как у веб-`FlashCell`.
@@ -458,6 +484,34 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   }
 }
 
+/// One genuine flash from a separately seeded sample, not the next scored round.
+class _MatrixSetupPreview extends StatelessWidget {
+  const _MatrixSetupPreview({required this.level, required this.mode, required this.gridSize});
+
+  final int level, gridSize;
+  final String mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final sample = MatrixLevel(level: level, mode: mode, gridSize: gridSize)
+        .nextRound(Random(level * 97 + (mode == 'sequential' ? 1 : 0)).nextDouble);
+    final flash = mode == 'sequential' ? sample.seq.first : null;
+    return LayoutBuilder(builder: (_, box) => Center(
+      child: MatrixGridView(
+        key: ValueKey('mm-setup-preview-$level-$mode'),
+        gridSize: gridSize,
+        side: min(box.maxWidth, box.maxHeight) - 12,
+        keyPrefix: 'mm-setup-cell-',
+        stateOf: (i) {
+          if (flash != null) return i == flash ? MmCellState.lit : MmCellState.idle;
+          if (sample.set1.contains(i)) return MmCellState.lit;
+          return sample.decoys.contains(i) ? MmCellState.wrong : MmCellState.idle;
+        },
+      ),
+    ));
+  }
+}
+
 class _Ready extends StatelessWidget {
   const _Ready({
     required this.state,
@@ -467,6 +521,7 @@ class _Ready extends StatelessWidget {
     required this.preset,
     required this.onMode,
     required this.onStart,
+    this.lead,
   });
 
   final SharedState state;
@@ -476,6 +531,7 @@ class _Ready extends StatelessWidget {
   final bool preset;
   final ValueChanged<String> onMode;
   final VoidCallback onStart;
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -489,9 +545,11 @@ class _Ready extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  ?lead,
                   // Набор «Позиции»: плашки Матрица · Корси · Наоборот (веб GameSuiteSwitch).
-                  SuiteSwitch(route: '/games/memory-matrix', state: state),
-                  const Icon(Icons.grid_view_rounded, size: 48, color: mmSeries1Color),
+                  if (!GamePreset.flag('hubModePicked'))
+                    SuiteSwitch(route: '/games/memory-matrix', state: state),
+                  if (lead == null) const Icon(Icons.grid_view_rounded, size: 48, color: mmSeries1Color),
                   const SizedBox(height: 8),
                   Text(L.t('memoryMatrixDesc'), textAlign: TextAlign.center, style: text.titleMedium),
                   const SizedBox(height: 8),
@@ -516,7 +574,7 @@ class _Ready extends StatelessWidget {
           ),
         ),
         // «Начать» прибита под настройками и видна без прокрутки (веб: GameSetupBar).
-        Padding(
+        if (lead == null) Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
           child: FilledButton(key: const Key('mm-start'), onPressed: onStart, child: Text(L.t('start'))),
         ),

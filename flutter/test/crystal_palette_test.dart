@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aurora_readability.dart';
 import 'package:psygames_flutter/shell/chrome_art.dart';
 import 'package:psygames_flutter/shell/crystal_palette.dart';
 import 'package:psygames_flutter/shell/crystal_settings_screen.dart';
@@ -63,7 +64,7 @@ void main() {
     final s = await state();
     expect(CrystalPalette.read(s).enabled, isFalse);
     await s.set(crystalEnabledKey, '1');
-    for (final p in profileGemPresets) {
+    for (final p in CrystalPalette.selectableProfiles) {
       await s.set('psygames_active_profile', p.profileId!);
       expect(CrystalPalette.read(s).recipe.id, p.id);
       expect(CrystalPalette.read(s).enabled, isTrue);
@@ -120,6 +121,87 @@ void main() {
       Colors.white,
     );
   });
+  testWidgets('Aurora tabs all use the profile crystal and ink without the dark matte', (t) async {
+    final diamond = extraGemPresets.firstWhere((p) => p.id == 'diamond');
+    for (final brightness in Brightness.values) {
+      final theme = applyUiTemplate(classicShellTheme(brightness), UiTemplate.aurora);
+      final equipped = theme.copyWith(extensions: [
+          ...theme.extensions.values,
+          CrystalPalette(enabled: true, recipe: diamond),
+      ]);
+      for (final tab in NativeTabs.tabs) {
+        await t.pumpWidget(MaterialApp(
+          theme: equipped,
+          home: Scaffold(
+            body: AuroraTabHeader(route: tab.route, title: 'Test header'),
+            bottomNavigationBar: NativeTabBar(
+              active: tab.route, accent: Colors.amber, onTap: (_) {},
+            ),
+          ),
+        ));
+        expect(t.widget<Text>(find.text('Test header')).style?.color, Colors.black);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is DecoratedBox && w.decoration == AuroraReadability.matte,
+          ),
+          findsNothing,
+        );
+        final header = t.widget<DecoratedBox>(find.byKey(const ValueKey('aurora-tab-header')));
+        expect((header.decoration as BoxDecoration).image?.image, isA<GemPaletteImage>());
+        final footer = t.widget<Container>(find.byKey(const ValueKey('native-tab-bar')));
+        expect((footer.decoration as BoxDecoration).image?.image, isA<GemPaletteImage>());
+        expect(find.byKey(const ValueKey('aurora-tab-readability-band')), findsOneWidget);
+        final active = find.byKey(ValueKey('native-tab-${tab.route}'));
+        expect(find.descendant(
+          of: active, matching: find.byKey(const ValueKey('aurora-tab-active-outline')),
+        ), findsOneWidget);
+        expect(t.takeException(), isNull);
+      }
+    }
+  });
+  testWidgets(
+    'all selectable profile recipes drive cards, actions and the active tab in both themes',
+    (t) async {
+      final s = await state({crystalEnabledKey: '1'});
+      final filters = <ColorFilter>{};
+      for (final preset in CrystalPalette.selectableProfiles) {
+        await s.set('psygames_active_profile', preset.profileId!);
+        for (final brightness in Brightness.values) {
+          late BuildContext scope;
+          await t.pumpWidget(MaterialApp(
+            key: ValueKey('${preset.id}-${brightness.name}'),
+            theme: appShellTheme(s, brightness: brightness),
+            home: Builder(builder: (context) {
+              scope = context;
+              return Scaffold(
+                body: const AuroraTabHeader(route: '/games', title: 'Games'),
+                bottomNavigationBar: NativeTabBar(
+                  active: '/games', accent: Colors.amber, onTap: (_) {},
+                ),
+              );
+            }),
+          ));
+          final recipe = CrystalPalette.of(scope)!;
+          expect(recipe.recipe.id, preset.id);
+          final card = ChromeArt.panel(scope).image!;
+          filters.add(card.colorFilter!);
+          expect(card.colorFilter, recipe.chromeSurface());
+          expect(ChromeArt.homePanel(scope, 'light_streak').colorFilter, card.colorFilter);
+          expect(ChromeArt.actionOn(scope).colorFilter, recipe.chromeSurface(emphasized: true));
+          final header = t.widget<DecoratedBox>(find.byKey(const ValueKey('aurora-tab-header')));
+          final headerArt = (header.decoration as BoxDecoration).image!.image as GemPaletteImage;
+          expect(headerArt.recipe.id, preset.id);
+          final outline = t.widget<DecoratedBox>(find.byKey(const ValueKey('aurora-tab-active-outline')));
+          final line = ((outline.decoration as BoxDecoration).border! as Border).top.color;
+          expect(line, ChromeArt.selection(scope, onDark: recipe.foreground == Colors.white));
+          expect(find.byKey(const ValueKey('native-tab-underline')), findsOneWidget);
+          expect(t.takeException(), isNull);
+        }
+      }
+      expect(filters.length, CrystalPalette.selectableProfiles.length);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets(
     'real settings save selected palette only, restart and profile switching preserve it',
     (t) async {

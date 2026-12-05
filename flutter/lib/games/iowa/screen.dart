@@ -15,14 +15,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -107,11 +109,13 @@ class _IowaScreenState extends State<IowaScreen> {
     });
   }
 
-  void _finish() {
+  Future<void> _finish() async {
+    final g = _game!;
     _timer?.cancel();
-    setState(() => _phase = IowaPhase.done);
     // Прохождение засчитано фактом завершения: провалить тест нельзя.
-    _runs.win(score: _game!.bank < 0 ? 0 : _game!.bank, errors: _game!.result.disadvantageous);
+    await _runs.win(score: g.bank < 0 ? 0 : g.bank, errors: g.result.disadvantageous);
+    if (!mounted || !identical(g, _game)) return;
+    setState(() => _phase = IowaPhase.done);
   }
 
   /// 🔴 КАРТОЧКИ БЕЗ ОТВЕТА — И ЭТО НЕ ПРОПУСК. Верного хода на ОТДЕЛЬНОЙ пробе
@@ -126,7 +130,10 @@ class _IowaScreenState extends State<IowaScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == IowaPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('iowa'),
       onLesson: () => openDemoLesson(context, title: L.t('iowa'), trials: _demoTrials()),
       hud: [
@@ -135,19 +142,31 @@ class _IowaScreenState extends State<IowaScreen> {
         HudItem(label: L.t('hud_goodDecks'), value: '${g.result.advantageous}', icon: Icons.thumb_up_outlined),
         HudItem(label: L.t('hud_badDecks'), value: '${g.result.disadvantageous}', icon: Icons.thumb_down_outlined),
       ],
-      suiteSwitch: _phase == IowaPhase.ready ? SuiteSwitch(route: '/games/iowa', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
         child: _Field(
         game: g,
         phase: _phase,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/iowa', state: widget.state, ladder: _runs,
+          preview: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('${L.t('hud_bank')}: ${g.bank}',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const _Decks(),
+          ]),
+          onPick: (level) => setState(() {
+            _runs.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         height: h,
         onStart: _start,
         onAgain: () => setState(_reset),
       ),
         ),
-      toolbar: _phase == IowaPhase.playing ? _Decks(onPick: _pick, locked: g.locked) : null,
+      toolbar: _phase == IowaPhase.playing ? _Decks(onPick: _pick) : null,
     );
   }
 }
@@ -156,6 +175,7 @@ class _Field extends StatelessWidget {
   const _Field({
     required this.game,
     required this.phase,
+    required this.setupLead,
     required this.height,
     required this.onStart,
     required this.onAgain,
@@ -163,6 +183,7 @@ class _Field extends StatelessWidget {
 
   final IowaGame game;
   final IowaPhase phase;
+  final Widget? setupLead;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
@@ -173,9 +194,12 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (phase) {
       case IowaPhase.ready:
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text(L.t('iowa'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('iowaHint'), textAlign: TextAlign.center),
@@ -185,24 +209,36 @@ class _Field extends StatelessWidget {
               key: const Key('iowa-trials'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case IowaPhase.done:
         final r = game.result;
-        return _Centered(
-          height: height,
+        final details = Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Ни «пройдено», ни «ещё раз»: у этой пробы нет исхода, есть числа.
-            Text('${L.t('hud_bank')}: ${r.finalBank}',
-                key: const Key('iowa-bank'), style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text('${L.t('hud_goodDecks')}: ${r.advantageous} · ${L.t('hud_badDecks')}: ${r.disadvantageous}'),
-            Text('${L.t('trialsLabel')}: ${r.nTrials}', key: const Key('iowa-result-trials')),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onAgain, child: Text(L.t('start'))),
+            Text(
+              '${L.t('hud_goodDecks')}: ${r.advantageous} · ${L.t('hud_badDecks')}: ${r.disadvantageous}',
+            ),
+            Text(
+              '${L.t('trialsLabel')}: ${r.nTrials}',
+              key: const Key('iowa-result-trials'),
+            ),
           ],
+        );
+        return SizedBox(
+          height: height,
+          child: LevelResult.adapt(
+            ReportOutcomeAdapter(
+              title: '${L.t('hud_bank')}: ${r.finalBank}',
+              titleKey: const Key('iowa-bank'),
+              action: GameResultAction(
+                label: L.t('start'),
+                icon: Icons.replay,
+                onTap: onAgain,
+              ),
+              details: details,
+            ),
+          ),
         );
       case IowaPhase.playing:
         final p = game.pending;
@@ -245,34 +281,38 @@ class _Field extends StatelessWidget {
   }
 }
 
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      );
-}
-
 class _Decks extends StatelessWidget {
-  const _Decks({required this.onPick, required this.locked});
-  final void Function(Deck) onPick;
-  final bool locked;
+  const _Decks({this.onPick});
+  final void Function(Deck)? onPick;
 
   /// ⚠️ Буквы колод — НЕ текст интерфейса и переводу не подлежат: это имена
   /// колод из методики, и человек следит именно за буквой.
   static const _labels = {Deck.a: 'A', Deck.b: 'B', Deck.c: 'C', Deck.d: 'D'};
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    final pick = onPick;
+    final colors = Theme.of(context).colorScheme;
+    Widget deck(Deck d) {
+      final button = SizedBox(
+        height: 56,
+        child: FilledButton(
+          key: Key('${pick == null ? 'setup-' : ''}iowa-deck-${d.name}'),
+          // In a round the model handles the lock, not the button.
+          onPressed: pick == null ? null : () => pick(d),
+          style: FilledButton.styleFrom(
+            padding: EdgeInsets.zero,
+            disabledBackgroundColor: colors.primary,
+            disabledForegroundColor: colors.onPrimary,
+          ),
+          child: Text(_labels[d]!,
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22)),
+        ),
+      );
+      return pick == null ? button : TapLatency(where: 'Flutter/Iowa', child: button);
+    }
+
+    return Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Row(
           children: [
@@ -280,25 +320,11 @@ class _Decks extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: TapLatency(
-                    where: 'Flutter/Iowa',
-                    child: SizedBox(
-                      height: 56,
-                      child: FilledButton(
-                        key: Key('iowa-deck-${d.name}'),
-                        // Кнопки остаются НАЖИМАЕМЫМИ и во время задержки: замок
-                        // держит модель. Гасить их значило бы подсказывать, что
-                        // ход уже принят, — а именно это и должно быть неясно.
-                        onPressed: () => onPick(d),
-                        style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-                        child: Text(_labels[d]!,
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22)),
-                      ),
-                    ),
-                  ),
+                  child: deck(d),
                 ),
               ),
           ],
         ),
       );
+  }
 }

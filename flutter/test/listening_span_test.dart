@@ -1,8 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/learning_course.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
+import 'package:psygames_flutter/games/listening_span/learning_span.dart';
 import 'package:psygames_flutter/games/listening_span/model.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 🔴 «ОБЪЁМ НА СЛУХ»: ПЕРЕНОС СВЕРЯЕТСЯ С ЭТАЛОНОМ ЖИВОГО TS, А НЕ С САМИМ СОБОЙ.
 ///
@@ -19,6 +26,42 @@ void main() {
   bool voiced(String lang, String w) =>
       (index['live'] as Map)[lang]?[w] != null || (index['samples'] as Map)[lang]?[w] != null;
   List<String> strings(Object? l) => (l as List).cast<String>();
+
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('shared hearing material respects all twelve independent starting sets', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await SharedState.open();
+    final store = LearningStore(state, now: DateTime.now);
+    await store.loadCourse();
+    final catalog = await loadLearningVocabulary();
+    for (final language in L.locales) {
+      for (final (group, ids) in store.course.bands[language]!.indexed) {
+        await store.setStart(language, group);
+        final profile = store.read(language);
+        final allowed = store.rank(language, catalog, profile).toSet();
+        final allowedForms = catalog
+            .where((row) => allowed.contains(vocabularyId(row)))
+            .map((row) => row[language]!);
+        final round = dealLearningSpan(
+          vocabulary: catalog,
+          store: store,
+          language: language,
+          canPlay: (_) => true,
+          span: 8,
+          similarShare: 0.5,
+          random: Random(23).nextDouble,
+        )!;
+        final reason = '$language set $group';
+        expect(round.spoken, hasLength(dailyWordLimit), reason: reason);
+        expect(round.grid.toSet(), hasLength(dailyWordLimit * 2), reason: reason);
+        expect(round.grid, containsAll(round.spoken), reason: reason);
+        expect(round.grid, everyElement(isIn(allowedForms)), reason: reason);
+        expect(round.cards.values.any(ids.contains), isTrue, reason: reason);
+        expect(store.read(language).words, isEmpty, reason: reason);
+      }
+    }
+  });
 
   test('правила уровней L1…L60 и пороги правил — как в вебе', () {
     expect(lspanVolumeTop, ref['volumeTop']);

@@ -31,8 +31,15 @@ function constant(file, name) {
   throw new Error(`не закрыт ${name} в ${file}`);
 }
 
+const levelThresholds = constant('tokens.ts', 'LEVEL_THRESH');
+if (!Array.isArray(levelThresholds) || levelThresholds[0] !== 0 ||
+    levelThresholds.some((value, i) => !Number.isSafeInteger(value) ||
+      (i > 0 && value <= levelThresholds[i - 1]))) {
+  throw new Error('Invalid profile rank thresholds');
+}
 const out = {
-  levelThresholds: constant('tokens.ts', 'LEVEL_THRESH'),
+  levelThresholds,
+  levelTitleKeys: levelThresholds.map((_, i) => `levelTitle${i}`),
   lowerIsBetter: Object.keys(constant('trainingHistory.ts', 'LOWER_IS_BETTER')).sort(),
   maxHistoryDays: constant('trainingHistory.ts', 'MAX_HISTORY_DAYS'),
   defaultRoad: constant('trainingHistory.ts', 'DEFAULT_ROAD'),

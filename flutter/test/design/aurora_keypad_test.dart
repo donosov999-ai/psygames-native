@@ -27,7 +27,7 @@ void main() {
   });
 
   Future<void> open(WidgetTester tester, UiTemplate template, Widget Function(SharedState) screen,
-      {bool start = true}) async {
+      {String startKey = 'начать'}) async {
     SharedPreferences.setMockInitialValues({});
     final state = await SharedState.open();
     await tester.pumpWidget(MaterialApp(
@@ -36,9 +36,8 @@ void main() {
     ));
     await tester.pump();
     await tester.pump();
-    if (!start) return;
     // Клавиатура появляется с началом партии — как у человека, по кнопке «Начать».
-    await tester.tap(find.byKey(const Key('начать')));
+    await tester.tap(find.byKey(Key(startKey)));
     await tester.pump();
   }
 
@@ -72,12 +71,12 @@ void main() {
     });
   }
 
-  // «Паттерны» начинаются сразу, а ключ кнопки — сам вариант ответа: берём первую.
+  // Ключ кнопки — сам вариант ответа: берём первую.
   final answer = find.byWidgetPredicate((w) => w is FilledButton && '${w.key}'.contains('ответ')).first;
   Widget patternScreen(SharedState s) => PatternScreen(state: s, rnd: pattern.createRng('ответы'));
 
   testWidgets('Паттерны: под «Авророй» ответ — плитка cell с цифрой onCell', (tester) async {
-    await open(tester, UiTemplate.aurora, patternScreen, start: false);
+    await open(tester, UiTemplate.aurora, patternScreen, startKey: 'game-start');
     final style = tester.widget<FilledButton>(answer).style!;
     // Явно набор «Авроры», а не GameColors.of: тот при пустой теме молча отдаёт classicFor (29.10).
     final roles = GameColors.auroraDark;
@@ -87,7 +86,7 @@ void main() {
   });
 
   testWidgets('Паттерны: в Classic ответ без своего стиля — прежний вид', (tester) async {
-    await open(tester, UiTemplate.classic, patternScreen, start: false);
+    await open(tester, UiTemplate.classic, patternScreen, startKey: 'game-start');
     expect(tester.widget<FilledButton>(answer).style, isNull);
   });
 

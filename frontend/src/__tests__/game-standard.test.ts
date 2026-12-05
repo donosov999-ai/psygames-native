@@ -314,29 +314,18 @@ describe('единый стандарт игровой механики', () => 
     expect(bad).toEqual([]);
   });
 
-  /**
-   * ЧИСЛО В ОПИСАНИИ ПРОФИЛЯ FREE СОВПАДАЕТ СО СПИСКОМ.
-   *
-   * «9 тренажёров · подобранный набор для старта» — сейчас правда, в списке ровно
-   * девять. Но число вбито строкой, причём в двух местах: в профиле и в словаре на
-   * 12 языков. Добавят десятую игру в набор — описание соврёт на всех языках сразу,
-   * и заметит это пользователь, а не мы. Число само по себе не проверить: оно живёт
-   * в тексте. Зато можно сверить его со списком, что и делаем.
-   */
-  it('описание профиля FREE не расходится с его набором игр', () => {
+  it('описания Стандарта и Микро-релакса не выдают рекомендации за предел каталога', () => {
     const src: string = readFileSync(join(__dirname, '../constants/profiles.ts'), 'utf8');
-    const seg = src.slice(src.indexOf('🎁 FREE'));
-    const list = seg.match(/allowed_games:\s*\[([\s\S]*?)\]/);
-    const desc = seg.match(/description:\s*'(\d+)\s*тренажёр/);
-    expect(list && desc).toBeTruthy();
-    const real = list![1].split(',').filter((s) => /'[a-z0-9_]+'/.test(s)).length;
-    expect(`в наборе ${real}, в подписи ${desc![1]}`).toBe(`в наборе ${real}, в подписи ${real}`);
-    // 28.10.2026: profiles.ts уже говорил «12», а словарь (его показывает переключатель
-    // профилей на 12 языках) — «9». Сверяем и словарь.
     const dict: string = readFileSync(join(__dirname, '../contexts/LanguageContext.tsx'), 'utf8');
-    const dictNum = dict.match(/profileDesc_free:\s*\{\s*ru:\s*'(\d+)\s*тренажёр/);
-    expect(dictNum).toBeTruthy();
-    expect(`в наборе ${real}, в словаре ${dictNum![1]}`).toBe(`в наборе ${real}, в словаре ${real}`);
+    for (const [constant, id] of [['FREE', 'free'], ['WOMEN', 'women']]) {
+      const copy = src.split(`const ${constant}: ProfileDef = {`)[1]
+        ?.match(/\n  description: "([^"]+)"/)?.[1];
+      const localized = dict.match(new RegExp(`profileDesc_${id}: \\{ ru: '([^']+)'`))?.[1];
+      expect(copy).toBeTruthy();
+      expect(copy).toBe(localized);
+      expect(copy).toMatch(/порядок.*зарядок.*оформление/);
+      expect(copy).not.toMatch(/\d+\s*тренажёр/);
+    }
   });
 
   /**

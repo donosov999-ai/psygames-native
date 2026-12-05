@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/anagrams/board.dart';
+import 'package:psygames_flutter/games/anagrams/model.dart';
 import 'package:psygames_flutter/games/anagrams/screen.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/games/anagrams/teach.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/setup_scroll.dart';
@@ -40,13 +45,28 @@ Future<void> _boot(
     }
   });
   await tester.pump();
-  if (start) {
-    await tester.tap(find.text(L.t('start')));
-    await tester.pump();
+  if (start) await _startBoard(tester);
+}
+
+Future<void> _startBoard(WidgetTester tester) async {
+  final start = find.text(L.t('start'));
+  await tester.ensureVisible(start);
+  await tester.tap(start);
+  await tester.pumpAndSettle();
+  final basics = find.byKey(const Key('learning-start-group-0'));
+  if (basics.evaluate().isNotEmpty) {
+    await tester.ensureVisible(basics);
+    await tester.tap(basics);
+    await tester.pumpAndSettle();
   }
 }
 
 AnagramBoard _board(WidgetTester t) => t.widget<AnagramBoard>(find.byType(AnagramBoard));
+
+Finder get _playedBoard => find.byElementPredicate(
+  (e) => e.widget is AnagramBoard &&
+      e.findAncestorWidgetOfExactType<GameSetupPreview>() == null,
+);
 
 /// Нажать буквы колеса в том порядке, который собирает `word`.
 Future<void> _spell(WidgetTester tester, String word) async {
@@ -78,14 +98,39 @@ void main() {
     await L.load('ru');
   });
 
+  testWidgets('a timed word freezes with the shared pause and untimed play has no strip', (tester) async {
+    final strip = find.byKey(const Key('game-time-strip'));
+    await _boot(tester, state);
+    expect(strip, findsNothing, reason: 'initial levels are untimed');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await state.set('psygames_anagrams_level_nzt48', '7');
+    await _boot(tester, state, start: false);
+    expect(strip, findsNothing);
+    await _startBoard(tester);
+    GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
+    expect(progress().totalMs, AnagramLevel.of(7).wordSec * 1000);
+    await tester.pump(const Duration(seconds: 1));
+    final before = progress().elapsedMs;
+    expect(before, greaterThan(0));
+    final release = holdGame();
+    addTearDown(release);
+    await tester.pump(const Duration(seconds: 2));
+    expect(progress().elapsedMs, before);
+    release();
+    await tester.pump(const Duration(seconds: 1));
+    expect(progress().elapsedMs, before + 1000);
+  }, skip: languageLearningPilot);
+
   testWidgets('настройка показывает режим, язык и условия до начала партии', (tester) async {
     await _boot(tester, state, start: false);
     expect(find.byType(GameShell), findsOneWidget);
     expect(find.byType(SetupScroll), findsOneWidget);
-    expect(find.byType(AnagramBoard), findsNothing);
+    expect(_playedBoard, findsNothing);
     expect(find.text(L.t('anagramsDesc')), findsOneWidget);
     expect(find.text('${L.t('level')} 1'), findsOneWidget);
-    expect(find.text(L.f('anagramsLvlParamsFree', {'n': '10', 'l': '4'})), findsOneWidget);
+    expect(find.text(languageLearningPilot
+        ? 'Слова для партии подбираются из вашего набора.'
+        : L.f('anagramsLvlParamsFree', {'n': '10', 'l': '4'})), findsOneWidget);
     expect(find.text(L.t('anagramsPass')), findsOneWidget);
     expect(find.text(L.t('anagramClassicHint')), findsOneWidget);
     expect(find.byKey(const Key('anagram-setup-mode-classic')), findsOneWidget);
@@ -93,8 +138,18 @@ void main() {
     expect(find.text(L.t('wordLangLabel')), findsOneWidget);
     expect(find.text(L.t('start')), findsOneWidget);
 
-    await tester.tap(find.text(L.t('start')));
-    await tester.pump();
+    if (languageLearningPilot) {
+      await tester.tap(find.text(L.t('start')));
+      await tester.pumpAndSettle();
+      expect(find.text('С чего начать?'), findsOneWidget);
+      expect(_playedBoard, findsNothing);
+      expect(LearningStore(state, now: DateTime.now).read('ru').words, isEmpty);
+      await tester.tap(find.text('Начальный'));
+      await tester.pumpAndSettle();
+      expect(LearningStore(state, now: DateTime.now).read('ru').startGroup, 0);
+    } else {
+      await _startBoard(tester);
+    }
     expect(find.byType(SetupScroll), findsNothing);
     expect(find.byType(AnagramBoard), findsOneWidget);
   });
@@ -110,8 +165,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: '$size, $brightness');
         expect(find.byType(SetupScroll), findsOneWidget);
         expect(tester.getRect(find.text(L.t('start'))).bottom, lessThanOrEqualTo(size.height));
-        await tester.tap(find.text(L.t('start')));
-        await tester.pump();
+        await _startBoard(tester);
         expect(find.byType(AnagramBoard), findsOneWidget);
       }
     }
@@ -138,6 +192,22 @@ void main() {
     final hud = tester.widget<GameShell>(find.byType(GameShell)).hud;
     final solved = hud.firstWhere((h) => h.label == L.t('hud_correct')).value;
     expect(solved, '1', reason: 'собранное слово обязано попасть в счётчик');
+  });
+
+  testWidgets('a completed anagrams level shows victory before starting the next round', (tester) async {
+    await _boot(tester, state);
+    for (var i = 0; i < 20 && find.byType(AnagramBoard).evaluate().isNotEmpty; i++) {
+      await _spell(tester, _board(tester).target);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(state.get('psygames_anagrams_level_nzt48'), '2');
+    final next = find.byKey(const Key('level-result-next'));
+    await tester.tap(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.byType(AnagramBoard), findsOneWidget);
+    expect(state.get('psygames_anagrams_level_nzt48'), '2');
   });
 
   testWidgets('🔴 «Сбросить» снимает набранное, а «Проверить» не принимает мусор', (tester) async {
@@ -270,4 +340,52 @@ void main() {
     // И это не «экран сломался»: партия на месте.
     expect(find.byType(AnagramBoard), findsOneWidget);
   });
+  testWidgets('Arabic learning game assembles shared review tiles right to left', (
+    tester,
+  ) async {
+    GamePreset.set({'targetLang': 'ar', 'auto': '1'});
+    addTearDown(GamePreset.clear);
+    final profile = LearningStore(state, now: DateTime.now);
+    await profile.setStart('ar', 0);
+    for (final id in ['v:book', 'own:1', 'own:2', 'own:3', 'own:4']) {
+      expect(await profile.show((lang: 'ar', id: id)), isTrue);
+    }
+    await tester.pumpWidget(MaterialApp(home: AnagramsScreen(state: state)));
+    await tester.pumpAndSettle();
+    expect(_board(tester).target, 'كتاب');
+    expect(_board(tester).textDirection, TextDirection.rtl);
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('slot-0'))).dx,
+      greaterThan(tester.getCenter(find.byKey(const ValueKey('slot-1'))).dx),
+    );
+    await _spell(tester, 'كتاب');
+    await tester.pumpAndSettle();
+
+    final course = profile.read('ar');
+    expect(course.words, hasLength(5));
+    expect(course.words['v:book']!.formRecognized, isTrue);
+    expect(course.words['v:book']!.recognized, isFalse);
+    expect(course.words['v:book']!.dueAt, 0);
+  }, skip: !languageLearningPilot);
+
+  testWidgets('classic learning accepts alternative words from the game lexicon', (
+    tester,
+  ) async {
+    GamePreset.set({'targetLang': 'en', 'auto': '1'});
+    addTearDown(GamePreset.clear);
+    final profile = LearningStore(state, now: DateTime.now);
+    await profile.setStart('en', 0);
+    for (final id in ['v:star', 'own:1', 'own:2', 'own:3', 'own:4']) {
+      expect(await profile.show((lang: 'en', id: id)), isTrue);
+    }
+    await tester.pumpWidget(MaterialApp(home: AnagramsScreen(state: state)));
+    await tester.pumpAndSettle();
+    expect(_board(tester).target, 'STAR');
+    await _spell(tester, 'ARTS');
+    await tester.pumpAndSettle();
+    expect(_playedBoard, findsNothing);
+    expect(profile.read('en').words['v:star']!.formRecognized, isNull);
+    expect(profile.read('en').words, hasLength(5));
+  }, skip: !languageLearningPilot);
+
 }

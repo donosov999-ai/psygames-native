@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
+import 'groups.dart';
 
 /// РАЗВИЛКА «СЧЁТ» — тонкий маршрут поверх общего хаба, как в вебе.
 ///
@@ -20,10 +22,15 @@ class CountingHubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HubScreen(
-        state: state,
-        hubRoute: '/games/counting-hub',
-        icon: Icons.calculate_outlined,
-        gradient: const [Color(0xFFFA709A), Color(0xFFFEE140)],
-        isNative: isNative,
-      );
+    state: state,
+    hubRoute: '/games/counting-hub',
+    icon: Icons.calculate_outlined,
+    gradient: const [Color(0xFFFA709A), Color(0xFFFEE140)],
+    isNative: isNative,
+    modeGroups: countingModeGroups,
+    modeHomes: true,
+    standaloneHomes: StandaloneGameHomes.counting,
+    sections: countingSections,
+    otherSectionTitle: 'countingBlockOther',
+  );
 }

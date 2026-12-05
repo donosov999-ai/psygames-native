@@ -45,6 +45,7 @@
 export const PROFILE_BADGES: Record<string, any> = {
   chess: require('../../assets/images/profiles/chess.webp'),
   kids: require('../../assets/images/profiles/kids.webp'),
+  preschool: require('../../assets/images/profiles/preschool.webp'), // копия kids.webp — своего рисунка нет
   vasilyeva: require('../../assets/images/profiles/vasilyeva.webp'),
   nzt48: require('../../assets/images/profiles/nzt48.webp'),
   free: require('../../assets/images/profiles/free.webp'),

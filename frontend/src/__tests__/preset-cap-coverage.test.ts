@@ -39,23 +39,18 @@ const СВОЙ_ПРИЁМ: Record<string, RegExp> = {
 };
 
 function игрыСОбъёмом(): Record<string, string[]> {
-  const src = read('src/constants/profiles.ts');
-  const out: Record<string, Set<string>> = {};
   /**
-   * ⚠️ Разбираем ПОСТРОЧНО. Первая редакция искала `game_id … settings` сквозным
-   * `[\s\S]{0,300}?` — и приписала судоку чужие настройки (`discs`, `pairsCount`,
-   * `startLen`), перескочив через несколько строк списка. Одна строка = один шаг
-   * программы, поэтому смешать соседей невозможно.
+   * С 2.74.x программы профилей (утро/вечер) живут в JSON (defaultPlaylists.json),
+   * а не строками в profiles.ts. Шаг = объект, поэтому смешать соседей невозможно.
    */
-  const rows = src.split('\n')
-    .map((line: string) => /game_id: '([a-z_0-9]+)'[^\n]*settings: \{([^}]*)\}/.exec(line))
-    .filter(Boolean) as RegExpExecArray[];
-  for (const m of rows) {
-    const [, game, settings] = m;
-    for (const s of settings.matchAll(/(\w+):\s*(\d+)/g)) {
-      const ключ = s[1];
-      if (ДЛИНА.has(ключ)) continue;
-      (out[game] ??= new Set()).add(ключ);
+  const data = JSON.parse(read('src/constants/defaultPlaylists.json'));
+  const out: Record<string, Set<string>> = {};
+  for (const prof of Object.values(data.профили) as any[]) {
+    for (const step of [...(prof.утро ?? []), ...(prof.вечер ?? [])]) {
+      for (const [ключ, v] of Object.entries(step.settings ?? {})) {
+        if (typeof v !== 'number' || ДЛИНА.has(ключ)) continue;
+        (out[step.game_id] ??= new Set()).add(ключ);
+      }
     }
   }
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v]]));

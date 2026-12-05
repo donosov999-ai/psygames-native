@@ -32,7 +32,7 @@ void main() {
     clock = 0;
   });
 
-  Future<void> open(
+  Future<SharedState> open(
     WidgetTester tester, {
     int seed = 1,
     Map<String, Object> prefs = const {},
@@ -66,6 +66,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
+    return state;
   }
 
   /// Тик экрана — раз в 100 мс; двигаем и поддельные часы, и таймеры.
@@ -125,7 +126,7 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.byKey(const Key('sm-stars')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
     expect(
       text(tester, 'sm-median'),
       contains('0.9'),
@@ -230,13 +231,15 @@ void main() {
     }
     await wait(tester, 100);
     expect(find.byKey(const Key('sm-start')), findsOneWidget);
-    expect(find.byKey(const Key('sm-stars')), findsNothing);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
   });
 
-  testWidgets('режим «узор»: вопрос — мат из партий, имя узора названо', (
+  testWidgets('режим «узор» показывает имя узора и не двигает лестницу', (
     tester,
   ) async {
-    await open(tester);
+    final state = await open(tester);
+    final levelKey = 'psygames_scholars_mate_level_${state.activeProfile}';
+    final before = state.get(levelKey);
     final motif = corpus.namedMotifs.first;
     await tester.tap(find.byKey(const Key('sm-mode')));
     await tester.pumpAndSettle();
@@ -245,9 +248,19 @@ void main() {
     await tester.tap(find.byKey(const Key('sm-start')));
     await tester.pump();
     expect(text(tester, 'sm-question'), L.t('scholarsMateAsk'));
-    final first = buildNamedDeck(corpus, motif, 1, seed: 1).first;
+    final deck = buildNamedDeck(corpus, motif, 1, seed: 1);
+    final first = deck.first;
     expect(first.motif, isNotNull, reason: 'у позиции пула записан узор');
     expect(text(tester, 'sm-motif'), L.t(motifKey[first.motif]!));
+    for (final p in deck) {
+      await wait(tester, 900);
+      await play(tester, p, p.solutions.first);
+      await wait(tester, 600);
+    }
+    await tester.pump();
+    expect(find.byKey(const Key('level-result-next')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    expect(state.get(levelKey), before);
   });
 
   testWidgets(

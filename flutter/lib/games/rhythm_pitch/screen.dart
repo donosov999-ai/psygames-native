@@ -16,11 +16,15 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
+import '../hearing_common/setup_example.dart';
+import '../languages/learning_profile.dart';
 import 'core.dart';
 import '../hearing_common/lesson_cue.dart';
 import 'lesson.dart';
 import 'strings.dart';
 import 'tones.dart';
+import 'word_rhythm.dart';
 
 /// «Ритм и высота» — перенос `frontend/app/games/rhythm-pitch.tsx` и модуля
 /// `src/games/rhythm-pitch/RhythmPitchGame.tsx`. Правила и счёт — в `core.dart`
@@ -81,6 +85,8 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
   RpSession? _session;
   RpMetrics? _last;
   bool _passed = false;
+  bool _countedWin = false;
+  bool _resultSettled = false;
   int _levelPlayed = 1;
   int _gen = 0;
   (double, int)? _carried;
@@ -159,20 +165,30 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
   }
 
   void _begin() {
+    if (_phase == RpScreenPhase.done && !_resultSettled) return;
     final level = _level;
-    var s = RpSession.create(seed: 'rhythm-pitch-$level', level: level, mode: _presetMode).start(_now());
+    var s = _roundForLevel(level).start(_now());
     final c = _carried;
     if (c != null) s = s.carryCalibration(c.$1, c.$2);
     if (!_engine.available) s = s.markAudioUnavailable(_s.t('unavailableBody'));
     _gen += 1;
+    LessonUsed.reset();
     setState(() {
       _session = s;
       _levelPlayed = level;
       _last = null;
+      _countedWin = false;
+      _resultSettled = false;
       _phase = RpScreenPhase.playing;
     });
     _focus.requestFocus();
   }
+
+  RpSession _roundForLevel(int level) => RpSession.create(
+    seed: 'rhythm-pitch-$level',
+    level: level,
+    mode: _presetMode,
+  );
 
   Future<void> _runCalibration() async {
     final gen = ++_gen;
@@ -266,11 +282,14 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
     };
     final secs = (m.durationMs / 1000).round();
     final mode = '${sp['mode']}';
+    var counted = false;
     if (passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: m.score,
         timeSeconds: secs,
         errors: m.errors,
+        stars: rpStars(m.accuracy),
+        advance: level == _ladder.level,
         mode: mode,
         difficulty: rpDifficultyTag(level),
         details: details,
@@ -283,9 +302,15 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
         mode: mode,
         difficulty: rpDifficultyTag(level),
         details: details,
+        advance: level == _ladder.level,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        _countedWin = counted;
+        _resultSettled = true;
+      });
+    }
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
@@ -388,16 +413,25 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
       );
     }
     final s = _session;
+    final home = showPersonalGameHome(_phase == RpScreenPhase.config);
     return Focus(
       focusNode: _focus,
       autofocus: true,
       onKeyEvent: _onKey,
       child: GameShell(
         title: title,
+        allowPause: !home,
+        startAction: home && !_calm && !_soundOff
+            ? GameStartAction(key: const Key('rp-start'), onTap: _begin)
+            : null,
         onLesson: () => _openLesson(title),
         pauseActions: [
           if (_phase == RpScreenPhase.playing)
-            PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
+            PauseAction(
+              label: L.t('restart'),
+              icon: Icons.refresh,
+              onPressed: _restart,
+            ),
         ],
         hud: _phase == RpScreenPhase.playing && s != null
             ? [
@@ -414,13 +448,15 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
           child: SizedBox(
             height: h,
             child: switch (_phase) {
-              RpScreenPhase.config => _config(context),
+              RpScreenPhase.config => _config(context, home: home),
               RpScreenPhase.playing => _playing(context, s!),
               RpScreenPhase.done => _done(context),
             },
           ),
         ),
-        toolbar: _toolbar(context),
+        toolbar: home
+            ? (_soundOff ? _soundOffNotice() : null)
+            : _toolbar(context),
       ),
     );
   }
@@ -440,6 +476,13 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
     }
     if (_phase != RpScreenPhase.playing || s == null) return null;
     if (s.phase == 'calibration') {
+      if (_canSkipCalibration(s)) {
+        return _bar(OutlinedButton(
+          key: const Key('rp-skip-calibration'),
+          onPressed: () => _apply((c) => c.skipCalibration()),
+          child: Text(_s.t('calibrationSkip')),
+        ));
+      }
       return _bar(_pad(_s.t('calibrationTap'), s.calibrationPlaying, const Key('rp-calibration-tap')));
     }
     if (s.phase == 'response' && s.round is RhythmEchoRound) {
@@ -507,11 +550,37 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
     );
   }
 
-  Widget _config(BuildContext context) {
+  Widget _config(BuildContext context, {required bool home}) {
     final theme = Theme.of(context);
+    final sample = home ? _roundForLevel(_level) : null;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
+        if (home)
+          GameSetupLead.ranked(
+            slug: 'rhythm-pitch',
+            icon: Icons.graphic_eq,
+            ladder: _ladder,
+            previewHeight: 248,
+            preview: HearingSetupExample(
+              key: Key('rp-setup-field-$_level'),
+              prompt: _responsePrompt(sample!.round),
+              options: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ..._responseParts(context, sample, preview: true),
+                    if (sample.round is RhythmEchoRound) ...[
+                      const SizedBox(height: 8),
+                      _pad(_s.t('rhythmTap'), false, const Key('rp-tap')),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -536,22 +605,20 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
         const SizedBox(height: 12),
         // Спокойный шаг главнее выключенного тумблера: там нельзя вовсе, здесь — включить звук.
         if (_calm)
-          _notice(Icons.nightlight_outlined, _s.t('calmNotice'), key: const Key('rp-calm'))
-        else if (_soundOff)
           _notice(
-            Icons.volume_off,
-            _s.t('soundOffNotice'),
-            key: const Key('rp-sound-off'),
-            action: OutlinedButton(
-              key: const Key('rp-enable-sound'),
-              onPressed: () async {
-                await widget.state.set('psygames_sound_enabled', 'true');
-                if (mounted) setState(() {});
-              },
-              child: Text(_s.t('enableSound')),
-            ),
-          ),
+            Icons.nightlight_outlined,
+            _s.t('calmNotice'),
+            key: const Key('rp-calm'),
+          )
+        else if (_soundOff && !home)
+          _soundOffNotice(),
         const SizedBox(height: 12),
+        if (languageLearningPilot && !_calm && !_soundOff && !GamePreset.isWarmup)
+          OutlinedButton.icon(
+            onPressed: () => showWordRhythm(context, widget.state),
+            icon: const Icon(Icons.record_voice_over_outlined),
+            label: Text(L.t('pgStudyWordRhythm')),
+          ),
         Text(_s.t('rulesTitle'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 6),
         Text(_s.t('rulesBody'), style: theme.textTheme.bodyMedium),
@@ -564,12 +631,37 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
           _s.t('privacy'),
           style: const TextStyle(color: _grad0, fontWeight: FontWeight.w700),
         ),
-        if (_desktop) ...[const SizedBox(height: 8), Text(_s.t('keyboardHelp'), style: theme.textTheme.bodySmall)],
+        if (_desktop) ...[
+          const SizedBox(height: 8),
+          Text(_s.t('keyboardHelp'), style: theme.textTheme.bodySmall),
+        ],
       ],
     );
   }
 
-  Widget _notice(IconData icon, String text, {required Key key, Widget? action}) => Container(
+  Widget _soundOffNotice() => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    child: _notice(
+      Icons.volume_off,
+      _s.t('soundOffNotice'),
+      key: const Key('rp-sound-off'),
+      action: OutlinedButton(
+        key: const Key('rp-enable-sound'),
+        onPressed: () async {
+          await widget.state.set('psygames_sound_enabled', 'true');
+          if (mounted) setState(() {});
+        },
+        child: Text(_s.t('enableSound')),
+      ),
+    ),
+  );
+
+  Widget _notice(
+    IconData icon,
+    String text, {
+    required Key key,
+    Widget? action,
+  }) => Container(
     key: key,
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
@@ -665,9 +757,14 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
     }
   }
 
+  bool _canSkipCalibration(RpSession s) =>
+      !s.calibrationPlaying &&
+      s.calibrationExpectedTimes.isNotEmpty &&
+      !s.calibrationComplete;
+
   Widget _calibration(BuildContext context, RpSession s) {
     final theme = Theme.of(context);
-    final needTaps = !s.calibrationPlaying && s.calibrationExpectedTimes.isNotEmpty && !s.calibrationComplete;
+    final needTaps = _canSkipCalibration(s);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -724,12 +821,6 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
               key: const Key('rp-need-taps'),
               style: const TextStyle(color: Color(0xFFF59E0B)),
             ),
-            // Выход из круга: без замера упражнение работает, поправка просто ноль.
-            OutlinedButton(
-              key: const Key('rp-skip-calibration'),
-              onPressed: () => _apply((c) => c.skipCalibration()),
-              child: Text(_s.t('calibrationSkip')),
-            ),
           ],
         ]),
       ],
@@ -739,88 +830,13 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
   Widget _response(BuildContext context, RpSession s) {
     final theme = Theme.of(context);
     final r = s.round;
-    final prompt = r is RhythmEchoRound
-        ? _s.t('rhythmPrompt')
-        : ((r as PitchPathRound).task == 'direction' ? _s.t('pitchDirectionPrompt') : _s.t('pitchSequencePrompt'));
-    return ListView(
+    return CenteredGameField.list(
       padding: const EdgeInsets.all(16),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(prompt, style: theme.textTheme.titleLarge),
+        Text(_responsePrompt(r), textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
         const SizedBox(height: 12),
-        if (r is RhythmEchoRound)
-          _card(context, [
-            Text(
-              _s.t('tapsProgress', {'current': s.rhythmTaps.length, 'total': r.beatCount}),
-              key: const Key('rp-taps'),
-            ),
-            OutlinedButton(
-              key: const Key('rp-submit'),
-              onPressed: () => _apply((c) => c.submitRhythm(_now())),
-              child: Text(_s.t('submit')),
-            ),
-          ])
-        else if ((r as PitchPathRound).task == 'direction')
-          Row(
-            children: [
-              Expanded(
-                child: _choice(
-                  '↓',
-                  _s.direction('lower'),
-                  const Key('rp-lower'),
-                  () => _apply((c) => c.selectDirection('lower', _now())),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _choice(
-                  '↑',
-                  _s.direction('higher'),
-                  const Key('rp-higher'),
-                  () => _apply((c) => c.selectDirection('higher', _now())),
-                ),
-              ),
-            ],
-          )
-        else
-          _card(context, [
-            Row(
-              children: [
-                for (final (i, l) in const [(0, 'low'), (1, 'mid'), (2, 'high')]) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: _choice(
-                      '${i + 1}',
-                      _s.level(l),
-                      Key('rp-level-$i'),
-                      () => _apply((c) => c.appendPitchLevel(i)),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            Text(
-              _s.t('sequenceProgress', {'current': s.pitchSequenceResponse.length, 'total': r.toneCount}),
-              key: const Key('rp-sequence'),
-            ),
-            Wrap(
-              spacing: 12,
-              alignment: WrapAlignment.center,
-              children: [
-                OutlinedButton(
-                  key: const Key('rp-undo'),
-                  onPressed: s.pitchSequenceResponse.isEmpty ? null : () => _apply((c) => c.removeLastPitchLevel()),
-                  child: Text(_s.t('undo')),
-                ),
-                FilledButton(
-                  key: const Key('rp-submit'),
-                  onPressed: s.pitchSequenceResponse.length != r.toneCount
-                      ? null
-                      : () => _apply((c) => c.submitPitchSequence(_now())),
-                  child: Text(_s.t('submit')),
-                ),
-              ],
-            ),
-          ]),
+        ..._responseParts(context, s),
         const SizedBox(height: 12),
         if (r.tutorialReplay)
           OutlinedButton(
@@ -838,14 +854,103 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
     );
   }
 
-  Widget _choice(String glyph, String label, Key key, VoidCallback onTap) {
+  String _responsePrompt(RpRound round) => _s.t(switch (round) {
+    RhythmEchoRound() => 'rhythmPrompt',
+    PitchPathRound(task: 'direction') => 'pitchDirectionPrompt',
+    PitchPathRound() => 'pitchSequencePrompt',
+  });
+
+  List<Widget> _responseParts(BuildContext context, RpSession s, {bool preview = false}) {
+    final r = s.round;
+    return [
+        if (r is RhythmEchoRound)
+          _card(context, [
+            Text(
+              _s.t('tapsProgress', {'current': s.rhythmTaps.length, 'total': r.beatCount}),
+              key: const Key('rp-taps'),
+            ),
+            OutlinedButton(
+              key: const Key('rp-submit'),
+              onPressed: preview ? null : () => _apply((c) => c.submitRhythm(_now())),
+              child: Text(_s.t('submit')),
+            ),
+          ])
+        else if ((r as PitchPathRound).task == 'direction')
+          Row(
+            children: [
+              Expanded(
+                child: _choice(
+                  '↓',
+                  _s.direction('lower'),
+                  const Key('rp-lower'),
+                  preview ? null : () => _apply((c) => c.selectDirection('lower', _now())),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _choice(
+                  '↑',
+                  _s.direction('higher'),
+                  const Key('rp-higher'),
+                  preview ? null : () => _apply((c) => c.selectDirection('higher', _now())),
+                ),
+              ),
+            ],
+          )
+        else
+          _card(context, [
+            Row(
+              children: [
+                for (final (i, l) in const [(0, 'low'), (1, 'mid'), (2, 'high')]) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: _choice(
+                      '${i + 1}',
+                      _s.level(l),
+                      Key('rp-level-$i'),
+                      preview ? null : () => _apply((c) => c.appendPitchLevel(i)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            Text(
+              _s.t('sequenceProgress', {'current': s.pitchSequenceResponse.length, 'total': r.toneCount}),
+              key: const Key('rp-sequence'),
+            ),
+            Wrap(
+              spacing: 12,
+              alignment: WrapAlignment.center,
+              children: [
+                OutlinedButton(
+                  key: const Key('rp-undo'),
+                  onPressed: preview || s.pitchSequenceResponse.isEmpty ? null : () => _apply((c) => c.removeLastPitchLevel()),
+                  child: Text(_s.t('undo')),
+                ),
+                FilledButton(
+                  key: const Key('rp-submit'),
+                  onPressed: preview || s.pitchSequenceResponse.length != r.toneCount
+                      ? null
+                      : () => _apply((c) => c.submitPitchSequence(_now())),
+                  child: Text(_s.t('submit')),
+                ),
+              ],
+            ),
+          ]),
+    ];
+  }
+
+  Widget _choice(String glyph, String label, Key key, VoidCallback? onTap) {
     final scheme = Theme.of(context).colorScheme;
     return OutlinedButton(
       key: key,
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 76),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         backgroundColor: scheme.surfaceContainerHigh,
+        disabledBackgroundColor: scheme.surfaceContainerHigh,
+        disabledForegroundColor: scheme.onSurface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       child: Column(
@@ -855,7 +960,11 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
             glyph,
             style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: _grad0),
           ),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
         ],
       ),
     );
@@ -874,26 +983,25 @@ class _RhythmPitchScreenState extends State<RhythmPitchScreen> {
       ],
       '${_s.t('duration')}: ${(m.durationMs / 1000).toStringAsFixed(1)}s',
     ];
-    // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень. Свои звёзды
-    // партии (по точности) и разбор попадания — в подробностях.
-    return LevelResult(
+    // The shell shows the recorded accuracy-based stars. Keep the timing
+    // breakdown visible without awarding a second row of stars.
+    return LevelResult.rankedRound(
       passed: _passed,
-      level: _levelPlayed,
+      countedWin: _countedWin,
+      settled: _resultSettled,
+      playedLevel: _levelPlayed,
+      ladder: _ladder,
       details: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_passed)
-            Text(
-              '★' * rpStars(m.accuracy) + '☆' * (3 - rpStars(m.accuracy)),
-              key: const Key('rp-stars'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 28, color: Color(0xFFF59E0B)),
-            ),
-          for (final l in lines) Text(l, textAlign: TextAlign.center),
-        ],
+        children: [for (final l in lines) Text(l, textAlign: TextAlign.center)],
       ),
-      onNext: _begin,
-      onSettings: () => setState(() => _phase = RpScreenPhase.config),
+      next: () {
+        if (_ladder.lastUnlock?.from != _levelPlayed) {
+          _ladder.selectForSetup(_levelPlayed);
+        }
+        _begin();
+      },
+      settings: () => setState(() => _phase = RpScreenPhase.config),
     );
   }
 }

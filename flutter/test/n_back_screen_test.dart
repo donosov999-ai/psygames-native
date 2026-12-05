@@ -1,13 +1,19 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/n_back/model.dart';
 import 'package:psygames_flutter/games/n_back/screen.dart';
 import 'package:psygames_flutter/shell/demo_lesson.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aurora_scope.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
@@ -21,8 +27,9 @@ import 'support/real_fonts.dart';
 
 /// Голос для проб: считает, что сказано, и умеет «не иметь голоса».
 class _FakeVoice implements VoiceBackend {
-  _FakeVoice({required this.system});
+  _FakeVoice({required this.system, this.failPlayback = false});
   final bool system;
+  final bool failPlayback;
   final played = <String>[];
   final playRates = <double>[];
   final spoken = <String>[];
@@ -31,13 +38,13 @@ class _FakeVoice implements VoiceBackend {
   Future<bool> playUrl(String url, double rate) async {
     played.add(url);
     playRates.add(rate);
-    return true;
+    return !failPlayback;
   }
 
   @override
   Future<bool> speakSystem(String text, String bcp47, double rate) async {
     spoken.add(text);
-    return system;
+    return system && !failPlayback;
   }
 
   @override
@@ -57,8 +64,7 @@ void main() {
   late SharedState state;
   late _FakeVoice fake;
   final sent = <Map<String, dynamic>>[];
-  final strings = NbStrings.fromJson(
-      jsonDecode(File('assets/l10n/n_back.json').readAsStringSync()) as Map<String, dynamic>, 'ru');
+  final stringData = jsonDecode(File('assets/l10n/n_back.json').readAsStringSync()) as Map<String, dynamic>;
 
   // Словарь и таблица правил — до проб, как в приложении: догруженные посреди партии,
   // они перестраивают шапку каркаса в случайный момент поддельного времени.
@@ -68,7 +74,7 @@ void main() {
   });
 
   Future<void> boot(WidgetTester tester,
-      {int level = 2, bool voice = false, bool ruleSeen = true, Map<String, String>? preset, Map<String, String> extra = const {}}) async {
+      {int level = 2, bool voice = false, bool voiceFailure = false, bool ruleSeen = true, Map<String, String>? preset, Map<String, String> extra = const {}, double textScale = 1}) async {
     // Часы партии идут с поддельным временем пробы, а не с настоящими часами машины.
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
     SharedPreferences.setMockInitialValues({
@@ -81,7 +87,7 @@ void main() {
     sent.clear();
     SessionReport.sink = (json) async => sent.add(jsonDecode(json) as Map<String, dynamic>);
     if (preset != null) GamePreset.set(preset);
-    fake = _FakeVoice(system: voice);
+    fake = _FakeVoice(system: voice, failPlayback: voiceFailure);
     final layer = VoiceLayer(
       backend: fake,
       soundOn: () => true,
@@ -93,7 +99,14 @@ void main() {
       st = (st * 9301 + 49297) % 233280;
       return st / 233280;
     }
-    await tester.pumpWidget(MaterialApp(home: NBackScreen(state: state, voice: layer, strings: strings, rng: rng)));
+    final aurora = Platform.environment['NBACK_AURORA'] == '1';
+    final dark = Platform.environment['NBACK_DARK'] == '1';
+    final screen = NBackScreen(state: state, voice: layer, strings: NbStrings.fromJson(stringData, L.resolve(L.locale)), rng: rng);
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
+      theme: aurora ? appShellTheme(state, brightness: dark ? Brightness.dark : Brightness.light, templateOverride: UiTemplate.aurora) : null,
+      home: RepaintBoundary(key: const Key('nb-capture'), child: aurora ? AuroraGameScope(route: '/games/n-back', child: screen) : screen),
+    ));
     for (var i = 0; i < 5; i++) {
       await tester.pump();
     }
@@ -110,6 +123,1160 @@ void main() {
     if (grids.isEmpty) return null;
     return (grids.first.widget as NbGrid).lit;
   }
+
+  for (final width in [312, 390]) {
+    for (final warmup in [false, true]) {
+      testWidgets('maximum grid fits $width warmup=$warmup', (tester) async {
+        await loadRoboto();
+        tester.view.physicalSize = Size(width.toDouble(), 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await boot(tester, level: 40, preset: warmup ? {'wu': '1', 'progress': '1'} : null,
+            extra: warmup ? {'psygames_n_back_warmup_level_nzt48': '3'} : {});
+        if (!warmup) { await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(); }
+        await tester.pump(const Duration(milliseconds: 650));
+        for (var tick = 0; tick < 2000; tick++) {
+          final button = find.byKey(const Key('nb-match'));
+          final grids = find.byType(NbGrid);
+          if (button.evaluate().isNotEmpty && grids.evaluate().isNotEmpty &&
+              tester.widget<FilledButton>(button).onPressed != null && tester.widget<NbGrid>(grids).lit != null) { break; }
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        final grid = find.byType(NbGrid);
+        expect(tester.widget<NbGrid>(grid).gridSize, 9);
+        expect(find.byKey(const Key('nb-cell-80')), findsOneWidget);
+        final bounds = tester.getRect(grid);
+        for (var i = 0; i < 81; i++) {
+          final cell = tester.getRect(find.byKey(Key('nb-cell-$i')));
+          final rowStart = tester.getRect(find.byKey(Key('nb-cell-${i ~/ 9 * 9}')));
+          expect(cell.top, closeTo(rowStart.top, 0.1), reason: 'cell $i must stay in row ${i ~/ 9}');
+          expect(cell.right, lessThanOrEqualTo(bounds.right + 0.1));
+          expect(cell.bottom, lessThanOrEqualTo(bounds.bottom + 0.1));
+        }
+        expect(tester.widget<NbGrid>(grid).lit, isNotNull);
+        final badge = find.byKey(const Key('nb-depth-rule'));
+        final button = find.byKey(const Key('nb-match'));
+        expect(badge.hitTestable(), findsOneWidget);
+        expect(button.hitTestable(), findsOneWidget);
+        expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+        expect(tester.getRect(badge).bottom, lessThanOrEqualTo(tester.getRect(grid).top));
+        expect(tester.takeException(), isNull);
+        if (Platform.environment['NBACK_AURORA'] == '1') {
+          expect(find.text(L.t('sudokuPracticeBadge')).hitTestable(), findsOneWidget);
+        }
+        final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+        if (dir != null) {
+          final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+          await tester.runAsync(() async {
+            final image = await boundary.toImage(pixelRatio: 1);
+            final data = await image.toByteData(format: ui.ImageByteFormat.png);
+            File('$dir/${warmup ? 'warmup' : 'game'}-$width.png').writeAsBytesSync(data!.buffer.asUint8List());
+            image.dispose();
+          });
+        }
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+
+  testWidgets('seven by seven follows the level; fixed assessment stays three by three', (tester) async {
+    await boot(tester, level: 34);
+    expect(tester.widget<NbGrid>(find.byType(NbGrid)).gridSize, 7);
+    expect(find.byKey(const Key('setup-nb-cell-48')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    expect(find.byKey(const Key('nb-cell-48')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await boot(tester, level: 40, preset: {'wu': '1', 'mode': '2-back'});
+    expect(tester.widget<NbGrid>(find.byType(NbGrid)).gridSize, 3);
+    expect(find.byKey(const Key('nb-cell-8')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('large grid is used in the lesson at narrow width', (tester) async {
+    await loadRoboto();
+    tester.view.physicalSize = const Size(312, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await boot(tester, level: 40);
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    final grids = find.byType(NbGrid);
+    expect(grids.evaluate().where((e) => (e.widget as NbGrid).gridSize == 9), isNotEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('self-paced waits for Next and does not change level or record', (tester) async {
+    await boot(tester, level: 1);
+    final toggle = find.byKey(const Key('nb-self-paced'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump(const Duration(milliseconds: 650));
+    var current = tester.widget<NbGrid>(find.byType(NbGrid)).lit!;
+    final seen = <int>[];
+    var hits = 0;
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == '${L.t('round')}: 1/20'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == '${L.t('round')}: 1/20'), findsOneWidget);
+    for (var i = 0; i < 20; i++) {
+      if (seen.isNotEmpty && current == seen.last) {
+        await tester.tap(find.byKey(const Key('nb-match')));
+        await tester.pump();
+        hits++;
+      }
+      seen.add(current);
+      final next = find.byKey(const Key('nb-next-trial'));
+      expect(next, findsOneWidget);
+      await tester.tap(next);
+      await tester.pump();
+      if (i < 19) {
+        current = tester.widget<NbGrid>(find.byType(NbGrid)).lit!;
+        await tester.pump(const Duration(milliseconds: 750));
+      }
+    }
+    await tester.pump();
+    expect(hits, greaterThan(0));
+    expect(find.text(L.t('pausePracticeComplete')), findsOneWidget);
+    expect(state.get('psygames_n_back_level_nzt48'), '1');
+    expect(state.get(nbBestStreakKey), isNull);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('self-paced unavailable in fixed assessment and progressive warmup', (tester) async {
+    for (final preset in [
+      {'wu': '1', 'mode': '2-back'},
+      {'wu': '1', 'progress': '1'},
+    ]) {
+      await boot(tester, level: 1, preset: preset);
+      expect(find.byKey(const Key('nb-self-paced')), findsNothing);
+      expect(find.byKey(const Key('nb-next-trial')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      GamePreset.clear();
+    }
+  });
+
+  for (final width in [312, 390]) {
+    testWidgets('self-paced dual controls fit $width', (tester) async {
+      await loadRoboto();
+      tester.view.physicalSize = Size(width.toDouble(), 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await boot(tester, level: 9, voice: true);
+      final toggle = find.byKey(const Key('nb-self-paced'));
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump(const Duration(milliseconds: 650));
+      await tester.pump(const Duration(milliseconds: 750));
+      for (var trial = 0; trial < 2; trial++) {
+        await tester.tap(find.byKey(const Key('nb-next-trial')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 750));
+      }
+      final next = find.byKey(const Key('nb-next-trial'));
+      final position = find.byKey(const Key('nb-position'));
+      final sound = find.byKey(const Key('nb-sound'));
+      expect(next.hitTestable(), findsOneWidget);
+      expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
+      final hint = find.textContaining('Сравни позицию и звук');
+      expect(hint, findsOneWidget);
+      expect(tester.renderObject<RenderParagraph>(hint).didExceedMaxLines, isFalse);
+      expect(position.hitTestable(), findsOneWidget);
+      expect(sound.hitTestable(), findsOneWidget);
+      expect(tester.getRect(next).height, greaterThanOrEqualTo(48));
+      expect(tester.getRect(next).overlaps(tester.getRect(position)), isFalse);
+      expect(tester.getRect(next).bottom, lessThanOrEqualTo(640));
+      expect(tester.takeException(), isNull);
+      final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+      if (dir != null) {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('$dir/self-paced-$width.png').writeAsBytesSync(data!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('self-paced and cross-modal controls fit every locale on 312 px', (tester) async {
+    await loadRoboto();
+    tester.view.physicalSize = const Size(312, 640); tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(() async { await L.load('ru'); });
+    for (final locale in ['ru','en','es','de','zh','hi','pt','fr','it','ja','ko','ar']) {
+      await L.load(locale);
+      for (final mode in ['self', 'cross']) {
+        await boot(tester, level: 9, voice: true);
+        final toggle = find.byKey(Key(mode == 'self' ? 'nb-self-paced' : 'nb-cross-practice'));
+        await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
+        await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(const Duration(milliseconds: 650));
+        if (mode == 'self') {
+          for (var i = 0; i < 2; i++) {
+            await tester.pump(const Duration(milliseconds: 750));
+            await tester.tap(find.byKey(const Key('nb-next-trial'))); await tester.pump();
+          }
+        } else {
+          for (var tick = 0; tick < 1000; tick++) {
+            final answer = find.byKey(const Key('nb-cross-visual-answer'));
+            if (tester.widget<FilledButton>(answer).onPressed != null) break;
+            await tester.pump(const Duration(milliseconds: 50));
+          }
+        }
+        final keys = mode == 'self' ? ['nb-position', 'nb-sound', 'nb-next-trial']
+            : ['nb-cross-visual-answer', 'nb-cross-audio-answer'];
+        for (final key in keys) {
+          final button = find.byKey(Key(key));
+          expect(button.hitTestable(), findsOneWidget, reason: '$locale $key');
+          final text = find.descendant(of: button, matching: find.byType(Text));
+          expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse, reason: '$locale $key');
+        }
+        expect(tester.takeException(), isNull, reason: '$locale $mode');
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  testWidgets('practice modes remain usable with larger text on narrow screens', (tester) async {
+    await loadRoboto();
+    tester.view.physicalSize = const Size(312, 640); tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final mode in ['color', 'cross', 'multi', 'reverse', 'count', 'arithmetic', 'self']) {
+      await boot(tester, level: 9, voice: true, textScale: 1.3);
+      final toggle = find.byKey(Key(mode == 'self' ? 'nb-self-paced' : 'nb-$mode-practice'));
+      await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
+      await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(const Duration(milliseconds: 650));
+      expect(tester.takeException(), isNull, reason: mode);
+      expect(find.byKey(mode == 'reverse' ? const Key('nb-reverse-badge') : const Key('nb-depth-rule')).hitTestable(), findsOneWidget, reason: mode);
+      final dict = NbStrings.fromJson(stringData, 'ru');
+      final hintKey = switch (mode) {
+        'color' => 'colorDualHint', 'cross' => 'crossHint', 'multi' => 'multiHint',
+        'reverse' => 'reverseHint', 'count' => 'countHint', 'arithmetic' => 'arithmeticRemember',
+        _ => 'selfPacedDualHint',
+      };
+      final hintText = dict.t(hintKey).replaceAll('{n}', '2');
+      final hint = find.text(hintText);
+      expect(hint, findsOneWidget, reason: mode);
+      expect(tester.renderObject<RenderParagraph>(hint).didExceedMaxLines, isFalse, reason: mode);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('every practice mode excludes the others', (tester) async {
+    await boot(tester, level: 2, voice: true);
+    const keys = ['nb-shape-practice', 'nb-color-practice', 'nb-multi-practice',
+      'nb-cross-practice', 'nb-reverse-practice', 'nb-count-practice', 'nb-arithmetic-practice', 'nb-self-paced'];
+    for (final key in keys) {
+      final toggle = find.byKey(Key(key));
+      await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
+      for (final other in keys) {
+        expect(tester.widget<SwitchListTile>(find.byKey(Key(other))).value, other == key, reason: '$key versus $other');
+      }
+      final shell = tester.widget<GameShell>(find.byType(GameShell));
+      expect(shell.practice, isTrue);
+      expect(shell.levelMap, isFalse);
+    }
+    final last = find.byKey(Key(keys.last));
+    await tester.ensureVisible(last); await tester.tap(last); await tester.pump();
+    final normal = tester.widget<GameShell>(find.byType(GameShell));
+    expect(normal.practice, isNull);
+    expect(normal.levelMap, isTrue);
+    expect(state.get('psygames_n_back_level_nzt48'), '2');
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final width in [312, 390]) {
+    for (final mode in ['reverse', 'count']) {
+      testWidgets('$mode practice fits $width with depth and controls', (tester) async {
+        await loadRoboto();
+        final font = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+        final loader = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(font.readAsBytesSync()))));
+        await loader.load();
+        tester.view.physicalSize = Size(width.toDouble(), 640); tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await boot(tester, level: 2);
+        final toggle = find.byKey(Key('nb-$mode-practice'));
+        await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
+        await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(const Duration(milliseconds: 650));
+        if (mode == 'count') {
+          for (var tick = 0; tick < 2000 && find.byKey(const Key('nb-count-submit')).evaluate().isEmpty; tick++) {
+            await tester.pump(const Duration(milliseconds: 50));
+          }
+          final submit = find.byKey(const Key('nb-count-submit'));
+          final plus = find.byKey(const Key('nb-count-plus'));
+          expect(submit.hitTestable(), findsOneWidget);
+          expect(plus.hitTestable(), findsOneWidget);
+          final fieldBottom = tester.getRect(find.byKey(const Key('game-field'))).bottom;
+          expect(tester.getRect(submit).top, greaterThanOrEqualTo(fieldBottom));
+          expect(tester.getRect(plus).top, greaterThanOrEqualTo(fieldBottom));
+          expect(tester.getSize(submit).height, greaterThanOrEqualTo(48));
+          expect(tester.getSize(plus).width, greaterThanOrEqualTo(48));
+        } else {
+          expect(find.byKey(const Key('nb-reverse-badge')).hitTestable(), findsOneWidget);
+          expect(find.byKey(const Key('nb-match')).hitTestable(), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+        final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+        if (dir != null) {
+          final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+          await tester.runAsync(() async {
+            final picture = await boundary.toImage(pixelRatio: 1);
+            final data = await picture.toByteData(format: ui.ImageByteFormat.png);
+            File('$dir/$mode-$width.png').writeAsBytesSync(data!.buffer.asUint8List()); picture.dispose();
+          });
+        }
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+
+  for (final width in [312, 390]) {
+    testWidgets('arithmetic controls fit on $width', (tester) async {
+      await loadRoboto();
+      final font = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      final loader = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(font.readAsBytesSync()))));
+      await loader.load();
+      tester.view.physicalSize = Size(width.toDouble(), 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await boot(tester, level: 2);
+      final toggle = find.byKey(const Key('nb-arithmetic-practice'));
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byKey(const Key('nb-arithmetic-next')));
+        await tester.pump();
+      }
+      final choices = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('nb-arithmetic-choice-'));
+      expect(choices, findsNWidgets(4));
+      for (final element in choices.evaluate()) {
+        final finder = find.byWidget(element.widget);
+        expect(finder.hitTestable(), findsOneWidget);
+        expect(tester.getRect(finder).bottom, lessThanOrEqualTo(640));
+        expect(tester.getRect(finder).top, greaterThanOrEqualTo(tester.getRect(find.byKey(const Key('game-field'))).bottom));
+        expect(tester.getRect(finder).width, greaterThanOrEqualTo(48));
+      }
+      expect(find.byKey(const Key('nb-depth-rule')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+      if (dir != null) {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+        await tester.runAsync(() async {
+          final picture = await boundary.toImage(pixelRatio: 1);
+          final data = await picture.toByteData(format: ui.ImageByteFormat.png);
+          File('$dir/arithmetic-$width.png').writeAsBytesSync(data!.buffer.asUint8List());
+          picture.dispose();
+        });
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('arithmetic records an incorrect answer and reviews the operands', (tester) async {
+    await boot(tester, level: 2);
+    final toggle = find.byKey(const Key('nb-arithmetic-practice'));
+    await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start'))); await tester.pump();
+    final values = <int>[];
+    for (var i = 0; i < 20; i++) {
+      final value = int.parse(tester.widget<Text>(find.byKey(const Key('nb-arithmetic-value'))).data!);
+      values.add(value);
+      if (i < 2) { await tester.tap(find.byKey(const Key('nb-arithmetic-next'))); }
+      else {
+        final expected = (i - 2).isEven ? values[i - 2] + value : values[i - 2] - value;
+        final buttons = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('nb-arithmetic-choice-'));
+        final wrong = buttons.evaluate().firstWhere((e) => e.widget.key != Key('nb-arithmetic-choice-$expected'));
+        await tester.tap(i == 2 ? find.byWidget(wrong.widget) : find.byKey(Key('nb-arithmetic-choice-$expected')));
+      }
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Верно: 17 из 18'), findsOneWidget);
+    final review = Platform.environment['NBACK_AURORA'] == '1'
+        ? find.text(L.t('puzzleShowSolution')) : find.byTooltip(L.t('puzzleShowSolution'));
+    await tester.tap(review); await tester.pump();
+    expect(find.text('${values[0]} + ${values[2]} = ${values[0] + values[2]}'), findsOneWidget);
+    expect(sent, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('arithmetic practice computes using remembered and current numbers', (tester) async {
+    await boot(tester, level: 1);
+    final toggle = find.byKey(const Key('nb-arithmetic-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    final seen = <int>[];
+    for (var i = 0; i < 20; i++) {
+      final value = int.parse(tester.widget<Text>(find.byKey(const Key('nb-arithmetic-value'))).data!);
+      seen.add(value);
+      if (i == 0) {
+        expect(find.byKey(const Key('nb-arithmetic-next')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('nb-arithmetic-next')));
+      } else {
+        final answer = (i - 1).isEven ? seen[i - 1] + value : seen[i - 1] - value;
+        await tester.tap(find.byKey(Key('nb-arithmetic-choice-$answer')));
+      }
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Верно: 19 из 19'), findsOneWidget);
+    expect(state.get('psygames_n_back_level_nzt48'), '1');
+    expect(state.get(nbBestStreakKey), isNull);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('count practice asks only after the block and checks the actual matches', (tester) async {
+    await boot(tester, level: 1);
+    final toggle = find.byKey(const Key('nb-count-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    final seen = <int>[];
+    var dark = true;
+    for (var tick = 0; tick < 2000 && find.byKey(const Key('nb-count-submit')).evaluate().isEmpty; tick++) {
+      final value = litCell(tester);
+      if (value == null) { dark = true; }
+      else if (dark) { dark = false; seen.add(value); }
+      expect(find.byKey(const Key('nb-match')), findsNothing);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(seen.length, 20);
+    final count = countMatches(seen, 1);
+    for (var i = 0; i < count; i++) {
+      await tester.tap(find.byKey(const Key('nb-count-plus')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const Key('nb-count-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Совпадений: $count'), findsOneWidget);
+    expect(find.text('Ваш ответ: $count'), findsOneWidget);
+    expect(find.text(L.t('a11yCorrect')), findsOneWidget);
+    expect(state.get('psygames_n_back_level_nzt48'), '1');
+    expect(state.get(nbBestStreakKey), isNull);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('count practice handles a wrong answer and opens lesson and review', (tester) async {
+    await boot(tester, level: 1);
+    final toggle = find.byKey(const Key('nb-count-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DemoCard), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    for (var tick = 0; tick < 2000 && find.byKey(const Key('nb-count-submit')).evaluate().isEmpty; tick++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.tap(find.byKey(const Key('nb-count-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text(L.t('incorrect')), findsOneWidget);
+    expect(find.text('Ваш ответ: 0'), findsOneWidget);
+    final review = Platform.environment['NBACK_AURORA'] == '1'
+        ? find.text(L.t('puzzleShowSolution')) : find.byTooltip(L.t('puzzleShowSolution'));
+    await tester.tap(review);
+    await tester.pump();
+    expect(find.byKey(const Key('nb-sol-0')), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('reverse blocks compare each stimulus to the mirrored prior block', (tester) async {
+    await boot(tester, level: 1);
+    final toggle = find.byKey(const Key('nb-reverse-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    var dark = true;
+    final seen = <int>[];
+    for (var tick = 0; tick < 2000 && find.byType(NbGrid).evaluate().isNotEmpty; tick++) {
+      final value = litCell(tester);
+      if (value == null) {
+        dark = true;
+      } else if (dark) {
+        dark = false;
+        final target = nbReverseTargetIndex(seen.length, 2);
+        if (target != null && seen[target] == value) {
+          await tester.tap(find.byKey(const Key('nb-match')));
+        }
+        seen.add(value);
+        expect(find.byKey(const Key('nb-reverse-badge')), findsOneWidget);
+        expect(find.byKey(const Key('nb-depth-rule')), findsNothing);
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump();
+    expect(seen.length, 20);
+    expect(find.text('100%'), findsWidgets);
+    expect(find.text(L.t('pausePracticeComplete')), findsOneWidget);
+    expect(state.get('psygames_n_back_level_nzt48'), '1');
+    expect(state.get(nbBestStreakKey), isNull);
+    expect(sent, isEmpty);
+    final review = Platform.environment['NBACK_AURORA'] == '1'
+        ? find.text(L.t('puzzleShowSolution')) : find.byTooltip(L.t('puzzleShowSolution'));
+    await tester.tap(review); await tester.pump();
+    expect(find.text('3 ← 2'), findsOneWidget);
+    expect(find.text('4 ← 1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('shape practice plays visual matches without changing personal records', (tester) async {
+    await boot(tester, level: 1);
+    final toggle = find.byKey(const Key('nb-shape-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(find.byType(NbShape), findsOneWidget);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    var dark = true;
+    final seen = <int>[];
+    for (var tick = 0; tick < 2000 && find.byType(NbShape).evaluate().isNotEmpty; tick++) {
+      final value = tester.widget<NbShape>(find.byType(NbShape)).value;
+      if (value == null) {
+        dark = true;
+      } else if (dark) {
+        dark = false;
+        if (seen.isNotEmpty && seen.last == value) await tester.tap(find.byKey(const Key('nb-match')));
+        seen.add(value);
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump();
+    expect(seen.length, 20);
+    expect(seen.toSet().length, greaterThan(1));
+    expect(find.text(L.t('pausePracticeComplete')), findsOneWidget);
+    expect(state.get('psygames_n_back_level_nzt48'), '1');
+    expect(state.get(nbBestStreakKey), isNull);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('shape lesson and solution use shapes; assessments keep regular mode', (tester) async {
+    await boot(tester, level: 1);
+    final toggle = find.byKey(const Key('nb-shape-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DemoCard), findsOneWidget);
+    expect(find.byType(NbShape), findsWidgets);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip(L.t('puzzleShowSolution')));
+    await tester.pump();
+    final solution = tester.widget<NbSolution>(find.byType(NbSolution));
+    expect(solution.shapePractice, isTrue);
+    expect(find.descendant(of: find.byKey(const Key('nb-sol-0')), matching: find.byType(Icon)), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await boot(tester, level: 1, preset: {'wu': '1', 'mode': '2-back'});
+    expect(find.byKey(const Key('nb-shape-practice')), findsNothing);
+    expect(find.byType(NbGrid), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final width in [312, 390]) {
+    testWidgets('shape practice draws a visible symbol at $width', (tester) async {
+      await loadRoboto();
+      final font = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      final loader = FontLoader('MaterialIcons')
+        ..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(font.readAsBytesSync()))));
+      await loader.load();
+      tester.view.physicalSize = Size(width.toDouble(), 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await boot(tester, level: 1);
+      final toggle = find.byKey(const Key('nb-shape-practice'));
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump(const Duration(milliseconds: 650));
+      final shape = find.byType(NbShape);
+      expect(tester.widget<NbShape>(shape).value, inInclusiveRange(0, 8));
+      expect(find.descendant(of: shape, matching: find.byType(Icon)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+      if (dir != null) {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('$dir/shapes-$width.png').writeAsBytesSync(data!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('all nine shape icons are distinct', (tester) async {
+    final font = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    final loader = FontLoader('MaterialIcons')
+      ..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(font.readAsBytesSync()))));
+    await loader.load();
+    tester.view.physicalSize = const Size(312, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: RepaintBoundary(key: const Key('shape-sheet'), child: Scaffold(
+      body: Center(child: Wrap(children: [for (var i = 0; i < 9; i++) NbShape(value: i, size: 78)])),
+    ))));
+    final icons = tester.widgetList<Icon>(find.byType(Icon)).map((i) => i.icon).toSet();
+    expect(icons.length, 9);
+    final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+    if (dir != null) {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('shape-sheet')));
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        File('$dir/shapes-sheet.png').writeAsBytesSync(data!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+  });
+
+  testWidgets('color practice matches position and color independently without personal record', (tester) async {
+    await boot(tester, level: 1);
+    final toggle = find.byKey(const Key('nb-color-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    var dark = true;
+    final positions = <int>[];
+    final colors = <Color>[];
+    for (var tick = 0; tick < 2000 && find.byType(NbGrid).evaluate().isNotEmpty; tick++) {
+      final grid = tester.widget<NbGrid>(find.byType(NbGrid));
+      if (grid.lit == null) {
+        dark = true;
+      } else if (dark) {
+        dark = false;
+        if (positions.isNotEmpty && positions.last == grid.lit) await tester.tap(find.byKey(const Key('nb-position')));
+        if (colors.isNotEmpty && colors.last == grid.activeColor) await tester.tap(find.byKey(const Key('nb-color')));
+        positions.add(grid.lit!);
+        colors.add(grid.activeColor);
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump();
+    expect(positions.length, 20);
+    expect(colors.toSet().length, greaterThan(1));
+    expect(find.text(L.t('pausePracticeComplete')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('nb-color-accuracy'))).data, '100%');
+    expect(state.get('psygames_n_back_level_nzt48'), '1');
+    expect(state.get(nbBestStreakKey), isNull);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('color and shape modes are exclusive; color solution shows color stream', (tester) async {
+    await boot(tester, level: 1);
+    await tester.ensureVisible(find.byKey(const Key('nb-color-practice')));
+    await tester.tap(find.byKey(const Key('nb-color-practice')));
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('nb-color-practice'))).value, isTrue);
+    await tester.ensureVisible(find.byKey(const Key('nb-shape-practice')));
+    await tester.tap(find.byKey(const Key('nb-shape-practice')));
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('nb-color-practice'))).value, isFalse);
+    await tester.ensureVisible(find.byKey(const Key('nb-color-practice')));
+    await tester.tap(find.byKey(const Key('nb-color-practice')));
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('nb-shape-practice'))).value, isFalse);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip(L.t('puzzleShowSolution')));
+    await tester.pump();
+    final solution = tester.widget<NbSolution>(find.byType(NbSolution));
+    expect(solution.game.colorEnabled, isTrue);
+    expect(find.byKey(const Key('nb-color-sol-0')), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final width in [312, 390]) {
+    testWidgets('three independent controls fit $width', (tester) async {
+      await loadRoboto();
+      final font = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      final loader = FontLoader('MaterialIcons')
+        ..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(font.readAsBytesSync()))));
+      await loader.load();
+      tester.view.physicalSize = Size(width.toDouble(), 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await boot(tester, level: 9, voice: true);
+      await tester.ensureVisible(find.byKey(const Key('nb-color-practice')));
+      await tester.tap(find.byKey(const Key('nb-color-practice')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump(const Duration(milliseconds: 650));
+      for (var tick = 0; tick < 1000; tick++) {
+        final button = find.byKey(const Key('nb-color'));
+        final grids = find.byType(NbGrid);
+        if (button.evaluate().isNotEmpty && grids.evaluate().isNotEmpty &&
+            tester.widget<FilledButton>(button).onPressed != null && tester.widget<NbGrid>(grids).lit != null) { break; }
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final color = find.byKey(const Key('nb-color'));
+      final pos = find.byKey(const Key('nb-position'));
+      final sound = find.byKey(const Key('nb-sound'));
+      expect(color.hitTestable(), findsOneWidget);
+      expect(pos.hitTestable(), findsOneWidget);
+      expect(sound.hitTestable(), findsOneWidget);
+      expect(tester.getRect(color).overlaps(tester.getRect(pos)), isFalse);
+      expect(tester.getRect(color).overlaps(tester.getRect(sound)), isFalse);
+      for (final button in [pos, sound, color]) {
+        final label = find.descendant(of: button, matching: find.byType(Text));
+        expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse);
+        expect(tester.getRect(button).height, greaterThanOrEqualTo(48));
+      }
+      expect(tester.getRect(color).bottom, lessThanOrEqualTo(640));
+      expect(tester.takeException(), isNull);
+      final hint = find.textContaining('Сравни позицию, цвет и звук');
+      expect(hint, findsOneWidget);
+      expect(tester.renderObject<RenderParagraph>(hint).didExceedMaxLines, isFalse);
+      final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+      if (dir != null) {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('$dir/color-$width.png').writeAsBytesSync(data!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('three color controls show their labels in every locale on 312 px', (tester) async {
+    await loadRoboto();
+    tester.view.physicalSize = const Size(312, 640); tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(() async { await L.load('ru'); });
+    for (final locale in ['ru','en','es','de','zh','hi','pt','fr','it','ja','ko','ar']) {
+      await L.load(locale);
+      await boot(tester, level: 9, voice: true);
+      final toggle = find.byKey(const Key('nb-color-practice'));
+      await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
+      await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(const Duration(milliseconds: 650));
+      for (final key in ['nb-position', 'nb-sound', 'nb-color']) {
+        final button = find.byKey(Key(key));
+        final text = find.descendant(of: button, matching: find.byType(Text));
+        expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse, reason: '$locale $key');
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('color stimulus has a contrasting outline without changing other cells', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: NbGrid(
+      side: 180, lit: 4, activeColor: const Color(0xFF138347), activeLabel: 'Color 3',
+    )))));
+    final active = tester.widget<Container>(find.byKey(const Key('nb-cell-4'))).decoration! as BoxDecoration;
+    final inactive = tester.widget<Container>(find.byKey(const Key('nb-cell-0'))).decoration! as BoxDecoration;
+    expect(active.border, isNotNull);
+    expect(inactive.border, isNull);
+  });
+
+  for (final width in [312, 390]) {
+    for (final level in [34, 40]) {
+    testWidgets('color grid at level $level stays visible with large text at $width', (tester) async {
+      await loadRoboto();
+      final font = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      final loader = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(font.readAsBytesSync()))));
+      await loader.load();
+      tester.view.physicalSize = Size(width.toDouble(), 640); tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await boot(tester, level: level, voice: true, textScale: 1.3);
+      final toggle = find.byKey(const Key('nb-color-practice'));
+      await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
+      await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(const Duration(milliseconds: 650));
+      final grid = tester.widget<NbGrid>(find.byType(NbGrid));
+      expect(grid.gridSize, level == 40 ? 9 : 7); expect(grid.lit, isNotNull);
+      expect(find.byKey(Key('nb-cell-${grid.lit}')).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('nb-depth-rule')).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('nb-color')).hitTestable(), findsOneWidget);
+      final size = tester.getSize(find.byKey(const Key('nb-cell-0')));
+      debugPrint('NBACK LARGE TEXT $width grid ${grid.gridSize}: cell ${size.width.toStringAsFixed(1)} x ${size.height.toStringAsFixed(1)}');
+      expect(tester.takeException(), isNull);
+      final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+      if (dir != null) {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+        await tester.runAsync(() async {
+          final picture = await boundary.toImage(pixelRatio: 1);
+          final data = await picture.toByteData(format: ui.ImageByteFormat.png);
+          File('$dir/color-grid${grid.gridSize}-large-text-$width.png').writeAsBytesSync(data!.buffer.asUint8List()); picture.dispose();
+        });
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+    }
+  }
+
+  testWidgets('color practice retains all cells at maximum grid on narrow phone', (tester) async {
+    await loadRoboto();
+    final font = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    final loader = FontLoader('MaterialIcons')
+      ..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(font.readAsBytesSync()))));
+    await loader.load();
+    tester.view.physicalSize = const Size(312, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await boot(tester, level: 40, voice: true);
+    await tester.ensureVisible(find.byKey(const Key('nb-color-practice')));
+    await tester.tap(find.byKey(const Key('nb-color-practice')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump(const Duration(milliseconds: 650));
+    final grid = find.byType(NbGrid);
+    expect(tester.widget<NbGrid>(grid).gridSize, 9);
+    final bounds = tester.getRect(grid);
+    for (var i = 0; i < 81; i++) {
+      final cell = tester.getRect(find.byKey(Key('nb-cell-$i')));
+      expect(cell.right, lessThanOrEqualTo(bounds.right + .1));
+      expect(cell.bottom, lessThanOrEqualTo(bounds.bottom + .1));
+    }
+    expect(tester.getRect(find.byKey(const Key('nb-cell-0'))).width, greaterThan(12));
+    expect(find.byKey(const Key('nb-color')).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+    if (dir != null) {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        File('$dir/color-grid9-312.png').writeAsBytesSync(data!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('two objects play and score independently without changing records', (tester) async {
+    await boot(tester, level: 1);
+    final toggle = find.byKey(const Key('nb-multi-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    final preview = tester.widget<NbGrid>(find.byType(NbGrid));
+    expect(preview.multi, isTrue);
+    expect(preview.lit, isNot(preview.secondLit));
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    var dark = true;
+    final first = <int>[];
+    final second = <int>[];
+    for (var tick = 0; tick < 2000 && find.byType(NbGrid).evaluate().isNotEmpty; tick++) {
+      final grid = tester.widget<NbGrid>(find.byType(NbGrid));
+      if (grid.lit == null) {
+        dark = true;
+      } else if (dark) {
+        dark = false;
+        expect(grid.lit, isNot(grid.secondLit));
+        if (first.isNotEmpty && first.last == grid.lit) await tester.tap(find.byKey(const Key('nb-position')));
+        if (second.isNotEmpty && second.last == grid.secondLit) await tester.tap(find.byKey(const Key('nb-second')));
+        first.add(grid.lit!);
+        second.add(grid.secondLit!);
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump();
+    expect(first.length, 20);
+    expect(second.length, 20);
+    expect(find.text(L.t('pausePracticeComplete')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('nb-second-accuracy'))).data, '100%');
+    expect(state.get('psygames_n_back_level_nzt48'), '1');
+    expect(state.get(nbBestStreakKey), isNull);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('two-object lesson and solution show both streams', (tester) async {
+    await boot(tester, level: 1);
+    final toggle = find.byKey(const Key('nb-multi-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DemoCard), findsOneWidget);
+    expect(tester.widgetList<NbGrid>(find.byType(NbGrid)).where((g) => g.multi && g.secondLit != null), isNotEmpty);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip(L.t('puzzleShowSolution')));
+    await tester.pump();
+    final solution = tester.widget<NbSolution>(find.byType(NbSolution));
+    expect(solution.game.multiEnabled, isTrue);
+    expect(find.byKey(const Key('nb-sol-b-0')), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('two objects remain distinct on 9×9 at 312 pixels', (tester) async {
+    await loadRoboto();
+    final font = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    final loader = FontLoader('MaterialIcons')
+      ..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(font.readAsBytesSync()))));
+    await loader.load();
+    tester.view.physicalSize = const Size(312, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await boot(tester, level: 40);
+    await tester.ensureVisible(find.byKey(const Key('nb-multi-practice')));
+    await tester.tap(find.byKey(const Key('nb-multi-practice')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump(const Duration(milliseconds: 650));
+    final grid = tester.widget<NbGrid>(find.byType(NbGrid));
+    expect(grid.gridSize, 9);
+    expect(grid.lit, isNotNull);
+    expect(grid.secondLit, isNotNull);
+    expect(grid.lit, isNot(grid.secondLit));
+    expect(find.byKey(const Key('nb-position')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('nb-second')).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+    if (dir != null) {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        File('$dir/multi-grid9-312.png').writeAsBytesSync(data!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('cross-modal practice compares sound and sight in both directions', (tester) async {
+    await boot(tester, level: 1, voice: true);
+    final toggle = find.byKey(const Key('nb-cross-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(find.byKey(const Key('nb-cross-preview')), findsOneWidget);
+    expect(fake.played, isEmpty);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    final seen = <String>[];
+    final heard = <String>[];
+    var dark = true;
+    for (var tick = 0; tick < 2000 && find.byKey(const Key('nb-cross-visual-answer')).evaluate().isNotEmpty; tick++) {
+      final visual = find.byKey(const Key('nb-cross-visual'));
+      if (visual.evaluate().isEmpty) {
+        dark = true;
+      } else if (dark) {
+        dark = false;
+        final currentVisual = tester.widget<Text>(visual).data!;
+        expect(fake.played.length, greaterThan(seen.length));
+        final currentAudio = fake.played.last.split('/').last.split('.').first;
+        if (heard.isNotEmpty && currentVisual == heard.last) {
+          await tester.tap(find.byKey(const Key('nb-cross-visual-answer')));
+        }
+        if (seen.isNotEmpty && currentAudio == seen.last) {
+          await tester.tap(find.byKey(const Key('nb-cross-audio-answer')));
+        }
+        seen.add(currentVisual);
+        heard.add(currentAudio);
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump();
+    expect(seen.length, 20);
+    expect(find.text(L.t('pausePracticeComplete')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('nb-accuracy'))).data, '100%');
+    expect(tester.widget<Text>(find.byKey(const Key('nb-audio-accuracy'))).data, '100%');
+    expect(state.get('psygames_n_back_level_nzt48'), '1');
+    expect(state.get(nbBestStreakKey), isNull);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('cross-modal mode refuses missing voice and stops on playback failure', (tester) async {
+    await boot(tester, level: 1, voice: false);
+    final toggle = find.byKey(const Key('nb-cross-practice'));
+    await tester.ensureVisible(toggle);
+    expect(tester.widget<SwitchListTile>(toggle).onChanged, isNull);
+    await tester.pumpWidget(const SizedBox());
+    await boot(tester, level: 1, voice: true, voiceFailure: true);
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump();
+    expect(find.byKey(const Key('nb-audio-unavailable')), findsOneWidget);
+    expect(sent, isEmpty);
+    expect(state.get('psygames_n_back_level_nzt48'), '1');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('lessons demonstrate both streams and real arithmetic examples', (tester) async {
+    final strings = NbStrings.fromJson(stringData, 'ru');
+    final multi = nBackMultiLessonTrials(strings);
+    expect(multi.map((e) => e.sub).toSet(), {'A', 'B'});
+    for (final trial in multi) {
+      final grids = (trial.art! as Wrap).children.cast<NbGrid>();
+      expect(grids.length, 2);
+      expect(grids[0].lit == grids[1].lit, trial.sub == 'A');
+      expect(grids[0].secondLit == grids[1].secondLit, trial.sub == 'B');
+      expect(trial.answer, trial.sub);
+    }
+    final cross = nBackCrossLessonTrials(strings);
+    expect(cross.map((e) => e.sub).toSet(), {strings.t('crossVisualButton'), strings.t('crossAudioButton')});
+    for (final trial in cross) {
+      final rows = (trial.art! as Column).children.skip(1).cast<Text>().map((t) => t.data!).toList();
+      final prior = RegExp(r'👁 (.) / 🔊 (.)').firstMatch(rows[0])!;
+      final current = RegExp(r'👁 (.) / 🔊 (.)').firstMatch(rows[1])!;
+      expect(current.group(1) == prior.group(2), trial.sub == strings.t('crossVisualButton'));
+      expect(current.group(2) == prior.group(1), trial.sub == strings.t('crossAudioButton'));
+      expect(trial.answer, trial.sub);
+    }
+    final math = nBackArithmeticLessonTrials(strings);
+    expect(math.length, 2);
+    for (final trial in math) {
+      final pair = RegExp(r'^(\d+) → (\d+)$').firstMatch(trial.text)!;
+      final a = int.parse(pair.group(1)!), b = int.parse(pair.group(2)!);
+      final addition = trial.answer!.contains(' + ');
+      expect(trial.answer, '$a ${addition ? '+' : '−'} $b = ${addition ? a + b : a - b}');
+    }
+    expect(math[0].answer, contains(' + '));
+    expect(math[1].answer, contains(' − '));
+  });
+
+  testWidgets('cross-modal review shows the actual variable comparison step', (tester) async {
+    final game = NbackGame(n: 3, trials: 20, modality: NbModality.dual,
+      crossEnabled: true, switchEvery: 4, rng: () => 0.34);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: NbSolution(game: game, onAgain: () {}))));
+    for (final i in [0, 3, 4, 8, 12]) {
+      final expected = i >= game.plan[i] ? '${i - game.plan[i] + 1}' : '—';
+      expect(tester.widget<Text>(find.byKey(Key('nb-cross-target-$i'))).data, '${i + 1} ← $expected');
+    }
+  });
+
+  testWidgets('cross-modal lesson and solution explain both streams', (tester) async {
+    await boot(tester, level: 1, voice: true);
+    final toggle = find.byKey(const Key('nb-cross-practice'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DemoCard), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('nb-letter')), findsNothing, reason: 'current sound must not be shown');
+    await tester.tap(find.byTooltip(L.t('puzzleShowSolution')));
+    await tester.pump();
+    expect(find.byKey(const Key('nb-cross-sol-0')), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final width in [312, 390]) {
+    testWidgets('cross-modal controls fit and keep sound hidden at $width', (tester) async {
+      await loadRoboto();
+      final font = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      final loader = FontLoader('MaterialIcons')
+        ..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(font.readAsBytesSync()))));
+      await loader.load();
+      tester.view.physicalSize = Size(width.toDouble(), 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await boot(tester, level: 9, voice: true);
+      final toggle = find.byKey(const Key('nb-cross-practice'));
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump(const Duration(milliseconds: 650));
+      for (var tick = 0; tick < 1000; tick++) {
+        final b = find.byKey(const Key('nb-cross-audio-answer'));
+        if (b.evaluate().isNotEmpty && tester.widget<FilledButton>(b).onPressed != null &&
+            find.byKey(const Key('nb-cross-visual')).evaluate().isNotEmpty) { break; }
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final a = find.byKey(const Key('nb-cross-visual-answer'));
+      final b = find.byKey(const Key('nb-cross-audio-answer'));
+      expect(a.hitTestable(), findsOneWidget);
+      expect(b.hitTestable(), findsOneWidget);
+      expect(tester.widget<FilledButton>(b).onPressed, isNotNull);
+      expect(find.byKey(const Key('nb-letter')), findsNothing);
+      for (final button in [a, b]) {
+        final label = find.descendant(of: button, matching: find.byType(Text));
+        expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse);
+      }
+      expect(tester.getRect(b).bottom, lessThanOrEqualTo(640));
+      expect(tester.takeException(), isNull);
+      final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+      if (dir != null) {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('nb-capture')));
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('$dir/${Platform.environment['NBACK_AURORA'] == '1' ? 'aurora-${Platform.environment['NBACK_DARK'] == '1' ? 'dark' : 'light'}-' : ''}cross-$width.png').writeAsBytesSync(data!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('settings show the real grid and dual letter without starting voice or trials', (tester) async {
+    await boot(tester, level: 9, voice: true);
+    final preview = find.byKey(const Key('nb-setup-preview-9'));
+    final grid = tester.widget<NbGrid>(preview);
+    final letter = find.byKey(const Key('nb-setup-letter'));
+    expect(grid.lit, inInclusiveRange(0, nbCells - 1));
+    expect(tester.widget<Text>(letter).data, isIn(nbAudioLetters));
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.widget<NbGrid>(preview).lit, grid.lit);
+    expect(fake.played, isEmpty);
+    expect(fake.spoken, isEmpty);
+    expect(sent, isEmpty);
+    expect(find.byKey(const Key('nb-letter')), findsNothing);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    expect(preview, findsNothing);
+    expect(letter, findsNothing);
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(find.byKey(const Key('nb-letter')), findsOneWidget);
+  });
 
   /// Играет партию до конца: жмёт «совпадение», когда горящая клетка равна той, что
   /// горела n проб назад. [wrongEvery] — нарочно жать мимо на каждой такой пробе.
@@ -138,6 +1305,10 @@ void main() {
       .byWidgetPredicate((w) => w is Semantics && w.properties.label == '$label: $value')
       .evaluate()
       .isNotEmpty;
+
+  TextSpan depthCaption(WidgetTester tester) => tester
+      .widget<Text>(find.byKey(const Key('nb-steps-back')))
+      .textSpan! as TextSpan;
 
   /// Цвет фона кнопки ответа, каким его видит человек.
   Color? buttonFill(WidgetTester tester, Key key) => tester
@@ -264,9 +1435,8 @@ void main() {
     final first = sent.single['time_seconds'] as int;
     expect(first, inInclusiveRange(20, 120), reason: '20 проб по ~1,8 с, а не 1 789 617 778');
 
-    await tester.tap(find.text(L.t('restart')).last);
-    await tester.pump();
-    await tester.tap(find.text(L.t('start')));
+    // A won level now starts the next round directly, without going via setup.
+    await tester.tap(find.byKey(const Key('level-result-next')));
     await tester.pump();
     await play(tester, n: 2);
     final second = sent.last['time_seconds'] as int;
@@ -277,6 +1447,7 @@ void main() {
       (tester) async {
     await boot(tester, level: 1, preset: {'wu': '1', 'diff': 'medium', 'mode': '2-back', 'trials': '15'});
     expect(find.text(L.t('start')), findsNothing, reason: 'шаг стартует сам');
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 2');
     final seen = await play(tester, n: 2);
     expect(seen.length, 15, reason: 'проб — из шага (trials=15)');
     final s = sent.single;
@@ -284,6 +1455,61 @@ void main() {
     expect('${s['difficulty']} / ${s['mode']}', 'medium / 2-back');
     expect((s['details'] as Map)['d_prime'], isA<num>(), reason: 'метрика домена «WM под нагрузкой»');
     expect(hud(tester, L.t('level'), '1'), isTrue, reason: 'шаг зарядки личный уровень не двигает');
+  });
+
+  testWidgets('зарядка показывает фактическую глубину даже на 312 px', (tester) async {
+    await loadRoboto();
+    tester.view.physicalSize = const Size(312, 650);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await boot(
+      tester,
+      level: 1,
+      preset: {'wu': '1', 'progress': '1', 'mode': '1-back'},
+      extra: {'psygames_n_back_warmup_level_nzt48': '3'},
+    );
+    final depth = find.byKey(const Key('nb-steps-back'));
+    final grid = find.byType(NbGrid);
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 3');
+    expect(depth.hitTestable(), findsOneWidget);
+    final before = tester.getRect(depth);
+    expect(before.bottom, lessThan(tester.getRect(grid).top));
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 3');
+    expect(tester.getRect(depth), before);
+    expect(find.textContaining('N шагов назад'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('personal game and workout use the same framed large depth', (tester) async {
+    final badge = find.byKey(const Key('nb-depth-rule'));
+    BoxDecoration? previous;
+    for (final warmup in [false, true]) {
+      await boot(
+        tester,
+        level: 3,
+        preset: warmup ? {'wu': '1', 'progress': '1'} : null,
+      );
+      if (!warmup) {
+        await tester.tap(find.byKey(const Key('game-start')));
+        await tester.pump();
+      }
+      final caption = depthCaption(tester);
+      expect(caption.toPlainText(), 'Шагов назад: 3');
+      final number = caption.children!.whereType<TextSpan>().singleWhere(
+        (span) => span.text == '3',
+      );
+      expect(number.style!.fontSize, 32);
+      final decoration = tester.widget<DecoratedBox>(badge).decoration as BoxDecoration;
+      expect(decoration.border, isNotNull);
+      expect(decoration.borderRadius, isNotNull);
+      if (previous != null) expect(decoration, previous);
+      previous = decoration;
+      expect(tester.getRect(badge).bottom, lessThan(tester.getRect(find.byType(NbGrid)).top));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('🔴 на 9-м уровне ДО партии — карточка правила «Два потока», не поверх стимулов', (tester) async {
@@ -317,8 +1543,32 @@ void main() {
     expect(sawSix, isTrue, reason: 'первый отрезок — 6-back');
     expect(hud(tester, 'N', '5'), isTrue, reason: 'со смены отрезка — 5-back');
     expect(find.text(L.t('nBackSwitchNow').replaceAll('{n}', '5')), findsOneWidget, reason: 'смена объявлена на экране');
+    expect(
+      depthCaption(tester).toPlainText(),
+      'Шагов назад: 5',
+    );
     await tester.tap(find.byTooltip(L.t('restart')));
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('L43 updates depth badge and switch announcement every trial', (tester) async {
+    await boot(tester, level: 43);
+    await tester.tap(find.text(L.t('start')));
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 6');
+    for (var i = 0; i < 200 && !hud(tester, 'N', '5'); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(hud(tester, 'N', '5'), isTrue);
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 5');
+    expect(find.text(L.t('nBackSwitchNow').replaceAll('{n}', '5')), findsOneWidget);
+    for (var i = 0; i < 200 && !hud(tester, 'N', '6'); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(hud(tester, 'N', '6'), isTrue);
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 6');
+    expect(find.text(L.t('nBackSwitchNow').replaceAll('{n}', '6')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('🔴 двойной поток с голосом: кнопки «Позиция» и «Звук» на языке интерфейса, буква и звучит, и видна',
@@ -407,6 +1657,25 @@ void main() {
     }
     await tester.tap(find.byKey(const Key('lesson-close')));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('solution marks a 2N lure but gives a true N match priority', (tester) async {
+    final game = NbackGame(
+      n: 2,
+      trials: 9,
+      modality: NbModality.single,
+      gridSize: 9,
+      farLures: true,
+    );
+    game.visual.items.setAll(0, [31, 7, 8, 2, 31, 9, 31, 1, 31]);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: NbSolution(game: game, onAgain: () {})),
+    ));
+    final labels = tester.widgetList<Semantics>(find.byType(Semantics))
+        .map((node) => node.properties.label)
+        .toList();
+    expect(labels, containsAll(['nb-sol-4-lure', 'nb-sol-8-match']));
+    expect(labels, isNot(contains('nb-sol-8-lure')));
   });
 
   // Кадр 07.10.2026, 2.56.15 на 360 пт: подсказка двойного потока обрезана на en / ru / es —

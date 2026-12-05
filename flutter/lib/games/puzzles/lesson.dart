@@ -36,6 +36,11 @@ class TathamLesson extends LessonSource {
   @visibleForTesting
   List<String> lastWorking = const [];
 
+  /// The engine found a solution for the probed deal and was restored.
+  /// Independent of whether its drawing yields usable teaching steps.
+  bool get solutionAvailable => _solutionAvailable;
+  bool _solutionAvailable = false;
+
   @override
   // ⚠️ Строка машинная, без русского текста: это пометка для реестра охвата и
   // пробы, а не подпись на экране. Фраза здесь стала бы зашитым текстом на одном
@@ -47,6 +52,7 @@ class TathamLesson extends LessonSource {
 
   @override
   Future<List<LessonStep>> steps() async {
+    _solutionAvailable = false;
     if (!canSolve) return const [];
     final before = _engine.draw();
     final at = _engine.statePos;
@@ -62,6 +68,8 @@ class TathamLesson extends LessonSource {
     while (_engine.statePos != at && guard++ < 64) {
       if (!_engine.undo()) break;
     }
+    if (_engine.statePos != at) return const [];
+    _solutionAvailable = true;
     final grid = gridOf(after);
     return nameSteps(_stepsFromDiff(before, after), techniqueByCell(working),
         grid == null ? null : (b) => grid.cellAt(b.x, b.y));

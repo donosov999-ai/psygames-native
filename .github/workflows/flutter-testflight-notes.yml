@@ -16,6 +16,10 @@ on:
         description: 'Что тестировать ru-RU — одной строкой, для людей'
         required: false
         default: ''
+      distribute:
+        description: 'Также раздать эту сборку внутренней группе «Свои»'
+        type: boolean
+        default: false
 
 jobs:
   localize:
@@ -40,10 +44,17 @@ jobs:
           BUNDLE_ID: com.psygames.app
           WHAT_TO_TEST: ${{ inputs.notes }}
           WHAT_TO_TEST_RU: ${{ inputs.notes_ru }}
+          TF_VERSION: ${{ inputs.version }}
+          TF_BUILD: ${{ inputs.build }}
+          TF_DISTRIBUTE: ${{ inputs.distribute }}
         run: |
           python3 -m venv "$RUNNER_TEMP/tfenv"
           "$RUNNER_TEMP/tfenv/bin/pip" install --quiet --disable-pip-version-check pyjwt cryptography
-          "$RUNNER_TEMP/tfenv/bin/python" flutter/tool/testflight_assign.py --localize "${{ inputs.version }}" "${{ inputs.build }}"
+          if [ "$TF_DISTRIBUTE" = true ]; then
+            "$RUNNER_TEMP/tfenv/bin/python" flutter/tool/testflight_assign.py "$TF_VERSION" "$TF_BUILD"
+          else
+            "$RUNNER_TEMP/tfenv/bin/python" flutter/tool/testflight_assign.py --localize "$TF_VERSION" "$TF_BUILD"
+          fi
       - name: Стереть ключ
         if: always()
         run: rm -rf ~/private_keys

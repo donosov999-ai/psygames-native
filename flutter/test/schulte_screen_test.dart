@@ -5,7 +5,10 @@ import 'package:psygames_flutter/shell/boss_round.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +36,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, {int level = 1}) async {
+    LevelLadder.newScreen();
     // Таймеры партии — на игровых часах (shell/game_clock.dart): идут с поддельным временем пробы.
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
     addTearDown(() => gameWallMs = () => DateTime.now().millisecondsSinceEpoch);
@@ -83,6 +87,30 @@ void main() {
       findsOneWidget,
       reason: 'вся таблица собрана по порядку — уровень взят',
     );
+    final ladder = LevelLadder.current!;
+    expect(await ladder.stars(), {1: 3});
+    expect(ladder.lastUnlock, (from: 1, to: 2, stars: 3));
+  });
+
+  testWidgets('an otherwise solved Schulte after the walkthrough is not a new level', (tester) async {
+    await open(tester);
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lesson-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    for (var step = 0; step < 25; step++) {
+      await tester.tap(cellWith(tester, target(tester)));
+      await tester.pump();
+    }
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.report, isNotNull);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    final ladder = LevelLadder.current!;
+    expect(ladder.level, 1);
+    expect(ladder.lastUnlock, isNull);
+    expect(await ladder.stars(), isEmpty);
   });
 
   testWidgets(
@@ -107,6 +135,8 @@ void main() {
         await tester.pump();
       }
       expect(find.textContaining(L.t('nextLabel')), findsOneWidget);
+      expect(tester.widget<LevelResult>(find.byType(LevelResult)).report, isNotNull);
+      expect(find.byKey(const Key('level-result-stars')), findsNothing);
       expect(state.get('psygames_schulte_table_warmup_level_nzt48'), '2');
       expect(
         state.get('psygames_schulte_table_level_nzt48'),
@@ -151,11 +181,22 @@ void main() {
     final before = target(tester);
     // Жмём клетку, на которой НЕ то, что велено искать.
     final other = before == '7' ? '8' : '7';
+    final cell = cellWith(tester, before);
+    final bounds = tester.getRect(cell);
     await tester.tap(cellWith(tester, other));
     await tester.pump();
 
     expect(target(tester), before, reason: 'ошибка не двигает цель');
     expect(find.text('1'), findsWidgets, reason: 'счётчик ошибок вырос до 1');
+    final wrong = find.byKey(const Key('answer-feedback-hud-bad'));
+    expect(tester.getSize(wrong), const Size.square(34));
+    expect(tester.getBottomRight(wrong).dy, lessThan(bounds.top));
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsNothing);
+    expect(tester.getRect(cell), bounds);
+    await tester.tap(cell); // no 600ms wait before the next real answer
+    await tester.pump();
+    expect(target(tester), isNot(before));
+    expect(find.byKey(const Key('answer-feedback-hud-good')), findsOneWidget);
   });
 
   testWidgets('🔴 пока правило не объявлено, нажатия не считаются', (
@@ -198,11 +239,8 @@ void main() {
           await open(tester, level: level);
           await tester.tap(find.text(L.t('start')));
           await tester.pump();
-          for (
-            var i = 0;
-            i < 200 && find.textContaining(L.t('nextLabel')).evaluate().isEmpty;
-            i += 1
-          ) {
+          for (var i = 0; i < 200; i++) {
+            if (target(tester) == L.t('storyDone')) break;
             await tester.tap(cellWith(tester, target(tester)));
             await tester.pump();
           }
@@ -221,11 +259,8 @@ void main() {
       // «Следующий» общего итога (e90a53d5) сразу раздаёт новую таблицу — «Начать» есть только в первый раз.
       if (find.text(L.t('start')).evaluate().isNotEmpty) await tester.tap(find.text(L.t('start')));
       await tester.pump();
-      for (
-        var i = 0;
-        i < 200 && find.textContaining(L.t('nextLabel')).evaluate().isEmpty;
-        i += 1
-      ) {
+      for (var i = 0; i < 200; i++) {
+        if (target(tester) == L.t('storyDone')) break;
         await tester.tap(cellWith(tester, target(tester)));
         await tester.pump();
       }
@@ -242,8 +277,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('boss-outcome')), findsOneWidget);
 
-    await tester.tap(find.textContaining(L.t('nextLabel')));
+    final next = find.byKey(const Key('level-result-next'));
+    await tester.ensureVisible(next);
+    await tester.pumpAndSettle();
+    expect(next.hitTestable(), findsOneWidget);
+    await tester.tap(next.hitTestable());
     await tester.pump();
+    expect(find.byKey(const Key('level-result')), findsNothing);
     await playToEnd();
     await tester.pump(const Duration(seconds: 3));
     expect(
@@ -292,20 +332,29 @@ void main() {
       // Правило Дениса 06.09.2026: с 19-го на таблицу 150 с, с каждым уровнем на 4 % меньше.
       final limit = '150 ${L.t('secShort')}';
       final timeUp = L.f('schulteResultTimeUp', {'limit': limit});
+      final timer = find.byType(GameTimeStrip);
       await openAt(tester, 19);
+      await tester.ensureVisible(find.byKey(const Key('schulte-mode-speed')));
+      await tester.tap(find.byKey(const Key('schulte-mode-speed')));
+      await tester.pumpAndSettle();
+      expect(find.text('${L.t('time')}: $limit'), findsOneWidget);
+      expect(timer, findsNothing, reason: 'ход времени не показан до начала');
+      await tester.tap(find.text(L.t('start')));
+      await tester.pump();
+      expect(tester.widget<GameTimeStrip>(timer).progress.totalMs, 150000);
       expect(
         find.textContaining('/ $limit'),
         findsOneWidget,
         reason: 'в полосе показателей — время и лимит',
       );
-      await tester.tap(find.text(L.t('start')));
-      await tester.pump();
       await tester.pump(
         const Duration(milliseconds: 1600),
       ); // ось 9: правило объявлено
       await tester.pump(const Duration(seconds: 148));
       expect(find.text(timeUp), findsNothing, reason: 'до лимита партия идёт');
+      expect(tester.widget<GameTimeStrip>(timer).progress.fraction, greaterThan(0.95));
       await tester.pump(const Duration(seconds: 2));
+      expect(timer, findsNothing, reason: 'на результате нет активного таймера');
       expect(
         find.text(timeUp),
         findsOneWidget,
@@ -344,6 +393,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1600));
       await tester.pump(const Duration(seconds: 200));
+      expect(find.byType(GameTimeStrip), findsNothing);
       expect(
         find.text(L.t('retry')),
         findsNothing,
@@ -352,7 +402,7 @@ void main() {
     },
   );
 
-  testWidgets('🔴 на 19-м до партии — карточка правила «время на таблицу»', (
+  testWidgets('новый 19-й показывает 8×8 без старой карточки таймера', (
     tester,
   ) async {
     await tester.runAsync(LevelRules.load);
@@ -360,8 +410,8 @@ void main() {
     await tester.pump();
     expect(
       find.text(L.t('lr_schulte_table_timelimit_title')),
-      findsOneWidget,
-      reason: 'новая механика объявлена до партии, как у остальных игр с правилами уровня',
+      findsNothing,
+      reason: 'старая карточка таймера не относится к новой лестнице',
     );
   });
 }

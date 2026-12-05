@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 import 'l10n.dart';
+import 'profile_order.dart';
 import 'shared_state.dart';
 
 /// 🔴 ПРОФИЛИ — ВЫГРУЗКА ЖИВОГО TS, А НЕ КОПИЯ (задача eae0879c).
@@ -44,15 +45,16 @@ class Profile {
 class Profiles {
   static bool allProfilesAllGames = true;
 
-  Profiles._(this.list, this.games, this.flags);
+  Profiles._(this.list, this.games, this.flags, this.catalogPlaylists);
 
   final List<Profile> list;
 
   /// Игра из списка профиля → ключ имени и категория (значок в листе деталей).
   final Map<String, Map<String, dynamic>> games;
   final Map<String, dynamic> flags;
+  final Map<String, dynamic> catalogPlaylists;
 
-  static Profiles empty = Profiles._(const [], const {}, const {});
+  static Profiles empty = Profiles._(const [], const {}, const {}, const {});
   static Profiles current = empty;
 
   int get publicGameCount => (flags['PUBLIC_GAME_COUNT'] as num?)?.toInt() ?? 0;
@@ -71,9 +73,14 @@ class Profiles {
   static Profiles parse(String raw) {
     final j = (jsonDecode(raw) as Map).cast<String, dynamic>();
     return Profiles._(
-      [for (final p in (j['profiles'] as List? ?? const [])) Profile((p as Map).cast<String, dynamic>())],
+      [
+        for (final p in (j['profiles'] as List? ?? const []))
+          if (!ProfileOrder.retired.contains((p as Map)['id']))
+            Profile(p.cast<String, dynamic>()),
+      ],
       {for (final e in ((j['games'] as Map?) ?? const {}).entries) '${e.key}': (e.value as Map).cast<String, dynamic>()},
       ((j['flags'] as Map?) ?? const {}).cast<String, dynamic>(),
+      ((j['catalogPlaylists'] as Map?) ?? const {}).cast<String, dynamic>(),
     );
   }
 

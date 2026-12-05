@@ -48,6 +48,8 @@ import 'dart:math';
 
 import 'solver.dart';
 
+const rollAndBankSteps = 30;
+
 /// Ступень: длина трассы, порог бота, его фора и `solved` — бот играет по решению игры.
 /// Порог `null` без решения — бот не сохраняет никогда.
 ({int goal, int? botHold, int headStart, bool solved}) rollAndBankStep(int level) {

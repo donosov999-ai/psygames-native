@@ -8,6 +8,7 @@ import '../../shell/game_colors.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -15,6 +16,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'model.dart';
 
 /// ЭКРАН «НАЙДИ ДРУГУЮ» — развилка «Поиск глазами», движок MindLab `kids/find.py`.
@@ -35,7 +37,7 @@ class KidsFindScreen extends StatefulWidget {
   State<KidsFindScreen> createState() => _KidsFindScreenState();
 }
 
-enum _Phase { playing, right, result }
+enum _Phase { playing, right, settling, result }
 
 class _KidsFindScreenState extends State<KidsFindScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
@@ -48,10 +50,13 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
   int _errors = 0;
   int? _wrongAt; // клетка, по которой только что промахнулись
   bool _won = false;
+  bool _ready = false;
+  bool _countedWin = false;
+  int _attempt = 0;
   double? _left;
   // Часы партии (lib/shell/game_clock.dart): стоят под паузой, разбором и в фоне.
   GameTimer? _tick, _next;
-  int _startedMs = gameNow();
+  int _startedMs = 0;
 
   @override
   void initState() {
@@ -64,7 +69,10 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    setState(_newLevel);
+    setState(() {
+      _ready = true;
+      if (!showPersonalGameHome(true)) _newLevel();
+    });
   }
 
   @override
@@ -76,14 +84,37 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
   }
 
   void _newLevel() {
-    // Новая партия — снова зачётная: отметку разбора снимает новая раздача.
-    LessonUsed.reset();
+    _attempt += 1;
+    _answerFeedback.clear();
+    _ladder.startIndependentAttempt();
     _levelNo = _ladder.level;
     _boardNo = 0;
     _errors = 0;
     _won = false;
+    _countedWin = false;
     _startedMs = gameNow();
     _deal();
+  }
+
+  void _restart({bool play = false, int? level}) {
+    setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      LessonUsed.reset();
+      if (play || GamePreset.isWarmup || GamePreset.isTransit) {
+        _newLevel();
+      } else {
+        _attempt += 1;
+        _tick?.cancel();
+        _next?.cancel();
+        _answerFeedback.clear();
+        _board = null;
+      }
+    });
+  }
+
+  void _finishAction() {
+    final openedNext = _countedWin && _ladder.lastUnlock?.from == _levelNo;
+    _restart(play: true, level: openedNext ? null : _levelNo);
   }
 
   void _deal() {
@@ -111,7 +142,7 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
 
   void _tap(int i) {
     final b = _board;
-    if (b == null || _phase != _Phase.playing) return;
+    if (b == null || _phase != _Phase.playing || isGameHeld()) return;
     if (i == b.target) {
       unawaited(_answerFeedback.show('answer', 'answer'));
       setState(() => _phase = _Phase.right);
@@ -131,7 +162,7 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
   }
 
   Future<void> _advance() async {
-    if (!mounted) return;
+    if (!mounted || _phase == _Phase.settling || _phase == _Phase.result) return;
     _tick?.cancel();
     if (_boardNo + 1 < findBoards) {
       setState(() {
@@ -151,16 +182,50 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
       'boards': findBoards,
     };
     final score = math.max(0, (findBoards - _errors) * 100);
+    final attempt = _attempt;
+    setState(() => _phase = _Phase.settling);
+    var counted = false;
     if (passed) {
-      await _ladder.win(score: score, timeSeconds: seconds, errors: _errors, details: details);
+      counted = await _ladder.win(score: score, timeSeconds: seconds, errors: _errors, details: details);
     } else {
       await _ladder.fail(score: score, timeSeconds: seconds, errors: _errors, details: details);
     }
-    if (!mounted) return;
+    if (!mounted || attempt != _attempt) return;
     setState(() {
       _won = passed;
+      _countedWin = counted;
       _phase = _Phase.result;
     });
+  }
+
+  Widget _setup() {
+    final level = _ladder.level;
+    final params = findLevelFor(level);
+    // This game saves the player's level, not unfinished rounds. Draw a
+    // repeatable, unmarked example from the same rules without using play RNG.
+    final preview = FindBoard.deal(level, math.Random(1709 + level));
+    return GameShell(
+      title: L.t('kidsFind'),
+      allowPause: false,
+      startAction: GameStartAction(onTap: () => setState(_newLevel)),
+      field: (context, h) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          GameSetupLead.ranked(
+            slug: 'kids-find',
+            icon: Icons.search,
+            preview: _BoardArt(key: ValueKey('kf-preview-$level'), board: preview),
+            ladder: _ladder,
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
+          Text(L.t('kidsFindDesc'), style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 8),
+          Text('${L.t('gridSize')}: ${params.side} × ${params.side}'),
+          if (params.seconds case final seconds?)
+            Text('${L.t('time')}: ${seconds.toStringAsFixed(seconds == seconds.round() ? 0 : 1)} ${L.t('secShort')}'),
+        ],
+      ),
+    );
   }
 
   /// РАЗБОР — ПРИЁМ ПО ОСИ ДОСКИ: цвет выскакивает сам, если окинуть поле целиком;
@@ -179,10 +244,13 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final b = _board;
-    if (b == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (b == null) return _setup();
     return GameShell(
       title: L.t('kidsFind'),
+      allowPause: _phase != _Phase.result || GamePreset.isWarmup,
+      playLevel: (level) async => _restart(level: level),
       onLesson: _phase == _Phase.playing
           ? () => openDemoLesson(context, title: L.t('kidsFind'), trials: _demoTrials())
           : null,
@@ -202,11 +270,14 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
         if (_phase == _Phase.result) {
           return SizedBox(
             height: h,
-            child: LevelResult(
+            child: LevelResult.rankedRound(
               passed: _won,
-              level: _levelNo,
+              countedWin: _countedWin,
+              playedLevel: _levelNo,
+              ladder: _ladder,
               score: '${L.t('errors')} $_errors',
-              onNext: () => setState(_newLevel),
+              next: _finishAction,
+              settings: _restart,
             ),
           );
         }
@@ -252,7 +323,7 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
       }),
         ),
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_newLevel)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart(play: true, level: _levelNo)),
       ],
     );
   }
@@ -261,11 +332,11 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
   String _label(FindItem m) => '${m.color.name} ${m.shape.name} ${m.size.name}';
 }
 
-/// Рисунок шага разбора: та же доска теми же фигурами, другая обведена.
+/// Нативное превью игроку; только разбор может выделять ответ.
 class _BoardArt extends StatelessWidget {
-  const _BoardArt({required this.board, required this.mark});
+  const _BoardArt({super.key, required this.board, this.mark});
   final FindBoard board;
-  final int mark;
+  final int? mark;
 
   @override
   Widget build(BuildContext context) => FittedBox(

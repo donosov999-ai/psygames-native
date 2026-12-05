@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/game_preset.dart';
-import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
@@ -20,6 +19,8 @@ import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
+import '../counting_common/mode_setup.dart';
 import 'model.dart';
 
 /// «Быстрый счёт» на общем каркасе: точки вспыхивают, надо назвать сколько.
@@ -73,6 +74,8 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
   bool get _lureShown => _decoys && _flashNo != _ownAt;
   int? _picked;
   bool _won = false;
+  bool _countedWin = false;
+  int _attempt = 0;
   /// Сыгранный уровень — для общего итога: после победы лестница уже на следующем.
   int _levelPlayed = 1;
 
@@ -108,14 +111,12 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
       _ready = true;
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (GamePreset.autostart) _startTrial();
+    if (!showPersonalGameHome(true)) _begin();
   }
 
   void _reset() {
-    // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
-    // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
-    // сброса один открытый разбор выключал бы рост уровня во всех играх.
-    LessonUsed.reset();
+    _attempt += 1;
+    _feedback.clear();
     _timer?.cancel();
     _params = levelParams(_ladder.level);
     _phase = _Phase.ready;
@@ -124,6 +125,33 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
     _wrong = 0;
     _picked = null;
     _won = false;
+    _countedWin = false;
+    _boss = null;
+    _flashCounts = const [];
+  }
+
+  void _begin() {
+    if (_phase != _Phase.ready || isGameHeld()) return;
+    _ladder.startIndependentAttempt();
+    _startTrial();
+  }
+
+  void _restart({bool play = false, int? level}) {
+    setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      LessonUsed.reset();
+      _reset();
+    });
+    if (play || GamePreset.isWarmup || GamePreset.isTransit) _begin();
+  }
+
+  void _next() {
+    final newlyUnlocked = _countedWin && _ladder.lastUnlock?.from == _levelPlayed;
+    final target = newlyUnlocked ? _ladder.level : _levelPlayed;
+    _restart(
+      play: !LevelRules.cardDue(widget.state, 'quick_count', target),
+      level: newlyUnlocked ? null : target,
+    );
   }
 
   void _startTrial() {
@@ -182,7 +210,8 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
   }
 
   Future<void> _answer(int value) async {
-    if (_phase != _Phase.answer || _feedback.busy) return;
+    if (_phase != _Phase.answer || _trial >= trialsPerRound || _feedback.busy) return;
+    final attempt = _attempt;
     final right = value == _n;
     setState(() {
       _picked = value;
@@ -196,7 +225,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
     // Отклик ПОСЛЕ ответа (правило 13.11): выбранное загорается ✓/✗, при ошибке верное — ✓; 600 мс на
     // кнопках ответа, потом следующая проба. Таймера пробы в фазе ответа нет — паузе нечего съедать.
     await _feedback.show(value, _n);
-    if (!mounted) return;
+    if (!mounted || attempt != _attempt) return;
     if (_trial < trialsPerRound) {
       _startTrial();
       return;
@@ -206,15 +235,24 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «тапни только зелёный».
     final played = _ladder.level;
     bool? boss;
+    var counted = false;
     if (won) {
-      boss = await BossRound.winThenBoss(context, _ladder,
-          type: BossType.gonogo, color: const Color(0xFFF7971E));
+      final result = await BossRound.countedWinThenBoss(
+        context,
+        _ladder,
+        type: BossType.gonogo,
+        color: const Color(0xFFF7971E),
+        win: () => _ladder.win(stars: LevelLadder.starsForErrors(_wrong)),
+      );
+      counted = result.counted;
+      boss = result.boss;
     } else {
       await _ladder.fail();
     }
-    if (!mounted) return;
+    if (!mounted || attempt != _attempt) return;
     setState(() {
       _won = won;
+      _countedWin = counted;
       _boss = boss;
       _levelPlayed = played;
       _phase = _Phase.result;
@@ -234,10 +272,11 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
       case _Phase.answer:
         return L.t('quickCountAnswerHint');
       case _Phase.result:
+        if (_won || GamePreset.isWarmup || GamePreset.isTransit) {
+          return '${L.t('hud_correct')}: $_correct/$trialsPerRound';
+        }
         final accuracy = (_correct / trialsPerRound * 100).round();
-        return _won
-            ? L.f('qcResultWin', {'p': '$accuracy'})
-            : L.f('qcResultFail', {'p': '$accuracy', 'need': '${passAccuracyPercent.round()}'});
+        return L.f('qcResultFail', {'p': '$accuracy', 'need': '${passAccuracyPercent.round()}'});
     }
   }
 
@@ -251,20 +290,71 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
         DemoTrial(text: '', rule: L.t('teachCountGroups')),
       ];
 
+  void _openLesson() => openDemoLesson(context, title: _title, trials: _demoTrials());
+
+  Widget _ownColorLegend(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Flexible(
+        child: Text(L.t('qcOwnColorHint'), key: const Key('строка'),
+          style: Theme.of(context).textTheme.bodyMedium),
+      ),
+      const SizedBox(width: 8),
+      Container(
+        key: const Key('образец'),
+        width: 18,
+        height: 18,
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_phase == _Phase.ready) {
+      final level = _ladder.level;
+      return CountingModeSetup(
+        title: _title,
+        slug: 'quick-count',
+        icon: Icons.bubble_chart_outlined,
+        ladder: _ladder,
+        preview: _Field(
+          key: ValueKey('quick-count-preview-$level'),
+          phase: _Phase.flash,
+          n: (_params.minN + _params.maxN) ~/ 2,
+          lure: false,
+          lureSpread: 0,
+          trial: level,
+          flashNo: 0,
+          height: 146,
+          dotR: 10,
+          preview: true,
+        ),
+        summary: '${L.t('hud_trials')}: $trialsPerRound',
+        rules: L.t('qcIntro'),
+        settings: [
+          if (_decoys)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Builder(builder: _ownColorLegend),
+            ),
+        ],
+        onPick: (level) => _restart(level: level),
+        onStart: _begin,
+        startKey: const Key('начать'),
+        onLesson: _openLesson,
+        levelRule: LevelRuleSpot(
+          gameId: 'quick_count', level: _ladder.level, state: widget.state, calm: true,
+        ),
+      );
+    }
     return GameShell(
       title: _title,
-      // Карточка правила — до первой пробы и на итоге: вспышки под ней не идут.
-      levelRule: LevelRuleSpot(
-          gameId: 'quick_count',
-          level: _ladder.level,
-          state: widget.state,
-          calm: _phase == _Phase.ready || _phase == _Phase.result),
-      onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+      onLesson: _openLesson,
+      playLevel: (level) async => _restart(level: level),
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+        HudItem(label: L.t('level'), value: '${_phase == _Phase.result ? _levelPlayed : _ladder.level}', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(label: L.t('round'), value: '${math.min(_trial + 1, trialsPerRound)}/$trialsPerRound', icon: Icons.repeat),
         HudItem(label: L.t('hud_correct'), value: '$_correct', icon: Icons.check_circle_outline),
@@ -276,16 +366,15 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
       field: (context, h) => _phase == _Phase.result
           ? SizedBox(
               height: h,
-              child: LevelResult(
+              child: LevelResult.rankedRound(
                 passed: _won,
-                level: _levelPlayed,
+                countedWin: _countedWin,
+                playedLevel: _levelPlayed,
+                ladder: _ladder,
                 score: _line,
                 details: BossOutcomeLine(_boss),
-                // Сразу в следующую пробу; на «Начать» — только если ждёт карточка нового правила уровня.
-                onNext: () {
-                  setState(_reset);
-                  if (!LevelRules.cardDue(widget.state, 'quick_count', _ladder.level)) _startTrial();
-                },
+                next: _next,
+                settings: () => _restart(),
               ),
             )
           : _Field(
@@ -299,12 +388,9 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
         dotR: dotR,
         rnd: widget.rnd,
       ),
-      auxRow: AuxBar(children: [
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
-      ]),
       toolbar: _toolbar(context),
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart()),
       ],
     );
   }
@@ -320,30 +406,12 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (_decoys && (_phase == _Phase.ready || _phase == _Phase.flash || _phase == _Phase.gap))
+        if (_decoys && (_phase == _Phase.flash || _phase == _Phase.gap))
           // С 42-го: образец СВОЕГО цвета рядом со строкой — цвет не называем словом: тема меняет его.
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(
-              child: Text(_line, key: const Key('строка'), textAlign: TextAlign.center, style: text.bodyMedium),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              key: const Key('образец'),
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
-            ),
-          ])
+          _ownColorLegend(context)
         else
           Text(_line, key: const Key('строка'), textAlign: TextAlign.center, style: text.bodyMedium),
         const SizedBox(height: 8),
-        if (_phase == _Phase.ready)
-          FilledButton.icon(
-            key: const Key('начать'),
-            onPressed: _startTrial,
-            icon: const Icon(Icons.play_arrow),
-            label: Text(L.t('start')),
-          ),
         if (_phase == _Phase.answer)
           SizedBox(
             key: const Key('ряд-ответов'),
@@ -383,6 +451,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
 /// от размера поля, а не от окна: высоту поле получает числом от каркаса.
 class _Field extends StatelessWidget {
   const _Field({
+    super.key,
     required this.phase,
     required this.n,
     required this.lure,
@@ -392,6 +461,7 @@ class _Field extends StatelessWidget {
     required this.height,
     required this.dotR,
     this.rnd,
+    this.preview = false,
   });
 
   final _Phase phase;
@@ -407,6 +477,7 @@ class _Field extends StatelessWidget {
   static const Color lureFar = Color(0xFFF97316);
   final double height, dotR;
   final math.Random? rnd;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -430,13 +501,14 @@ class _Field extends StatelessWidget {
       final color = lure ? Color.lerp(scheme.primary, lureFar, lureSpread)! : scheme.primary;
       return Center(
         child: SizedBox(
-          key: const Key('поле'),
+          key: preview ? const Key('quick-count-preview-dots') : const Key('поле'),
           width: w,
           height: fieldH,
           child: Stack(children: [
             for (var i = 0; i < dots.length; i += 1)
               Positioned(
-                key: lure ? Key('чужая$i') : Key('точка$i'),
+                key: preview ? Key('quick-count-preview-dot-$i')
+                    : lure ? Key('чужая$i') : Key('точка$i'),
                 left: dots[i].x - dotR,
                 top: dots[i].y - dotR,
                 child: Container(

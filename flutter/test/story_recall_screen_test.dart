@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/story_recall/model.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/story_recall/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -121,4 +122,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Анна Морозова'), findsWidgets);
   });
+  testWidgets('Japanese story recalls a due shared card without admitting other details', (
+    tester,
+  ) async {
+    GamePreset.set({'targetLang': 'ja', 'auto': '1'});
+    final time = DateTime(2026, 11, 28, 12);
+    final profile = LearningStore(state, now: () => time);
+    await profile.setStart('ja', 0);
+    for (final id in ['v:telescope', 'own:1', 'own:2', 'own:3', 'own:4']) {
+      expect(await profile.show((lang: 'ja', id: id)), isTrue);
+    }
+    await tester.pumpWidget(MaterialApp(
+      home: StoryRecallScreen(state: state, clock: () => time.millisecondsSinceEpoch),
+    ));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('story-text'))).data,
+      contains('望遠鏡'),
+    );
+    await tester.tap(find.byKey(const Key('story-read-done')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('story-ready')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('story-recall1')), '望遠鏡と顕微鏡');
+    await tester.tap(find.byKey(const Key('story-done')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('story-ready')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('story-recall2')), '望遠鏡と顕微鏡');
+    await tester.tap(find.byKey(const Key('story-done')));
+    await tester.pumpAndSettle();
+
+    final learning = profile.read('ja');
+    expect(learning.words, hasLength(5));
+    expect(learning.words['v:telescope']!.formRecognized, isTrue);
+    expect(learning.words['v:telescope']!.recognized, isFalse);
+    expect(learning.words['v:telescope']!.reviews, 0);
+    expect(find.textContaining('2 / 5'), findsWidgets);
+  }, skip: !languageLearningPilot);
+
 }

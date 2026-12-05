@@ -297,6 +297,24 @@ class BossRound extends StatefulWidget {
     return afterWin(context, counted: counted, playedLevel: played, type: type, color: color);
   }
 
+  /// New outcome screens need both results: a null boss does not tell them
+  /// whether the game recorded a win. A replay earns stars, not a new boss.
+  static Future<({bool counted, bool? boss})> countedWinThenBoss(
+    BuildContext context,
+    LevelLadder ladder, {
+    required BossType type,
+    required Color color,
+    Future<bool> Function()? win,
+  }) async {
+    final played = ladder.level;
+    final replay = ladder.isReplay;
+    final counted = await (win ?? ladder.win)();
+    final boss = context.mounted && !replay
+        ? await afterWin(context, counted: counted, playedLevel: played, type: type, color: color)
+        : null;
+    return (counted: counted, boss: boss);
+  }
+
   /// Развилка после победы — одна на все игры. Бой, только если победу засчитала лестница
   /// (не пресет зарядки и не партия с разбором) и сыгранный уровень кратен [every] — ровно
   /// условие веба `passed && level % BOSS_EVERY === 0`, где `passed` уже включает `!isPreset`.

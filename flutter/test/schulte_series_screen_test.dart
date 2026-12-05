@@ -205,8 +205,12 @@ void main() {
     }
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pump();
-    expect(find.byKey(const Key('schulte-series-door')), findsOneWidget, reason: 'дверь под «Начать»');
-    await tester.tap(find.byKey(const Key('schulte-series-door')));
+    final door = find.byKey(const Key('schulte-series-door'));
+    expect(door, findsOneWidget);
+    await tester.ensureVisible(door);
+    await tester.pumpAndSettle();
+    expect(door.hitTestable(), findsOneWidget);
+    await tester.tap(door.hitTestable());
     for (var i = 0; i < 10; i += 1) {
       await tester.pump(const Duration(milliseconds: 50));
     }

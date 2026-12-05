@@ -11,14 +11,17 @@
 library;
 
 import 'dart:async';
+import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_time_strip.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -28,11 +31,22 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
+import '../languages/json_asset.dart';
+import '../languages/lang_names.dart';
+import '../languages/learning_course.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import 'learning_pairs.dart';
 import 'lesson.dart';
 import 'model.dart';
 
 class WordPairsScreen extends StatefulWidget {
-  const WordPairsScreen({super.key, required this.state, this.content, this.mode = 'random'});
+  const WordPairsScreen({
+    super.key,
+    required this.state,
+    this.content,
+    this.mode = 'random',
+  });
 
   final SharedState state;
 
@@ -47,6 +61,8 @@ class WordPairsScreen extends StatefulWidget {
 class _WordPairsScreenState extends State<WordPairsScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
+  bool _settled = false;
+  bool _counted = false;
   WordPairsContent? _content;
   WordPairsSession? _session;
 
@@ -54,7 +70,21 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   WordPairsSession? get session => _session;
   bool _booting = true;
   int _leftMs = 0;
-  Timer? _timer;
+  final _attemptTime = GameAttemptTime();
+  GameTimer? _timer;
+  bool _starting = false;
+  bool _practice = false;
+  final _recognitionWrites = <Future<void>>[];
+  bool get _shared => languageLearningPilot && widget.content == null;
+  bool get _study => _shared && _mode == 'translation';
+  late final _learning = LearningStore(widget.state, now: DateTime.now);
+  List<Map<String, String>> _catalog = const [];
+  LangNames _names = LangNames.empty;
+
+  String get _anchor {
+    final anchor = learningAnchor(widget.state);
+    return anchor != _target ? anchor : (_target == 'en' ? 'ru' : 'en');
+  }
 
   /// Режим и язык перевода. 🔴 До 30.09.2026 режим приходил только параметром, а перехват строит
   /// экран без него — «Перевод» в приложении был НЕДОСТИЖИМ, шаг зарядки с mode=translation
@@ -70,13 +100,20 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   String get _poolKey => 'word_pairs_${_mode}_${L.locale}';
 
   /// Языки перевода: со словарём и не язык интерфейса.
-  List<({String code, String name})> get _targets =>
-      [for (final l in _content?.targetLanguages ?? const <({String code, String name})>[]) if (l.code != L.locale) l];
+  List<({String code, String name})> get _targets => [
+    for (final l
+        in _content?.targetLanguages ?? const <({String code, String name})>[])
+      if (_shared || l.code != L.locale) l,
+  ];
 
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'word_pairs', store: SharedLevelStore(widget.state), maxLevel: 15);
+    _ladder = LevelLadder(
+      gameId: 'word_pairs',
+      store: SharedLevelStore(widget.state),
+      maxLevel: 15,
+    );
     _boot();
   }
 
@@ -88,11 +125,20 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   }
 
   Future<void> _boot() async {
-    final content = widget.content ??
-        WordPairsContent.fromJsonStrings(
-          await rootBundle.loadString('assets/word-pairs.json'),
-          await rootBundle.loadString('assets/vocab/translation-vocab.json'),
+    final content =
+        widget.content ??
+        WordPairsContent.fromJson(
+          await loadJsonAsset('assets/word-pairs.json') as Map,
+          _shared
+              ? const []
+              : await loadJsonAsset('assets/vocab/translation-vocab.json')
+                    as List,
         );
+    if (_shared) {
+      _catalog = await loadLearningVocabulary();
+      _names = await LangNames.load();
+      await _learning.loadCourse();
+    }
     await _ladder.load();
     if (!mounted) return;
     setState(() {
@@ -103,7 +149,11 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       final fallback = L.locale == 'en' ? 'es' : 'en';
       final t = GamePreset.str('targetLang', fallback);
       final codes = _targets.map((l) => l.code).toList();
-      _target = codes.contains(t) ? t : (codes.contains(fallback) ? fallback : (codes.isEmpty ? fallback : codes.first));
+      _target = codes.contains(t)
+          ? t
+          : (codes.contains(fallback)
+                ? fallback
+                : (codes.isEmpty ? fallback : codes.first));
     });
     // Шаг зарядки стартует сам (как в вебе: useAutostartWhenReady).
     if (mounted && GamePreset.autostart) await _start();
@@ -111,45 +161,156 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
 
   /// Запас лежит в общем хранилище каркаса — там же, где его видит веб-половина.
   List<String> _readSeen() =>
-      widget.state.get(_poolKey)?.split('\u0001').where((x) => x.isNotEmpty).toList() ?? const [];
+      widget.state
+          .get(_poolKey)
+          ?.split('\u0001')
+          .where((x) => x.isNotEmpty)
+          .toList() ??
+      const [];
 
-  Future<void> _writeSeen(List<String> seen) => widget.state.set(_poolKey, seen.join('\u0001'));
+  Future<void> _writeSeen(List<String> seen) =>
+      widget.state.set(_poolKey, seen.join('\u0001'));
 
-  Future<void> _start() async {
-    final c = _content;
-    if (c == null) return;
-    _answerFeedback.clear();
-    final level = _ladder.level;
-    final preset = GamePreset.isPreset;
-    final built = WordPairsSession.build(
-      content: c,
+  List<LearningWordPair> _choosePairs(int count, {String? workoutId}) =>
+      selectLearningWordPairs(
+        vocabulary: _catalog,
+        store: _learning,
+        anchor: _anchor,
+        target: _target,
+        count: count,
+        workoutId: workoutId,
+      );
+
+  List<WordPair> _wordPairs(List<LearningWordPair> chosen) => [
+    for (final (index, pair) in chosen.indexed)
+      WordPair(id: index, left: pair.left, right: pair.right, wordId: pair.id),
+  ];
+
+  List<WordPair> _previewPairs(WordPairsContent content) {
+    const count = 2;
+    if (_study) {
+      // Illustrate both selected languages without consulting or spending the
+      // student's review queue.
+      final samples = <WordPair>[];
+      for (final entry in _catalog) {
+        final left = entry[_anchor]?.trim();
+        final right = entry[_target]?.trim();
+        if (left == null || left.isEmpty || right == null || right.isEmpty) continue;
+        if (samples.any((pair) => pair.left == left || pair.right == right)) continue;
+        samples.add(WordPair(id: samples.length, left: left, right: right));
+        if (samples.length == count) break;
+      }
+      return samples;
+    }
+    return WordPairsSession.build(
+      content: content,
       locale: L.locale,
       targetLocale: _target,
       mode: _mode,
-      level: level,
-      seen: _readSeen(),
-      // Шаг зарядки: число пар из шага, но не выше уровня + 1 (веб: capPresetByLevel).
-      pairCount: preset
-          ? capPresetByLevel(
-              want: GamePreset.num('pairCount', 10),
-              atLevel: wordPairsLevelParams(level).pairCount,
-              atTop: level >= 15,
-            )
-          : null,
-    );
-    await _writeSeen(built.seen);
-    if (!mounted) return;
+      level: _ladder.level,
+      seen: const [],
+      pairCount: count,
+      random: Random(600 + _ladder.level),
+    ).session.pairs;
+  }
+
+  Future<void> _start() async {
+    if (_starting || _content == null) return;
+    _starting = true;
+    try {
+      await _startRound();
+    } finally {
+      _starting = false;
+    }
+  }
+
+  bool _matchesStudy(String target) =>
+      _study &&
+      _target == target &&
+      _learning.profile == widget.state.activeProfile;
+
+  Future<void> _startRound() async {
+    final level = _ladder.level;
+    final preset = GamePreset.isPreset;
+    final params = wordPairsLevelParams(level);
+    final count = preset
+        ? capPresetByLevel(
+            want: GamePreset.num('pairCount', 10),
+            atLevel: params.pairCount,
+            atTop: level >= 15,
+          )
+        : params.pairCount;
+    final target = _target;
+    final bool study = _study;
+    final WordPairsSession session;
+    if (study) {
+      final ready = await prepareLearning(
+        context: context,
+        store: _learning,
+        languages: [target],
+        anchor: _anchor,
+        vocabulary: _catalog,
+        names: _names,
+        auto: GamePreset.autostart,
+      );
+      if (!mounted || !ready || !_matchesStudy(target)) return;
+      final workoutId = learningWorkoutId(GamePreset.flag('bilingual'));
+      final chosen = _choosePairs(count, workoutId: workoutId);
+      if (chosen.isEmpty || GamePreset.isTransit && chosen.length < count) {
+        showLearningEmpty(context);
+        return;
+      }
+      final admitted = <LearningWordPair>[];
+      for (final pair in chosen) {
+        if (!mounted || !_matchesStudy(target)) return;
+        if (await _learning.show((
+          lang: target,
+          id: pair.id,
+        ), runId: workoutId)) {
+          admitted.add(pair);
+        }
+      }
+      if (!mounted || !_matchesStudy(target)) return;
+      if (admitted.isEmpty || GamePreset.isTransit && admitted.length < count) {
+        showLearningEmpty(context);
+        return;
+      }
+      session = WordPairsSession(
+        pairs: _wordPairs(admitted),
+        level: level,
+        memorizeMs: params.perPairMs * admitted.length,
+      );
+    } else {
+      final built = WordPairsSession.build(
+        content: _content!,
+        locale: L.locale,
+        targetLocale: target,
+        mode: _mode,
+        level: level,
+        seen: _readSeen(),
+        pairCount: count,
+      );
+      await _writeSeen(built.seen);
+      if (!mounted) return;
+      session = built.session;
+    }
+    _answerFeedback.clear();
+    _attemptTime.restart();
     setState(() {
-      _session = built.session;
-      _leftMs = built.session.memorizeMs;
+      _session = session;
+      _settled = false;
+      _counted = false;
+      _leftMs = session.memorizeMs;
       _unlimited = preset;
+      _practice = study && session.pairs.length < count;
+      _recognitionWrites.clear();
     });
     _timer?.cancel();
-    if (preset) return;   // без лимита: показ кончается кнопкой «Проверить»
-    _timer = Timer.periodic(const Duration(milliseconds: 200), (t) {
+    if (preset) return; // без лимита: показ кончается кнопкой «Проверить»
+    _timer = gameInterval(const Duration(milliseconds: 200), () {
       final s = _session;
       if (!mounted || s == null || s.phase != WordPairsPhase.memorize) {
-        t.cancel();
+        _timer?.cancel();
         return;
       }
       // 🔴 Пауза каркаса и разбор — страницы поверх игры: пока экран не текущий, показ не тает.
@@ -158,30 +319,77 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       if (route != null && !route.isCurrent) return;
       setState(() => _leftMs -= 200);
       if (_leftMs <= 0) {
-        t.cancel();
+        _timer?.cancel();
         setState(s.startMatching);
       }
     });
   }
 
   Future<void> _finish(WordPairsSession s) async {
+    _attemptTime.stop();
+    final timeSeconds = _attemptTime.seconds;
+    final practice = _practice;
+    final mode = _mode;
+    final details = _study
+        ? <String, Object?>{
+            'target_lang': _target,
+            'pair_count': s.pairs.length,
+            if (practice) 'practice': true,
+          }
+        : null;
+    if (_recognitionWrites.isNotEmpty) await Future.wait(_recognitionWrites);
+    if (!mounted || !identical(_session, s)) return;
+    var counted = false;
     if (s.passed) {
-      await _ladder.win(score: s.score, errors: s.errors, mode: _mode);
+      counted = await _ladder.win(
+        score: s.score,
+        timeSeconds: timeSeconds,
+        errors: s.errors,
+        mode: mode,
+        advance: !practice,
+        details: details,
+      );
     } else {
-      await _ladder.fail(score: s.score, errors: s.errors, mode: _mode);
+      await _ladder.fail(
+        score: s.score,
+        timeSeconds: timeSeconds,
+        errors: s.errors,
+        mode: mode,
+        advance: !practice,
+        details: details,
+      );
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_session, s)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   void _tap(void Function(WordPairsSession s) action) {
     final s = _session;
-    if (s == null) return;
+    if (s == null || s.phase != WordPairsPhase.match) return;
     final matched = s.matched.length;
     final errors = s.errors;
     setState(() => action(s));
     if (s.matched.length > matched || s.errors > errors) {
       final right = s.matched.length > matched;
-      unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+      if (right && !LessonUsed.inRound) {
+        final id = s.pairs[s.matched.last].wordId;
+        if (id != null) {
+          _recognitionWrites.add(
+            _learning.answer(
+              (lang: _target, id: id),
+              WordEvidence.recognition,
+              true,
+            ),
+          );
+        }
+      }
+      unawaited(
+        _answerFeedback.show('answer', right ? 'answer' : null, right: right),
+      );
     }
     if (s.phase == WordPairsPhase.result) _finish(s);
   }
@@ -209,6 +417,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   List<WordPair> _lessonPairs() {
     final s = _session;
     if (s != null) return s.pairs;
+    if (_study) return _wordPairs(_choosePairs(showPairs));
     final c = _content;
     if (c == null) return const [];
     return WordPairsSession.build(
@@ -235,10 +444,11 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         board: (context, side, i) {
           final card = steps[i.clamp(0, steps.length - 1)].payload as PairsCard;
           final scheme = Theme.of(context).colorScheme;
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          final focus = card.pair;
+          return ListView(
+            shrinkWrap: true,
             children: [
-              for (var k = 0; k < shown.length; k += 1)
+              for (final k in focus == null ? Iterable<int>.generate(shown.length) : [focus])
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                   child: DecoratedBox(
@@ -248,16 +458,24 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      child: Text(
-                        // ⚠️ На проверке второе слово ЗАКРЫТО: открытое не
-                        // проверяет ничего — человек прочитал бы ответ.
-                        card.pair == k && !card.open
-                            ? '${shown[k].left}  →  ?'
-                            : '${shown[k].left}  →  ${shown[k].right}',
+                      child: DefaultTextStyle(
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: card.pair == k ? FontWeight.w800 : FontWeight.w500,
                           color: card.pair == k ? scheme.onPrimaryContainer : scheme.onSurface,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(shown[k].left, textAlign: TextAlign.end)),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 8),
+                              child: Text('→'),
+                            ),
+                            Expanded(
+                              // The answer stays hidden during recall.
+                              child: Text(card.pair == k && !card.open ? '?' : shown[k].right),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -280,13 +498,28 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       );
     }
     final s = _session;
+    final home = showPersonalGameHome(s == null);
     return GameShell(
+      timeProgress: s != null && s.phase == WordPairsPhase.memorize && !_unlimited
+          ? GameTimeProgress.fromRemaining(
+              remainingMs: _leftMs,
+              totalMs: s.memorizeMs,
+            )
+          : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'word_pairs', level: _ladder.level, state: widget.state, calm: s == null || s.phase == WordPairsPhase.rules || s.phase == WordPairsPhase.result),
       title: L.t('wordPairs'),
       onLesson: _openLesson,
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const ValueKey('wp-start'), onTap: _start) : null,
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+        if (_practice && s != null)
+          HudItem(
+            label: L.t('pgStudyPractice'),
+            value: '${s.pairs.length}',
+            icon: Icons.school_outlined,
+          ),
         HudItem(
           label: L.t('label_found'),
           value: s == null ? '0' : '${s.matched.length}/${s.pairs.length}',
@@ -310,7 +543,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       auxRow: AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _start),
       ]),
-      toolbar: _toolbar(s),
+      toolbar: home ? null : _toolbar(s),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _start),
       ],
@@ -321,10 +554,36 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     final scheme = Theme.of(context).colorScheme;
     if (s == null) {
       final targets = _targets;
+      final home = showPersonalGameHome(true);
+      final samples = home ? _previewPairs(_content!) : const <WordPair>[];
       return _Pad(
         height: h,
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (home)
+              GameSetupLead.ranked(
+                slug: 'word-pairs',
+                icon: Icons.link,
+                ladder: _ladder,
+                preview: samples.isEmpty
+                    ? null
+                    : Padding(
+                        key: ValueKey('wp-setup-${_ladder.level}-$_mode-$_target'),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final (i, pair) in samples.indexed) ...[
+                              if (i > 0) const SizedBox(height: 6),
+                              _MemorizePairTile(pair: pair, compact: true),
+                            ],
+                          ],
+                        ),
+                      ),
+                onPick: (level) {
+                  if (!_starting) setState(() => _ladder.selectForSetup(level));
+                },
+              ),
             Text(L.t('desc_word_pairs_rules'), textAlign: TextAlign.center),
             const SizedBox(height: 14),
             Text(L.t('mode'), style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -334,15 +593,19 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
                 key: const ValueKey('wp-mode-random'),
                 label: Text(L.t('label_random_pairs')),
                 selected: _mode == 'random',
-                onSelected: (_) => setState(() => _mode = 'random'),
+                onSelected: (_) {
+                  if (!_starting) setState(() => _mode = 'random');
+                },
               ),
               // Перевод — только если словарь есть хоть на одном языке, кроме языка интерфейса.
-              if (targets.isNotEmpty && (_content?.vocab.isNotEmpty ?? false))
+              if (targets.isNotEmpty && (_shared || (_content?.vocab.isNotEmpty ?? false)))
                 ChoiceChip(
                   key: const ValueKey('wp-mode-translation'),
                   label: Text(L.t('label_translation')),
                   selected: _mode == 'translation',
-                  onSelected: (_) => setState(() => _mode = 'translation'),
+                  onSelected: (_) {
+                    if (!_starting) setState(() => _mode = 'translation');
+                  },
                 ),
             ]),
             if (_mode == 'translation' && targets.isNotEmpty) ...[
@@ -358,9 +621,16 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
                     for (final l in targets)
                       DropdownMenuItem(value: l.code, key: ValueKey('wp-target-${l.code}'), child: Text(l.name)),
                   ],
-                  onChanged: (v) => setState(() => _target = v ?? _target),
+                  onChanged: (v) {
+                    if (!_starting && v != null) setState(() => _target = v);
+                  },
                 ),
               ]),
+              if (_study)
+                Text(
+                  L.f('pgStudyReferenceLanguage', {'value1': _names.name(_anchor)}),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
             ],
           ]),
         ),
@@ -369,27 +639,13 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     if (s.phase == WordPairsPhase.memorize) {
       return _Pad(
         height: h,
-        child: Column(children: [
+        child: CenteredGameField.list(children: [
           Text(L.t('label_memorize_word_pairs'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          Expanded(
-            child: ListView.separated(
-              itemCount: s.pairs.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 6),
-              itemBuilder: (context, i) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Flexible(child: Text(s.pairs[i].left, style: const TextStyle(fontWeight: FontWeight.w600))),
-                  const Icon(Icons.arrow_forward, size: 16),
-                  Flexible(child: Text(s.pairs[i].right, textAlign: TextAlign.right)),
-                ]),
-              ),
-            ),
-          ),
+          for (final (i, pair) in s.pairs.indexed) ...[
+            if (i > 0) const SizedBox(height: 6),
+            _MemorizePairTile(pair: pair),
+          ],
         ]),
       );
     }
@@ -397,12 +653,16 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     if (s.phase == WordPairsPhase.result) {
       return SizedBox(
         height: h,
-        child: LevelResult(
+        child: LevelResult.rankedRound(
           passed: s.passed,
-          level: s.level,
+          playedLevel: s.level,
+          ladder: _ladder,
+          countedWin: _counted,
+          settled: _settled,
+          personal: !_practice,
           score: '${L.t('errors')}: ${s.errors} · ${L.t('score')}: ${s.score}',
-          onNext: _start,
-          onSettings: () {
+          next: _start,
+          settings: () {
             _timer?.cancel();
             setState(() => _session = null);
           },
@@ -412,33 +672,35 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     // Соединение: слева — показанные слова, справа — те же пары вразнобой.
     return _Pad(
       height: h,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: ListView(children: [
-            for (final p in s.pairs)
-              _Word(
-                key: ValueKey('wp-left-${p.id}'),
-                text: p.left,
-                done: s.matched.contains(p.id),
-                selected: s.selectedLeft == p.id,
-                onTap: () => _tap((x) => x.tapLeft(p.id)),
-              ),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: ListView(children: [
-            for (final word in s.right)
-              _Word(
-                key: ValueKey('wp-right-$word'),
-                text: word,
-                done: s.pairs.any((p) => p.right == word && s.matched.contains(p.id)),
-                selected: s.selectedRight == word,
-                onTap: () => _tap((x) => x.tapRight(word)),
-              ),
-          ]),
-        ),
-      ]),
+      child: CenteredGameField(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(children: [
+              for (final p in s.pairs)
+                _Word(
+                  key: ValueKey('wp-left-${p.id}'),
+                  text: p.left,
+                  done: s.matched.contains(p.id),
+                  selected: s.selectedLeft == p.id,
+                  onTap: () => _tap((x) => x.tapLeft(p.id)),
+                ),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(children: [
+              for (final word in s.right)
+                _Word(
+                  key: ValueKey('wp-right-$word'),
+                  text: word,
+                  done: s.pairs.any((p) => p.right == word && s.matched.contains(p.id)),
+                  selected: s.selectedRight == word,
+                  onTap: () => _tap((x) => x.tapRight(word)),
+                ),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 
@@ -465,6 +727,41 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       ));
     }
     return null;
+  }
+}
+
+class _MemorizePairTile extends StatelessWidget {
+  const _MemorizePairTile({required this.pair, this.compact = false});
+
+  final WordPair pair;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget word(String text, TextAlign align, {TextStyle? style}) => Expanded(
+      child: Text(
+        text,
+        textAlign: align,
+        style: style,
+        maxLines: compact ? 2 : null,
+        overflow: compact ? TextOverflow.ellipsis : null,
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        word(pair.left, TextAlign.start, style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(width: 8),
+        Icon(Icons.arrow_forward, size: 16, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 8),
+        word(pair.right, TextAlign.end),
+      ]),
+    );
   }
 }
 

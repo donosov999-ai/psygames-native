@@ -71,7 +71,8 @@ function шагиПоставки(): Шаг[] {
 /** Что написано в вопросе пропуска, когда идёт этот шаг. */
 function вопросПропуска(шаг: Шаг): string {
   const steps = [{ game_id: 'schulte', game_route: '/games/schulte' }, { ...шаг, difficulty: 'easy', est_duration_sec: 90 }];
-  mockWarmup = { active: true, meta: { steps }, currentIdx: 1, currentStep: steps[1], skipCurrent: () => {} };
+  mockWarmup = { active: true, meta: { steps }, currentIdx: 1, currentStep: steps[1],
+    owner: () => ({ run_id: 'run', step_idx: 1, attempt_id: 'attempt' }), skipCurrent: () => {} };
   let tr!: TestRenderer.ReactTestRenderer;
   act(() => {
     tr = TestRenderer.create(
@@ -131,12 +132,12 @@ describe('имя шага серии — по режиму', () => {
   });
 
   it('🔴 каркас: вопрос пропуска называет «Трубы», а не «Чёт-нечет»', () => {
-    expect(вопросПропуска({ game_id: 'puzzles', game_route: '/games/puzzles', mode: 'Net' })).toBe('skipGameNamed puzzlesNet?');
-    expect(вопросПропуска({ game_id: 'puzzles', game_route: '/games/puzzles', mode: 'Train Tracks' })).toBe('skipGameNamed puzzlesTracks?');
+    expect(вопросПропуска({ game_id: 'puzzles', game_route: '/games/puzzles', mode: 'Net' })).toBe('puzzlesNet');
+    expect(вопросПропуска({ game_id: 'puzzles', game_route: '/games/puzzles', mode: 'Train Tracks' })).toBe('puzzlesTracks');
   });
 
   it('каркас: обычная игра в серии названа как прежде', () => {
     expect(вопросПропуска({ game_id: 'schulte_table', game_route: '/games/schulte', mode: '5x5' }))
-      .toBe(`skipGameNamed ${GAMES.find((g) => g.id === 'schulte_table')!.nameKey}?`);
+      .toBe(GAMES.find((g) => g.id === 'schulte_table')!.nameKey);
   });
 });

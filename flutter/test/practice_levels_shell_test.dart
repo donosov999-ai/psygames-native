@@ -16,6 +16,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -88,6 +89,38 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       expect(LevelLadder.current?.level, 3, reason: 'подход — на уровне проще');
       expect(state.get(SharedState.levelKey(game, 'nzt48')), '4', reason: 'личный уровень не опущен (c3f27cd6)');
+    });
+  }
+
+  for (final (flavor, game) in const [
+    (PauseFlavor.hub, 'pause'),
+    (PauseFlavor.breathing, 'breathing'),
+    (PauseFlavor.eyeGym, 'eye_gym'),
+  ]) {
+    testWidgets('$game: passive preview, actual stars and one Start action', (t) async {
+      final levelKey = SharedState.levelKey(game, 'nzt48');
+      final starsKey = 'psygames_${game}_stars_nzt48';
+      await open(t, flavor, {
+        'psygames_active_profile': 'nzt48',
+        levelKey: '4',
+        'psygames_${game}_best_nzt48': '4',
+        starsKey: '{"3":2}',
+      });
+      final preview = find.byType(GameSetupPreview);
+      final trail = find.byKey(const Key('setup-level-trail'));
+      final start = find.byKey(const Key('pause-start'));
+      expect(find.byKey(const Key('practice-native-preview')), findsOneWidget);
+      expect(find.byKey(const Key('setup-level-stars-3')), findsOneWidget);
+      expect(t.getBottomLeft(preview).dy, lessThan(t.getTopLeft(trail).dy));
+      expect(t.getBottomLeft(trail).dy, lessThan(t.getTopLeft(start).dy));
+      await t.pump(const Duration(seconds: 10));
+      expect(t.state<PauseScreenState>(find.byType(PauseScreen)).phase, PausePhase.config);
+      expect(state.get(levelKey), '4');
+      await t.tap(start);
+      await t.pump();
+      expect(preview, findsNothing);
+      expect(t.state<PauseScreenState>(find.byType(PauseScreen)).phase, PausePhase.playing);
+      expect(state.get(levelKey), '4');
     });
   }
 

@@ -15,6 +15,7 @@ import 'package:psygames_flutter/games/mnemonics/model.dart';
 import 'package:psygames_flutter/games/mnemonics/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/lesson_player.dart';
@@ -74,6 +75,36 @@ void main() {
     }
     await tester.pump();
   }
+
+  testWidgets('короткий список идёт вниз, не открывая лишнюю колонку', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final screen = await boot(tester);
+    await tap(tester, 'mnemonics-start');
+    Offset at(int i) => tester.getTopLeft(find.byKey(ValueKey('mnemonics-item-$i')));
+    for (var i = 1; i < screen.items.length; i++) {
+      expect(at(i).dx, at(0).dx);
+      expect(at(i).dy, greaterThan(at(i - 1).dy));
+    }
+  });
+
+  testWidgets('длинный список заполняет первую колонку до перехода во вторую', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 630));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    GamePreset.set({'auto': '1', 'itemCount': '14'});
+    final screen = await boot(tester);
+    expect(screen.items, hasLength(14));
+    Offset at(int i) => tester.getTopLeft(find.byKey(ValueKey('mnemonics-item-$i')));
+    final nextColumn = List.generate(screen.items.length, (i) => i)
+        .firstWhere((i) => at(i).dx > at(0).dx);
+    expect(nextColumn, greaterThan(1));
+    expect(at(nextColumn).dy, at(0).dy);
+    for (var i = 1; i < nextColumn; i++) {
+      expect(at(i).dx, at(0).dx);
+      expect(at(i).dy, greaterThan(at(i - 1).dy));
+    }
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('🔴 «Слова» по уровню: чистый порядок поднимает уровень, ряд растёт 5 → 6', (tester) async {
     final s = await boot(tester);
@@ -146,15 +177,21 @@ void main() {
       (tester) async {
     final s = await boot(tester, level: 12);
     await tap(tester, 'mnemonics-mode-pegs');
+    final strip = find.byKey(const Key('game-time-strip'), skipOffstage: false);
+    expect(strip, findsNothing);
     await tap(tester, 'mnemonics-start');
     final limit = pegQuizParams(12).limitMs;
     expect(limit, greaterThan(0));
+    GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
+    expect(progress().totalMs, limit);
     // Страница поверх игры (как пауза каркаса) — часы стоят.
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: SizedBox())));
     await tester.pumpAndSettle();
+    final before = progress().elapsedMs;
     await tester.pump(Duration(milliseconds: limit + 2000));
     expect(s.errors, 0, reason: 'под паузой время на ответ не должно сгорать');
+    expect(progress().elapsedMs, before);
     nav.pop();
     await tester.pumpAndSettle();
     await tester.pump(Duration(milliseconds: limit + 200));

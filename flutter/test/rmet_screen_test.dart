@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/rmet/model.dart';
 import 'package:psygames_flutter/games/rmet/screen.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -47,6 +48,8 @@ void main() {
 
   testWidgets('🔴 заход проходится пальцем: четыре слова, разбор, итог', (tester) async {
     await boot(tester);
+    expect(find.byType(GameSetupPreview), findsOneWidget);
+    expect(find.byKey(const Key('setup-level-trail')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('rmet-start')));
     await tester.pump();
 
@@ -64,6 +67,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rmet-again')), findsOneWidget, reason: 'заход обязан дойти до итога');
     expect(find.textContaining('/3'), findsWidgets, reason: 'итог показывает, сколько из скольких');
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
   });
 
   testWidgets('🔴 разбор называет ОБА слова: что выбрал и что верно', (tester) async {

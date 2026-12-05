@@ -11,7 +11,7 @@
 /// Управление одним пальцем: тап по левой/правой половине дороги или свайп — соседняя
 /// полоса; стрелки на клавиатуре. Смерти нет: промах не засчитывается, уровень решает
 /// порог 70 % в конце (решение Дениса 30.09.2026). Каждый третий засчитанный уровень —
-/// общий бой с боссом (`BossRound.winThenBoss`).
+/// общий бой с боссом (`BossRound.countedWinThenBoss`).
 library;
 
 import 'dart:async';
@@ -26,6 +26,8 @@ import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
+import '../../shell/game_clock.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -33,6 +35,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import '../object_tracker/model.dart' as tracker;
 import '../visual_search/screen.dart' show VsGlyph;
 import 'level.dart';
@@ -73,6 +76,8 @@ class _SearchRunnerScreenState extends State<SearchRunnerScreen> with SingleTick
   Duration _last = Duration.zero;
   _Phase _phase = _Phase.ready;
   bool _won = false;
+  bool _ready = false;
+  bool _countedWin = false;
 
   /// Исход партии уже записан лестницей (и бой с боссом позади) — можно показать итог.
   /// До того итог с автопереходом начал бы новую партию поверх боя.
@@ -95,7 +100,9 @@ class _SearchRunnerScreenState extends State<SearchRunnerScreen> with SingleTick
 
   Future<void> _boot() async {
     await _ladder.load();
-    if (mounted) setState(_newLevel);
+    if (!mounted) return;
+    setState(() => _ready = true);
+    if (!showPersonalGameHome(true)) _begin();
   }
 
   @override
@@ -107,13 +114,15 @@ class _SearchRunnerScreenState extends State<SearchRunnerScreen> with SingleTick
   }
 
   void _newLevel() {
-    LessonUsed.reset();
+    _ladder.startIndependentAttempt();
+    _answerFeedback.clear();
     final seed = widget.seed != null ? widget.seed! + _games : math.Random().nextInt(1 << 31);
     _games += 1;
     _lv = makeSearchLevel(_ladder.level, seed, alphabet: searchAlphabet(L.locale));
     _s = roadInitial(_lv!.course);
     _phase = _Phase.ready;
     _won = false;
+    _countedWin = false;
     _settled = false;
     _boss = null;
     _found = 0;
@@ -121,8 +130,12 @@ class _SearchRunnerScreenState extends State<SearchRunnerScreen> with SingleTick
     _worldOf = null;
   }
 
-  void _start() {
+  void _begin({int? level}) {
+    _ticker.stop();
     setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      LessonUsed.reset();
+      _newLevel();
       _s = roadResume(_s!);
       _phase = _Phase.running;
     });
@@ -131,17 +144,33 @@ class _SearchRunnerScreenState extends State<SearchRunnerScreen> with SingleTick
     _focus.requestFocus();
   }
 
+  void _settings({int? level}) {
+    if (!showPersonalGameHome(true)) {
+      _begin(level: level);
+      return;
+    }
+    _ticker.stop();
+    setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      LessonUsed.reset();
+      _answerFeedback.clear();
+      _lv = null;
+      _s = null;
+      _phase = _Phase.ready;
+    });
+  }
+
   void _tick(Duration elapsed) {
     final dt = (elapsed - _last).inMicroseconds / 1e6;
     _last = elapsed;
-    if (_phase != _Phase.running || dt <= 0) return;
+    if (_phase != _Phase.running || dt <= 0 || isGameHeld()) return;
     final lv = _lv!;
     setState(() => _s = roadAdvanceFrame(_s!, dt, lv.course));
     if (_s!.nextRow >= lv.rows.length) _finish();
   }
 
   void _lane(int d) {
-    if (_phase != _Phase.running) return;
+    if (_phase != _Phase.running || isGameHeld()) return;
     setState(() => _s = roadChangeLane(_s!, d));
   }
 
@@ -160,20 +189,24 @@ class _SearchRunnerScreenState extends State<SearchRunnerScreen> with SingleTick
       _found = found;
     });
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(
+      final outcome = await BossRound.countedWinThenBoss(
         context,
         _ladder,
         type: runnerBossType(lv.level),
         color: runnerAccent,
         win: () => _ladder.win(score: found * 100, timeSeconds: seconds, errors: misses),
       );
+      counted = outcome.counted;
+      boss = outcome.boss;
     } else {
       await _ladder.fail(score: found * 100, timeSeconds: seconds, errors: misses);
     }
-    if (!mounted) return;
+    if (!mounted || !identical(lv, _lv)) return;
     setState(() {
       _won = passed;
+      _countedWin = counted;
       _settled = true;
       _boss = boss;
     });
@@ -192,16 +225,54 @@ class _SearchRunnerScreenState extends State<SearchRunnerScreen> with SingleTick
     return _world!;
   }
 
+  Widget _setup() {
+    final level = _ladder.level;
+    final example = makeSearchLevel(level, 7621 + level, alphabet: searchAlphabet(L.locale));
+    final firstStation = example.rows.indexWhere((r) => r.isStation);
+    final row = example.course.rows[firstStation < 0 ? 0 : firstStation];
+    final preview = roadInitial(example.course)..z = row.z - searchRowGap * 0.62;
+    return GameShell(
+      title: L.t('searchRunner'),
+      allowPause: false,
+      onLesson: () => openDemoLesson(
+        context, title: L.t('searchRunner'), trials: _demoTrials(example), markRound: false,
+      ),
+      startAction: GameStartAction(key: const Key('runner-start'), onTap: _begin),
+      field: (context, h) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          GameSetupLead.ranked(
+            slug: 'search-runner', icon: Icons.route_outlined,
+            preview: SizedBox.expand(
+              key: ValueKey('runner-preview-$level'),
+              child: _RoadView(level: example, state: preview, answered: const {}),
+            ),
+            ladder: _ladder,
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
+          Text(L.t('searchRunnerDesc'), style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 8),
+          Text('${L.t('goalLabel')}: ${example.needed}/${example.scored.length}'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final lv = _lv;
     final s = _s;
-    if (lv == null || s == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (lv == null || s == null) return _setup();
     final answered = {for (final e in s.answers) e.id!: e.ok!};
     final foundNow = lv.scored.where((i) => answered[i] == true).length;
     return GameShell(
       title: L.t('searchRunner'),
-      onLesson: () => openDemoLesson(context, title: L.t('searchRunner'), trials: _demoTrials()),
+      onLesson: _phase == _Phase.running
+          ? () => openDemoLesson(context, title: L.t('searchRunner'), trials: _demoTrials(lv))
+          : null,
+      allowPause: _phase == _Phase.running || GamePreset.isWarmup,
+      playLevel: (level) async => _settings(level: level),
       hud: [
         HudItem(label: L.t('level'), value: '${lv.level}', icon: Icons.flag_outlined),
         // «Найдено X/Y» и отдельно «Цель N»: одной дробью «15/11» порог читался как загадка
@@ -242,47 +313,28 @@ class _SearchRunnerScreenState extends State<SearchRunnerScreen> with SingleTick
             }),
           ),
         ),
-      toolbar: _toolbar(lv),
       pauseActions: [
         PauseAction(
           label: L.t('restart'),
           icon: Icons.refresh,
-          onPressed: () {
-            _ticker.stop();
-            setState(_newLevel);
-          },
+          onPressed: () => _begin(level: lv.level),
         ),
       ],
     );
   }
 
-  Widget? _toolbar(SearchLevel lv) {
-    if (_phase == _Phase.ready) {
-      return Padding(
-        padding: const EdgeInsets.all(12),
-        child: FilledButton.icon(
-          key: const Key('runner-start'),
-          onPressed: _start,
-          icon: const Icon(Icons.play_arrow),
-          label: Text(L.t('start')),
-        ),
-      );
-    }
-    // Итог партии — на поле ([_result]).
-    return null;
-  }
-
-  /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
-  /// «Дальше» — новая трасса и сразу заезд (раньше кнопка вела на «Начать»).
-  Widget _result(SearchLevel lv) => LevelResult(
+  Widget _result(SearchLevel lv) => LevelResult.rankedRound(
         passed: _won,
-        level: lv.level,
+        countedWin: _countedWin,
+        playedLevel: lv.level,
+        ladder: _ladder,
         score: '${L.t('label_found')} $_found/${lv.scored.length} · ${L.t('goalLabel')} ${lv.needed}',
         details: BossOutcomeLine(_boss),
-        onNext: () {
-          setState(_newLevel);
-          _start();
+        next: () {
+          final unlocked = _countedWin && _ladder.lastUnlock?.from == lv.level;
+          _begin(level: unlocked ? null : lv.level);
         },
+        settings: _settings,
       );
 
   /// Вывеска над дорогой: вопрос ближайшей станции. Слова не нужны — знаки, образец, фигуры.
@@ -350,8 +402,7 @@ class _SearchRunnerScreenState extends State<SearchRunnerScreen> with SingleTick
   /// арки, что на дороге (виджеты самой игры), взятые из этого уровня, а если станции в нём
   /// ещё нет — из первого уровня её главы. Верная арка обведена: шаг показывает ПРИЁМ
   /// («смотри на оба знака», «одна примета», «держи группой»), ответ здесь — иллюстрация.
-  List<DemoTrial> _demoTrials() {
-    final lv = _lv!;
+  List<DemoTrial> _demoTrials(SearchLevel lv) {
     SearchRow firstOf(bool Function(SearchRow) test, int chapterLevel) {
       for (final r in lv.rows) {
         if (test(r)) return r;

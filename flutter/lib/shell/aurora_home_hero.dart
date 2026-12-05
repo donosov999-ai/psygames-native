@@ -46,85 +46,175 @@ class AuroraHomeHero extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4, bottom: 16),
       // Высота — не меньше пропорций картинки, но растёт под текст: при крупном шрифте (×2)
       // название, пояснение и кнопка не обрезаются, картинка остаётся фоном (cover).
-      child: LayoutBuilder(builder: (context, box) => ConstrainedBox(
-        constraints: BoxConstraints(minHeight: (box.maxWidth * 720 / 1280).clamp(190.0, 300.0)),
-        child: Material(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: border)),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Stack(children: [
-              Positioned.fill(
-                child: Image.asset(dark ? 'assets/aurora_game_chrome/home_training_hero_pilot.png' : 'assets/aurora_game_chrome/home_training_hero_light_v2.png', fit: BoxFit.cover),
-              ),
-              if (chip != null && chip!.isNotEmpty)
-                Positioned(
-                  top: 14,
-                  right: 14,
-                  child: Semantics(
-                    container: true,
-                    child: DecoratedBox(
-                      key: const ValueKey('aurora-home-hero-chip'),
-                      decoration: BoxDecoration(
-                        color: auroraToken('surface', dark: dark)!.withValues(alpha: .85),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: border),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        child: Text(chip!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: text)),
+      child: LayoutBuilder(
+        builder: (context, box) => ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (box.maxWidth * .43).clamp(144.0, 230.0),
+          ),
+          child: Material(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+              side: BorderSide(color: border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Image.asset(
+                      dark
+                          ? 'assets/aurora_game_chrome/home_training_hero_pilot.png'
+                          : 'assets/aurora_game_chrome/home_training_hero_light_v2.png',
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: AlignmentDirectional.centerStart,
+                            end: AlignmentDirectional.centerEnd,
+                            colors: [
+                              auroraToken('surface', dark: dark)!,
+                              auroraToken(
+                                'surface',
+                                dark: dark,
+                              )!.withValues(alpha: .93),
+                              auroraToken(
+                                'surface',
+                                dark: dark,
+                              )!.withValues(alpha: 0),
+                            ],
+                            stops: const [0, .48, .73],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 88),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  FractionallySizedBox(
-                    widthFactor: 0.55,
-                    child: Text(title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 24, height: 1.15, fontWeight: FontWeight.w700, color: text)),
-                  ),
-                  const SizedBox(height: 6),
-                  FractionallySizedBox(
-                    widthFactor: 0.5,
-                    child: Text(sub,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14, height: 1.3, color: secondary)),
-                  ),
-                ]),
-              ),
-              Positioned(
-                left: 18, bottom: 16,
-                child: SizedBox(
-                    width: (box.maxWidth - 36).clamp(0.0, 220.0), height: 56,
-                    child: PilotPressResponse(child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(24),
-                        image: ChromeArt.action,
+                  if (chip != null && chip!.isNotEmpty)
+                    Positioned(
+                      top: 14,
+                      right: 14,
+                      child: Semantics(
+                        container: true,
+                        child: DecoratedBox(
+                          key: const ValueKey('aurora-home-hero-chip'),
+                          decoration: BoxDecoration(
+                            color: auroraToken(
+                              'surface',
+                              dark: dark,
+                            )!.withValues(alpha: .85),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: border),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              chip!,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: text,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                      child: FilledButton.icon(
-                      key: const ValueKey('aurora-home-hero-start'),
-                      onPressed: onTap,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        foregroundColor: onAccent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                        padding: const EdgeInsets.symmetric(horizontal: 22),
-                      ),
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: Text(cta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    ))),
+                    ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      16,
+                      12,
+                      16,
+                      12,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FractionallySizedBox(
+                          widthFactor: 0.55,
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 24,
+                              height: 1.15,
+                              fontWeight: FontWeight.w700,
+                              color: text,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        FractionallySizedBox(
+                          widthFactor: 0.5,
+                          child: Text(
+                            sub,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.3,
+                              color: secondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: 220,
+                            minHeight: 48,
+                          ),
+                          child: PilotPressResponse(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(24),
+                                image: ChromeArt.actionOn(context),
+                              ),
+                              child: FilledButton.icon(
+                                key: const ValueKey('aurora-home-hero-start'),
+                                onPressed: onTap,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  shadowColor: Colors.transparent,
+                                  foregroundColor: onAccent,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
+                                  minimumSize: const Size(48, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
+                                  ),
+                                ),
+                                icon: const Icon(Icons.arrow_forward_rounded),
+                                label: Text(
+                                  cta,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                ],
               ),
-            ]),
+            ),
           ),
         ),
-      )),
+      ),
     );
   }
 }

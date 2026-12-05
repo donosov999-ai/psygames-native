@@ -20,6 +20,8 @@
 /// поэтому одно слово в эталоне лежит дважды.
 library;
 
+import 'package:flutter/material.dart' show StringCharacters;
+
 import 'crossword.dart';
 import 'ring.dart';
 
@@ -203,8 +205,10 @@ List<TeachStep> anagramLesson(
   if (!add(TeachTechnique.start, start, _withStart(up, start))) broken = true;
 
   if (!broken) {
-    final end = chars.skip(total - edge).join();
-    final middle = chars.sublist(edge, total - edge);
+    // In a three-letter word the two-letter beginning leaves one tile.
+    final endStart = total == 3 ? edge : total - edge;
+    final end = chars.skip(endStart).join();
+    final middle = chars.sublist(edge, endStart);
     for (var i = 0; i < middle.length && !broken; i += 2) {
       final piece = middle.sublist(i, i + 2 > middle.length ? middle.length : i + 2).join();
       if (!add(TeachTechnique.middle, piece, 0)) broken = true;
@@ -336,19 +340,15 @@ class AllWordsTeachStep {
 /// Длина начала, по которому слова собираются в семьи.
 const allWordsPrefixLength = 2;
 
-String _prefixOf(String w) => w.runes.take(allWordsPrefixLength).map(String.fromCharCode).join();
-
-String _suffixOf(String w) {
-  final r = w.runes.toList();
-  return String.fromCharCodes(r.length <= allWordsPrefixLength ? r : r.sublist(r.length - allWordsPrefixLength));
-}
+Iterable<String> _wordParts(String word, bool graphemes) =>
+    graphemes ? word.characters : word.runes.map(String.fromCharCode);
 
 /// Индексы плиток, собирающих слово. Каждая плитка — один раз НА СЛОВО: слова
 /// набираются по отдельности, и одна плитка служит многим словам.
-List<int> _tilesFor(String word, List<String> letters) {
+List<int> _tilesFor(String word, List<String> letters, bool graphemes) {
   final taken = <int>{};
   final out = <int>[];
-  for (final ch in word.runes.map(String.fromCharCode)) {
+  for (final ch in _wordParts(word, graphemes)) {
     var found = -1;
     for (var k = 0; k < letters.length; k++) {
       if (!taken.contains(k) && letters[k] == ch) {
@@ -369,10 +369,15 @@ List<int> _tilesFor(String word, List<String> letters) {
 /// Порядок полностью детерминирован (размер семьи, затем кусок по алфавиту;
 /// внутри — от коротких к длинным, затем по алфавиту): один и тот же набор всегда
 /// разбирается одинаково, и проба может сверить его число в число.
-List<AllWordsTeachStep> allWordsLesson(List<String> targets, List<String> letters) {
+List<AllWordsTeachStep> allWordsLesson(
+  List<String> targets,
+  List<String> letters, {
+  bool graphemes = false,
+  bool allowIndependent = false,
+}) {
   if (targets.length < 2) return const [];
   int byWord(String a, String b) {
-    final l = a.runes.length.compareTo(b.runes.length);
+    final l = _wordParts(a, graphemes).length.compareTo(_wordParts(b, graphemes).length);
     return l != 0 ? l : a.compareTo(b);
   }
 
@@ -393,22 +398,27 @@ List<AllWordsTeachStep> allWordsLesson(List<String> targets, List<String> letter
     return (big, singles);
   }
 
-  final byStart = familiesBy(_prefixOf);
+  String prefix(String w) => _wordParts(w, graphemes).take(allWordsPrefixLength).join();
+  String suffix(String w) {
+    final letters = _wordParts(w, graphemes);
+    final skip = letters.length - allWordsPrefixLength;
+    return letters.skip(skip < 0 ? 0 : skip).join();
+  }
+  final byStart = familiesBy(prefix);
   final atEnd = byStart.$1.isEmpty;
-  final (big, singles) = atEnd ? familiesBy(_suffixOf) : byStart;
-  final pieceOf = atEnd ? _suffixOf : _prefixOf;
+  final (big, singles) = atEnd ? familiesBy(suffix) : byStart;
+  final pieceOf = atEnd ? suffix : prefix;
 
-  // Семей нет ни по началу, ни по концу — приём не к чему приложить, и разбор честно
-  // отсутствует (кнопки не будет). Замер 07.10.2026: на ступенях 1–3 так 1 случай
-  // из 30 (es L3). Выдумывать третий приём ради охвата значило бы учить наугад.
-  if (big.isEmpty) return const [];
+  // В исходных наборах разбор строится вокруг семей. Персональные наборы
+  // могут состоять из одиночных слов, тогда их разбираем от коротких к длинным.
+  if (big.isEmpty && !allowIndependent) return const [];
 
   final inFamilies = big.fold<int>(0, (n, e) => n + e.value.length);
   final steps = <AllWordsTeachStep>[
     AllWordsTeachStep(
       technique: atEnd ? AllWordsTechnique.lookEnd : AllWordsTechnique.look,
       word: '',
-      prefix: big.first.key,
+      prefix: big.isEmpty ? '' : big.first.key,
       place: const [],
       n: inFamilies,
       total: targets.length,
@@ -416,7 +426,7 @@ List<AllWordsTeachStep> allWordsLesson(List<String> targets, List<String> letter
   ];
   for (final e in big) {
     for (final w in [...e.value]..sort(byWord)) {
-      final place = _tilesFor(w, letters);
+      final place = _tilesFor(w, letters, graphemes);
       if (place.isEmpty) return const []; // слово не из этого колеса — разбор врал бы
       steps.add(AllWordsTeachStep(
         technique: atEnd ? AllWordsTechnique.familyEnd : AllWordsTechnique.family,
@@ -429,7 +439,7 @@ List<AllWordsTeachStep> allWordsLesson(List<String> targets, List<String> letter
     }
   }
   for (final w in singles) {
-    final place = _tilesFor(w, letters);
+    final place = _tilesFor(w, letters, graphemes);
     if (place.isEmpty) return const [];
     steps.add(AllWordsTeachStep(
       technique: atEnd ? AllWordsTechnique.singleEnd : AllWordsTechnique.single,
@@ -549,7 +559,7 @@ String _ringWordOf(Ring r, String side) => switch (side) {
 /// [dictionary] — слова колец языка (`RingPacks.dictionary`), в нём бывают повторы.
 List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
   final bank = ring.bank;
-  final candidates = ({...dictionary}.where((w) => w.length == ringSide && madeOfBank(w, bank)).toList())
+  final candidates = ({...dictionary}.where((w) => w.characters.length == ring.length && madeOfBank(w, bank)).toList())
     ..sort();
   // Все четыре истинных слова обязаны быть среди кандидатов — иначе счёт врёт.
   for (final w in ring.words) {
@@ -561,21 +571,28 @@ List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
     RingTeachStep(technique: RingTechnique.look, side: '', word: '', piece: '', n: total, total: total),
   ];
 
-  int startCount(String letter) => candidates.where((w) => w[0] == letter).length;
+  int startCount(String letter) => candidates.where((w) => w.characters.first == letter).length;
   var first = order.first;
-  var firstN = startCount(_ringWordOf(ring, first)[0]);
+  var firstN = startCount(_ringWordOf(ring, first).characters.first);
   for (final s in order.skip(1)) {
-    final n = startCount(_ringWordOf(ring, s)[0]);
+    final n = startCount(_ringWordOf(ring, s).characters.first);
     if (n < firstN) {
       first = s;
       firstN = n;
     }
   }
   final corners = <String, String>{};
+  List<String> readingCorners(String side) {
+    final ends = _ringCorners[side]!;
+    final fullSide = Ring.sides[order.indexOf(side)];
+    return ring.reversedSides.contains(fullSide) ? ends.reversed.toList() : ends;
+  }
+
   void place(String side) {
-    final w = _ringWordOf(ring, side);
-    corners[_ringCorners[side]![0]] = w[0];
-    corners[_ringCorners[side]![1]] = w[ringSide - 1];
+    final word = _ringWordOf(ring, side).characters;
+    final ends = readingCorners(side);
+    corners[ends.first] = word.first;
+    corners[ends.last] = word.last;
   }
 
   final firstWord = _ringWordOf(ring, first);
@@ -583,7 +600,7 @@ List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
     technique: RingTechnique.first,
     side: first,
     word: firstWord,
-    piece: firstWord[0],
+    piece: firstWord.characters.first,
     n: firstN,
     total: total,
   ));
@@ -595,10 +612,10 @@ List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
     var bestN = 1 << 30;
     for (final s in order) {
       if (placed.contains(s)) continue;
-      final a = corners[_ringCorners[s]![0]];
-      final b = corners[_ringCorners[s]![1]];
+      final a = corners[readingCorners(s).first];
+      final b = corners[readingCorners(s).last];
       final n = candidates
-          .where((w) => (a == null || w[0] == a) && (b == null || w[ringSide - 1] == b))
+          .where((w) => (a == null || w.characters.first == a) && (b == null || w.characters.last == b))
           .length;
       if (n < bestN) {
         best = s;
@@ -606,13 +623,13 @@ List<RingTeachStep> ringLesson(Ring ring, List<String> dictionary) {
       }
     }
     final s = best!;
-    final a = corners[_ringCorners[s]![0]];
-    final b = corners[_ringCorners[s]![1]];
+    final a = corners[readingCorners(s).first];
+    final b = corners[readingCorners(s).last];
     steps.add(RingTeachStep(
       technique: RingTechnique.corner,
       side: s,
       word: _ringWordOf(ring, s),
-      piece: '${a ?? '·'}···${b ?? '·'}',
+      piece: '${a ?? '·'}${'·' * (ring.length - 2)}${b ?? '·'}',
       n: bestN,
       total: total,
     ));
@@ -701,14 +718,14 @@ List<int> _crossCells(Crossword cw, PlacedWord w) {
   final dr = w.d == crossHoriz ? 0 : 1;
   final dc = w.d == crossHoriz ? 1 : 0;
   return [
-    for (var i = 0; i < w.word.length; i++) (w.r + dr * i) * cw.cols + (w.c + dc * i),
+    for (var i = 0; i < w.tiles.length; i++) (w.r + dr * i) * cw.cols + (w.c + dc * i),
   ];
 }
 
-List<int> _crossTiles(String word, List<String> letters) {
+List<int> _crossTiles(List<String> word, List<String> letters) {
   final taken = <int>{};
   final out = <int>[];
-  for (final ch in word.split('')) {
+  for (final ch in word) {
     var found = -1;
     for (var k = 0; k < letters.length; k++) {
       if (!taken.contains(k) && letters[k].toUpperCase() == ch) {
@@ -749,19 +766,19 @@ List<CrossTeachStep> crosswordLesson(Crossword cw, List<String> letters) {
   final done = <PlacedWord>{};
 
   bool add(PlacedWord w, CrossTechnique technique) {
-    final place = _crossTiles(w.word, letters);
+    final place = _crossTiles(w.tiles, letters);
     if (place.isEmpty) return false; // слово не из этого колеса — разбор врал бы
     final c = cells[w]!;
     final opened = c.where(open.contains).length;
     final pattern = [
-      for (var i = 0; i < c.length; i++) open.contains(c[i]) ? w.word[i] : '·',
+      for (var i = 0; i < c.length; i++) open.contains(c[i]) ? w.tiles[i] : '·',
     ].join();
     steps.add(CrossTeachStep(
       technique: technique,
       word: w.word,
       piece: technique == CrossTechnique.first ? '' : pattern,
       n: technique == CrossTechnique.first ? crossings(w) : opened,
-      total: w.word.length,
+      total: w.tiles.length,
       place: place,
     ));
     open.addAll(c);

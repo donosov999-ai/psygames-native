@@ -66,7 +66,7 @@ beforeEach(() => { jest.useFakeTimers(); mockReplace.mockClear(); mockListener =
 afterEach(() => { jest.clearAllTimers(); jest.useRealTimers(); });
 
 /** Серия из двух шагов: проверяемый первым, второй — чтобы переход шёл на мост. */
-async function партияНаШаге(шаг: { game_id: string; game_route: string }, gameType: string) {
+async function партияНаШаге(шаг: { game_id: string; game_route: string }, gameType: string, showSolution = false) {
   let tr!: TestRenderer.ReactTestRenderer;
   await act(async () => { tr = TestRenderer.create(<WarmupProvider><Probe onCtx={(c) => { ctx = c; }} /></WarmupProvider>); });
   const набор = {
@@ -76,6 +76,17 @@ async function партияНаШаге(шаг: { game_id: string; game_route: s
   };
   await act(async () => { ctx.startPlaylist(набор); });
   mockReplace.mockClear();
+  if (showSolution) {
+    await act(async () => {
+      await mockListener!({
+        id: 'round', game_type: gameType, score: 0, time_seconds: 10,
+        details: { warmup_owner: ctx.owner(), solver_used: true, lesson: true },
+      });
+    });
+    await act(async () => { jest.advanceTimersByTime(3000); });
+    expect(ctx.results).toHaveLength(0);
+    expect(mockReplace.mock.calls.filter((c) => c[0] === '/warmup-bridge')).toHaveLength(0);
+  }
   await act(async () => { await mockListener!({ id: 'round', game_type: gameType, score: 7, time_seconds: 30, errors: 0,
     details: { warmup_owner: ctx.owner() },
   }); });
@@ -111,6 +122,11 @@ describe('шаг зарядки засчитывает партию из кор�
   it('контроль: партия чужой игры на том же шаге не засчитана', async () => {
     const р = await партияНаШаге(вФайле.get('sudoku-fractal')!, 'sudoku');
     expect(`результатов ${р.результатов}, на мост ${р.наМост}`).toBe('результатов 0, на мост 0');
+  });
+
+  it('показ решения не закрывает шаг и не отбирает зачёт у самостоятельного повтора', async () => {
+    const р = await партияНаШаге(вФайле.get('sudoku-fractal')!, 'sudoku_fractal', true);
+    expect(р).toEqual({ результатов: 1, наМост: 1, имя: 'sudoku-fractal' });
   });
 
   it('охват: каждая игра файла состава засчитывает партию из корзины, объявленной каталогом', async () => {

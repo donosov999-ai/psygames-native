@@ -53,6 +53,10 @@ abstract class ClipPlayer {
   Future<void> stop();
 }
 
+abstract interface class AssetClipPlayer {
+  Future<void> loadAsset(String path);
+}
+
 /// 🔴 ЗАПИСЬ КАЧАЕТСЯ ОДИН РАЗ, А ПОВТОР ИГРАЕТ ИЗ ПАМЯТИ.
 ///
 /// Отчёт «Полиглота» (Android 2.53.8): «кнопку нажимаешь и ни фига, не проговаривает;
@@ -67,10 +71,17 @@ abstract class ClipPlayer {
 /// повтор той же записи — с начала, без загрузки; нажатие, перебитое следующим, не
 /// уходит в системный голос — звук всё равно даст следующая просьба.
 class RecordingClips {
-  RecordingClips({required this.player, Future<Uint8List> Function(Uri url)? fetch})
+  RecordingClips({
+    required this.player,
+    Future<Uint8List> Function(Uri url)? fetch,
+    this.prepareLimit = const Duration(milliseconds: 1700),
+    this.playLimit = const Duration(seconds: 5),
+  })
       : _fetch = fetch ?? fetchRecording;
 
   final ClipPlayer player;
+  final Duration prepareLimit;
+  final Duration playLimit;
   final Future<Uint8List> Function(Uri url) _fetch;
   final Map<String, Future<Uint8List>> _bytes = {};
   String? _loaded;
@@ -80,32 +91,77 @@ class RecordingClips {
   Future<Uint8List> bytesOf(String url) => _bytes.putIfAbsent(url, () {
         final f = _fetch(Uri.parse(url));
         f.catchError((Object _) {
-          _bytes.remove(url);
+          if (identical(_bytes[url], f)) _bytes.remove(url);
           return Uint8List(0);
         });
         return f;
       });
 
-  /// `true` — прозвучало (или прозвучит у следующей просьбы); `false` — записи нет.
+  /// `false` hands a failed clip to system speech. A stale request must never
+  /// start speech after a later card or manual replay has taken over.
   Future<bool> play(String url, double speed) async {
     final ticket = ++_ticket;
+    var preparingPlayer = false;
+    Future<Uint8List>? pending;
     try {
-      final bytes = await bytesOf(url);
+      pending = bytesOf(url);
+      final bytes = await pending.timeout(prepareLimit);
       if (ticket != _ticket) return true; // перебито следующим нажатием — оно и прозвучит
+      if (bytes.isEmpty) {
+        if (identical(_bytes[url], pending)) _bytes.remove(url);
+        return false;
+      }
+      preparingPlayer = true;
       if (_loaded == url) {
-        await player.restart();
+        await player.restart().timeout(prepareLimit);
       } else {
         _loaded = null;
-        await player.load(bytes);
-        _loaded = url;
+        await player.load(bytes).timeout(prepareLimit);
       }
       if (ticket != _ticket) return true;
-      await player.play(speed);
+      _loaded = url;
+      await player.play(speed).timeout(playLimit);
       return true;
-    } on PlayerInterruptedException {
-      return true; // загрузку прервала следующая просьба — звук даст она
-    } catch (_) {
+    } catch (error) {
+      if (ticket != _ticket) return true;
+      if (!preparingPlayer && identical(_bytes[url], pending)) _bytes.remove(url);
       _loaded = null;
+      if (preparingPlayer && error is TimeoutException) {
+        try {
+          await player.stop().timeout(const Duration(milliseconds: 350));
+        } catch (_) {
+          // A broken clip player must not block the fallback voice.
+        }
+      }
+      return false;
+    }
+  }
+
+  Future<bool> playAsset(String path, double speed) async {
+    final assetPlayer = player;
+    if (assetPlayer is! AssetClipPlayer) return false;
+    final ticket = ++_ticket;
+    try {
+      if (_loaded == path) {
+        await player.restart().timeout(prepareLimit);
+      } else {
+        _loaded = null;
+        await (assetPlayer as AssetClipPlayer).loadAsset(path).timeout(prepareLimit);
+      }
+      if (ticket != _ticket) return true;
+      _loaded = path;
+      await player.play(speed).timeout(playLimit);
+      return true;
+    } catch (error) {
+      if (ticket != _ticket) return true;
+      _loaded = null;
+      if (error is TimeoutException) {
+        try {
+          await player.stop().timeout(const Duration(milliseconds: 350));
+        } catch (_) {
+          // Fall back to the existing voice path.
+        }
+      }
       return false;
     }
   }
@@ -135,7 +191,7 @@ Future<Uint8List> fetchRecording(Uri url) async {
 }
 
 /// Настоящий плеер записи на just_audio, из байтов в памяти (Ogg Opus).
-class JustAudioClipPlayer implements ClipPlayer {
+class JustAudioClipPlayer implements ClipPlayer, AssetClipPlayer {
   JustAudioClipPlayer([AudioPlayer? player]) : _p = player ?? AudioPlayer();
   final AudioPlayer _p;
 
@@ -152,6 +208,12 @@ class JustAudioClipPlayer implements ClipPlayer {
   }
 
   @override
+  Future<void> loadAsset(String path) async {
+    if (_p.playing) await _p.pause();
+    await _p.setAudioSource(AudioSource.asset(path));
+  }
+
+  @override
   Future<void> restart() async {
     if (_p.playing) await _p.pause();
     await _p.seek(Duration.zero);
@@ -161,23 +223,96 @@ class JustAudioClipPlayer implements ClipPlayer {
   Future<void> play(double speed) async {
     await _p.setSpeed(speed);
     await _p.play();
+    if (_p.processingState != ProcessingState.completed) {
+      throw StateError('Voice clip did not complete');
+    }
   }
 
   @override
   Future<void> stop() => _p.stop();
 }
 
-class SystemVoiceBackend implements VoiceBackend {
+class SystemVoiceBackend implements VoiceBackend, AssetVoiceBackend {
   SystemVoiceBackend({FlutterTts? tts, AudioPlayer? player, RecordingClips? clips})
       : _tts = tts ?? FlutterTts(),
         _clips = clips ?? RecordingClips(player: JustAudioClipPlayer(player));
 
   final FlutterTts _tts;
   final RecordingClips _clips;
+  _AppleUtterance? _appleUtterance;
+  int _speechTicket = 0;
+  int? _nativeSpeechTicket;
+  Future<void>? _appleEvents;
+  Future<List<dynamic>>? _appleVoices;
 
   bool get _ios =>
       defaultTargetPlatform == TargetPlatform.iOS ||
       defaultTargetPlatform == TargetPlatform.macOS;
+
+  Future<void> _listenForAppleSpeech() async {
+    // flutter_tts forwards didCancel, but it does not resolve a speak()
+    // waiting for native completion on iOS. Own the wait in Dart instead.
+    _tts.setStartHandler(() => _appleUtterance?.started = true);
+    _tts.setCompletionHandler(() => _finishAppleSpeech(true));
+    _tts.setCancelHandler(() => _finishAppleSpeech(false));
+    _tts.setErrorHandler((_) => _appleUtterance?.finish(false));
+    await _tts.awaitSpeakCompletion(false).timeout(const Duration(seconds: 2));
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      await _tts.autoStopSharedSession(false).timeout(const Duration(seconds: 2));
+    }
+  }
+
+  Future<bool> _activateIPhoneSpeech(int ticket) async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return true;
+    // Clips, voice notes and interruptions can change the shared audio
+    // session between words. Reclaim it only for an actual speak request.
+    final category = await _tts.setIosAudioCategory(
+      IosTextToSpeechAudioCategory.playback,
+      const [IosTextToSpeechAudioCategoryOptions.mixWithOthers],
+    ).timeout(const Duration(seconds: 2));
+    if (category != 1 || ticket != _speechTicket) return false;
+    return await _tts.setSharedInstance(true).timeout(const Duration(seconds: 2)) == 1;
+  }
+
+  void _finishAppleSpeech(bool spoken) {
+    final speech = _appleUtterance;
+    if (speech != null && speech.started) speech.finish(spoken);
+  }
+
+  Future<List<dynamic>> _readAppleVoices() async {
+    try {
+      final voices = await _tts.getVoices.timeout(const Duration(seconds: 1));
+      return voices is List<dynamic> ? voices : const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _preferAppleVoice(String locale, int ticket) async {
+    final language = locale.split('-').first;
+    if (language != 'en' && language != 'es') return;
+    final voices = await (_appleVoices ??= _readAppleVoices());
+    Map<String, String>? best;
+    var rank = 0;
+    for (final raw in voices.whereType<Map>()) {
+      if (raw['locale'] != locale) continue;
+      final score = switch (raw['quality']?.toString().toLowerCase()) {
+        'premium' => 2,
+        'enhanced' => 1,
+        _ => 0,
+      };
+      if (score <= rank || raw['identifier'] is! String) continue;
+      rank = score;
+      best = {'identifier': raw['identifier'] as String};
+    }
+    if (best != null && ticket == _speechTicket) {
+      try {
+        await _tts.setVoice(best);
+      } catch (_) {
+        // setLanguage already selected a functional default.
+      }
+    }
+  }
 
   // Нет сети, битый файл, чужой формат — это не повод молчать: наверху останется
   // синтез вторым шансом. Здесь просто честное «не прозвучало».
@@ -185,17 +320,86 @@ class SystemVoiceBackend implements VoiceBackend {
   Future<bool> playUrl(String url, double rate) => _clips.play(url, clampVoiceRate(rate));
 
   @override
-  Future<bool> speakSystem(String text, String bcp47, double rate) async {
+  Future<bool> playAsset(String path, double rate) async {
+    final ticket = _speechTicket;
     try {
-      await _tts.setLanguage(bcp47);
-      await _tts.setSpeechRate(platformTtsRate(rate, ios: _ios));
-      // awaitSpeakCompletion нужен последовательностям («слуховой охват»):
-      // без него слова накладываются друг на друга.
-      await _tts.awaitSpeakCompletion(true);
-      final code = await _tts.speak(text);
-      return code == 1;
+      if (!await _activateIPhoneSpeech(ticket) || ticket != _speechTicket) {
+        return false;
+      }
+      return await _clips.playAsset(path, clampVoiceRate(rate));
     } catch (_) {
       return false;
+    }
+  }
+
+  @override
+  Future<bool> speakSystem(String text, String bcp47, double rate) async {
+    final ticket = ++_speechTicket;
+    _AppleUtterance? speech;
+    try {
+      if (_ios && _appleUtterance != null) await _stopTts();
+      if (ticket != _speechTicket) return false;
+      var locale = bcp47;
+      final selected = await _tts.setLanguage(locale);
+      if (_ios) {
+        if (selected != 1) {
+          // Don't read Spanish in the previous English voice if the requested
+          // region is missing but another region of the same language exists.
+          final language = locale.split('-').first.toLowerCase();
+          final voices = await (_appleVoices ??= _readAppleVoices());
+          final fallback = voices.whereType<Map>()
+              .map((voice) => voice['locale'])
+              .whereType<String>()
+              .where((tag) => tag.split('-').first.toLowerCase() == language)
+              .firstOrNull;
+          if (fallback == null || ticket != _speechTicket ||
+              await _tts.setLanguage(fallback) != 1) {
+            return false;
+          }
+          locale = fallback;
+        }
+        await _preferAppleVoice(locale, ticket);
+      }
+      await _tts.setSpeechRate(platformTtsRate(rate, ios: _ios));
+      if (_ios) {
+        final events = _appleEvents ??= _listenForAppleSpeech();
+        try {
+          await events;
+        } catch (_) {
+          if (identical(_appleEvents, events)) _appleEvents = null;
+          rethrow;
+        }
+        if (ticket != _speechTicket || !await _activateIPhoneSpeech(ticket) ||
+            ticket != _speechTicket) {
+          return false;
+        }
+        speech = _AppleUtterance();
+        _appleUtterance = speech;
+        _nativeSpeechTicket = ticket;
+        if (await _tts.speak(text).timeout(const Duration(seconds: 2)) != 1) {
+          return false;
+        }
+        final limit = (text.length * 180).clamp(5000, 120000);
+        return await speech.result.future.timeout(
+          Duration(milliseconds: limit),
+          onTimeout: () async {
+            if (identical(_appleUtterance, speech)) await _stopTts();
+            return false;
+          },
+        );
+      }
+      await _tts.awaitSpeakCompletion(true);
+      if (ticket != _speechTicket) return false;
+      _nativeSpeechTicket = ticket;
+      return await _tts.speak(text) == 1;
+    } catch (_) {
+      if (speech != null && identical(_appleUtterance, speech)) {
+        await _stopTts();
+      }
+      return false;
+    } finally {
+      if (identical(_appleUtterance, speech)) _appleUtterance = null;
+      if (_nativeSpeechTicket == ticket) _nativeSpeechTicket = null;
     }
   }
 
@@ -205,9 +409,11 @@ class SystemVoiceBackend implements VoiceBackend {
       // 🔴 На Android список языков синтезатора включает и НЕскачанные голоса: язык «есть»,
       // а произнести нечем. Точный ответ — isLanguageInstalled (флаг NOT_INSTALLED у голоса).
       if (defaultTargetPlatform == TargetPlatform.android) {
-        return await _tts.isLanguageInstalled(bcp47) == true;
+        return await _tts.isLanguageInstalled(bcp47)
+                .timeout(const Duration(seconds: 2)) == true;
       }
-      final languages = await _tts.getLanguages as List<dynamic>?;
+      final languages = await _tts.getLanguages
+          .timeout(const Duration(seconds: 2)) as List<dynamic>?;
       if (languages == null || languages.isEmpty) {
         // Часть платформ отдаёт пустой список до первого произнесения. В вебе
         // мы в этом случае считали «синтез есть, попробуем» — сохраняем.
@@ -224,11 +430,34 @@ class SystemVoiceBackend implements VoiceBackend {
 
   @override
   Future<void> cancel() async {
+    _speechTicket++;
+    await Future.wait([_stopTts(), _stopClips()]);
+  }
+
+  Future<void> _stopTts() async {
+    final pending = _appleUtterance;
+    final wasSpeaking = pending != null || _nativeSpeechTicket != null;
+    _appleUtterance = null;
+    _nativeSpeechTicket = null;
+    pending?.finish(false);
+    if (!wasSpeaking) return;
     try {
-      await _tts.stop();
+      await _tts.stop().timeout(const Duration(milliseconds: 700));
     } catch (_) {/* синтезатор мог не стартовать — прерывать нечего */}
+  }
+
+  Future<void> _stopClips() async {
     try {
       await _clips.stop();
     } catch (_) {/* то же самое для записи */}
+  }
+}
+
+class _AppleUtterance {
+  final result = Completer<bool>();
+  bool started = false;
+
+  void finish(bool spoken) {
+    if (!result.isCompleted) result.complete(spoken);
   }
 }

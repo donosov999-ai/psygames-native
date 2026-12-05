@@ -43,7 +43,9 @@ String _modeIntro(AnagramMode mode) => switch (mode) {
     };
 
 /// Показывать ли выбор режима: на шаге зарядки игру задаёт шаг.
-bool get anagramModeSwitchShown => !GamePreset.isPreset;
+bool get anagramModeSwitchShown =>
+    !GamePreset.isWarmup && !GamePreset.isTransit &&
+    !GamePreset.flag('hubModePicked');
 
 /// Пункт ряда значков «Режим»: лист из четырёх режимов с картинками под профиль.
 AuxAction anagramModeAction(BuildContext context, SharedState state, AnagramMode current) => AuxAction(

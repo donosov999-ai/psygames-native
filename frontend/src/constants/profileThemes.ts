@@ -36,8 +36,12 @@ const THEME_ART: Record<string, number> = {
 };
 
 /** Арт темы профиля; неизвестный или служебный профиль получает нейтральный free. */
+/** Профиль без своей темы, который носит чужую поимённо (не фолбэк free). */
+export const THEME_ALIAS: Record<string, string> = { preschool: 'kids' };
+
 export function themeArtFor(profileId: string | undefined | null): number {
-  return THEME_ART[profileId ?? ''] ?? THEME_ART.free;
+  const id = profileId ?? '';
+  return THEME_ART[THEME_ALIAS[id] ?? id] ?? THEME_ART.free;
 }
 
 // Витрина тем (Т4 экономики): темы продаются кросс-профильно, магазину нужны

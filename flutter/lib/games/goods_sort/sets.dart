@@ -2,6 +2,30 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 
+import '../../shell/l10n.dart';
+import '../../shell/shared_state.dart';
+
+String goodsSetKey(SharedState state) =>
+    '${SharedState.prefix}goods_sort_set_${state.activeProfile}';
+
+Future<String> loadGoodsLevelData(GoodsSet set) async {
+  final bytes = await rootBundle.load('assets/levels/${set.file}');
+  return utf8.decode(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+}
+
+/// Keep literal l10n keys so embed-l10n can find them.
+String goodsSetTitle(String key, GoodsSets? sets) {
+  final word = switch (key) {
+    'food' => L.t('goodsSet_food'),
+    'drinks' => L.t('goodsSet_drinks'),
+    'toys' => L.t('goodsSet_toys'),
+    'dairy' => L.t('goodsSet_dairy'),
+    'pets' => L.t('goodsSet_pets'),
+    _ => L.t('goodsSet_mix'),
+  };
+  return word.startsWith('goodsSet') ? sets?.byKey(key).ru ?? key : word;
+}
+
 /// КАТАЛОГ НАБОРОВ ТОВАРОВ — ШЕСТЬ ВИТРИН, А НЕ ОДИН «МИКС».
 ///
 /// 🔴 ЧТО БЫЛО ПОТЕРЯНО ПЕРЕНОСОМ. В вебе у игры ШЕСТЬ наборов со своими пулами:

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/object_tracker/model.dart';
 import 'package:psygames_flutter/games/object_tracker/screen.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,7 +21,7 @@ void main() {
   late SharedState state;
   var opens = 0;
 
-  Future<void> open(WidgetTester tester, {int level = 1, Size? screen}) async {
+  Future<void> open(WidgetTester tester, {int level = 1, Size? screen, bool start = true}) async {
     if (screen != null) {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = screen;
@@ -36,6 +38,10 @@ void main() {
     ));
     await tester.pump();
     await tester.pump();
+    if (start) {
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
+    }
   }
 
   String labelOf(WidgetTester tester, int i) {
@@ -85,16 +91,23 @@ void main() {
 
   testWidgets('🔴 щадящий режим двигает мир нажатием, а не кадрами', (tester) async {
     final round = generateObjectTrackerRound('object-tracker-1', 1);
-    await open(tester);
-    await tester.tap(find.byKey(const Key('щадящий-значок')).evaluate().isEmpty
-        ? find.bySemanticsLabel(L.t('trkGentle'))
-        : find.byKey(const Key('щадящий-значок')));
+    await open(tester, start: false);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('поле')), findsNothing);
+    final toggle = find.byKey(const Key('tracker-gentle-toggle'));
+    await tester.ensureVisible(toggle);
+    await tester.pump();
+    await tester.tap(toggle.hitTestable());
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    await tester.tap(find.byKey(const Key('game-start')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('поехали')));
     await tester.pump();
 
     // Кадры не идут: сколько ни жди, фаза не меняется сама.
     await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const Key('game-time-strip')), findsNothing);
     expect(find.byKey(const Key('шаг')), findsOneWidget, reason: 'мир ждёт нажатия');
 
     var steps = 0;
@@ -105,6 +118,30 @@ void main() {
     }
     expect(find.byKey(const Key('готово')), findsOneWidget);
     expect(steps, (round.durationMs / 250).ceil(), reason: 'шаг щадящего режима — 250 мс');
+  });
+
+  testWidgets('the common pause holds tracker positions without using up the round', (tester) async {
+    final strip = find.byKey(const Key('game-time-strip'));
+    GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
+    await open(tester);
+    expect(strip, findsNothing);
+    await tester.tap(find.byKey(const Key('поехали')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    final ball = find.byKey(const Key('шарик0'));
+    final before = tester.getCenter(ball);
+    final beforeMs = progress().elapsedMs;
+    final release = holdGame();
+    addTearDown(release);
+    await tester.pump(const Duration(seconds: 15));
+    expect(tester.getCenter(ball), before);
+    expect(progress().elapsedMs, beforeMs);
+    expect(find.byKey(const Key('готово')), findsNothing);
+    release();
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(progress().elapsedMs, greaterThan(beforeMs));
+    expect((tester.getCenter(ball) - before).distance, lessThan(18));
+    expect(find.byKey(const Key('готово')), findsNothing);
   });
 
   testWidgets('🔴 лишний шарик уровень не берёт, а подпись показывает, где была цель', (tester) async {

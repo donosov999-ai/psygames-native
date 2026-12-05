@@ -57,12 +57,14 @@ describe('место в серии видно внутри партии', () => 
     expect(src).toMatch(/wuПодпись = wuПозиция \? `\$\{t\('unitGames'\)\}/);
   });
 
-  it('🔴 индикатор нарисован в шапке рядом с «пропустить»', () => {
+  it('индикатор остаётся в шапке, а пропуск уходит в нижний ряд рядом с паузой', () => {
     const src = код(читать('../components/GameShell.tsx'));
     const i = src.indexOf('testID="warmup-position"');
-    const j = src.indexOf('testID="warmup-skip-step"');
-    expect(`нарисован: ${i > 0} · рядом со skip: ${i > 0 && j > i}`)
-      .toBe('нарисован: true · рядом со skip: true');
+    const footer = src.indexOf('testID="warmup-footer-actions"');
+    expect(i).toBeGreaterThan(0);
+    expect(footer).toBeGreaterThan(i);
+    expect(src.indexOf("'warmup-footer-pause'")).toBeGreaterThan(footer);
+    expect(src.indexOf("'warmup-skip-step'")).toBeGreaterThan(footer);
   });
 
   /**

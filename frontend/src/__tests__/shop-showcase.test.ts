@@ -12,7 +12,7 @@
  */
 import { COSMETICS } from '@/src/services/cosmetics';
 import { DIGIT_STYLES } from '@/src/constants/digitThemes';
-import { THEME_KEYS, themeArtByKey } from '@/src/constants/profileThemes';
+import { THEME_KEYS, themeArtByKey, THEME_ALIAS } from '@/src/constants/profileThemes';
 import { PROFILE_BACKGROUNDS } from '@/src/constants/profileBackgrounds';
 import { PROFILE_BADGES } from '@/src/constants/profileBadges';
 import { PROFILES } from '@/src/constants/profiles';
@@ -37,12 +37,13 @@ describe('витрина тем: каждый товар указывает на
 
   it('background: ровно те 10 профилей, у которых фон существует', () => {
     const items = byType('background');
-    expect(items.map((c) => c.value).sort()).toEqual(Object.keys(PROFILE_BACKGROUNDS).sort());
+    // Профиль-копия (THEME_ALIAS: preschool носит арт kids) второй раз не продаётся.
+    expect(items.map((c) => c.value).sort()).toEqual(Object.keys(PROFILE_BACKGROUNDS).filter((k) => !THEME_ALIAS[k]).sort());
   });
 
   it('badge: ровно те 12 профилей, у которых значок существует', () => {
     const items = byType('badge');
-    expect(items.map((c) => c.value).sort()).toEqual(Object.keys(PROFILE_BADGES).sort());
+    expect(items.map((c) => c.value).sort()).toEqual(Object.keys(PROFILE_BADGES).filter((k) => !THEME_ALIAS[k]).sort());
   });
 
   it('имена для theme/background/badge разрешимы: value — известный профиль', () => {

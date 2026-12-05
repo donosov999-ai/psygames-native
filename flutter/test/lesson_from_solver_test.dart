@@ -31,9 +31,11 @@ void main() {
     final i = e.indexOf('Solo');
     e.start(i, '3x3db', 20260924);
     final before = e.draw();
-    final steps = await TathamLesson(e, canSolve: true, gameName: 'Solo').steps();
+    final lesson = TathamLesson(e, canSolve: true, gameName: 'Solo');
+    final steps = await lesson.steps();
 
     expect(steps.length, greaterThan(5), reason: 'шагов не набралось — разбирать нечего');
+    expect(lesson.solutionAvailable, isTrue);
     expect(e.draw(), before, reason: 'после разбора доска обязана быть прежней');
   });
 
@@ -82,6 +84,7 @@ void main() {
     final e = TathamEngine.open(libPath);
     final lesson = TathamLesson(e, canSolve: false, gameName: 'Mines');
     expect(await lesson.steps(), isEmpty);
+    expect(lesson.solutionAvailable, isFalse);
     expect(lesson.unavailableReason, isNotNull,
         reason: 'пустой список без причины — это пропуск, а не ответ');
   });

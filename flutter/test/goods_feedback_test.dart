@@ -20,6 +20,7 @@ import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/reward_effects.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -345,9 +346,11 @@ void main() {
   }
 
   testWidgets(
-    'real solved level: victory only after landing, one result, Next preserves model rules',
+    'real solved level: common sparks only after confirmed save, one result and one continuation',
     (t) async {
       var reports = 0;
+      LevelResult.effects = true;
+      addTearDown(() => LevelResult.effects = false);
       SessionReport.sink = (_) async {
         reports++;
       };
@@ -360,14 +363,24 @@ void main() {
         expect(find.byType(VictorySparks), findsNothing);
         await land(t);
       }
-      expect(find.byType(VictorySparks), findsOneWidget);
-      expect(sound.sounds.where((s) => s == GameSound.victory), hasLength(1));
+      expect(find.byType(VictorySparks), findsNothing,
+          reason: 'Undo window is still open; nothing was saved');
+      expect(sound.sounds.where((s) => s == GameSound.victory), isEmpty);
       expect(
         vibration.where((s) => s == 'HapticFeedbackType.selectionClick'),
         hasLength(4),
         reason: 'по одному общему отклику на каждый принятый ход, без дублей',
       );
       await t.pump(const Duration(milliseconds: 1400));
+      await t.pump();
+      expect(reports, 1);
+      expect(find.byKey(const Key('level-victory-overlay')), findsOneWidget);
+      expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+      expect(sound.sounds.where((s) => s == GameSound.victory), hasLength(1));
+      // The result controller owns both the 1.65 s victory and the map walk.
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 600));
+      }
       await t.pumpAndSettle();
       expect(reports, 1);
       expect(field(t).level.level, 2);

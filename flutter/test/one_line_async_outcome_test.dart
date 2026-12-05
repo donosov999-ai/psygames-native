@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/one_line/board.dart';
-import 'package:psygames_flutter/games/one_line/model.dart';
 import 'package:psygames_flutter/games/one_line/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -31,6 +30,11 @@ Future<void> boot(WidgetTester tester, SharedState state) async {
     await tester.tap(find.text(L.t('ctaGotIt')));
     await tester.pumpAndSettle();
   }
+  final start = find.byKey(const Key('game-start')).hitTestable();
+  if (start.evaluate().isNotEmpty) {
+    await tester.tap(start);
+    await tester.pump();
+  }
 }
 
 Future<void> solve(WidgetTester tester) async {
@@ -44,7 +48,6 @@ Future<void> solve(WidgetTester tester) async {
     await tester.tapAt(origin + Offset(v.x * side, v.y * side));
     await tester.pump();
   }
-  expect(find.textContaining(L.t('nextLabel')), findsOneWidget);
 }
 
 void main() {
@@ -59,45 +62,22 @@ void main() {
     LevelLadder.onOutcome = null;
   });
   testWidgets(
-    'Undo before Next removes the completed outcome until the board is solved again',
+    'a completed board records immediately, before Next or leaving',
     (tester) async {
       final state = await SharedState.open();
       final reports = <String>[];
       SessionReport.sink = (body) async => reports.add(body);
       await boot(tester, state);
       await solve(tester);
-      await tester.tap(find.bySemanticsLabel(L.t('btn_undo')).first);
-      await tester.pump();
-      expect(
-        tester.widget<OneLineBoard>(find.byType(OneLineBoard)).game.isWon,
-        isFalse,
-      );
-      expect(
-        find.textContaining(L.t('nextLabel')),
-        findsNothing,
-        reason: 'an undone solution is not a completed board',
-      );
-      expect(reports, isEmpty);
-      final board = tester.widget<OneLineBoard>(find.byType(OneLineBoard));
-      final rect = tester.getRect(find.byType(OneLineBoard));
-      final side = math.min(rect.height, rect.width) - 40;
-      final v = board.level.vertexById(board.level.solutionVertexIds.last);
-      await tester.tapAt(
-        rect.topLeft +
-            Offset(
-              (rect.width - side) / 2 + v.x * side,
-              (rect.height - side) / 2 + v.y * side,
-            ),
-      );
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('level-result-next')));
-      await tester.pumpAndSettle();
       expect(reports, hasLength(1));
+      expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+      expect(state.get('psygames_one_line_level_nzt48'), '2');
       await tester.pumpWidget(const SizedBox.shrink());
+      expect(reports, hasLength(1));
     },
   );
   testWidgets(
-    'pending Next may finish after unmount without touching a disposed screen',
+    'a pending win may finish after unmount without touching a disposed screen',
     (tester) async {
       final state = await SharedState.open();
       final gate = Completer<void>();
@@ -108,8 +88,7 @@ void main() {
       };
       await boot(tester, state);
       await solve(tester);
-      await tester.tap(find.byKey(const Key('level-result-next')));
-      await tester.pump();
+      expect(find.byKey(const Key('level-result-next')), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       gate.complete();
       await tester.pumpAndSettle();
@@ -118,9 +97,8 @@ void main() {
     },
   );
   for (final mode in ['ordinary', 'wu', 'transit']) {
-    for (final restart in [false, true]) {
       testWidgets(
-        '$mode double Next, pending restart=$restart: exactly one result per board',
+        '$mode: Next waits for a saved outcome and never records it twice',
         (tester) async {
           if (mode == 'wu') GamePreset.set({'wu': '1', 'level': '1'});
           if (mode == 'transit') {
@@ -145,28 +123,13 @@ void main() {
           await boot(tester, state);
           await solve(tester);
           final next = find.byKey(const Key('level-result-next'));
-          await tester.tap(next);
-          await tester.pump();
-          await tester.tap(next, warnIfMissed: false);
-          await tester.pump();
+          expect(next, findsNothing);
           expect(reports, hasLength(1));
           expect(outcomes, isEmpty);
-          OneLineGame? restarted;
-          if (restart) {
-            await tester.tap(find.bySemanticsLabel(L.t('restart')).first);
-            await tester.pump();
-            restarted = tester
-                .widget<OneLineBoard>(find.byType(OneLineBoard))
-                .game;
-            expect(
-              tester
-                  .widget<OneLineBoard>(find.byType(OneLineBoard))
-                  .level
-                  .level,
-              mode == 'ordinary' ? 2 : 1,
-            );
-          }
           gate.complete();
+          await tester.pumpAndSettle();
+          expect(next, findsOneWidget);
+          await tester.tap(next);
           await tester.pumpAndSettle();
           expect(reports, hasLength(1));
           expect(outcomes, [true]);
@@ -175,7 +138,6 @@ void main() {
             mode == 'ordinary' ? '2' : isNull,
           );
           final board = tester.widget<OneLineBoard>(find.byType(OneLineBoard));
-          if (restart) expect(identical(board.game, restarted), isTrue);
           expect(board.level.level, mode == 'ordinary' ? 2 : 1);
           expect(board.game.trail, isEmpty);
           await solve(tester);
@@ -192,6 +154,5 @@ void main() {
           await tester.pumpWidget(const SizedBox.shrink());
         },
       );
-    }
   }
 }

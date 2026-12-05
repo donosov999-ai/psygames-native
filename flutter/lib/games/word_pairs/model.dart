@@ -23,19 +23,25 @@ import 'dart:math';
 /// Ограничено ТОЛЬКО запоминание: соединение пар временем не ограничено,
 /// ошибки и так штрафуются.
 ({int pairCount, int perPairMs}) wordPairsLevelParams(int level) => (
-      pairCount: min(15, 4 + ((level - 1) * 0.8).floor()),
-      perPairMs: max(2500, 7000 - (level - 1) * 320),
-    );
+  pairCount: min(15, 4 + ((level - 1) * 0.8).floor()),
+  perPairMs: max(2500, 7000 - (level - 1) * 320),
+);
 
 /// Проход: точность ≥ 80% ⇔ ошибок не больше четверти пар.
 int wordPairsMaxErrors(int pairCount) => pairCount ~/ 4;
 
 class WordPair {
-  const WordPair({required this.id, required this.left, required this.right});
+  const WordPair({
+    required this.id,
+    required this.left,
+    required this.right,
+    this.wordId,
+  });
 
   final int id;
   final String left;
   final String right;
+  final String? wordId;
 }
 
 /// Отбор «сначала невиданное». Чистая функция: хранилище снаружи.
@@ -63,7 +69,11 @@ class WordPair {
 }
 
 class WordPairsContent {
-  const WordPairsContent({required this.words, this.vocab = const [], this.targetLanguages = const []});
+  const WordPairsContent({
+    required this.words,
+    this.vocab = const [],
+    this.targetLanguages = const [],
+  });
 
   /// Списки слов по языку интерфейса (режим «случайные пары»).
   final Map<String, List<String>> words;
@@ -75,27 +85,37 @@ class WordPairsContent {
   /// (`LANGUAGES` + `hasVocab`) выгружает прибор `frontend/scripts/flutter-word-pairs-reference.test.ts`.
   final List<({String code, String name})> targetLanguages;
 
-  List<String> wordsFor(String locale) => words[locale] ?? words['en'] ?? const [];
+  List<String> wordsFor(String locale) =>
+      words[locale] ?? words['en'] ?? const [];
 
-  static WordPairsContent fromJsonStrings(String wordsJson, [String? vocabJson]) {
-    final j = jsonDecode(wordsJson) as Map<String, dynamic>;
+  static WordPairsContent fromJsonStrings(
+    String wordsJson, [
+    String? vocabJson,
+  ]) {
+    return fromJson(
+      jsonDecode(wordsJson) as Map,
+      vocabJson == null ? const [] : jsonDecode(vocabJson) as List,
+    );
+  }
+
+  static WordPairsContent fromJson(Map j, [List vocabulary = const []]) {
     return WordPairsContent(
       words: (j['words'] as Map).map(
-        (k, v) => MapEntry(k as String, [for (final x in v as List) x as String]),
+        (k, v) =>
+            MapEntry(k as String, [for (final x in v as List) x as String]),
       ),
       targetLanguages: [
         for (final l in (j['targetLanguages'] as List?) ?? const [])
           (code: (l as Map)['code'] as String, name: l['name'] as String),
       ],
-      vocab: vocabJson == null
-          ? const []
-          : [
-              for (final e in jsonDecode(vocabJson) as List)
-                {
-                  for (final entry in (e as Map).entries)
-                    if (entry.value is String) entry.key as String: entry.value as String,
-                }
-            ],
+      vocab: [
+        for (final e in vocabulary)
+          {
+            for (final entry in (e as Map).entries)
+              if (entry.value is String)
+                entry.key as String: entry.value as String,
+          },
+      ],
     );
   }
 }

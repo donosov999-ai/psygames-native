@@ -1,0 +1,134 @@
+{
+  "ru": {
+    "schulteProgression0": "Скорость",
+    "schulteProgression1": "Ряд",
+    "schulteProgression2": "Чередуйте ряды по порядку",
+    "schulteProgression3": "вперёд",
+    "schulteProgression4": "назад",
+    "schulteProgression5": "Перестановка после",
+    "schulteProgression6": "Направление сменилось",
+    "schultePictureNames": "Дом|Ключ|Дерево|Чашка|Яблоко|Солнце|Луна|Рыба|Зонт|Велосипед|Ракета|Цветок|Ель|Облако|Звезда|Школа|Машина|Наушники|Книга|Самолёт|Мороженое|Лапа|Алмаз|Будильник|Якорь",
+    "schulteProgression7": "Ищите знаки по порядку"
+  },
+  "en": {
+    "schulteProgression0": "Speed",
+    "schulteProgression1": "Row",
+    "schulteProgression2": "Follow the rows in order",
+    "schulteProgression3": "forward",
+    "schulteProgression4": "backward",
+    "schulteProgression5": "Shuffle after",
+    "schulteProgression6": "Direction changed",
+    "schultePictureNames": "House|Key|Tree|Cup|Apple|Sun|Moon|Fish|Umbrella|Bicycle|Rocket|Lily|Fir|Cloud|Star|School|Car|Headphones|Book|Plane|Ice cream|Paw|Diamond|Alarm|Anchor",
+    "schulteProgression7": "Find the signs in order"
+  },
+  "es": {
+    "schulteProgression0": "Velocidad",
+    "schulteProgression1": "Serie",
+    "schulteProgression2": "Sigue las series en orden",
+    "schulteProgression3": "ascendente",
+    "schulteProgression4": "descendente",
+    "schulteProgression5": "Mezclar después de",
+    "schulteProgression6": "Dirección cambiada",
+    "schultePictureNames": "Casa|Llave|Árbol|Taza|Manzana|Sol|Luna|Pez|Paraguas|Bicicleta|Cohete|Flor|Abeto|Nube|Estrella|Escuela|Coche|Auriculares|Libro|Avión|Helado|Huella|Diamante|Alarma|Ancla",
+    "schulteProgression7": "Busca los signos en orden"
+  },
+  "de": {
+    "schulteProgression0": "Tempo",
+    "schulteProgression1": "Reihe",
+    "schulteProgression2": "Folge den Reihen der Reihe nach",
+    "schulteProgression3": "vorwärts",
+    "schulteProgression4": "rückwärts",
+    "schulteProgression5": "Mischen nach",
+    "schulteProgression6": "Richtung geändert",
+    "schultePictureNames": "Haus|Schlüssel|Baum|Tasse|Apfel|Sonne|Mond|Fisch|Regenschirm|Fahrrad|Rakete|Blume|Tanne|Wolke|Stern|Schule|Auto|Kopfhörer|Buch|Flugzeug|Eis|Pfote|Diamant|Wecker|Anker",
+    "schulteProgression7": "Suche die Zeichen der Reihe nach"
+  },
+  "zh": {
+    "schulteProgression0": "速度",
+    "schulteProgression1": "组",
+    "schulteProgression2": "按顺序轮流查找各组",
+    "schulteProgression3": "正序",
+    "schulteProgression4": "倒序",
+    "schulteProgression5": "重新排列间隔",
+    "schulteProgression6": "方向已改变",
+    "schultePictureNames": "房屋|钥匙|树|杯子|苹果|太阳|月亮|鱼|伞|自行车|火箭|花|冷杉|云|星星|学校|汽车|耳机|书|飞机|冰淇淋|爪印|钻石|闹钟|锚",
+    "schulteProgression7": "按顺序寻找符号"
+  },
+  "hi": {
+    "schulteProgression0": "गति",
+    "schulteProgression1": "क्रम",
+    "schulteProgression2": "हर क्रम को बारी-बारी से पूरा करें",
+    "schulteProgression3": "आगे",
+    "schulteProgression4": "पीछे",
+    "schulteProgression5": "क्रम बदलने का अंतर",
+    "schulteProgression6": "दिशा बदली",
+    "schultePictureNames": "घर|चाबी|पेड़|कप|सेब|सूरज|चाँद|मछली|छाता|साइकिल|रॉकेट|फूल|देवदार|बादल|तारा|विद्यालय|कार|हेडफ़ोन|किताब|विमान|आइसक्रीम|पंजा|हीरा|अलार्म|लंगर",
+    "schulteProgression7": "चिह्नों को क्रम से खोजें"
+  },
+  "pt": {
+    "schulteProgression0": "Velocidade",
+    "schulteProgression1": "Série",
+    "schulteProgression2": "Siga as séries em ordem",
+    "schulteProgression3": "crescente",
+    "schulteProgression4": "decrescente",
+    "schulteProgression5": "Embaralhar após",
+    "schulteProgression6": "Sentido alterado",
+    "schultePictureNames": "Casa|Chave|Árvore|Xícara|Maçã|Sol|Lua|Peixe|Guarda-chuva|Bicicleta|Foguete|Flor|Abeto|Nuvem|Estrela|Escola|Carro|Fones|Livro|Avião|Sorvete|Pata|Diamante|Alarme|Âncora",
+    "schulteProgression7": "Encontre os símbolos em ordem"
+  },
+  "fr": {
+    "schulteProgression0": "Vitesse",
+    "schulteProgression1": "Série",
+    "schulteProgression2": "Suivez les séries dans l’ordre",
+    "schulteProgression3": "croissant",
+    "schulteProgression4": "décroissant",
+    "schulteProgression5": "Mélanger après",
+    "schulteProgression6": "Ordre inversé",
+    "schultePictureNames": "Maison|Clé|Arbre|Tasse|Pomme|Soleil|Lune|Poisson|Parapluie|Vélo|Fusée|Fleur|Sapin|Nuage|Étoile|École|Voiture|Casque|Livre|Avion|Glace|Patte|Diamant|Réveil|Ancre",
+    "schulteProgression7": "Trouvez les signes dans l’ordre"
+  },
+  "it": {
+    "schulteProgression0": "Velocità",
+    "schulteProgression1": "Serie",
+    "schulteProgression2": "Segui le serie in ordine",
+    "schulteProgression3": "crescente",
+    "schulteProgression4": "decrescente",
+    "schulteProgression5": "Mescola dopo",
+    "schulteProgression6": "Direzione invertita",
+    "schultePictureNames": "Casa|Chiave|Albero|Tazza|Mela|Sole|Luna|Pesce|Ombrello|Bicicletta|Razzo|Fiore|Abete|Nuvola|Stella|Scuola|Auto|Cuffie|Libro|Aereo|Gelato|Zampa|Diamante|Sveglia|Ancora",
+    "schulteProgression7": "Trova i simboli in ordine"
+  },
+  "ja": {
+    "schulteProgression0": "スピード",
+    "schulteProgression1": "列",
+    "schulteProgression2": "列を順番にたどる",
+    "schulteProgression3": "昇順",
+    "schulteProgression4": "降順",
+    "schulteProgression5": "並べ替え間隔",
+    "schulteProgression6": "順序が反転",
+    "schultePictureNames": "家|鍵|木|カップ|リンゴ|太陽|月|魚|傘|自転車|ロケット|花|モミの木|雲|星|学校|車|ヘッドホン|本|飛行機|アイスクリーム|足跡|ダイヤモンド|目覚まし時計|いかり",
+    "schulteProgression7": "記号を順番に探す"
+  },
+  "ko": {
+    "schulteProgression0": "속도",
+    "schulteProgression1": "그룹",
+    "schulteProgression2": "그룹을 차례대로 진행하세요",
+    "schulteProgression3": "오름차순",
+    "schulteProgression4": "내림차순",
+    "schulteProgression5": "섞기 간격",
+    "schulteProgression6": "방향이 바뀌었습니다",
+    "schultePictureNames": "집|열쇠|나무|컵|사과|해|달|물고기|우산|자전거|로켓|꽃|전나무|구름|별|학교|자동차|헤드폰|책|비행기|아이스크림|발자국|다이아몬드|알람|닻",
+    "schulteProgression7": "기호를 순서대로 찾으세요"
+  },
+  "ar": {
+    "schulteProgression0": "السرعة",
+    "schulteProgression1": "السلسلة",
+    "schulteProgression2": "اتبع السلاسل بالترتيب",
+    "schulteProgression3": "تصاعدي",
+    "schulteProgression4": "تنازلي",
+    "schulteProgression5": "الخلط بعد",
+    "schulteProgression6": "تغيّر الاتجاه",
+    "schultePictureNames": "منزل|مفتاح|شجرة|كوب|تفاحة|شمس|قمر|سمكة|مظلة|دراجة|صاروخ|زهرة|تنوب|سحابة|نجمة|مدرسة|سيارة|سماعات|كتاب|طائرة|مثلجات|مخلب|ألماس|منبّه|مرساة",
+    "schulteProgression7": "ابحث عن الرموز بالترتيب"
+  }
+}

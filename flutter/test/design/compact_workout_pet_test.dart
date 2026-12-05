@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/pilot_press_response.dart';
 import 'package:psygames_flutter/shell/pet_screen.dart';
 import 'package:psygames_flutter/shell/screen_ui.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -50,6 +51,7 @@ void main() {
     double scale = 1,
     Brightness brightness = Brightness.dark,
     bool rtl = false,
+    bool reduceMotion = true,
   }) async {
     t.view.physicalSize = Size(width, 1200);
     t.view.devicePixelRatio = 1;
@@ -64,7 +66,7 @@ void main() {
           data: MediaQueryData(
             size: Size(width, 1200),
             textScaler: TextScaler.linear(scale),
-            disableAnimations: true,
+            disableAnimations: reduceMotion,
           ),
           child: Directionality(
             textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -94,16 +96,30 @@ void main() {
             final size = t.getSize(key('warmup-card-$id'));
             expect(
               size.height,
-              72,
-              reason: 'height must not derive from width',
+              inInclusiveRange(72, 80),
+              reason: 'height only grows to fit a wrapped caption, not a square tile',
             );
             expect(size.width, lessThanOrEqualTo(130));
           }
           expect(
-            t.getSize(key('workout-connected-outline')).width,
+            t.getSize(key('warmup-details-morning')).width,
             lessThanOrEqualTo(492),
           );
           expect(find.byIcon(Icons.arrow_back), findsNothing);
+          expect(key('workout-hero-art-morning'), findsOneWidget);
+          expect(key('workout-time-selected'), findsOneWidget);
+          expect(key('workout-step-grid'), findsOneWidget);
+          expect(key('workout-step-0'), findsOneWidget);
+          expect(key('workout-step-1'), findsOneWidget);
+          expect(t.getTopLeft(key('workout-step-0')).dy, t.getTopLeft(key('workout-step-1')).dy);
+          final connected = t.getRect(key('workout-connected-program'));
+          for (final member in ['warmup-card-morning', 'warmup-details-morning', 'workout-step-grid']) {
+            final rect = t.getRect(key(member));
+            expect(rect.top, greaterThanOrEqualTo(connected.top));
+            expect(rect.bottom, lessThanOrEqualTo(connected.bottom));
+          }
+          expect(find.text('Corsi Blocks'), findsOneWidget);
+          expect(find.textContaining('~1 min'), findsNothing);
           final daySemantics = t.widget<Semantics>(
             find
                 .descendant(
@@ -129,7 +145,7 @@ void main() {
         },
       );
       testWidgets(
-        'Pet square console contains name speech Feed-first care shop ${b.name} $width',
+        'Pet console keeps care and arrows together; speech below scene ${b.name} $width',
         (t) async {
           ScreenUi.model('/pet').value = pet();
           await mount(
@@ -140,12 +156,11 @@ void main() {
           );
           final stage = key('pet-gem-stage'), rect = t.getRect(stage);
           expect(rect.width, lessThanOrEqualTo(390));
-          expect(rect.height, rect.width);
-          expect(t.getRect(key('pet-bubble')).width, lessThanOrEqualTo(260));
+          expect(rect.height, inInclusiveRange(rect.width, rect.width + 60));
+          expect(t.getRect(key('pet-bubble')).width, lessThanOrEqualTo(340));
           expect(
-            t.getRect(key('pet-speech-scroll')).height,
-            lessThanOrEqualTo(40),
-            reason: 'Collapsed speech must hug the text instead of reserving a large white panel',
+            t.getRect(key('pet-bubble')).top,
+            greaterThanOrEqualTo(rect.bottom),
           );
           final buttons = [
             'pet-feed',
@@ -153,7 +168,7 @@ void main() {
             'pet-care-stroke',
             'pet-care-play',
           ];
-          for (final id in ['pet-name', 'pet-bubble', 'pet-shop', ...buttons]) {
+          for (final id in ['pet-name', 'pet-skin-prev', 'pet-skin-next', 'pet-shop', ...buttons]) {
             expect(
               find.descendant(of: stage, matching: key(id)),
               findsOneWidget,
@@ -205,6 +220,52 @@ void main() {
     }
   }
   testWidgets(
+    'Switching workout programs preserves the new card and excludes the outgoing one',
+    (t) async {
+      Map<String, Object?> programme(String selection) {
+        final model = fixture('warmup_model_from_screen_en.json');
+        for (final item in model['slots'] as List) {
+          final slot = item as Map;
+          final id = slot['key'] as String;
+          slot['on'] = id == selection;
+          slot['stepTiles'] = [
+            for (var n = 0; n < (id == 'morning' ? 8 : 2); n++)
+              {'title': '$id exercise $n', 'route': '/games/corsi'},
+          ];
+        }
+        return model;
+      }
+
+      WarmupUi.picker.value = programme('morning');
+      await mount(t, const WarmupPickerScreen(), reduceMotion: false);
+      final outline = key('workout-connected-program');
+      final tall = t.getSize(outline).height;
+
+      js.clear();
+      await t.tap(key('warmup-card-day'));
+      expect(js.single, contains('picker.pick("day")'));
+      expect(key('warmup-details-morning'), findsOneWidget);
+
+      WarmupUi.picker.value = programme('day');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      expect(t.takeException(), isNull);
+      expect(t.getSize(outline).height, lessThan(tall));
+      final previous = find.byKey(const ValueKey<String>('morning'));
+      expect(key('warmup-details-morning'), findsOneWidget);
+      expect(find.ancestor(of: previous, matching: find.byType(ExcludeSemantics)), findsWidgets);
+      expect(key('warmup-details-day'), findsOneWidget);
+      expect(t.getRect(find.text('day exercise 1')).bottom, lessThan(t.getRect(outline).bottom));
+
+      await t.pumpAndSettle();
+      expect(key('warmup-details-morning'), findsNothing);
+      expect(key('warmup-details-day'), findsOneWidget);
+      expect(key('warmup-picker-start').hitTestable(), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+    skip: !uiMotionPilot,
+  );
+  testWidgets(
     'Night restrictions and confirmed programme selection retain model authority',
     (t) async {
       final m = fixture('warmup_model_from_screen_en.json');
@@ -229,8 +290,18 @@ void main() {
     },
   );
   for (final rtl in [false, true]) {
+    testWidgets('Workout x2: the outline joins the selected row without crossing another row; rtl=$rtl', (t) async {
+      WarmupUi.picker.value = fixture('warmup_model_from_screen_en.json');
+      await mount(t, const WarmupPickerScreen(), width: 320, scale: 2, rtl: rtl);
+      final outline = t.getRect(key('workout-connected-program'));
+      expect(t.getRect(key('warmup-card-morning')).top, outline.top);
+      expect(t.getRect(key('workout-step-grid')).bottom, lessThan(outline.bottom));
+      expect(t.getRect(key('warmup-card-evening')).top, greaterThan(outline.bottom));
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets(
-      'Pet long speech stays inside; rename and expand at x2 rtl=$rtl',
+      'Pet long speech stays clear of the portrait at x2; rename rtl=$rtl',
       (t) async {
         final m = pet()
           ..['bubble'] = List.filled(
@@ -250,12 +321,13 @@ void main() {
             of: key('pet-gem-stage'),
             matching: key('pet-bubble'),
           ),
-          findsOneWidget,
+          findsNothing,
         );
         final before = t.getSize(key('pet-gem-stage')).height;
-        await t.tap(key('pet-speech-expand'));
-        await t.pump();
-        expect(t.getSize(key('pet-gem-stage')).height, greaterThan(before));
+        expect(t.getRect(key('pet-bubble')).top, greaterThanOrEqualTo(t.getRect(key('pet-portrait')).bottom));
+        await t.pump(const Duration(seconds: 13));
+        expect(key('pet-bubble'), findsNothing);
+        expect(t.getSize(key('pet-gem-stage')).height, before);
         await t.tap(key('pet-name'));
         await t.pump();
         await t.enterText(key('pet-name-field'), 'My companion');
@@ -298,7 +370,7 @@ void main() {
     },
   );
 
-  testWidgets('AI Next and Close remain inside console, not outside picture', (
+  testWidgets('Next phrase remains in console; factual bubble auto-hides below it', (
     t,
   ) async {
     SharedPreferences.setMockInitialValues({
@@ -328,16 +400,13 @@ void main() {
       ),
       findsOneWidget,
     );
-    await t.tap(key('pet-speech-expand'));
-    await t.pump();
     await t.ensureVisible(key('pet-synapse-next'));
     await t.tap(key('pet-synapse-next'));
     await t.pump();
     expect(find.text('Second factual line'), findsOneWidget);
-    await t.ensureVisible(key('pet-synapse-close'));
-    await t.tap(key('pet-synapse-close'));
-    await t.pump();
-    expect(SynapseFeed.linesFor(s), isEmpty);
+    expect(t.getRect(key('pet-bubble')).top, greaterThanOrEqualTo(t.getRect(key('pet-gem-stage')).bottom));
+    await t.pump(const Duration(seconds: 13));
+    expect(key('pet-bubble'), findsNothing);
     expect(t.takeException(), isNull);
   });
   testWidgets(

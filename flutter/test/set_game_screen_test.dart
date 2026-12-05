@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/games/set_game/model.dart';
 import 'package:psygames_flutter/games/set_game/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,7 +23,17 @@ void main() {
     await L.load('ru');
   });
 
-  Future<void> open(WidgetTester tester, {int level = 1, Size? screen, String seed = 'проба'}) async {
+  Future<void> startGame(WidgetTester tester) async {
+    final rule = find.byKey(const Key('level-rule-ok')).hitTestable();
+    if (rule.evaluate().isNotEmpty) {
+      await tester.tap(rule);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+  }
+
+  Future<void> open(WidgetTester tester, {int level = 1, Size? screen, String seed = 'проба', bool start = true}) async {
     if (screen != null) {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = screen;
@@ -33,8 +46,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: SetGameScreen(key: ValueKey('открытие${opens += 1}'), state: state, rnd: createRng(seed)),
     ));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
+    if (start) await startGame(tester);
   }
 
   testWidgets('🔴 серия проходится нажатиями: сет найден перебором, уровень взят', (tester) async {
@@ -57,6 +70,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
     }
     expect(find.textContaining(L.t('nextLabel')), findsWidgets, reason: 'без ошибок — уровень взят');
+    expect(await SharedLevelStore(state).readStars('set_game'), {1: 3});
   });
 
   testWidgets('🔴 не-сет засчитывается ошибкой, и две ошибки уровень не берут', (tester) async {
@@ -95,11 +109,40 @@ void main() {
     expect(find.textContaining(L.t('retry')), findsWidgets, reason: 'две ошибки при пороге одна — не взят');
   });
 
+  testWidgets('показ сета не завершает раунд; повтор начинает новую серию этого уровня',
+      (tester) async {
+    await open(tester, level: 11, screen: const Size(390, 844));
+    final store = SharedLevelStore(state);
+    final show = L.t('puzzleShowSolution');
+    final retry = find.byKey(const Key('puzzle-solution-retry'));
+    await tester.tap(find.bySemanticsLabel(show).hitTestable().first);
+    await tester.pump(const Duration(seconds: 15));
+    expect(retry, findsOneWidget);
+    expect(find.byType(LevelResult), findsNothing);
+    expect(state.get('psygames_set_game_level_nzt48'), '11');
+    expect(await store.readStars('set_game'), isEmpty);
+    await tester.tap(retry);
+    await tester.pump();
+    expect(retry, findsNothing);
+    expect(find.text('1/${levelParams(11).trials}'), findsOneWidget);
+    expect(state.get('psygames_set_game_level_nzt48'), '11');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('🔴 лимит времени приходит с одиннадцатого уровня, а не раньше', (tester) async {
     expect(levelParams(10).timeLimit, 0);
-    await open(tester, level: 11, seed: 'время');
+    final strip = find.byKey(const Key('game-time-strip'));
+    await open(tester, level: 11, seed: 'время', start: false);
     expect(levelParams(11).timeLimit, 26);
+    expect(strip, findsNothing);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.byKey(const Key('карта0')), findsNothing);
+    expect(find.byType(LevelResult), findsNothing);
+    await startGame(tester);
     expect(find.text('26'), findsOneWidget, reason: 'остаток лимита показан');
+    expect(tester.widget<GameTimeStrip>(strip).progress.totalMs, 26000);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.widget<GameTimeStrip>(strip).progress.elapsedMs, 500);
     await tester.pump(const Duration(seconds: 27));
     await tester.pump(const Duration(milliseconds: 800));
     expect(find.text('1/1'), findsOneWidget, reason: 'просрочка засчитана ошибкой');
@@ -139,9 +182,7 @@ void main() {
     });
   });
 
-  testWidgets('🔴 ПОТОЛКА НЕТ: победа на 16-м открывает 17-й, и на итоге — карточка «время всё короче»', (tester) async {
-    // Правило Дениса 06.09.2026: с 17-го лимит на SET ниже прежних восьми секунд. Карточка — на
-    // экране итога, где таймер расклада не идёт.
+  testWidgets('победа на 16-м открывает 17-й; правило показывается после экрана победы, до старта', (tester) async {
     await tester.runAsync(LevelRules.load);
     final rnd = createRng('шестнадцатый');
     await open(tester, level: 16, seed: 'шестнадцатый');
@@ -157,7 +198,15 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(state.get('${SharedState.prefix}set_game_level_nzt48'), '17', reason: '16-й взят');
-    expect(find.text(L.t('lr_set_game_faster_title')), findsOneWidget,
-        reason: 'на итоге — карточка правила 17-го уровня');
+    expect(find.text(L.t('lr_set_game_faster_title')), findsNothing);
+    final next = find.byKey(const Key('level-result-next'));
+    await tester.ensureVisible(next);
+    await tester.pumpAndSettle();
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.text(L.t('lr_set_game_faster_title')), findsOneWidget);
+    expect(find.byKey(const Key('карта0')), findsNothing);
+    await startGame(tester);
+    expect(find.byKey(const Key('карта0')), findsOneWidget);
   });
 }

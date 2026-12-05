@@ -1,0 +1,342 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'aurora_glass.dart';
+import 'game_clock.dart';
+import 'game_colors.dart';
+import 'game_panel_dialog.dart';
+import 'l10n.dart';
+
+enum HudPriority { essential, normal, secondary }
+
+class HudItem {
+  const HudItem({
+    required this.label,
+    required this.value,
+    this.icon,
+    this.priority,
+    this.widthSample,
+    this.displayValue,
+  });
+
+  final String label;
+  final String value;
+  final IconData? icon;
+  final HudPriority? priority;
+
+  /// Optional compact visual value. The full value stays in semantics,
+  /// details, tooltips and bugFX context.
+  final String? displayValue;
+
+  /// Stable widest value for this round, not the current counter value.
+  final String? widthSample;
+}
+
+/// One row: standard spacing → compact spacing → compact + overflow.
+/// The constraints, labels and width samples determine the layout, never
+/// the live counters. A timer acquiring another digit cannot move the field.
+class GameHud extends StatefulWidget {
+  const GameHud({
+    super.key,
+    required this.items,
+    this.trailing,
+    this.aurora = false,
+  });
+
+  final List<HudItem> items;
+  final Widget? trailing;
+  final bool aurora;
+
+  @override
+  State<GameHud> createState() => _GameHudState();
+}
+
+class _GameHudState extends State<GameHud> {
+  List<HudItem> get items => widget.items;
+  Widget? get trailing => widget.trailing;
+  bool get aurora => widget.aurora;
+  final _widths = <String, double>{};
+  (TextStyle, TextScaler, TextDirection)? _textMetrics;
+
+  String _sample(HudItem item) {
+    if (item.widthSample case final sample?) return sample;
+    if (item.displayValue case final compact?) return compact;
+    if (item.label == L.t('round') || item.label == L.t('level')) {
+      return '88/88';
+    }
+    if (item.label == L.t('time') || item.label == L.t('timeLeftLabel')) {
+      return '88:88';
+    }
+    if (item.label == L.t('mode') || item.label == L.t('puzzleHudBoard')) {
+      return 'MMMMMMMM';
+    }
+    return '888';
+  }
+
+  HudPriority _priority(HudItem item) {
+    if (item.priority case final priority?) return priority;
+    if (item.label == L.t('personalBest') || item.label == L.t('reaction')) {
+      return HudPriority.secondary;
+    }
+    if ([
+      L.t('time'),
+      L.t('timeLeftLabel'),
+      L.t('round'),
+      L.t('hud_correct'),
+      L.t('hud_errors'),
+      L.t('errors'),
+    ].contains(item.label)) {
+      return HudPriority.essential;
+    }
+    return HudPriority.normal;
+  }
+
+  void _showStats(BuildContext context, List<HudItem> hidden) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => GameHoldScope(
+        child: GamePanelDialog(
+          key: const Key('game-hud-details'),
+          aurora: aurora,
+          title: L.t('hudPanelTitle'),
+          icon: Icons.bar_chart_rounded,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final item in hidden)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text('${item.label}: ${item.value}'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final scheme = theme.colorScheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final ink = aurora ? ChromePalette.of(dark).text : scheme.onSurface;
+    final style = (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
+      fontWeight: aurora ? FontWeight.w800 : FontWeight.w700,
+      fontSize: aurora ? 17 : 14,
+      height: 1.12,
+      color: ink,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final metrics = (style, scaler, direction);
+    if (_textMetrics != metrics) {
+      _textMetrics = metrics;
+      _widths.clear();
+    }
+    double textWidth(HudItem item) {
+      final sample = _sample(item);
+      return _widths.putIfAbsent(
+        sample,
+        () => _measure(sample, style, scaler, direction),
+      );
+    }
+
+    final height = math.max(
+      34.0,
+      (scaler.scale(style.fontSize!) * 1.12).ceilToDouble() + 10,
+    );
+    final decoration = aurora
+        ? AuroraGlass.panel(dark, radius: 16, glow: false)
+        : BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
+          );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final available = bounds.maxWidth;
+          if (available <= 0) return const SizedBox.shrink();
+          final iconSize = aurora ? 17.0 : 14.0;
+          final trailingWidth = trailing == null
+              ? 0.0
+              : math.min(34.0, available / 4);
+          const compactGap = 5.0;
+          const compactPadding = 6.0;
+          final standardGap = aurora ? 12.0 : 8.0;
+          final standardPadding = aurora ? 16.0 : 10.0;
+
+          final textWidths = items.map(textWidth).toList();
+          double chipWidth(int i, double padding, double innerGap) =>
+              textWidths[i] +
+              2 * padding +
+              (items[i].icon == null ? 0 : iconSize + innerGap);
+          double rowWidth(double padding, double gap, double innerGap) =>
+              [
+                for (var i = 0; i < items.length; i++)
+                  chipWidth(i, padding, innerGap),
+                if (trailing != null) trailingWidth,
+              ].fold(0.0, (sum, width) => sum + width) +
+              gap * math.max(0, items.length + (trailing == null ? 0 : 1) - 1);
+
+          final compact = rowWidth(standardPadding, standardGap, 8) > available;
+          final overflow = rowWidth(compactPadding, compactGap, 4) > available;
+          final gap = compact ? compactGap : standardGap;
+          // Once More takes its own slot, trim chip padding before dropping
+          // another visible statistic. Chip/icon heights do not change.
+          final padding = overflow
+              ? 4.0
+              : compact
+              ? compactPadding
+              : standardPadding;
+          final innerGap = compact ? 4.0 : 8.0;
+          final shown = <int, double>{};
+          const moreTarget = 48.0;
+          final moreWidth = math.min(moreTarget, available);
+          final trailingSlot = overflow
+              ? math.min(
+                  trailingWidth,
+                  math.max(0.0, available - moreWidth - gap),
+                )
+              : trailingWidth;
+          if (!overflow) {
+            for (var i = 0; i < items.length; i++) {
+              shown[i] = chipWidth(i, padding, innerGap);
+            }
+          } else {
+            final byPriority = List.generate(items.length, (i) => i)
+              ..sort((a, b) {
+                final p = _priority(items[a]).index
+                    .compareTo(_priority(items[b]).index);
+                return p == 0 ? a.compareTo(b) : p;
+              });
+            var remaining =
+                available -
+                moreWidth -
+                (trailingSlot > 0 ? trailingSlot + gap : 0);
+            for (final i in byPriority) {
+              final width = chipWidth(i, padding, innerGap);
+              if (width + gap > remaining) continue;
+              shown[i] = width;
+              remaining -= width + gap;
+            }
+            if (shown.isEmpty &&
+                byPriority.isNotEmpty &&
+                remaining > gap + 30) {
+              shown[byPriority.first] = remaining - gap;
+            }
+          }
+
+          final hidden = [
+            for (var i = 0; i < items.length; i++)
+              if (!shown.containsKey(i)) items[i],
+          ];
+          final children = [
+            for (var i = 0; i < items.length; i++)
+              if (shown.containsKey(i))
+                SizedBox(
+                  width: shown[i],
+                  height: height,
+                  child: Semantics(
+                    label: '${items[i].label}: ${items[i].value}',
+                    excludeSemantics: true,
+                    child: Tooltip(
+                      message: '${items[i].label}: ${items[i].value}',
+                      child: DecoratedBox(
+                        decoration: decoration,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: padding),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (items[i].icon != null &&
+                                  shown[i]! >
+                                      2 * padding +
+                                          iconSize +
+                                          innerGap +
+                                          12) ...[
+                                Icon(items[i].icon, size: iconSize, color: ink),
+                                SizedBox(width: innerGap),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  items[i].displayValue ?? items[i].value,
+                                  style: style,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            if (trailing != null && trailingSlot > 0)
+              SizedBox(
+                width: trailingSlot,
+                height: height,
+                child: Center(child: trailing),
+              ),
+            if (hidden.isNotEmpty)
+              SizedBox(
+                width: moreWidth,
+                height: moreTarget,
+                child: IconButton(
+                  key: const Key('game-hud-more'),
+                  tooltip: L.f('andMore', {'n': '${hidden.length}'}),
+                  padding: EdgeInsets.zero,
+                  onPressed: () => _showStats(context, hidden),
+                  icon: const Icon(Icons.more_horiz, size: 22),
+                ),
+              ),
+          ];
+          return SizedBox(
+            key: Key(
+              overflow
+                  ? 'game-hud-overflow'
+                  : compact
+                  ? 'game-hud-compact'
+                  : 'game-hud-standard',
+            ),
+            height: hidden.isEmpty ? height : math.max(height, moreTarget),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) SizedBox(width: gap),
+                  children[i],
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  static double _measure(
+    String sample,
+    TextStyle style,
+    TextScaler scaler,
+    TextDirection direction,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: sample, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width.ceilToDouble();
+    painter.dispose();
+    return width;
+  }
+}

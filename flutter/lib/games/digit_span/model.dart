@@ -108,12 +108,11 @@ const _paceMs = {
   return _paceMs[pace]!;
 }
 
-/// Способ подачи при открытии экрана: шаг зарядки — по параметру шага (без него, как раньше, по одной
-/// цифре); личная игра — параметр адреса, иначе сохранённый выбор игрока, иначе «весь ряд сразу»
-/// (решение Дениса 13.11.2026).
+/// Весь ряд — умолчание и для зарядки, и для личной игры. Зарядка берёт
+/// явный режим только из плейлиста; личная игра помнит ручной выбор игрока.
 Delivery initialDelivery({required bool isWarmup, required String param, required String? stored}) {
   Delivery? byName(String? n) => Delivery.values.asNameMap()[n ?? ''];
-  if (isWarmup) return byName(param) ?? Delivery.screen;
+  if (isWarmup) return byName(param) ?? Delivery.all;
   return byName(param) ?? byName(stored) ?? Delivery.all;
 }
 

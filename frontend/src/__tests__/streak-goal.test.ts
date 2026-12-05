@@ -41,12 +41,12 @@ describe('цель — сколько дней подряд', () => {
     });
 
     it('серия оборвалась — спрашиваем заново', () => {
-      expect(askReason({ goal: цель(), streak: 0, now: день(2026, 9, 3) })).toBe('broken');
+      expect(askReason({ goal: цель(), streak: 0, now: день(2026, 9, 15) })).toBe('broken');
     });
 
     it('дошёл до срока — окно зовёт поздравить', () => {
-      expect(askReason({ goal: цель(), streak: 7, now: день(2026, 9, 8) })).toBe('reached');
-      expect(askReason({ goal: цель({ days: 30 }), streak: 30, now: день(2026, 9, 8) })).toBe('reached');
+      expect(askReason({ goal: цель(), streak: 7, now: день(2026, 9, 15) })).toBe('reached');
+      expect(askReason({ goal: цель({ days: 30 }), streak: 30, now: день(2026, 9, 15) })).toBe('reached');
     });
 
     it('🔴 достижение НЕ теряется, если серия оборвалась раньше, чем человек зашёл', () => {
@@ -64,7 +64,8 @@ describe('цель — сколько дней подряд', () => {
       const дошёл = noticeReached(цель(), 7, день(2026, 9, 8));
       expect(дошёл.reachedAt).toBe('2026-9-8');
       // Назавтра серия обнулилась — но достижение зафиксировано и переживает это.
-      expect(askReason({ goal: дошёл, streak: 0, now: день(2026, 9, 9) })).toBe('reached');
+      expect(askReason({ goal: дошёл, streak: 0, now: день(2026, 9, 9) })).toBeNull();
+      expect(askReason({ goal: дошёл, streak: 0, now: день(2026, 9, 15) })).toBe('reached');
     });
 
     it('достижение отмечается один раз и не переезжает на новый день', () => {
@@ -77,12 +78,10 @@ describe('цель — сколько дней подряд', () => {
       expect(noticeReached(цель(), 6, день(2026, 9, 7)).reachedAt).toBeNull();
     });
 
-    it('🔴 не реже раза в неделю, даже если цель на 30 дней', () => {
+    it('30-дневная цель: новый повод не раньше четырнадцатого дня', () => {
       const g = цель({ days: 30, askedAt: '2026-9-1' });
-      // Шесть дней — рано.
-      expect(askReason({ goal: g, streak: 6, now: день(2026, 9, 7) })).toBeNull();
-      // Седьмой — пора. Это прямое требование Дениса 07.09.2026.
-      expect(askReason({ goal: g, streak: 6, now: день(2026, 9, 8) })).toBe('weekly');
+      expect(askReason({ goal: g, streak: 6, now: день(2026, 9, 14) })).toBeNull();
+      expect(askReason({ goal: g, streak: 6, now: день(2026, 9, 15) })).toBe('weekly');
     });
 
     it('идущая цель в середине недели окно не зовёт', () => {
@@ -107,7 +106,7 @@ describe('цель — сколько дней подряд', () => {
    * десять секунд. Все четыре повода проверяются поимённо: пропусти один — и
    * назойливость вернётся ровно через него.
    */
-  describe('не чаще раза в сутки', () => {
+  describe('не чаще раза в 14 календарных дней', () => {
     const сегодня = '2026-9-7';
     const в = день(2026, 9, 7);
 
@@ -122,10 +121,12 @@ describe('цель — сколько дней подряд', () => {
       expect(askReason({ goal: цель({ days: 30, askedAt: '2026-8-25' }), streak: 4, lastAskedAt: сегодня, now: в })).toBeNull();
     });
 
-    it('назавтра спрашивает снова — это потолок, а не выключатель', () => {
-      expect(askReason({ goal: null, streak: 0, lastAskedAt: '2026-9-6', now: в })).toBe('first');
-      expect(askReason({ goal: цель(), streak: 0, lastAskedAt: '2026-9-6', now: в })).toBe('broken');
-      expect(askReason({ goal: цель({ days: 7 }), streak: 7, lastAskedAt: '2026-9-6', now: в })).toBe('reached');
+    it('завтра и через 13 дней ни один повод не обходит ограничение', () => {
+      for (const streak of [0, 3, 7]) {
+        expect(askReason({ goal: цель(), streak, lastAskedAt: '2026-9-6', now: в })).toBeNull();
+        expect(askReason({ goal: цель(), streak, lastAskedAt: '2026-9-6', now: день(2026, 9, 19) })).toBeNull();
+      }
+      expect(askReason({ goal: null, streak: 0, lastAskedAt: '2026-9-6', now: день(2026, 9, 20) })).toBe('first');
     });
 
     it('ни разу не показывали — поле пустое и ничего не запрещает', () => {
@@ -133,11 +134,9 @@ describe('цель — сколько дней подряд', () => {
       expect(askReason({ goal: null, streak: 0, lastAskedAt: null, now: в })).toBe('first');
     });
 
-    it('🔴 потолок и пол — разные границы, и та, что про неделю, никуда не делась', () => {
-      // Вчера показывали (потолок пройден), но с прошлого показа ЦЕЛИ прошло
-      // всего три дня — недельный пол ещё держит окно закрытым.
+    it('старая дата внутри цели защищает даже без отдельной отметки', () => {
       const g = цель({ days: 30, askedAt: '2026-9-4' });
-      expect(askReason({ goal: g, streak: 3, lastAskedAt: '2026-9-6', now: в })).toBeNull();
+      expect(askReason({ goal: g, streak: 3, lastAskedAt: '2026-8-12', now: в })).toBeNull();
     });
   });
 
@@ -188,7 +187,7 @@ describe('цель — сколько дней подряд', () => {
   it('новая цель начинается сегодня и сегодня же считается спрошенной', () => {
     const g = startGoal(14, день(2026, 9, 7));
     expect(g).toEqual({ days: 14, startedAt: '2026-9-7', askedAt: '2026-9-7', reachedAt: null });
-    expect(askReason({ goal: g, streak: 0, now: день(2026, 9, 7) })).toBe('broken');
+    expect(askReason({ goal: g, streak: 0, now: день(2026, 9, 7) })).toBeNull();
   });
 
   /**
@@ -212,8 +211,8 @@ describe('цель — сколько дней подряд', () => {
     expect(плохо).toEqual([]);
   });
 
-  it('неделя — это семь дней, а не «примерно неделя»', () => {
-    expect(ASK_EVERY_DAYS).toBe(7);
+  it('интервал предложения цели — две недели', () => {
+    expect(ASK_EVERY_DAYS).toBe(14);
   });
   describe('хранение', () => {
     beforeEach(async () => { await AsyncStorage.clear(); });
@@ -247,14 +246,15 @@ describe('цель — сколько дней подряд', () => {
      * 🔴 ЗДЕСЬ ПРОВЕРЯЕТСЯ ИМЕННО ТО МЕСТО, ГДЕ БЫЛ ДЕФЕКТ. Чистая `askReason`
      * была верна и до правки: ломался ВЫЗОВ — экран не отмечал показ, когда цели
      * ещё нет. Поэтому проба гоняет не функцию на выдуманных датах, а полный
-     * оборот через хранилище: показали → отметили → повод исчез → назавтра вернулся.
+     * оборот через хранилище: показали → отметили → повод исчез на 14 дней.
      */
-    it('🔴 показали БЕЗ ЦЕЛИ → в тот же день окно не возвращается, назавтра возвращается', async () => {
+    it('показали без цели — сохранённая отметка держит окно закрытым две недели', async () => {
       await rememberAsked('p1', null, день(2026, 9, 7));
       const отмечено = await loadGoalAskedAt('p1');
       expect(отмечено).toBe('2026-9-7');
       expect(askReason({ goal: null, streak: 0, lastAskedAt: отмечено, now: день(2026, 9, 7) })).toBeNull();
-      expect(askReason({ goal: null, streak: 0, lastAskedAt: отмечено, now: день(2026, 9, 8) })).toBe('first');
+      expect(askReason({ goal: null, streak: 0, lastAskedAt: отмечено, now: день(2026, 9, 8) })).toBeNull();
+      expect(askReason({ goal: null, streak: 0, lastAskedAt: отмечено, now: день(2026, 9, 21) })).toBe('first');
     });
 
     it('🔴 обе отметки ставятся ПАРОЙ — недельный ритм не отстаёт от суточного', async () => {

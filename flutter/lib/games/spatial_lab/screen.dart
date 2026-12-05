@@ -3,18 +3,25 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../shell/board_tile_style.dart';
+import 'package:flutter/gestures.dart';
+import '../../shell/direction_pad.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'board.dart';
 import 'deal.dart';
 import 'net.dart';
@@ -85,10 +92,14 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
   LabMode _mode = LabMode.twiddle;
   LabPhase _phase = LabPhase.config;
   int _chosenLevel = 1;
+  bool _freeSelected = false;
   Deal? _deal;
   int _selection = 0;
   bool _won = false;
   bool _outcomeRecorded = false;
+  bool _outcomeSettled = false;
+  bool _countedWin = false;
+  final _attemptTime = GameAttemptTime();
 
   /// Последнее нажатие по клетке: что выбрано и когда. Нужно только двойному нажатию.
   int? _lastTapTarget;
@@ -137,6 +148,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     setState(() {
       _banks = banks;
       _mode = labModeFromAddress(GamePreset.str('mode'));
+      _ladder.activateForCurrentScreen();
       _chosenLevel = _ladder.level;
       _ready = true;
     });
@@ -149,6 +161,8 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
         GamePreset.num('level', 1).clamp(1, 50),
         seed: GamePreset.num('seed', 42).clamp(0, 0xffffffff),
       );
+    } else if (!showPersonalGameHome(true)) {
+      _request(GamePreset.flag('spatialFree') ? 0 : _chosenLevel);
     }
   }
 
@@ -157,14 +171,20 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
   /// Новая раздача. `level == 0` — свободная игра: лестницу она не двигает.
   void _request(int level, {int? seed}) {
     _feedback.clear();
+    if (level > 0) _ladder.selectForSetup(level);
+    _ladder.startIndependentAttempt();
+    LessonUsed.reset();
     seed ??= widget.seed ?? _random.nextInt(0xffffffff);
     final deal = createDeal(_mode, seed, level: level, banks: _banks);
+    _attemptTime.restart();
     setState(() {
       _deal = deal;
       _selection = deal.selection;
       _phase = LabPhase.playing;
       _won = false;
       _outcomeRecorded = false;
+      _outcomeSettled = false;
+      _countedWin = false;
       // Память о первом касании не переживает новую раздачу. Иначе: нажал клетку, нажал
       // «Новая раздача», снова быстро нажал ту же клетку — и свежее поле поворачивается от
       // ПЕРВОГО касания по нему, если выбор новой раздачи совпал с нажатой клеткой.
@@ -190,15 +210,22 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     // Свободная победа тоже отправляет партию и исход, но не двигает лестницу.
     if (_won && !_outcomeRecorded) {
       _outcomeRecorded = true;
+      _attemptTime.stop();
       final playedLevel = deal.task?.level ?? 0;
       final freePlay = playedLevel == 0;
-      _ladder.win(
+      final ladder = _ladder;
+      unawaited(ladder.win(
+        timeSeconds: _attemptTime.seconds,
         advance: playedLevel > 0,
         difficulty: freePlay ? 'free' : null,
         details: freePlay ? {'freePlay': true} : {'level': playedLevel},
-      ).then((_) {
-        if (mounted) setState(() {});
-      });
+      ).then((counted) {
+        if (!mounted || !identical(deal, _deal)) return;
+        setState(() {
+          _outcomeSettled = true;
+          _countedWin = counted;
+        });
+      }));
     }
   }
 
@@ -215,6 +242,15 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     final n = _deal!.state.present.width;
     final index = kind == CommandKind.row ? _selection ~/ n : _selection % n;
     _move(Command.line(kind, index, amount: amount));
+  }
+
+  void _swipeShift(int cell, PadDirection direction) {
+    final deal = _deal;
+    if (deal == null || _won || deal.task?.locked.contains(cell) == true) return;
+    setState(() => _selection = cell);
+    final horizontal = direction == PadDirection.left || direction == PadDirection.right;
+    final backwards = direction == PadDirection.left || direction == PadDirection.up;
+    _shift(horizontal ? CommandKind.row : CommandKind.column, backwards ? -1 : 1);
   }
 
   /// Тычок по клетке: у сети и сдвигов выбирается сама клетка, у поворота чисел — блок 2×2,
@@ -269,11 +305,54 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
   /// (храповик `test/ui_text_debt_does_not_grow_test.dart`).
   String get _title => labModeWord(_mode);
 
-  /// Разбор объясняет ПРИЁМ: верный ответ человек и так увидит по итогу раунда,
-  /// а вот чем объём берётся — нет.
-  List<DemoTrial> _demoTrials() => [
-        DemoTrial(text: '', rule: L.t('teachRotationAnchor')),
-      ];
+  /// Отдельный учебный пример, не ответ на открытую партию.
+  List<DemoTrial> _demoTrials() {
+    final deal = createDeal(_mode, 42, level: 1, banks: _banks);
+    return [
+      DemoTrial(
+        text: '',
+        rule: labRules(_mode),
+        art: SizedBox(
+          width: 240,
+          height: 240,
+          child: _PlayField(
+            mode: _mode,
+            deal: deal,
+            selection: deal.selection,
+            won: false,
+            height: 240,
+          ),
+        ),
+      ),
+    ];
+  }
+
+  bool get _resumeDeal {
+    final deal = _deal;
+    return deal != null &&
+        !_won &&
+        !_outcomeRecorded &&
+        (deal.task?.level ?? 0) == (_freeSelected ? 0 : _chosenLevel);
+  }
+
+  void _startFromSetup() {
+    if (_resumeDeal) {
+      _attemptTime.resume();
+      setState(() => _phase = LabPhase.playing);
+    } else {
+      _request(_freeSelected ? 0 : _chosenLevel);
+    }
+  }
+
+  void _openSetup() {
+    final level = _deal?.task?.level ?? 0;
+    _attemptTime.stop();
+    setState(() {
+      _phase = LabPhase.config;
+      _freeSelected = _deal != null && level == 0;
+      _chosenLevel = !_won && level > 0 ? level : _ladder.level;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -281,13 +360,41 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     final deal = _deal;
     final playing = _phase == LabPhase.playing && deal != null;
     final level = deal?.task?.level ?? 0;
+    final directions = isShift(_mode)
+        ? DirectionControlsPreference(widget.state, 'spatial_lab_${_mode.name}', defaultVisible: true)
+        : null;
+
+    Widget playField(double height, {required bool showDirections}) => _PlayField(
+          mode: _mode,
+          deal: deal!,
+          selection: _selection,
+          won: _won,
+          height: height,
+          onPick: _pick,
+          onSwipe: showDirections ? null : _swipeShift,
+        );
 
     return GameShell(
       title: _title,
-      onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+      directionControls: directions,
+      profilePlaySurface: true,
+      onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials(), markRound: playing),
       onRules: () => _showRules(context),
-      hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+      allowPause: playing && (!_won || GamePreset.isWarmup),
+      startAction: playing
+          ? null
+          : GameStartAction(key: const Key('начать-ступень'), onTap: _startFromSetup),
+      levelMap: !_freeSelected && !(playing && level == 0),
+      playLevel: (n) async {
+        if (playing) {
+          _request(n);
+        } else {
+          setState(() => _chosenLevel = n);
+        }
+      },
+      hud: playing ? [
+        if (level > 0)
+          HudItem(label: L.t('level'), value: '$level', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         if (playing)
           HudItem(
@@ -296,24 +403,21 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
             icon: Icons.swap_horiz,
           ),
         if (playing && level == 0)
-          HudItem(label: L.t('mode'), value: L.t('spatialFreePlay'), icon: Icons.all_inclusive),
-      ],
+          HudItem(
+            label: L.t('mode'), value: L.t('spatialFreePlay'), widthSample: L.t('spatialFreePlay'),
+            icon: Icons.all_inclusive, priority: HudPriority.essential,
+          ),
+      ] : const [],
       field: (context, h) => playing && _won
           ? SizedBox(height: h, child: _result(level))
           : playing
           ? AnswerMark(
               feedback: _feedback,
               value: 'board',
-              child: _PlayField(
-                mode: _mode,
-                deal: deal,
-                selection: _selection,
-                won: _won,
-                height: h,
-                onPick: _pick,
-              ),
+              child: directions?.watch((shown) => playField(h, showDirections: shown))
+                  ?? playField(h, showDirections: true),
             )
-          : _config(context),
+          : _config(context, directions),
       auxRow: playing
           ? AuxBar(
               children: [
@@ -345,18 +449,23 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
                 AuxAction(
                   icon: Icons.tune,
                   label: L.t('settings'),
-                  onPressed: () => setState(() => _phase = LabPhase.config),
+                  onPressed: _openSetup,
                 ),
               ],
             )
           : null,
       // Решено — итог на поле ([_result]), полоса пустая.
-      toolbar: playing ? (_won ? null : _controls(context, deal)) : _configToolbar(context),
+      toolbar: playing
+          ? _won
+              ? null
+              : directions?.watch((shown) => shown ? _controls(context, deal) : const SizedBox.shrink())
+                  ?? _controls(context, deal)
+          : null,
       pauseActions: [
         PauseAction(
-          label: L.t('settings'),
+          label: L.t(directions == null ? 'settings' : 'mode'),
           icon: Icons.tune,
-          onPressed: () => setState(() => _phase = LabPhase.config),
+          onPressed: _openSetup,
         ),
       ],
     );
@@ -380,34 +489,73 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
 
   // ─── настройка ──────────────────────────────────────────────────────────
 
-  Widget _config(BuildContext context) {
+  Widget _config(BuildContext context, DirectionControlsPreference? directions) {
     final scheme = Theme.of(context).colorScheme;
+    final level = _freeSelected ? 0 : _chosenLevel;
+    // The generator does not persist in-progress boards across app launches.
+    // Returning from an active board keeps the exact position in this screen;
+    // a fresh entry uses a separate, deterministic sample of the selected level.
+    final preview = _resumeDeal
+        ? _deal!
+        : createDeal(_mode, 127651 + _mode.index * 53 + level, level: level, banks: _banks);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       children: [
-        Text(L.t('mode'), style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final m in LabMode.values)
-              ChoiceChip(
-                key: Key('упражнение-${m.name}'),
-                label: Text(labModeWord(m)),
-                selected: _mode == m,
-                onSelected: (_) => setState(() {
-                  _mode = m;
-                  _chosenLevel = _ladders[m]!.level;
-                  _deal = null;
-                }),
+        GameSetupLead(
+          slug: 'spatial-lab',
+          icon: isNetwork(_mode) ? Icons.account_tree_outlined : Icons.grid_on,
+          preview: FittedBox(
+            key: ValueKey('lab-preview-${_mode.name}-$level'),
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: 272,
+              height: 272,
+              child: _PlayField(
+                mode: _mode,
+                deal: preview,
+                selection: _resumeDeal ? _selection : preview.selection,
+                won: false,
+                height: 272,
               ),
-          ],
+            ),
+          ),
+          trail: _freeSelected ? null : LadderSetupTrail(
+            ladder: _ladder,
+            current: _chosenLevel,
+            onPick: (n) => setState(() => _chosenLevel = n),
+          ),
         ),
-        const SizedBox(height: 16),
-        Text(L.t('level'), style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
-        Row(
+        if (!GamePreset.flag('hubModePicked')) ...[
+          Text(L.t('mode'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in LabMode.values)
+                ChoiceChip(
+                  key: Key('упражнение-${m.name}'),
+                  label: Text(labModeWord(m)),
+                  selected: _mode == m,
+                  onSelected: (_) => setState(() {
+                    _mode = m;
+                    _ladder.activateForCurrentScreen();
+                    _chosenLevel = _ladders[m]!.level;
+                    _deal = null;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        SwitchListTile(
+          key: const Key('свободная-игра'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(L.t('spatialFreePlay')),
+          value: _freeSelected,
+          onChanged: (value) => setState(() => _freeSelected = value),
+        ),
+        if (!_freeSelected) Row(
           children: [
             IconButton.outlined(
               key: const Key('проще'),
@@ -431,10 +579,11 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          _levelNote(),
+          _freeSelected ? labRules(_mode) : _levelNote(),
           key: const Key('про-ступень'),
           style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
         ),
+        if (directions != null) directions.checkbox(),
       ],
     );
   }
@@ -510,46 +659,38 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     }
   }
 
-  Widget _configToolbar(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(12),
-    child: Row(
-      children: [
-        Expanded(
-          child: FilledButton.icon(
-            key: const Key('начать-ступень'),
-            onPressed: () => _request(_chosenLevel),
-            icon: const Icon(Icons.play_arrow),
-            label: Text('${L.t('level')} $_chosenLevel'),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: OutlinedButton.icon(
-            key: const Key('свободная-игра'),
-            onPressed: () => _request(0),
-            icon: const Icon(Icons.all_inclusive),
-            label: Text(L.t('spatialFreePlay')),
-          ),
-        ),
-      ],
-    ),
-  );
-
   // ─── органы управления ──────────────────────────────────────────────────
 
-  /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующую ступень.
-  /// Проигрыша нет — итог всегда «пройдено»; свободная игра (`level == 0`) — без ступени, дальше новая
-  /// свободная раздача. «Отменить» в полосе действий по-прежнему возвращает решённое поле на просмотр.
-  Widget _result(int level) => LevelResult(
+  void _next(int level) {
+    final unlock = _ladder.lastUnlock;
+    if (_countedWin && unlock != null && unlock.from == level) {
+      _request(unlock.to);
+    } else if (level > 0 && (GamePreset.isWarmup || GamePreset.isTransit)) {
+      // Standalone test/host without a playlist owner: keep the existing
+      // session-only next puzzle, never a personal level award.
+      _request(math.min(50, level + 1));
+    } else {
+      _request(level);
+    }
+  }
+
+  /// Undo/redo is review only. The first solved state alone may award stars.
+  Widget _result(int level) => LevelResult.rankedRound(
     passed: true,
-    level: level == 0 ? null : level,
+    countedWin: _countedWin,
+    settled: _outcomeSettled,
+    playedLevel: level,
+    ladder: _ladder,
+    personal: level > 0,
+    reportTitle: L.t('done'),
+    nextLabel: level == 0 ? L.t('spatialLabNew') : null,
     details: Text(
       L.t('spatialLabSolved'),
       textAlign: TextAlign.center,
       style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700),
     ),
-    onNext: () => _request(level == 0 ? 0 : math.min(50, level + 1)),
-    onSettings: () => setState(() => _phase = LabPhase.config),
+    next: () => _next(level),
+    settings: _openSetup,
   );
 
   Widget _controls(BuildContext context, Deal deal) {
@@ -557,25 +698,21 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
       child: isShift(_mode)
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+          ? Center(
+              heightFactor: 1,
+              child: DirectionPad(slots: {
                 for (final a in [
-                  (CommandKind.row, -1, '←', L.t('spatialLabShiftRowLeft'), 'shift-row-left'),
-                  (CommandKind.row, 1, '→', L.t('spatialLabShiftRowRight'), 'shift-row-right'),
-                  (CommandKind.column, -1, '↑', L.t('spatialLabShiftColUp'), 'shift-col-up'),
-                  (CommandKind.column, 1, '↓', L.t('spatialLabShiftColDown'), 'shift-col-down'),
-                ]) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: FilledButton(
-                      key: Key(a.$5),
-                      onPressed: () => _shift(a.$1, a.$2),
-                      child: Semantics(label: a.$4, child: Text(a.$3, style: const TextStyle(fontSize: 20))),
-                    ),
+                  (PadDirection.left, CommandKind.row, -1, L.t('spatialLabShiftRowLeft'), 'shift-row-left'),
+                  (PadDirection.right, CommandKind.row, 1, L.t('spatialLabShiftRowRight'), 'shift-row-right'),
+                  (PadDirection.up, CommandKind.column, -1, L.t('spatialLabShiftColUp'), 'shift-col-up'),
+                  (PadDirection.down, CommandKind.column, 1, L.t('spatialLabShiftColDown'), 'shift-col-down'),
+                ])
+                  a.$1: DirectionPadAction(
+                    key: Key(a.$5),
+                    label: a.$4,
+                    onPressed: () => _shift(a.$2, a.$3),
                   ),
-                ],
-              ],
+              }),
             )
           : Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -605,7 +742,8 @@ class _PlayField extends StatelessWidget {
     required this.selection,
     required this.won,
     required this.height,
-    required this.onPick,
+    this.onPick,
+    this.onSwipe,
   });
 
   final LabMode mode;
@@ -613,7 +751,8 @@ class _PlayField extends StatelessWidget {
   final int selection;
   final bool won;
   final double height;
-  final void Function(int) onPick;
+  final void Function(int)? onPick;
+  final void Function(int cell, PadDirection direction)? onSwipe;
 
   @override
   Widget build(BuildContext context) {
@@ -626,8 +765,38 @@ class _PlayField extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, c) {
-        final side = math.min(c.maxWidth - 24, height - 56).clamp(120.0, 520.0).toDouble();
+        final side = math.min(c.maxWidth - 24, height - (onSwipe == null ? 56 : 100)).clamp(120.0, 520.0).toDouble();
         final cell = (side - (n - 1) * 4) / n;
+        Offset? swipeFrom;
+        final grid = SizedBox(
+          width: side,
+          height: side,
+          child: Column(
+            children: [
+              for (var r = 0; r < n; r++) ...[
+                if (r > 0) const SizedBox(height: 4),
+                Row(
+                  children: [
+                    for (var col = 0; col < n; col++) ...[
+                      if (col > 0) const SizedBox(width: 4),
+                      _CellView(
+                        index: r * n + col,
+                        cell: b.cells[r * n + col],
+                        mode: mode,
+                        size: cell,
+                        selected: _isSelected(r, col, n),
+                        locked: deal.task?.locked.contains(r * n + col) ?? false,
+                        highlighted: deal.task?.highlighted.contains(r * n + col) ?? false,
+                        connected: info?.connected.contains(r * n + col) ?? false,
+                        onTap: onPick,
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          ),
+        );
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -640,42 +809,35 @@ class _PlayField extends StatelessWidget {
                   : mode == LabMode.twiddle
                   ? L.f('spatialLabBlockPos', {'r': '${selection ~/ n + 1}', 'c': '${selection % n + 1}'})
                   : L.f('spatialLabLinePos', {'r': '${selection ~/ n + 1}', 'c': '${selection % n + 1}'}),
-              key: const Key('состояние'),
+              key: onPick == null ? null : const Key('состояние'),
               style: TextStyle(
                 color: won ? scheme.primary : scheme.onSurfaceVariant,
                 fontWeight: won ? FontWeight.w700 : FontWeight.normal,
               ),
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              width: side,
-              height: side,
-              child: Column(
-                children: [
-                  for (var r = 0; r < n; r++) ...[
-                    if (r > 0) const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        for (var col = 0; col < n; col++) ...[
-                          if (col > 0) const SizedBox(width: 4),
-                          _CellView(
-                            index: r * n + col,
-                            cell: b.cells[r * n + col],
-                            mode: mode,
-                            size: cell,
-                            selected: _isSelected(r, col, n),
-                            locked: deal.task?.locked.contains(r * n + col) ?? false,
-                            highlighted: deal.task?.highlighted.contains(r * n + col) ?? false,
-                            connected: info?.connected.contains(r * n + col) ?? false,
-                            onTap: onPick,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ],
+            if (onSwipe == null)
+              grid
+            else ...[
+              GestureDetector(
+                key: const Key('spatial-line-swipe'),
+                behavior: HitTestBehavior.opaque,
+                dragStartBehavior: DragStartBehavior.down,
+                onPanStart: (d) => swipeFrom = d.localPosition,
+                onPanEnd: (d) {
+                  final from = swipeFrom;
+                  if (from == null) return;
+                  final direction = lineSwipeDirection(d.localPosition - from);
+                  if (direction == null) return;
+                  final row = (from.dy / (cell + 4)).floor().clamp(0, n - 1);
+                  final col = (from.dx / (cell + 4)).floor().clamp(0, n - 1);
+                  onSwipe!(row * n + col, direction);
+                },
+                child: grid,
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(L.t('directionPadSwipeLine'), textAlign: TextAlign.center),
+            ],
           ],
         );
       },
@@ -700,7 +862,7 @@ class _CellView extends StatelessWidget {
     required this.locked,
     required this.highlighted,
     required this.connected,
-    required this.onTap,
+    this.onTap,
   });
 
   final int index;
@@ -711,33 +873,30 @@ class _CellView extends StatelessWidget {
   final bool locked;
   final bool highlighted;
   final bool connected;
-  final void Function(int) onTap;
+  final void Function(int)? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final pipes = isNetwork(mode);
+    final tile = BoardTileStyle.of(context);
+    final board = tile.colors;
+    Color tinted(Color accent) => Color.alphaBlend(accent.withValues(alpha: .20), board.cell);
     return SizedBox(
       width: size,
       height: size,
       child: Material(
-        key: Key('клетка$index'),
+        key: onTap == null ? null : Key('клетка$index'),
         color: locked
-            ? scheme.surfaceContainerHigh
+            ? board.cellAlt
             : highlighted
-            ? scheme.tertiaryContainer
-            : selected
-            ? scheme.secondaryContainer
-            : scheme.surfaceContainerHighest,
+            ? tinted(board.highlight)
+            : tile.fill(selected: selected),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-            width: selected ? 2.5 : 1,
-          ),
+          borderRadius: BorderRadius.circular(BoardTileStyle.radius),
+          side: tile.edge(selected: selected),
         ),
         child: InkWell(
-          onTap: locked ? null : () => onTap(index),
+          onTap: locked || onTap == null ? null : () => onTap!(index),
           borderRadius: BorderRadius.circular(8),
           child: pipes
               ? CustomPaint(
@@ -745,7 +904,7 @@ class _CellView extends StatelessWidget {
                     maskAt(cell),
                     source: cell.id == 0,
                     connected: connected,
-                    colour: connected ? scheme.primary : scheme.onSurfaceVariant,
+                    colour: connected ? board.link : board.onCell,
                   ),
                 )
               : Center(
@@ -753,6 +912,7 @@ class _CellView extends StatelessWidget {
                     '${cell.id + 1}',
                     style: TextStyle(
                       fontSize: math.max(12, size * 0.4),
+                      color: board.onCell,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

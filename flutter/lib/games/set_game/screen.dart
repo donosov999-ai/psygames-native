@@ -9,15 +9,19 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
+import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/puzzle_solution_preview.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'model.dart';
 
 /// SET на общем каркасе: двенадцать карт, найти тройку, где каждый признак либо
@@ -40,7 +44,7 @@ class SetGameScreen extends StatefulWidget {
   State<SetGameScreen> createState() => _SetGameScreenState();
 }
 
-enum _Phase { playing, result }
+enum _Phase { setup, playing, review, result }
 
 class _SetGameScreenState extends State<SetGameScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
@@ -56,6 +60,8 @@ class _SetGameScreenState extends State<SetGameScreen> {
   bool? _right;
   int _leftMs = 0;
   bool _won = false;
+  bool _countedWin = false;
+  int _attempt = 0;
 
   /// Сыгранный уровень — для итога (после победы лестница уже на следующем).
   int _levelPlayed = 1;
@@ -63,9 +69,9 @@ class _SetGameScreenState extends State<SetGameScreen> {
   /// Итог боя с боссом после этой партии; `null` — боя не было (веб: `bossWon`).
   bool? _boss;
   bool _ready = false;
-  _Phase _phase = _Phase.playing;
-  Timer? _tick;
-  Timer? _next;
+  _Phase _phase = _Phase.setup;
+  GameTimer? _tick;
+  GameTimer? _betweenRounds;
 
   @override
   void initState() {
@@ -78,7 +84,7 @@ class _SetGameScreenState extends State<SetGameScreen> {
   @override
   void dispose() {
     _tick?.cancel();
-    _next?.cancel();
+    _betweenRounds?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -87,32 +93,60 @@ class _SetGameScreenState extends State<SetGameScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      if (!showPersonalGameHome(true)) _begin();
       _ready = true;
     });
   }
 
-  void _reset() {
-    // Новая партия — снова зачётная. Отметку «разбор смотрели» ставит плеер, а
-    // снимать её обязана новая раздача (договор shell/lesson.dart): без этого
-    // один открытый разбор навсегда выключал бы рост уровня — отметка общая.
-    LessonUsed.reset();
+  void _begin() {
+    _attempt += 1;
+    _answerFeedback.clear();
+    _ladder.startIndependentAttempt();
     _tick?.cancel();
-    _next?.cancel();
+    _betweenRounds?.cancel();
     // 🔴 ШАГ ЗАРЯДКИ — СВОЁ ЧИСЛО РАСКЛАДОВ И БЕЗ ЛИМИТА ВРЕМЕНИ, как в вебе
     // (`set-game.tsx`: `isPreset ? { trials, timeLimit: 0 } : levelParams(...)`).
     // Разминка не должна давить часами; число раскладов задаёт шаг (по
     // умолчанию 6), а не ступень лестницы. Лестница при пресете и так не
     // двигается — это держит каркас (LevelLadder).
     _params = GamePreset.isPreset
-        ? SetParams(trials: GamePreset.num('trials', 6), timeLimit: 0)
+        ? SetParams(trials: math.max(1, GamePreset.num('trials', 6)), timeLimit: 0)
         : levelParams(_ladder.level);
     _round = 1;
     _hits = 0;
     _errors = 0;
     _won = false;
+    _countedWin = false;
+    _boss = null;
+    _levelPlayed = _ladder.level;
     _phase = _Phase.playing;
     _deal();
+  }
+
+  void _restart({bool play = false, int? level}) {
+    setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      LessonUsed.reset();
+      if (play || GamePreset.isWarmup || GamePreset.isTransit) {
+        _begin();
+      } else {
+        _attempt += 1;
+        _tick?.cancel();
+        _betweenRounds?.cancel();
+        _answerFeedback.clear();
+        _board = const [];
+        _phase = _Phase.setup;
+      }
+    });
+  }
+
+  void _nextLevel() {
+    final newlyUnlocked = _countedWin && _ladder.lastUnlock?.from == _levelPlayed;
+    final target = newlyUnlocked ? _ladder.level : _levelPlayed;
+    _restart(
+      play: !LevelRules.cardDue(widget.state, 'set_game', target),
+      level: newlyUnlocked ? null : target,
+    );
   }
 
   void _deal() {
@@ -123,15 +157,15 @@ class _SetGameScreenState extends State<SetGameScreen> {
     _leftMs = (_params.timeLimit * 1000).round();
     if (_params.timeLimit <= 0) return;
     // Давление временем с одиннадцатого уровня: просрочка засчитывается ошибкой.
-    _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (!mounted) return;
+    _tick = gameInterval(const Duration(milliseconds: 100), () {
+      if (!mounted || _phase != _Phase.playing || _right != null) return;
       setState(() => _leftMs = math.max(0, _leftMs - 100));
       if (_leftMs <= 0) _judge(late: true);
     });
   }
 
   void _tap(int index) {
-    if (_phase != _Phase.playing || _right != null) return;
+    if (_phase != _Phase.playing || _right != null || isGameHeld()) return;
     setState(() {
       if (_picked.contains(index)) {
         _picked.remove(index);
@@ -154,23 +188,30 @@ class _SetGameScreenState extends State<SetGameScreen> {
         _errors += 1;
       }
     });
-    _next?.cancel();
-    _next = Timer(const Duration(milliseconds: 700), () async {
-      if (!mounted) return;
+    final attempt = _attempt;
+    _betweenRounds?.cancel();
+    _betweenRounds = gameTimeout(const Duration(milliseconds: 700), () async {
+      if (!mounted || attempt != _attempt || _phase != _Phase.playing) return;
       if (_round >= _params.trials) {
         final passed = _errors <= setErrorsAllowed;
-        _levelPlayed = _ladder.level;
         // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «какой цифры не хватает».
         bool? boss;
+        var counted = false;
         if (passed) {
-          boss = await BossRound.winThenBoss(context, _ladder,
-              type: BossType.lightning, color: const Color(0xFF43CEA2));
+          final outcome = await BossRound.countedWinThenBoss(
+            context, _ladder,
+            type: BossType.lightning, color: const Color(0xFF43CEA2),
+            win: () => _ladder.win(stars: LevelLadder.starsForErrors(_errors)),
+          );
+          counted = outcome.counted;
+          boss = outcome.boss;
         } else {
           await _ladder.fail();
         }
-        if (!mounted) return;
+        if (!mounted || attempt != _attempt) return;
         setState(() {
           _won = passed;
+          _countedWin = counted;
           _boss = boss;
           _phase = _Phase.result;
         });
@@ -183,17 +224,19 @@ class _SetGameScreenState extends State<SetGameScreen> {
     });
   }
 
-  /// Подсказка: первый сет на столе. Показать решение — служебное действие,
-  /// как у соседних игр, но оно засчитывается ошибкой, чтобы не обесценивать серию.
+  /// Показать сет для разбора, не засчитывая ответ и не продолжая серию.
   void _showSolution() {
     final found = findAnySet(_board);
-    if (found == null || _right != null) return;
+    if (found == null || _phase != _Phase.playing || _right != null) return;
+    _tick?.cancel();
+    _betweenRounds?.cancel();
+    _ladder.showSolutionForReview();
     setState(() {
+      _phase = _Phase.review;
       _picked
         ..clear()
         ..addAll(found);
     });
-    _judge(late: true);
   }
 
   /// РАЗБОР — НАСТОЯЩИЙ СЕТ С НАСТОЯЩЕЙ ДОСКИ, НАРИСОВАННЫЙ ТЕМ ЖЕ ХУДОЖНИКОМ.
@@ -227,30 +270,88 @@ class _SetGameScreenState extends State<SetGameScreen> {
     ];
   }
 
+  void _openLesson() => openDemoLesson(context, title: L.t('setGame'), trials: _demoTrials());
+
+  Widget _setup() {
+    final level = _ladder.level;
+    final p = levelParams(level);
+    // Keep timed deals fair: the example uses the same table, not the live RNG.
+    final example = buildBoard(createRng('setup-example-$level'));
+    return GameShell(
+      title: L.t('setGame'),
+      allowPause: false,
+      onLesson: _openLesson,
+      startAction: GameStartAction(onTap: () => setState(_begin)),
+      levelRule: LevelRuleSpot(
+        gameId: 'set_game', level: _ladder.level, state: widget.state, calm: true,
+      ),
+      field: (context, h) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          GameSetupLead.ranked(
+            slug: 'set-game', icon: Icons.style_outlined, ladder: _ladder,
+            preview: LayoutBuilder(builder: (_, size) => _Table(
+              board: example,
+              picked: const [],
+              right: null,
+              height: size.maxHeight,
+            )),
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
+          Text(L.t('setGameDesc'), style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Text('${L.t('hud_trials')}: ${p.trials}'),
+          if (p.timeLimit > 0)
+            Text('${L.t('time')}: ${p.timeLimit.toStringAsFixed(p.timeLimit == p.timeLimit.round() ? 0 : 1)} ${L.t('secShort')}'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_phase == _Phase.setup) return _setup();
+    final inPlay = _phase == _Phase.playing;
     return GameShell(
-      // Карточки правил уровня — на экране итога: таймер расклада под ними не идёт. До 02.10.2026
-      // экран их не объявлял вовсе — «лимит времени» с L11 включался молча (задача 7f81fbc6).
-      levelRule: LevelRuleSpot(
-          gameId: 'set_game', level: _ladder.level, state: widget.state, calm: _phase == _Phase.result),
       title: L.t('setGame'),
-      onLesson: () => openDemoLesson(context, title: L.t('setGame'), trials: _demoTrials()),
-      hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+      timeProgress: inPlay && _params.timeLimit > 0
+          ? GameTimeProgress.fromRemaining(
+              remainingMs: _leftMs,
+              totalMs: (_params.timeLimit * 1000).round(),
+            )
+          : null,
+      onLesson: inPlay ? _openLesson : null,
+      allowPause: inPlay || GamePreset.isWarmup,
+      playLevel: (level) async => _restart(level: level),
+      hud: inPlay ? [
+        HudItem(label: L.t('level'), value: '$_levelPlayed', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(label: L.t('round'), value: '$_round/${_params.trials}', icon: Icons.repeat),
         HudItem(label: L.t('hud_correct'), value: '$_hits', icon: Icons.check_circle_outline),
         HudItem(label: L.t('hud_errors'), value: '$_errors/$setErrorsAllowed', icon: Icons.error_outline),
         if (_params.timeLimit > 0)
           HudItem(label: L.t('time'), value: '${(_leftMs / 1000).ceil()}', icon: Icons.timer_outlined),
-      ],
+      ] : const [],
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
         child: _phase == _Phase.result
           ? SizedBox(height: h, child: _result())
+          : _phase == _Phase.review
+          ? SizedBox(
+              height: h,
+              child: PuzzleSolutionPreview(
+                board: (height) => _Table(
+                  board: _board,
+                  picked: _picked,
+                  right: null,
+                  height: height,
+                  onTap: _tap,
+                ),
+                onRetry: () => _restart(play: true, level: _levelPlayed),
+              ),
+            )
           : _Table(
               board: _board,
               picked: _picked,
@@ -259,32 +360,37 @@ class _SetGameScreenState extends State<SetGameScreen> {
               onTap: _tap,
             ),
         ),
-      auxRow: AuxBar(children: [
+      auxRow: inPlay ? AuxBar(children: [
         AuxAction(
           icon: Icons.backspace_outlined,
           label: L.t('a11yErase'),
-          onPressed: _picked.isEmpty || _right != null ? null : () => setState(_picked.clear),
+          onPressed: _phase != _Phase.playing || _picked.isEmpty || _right != null
+              ? null
+              : () => setState(_picked.clear),
         ),
         AuxAction(
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),
           onPressed: _phase == _Phase.playing && _right == null ? _showSolution : null,
         ),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
-      ]),
+        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => _restart(play: true)),
+      ]) : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart(play: true)),
       ],
     );
   }
 
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
-  Widget _result() => LevelResult(
+  Widget _result() => LevelResult.rankedRound(
         passed: _won,
-        level: _levelPlayed,
+        countedWin: _countedWin,
+        playedLevel: _levelPlayed,
+        ladder: _ladder,
         score: '${L.t('hud_correct')} $_hits · ${L.t('hud_errors')} $_errors',
         details: BossOutcomeLine(_boss),
-        onNext: () => setState(_reset),
+        next: _nextLevel,
+        settings: () => _restart(),
       );
 }
 
@@ -295,26 +401,28 @@ class _Table extends StatelessWidget {
     required this.picked,
     required this.right,
     required this.height,
-    required this.onTap,
+    this.onTap,
   });
 
   final List<SetCard> board;
   final List<int> picked;
   final bool? right;
   final double height;
-  final void Function(int) onTap;
+  final void Function(int)? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tap = onTap;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: LayoutBuilder(builder: (context, c) {
-        final t = setTable(c.maxWidth, math.max(0, height - 16), count: board.length);
+        final t = setTable(c.maxWidth, math.max(0, height - 16),
+            count: board.length, compact: tap == null);
         return Center(
           child: SizedBox(
-            key: const Key('стол'),
-            width: t.card * setColumns + t.gap * (setColumns - 1),
+            key: tap == null ? const Key('set-setup-table') : const Key('стол'),
+            width: t.card * t.columns + t.gap * (t.columns - 1),
             child: Wrap(
               spacing: t.gap,
               runSpacing: t.gap,
@@ -322,8 +430,8 @@ class _Table extends StatelessWidget {
               children: [
                 for (var i = 0; i < board.length; i += 1)
                   GestureDetector(
-                    key: Key('карта$i'),
-                    onTap: () => onTap(i),
+                    key: tap == null ? Key('set-setup-card-$i') : Key('карта$i'),
+                    onTap: tap == null ? null : () => tap(i),
                     child: Container(
                       width: t.card,
                       height: t.card * 1.5,

@@ -225,14 +225,31 @@ def main() -> int:
               'это проверка Apple и письмо каждому тестировщику')
         return 1
 
-    try:
-        call('POST', f"/betaGroups/{target['id']}/relationships/builds",
-             {'data': [{'type': 'builds', 'id': bid}]})
-    except urllib.error.HTTPError as e:
-        print(f'::error title=TestFlight::раздача не прошла ({e.code}): {e.read().decode()[:300]}')
-        return 1
-    print(f'✅ {version}+{number} отдана группе «{group_name}» — она видна на телефоне')
-    return 0
+    relationship = f"/betaGroups/{target['id']}/relationships/builds"
+    def assigned() -> bool:
+        builds = call('GET', f'{relationship}?limit=200').get('data', [])
+        return any(item['id'] == bid for item in builds)
+
+    if not assigned():
+        for attempt in range(5):
+            try:
+                call('POST', relationship, {'data': [{'type': 'builds', 'id': bid}]})
+                break
+            except urllib.error.HTTPError as e:
+                if e.code in (404, 409) and assigned():
+                    break
+                if e.code == 404 and attempt < 4:
+                    time.sleep(15)
+                    continue
+                print(f'::error title=TestFlight::раздача не прошла ({e.code}): {e.read().decode()[:300]}')
+                return 1
+    for _ in range(5):
+        if assigned():
+            print(f'✅ {version}+{number}: связь с внутренней группой «{group_name}» подтверждена API')
+            return 0
+        time.sleep(5)
+    print(f'::error title=TestFlight::сборка {version}+{number} не появилась в группе «{group_name}»')
+    return 1
 
 
 if __name__ == '__main__':

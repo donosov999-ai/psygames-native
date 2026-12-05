@@ -149,7 +149,7 @@ void main() {
     }
 
     expect(find.byKey(const Key('next')), findsOneWidget, reason: 'доска сошлась — экран зовёт дальше');
-    expect(find.text('Следующий уровень'), findsOneWidget);
+    expect(find.text('Уровень 5 пройден!'), findsOneWidget);
     // Уровень записан в ту же память, что у веб-версии.
     expect(state.get('psygames_sudoku_level_nzt48'), '6');
     // Звёзды карты уровней — общая запись с вебом: без ошибок — три.

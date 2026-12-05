@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../shell/centered_play_content.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/board_solver.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
@@ -47,7 +50,8 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
   int _errors = 0;
   int? _wrong;
   Timer? _wrongTimer;
-  Timer? _autoNext;
+  int _playedLevel = 1;
+  bool? _countedWin;
 
   bool get _won => _game?.done ?? false;
 
@@ -62,7 +66,6 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
   @override
   void dispose() {
     _wrongTimer?.cancel();
-    _autoNext?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -75,10 +78,8 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
 
   /// Раздать партию текущей ступени. Единственность ответа генератор держит сам.
   void _deal() {
-    _autoNext?.cancel();
-    _game = generateQueue(_ladder.level, _rnd).game;
-    _errors = 0;
-    _wrong = null;
+    _playedLevel = _ladder.level;
+    _resetAttempt(generateQueue(_playedLevel, _rnd).game);
   }
 
   void _tap(int animal) {
@@ -98,31 +99,58 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
       return;
     }
     setState(() => _game = next);
-    unawaited(_answerFeedback.show('answer', 'answer'));
-    if (next.done) {
-      _autoNext = Timer(const Duration(milliseconds: 1400), () {
-        if (mounted && _won) _next();
-      });
+    final feedback = _answerFeedback.show('answer', 'answer');
+    if (next.done) unawaited(_finish(next, feedback));
+  }
+
+  Future<void> _finish(AnimalQueue game, Future<void> feedback) async {
+    // Record as soon as the player solves it, even if they leave during the
+    // last-answer cue. The shell can then use the exact confirmed unlock.
+    final counted = await _ladder.win(errors: _errors);
+    await feedback;
+    if (mounted && identical(game, _game)) setState(() => _countedWin = counted);
+  }
+
+  void _resetAttempt(AnimalQueue game) {
+    _wrongTimer?.cancel();
+    _answerFeedback.clear();
+    _ladder.startIndependentAttempt();
+    _countedWin = null;
+    _game = game;
+    _errors = 0;
+    _wrong = null;
+  }
+
+  void _restart() {
+    final game = _game;
+    if (game == null || (_won && _countedWin != false)) return;
+    setState(() => _resetAttempt(AnimalQueue(game.animals, game.clues)));
+  }
+
+  Widget _outcome() {
+    final score = '${L.t('errors')}: $_errors';
+    if (_countedWin != true || GamePreset.isWarmup || GamePreset.isTransit) {
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        title: L.t('done'),
+        score: score,
+        action: GamePreset.isWarmup || GamePreset.isTransit
+            ? null
+            : GameResultAction(
+                label: L.t('retry'),
+                icon: Icons.replay,
+                onTap: _restart,
+              ),
+      ));
     }
+    return LevelResult.adapt(LevelOutcomeAdapter(
+      passed: true,
+      playedLevel: _playedLevel,
+      advanceLadder: _ladder,
+      score: score,
+      playNext: () => setState(_deal),
+      nextKey: const ValueKey('aq-next'),
+    ));
   }
-
-  Future<void> _next() async {
-    _autoNext?.cancel();
-    await _ladder.win(errors: _errors);
-    if (!mounted) return;
-    setState(_deal);
-  }
-
-  void _restart() => setState(() {
-        _autoNext?.cancel();
-        final g = _game;
-        if (g != null) _game = AnimalQueue(g.animals, g.clues);
-        _errors = 0;
-        _wrong = null;
-      });
-
-  /// Звёзды по ошибкам: без ошибок — три, одна — две, больше — одна.
-  int get _stars => _errors == 0 ? 3 : (_errors == 1 ? 2 : 1);
 
   /*
    * РАЗБОР — общим решателем каркаса, как у ханоя (`AnimalQueuePuzzle`), и у каждого шага
@@ -154,7 +182,7 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
               : (steps[(shown - 1).clamp(0, steps.length - 1)].payload
                       as ({int move, AnimalQueue after}))
                   .after;
-          return _QueueBoard(game: at, wrong: null, onTap: (_) {});
+          return AnimalQueueBoard(game: at);
         },
       ),
     ));
@@ -168,50 +196,42 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
     }
     return GameShell(
       title: L.t('animalQueue'),
-      onLesson: _openLesson,
+      onLesson: _won ? null : _openLesson,
       levelRule: LevelRuleSpot(
         gameId: 'animal_queue',
-        level: _ladder.level,
+        level: _playedLevel,
         state: widget.state,
         calm: game.queue.isEmpty || _won,
       ),
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+        HudItem(label: L.t('level'), value: '$_playedLevel', icon: Icons.flag_outlined),
         HudItem(label: L.t('errors'), value: '$_errors', icon: Icons.error_outline),
       ],
-      field: (context, h) => AnswerMark(
-        feedback: _answerFeedback,
-        value: 'answer',
-        child: _QueueBoard(game: game, wrong: _wrong, onTap: _tap),
-      ),
-      auxRow: AuxBar(children: [
+      field: (context, h) => _countedWin != null
+          ? SizedBox(height: h, child: _outcome())
+          : AnswerMark(
+              feedback: _answerFeedback,
+              value: 'answer',
+              child: AnimalQueueBoard(game: game, wrong: _wrong, onTap: _tap),
+            ),
+      auxRow: _won ? null : AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
-      toolbar: _won
-          ? Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton.icon(
-                key: const ValueKey('aq-next'),
-                onPressed: _next,
-                icon: const Icon(Icons.arrow_forward),
-                label: Text('${'★' * _stars} · ${L.t('level')} ${_ladder.level + 1}'),
-              ),
-            )
-          : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
+        if (!_won)
+          PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
       ],
     );
   }
 }
 
-/// Поле: подсказки, очередь от двери, оставшиеся звери. Рисует и игру, и разбор.
-class _QueueBoard extends StatelessWidget {
-  const _QueueBoard({required this.game, required this.wrong, required this.onTap});
+/// Поле: подсказки, очередь от двери, оставшиеся звери. Используется также без ввода.
+class AnimalQueueBoard extends StatelessWidget {
+  const AnimalQueueBoard({super.key, required this.game, this.wrong, this.onTap});
 
   final AnimalQueue game;
   final int? wrong;
-  final void Function(int animal) onTap;
+  final void Function(int animal)? onTap;
 
   /// Подпись подсказки для чтеца экрана — словами, а не значками.
   static String clueLabel(QueueClue c, List<String> animals) {
@@ -234,6 +254,7 @@ class _QueueBoard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tap = onTap;
     final left = [
       for (var i = 0; i < game.animals.length; i += 1)
         if (!game.queue.contains(i)) i,
@@ -259,9 +280,10 @@ class _QueueBoard extends StatelessWidget {
       }
     }
 
-    return SingleChildScrollView(
+    return CenteredPlayContent(
       padding: const EdgeInsets.all(12),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Wrap(
             key: const ValueKey('aq-clues'),
@@ -333,12 +355,12 @@ class _QueueBoard extends StatelessWidget {
             children: [
               for (final i in left)
                 Semantics(
-                  button: true,
+                  button: tap != null,
                   label: game.animals[i],
                   child: InkWell(
                     key: ValueKey('aq-animal-$i'),
                     borderRadius: BorderRadius.circular(16),
-                    onTap: () => onTap(i),
+                    onTap: tap == null ? null : () => tap(i),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
                       width: 72,

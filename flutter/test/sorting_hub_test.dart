@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/sorting_hub/screen.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -115,6 +117,9 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('hub-card-/games/nut-sort')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('hub-card-/games/nut-sort')));
+      await tester.pumpAndSettle();
+      expect(popped, isNull);
+      await tester.tap(find.byKey(const Key('hub-mode-home-start')));
       for (var i = 0; i < 20 && popped == null; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -123,6 +128,91 @@ void main() {
     await tester.pumpAndSettle();
     expect(popped, isA<HubCardTap>());
     expect((popped! as HubCardTap).route, '/games/nut-sort');
+  });
+
+  testWidgets('all 12 solo games open a home and retain their exact native launch route', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': 'kids',
+      'psygames_goods_sort_level_kids': '7',
+      'psygames_goods_sort_set_kids': 'mix',
+      'psygames_hanoi_stars_kids': '{"1":2}',
+      'psygames_hanoi_level_kids': '2',
+      'psygames_kids_sort_input_kids': 'drag',
+    });
+    final state = await SharedState.open();
+    final nav = GlobalKey<NavigatorState>();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
+    expect(SortingHubScreen.homeRoutes, hasLength(12));
+    for (final route in SortingHubScreen.homeRoutes) {
+      expect(HybridApp.native[HybridApp.routeOf(route)], isNotNull, reason: route);
+      final result = nav.currentState!.push<HubCardTap>(
+        MaterialPageRoute(builder: (_) => SortingHubScreen(state: state)),
+      );
+      await tester.runAsync(() async {
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 45));
+          if (find.byKey(const Key('hub-search')).evaluate().isNotEmpty) break;
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+        }
+      });
+      await tester.pumpAndSettle();
+      final tile = find.byKey(Key('hub-card-$route'));
+      if (tile.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(tile, 110, scrollable: find.byType(Scrollable).first);
+      }
+      await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      final path = Uri.parse(route).path;
+      final level = switch (path) {
+        '/games/goods-sort' => 7,
+        '/games/hanoi' => 2,
+        _ => 1,
+      };
+      final preview = path == '/games/puzzles'
+          ? find.byKey(const Key('puzzle-setup-board'))
+          : find.byKey(ValueKey('hub-field-$path-$level'));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 80 && preview.evaluate().isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 32));
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(preview, findsOneWidget, reason: route);
+
+      final before = state.snapshot();
+      if (route == '/games/hanoi') {
+        final trail = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+        expect(trail.current, 2);
+        expect(trail.stars, {1: 2});
+        trail.onPick(1);
+        await tester.pump();
+      } else if (route == '/games/goods-sort') {
+        final pets = find.byKey(const Key('hub-goods-set-pets'));
+        expect(tester.widget<ChoiceChip>(pets).onSelected, isNull);
+        await tester.tap(find.byKey(const Key('hub-goods-set-food')));
+      } else if (route == '/games/kids-sort') {
+        await tester.tap(find.byKey(const Key('hub-kids-tap')));
+      }
+      expect(state.snapshot(), before, reason: 'setup is still just a draft');
+
+      await tester.tap(find.byKey(const Key('hub-mode-home-start')));
+      await tester.pumpAndSettle();
+      final launched = await result;
+      expect(launched?.route, route);
+      expect(launched?.groupedMode, isFalse);
+      expect(launched?.launchParams, {
+        'auto': '1',
+        if (route == '/games/hanoi') 'menuReplayLevel': '1',
+      });
+    }
+    expect(state.get('psygames_goods_sort_set_kids'), 'food');
+    expect(state.get('psygames_kids_sort_input_kids'), 'tap');
+    expect(state.get('psygames_hanoi_level_kids'), '2');
   });
 
   testWidgets('значок «перенесено» стоит только у перенесённых', (tester) async {

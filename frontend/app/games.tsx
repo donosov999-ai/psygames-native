@@ -40,7 +40,7 @@ export default function GamesScreen() {
         <View style={styles.head}>
           <Text style={[styles.title, { color: colors.text }]}>{t('tabGames')}</Text>
         </View>
-        <CategorySections categories={CATEGORY_ORDER} onlyHubs={filter === 'hubs'} />
+        <CategorySections categories={CATEGORY_ORDER} onlyHubs={filter === 'hubs'} prioritizeProfile />
       </ScrollView>
     </SafeAreaView>
   );

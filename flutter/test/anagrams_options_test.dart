@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/learning_course.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/anagrams/bilingual_game.dart';
 import 'package:psygames_flutter/games/anagrams/board.dart';
 import 'package:psygames_flutter/games/anagrams/model.dart';
@@ -9,6 +11,7 @@ import 'package:psygames_flutter/games/anagrams/options.dart';
 import 'package:psygames_flutter/games/anagrams/screen.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -84,7 +87,13 @@ void main() {
 
   Future<void> start(WidgetTester tester) async {
     await tester.tap(find.text(L.t('start')));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    final basics = find.byKey(const Key('learning-start-group-0'));
+    while (basics.evaluate().isNotEmpty) {
+      await tester.ensureVisible(basics);
+      await tester.tap(basics);
+      await tester.pumpAndSettle();
+    }
     await tester.runAsync(() async {
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -115,15 +124,48 @@ void main() {
   }
 
   testWidgets('тема фильтрует слово, а выключатель убирает подсказку', (tester) async {
-    await boot(tester, await state());
+    final shared = await state();
+    if (languageLearningPilot) {
+      // The first bundled Russian band contains no 3–4 letter animals.
+      // Open the band that actually offers them without bypassing the course.
+      await LearningStore(shared, now: DateTime.now).setStart('ru', 1);
+    }
+    await boot(tester, shared);
     await pick(tester, 'anagram-theme-animals');
     await pick(tester, 'anagram-hints-off');
     await start(tester);
     final board = tester.widget<AnagramBoard>(find.byType(AnagramBoard));
     final themes = await AnagramWordThemes.load('ru');
-    expect(themes[board.target.toLowerCase()], 'animals');
+    final word = board.target.toLowerCase();
+    if (languageLearningPilot) {
+      final vocabulary = await loadLearningVocabulary();
+      final inCategory = vocabulary.any(
+        (row) => row['ru']?.toLowerCase() == word && row['cat'] == 'animals',
+      );
+      expect(inCategory || themes[word] == 'animals', isTrue);
+    } else {
+      expect(themes[word], 'animals');
+    }
     expect(find.byTooltip(L.t('btn_hint')), findsNothing);
   });
+
+  testWidgets('пустая тема оставляет настройки доступными', (tester) async {
+    final shared = await state();
+    await LearningStore(shared, now: DateTime.now).setStart('ru', 0);
+    await boot(tester, shared);
+    await pick(tester, 'anagram-theme-animals');
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pumpAndSettle();
+    expect(find.text(L.t('pgStudyNoWordsFitThisRound')), findsOneWidget);
+    expect(find.byElementPredicate(
+      (e) => e.widget is AnagramBoard &&
+          e.findAncestorWidgetOfExactType<GameSetupPreview>() == null,
+    ), findsNothing);
+    expect(find.byKey(const Key('game-start')).hitTestable(), findsOneWidget);
+    await pick(tester, 'anagram-theme-all');
+    expect(find.text(L.t('pgStudyNoWordsFitThisRound')), findsNothing);
+    await start(tester);
+  }, skip: !languageLearningPilot);
 
   testWidgets('двуязычие: 12 шагов, родной первый, затем иностранный', (tester) async {
     await boot(tester, await state());

@@ -101,9 +101,9 @@ void main() {
     await tapCell(tester, 1, 0);
     final afterTap = calls.length;
     await reveal(tester, 0, right);
-    expect(find.byKey(const Key('answer-mark-good')), findsOneWidget);
+    expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
     await reveal(tester, 0, wrong);
-    expect(find.byKey(const Key('answer-mark-bad')), findsOneWidget);
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsOneWidget);
     expect(calls.sublist(afterTap).where((c) => c != 'null'),
         ['HapticFeedbackType.selectionClick', 'HapticFeedbackType.heavyImpact'],
         reason: 'кошка — лёгкий щелчок, промах — сильный');

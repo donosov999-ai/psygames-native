@@ -1,0 +1,14 @@
+Open Vocabulary Level Test (OpenVLT) item material, by EnglishCentral.
+Attribution: EnglishCentral, Alan Schwartz and Hirofumi Matsumura.
+Project: https://osf.io/afcg2/
+Specification: https://docs.google.com/document/d/17IYOE4Ry2F7MJJ8ZxdyR-XjEddt_sqkRME0dQl3YryM/edit
+Item source: https://docs.google.com/spreadsheets/d/1wxez5KNW7ZC1i4RUjbj1F8gqZOY9eopW07FesHAfx4M/edit?gid=2015164192#gid=2015164192
+Publisher's material reuse statement: https://cefr-j.org/PDF/sympo2024/EnglishCentral.pdf
+EnglishCentral's slides identify the word forms, meanings, test items,
+translations and difficulty data as CC BY and describe commercial and
+noncommercial reuse with attribution. The slides do not specify the CC BY
+version, and the exact source sheet was not independently verified for terms.
+The MIT license in the Angular repository applies to that source code.
+PsyGames adaptation: masks literal target words, filters some rows and uses
+a separate learning recommendation. It does not reproduce the official
+time limit, test forms, Rasch scoring or assignment of CEFR scores.

@@ -9,6 +9,8 @@ import 'package:psygames_flutter/games/languages/lang_picker.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/restart_scope.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -90,6 +92,24 @@ void main() {
       expect(state.get(SharedState.levelKey('semantic_sort', 'nzt48')), '2');
     },
   );
+
+  testWidgets('a perfect board after a lesson does not earn a personal win', (t) async {
+    addTearDown(LessonUsed.reset);
+    await t.pumpWidget(app());
+    await t.pumpAndSettle();
+    LessonUsed.mark();
+    final p = party(t);
+    for (final id in p.visibleIds.toList()) {
+      await place(t, id, p.rounds[id].correctCat);
+    }
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('level-result-score')), findsOneWidget);
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
+    expect(reports.single['details']['lesson'], isTrue);
+    expect(levelStarsOf(state, 'semantic_sort'), isEmpty);
+    expect(state.get(SharedState.levelKey('semantic_sort', 'nzt48')), isNot('2'));
+  });
 
   testWidgets(
     'wrong basket returns card; repeated correction does not become 100%',
@@ -233,7 +253,11 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text(L.t('semanticBasketMode')), findsOneWidget);
       expect(find.text(L.t('semanticBasketHelp')), findsOneWidget);
-      await t.tap(find.byKey(const Key('semantic-mode')));
+      final mode = find.byKey(const Key('semantic-mode'));
+      await t.ensureVisible(mode);
+      await t.pumpAndSettle();
+      expect(mode.hitTestable(), findsOneWidget);
+      await t.tap(mode);
       await t.pumpAndSettle();
       await t.tap(find.text(L.t('semanticSingleMode')).last);
       await t.pumpAndSettle();
@@ -430,7 +454,11 @@ void main() {
     GamePreset.clear();
     await t.pumpWidget(app());
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('semantic-mode')));
+    final mode = find.byKey(const Key('semantic-mode'));
+    await t.ensureVisible(mode);
+    await t.pumpAndSettle();
+    expect(mode.hitTestable(), findsOneWidget);
+    await t.tap(mode);
     await t.pumpAndSettle();
     await t.tap(find.text(L.t('semanticSingleMode')).last);
     await t.pumpAndSettle();
@@ -448,14 +476,13 @@ void main() {
     expect(find.byType(SemanticBasketField), findsNothing);
   });
 
-  testWidgets('a workout does not overwrite the personal mode preference', (
+  testWidgets('a workout with no mode starts baskets and preserves the personal choice', (
     t,
   ) async {
     const key = 'psygames_semantic_sort_mode_nzt48';
     await state.set(key, 'single');
     GamePreset.set({
       'wu': '1',
-      'mode': 'baskets',
       'targetLang': 'en',
       'rounds': '4',
       'cats': '2',
@@ -463,13 +490,20 @@ void main() {
     await t.pumpWidget(app());
     await t.pumpAndSettle();
     expect(find.byType(SemanticBasketField), findsOneWidget);
+    expect(find.byKey(const Key('semantic-start')), findsNothing);
+    expect(find.byKey(const Key('semantic-word')), findsNothing);
     expect(state.get(key), 'single');
     final p = party(t);
-    for (final id in p.visibleIds) {
+    expect(p.rounds, hasLength(4));
+    expect(p.rounds.first.cats, hasLength(2));
+    for (final id in p.visibleIds.toList()) {
       await place(t, id, p.rounds[id].correctCat);
     }
     await t.pump(const Duration(seconds: 1));
     await t.pumpAndSettle();
+    expect(reports, hasLength(1));
+    expect(reports.single['details'], containsPair('mode', 'baskets'));
+    expect(reports.single['details'], containsPair('first_attempt_scoring', true));
     expect(state.get(key), 'single');
     expect(
       state.get(SharedState.levelKey('semantic_sort', 'nzt48')),

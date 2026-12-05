@@ -661,7 +661,7 @@ export default function TargetsGame() {
         style={styles.clickButtonGradient}
       >
         <Text style={styles.clickButtonText}>
-          {t('label_target_excl')}
+          {t('cptTapBtn')}
         </Text>
       </LinearGradient>
     </TouchableOpacity>

@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart' show StringCharacters;
+
 import 'model.dart';
 
 /// КРОССВОРД — третий режим анаграмм. Перенос `core/crossword.ts`.
@@ -46,8 +48,16 @@ List<String> crossWordsOfLevel(WordPack pack, int level) {
 
 /// Слово на своём месте в сетке.
 class PlacedWord {
-  const PlacedWord({required this.word, required this.r, required this.c, required this.d});
+  const PlacedWord({
+    required this.word,
+    required this.r,
+    required this.c,
+    required this.d,
+    this.graphemes,
+  });
   final String word;
+  final List<String>? graphemes;
+  List<String> get tiles => graphemes ?? word.split('');
   final int r;
   final int c;
 
@@ -104,14 +114,14 @@ bool crosswordSolved(Crossword cw, List<String> found) {
   final f = {for (final w in found) w.toUpperCase()};
   final left = [
     for (final w in cw.words)
-      if (!f.contains(w.word) && (opened[w.word] ?? 0) < w.word.length - 1) w.word,
+      if (!f.contains(w.word) && (opened[w.word] ?? 0) < w.tiles.length - 1) w,
   ];
   if (left.isEmpty) return null;
   var best = left.first;
   for (final w in left.skip(1)) {
-    if (w.length < best.length) best = w;
+    if (w.tiles.length < best.tiles.length) best = w;
   }
-  return (word: best, opened: (opened[best] ?? 0) + 1);
+  return (word: best.word, opened: (opened[best.word] ?? 0) + 1);
 }
 
 /// Клетки, открытые найденными словами и подсказками. Ключ — `r * cols + c`.
@@ -124,7 +134,7 @@ Set<int> crosswordRevealed(
   final f = {for (final w in found) w.toUpperCase()};
   for (final w in cw.words) {
     final whole = f.contains(w.word);
-    final n = whole ? w.word.length : (opened[w.word] ?? 0);
+    final n = whole ? w.tiles.length : (opened[w.word] ?? 0);
     final dr = w.d == crossHoriz ? 0 : 1;
     final dc = w.d == crossHoriz ? 1 : 0;
     for (var i = 0; i < n; i++) {
@@ -176,6 +186,8 @@ List<int> _shuffleOrder(int n, double Function() rnd) {
   return out;
 }
 
+typedef _CrossWord = ({String word, List<String> tiles});
+
 class _Field {
   final Map<int, String> letters = {};
   final Set<int> horiz = {};
@@ -183,22 +195,22 @@ class _Field {
   final List<PlacedWord> words = [];
 
   /// Число пересечений, если слово встанет сюда, либо `null` — если нельзя.
-  int? fits(String word, int r, int c, int d) {
+  int? fits(List<String> tiles, int r, int c, int d) {
     final dr = d == crossHoriz ? 0 : 1;
     final dc = d == crossHoriz ? 1 : 0;
     final own = d == crossHoriz ? horiz : vert;
     // Правило 3: торцы.
     if (letters.containsKey(_key(r - dr, c - dc))) return null;
-    if (letters.containsKey(_key(r + dr * word.length, c + dc * word.length))) return null;
+    if (letters.containsKey(_key(r + dr * tiles.length, c + dc * tiles.length))) return null;
     var crossings = 0;
-    for (var i = 0; i < word.length; i++) {
+    for (var i = 0; i < tiles.length; i++) {
       final rr = r + dr * i;
       final cc = c + dc * i;
       final k = _key(rr, cc);
       if (own.contains(k)) return null;   // вдоль своего направления не наслаиваются
       final here = letters[k];
       if (here != null) {
-        if (here != word[i]) return null;   // правило 2
+        if (here != tiles[i]) return null;   // правило 2
         crossings += 1;
       } else if (d == crossHoriz) {
         // Правило 4: пустая клетка не касается боком чужой буквы.
@@ -212,16 +224,16 @@ class _Field {
     return crossings;
   }
 
-  void place(String word, int r, int c, int d) {
+  void place(_CrossWord word, int r, int c, int d) {
     final dr = d == crossHoriz ? 0 : 1;
     final dc = d == crossHoriz ? 1 : 0;
     final own = d == crossHoriz ? horiz : vert;
-    for (var i = 0; i < word.length; i++) {
+    for (var i = 0; i < word.tiles.length; i++) {
       final k = _key(r + dr * i, c + dc * i);
-      letters[k] = word[i];
+      letters[k] = word.tiles[i];
       own.add(k);
     }
-    words.add(PlacedWord(word: word, r: r, c: c, d: d));
+    words.add(PlacedWord(word: word.word, r: r, c: c, d: d, graphemes: word.tiles));
   }
 
   /// Границы занятого прямоугольника: `[rmin, cmin, rows, cols]`.
@@ -240,13 +252,13 @@ class _Field {
   }
 }
 
-({_Field field, List<String> outside}) _layout(List<String> words, List<int> order, int limit) {
+({_Field field, List<String> outside}) _layout(List<_CrossWord> words, List<int> order, int limit) {
   final field = _Field();
   field.place(words[order[0]], 0, 0, crossHoriz);
   var rest = [for (final i in order.skip(1)) words[i]];
 
   for (var pass = 0; pass < 2; pass++) {
-    final failed = <String>[];
+    final failed = <_CrossWord>[];
     for (final word in rest) {
       ({int score, int r, int c, int d})? best;
       // Кандидаты — только клетки с нужной буквой: пересечение обязательно,
@@ -254,16 +266,16 @@ class _Field {
       for (final e in field.letters.entries.toList()) {
         final rr = (e.key ~/ _width) - _shift;
         final cc = (e.key % _width) - _shift;
-        for (var i = 0; i < word.length; i++) {
-          if (word[i] != e.value) continue;
+        for (var i = 0; i < word.tiles.length; i++) {
+          if (word.tiles[i] != e.value) continue;
           for (final d in const [crossHoriz, crossVert]) {
             final r = d == crossVert ? rr - i : rr;
             final c = d == crossHoriz ? cc - i : cc;
-            final n = field.fits(word, r, c, d);
+            final n = field.fits(word.tiles, r, c, d);
             if (n == null || n == 0) continue;   // без пересечения не годится
             final f = field.frame();
-            final r2 = r + (d == crossVert ? word.length - 1 : 0);
-            final c2 = c + (d == crossHoriz ? word.length - 1 : 0);
+            final r2 = r + (d == crossVert ? word.tiles.length - 1 : 0);
+            final c2 = c + (d == crossHoriz ? word.tiles.length - 1 : 0);
             final h = (f[0] + f[2] - 1 > r2 ? f[0] + f[2] - 1 : r2) - (f[0] < r ? f[0] : r) + 1;
             final w = (f[1] + f[3] - 1 > c2 ? f[1] + f[3] - 1 : c2) - (f[1] < c ? f[1] : c) + 1;
             if (limit != 0 && (h > limit || w > limit)) continue;
@@ -280,18 +292,21 @@ class _Field {
       }
     }
     if (failed.isEmpty) return (field: field, outside: const []);
-    if (failed.length == rest.length) return (field: field, outside: failed);
+    if (failed.length == rest.length) return (field: field, outside: failed.map((word) => word.word).toList());
     rest = failed;
   }
-  return (field: field, outside: rest);
+  return (field: field, outside: rest.map((word) => word.word).toList());
 }
 
 /// Собрать сетку. Уровень служит зерном: та же сетка при том же уровне.
-Crossword buildCrossword(List<String> words, int seed, {int restarts = 24, int limit = 0}) {
-  final list = [...words];
+Crossword buildCrossword(List<String> words, int seed, {int restarts = 24, int limit = 0, bool graphemes = false}) {
+  final list = [
+    for (final word in words)
+      (word: word, tiles: graphemes ? word.characters.toList() : word.split('')),
+  ];
   final rnd = _seeded(seed);
   final byLength = [for (var i = 0; i < list.length; i++) i]
-    ..sort((a, b) => list[b].length - list[a].length);
+    ..sort((a, b) => list[b].tiles.length - list[a].tiles.length);
 
   ({_Field field, List<String> outside, int score})? best;
   for (var k = 0; k < restarts; k++) {
@@ -321,7 +336,7 @@ Crossword buildCrossword(List<String> words, int seed, {int restarts = 24, int l
   return Crossword(
     words: [
       for (final w in field.words)
-        PlacedWord(word: w.word, r: w.r - rmin, c: w.c - cmin, d: w.d),
+        PlacedWord(word: w.word, r: w.r - rmin, c: w.c - cmin, d: w.d, graphemes: w.tiles),
     ],
     rows: rows,
     cols: cols,

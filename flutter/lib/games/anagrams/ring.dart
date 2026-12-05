@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter/services.dart';
 
 /// СЛОВО-КВАДРАТ — четвёртый режим анаграмм. Перенос `core/ring.ts`.
@@ -21,6 +22,7 @@ class Ring {
     required this.bottom,
     required this.left,
     required this.bank,
+    this.reversedSides = const {},
   });
 
   /// Слева направо по верхнему ряду.
@@ -39,6 +41,18 @@ class Ring {
   final List<String> bank;
 
   List<String> get words => [top, right, bottom, left];
+
+  /// Sides read against the default left-to-right/top-to-bottom orientation.
+  final Set<String> reversedSides;
+  static const sides = ['top', 'right', 'bottom', 'left'];
+
+  int get length => top.characters.length;
+
+  List<String> tiles(String side) {
+    final letters = words[sides.indexOf(side)].characters;
+    return (reversedSides.contains(side) ? letters.toList().reversed : letters)
+        .toList();
+  }
 }
 
 /// Углы сходятся: рамка замкнута и читается по кругу.
@@ -56,7 +70,7 @@ List<String> ringBankOf(String top, String right, String bottom, String left) {
   final need = <String, int>{};
   for (final word in [top, right, bottom, left]) {
     final count = <String, int>{};
-    for (final ch in word.split('')) {
+    for (final ch in word.characters) {
       count[ch] = (count[ch] ?? 0) + 1;
     }
     count.forEach((ch, n) {
@@ -65,15 +79,13 @@ List<String> ringBankOf(String top, String right, String bottom, String left) {
     });
   }
   final keys = need.keys.toList()..sort();
-  return [
-    for (final ch in keys) ...List.filled(need[ch]!, ch),
-  ];
+  return [for (final ch in keys) ...List.filled(need[ch]!, ch)];
 }
 
 /// Складывается ли слово из банка. Каждая плитка тратится один раз.
 bool madeOfBank(String word, List<String> bank) {
   final rest = [...bank];
-  for (final ch in word.split('')) {
+  for (final ch in word.characters) {
     final i = rest.indexOf(ch);
     if (i < 0) return false;
     rest.removeAt(i);
@@ -132,9 +144,7 @@ int ringFalseCandidates(Ring r, List<String> dictionary) {
 
 /// Лестница: кольца по возрастанию числа ложных кандидатов, при равенстве — по ключу.
 List<Ring> ringLadder(List<Ring> rings, List<String> dictionary) {
-  final weight = {
-    for (final r in rings) r: ringFalseCandidates(r, dictionary),
-  };
+  final weight = {for (final r in rings) r: ringFalseCandidates(r, dictionary)};
   final keys = {
     for (final r in rings) r: ringKey(r.top, r.right, r.bottom, r.left),
   };
@@ -160,7 +170,8 @@ class RingPacks {
   static const locales = ['de', 'en', 'es', 'fr', 'it', 'ko', 'pt', 'ru'];
   static final _cache = <String, RingPacks>{};
 
-  static String resolve(String locale) => locales.contains(locale) ? locale : 'en';
+  static String resolve(String locale) =>
+      locales.contains(locale) ? locale : 'en';
 
   static Future<RingPacks> load(String locale, {AssetBundle? bundle}) async {
     final code = resolve(locale);
@@ -168,7 +179,9 @@ class RingPacks {
     if (have != null) return have;
     // Байты, а не loadString — причина та же, что у `WordBank.load`.
     final data = await (bundle ?? rootBundle).load('assets/rings/$code.json');
-    final raw = utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+    final raw = utf8.decode(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
     final rings = [
       for (final e in jsonDecode(raw) as List)
         Ring(
@@ -176,7 +189,12 @@ class RingPacks {
           right: e['r'] as String,
           bottom: e['b'] as String,
           left: e['l'] as String,
-          bank: ringBankOf(e['t'] as String, e['r'] as String, e['b'] as String, e['l'] as String),
+          bank: ringBankOf(
+            e['t'] as String,
+            e['r'] as String,
+            e['b'] as String,
+            e['l'] as String,
+          ),
         ),
     ];
     final packs = RingPacks._(code, rings);
@@ -185,9 +203,7 @@ class RingPacks {
   }
 
   /// Все слова набора — словарь для счёта ложных кандидатов.
-  late final List<String> dictionary = [
-    for (final r in rings) ...r.words,
-  ];
+  late final List<String> dictionary = [for (final r in rings) ...r.words];
 
   late final List<Ring> ladder = ringLadder(rings, dictionary);
 

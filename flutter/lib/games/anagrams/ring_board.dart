@@ -20,6 +20,7 @@ class RingBoard extends StatelessWidget {
     required this.fieldHeight,
     required this.onPick,
     this.wrong = false,
+    this.showDirections = false,
   });
 
   final Ring ring;
@@ -36,20 +37,21 @@ class RingBoard extends StatelessWidget {
   final double fieldHeight;
   final ValueChanged<int> onPick;
   final bool wrong;
+  final bool showDirections;
 
   /// Какая буква стоит в клетке рамки, если её сторона уже отгадана.
   String? _letterAt(int r, int c) {
-    final last = ringSide - 1;
-    if (r == 0 && solved.contains('top')) return ring.top[c];
-    if (c == last && solved.contains('right')) return ring.right[r];
-    if (r == last && solved.contains('bottom')) return ring.bottom[c];
-    if (c == 0 && solved.contains('left')) return ring.left[r];
+    final last = ring.length - 1;
+    if (r == 0 && solved.contains('top')) return ring.tiles('top')[c];
+    if (c == last && solved.contains('right')) return ring.tiles('right')[r];
+    if (r == last && solved.contains('bottom')) return ring.tiles('bottom')[c];
+    if (c == 0 && solved.contains('left')) return ring.tiles('left')[r];
     return null;
   }
 
   /// Клетка принадлежит рамке: внутренность квадрата в игре не участвует.
   bool _onFrame(int r, int c) =>
-      r == 0 || c == 0 || r == ringSide - 1 || c == ringSide - 1;
+      r == 0 || c == 0 || r == ring.length - 1 || c == ring.length - 1;
 
   @override
   Widget build(BuildContext context) {
@@ -59,60 +61,103 @@ class RingBoard extends StatelessWidget {
     final frameH = fieldHeight * 0.44;
     final wheelH = fieldHeight - frameH - draftH - gaps;
 
-    return LayoutBuilder(builder: (context, c) {
-      final cell = min(frameH / ringSide, c.maxWidth / ringSide).clamp(18.0, 52.0).toDouble();
-      final side = min(wheelH, c.maxWidth);
-      return Column(
-        children: [
-          SizedBox(
-            height: frameH,
-            child: Center(
-              child: SizedBox(
-                width: cell * ringSide,
-                height: cell * ringSide,
-                child: Column(
-                  children: [
-                    for (var r = 0; r < ringSide; r++)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          for (var col = 0; col < ringSide; col++) _cell(context, r, col, cell),
-                        ],
+    return LayoutBuilder(
+      builder: (context, c) {
+        final markers = showDirections ? 24.0 : 0.0;
+        final cell = min(
+          (frameH - markers * 2) / ring.length,
+          (c.maxWidth - markers * 2) / ring.length,
+        ).clamp(18.0, 52.0).toDouble();
+        final side = letterWheelSide(min(wheelH, c.maxWidth), letters.length);
+        return Column(
+          children: [
+            SizedBox(
+              height: frameH,
+              child: Center(
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.all(markers),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var r = 0; r < ring.length; r++)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (var col = 0; col < ring.length; col++)
+                                    _cell(context, r, col, cell),
+                                ],
+                              ),
+                          ],
+                        ),
                       ),
-                  ],
+                      if (showDirections) ...[
+                        Positioned(
+                          top: 0,
+                          child: _direction('top', horizontal: true),
+                        ),
+                        Positioned(right: 0, child: _direction('right')),
+                        Positioned(
+                          bottom: 0,
+                          child: _direction('bottom', horizontal: true),
+                        ),
+                        Positioned(left: 0, child: _direction('left')),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: draftH,
-            child: Text(
-              [for (final i in picked) letters[i]].join(),
-              key: const ValueKey('ring-draft'),
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 2,
-                color: wrong ? scheme.error : scheme.onSurface,
+            const SizedBox(height: 8),
+            SizedBox(
+              height: draftH,
+              child: Text(
+                [for (final i in picked) letters[i]].join(),
+                key: const ValueKey('ring-draft'),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 2,
+                  color: wrong ? scheme.error : scheme.onSurface,
+                ),
               ),
             ),
-          ),
-          SizedBox(
-            width: side,
-            height: side,
-            child: LetterRing(letters: letters, picked: picked, side: side, onPick: onPick),
-          ),
-        ],
-      );
-    });
+            SizedBox(
+              width: side,
+              height: side,
+              child: LetterRing(
+                letters: letters,
+                picked: picked,
+                side: side,
+                onPick: onPick,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _direction(String side, {bool horizontal = false}) {
+    final reversed = ring.reversedSides.contains(side);
+    return Icon(
+      horizontal
+          ? (reversed ? Icons.arrow_back : Icons.arrow_forward)
+          : (reversed ? Icons.arrow_upward : Icons.arrow_downward),
+      key: ValueKey('ring-direction-$side'),
+      size: 20,
+    );
   }
 
   Widget _cell(BuildContext context, int r, int c, double size) {
     final scheme = Theme.of(context).colorScheme;
     if (!_onFrame(r, c)) return SizedBox(width: size, height: size);
     final letter = _letterAt(r, c);
-    const gap = 1.0;   // размер ВМЕСТЕ с отступом, иначе ряд шире рамки
+    const gap = 1.0; // размер ВМЕСТЕ с отступом, иначе ряд шире рамки
     return Container(
       key: ValueKey('ring-cell-$r-$c'),
       width: size - gap * 2,
@@ -121,7 +166,9 @@ class RingBoard extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: letter != null ? scheme.primaryContainer : scheme.surface,
-        border: Border.all(color: letter != null ? scheme.primary : scheme.outlineVariant),
+        border: Border.all(
+          color: letter != null ? scheme.primary : scheme.outlineVariant,
+        ),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(

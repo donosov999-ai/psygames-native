@@ -16,6 +16,7 @@ class AuroraButton extends StatelessWidget {
     this.primary = false,
     this.compact = false,
     this.trailing = false,
+    this.wrapLabel = false,
   });
 
   final String label;
@@ -31,6 +32,14 @@ class AuroraButton extends StatelessWidget {
   /// Значок справа у края, подпись по центру («Следующий уровень ›» на листе 15).
   final bool trailing;
 
+  /// A caller with a responsive layout can allow long labels to grow the button.
+  final bool wrapLabel;
+
+  static const regularLabelStyle = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+  );
+
   static Color get action => GameColors.auroraDark.highlight;
   static Color get onAction => GameColors.auroraDark.onStrong;
 
@@ -38,40 +47,59 @@ class AuroraButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final fg = primary ? onAction : auroraToken('text', dark: dark)!;
-    return SizedBox(
-      height: 52,
-      child: Material(
-        color: primary ? action : auroraToken('surface', dark: dark),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: primary ? BorderSide.none : BorderSide(color: auroraToken('border', dark: dark)!),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (trailing) SizedBox(width: compact ? 20 : 22) else Icon(icon, size: compact ? 20 : 22, color: fg),
-                const SizedBox(width: 10),
-                Flexible(
-                  fit: trailing ? FlexFit.tight : FlexFit.loose,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: compact ? 15 : 17, fontWeight: FontWeight.w700, color: fg),
+    final button = Material(
+      color: primary ? action : auroraToken('surface', dark: dark),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: primary
+            ? BorderSide.none
+            : BorderSide(color: auroraToken('border', dark: dark)!),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: wrapLabel ? 8 : 0,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (trailing)
+                SizedBox(width: compact ? 20 : 22)
+              else
+                Icon(icon, size: compact ? 20 : 22, color: fg),
+              const SizedBox(width: 10),
+              Flexible(
+                fit: trailing ? FlexFit.tight : FlexFit.loose,
+                child: Text(
+                  label,
+                  maxLines: wrapLabel ? null : 1,
+                  overflow: wrapLabel
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: regularLabelStyle.copyWith(
+                    fontSize: compact ? 15 : null,
+                    color: fg,
                   ),
                 ),
-                if (trailing) ...[const SizedBox(width: 10), Icon(icon, size: compact ? 20 : 22, color: fg)],
+              ),
+              if (trailing) ...[
+                const SizedBox(width: 10),
+                Icon(icon, size: compact ? 20 : 22, color: fg),
               ],
-            ),
+            ],
           ),
         ),
       ),
     );
+    return wrapLabel
+        ? ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: button,
+          )
+        : SizedBox(height: 52, child: button);
   }
 }

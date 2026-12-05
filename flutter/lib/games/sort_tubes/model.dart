@@ -414,12 +414,12 @@ class TubeLevel {
 class TubeLevelSet {
   TubeLevelSet(this.levels);
 
-  factory TubeLevelSet.fromJsonString(String raw) {
-    final j = jsonDecode(raw) as Map<String, dynamic>;
-    return TubeLevelSet(
+  factory TubeLevelSet.fromJsonString(String raw) =>
+      TubeLevelSet.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+
+  factory TubeLevelSet.fromJson(Map<String, dynamic> j) => TubeLevelSet(
       (j['levels'] as List).map((e) => TubeLevel.fromJson(e as Map<String, dynamic>)).toList(),
     );
-  }
 
   final List<TubeLevel> levels;
 

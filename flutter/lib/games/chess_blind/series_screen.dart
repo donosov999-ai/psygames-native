@@ -6,11 +6,11 @@ import 'package:flutter/material.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 import '../../shell/session_report.dart';
 import '../../shell/shared_state.dart';
 import '../chess_common/board.dart';
 import 'bands.dart';
-import 'board_frame.dart';
 import 'positions.dart';
 import 'screen.dart' show ChessAssist;
 import 'series.dart';
@@ -377,13 +377,10 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
     }
   }
 
-  Widget _board(double side, {required bool empty}) => ChessBoardFrame(
-    side: side,
-    coords: _assist.coords,
-    board: ChessBoardView(
+  Widget _board(double side, {required bool empty}) => ChessBoardView(
       side: side,
       keyPrefix: 'cbs-sq',
-      cornerCoords: !_assist.coords,
+      showCoordinates: _assist.coords,
       pieces: empty
           ? const {}
           : {
@@ -394,13 +391,12 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
                     white: _squares[i]![0] == 'w',
                   ),
             },
-    ),
   );
 
   double _side(BoxConstraints box, double h, double reserved) => min(
     // Поля прокрутки (2 × 12) и запас: доска с подписями вылезала на 8 px
     // вправо на 390 px (проба серии, 01.10.2026).
-    box.maxWidth - 32 - (_assist.coords ? ChessBoardFrame.labels : 0),
+    box.maxWidth - 32,
     h - reserved,
   ).clamp(120.0, 520.0);
 
@@ -410,6 +406,7 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
     final asking =
         _stage == _Stage.ask && _step < _questions.length && _blockOpen;
     return GameShell(
+      profilePlaySurface: true,
       title: L.t('chessBlind'),
       hud: [
         if (t != null && _stage != _Stage.result) ...[
@@ -492,7 +489,7 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
                 if (_questions.isEmpty || _step >= _questions.length) {
                   return const SizedBox.shrink();
                 }
-                return SingleChildScrollView(
+                return CenteredGameField(
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     children: [
@@ -517,7 +514,7 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
                 );
               case _Stage.interlude:
                 final next = blockKeyAt(_block + 1);
-                return SingleChildScrollView(
+                return CenteredGameField(
                   key: const Key('cbs-interlude'),
                   padding: const EdgeInsets.all(12),
                   child: Column(
@@ -580,7 +577,7 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
                   seriesRecallExposeMs - (_now() - _stageStart),
                 );
                 final side = _side(box, h, 90);
-                return Column(
+                return CenteredGameField.list(
                   children: [
                     Text(
                       '${t.t('memorize')} · ${(left / 1000).ceil()}${L.t('secShort')}',
@@ -613,67 +610,60 @@ class _ChessBlindSeriesScreenState extends State<ChessBlindSeriesScreen> {
     final diffs = seriesDiffs(run);
     String sec(int ms) => '${(ms / 1000).toStringAsFixed(1)} ${L.t('seconds')}';
     String signed(int ms) => '${ms > 0 ? '+' : ''}${sec(ms)}';
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            t.t('seriesDone'),
-            key: const Key('cbs-result'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 10),
-          for (var i = 0; i < run.blocks.length; i++)
+    return LevelResult.adapt(
+      ReportOutcomeAdapter(
+        title: t.t('seriesDone'),
+        titleKey: const Key('cbs-result'),
+        details: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < run.blocks.length; i++)
+              Text(
+                '${i + 1}. ${_title(run.blocks[i].key)}: ${sec(run.blocks[i].timeMs)}',
+                key: Key('cbs-time-$i'),
+              ),
+            const SizedBox(height: 10),
+            if (diffs == null)
+              Text(
+                t.t('notFinished'),
+                key: const Key('cbs-not-finished'),
+                style: const TextStyle(color: Color(0xFFF43F5E)),
+              )
+            else ...[
+              Text(
+                '${t.t('coordSpeed')}: ${sec(run.blocks.first.timeMs)}',
+                key: const Key('cbs-t1'),
+              ),
+              Text(
+                '${t.t('knightCost')}: ${signed(diffs['knight_minus_square'] ?? 0)}',
+                key: const Key('cbs-knight-cost'),
+              ),
+              Text(
+                '${t.t('holdCost')}: ${signed(diffs['recall_minus_square'] ?? 0)}',
+                key: const Key('cbs-hold-cost'),
+              ),
+            ],
+            const SizedBox(height: 10),
             Text(
-              '${i + 1}. ${_title(run.blocks[i].key)}: ${sec(run.blocks[i].timeMs)}',
-              key: Key('cbs-time-$i'),
+              move.raised
+                  ? t.t('levelUp', {'min': move.band.min, 'max': move.band.max})
+                  : t.t('heldBy', {
+                      'block': _title(move.weakest),
+                      'runs': move.runsLeft,
+                    }),
+              key: const Key('cbs-level-move'),
             ),
-          const SizedBox(height: 10),
-          if (diffs == null)
-            Text(
-              t.t('notFinished'),
-              key: const Key('cbs-not-finished'),
-              style: const TextStyle(color: Color(0xFFF43F5E)),
-            )
-          else ...[
-            Text(
-              '${t.t('coordSpeed')}: ${sec(run.blocks.first.timeMs)}',
-              key: const Key('cbs-t1'),
-            ),
-            Text(
-              '${t.t('knightCost')}: ${signed(diffs['knight_minus_square'] ?? 0)}',
-              key: const Key('cbs-knight-cost'),
-            ),
-            Text(
-              '${t.t('holdCost')}: ${signed(diffs['recall_minus_square'] ?? 0)}',
-              key: const Key('cbs-hold-cost'),
-            ),
+            // Что стояло на самом деле там, где память подвела.
+            for (final q in _recallMisses)
+              Text('${_name(q.square!)}: ${_claim(q.truth)}'),
           ],
-          const SizedBox(height: 10),
-          Text(
-            move.raised
-                ? t.t('levelUp', {'min': move.band.min, 'max': move.band.max})
-                : t.t('heldBy', {
-                    'block': _title(move.weakest),
-                    'runs': move.runsLeft,
-                  }),
-            key: const Key('cbs-level-move'),
-          ),
-          // Что стояло на самом деле там, где память подвела.
-          for (final q in _recallMisses)
-            Text('${_name(q.square!)}: ${_claim(q.truth)}'),
-          const SizedBox(height: 16),
-          FilledButton(
-            key: const Key('cbs-again'),
-            onPressed: _begin,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-            ),
-            child: Text(t.t('entry')),
-          ),
-        ],
+        ),
+        action: GameResultAction(
+          key: const Key('cbs-again'),
+          label: t.t('entry'),
+          icon: Icons.replay_rounded,
+          onTap: _begin,
+        ),
       ),
     );
   }

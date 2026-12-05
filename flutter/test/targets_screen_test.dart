@@ -4,9 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/targets/model.dart';
 import 'package:psygames_flutter/games/targets/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/setup_controls.dart';
 
 /// ПАРТИЯ В «МИШЕНИ» ИГРАЕТСЯ НАЖАТИЯМИ.
 ///
@@ -151,13 +157,8 @@ void main() {
     }
   });
 
-  testWidgets('🔴 десятый раунд поднимает уровень и сохраняет его СРАЗУ', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: TargetsScreen(state: state, rnd: Random(17))));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(L.t('start')));
-    await tester.pump();
-
-    for (var i = 1; i <= 10; i++) {
+  Future<void> playCleanStage(WidgetTester tester) async {
+    for (var i = 1; i <= roundsPerLevel; i++) {
       final f = await waitField(tester);
       expect(f, isNotNull, reason: 'раунд $i: фигур нет');
       final all = [f!.circle, ...f.squares];
@@ -170,10 +171,59 @@ void main() {
       }
     }
     await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  testWidgets('🔴 десятый раунд поднимает уровень и сохраняет его СРАЗУ', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: TargetsScreen(state: state, rnd: Random(17))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L.t('start')));
+    await tester.pump();
+
+    await playCleanStage(tester);
     // ⚠️ Уровень записан ПО ХОДУ партии, а не в её конце: партия кончается
     // потерей жизней, и ждать конца значило бы терять взятую ступень.
     expect(state.get(_levelKey), '2', reason: 'взятая ступень не сохранена');
+    expect(levelStarsOf(state, 'targets')[1], 3);
+    final next = find.byKey(const Key('level-next'));
+    expect(next.hitTestable(), findsOneWidget);
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(find.byKey(const Key('targets-press')), findsNothing);
+
+    String hud(String label) =>
+        tester.widget<GameShell>(find.byType(GameShell)).hud
+            .singleWhere((item) => item.label == L.t(label)).value;
+    final score = hud('score');
+    final lives = hud('label_lives');
+    expect(int.parse(score), greaterThan(0));
+    await tester.tap(next);
+    await tester.pump();
+    expect(await waitField(tester), isNotNull);
+    expect(hud('level'), '2');
+    expect(hud('score'), score, reason: 'переход сбросил счёт текущей партии');
+    expect(hud('label_lives'), lives, reason: 'переход сбросил жизни текущей партии');
   });
+
+  for (final warmup in [false, true]) {
+    testWidgets('no personal victory at a stage boundary after a lesson or in a workout: warmup=$warmup', (tester) async {
+      addTearDown(GamePreset.clear);
+      addTearDown(LessonUsed.reset);
+      if (warmup) GamePreset.set({'wu': '1'});
+      await tester.pumpWidget(MaterialApp(home: TargetsScreen(state: state, rnd: Random(17))));
+      await tester.pumpAndSettle();
+      if (!warmup) {
+        await tester.tap(find.text(L.t('start')));
+        await tester.pump();
+        LessonUsed.mark();
+      }
+      await playCleanStage(tester);
+      expect(find.byKey(const Key('targets-verdict')), findsNothing);
+      expect(find.byKey(const Key('targets-press')), findsOneWidget);
+      expect(find.byKey(const Key('level-next')), findsNothing);
+      expect(state.get(_levelKey), isNot('2'));
+      expect(levelStarsOf(state, 'targets'), isEmpty);
+      if (!warmup) expect(LessonUsed.inRound, isTrue);
+    });
+  }
 
   testWidgets('🔴 нажатие на не-мишень отнимает жизнь, а партия без жизней кончается', (tester) async {
     await tester.pumpWidget(MaterialApp(home: TargetsScreen(state: state, rnd: Random(17))));
@@ -290,7 +340,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: TargetsScreen(state: state, rnd: Random(5))));
     await tester.pumpAndSettle();
     expect(find.text(L.t('hint_targets_field')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('targets-mode-joker')));
+    await tapSetupControl(tester, find.byKey(const Key('targets-mode-joker')));
     await tester.pumpAndSettle();
     expect(find.text(L.t('hint_targets_joker')), findsOneWidget);
     expect(find.text(L.t('hint_targets_field')), findsNothing);

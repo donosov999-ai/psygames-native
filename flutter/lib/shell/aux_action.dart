@@ -21,6 +21,7 @@ class AuxAction extends StatelessWidget {
     this.tint,
     this.inPause = false,
     this.jewelAssetId,
+    this.auroraCaptionHeight,
   });
 
   final IconData icon;
@@ -49,6 +50,10 @@ class AuxAction extends StatelessWidget {
   /// `assets/aurora_game_chrome/sudoku_buttons/<тема>_<id>.webp`). Счётчик, включённый режим и
   /// недоступность — настоящие виджеты поверх картинки; null — общий стеклянный шар.
   final String? jewelAssetId;
+
+  /// Optional fixed caption slot for shared chrome controls. Game actions
+  /// keep their intrinsic height.
+  final double? auroraCaptionHeight;
 
   /*
    * 🔴 КАМЕНЬ ПО ЗНАЧКУ — ОДИН ВИД У ВСЕХ ИГР (стандарт игрового экрана, Денис 31.10: «нижний тулбар
@@ -172,25 +177,34 @@ extension on AuxAction {
                       offset: const Offset(10, -10),
                       child: glyph,
                     );
-          return Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              decoration: _jewel == null ? AuroraGlass.ring(dark, active: active ? (tint ?? p.primaryBottom) : null) : null,
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: onPressed,
-                  child: SizedBox(width: size, height: size, child: Center(child: face)),
-                ),
-              ),
+          final hit = Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onPressed,
+              child: SizedBox(width: size, height: size, child: Center(child: face)),
             ),
+          );
+          final rim = _jewel == null
+              ? AuroraGlass.ring(dark, active: active ? (tint ?? p.primaryBottom) : null)
+              : null;
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            // Container adds border width to layout; the dark ring is a bitmap
+            // with no border padding. Fixed chrome paints both at the same size.
+            if (auroraCaptionHeight != null)
+              if (rim != null) DecoratedBox(decoration: rim, child: hit) else hit
+            else
+              Container(decoration: rim, child: hit),
             SizedBox(height: m.compact ? 3 : 5),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: m.barLabel, height: 1.1, color: disabled ? p.text.withValues(alpha: 0.7) : p.text)),
+            SizedBox(
+              height: auroraCaptionHeight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: m.barLabel, height: 1.1, color: disabled ? p.text.withValues(alpha: 0.7) : p.text)),
+              ),
             ),
           ]);
         }),

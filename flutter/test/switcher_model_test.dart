@@ -68,12 +68,15 @@ void main() {
   });
 
   for (final language in ['ru', 'en']) {
-    test('$language: в листе нет неподставленных шаблонов «{…}» (ODV999 «Все игры ({n})», 09c3ded8)', () async {
+    test('$language: в листе нет снятых профилей и неподставленных шаблонов', () async {
       SharedPreferences.setMockInitialValues({'language': language});
       lang(language);
       final m = switcherModelFrom(await SharedState.open(), data, profiles: profiles);
-      final odv = (m['profiles']! as List).cast<Map>().firstWhere((p) => p['id'] == 'odv999');
-      expect(odv['desc'], contains('${profiles.publicGameCount}'));
+      final ids = (m['profiles']! as List).cast<Map>().map((p) => p['id']);
+      expect(ids, hasLength(12));
+      expect(ids, containsAll(['preschool', 'kids']));
+      expect(ids, isNot(contains('odv999')));
+      expect(ids, isNot(contains('whatsnew')));
       expect(jsonEncode(m), isNot(contains('{n}')));
     });
   }
@@ -166,7 +169,8 @@ void main() {
     expect(kids.dx < women.dx || kids.dy < women.dy, isTrue, reason: 'порядок файла: дети раньше');
     expect(find.text('⭐ 4500'), findsOneWidget);
     expect(find.byKey(const ValueKey('switcher-code')), findsNothing);
-    expect(find.byKey(const ValueKey('switcher-profile-odv999')), findsOneWidget, reason: 'все профили открыты');
+    expect(find.byKey(const ValueKey('switcher-profile-odv999')), findsNothing);
+    expect(find.byKey(const ValueKey('switcher-profile-whatsnew')), findsNothing);
   });
 
   testWidgets('своя модель листа: модель страницы не нужна; смена профиля — пересчёт без страницы', (t) async {

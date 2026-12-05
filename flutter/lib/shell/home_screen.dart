@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -7,8 +8,8 @@ import 'package:flutter/rendering.dart';
 import 'aurora_home_hero.dart';
 import 'aurora_home_header.dart';
 import 'reward_effects.dart';
-import 'aurora_glass.dart';
-import 'aurora_hub_tile.dart';
+import 'aurora_readability.dart';
+import 'chrome_art.dart';
 import 'catalog_kit.dart';
 import 'design_template.dart';
 import 'collection_model.dart' show hexOf;
@@ -18,7 +19,10 @@ import 'home_inputs.dart';
 import 'home_model.dart';
 import 'l10n.dart';
 import 'ion_icon.dart';
+import 'main_tab_backdrop.dart';
 import 'profiles.dart';
+import 'recent_plays.dart';
+import 'game_pet.dart' show GamePet;
 import 'screen_ui.dart';
 import 'shared_state.dart';
 import 'stats_model.dart' show cssUpper;
@@ -26,6 +30,7 @@ import 'training_history.dart' show Wall, deviceWall;
 import 'walking_pet.dart' show PetFrames, PetSpec;
 import 'coach_bridge.dart' show PsyGamesCoach;
 import 'web_theme.dart';
+import 'weekly_rhythm.dart';
 
 /// ГЛАВНАЯ «/» НА FLUTTER — ПЕРЕНОС `frontend/app/index.tsx`, А НЕ НОВЫЙ РИСУНОК (задача 7c88c0b8).
 ///
@@ -38,7 +43,7 @@ import 'web_theme.dart';
 /// 🔴 ВАРИАНТ Б (задача d6a60b02, шаг 7б): модель Главная считает САМА — входы из общей памяти
 /// (`home_inputs.dart`), сборка — `home_model.dart`, пересчёт по каждой записи в память. Страницу
 /// не ждёт. От модели веба (`services/homeModel.ts` → [ScreenUi]) берутся только события, хозяин
-/// которых пока веб: тосты бонуса входа, ставки и «Уровень N!», «есть обновление», облик питомца из
+/// которых пока веб: тосты ставки и «Уровень N!», «есть обновление», облик питомца из
 /// канала. Свой расчёт не удался — показывается модель веба, как раньше.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -97,9 +102,8 @@ List<_M> _list(Object? v) => v is List ? [for (final x in v) _map(x)] : const []
 String _s(Object? v) => v == null ? '' : '$v';
 double _d(Object? v, [double f = 0]) => v is num ? v.toDouble() : f;
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   CatalogKit? _kit;
-  bool _sheetOpen = false;
 
   // ── Своя модель (вариант Б) ──
   ({HomeInputsData inputs, HomeData home, Profiles profiles})? _data;
@@ -119,16 +123,18 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _kit = widget.kit;
     if (_kit == null) {
       CatalogKit.load().then((k) {
         if (mounted) setState(() => _kit = k);
       }).catchError((Object _) {});
     }
+    // History and the daily receipt are local even when the main model
+    // falls back to WebView. Keep them live in either mode.
+    widget.state.writes.addListener(_onWrite);
+    widget.state.addListener(_onProfile);
     if (widget.ownModel) {
-      widget.state.writes.addListener(_onWrite);
-      // Смена профиля и темы — сразу (на них перестраивается всё приложение).
-      widget.state.addListener(_onProfile);
       Future.wait([
         HomeInputsData.load(),
         HomeData.load(),
@@ -147,11 +153,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.state.writes.removeListener(_onWrite);
     widget.state.removeListener(_onProfile);
     _debounce?.cancel();
     _shown.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !widget.active) return;
+    _onProfile();
+    _act('refresh');
   }
 
   void _onWrite() {
@@ -191,6 +205,7 @@ class _HomeScreenState extends State<HomeScreen> {
         language: widget.state.language,
         colors: colors,
         winW: w,
+        reviewSavedGoal: true,
       );
       _memoKey = key;
       final model = withPageEvents(buildHomeModel(inputs, data.home), page);
@@ -207,38 +222,112 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  bool get _onScreen => widget.active;
-
-  @override
-  void didUpdateWidget(HomeScreen old) {
-    super.didUpdateWidget(old);
-    if (old.active != widget.active) WidgetsBinding.instance.addPostFrameCallback((_) => _onModel());
-  }
-
   void _act(String action, [List<Object?> args = const []]) => ScreenUi.act(HomeScreen.route, action, args);
 
   String _url(String u) => u.startsWith('http') ? u : '${widget.origin}$u';
 
-  /// Окно цели серии — поверх всего экрана с полосой, как `Modal` веба; открывается и закрывается моделью.
-  void _onModel() {
-    if (!mounted) return;
-    final sheet = _map(_shown.value?['goalSheet']);
-    if (sheet.isNotEmpty && !_sheetOpen && _onScreen) {
-      _sheetOpen = true;
-      showGeneralDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        barrierColor: const Color(0x8C000000),
-        pageBuilder: (ctx, _, _) => _GoalSheet(model: _shown, origin: widget.origin, close: () => Navigator.of(ctx).pop(), act: _act),
-      ).whenComplete(() => _sheetOpen = false);
-    } else if ((sheet.isEmpty || !_onScreen) && _sheetOpen) {
-      Navigator.of(context).maybePop();
+  Widget? _savedGoal(_M m) {
+    if (widget.state.get('psygames_streak_goal_${widget.state.activeProfile}') == null ||
+        _map(m['goalSheet']).isEmpty) {
+      return null;
     }
+    return TextButton(
+      key: const ValueKey('home-saved-series-goal'),
+      onPressed: () => showGeneralDialog<void>(
+        context: context,
+        pageBuilder: (ctx, _, _) => _GoalSheet(
+          model: _shown, origin: widget.origin,
+          close: () => Navigator.of(ctx).pop(), act: _act,
+        ),
+      ),
+      child: Text(L.t('rhythmReviewLegacy')),
+    );
+  }
+
+  List<Widget> _welcome(_M model) {
+    final kit = _kit;
+    final plays = kit == null ? null : RecentPlays.read(widget.state, kit.catalog);
+    final local = HomeScreen.wall(HomeScreen.now());
+    final date = '${local.year}-${local.month}-${local.day}';
+    final profile = widget.state.activeProfile;
+    Object? award;
+    try {
+      final receipt = _map(_map(jsonDecode(widget.state.get('psygames_streak_v1') ?? '{}'))[profile]);
+      if (receipt['last'] == date) award = receipt['awardedToday'];
+    } on FormatException {
+      // Old or unreadable local data must not fabricate a reward.
+    }
+    return [
+      if (award is int && award > 0) _loginBonus(model, award, plays),
+      if (plays != null && kit != null) ...[
+        RecentPlaysStrip(
+          key: const ValueKey('home-recently-played'),
+          games: plays.latest,
+          kit: kit,
+          onOpen: widget.onOpen,
+        ),
+        RecentPlaysStrip(
+          key: const ValueKey('home-most-played'),
+          games: plays.mostPlayed,
+          kit: kit,
+          onOpen: widget.onOpen,
+          frequent: true,
+        ),
+      ],
+    ];
+  }
+
+  Widget _loginBonus(_M model, int award, RecentPlays? plays) {
+    final pet = GamePet.enabled(widget.state)
+        ? PetSpec.fromJson(_map(model['header'])['pet'])
+        : null;
+    final favourite = plays?.favourite;
+    return Card(
+      key: const ValueKey('home-login-bonus'),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (pet != null)
+                  PetFrames(spec: pet, origin: widget.origin, size: 44, still: true)
+                else
+                  const Icon(Icons.card_giftcard),
+                const SizedBox(width: 8),
+                Expanded(child: Text(
+                  L.f('homeLoginBonus', {'n': '$award'}),
+                  style: Theme.of(context).textTheme.titleSmall,
+                )),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  key: const ValueKey('home-login-workout'),
+                  onPressed: () => widget.onTab('/warmup-picker'),
+                  icon: const Icon(Icons.bolt_outlined),
+                  label: Text(L.t('warmupPickerTitle')),
+                ),
+                if (favourite != null)
+                  TextButton(
+                    key: const ValueKey('home-login-favourite'),
+                    onPressed: () => widget.onOpen(favourite.route),
+                    child: Text(L.f('homePlayFavourite', {'game': favourite.name})),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final web = WebTheme.of(context);
     return ValueListenableBuilder<_M?>(
       valueListenable: ScreenUi.model(HomeScreen.route),
       builder: (context, page, _) {
@@ -247,17 +336,15 @@ class _HomeScreenState extends State<HomeScreen> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
             _shown.value = m;
-            _onModel();
           });
         }
         if (m == null) {
           return ColoredBox(
-            color: web.background,
+            color: MainTabBackdrop.surfaceOf(context),
             child: const Center(child: CircularProgressIndicator(key: ValueKey('home-loading'))),
           );
         }
         final bg = _map(m['background']);
-        final bought = _map(m['auroraCosmetics']);
         final toasts = _map(m['toasts']);
         final aurora = Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora;
         final top = aurora
@@ -272,55 +359,9 @@ class _HomeScreenState extends State<HomeScreen> {
             : null;
         return Material(
           key: const ValueKey('home-screen'),
-          color: web.background,
+          color: MainTabBackdrop.surfaceOf(context),
           child: WebTheme.textDefaults(context, Stack(children: [
-            if (aurora) ...[
-              Positioned.fill(child: DecoratedBox(decoration: AuroraGlass.backdrop(Theme.of(context).brightness == Brightness.dark, lightPilot: true))),
-              // 🔴 КУПЛЕННОЕ ОФОРМЛЕНИЕ В «АВРОРЕ» (задача 89517ae3, решение Дениса 11.11.2026): фон из магазина
-              // ложится под стекло главной, поверх — вуаль цвета фона «Авроры», чтобы стекло и текст читались.
-              if (bought['background'] != null) ...[
-                Positioned.fill(
-                  child: Image.network(_url(_s(bought['background'])),
-                      key: const ValueKey('home-purchased-bg'), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
-                ),
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: const [0, .45, 1],
-                          colors: [
-                            AuroraGlass.palette(Theme.of(context).brightness == Brightness.dark).background.withValues(alpha: .35),
-                            AuroraGlass.palette(Theme.of(context).brightness == Brightness.dark).background.withValues(alpha: .6),
-                            AuroraGlass.palette(Theme.of(context).brightness == Brightness.dark).background.withValues(alpha: .85),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              // Купленный цвет интерфейса — налётом сверху, как в Classic (18–30 %).
-              if (bought['accent'] == true)
-                Positioned(
-                  key: const ValueKey('home-accent-tint'),
-                  top: 0, left: 0, right: 0, height: 260,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Theme.of(context).colorScheme.primary.withValues(alpha: .3), Theme.of(context).colorScheme.primary.withValues(alpha: 0)],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ]
-            else if (bg['image'] != null)
+            if (!aurora && bg['image'] != null)
               Positioned.fill(child: Image.network(_url(_s(bg['image'])), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox())),
             // Налёт цветом темы (18 / 30 %) — показывает купленный цвет интерфейса.
             if (!aurora) Positioned(
@@ -364,21 +405,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(
                   child: ListView(
                     key: const ValueKey('home-list'),
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, FabRules.clearance),
+                    padding: EdgeInsets.fromLTRB(
+                      16, 0, 16, aurora ? AuroraReadability.bottomGap : FabRules.clearance,
+                    ),
                     children: [
                       // «Аврора» (лист 01 Codex): строка «Режим», карточка зарядки с Синапсом и ряд
                       // счётчиков. Данные — те же `header` и карточка `warmup`; Classic — без изменений.
                       if (aurora) ..._auroraList(context, m, top!)
                       else ...[
+                        ..._welcome(m),
                         ?_coachTasks(),
-                        for (final b in _list(m['blocks'])) _block(context, b),
+                        for (final b in _feedBlocks(m)) _block(context, b),
+                        WeeklyRhythmCard(state: widget.state),
+                        ?_savedGoal(m),
                       ],
                     ],
                   ),
                 ),
               ]),
             ),
-            if (_map(toasts['streak']).isNotEmpty) _toast(76, _map(toasts['streak']), emoji: '🎁'),
             if (_map(toasts['wager']).isNotEmpty) _toast(122, _map(toasts['wager'])),
             if (_map(toasts['levelUp']).isNotEmpty) _levelUp(_map(toasts['levelUp'])),
           ])),
@@ -428,18 +473,19 @@ class _HomeScreenState extends State<HomeScreen> {
   /*
    * «АВРОРА», КОМПАКТНАЯ ГЛАВНАЯ (HOME_DESIGN_REF.md, 30.10.2026). Сверху — то, что на рефе:
    * режим, зарядка, поиск с фильтром, «Продолжить», счётчики, цель, «Сегодня»; затем ряды
-   * маленьких плиток (рекомендации, практики, частые разделы); подсказка лестницы и сундук —
-   * ниже. Блоки те же, что у Classic, и из той же модели веба: ни один не пропадает и не
-   * дублируется, неизвестный новый блок встаёт в конец.
+   * маленьких плиток (рекомендации, практики); подсказка лестницы и сундук — ниже.
+   * Неизвестный новый блок встаёт в конец; топ игр заменяет старый топ разделов.
    */
   List<Widget> _auroraList(BuildContext context, _M m, AuroraHomeTop top) {
-    const order = ['search', 'resume', '#stats', 'goal', 'today', 'reco', 'practices', 'favourites', 'ladder', 'chest', 'allForks'];
-    final blocks = _list(m['blocks']);
-    final out = <Widget>[...top.modeAndUpdate(context), ?_auroraHero(m), ?_coachTasks()];
+    const order = ['search', 'resume', '#stats', 'goal', 'today', 'reco', 'practices', 'ladder', 'chest', 'allForks'];
+    final blocks = _feedBlocks(m);
+    final out = <Widget>[...top.modeAndUpdate(context), ?_auroraHero(m), ..._welcome(m), ?_coachTasks()];
     final used = <int>{};
     for (final k in order) {
       if (k == '#stats') {
         out.add(top.stats(context));
+        out.add(WeeklyRhythmCard(state: widget.state));
+        if (_savedGoal(m) case final goal?) out.add(goal);
         continue;
       }
       for (var i = 0; i < blocks.length; i++) {
@@ -451,6 +497,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     return out;
   }
+
+  List<_M> _feedBlocks(_M m) => [
+    for (final b in _list(m['blocks']))
+      if (b['kind'] != 'favourites') b,
+  ];
 
   /// «Задания от преподавателя» (кабинет, флаг PSY_COACH): только у ученика с заданиями, иначе пусто.
   Widget? _coachTasks() => PsyGamesCoach.instance?.studentCard(onOpen: widget.onOpen);
@@ -464,7 +515,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return AuroraHomeHero(
           title: _s(c['title']),
           sub: _s(c['sub']),
-          cta: L.t('homeStartWorkout'),
+          cta: L.t('homeOpenWorkout'),
           chip: c['chip'] == null ? null : _s(c['chip']),
           onTap: () => widget.onOpen(href),
         );
@@ -500,15 +551,12 @@ class _HomeScreenState extends State<HomeScreen> {
               onAll: () => widget.onTab('/games'));
         }
         return _HeroBlock(b: b, origin: widget.origin, onOpen: widget.onOpen, act: _act, ion: 'leaf-outline', iconSize: 19, accent: const Color(0xFF10B981));
-      case 'favourites':
-        return _Favourites(b: b, kit: _kit, state: widget.state, onOpen: widget.onOpen, onTab: widget.onTab);
       case 'allForks':
         return _AllForks(b: b, onTab: widget.onTab);
     }
     return const SizedBox.shrink();
   }
 }
-
 // ───────────────────────────── Шапка ─────────────────────────────
 
 /// Полоса прогресса — дорожка во всю отведённую ширину и заливка слева долей [ratio].
@@ -963,8 +1011,7 @@ extension on _SearchState {
       child: Row(children: [
         Expanded(
           child: Container(
-            decoration: BoxDecoration(image: DecorationImage(
-              image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_utility_ladder.png'), fit: BoxFit.fill)),
+            decoration: BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_utility_ladder')),
             child: TextField(
               key: const ValueKey('home-search'),
               controller: _c,
@@ -984,8 +1031,7 @@ extension on _SearchState {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 168),
           child: Container(
-            decoration: BoxDecoration(image: DecorationImage(
-              image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_utility_resume.png'), fit: BoxFit.fill)),
+            decoration: BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_utility_resume')),
             child: Material(
             key: const ValueKey('home-search-open'),
             color: Colors.transparent,
@@ -999,7 +1045,7 @@ extension on _SearchState {
                     Icon(Icons.tune, size: 18, color: text),
                     const SizedBox(width: 6),
                     Flexible(
-                      child: Text(_s(widget.b['button']),
+                      child: Text(L.t('catalogFilter'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: text, fontWeight: FontWeight.w600, fontSize: 13)),
@@ -1029,8 +1075,7 @@ class _Ladder extends StatelessWidget {
       key: const ValueKey('home-ladder'),
       margin: const EdgeInsets.only(bottom: 10),
       padding: EdgeInsets.symmetric(horizontal: aurora ? 20 : 14, vertical: 10),
-      decoration: aurora ? BoxDecoration(image: DecorationImage(
-        image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_utility_ladder.png'), fit: BoxFit.fill)) : BoxDecoration(
+      decoration: aurora ? BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_utility_ladder')) : BoxDecoration(
         color: web.surface,
         border: Border.all(color: web.border, width: 0.5),
         borderRadius: BorderRadius.circular(14),
@@ -1069,8 +1114,7 @@ class _Chest extends StatelessWidget {
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: EdgeInsets.symmetric(horizontal: aurora ? 20 : 14, vertical: 10),
-          decoration: aurora ? BoxDecoration(image: DecorationImage(
-            image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_utility_chest.png'), fit: BoxFit.fill)) : BoxDecoration(
+          decoration: aurora ? BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_utility_chest')) : BoxDecoration(
             color: web.surface,
             border: Border.all(color: web.border, width: 0.5),
             borderRadius: BorderRadius.circular(14),
@@ -1103,8 +1147,19 @@ class _Resume extends StatelessWidget {
   final ValueChanged<String> onOpen;
   final CatalogKit? kit;
 
+  void _openResume() {
+    final href = _s(b['href']);
+    final uri = Uri.parse(href);
+    onOpen(const {
+      '/games/sudoku', '/games/sudoku-samurai',
+      '/games/sudoku-fractal', '/games/sudoku-fractal-deep',
+    }.contains(uri.path)
+        ? uri.replace(queryParameters: {...uri.queryParameters, 'resume': '1'}).toString()
+        : href);
+  }
+
   /// «Аврора» (лист 01, «Продолжить»): значок самой игры вместо квадрата с «play», рамка и
-  /// поверхность шаблона, а не цвет игры. Тот же адрес и та же подпись.
+  /// поверхность шаблона, а не цвет игры. Подпись и маршрут те же, что в классике.
   Widget _aurora(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final text = auroraToken('text', dark: dark)!;
@@ -1117,15 +1172,14 @@ class _Resume extends StatelessWidget {
         button: true,
         label: _s(b['label']),
         child: Container(
-          decoration: BoxDecoration(image: DecorationImage(
-            image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_utility_resume.png'), fit: BoxFit.fill)),
+          decoration: BoxDecoration(image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_utility_resume')),
           child: Material(
           color: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: const ValueKey('home-resume'),
-            onTap: () => onOpen(_s(b['href'])),
+            onTap: _openResume,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 72),
               child: Padding(
@@ -1170,7 +1224,7 @@ class _Resume extends StatelessWidget {
       child: GestureDetector(
         key: const ValueKey('home-resume'),
         behavior: HitTestBehavior.opaque,
-        onTap: () => onOpen(_s(b['href'])),
+        onTap: _openResume,
         child: Container(
           constraints: const BoxConstraints(minHeight: 68),
           margin: const EdgeInsets.only(bottom: 14),
@@ -1266,15 +1320,16 @@ class _GoalCardState extends State<_GoalCard> {
     // «Аврора», компактная главная: два ответа цели — в одну строку пополам, а не столбиком
     // во всю ширину (кнопка с выравниванием растягивается и в `Wrap` встаёт отдельной строкой).
     final aurora = _isAurora(context);
+    final compactPrompt = aurora && state == 'ask' && !_open;
     Widget pair(Widget a, Widget b) => aurora
         ? Row(children: [Expanded(child: a), const SizedBox(width: 8), Expanded(child: b)])
         : Wrap(spacing: 8, runSpacing: 8, children: [a, b]);
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: EdgeInsets.symmetric(horizontal: aurora ? 20 : 12, vertical: 12),
+      margin: EdgeInsets.only(bottom: compactPrompt ? 8 : 14),
+      padding: EdgeInsets.symmetric(horizontal: aurora ? 16 : 12, vertical: compactPrompt ? 2 : 12),
       decoration: aurora ? (Theme.of(context).brightness == Brightness.dark
-          ? const BoxDecoration(image: DecorationImage(image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/dark_wide_goal.png'), fit: BoxFit.fill))
-          : const BoxDecoration(image: DecorationImage(image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/light_wide_goal.png'), fit: BoxFit.fill)))
+          ? BoxDecoration(image: ChromeArt.homePanel(context, 'dark_wide_goal'))
+          : BoxDecoration(image: ChromeArt.homePanel(context, 'light_wide_goal')))
           : BoxDecoration(color: web.surface, border: Border.all(color: web.border), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -1284,9 +1339,27 @@ class _GoalCardState extends State<_GoalCard> {
           else IonIcon('flag-outline', size: 18, color: _accent),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(t('dayGoalTitle'), maxLines: 1, overflow: TextOverflow.ellipsis,
+            child: Text(aurora ? L.t('auroraDayGoal') : t('dayGoalTitle'),
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: web.text)),
           ),
+          if (compactPrompt)
+            Flexible(
+              child: TextButton(
+                key: const ValueKey('goal-expand'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => setState(() => _open = true),
+                child: Text(L.t('auroraDayGoalWrite'), textAlign: TextAlign.center),
+              ),
+            ),
+          if (compactPrompt)
+            IconButton(
+              key: const ValueKey('goal-close'),
+              tooltip: t('dayGoalCloseA11y'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () => widget.act('goalDismiss'),
+              icon: IonIcon('close', size: 18, color: web.textSecondary),
+            )
+          else
           Semantics(
             button: true,
             label: t('dayGoalCloseA11y'),
@@ -1298,8 +1371,8 @@ class _GoalCardState extends State<_GoalCard> {
             ),
           ),
         ]),
-        const SizedBox(height: 6),
-        if (state == 'ask' && !_open)
+        if (!compactPrompt) const SizedBox(height: 6),
+        if (state == 'ask' && !_open && !compactPrompt)
           GestureDetector(
             key: const ValueKey('goal-expand'),
             behavior: HitTestBehavior.opaque,
@@ -1415,8 +1488,8 @@ class _Today extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 14),
           padding: EdgeInsets.symmetric(horizontal: aurora ? 20 : 12, vertical: 10),
           decoration: aurora ? (Theme.of(context).brightness == Brightness.dark
-              ? const BoxDecoration(image: DecorationImage(image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/dark_wide_today.png'), fit: BoxFit.fill))
-              : const BoxDecoration(image: DecorationImage(image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/light_wide_today.png'), fit: BoxFit.fill)))
+              ? BoxDecoration(image: ChromeArt.homePanel(context, 'dark_wide_today'))
+              : BoxDecoration(image: ChromeArt.homePanel(context, 'light_wide_today')))
               : BoxDecoration(color: web.surface, border: Border.all(color: web.border), borderRadius: BorderRadius.circular(16)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
@@ -1671,115 +1744,6 @@ class _HeroCard extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// «Любимые разделы» — `CategorySections rows={1}`: тем же [CatalogKit], что вкладка «Игры».
-class _Favourites extends StatelessWidget {
-  const _Favourites({required this.b, required this.kit, required this.state, required this.onOpen, required this.onTab});
-  final _M b;
-  final CatalogKit? kit;
-  final SharedState state;
-  final ValueChanged<String> onOpen;
-  final ValueChanged<String> onTab;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = kit;
-    if (k == null) return const SizedBox.shrink();
-    final accent = _accentOf(context);
-    if (Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora) return _aurora(context, k, accent);
-    final hubCount = k.visible(state).hubCount;
-    return Column(key: const ValueKey('home-favourites'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _sectionHeader(
-        context,
-        title: _s(b['title']),
-        trailing: GestureDetector(
-          key: const ValueKey('home-all-games'),
-          onTap: () => onTab('/games'),
-          child: Text(_s(b['allLabel']), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: accent)),
-        ),
-      ),
-      for (final s in _list(b['sections']))
-        if (k.category(_s(s['category'])) case final cat?)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 24),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              CatalogKit.sectionHeader(context, cat, (s['total'] as num? ?? 0).toInt(), key: ValueKey('home-section-${cat.id}')),
-              CatalogKit.grid(context, [
-                for (final r in (s['routes'] as List? ?? const []))
-                  if (k.byRoute('$r') case final g?) (_) => k.tile(state, g, hubCount: hubCount, onTap: () => onOpen(g.route)),
-              ]),
-              if (s['more'] != null)
-                GestureDetector(
-                  key: ValueKey('home-more-${cat.id}'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onTab('/games'),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 4, top: 6),
-                    child: Text(_s(s['more']), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: accent)),
-                  ),
-                ),
-            ]),
-          ),
-    ]);
-  }
-
-  /*
-   * «АВРОРА», ЛИСТ 01 — «ЛЮБИМЫЕ РАЗДЕЛЫ» ПЛИТКАМИ РАЗДЕЛОВ (решение Дениса 29.10, Q1),
-   * размером «Быстрого доступа» — до 4 в ряд (компактный реф главной 30.10).
-   *
-   * Те же разделы модели веба, что в Classic, но вместо раздела с рядом игр — плитка раздела
-   * с картинкой (две на раздел, тёмная и светлая; `assets/aurora_sections/`), подпись и число
-   * игр кодом. Нажатие ведёт во вкладку «Игры» с этим разделом в фильтре
-   * (`/games?filter=section:<раздел>`, разбор — `hybrid_app.dart`). Быстрый вход в отдельные
-   * игры Денис осознанно отдал вкладке «Игры». Раздел без картинки рисуется прежним блоком.
-   */
-  Widget _aurora(BuildContext context, CatalogKit k, Color accent) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final hubCount = k.visible(state).hubCount;
-    final tiles = <Widget>[];
-    final rest = <Widget>[];
-    for (final s in _list(b['sections'])) {
-      final cat = k.category(_s(s['category']));
-      if (cat == null) continue;
-      final asset = AuroraHubTile.sectionAssetFor(cat.id, dark: dark);
-      if (asset == null) {
-        rest.add(Padding(
-          padding: const EdgeInsets.only(bottom: 24),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            CatalogKit.sectionHeader(context, cat, (s['total'] as num? ?? 0).toInt(), key: ValueKey('home-section-${cat.id}')),
-            CatalogKit.grid(context, [
-              for (final r in (s['routes'] as List? ?? const []))
-                if (k.byRoute('$r') case final g?) (_) => k.tile(state, g, hubCount: hubCount, onTap: () => onOpen(g.route)),
-            ]),
-          ]),
-        ));
-        continue;
-      }
-      tiles.add(_AuroraSectionMini(
-        key: ValueKey('home-section-tile-${cat.id}'),
-        asset: asset,
-        title: cat.title,
-        count: (s['total'] as num?)?.toInt(),
-        onTap: () => onTab('/games?filter=section:${cat.id}'),
-      ));
-    }
-    return Column(key: const ValueKey('home-favourites'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _sectionHeader(
-        context,
-        title: _s(b['title']),
-        trailing: GestureDetector(
-          key: const ValueKey('home-all-games'),
-          onTap: () => onTab('/games'),
-          child: Text(_s(b['allLabel']), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: accent)),
-        ),
-      ),
-      if (tiles.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 20), child: _miniGrid(tiles)),
-      ...rest,
-    ]);
   }
 }
 
@@ -2054,10 +2018,7 @@ class _AuroraMiniTile extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              image: DecorationImage(
-                image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_$panel.png'),
-                fit: BoxFit.fill,
-              ),
+              image: ChromeArt.homePanel(context, '${dark ? 'dark' : 'light'}_$panel'),
             ),
             child: Stack(children: [
               Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2108,69 +2069,6 @@ class _AuroraMiniTile extends StatelessWidget {
             ]),
           ),
         ),
-    );
-  }
-}
-
-/// Плитка раздела «Чаще всего играешь» в «Авроре»: картинка раздела (объект — справа на
-/// иллюстрации 2:1, поэтому кадр берётся с правого края), название отдельной строкой (в одну
-/// строку с числом на ширине 76 pt «Внимание» обрезалось), под ним число игр и › — переход
-/// к списку раздела, не запуск, поэтому не ▶.
-class _AuroraSectionMini extends StatelessWidget {
-  const _AuroraSectionMini({super.key, required this.asset, required this.title, required this.count, required this.onTap});
-  final String asset;
-  final String title;
-  final int? count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final text = auroraToken('text', dark: dark)!;
-    final secondary = auroraToken('textSecondary', dark: dark)!;
-    final seed = asset.codeUnits.fold<int>(0, (sum, code) => sum * 31 + code);
-    final panel = const ['streak', 'shop', 'achievements', 'friends', 'league'][seed.abs() % 5];
-    return Semantics(
-      button: true,
-      label: count == null ? title : '$title, $count',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Container(
-        decoration: BoxDecoration(image: DecorationImage(
-          image: AssetImage('assets/aurora_game_chrome/home_panels_pilot/${dark ? 'dark' : 'light'}_$panel.png'), fit: BoxFit.fill)),
-        child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-              child: ClipRRect(borderRadius: BorderRadius.circular(10), child: AspectRatio(
-                aspectRatio: 1.25,
-                child: Image.asset(asset, fit: BoxFit.cover, alignment: const Alignment(0.55, 0)),
-              )),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 5, 4, 4),
-              child: Text(title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, height: 1.15, fontWeight: FontWeight.w700, color: text)),
-            ),
-            const Spacer(),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (count != null) Flexible(child: Text('$count', maxLines: 1, style: TextStyle(fontSize: 11, color: secondary))),
-                Icon(Icons.chevron_right, size: 18, color: text),
-              ]),
-            ),
-          ]),
-        ),
-      )),
     );
   }
 }

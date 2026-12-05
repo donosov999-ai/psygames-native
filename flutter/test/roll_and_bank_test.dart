@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/roll_and_bank/model.dart';
 import 'package:psygames_flutter/games/roll_and_bank/screen.dart';
 import 'package:psygames_flutter/games/roll_and_bank/solver.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/lesson_player.dart';
@@ -340,6 +341,27 @@ void main() {
   });
 
   group('экран', () {
+    for (final query in [{'auto': '1'}, {'wu': '1'}, {'ladderGame': 'sudoku', 'lvl': '3'}]) {
+      testWidgets('quick entry bypasses the new game home: $query', (tester) async {
+        GamePreset.set(query);
+        addTearDown(GamePreset.clear);
+        SharedPreferences.setMockInitialValues({});
+        final state = await SharedState.open();
+        await tester.pumpWidget(MaterialApp(home: RollAndBankScreen(state: state, seed: 4)));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('setup-level-trail')), findsNothing);
+        expect(find.byKey(const ValueKey('rb-roll')).hitTestable(), findsOneWidget);
+      });
+    }
+
+    Future<void> start(WidgetTester tester) async {
+      final button = find.text(L.t('start'));
+      expect(button.hitTestable(), findsOneWidget);
+      expect(find.byKey(const ValueKey('rb-roll')), findsNothing);
+      await tester.tap(button);
+      await tester.pump();
+    }
+
     testWidgets('🔴 партия против бота доигрывается нажатиями и пишется одна, с мерой риска', (tester) async {
       SharedPreferences.setMockInitialValues({'psygames_active_profile': 'kids'});
       final reports = <Map<String, dynamic>>[];
@@ -350,6 +372,7 @@ void main() {
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
+      await start(tester);
       // Стратегия пробы: бросать, пока несохранённого меньше 8, потом сохранять.
       for (var i = 0; i < 600 && find.byKey(const ValueKey('level-result-next')).evaluate().isEmpty; i++) {
         final roll = tester.widget<FilledButton>(find.byKey(const ValueKey('rb-roll')));
@@ -393,6 +416,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: RollAndBankScreen(state: state, seed: 4)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
+      await start(tester);
       expect(rollAndBankStep(12).headStart, 7);
       expect(find.textContaining(L.f('rbHeadStart', {'n': '7'})), findsOneWidget,
           reason: 'без подписи бот, стоящий впереди с первого хода, выглядит ошибкой');
@@ -411,6 +435,7 @@ void main() {
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
+      await start(tester);
       for (var i = 0; i < 3000 && find.byKey(const ValueKey('level-result-next')).evaluate().isEmpty; i++) {
         final roll = tester.widget<FilledButton>(find.byKey(const ValueKey('rb-roll')));
         if (roll.onPressed == null) {
@@ -436,6 +461,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: RollAndBankScreen(state: state, seed: 4)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
+      await start(tester);
       await tester.tap(find.byKey(const Key('game-lesson')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -452,6 +478,7 @@ void main() {
         await tester.pumpWidget(MaterialApp(home: RollAndBankScreen(state: state, seed: 4)));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 20));
+        await start(tester);
         await tester.tap(find.byKey(const Key('game-lesson')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));

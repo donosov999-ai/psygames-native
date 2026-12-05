@@ -18,19 +18,22 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/preset_cap.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/tap_latency.dart';
+import '../../shell/reaction_answer.dart';
+import '../../shell/tap_latency.dart' show measureStimulusFrame;
 import 'model.dart';
 
-enum TargetsPhase { ready, playing, done }
+enum TargetsPhase { ready, playing, settling, checkpoint, done }
 
 /// Сколько держится отклик на ответ и какая пауза между раундами. Числа из
 /// веб-версии: отклик 300 мс, пауза 200 мс, перед первым раундом 500 мс.
@@ -71,6 +74,10 @@ class _TargetsScreenState extends State<TargetsScreen> {
   Timer? _timer;
   String? _prevCircle;
   int _startedAt = 0;
+  int _completedLevel = 0;
+  int _levelErrorsAtStart = 0;
+  int? _checkpointStartedAt;
+  bool _counted = false;
 
   @override
   void initState() {
@@ -122,6 +129,9 @@ class _TargetsScreenState extends State<TargetsScreen> {
     _phase = TargetsPhase.ready;
     _flash = null;
     _prevCircle = null;
+    _levelErrorsAtStart = 0;
+    _counted = false;
+    _checkpointStartedAt = null;
   }
 
   void _start() {
@@ -174,10 +184,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
       // торможение (а это половина раундов), взятая ступень не записывалась
       // вовсе. Дефект нашёлся только потому, что проба плавала на неспящем
       // Random: при одних раскладах десятый раунд был мишенью, при других нет.
-      setState(() {
-        if (g.advance()) _ladder.pick(g.level);
-      });
-      _timer = Timer(const Duration(milliseconds: targetsGapMs), _round);
+      unawaited(_completeRound());
       return;
     }
     // Верное торможение (выше) отклика не получает — за бездействие ни галочки, ни толчка.
@@ -186,29 +193,78 @@ class _TargetsScreenState extends State<TargetsScreen> {
     setState(() => _flash = outcome);
     _timer = Timer(const Duration(milliseconds: targetsFeedbackMs), () {
       if (!mounted) return;
-      setState(() {
-        _flash = null;
-        if (g.advance()) _ladder.pick(g.level);
-      });
-      if (g.over) {
-        _finish();
-        return;
-      }
-      _timer = Timer(const Duration(milliseconds: targetsGapMs), _round);
+      _flash = null;
+      unawaited(_completeRound());
     });
   }
 
-  void _finish() {
+  /// A stage in this endurance run is part of the same game. Pause at a
+  /// certified unlock, then resume the same model with its score and lives.
+  Future<void> _completeRound() async {
     final g = _game!;
+    final played = g.level;
+    final stageErrors = g.errors - _levelErrorsAtStart;
+    final advanced = g.advance();
+    if (g.over) {
+      await _finish();
+      return;
+    }
+    if (advanced) {
+      _levelErrorsAtStart = g.errors;
+      if (GamePreset.progressive) {
+        await _ladder.pick(g.level);
+      } else if (!GamePreset.isWarmup && !GamePreset.isTransit &&
+          !LessonUsed.inRound && _ladder.level == played) {
+        setState(() => _phase = TargetsPhase.settling);
+        final counted = await _ladder.win(errors: stageErrors, report: false);
+        if (!mounted || !identical(g, _game)) return;
+        if (counted && _ladder.lastUnlock?.from == played) {
+          setState(() {
+            _completedLevel = played;
+            _checkpointStartedAt = _now();
+            _counted = counted;
+            _phase = TargetsPhase.checkpoint;
+          });
+          return;
+        }
+        // A replay can reach other previously opened stages without changing
+        // personal progress; sync the in-memory selection for that next stage.
+        _ladder.selectForSetup(g.level);
+      }
+    }
+    if (mounted && identical(g, _game)) _resumeRun();
+  }
+
+  void _resumeRun() {
+    if (_checkpointStartedAt case final start?) {
+      _startedAt += _now() - start;
+      _checkpointStartedAt = null;
+    }
+    setState(() => _phase = TargetsPhase.playing);
+    _timer = Timer(const Duration(milliseconds: targetsGapMs), _round);
+  }
+
+  Future<void> _finish() async {
+    final g = _game!;
+    if (_phase == TargetsPhase.settling || _phase == TargetsPhase.done) return;
     _timer?.cancel();
-    setState(() => _phase = TargetsPhase.done);
+    setState(() => _phase = TargetsPhase.settling);
     final seconds = ((_now() - _startedAt) / 1000).round();
     // Прошёл — значит дошёл до верха лестницы, а не «кончились жизни».
+    var counted = false;
     if (g.lives > 0) {
-      _ladder.win(score: g.score, timeSeconds: seconds, errors: g.errors, mode: _mode.name);
+      counted = await _ladder.win(
+        score: g.score, timeSeconds: seconds, errors: g.errors, mode: _mode.name,
+        stars: LevelLadder.starsForErrors(g.errors - _levelErrorsAtStart),
+      );
     } else {
-      _ladder.fail(score: g.score, timeSeconds: seconds, errors: g.errors, mode: _mode.name);
+      await _ladder.fail(score: g.score, timeSeconds: seconds, errors: g.errors, mode: _mode.name);
     }
+    if (!mounted || !identical(g, _game)) return;
+    setState(() {
+      _counted = counted;
+      _phase = TargetsPhase.done;
+    });
   }
 
   /// Примеры разбора: раунд С совпадением и БЕЗ него. Сличать надо цвет круга с
@@ -236,11 +292,43 @@ class _TargetsScreenState extends State<TargetsScreen> {
     ];
   }
 
+  Widget _setupField(TargetsGame game) {
+    final previous = game.mode == TargetsMode.joker ? targetColors.first : null;
+    final round = buildRoundColors(
+      numSquares: game.params.numSquares,
+      mode: game.mode,
+      wantTarget: true,
+      prevColor: previous,
+      rnd: Random(5371 + game.level).nextDouble,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        FittedBox(fit: BoxFit.scaleDown, child: TargetsRow(round: round, keyPrefix: 'setup-')),
+        if (previous != null) ...[
+          const SizedBox(height: 8),
+          _PreviousCircle(color: previous, preview: true),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == TargetsPhase.ready);
+    void retry() {
+      setState(() {
+        _ladder.selectForSetup(g.level);
+        _reset();
+      });
+      _start();
+    }
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('targets'),
       hud: [
         HudItem(label: L.t('level'), value: '${g.level}', icon: Icons.flag_outlined),
@@ -257,9 +345,21 @@ class _TargetsScreenState extends State<TargetsScreen> {
         phase: _phase,
         flash: _flash,
         prevCircle: _prevCircle,
+        completedLevel: _completedLevel,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/targets', state: widget.state, ladder: _ladder,
+          preview: _setupField(g),
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
+        onAgain: retry,
+        onContinue: _resumeRun,
         onMode: _pickMode,
       ),
         ),
@@ -274,9 +374,10 @@ Color _hex(String hex) => Color(int.parse(hex.substring(1), radix: 16) | 0xFF000
 /// же картинку, а не «похожую»: цель здесь — СОВПАДЕНИЕ цвета круга с одним из
 /// квадратов, и своя раскладка в разборе легко перестала бы это показывать.
 class TargetsRow extends StatelessWidget {
-  const TargetsRow({super.key, required this.round});
+  const TargetsRow({super.key, required this.round, this.keyPrefix = ''});
 
   final TargetsRound round;
+  final String keyPrefix;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -284,11 +385,33 @@ class TargetsRow extends StatelessWidget {
         spacing: 12,
         runSpacing: 12,
         children: [
-          TargetsShape(color: round.circle, round: true, id: 'circle', dy: 0),
+          TargetsShape(color: round.circle, round: true, id: '${keyPrefix}circle', dy: 0),
           for (var i = 0; i < round.squares.length; i += 1)
-            TargetsShape(color: round.squares[i], round: false, id: '$i', dy: 0),
+            TargetsShape(color: round.squares[i], round: false, id: '$keyPrefix$i', dy: 0),
         ],
       );
+}
+
+class _PreviousCircle extends StatelessWidget {
+  const _PreviousCircle({required this.color, this.preview = false});
+
+  final String color;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Flexible(child: Text(L.t('label_prev_circle'), style: Theme.of(context).textTheme.bodySmall)),
+      const SizedBox(width: 8),
+      Container(
+        key: Key(preview ? 'targets-setup-prev-circle' : 'targets-prev-circle'),
+        width: 18,
+        height: 18,
+        decoration: BoxDecoration(color: _hex(color), shape: BoxShape.circle),
+      ),
+    ],
+  );
 }
 
 class _Field extends StatelessWidget {
@@ -298,9 +421,14 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.prevCircle,
+    required this.completedLevel,
+    required this.counted,
+    required this.ladder,
+    required this.setupLead,
     required this.height,
     required this.onStart,
     required this.onAgain,
+    required this.onContinue,
     required this.onMode,
   });
 
@@ -309,11 +437,16 @@ class _Field extends StatelessWidget {
   final TargetsPhase phase;
   final TargetsOutcome? flash;
   final String? prevCircle;
+  final int completedLevel;
+  final bool counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
+  final VoidCallback onContinue;
   final ValueChanged<TargetsMode> onMode;
 
   @override
@@ -323,7 +456,9 @@ class _Field extends StatelessWidget {
         return SetupScroll(
           height: height,
           onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('targetsDesc'), textAlign: TextAlign.center),
@@ -345,25 +480,35 @@ class _Field extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodySmall),
           ],
         );
+      case TargetsPhase.settling:
+        return SizedBox(height: height, child: const Center(child: CircularProgressIndicator()));
+      case TargetsPhase.checkpoint:
       case TargetsPhase.done:
-        return _Centered(
-          height: height,
+        final checkpoint = phase == TargetsPhase.checkpoint;
+        final details = Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              // Жизни целы — значит партия кончилась на верху лестницы.
-              game.lives > 0 ? L.t('levelDone').replaceAll('{n}', '${game.level}') : L.t('sameLevelRetry'),
-              key: const Key('targets-verdict'),
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
             Text('${L.t('score')}: ${game.score}'),
-            Text(game.meanRtMs == null
-                ? '${L.t('meanReaction')}: —'
-                : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}'),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onAgain, child: Text(L.t('retry'))),
+            Text(
+              game.meanRtMs == null
+                  ? '${L.t('meanReaction')}: —'
+                  : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}',
+            ),
           ],
+        );
+        return SizedBox(
+          height: height,
+          child: attentionRoundResult(
+              ladder: ladder,
+              passed: checkpoint || game.lives > 0,
+              played: checkpoint ? completedLevel : game.level,
+              counted: counted,
+              titleKey: const Key('targets-verdict'),
+              nextLevelKey: const Key('level-next'),
+              retry: onAgain,
+              playOn: checkpoint ? onContinue : onAgain,
+              details: details,
+          ),
         );
       case TargetsPhase.playing:
         final r = game.current;
@@ -401,19 +546,7 @@ class _Field extends StatelessWidget {
               SizedBox(
                 height: 28,
                 child: mode == TargetsMode.joker && prevCircle != null
-                    ? Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(L.t('label_prev_circle'), style: Theme.of(context).textTheme.bodySmall),
-                          const SizedBox(width: 8),
-                          Container(
-                            key: const Key('targets-prev-circle'),
-                            width: 18,
-                            height: 18,
-                            decoration: BoxDecoration(color: _hex(prevCircle!), shape: BoxShape.circle),
-                          ),
-                        ],
-                      )
+                    ? _PreviousCircle(color: prevCircle!)
                     : const SizedBox.shrink(),
               ),
               // Правило не пропадает, пока идёт партия: на уровне 1 человек видит три фигуры и
@@ -466,43 +599,16 @@ class TargetsShape extends StatelessWidget {
       );
 }
 
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      );
-}
-
 class _TargetButton extends StatelessWidget {
   const _TargetButton({required this.onTap});
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: TapLatency(
-          where: 'Flutter/Targets',
-          child: SizedBox(
-            height: 56,
-            width: double.infinity,
-            child: FilledButton(
-              key: const Key('targets-press'),
-              onPressed: onTap,
-              child: FittedBox(
-                child: Text(L.t('label_target_excl'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-              ),
-            ),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => ReactionAnswerBar(children: [
+    ReactionAnswerButton.target(
+      controlKey: const Key('targets-press'),
+      onPressed: onTap,
+      latencySource: 'Flutter/Targets',
+    ),
+  ]);
 }

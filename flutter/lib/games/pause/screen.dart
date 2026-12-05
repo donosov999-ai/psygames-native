@@ -30,10 +30,12 @@ import 'package:practice_kit/practice_kit.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/app_haptics.dart';
+import '../../shell/app_theme.dart' show appShellTheme;
 import '../../shell/audio_host.dart' show appSoundOn;
 import '../../shell/aux_action.dart';
 import '../../shell/aurora_scope.dart' show AuroraFrame;
-import '../../shell/chrome_art.dart';
+import '../../shell/crystal_palette.dart';
+import '../../shell/design_template.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -47,7 +49,9 @@ import '../../shell/voice_system.dart';
 import 'breath_cues.dart';
 import 'breathing.dart';
 import 'eye_gym.dart';
-import '../sudoku/level_map.dart' show levelStarsOf, saveLevelStars;
+import '../sudoku/level_map.dart' show saveLevelStars;
+import '../../shell/level_map.dart' show LadderSetupTrail;
+import '../../shell/setup_scroll.dart';
 import 'pause_extras.dart';
 import 'practice_haptics.dart';
 
@@ -168,6 +172,10 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
    * партий `pause`, чтобы накопленное не обнулилось.
    */
   LevelLadder? _ladder;
+  bool _ladderReady = false;
+  int? _recordedLevel;
+  int? _recordedStars;
+  int _resultRevision = 0;
 
   /// Лестница двигает уровень только в обычной игре: шаг зарядки и пресет считают подход по-своему,
   /// как веб (гимнастика в зарядке поднимает уровень фактом завершения, проба pause_eye_gym_test).
@@ -233,22 +241,35 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
         }
       }
       await ladder.load();
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {
+        _ladderReady = true;
+        if (_eyes && _eyeByLevel && _engine != null) {
+          _eyePicked = clampEyeLevel(_playLadder?.level ?? eyeLevel);
+        }
+      });
+      _maybeAutostart();
     }());
     final given = widget.engine;
     if (given != null) {
       _apply(given, widget.copy ?? const {});
-      if (_autostartWanted) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? start() : null);
     } else {
       unawaited(Future.wait([loadPauseCatalog(), loadPauseCopy()]).then((loaded) {
         if (!mounted) return;
         setState(() => _apply(loaded[0] as Practices, loaded[1] as Json));
-        if (_autostartWanted) start();
+        _maybeAutostart();
       }));
     }
   }
 
-  bool get _autostartWanted => GamePreset.autostart && (_eyes || _sets.isNotEmpty);
+  bool get _autostartWanted =>
+      (GamePreset.autostart || GamePreset.isTransit) && selectionReady;
+
+  bool get _ownsSetup => !GamePreset.autostart && !GamePreset.isTransit;
+
+  void _maybeAutostart() {
+    if (_ladderReady && _engine != null && phase == PausePhase.config && _autostartWanted) start();
+  }
 
   void _apply(Practices engine, Json copy) {
     _engine = engine;
@@ -257,7 +278,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
       // Пресет (зарядка, вызов дня) — всегда по уровню: там человек не настраивает,
       // ему выдают нагрузку по его текущему уровню (так в вебе).
       _eyeByLevel = true;
-      _eyePicked = eyeLevel;
+      _eyePicked = clampEyeLevel(_ladderReady ? (_playLadder?.level ?? eyeLevel) : eyeLevel);
       phase = PausePhase.config;
       return;
     }
@@ -543,7 +564,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
       return;
     }
     // Выбор уровня — через лестницу: ниже достигнутого — переигровка на подход, достигнутое не опускается.
-    if (_eyeByLevel) unawaited(_playLadder?.pick(_eyePicked));
+    if (_eyeByLevel) _playLadder?.selectForSetup(_eyePicked);
     final cfg = eyeGymLevel(_eyePicked);
     final steps = _eyeByLevel ? eyeSteps('full', cfg.scale) : eyeSteps(_eyeMode, _eyeScale);
     setState(() {
@@ -720,7 +741,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     }
     unawaited(widget.state.set(_masteryKey, jsonEncode(mastery)));
     // Сеанс — ступень лестницы «Глаз и дыхания» (уровень = пройденные сеансы, Денис 12.11).
-    unawaited(_playLadder?.win(report: false, errors: 0));
+    _finishLadder(_playLadder);
     final int duration = result['durationMs'];
     unawaited(SessionReport.send(
       launch: _sessionLaunch,
@@ -744,7 +765,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     final today = widget.today?.call() ?? DateTime.now(); // wall-clock: день серии
     if (ladder != null) {
       // Подход — ступень общей лестницы (партию пишет отчёт ниже, лестница — уровень и звёзды).
-      unawaited(ladder.win(report: false, errors: 0));
+      _finishLadder(ladder);
       unawaited(_ledger.bumpStreak(today));
     } else {
       unawaited(_ledger.complete(today));
@@ -783,14 +804,14 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     final ladder = _playLadder;
     if (e.byLevel && ladder != null) {
       // Лестница: на достигнутом — следующая ступень и лучший; переигровка — звёзды, уровень на месте.
-      unawaited(ladder.win(report: false, errors: 0));
+      _finishLadder(ladder);
     } else if (e.byLevel && done < eyeMaxLevel && done + 1 > eyeLevel) {
       // «Лучший» — до записи уровня: после неё он читается уже от нового уровня.
       final best = eyeBest;
       unawaited(widget.state.set(_eyeLevelKey, '${done + 1}'));
       if (done + 1 > best) unawaited(widget.state.set(_eyeBestKey, '${done + 1}'));
     }
-    if (e.byLevel) unawaited(saveLevelStars(widget.state, 'eye_gym', done, 3));
+    if (e.byLevel && ladder == null) unawaited(saveLevelStars(widget.state, 'eye_gym', done, 3));
     _breathCues.play(BreathCue.win);
     final scale = e.byLevel ? eyeGymLevel(done).scale : _eyeScale;
     unawaited(SessionReport.send(
@@ -814,6 +835,31 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
   void _completeWim(WimHofRun w) {
     _ticker.stop();
     _completeBreath(w.activeMs / 1000, 'wimhof');
+  }
+
+  // The personal result is only certified after this attempt wrote its stars.
+  // The warmup keeps its existing report/progress, but never opens a personal map.
+  void _finishLadder(LevelLadder? ladder) {
+    if (ladder == null) return;
+    final revision = _resultRevision;
+    final played = ladder.level;
+    unawaited(() async {
+      try {
+        final counted = await ladder.win(report: false, errors: 0);
+        final award = LevelLadder.lastWin.value;
+        if (!counted || !mounted || revision != _resultRevision ||
+            phase != PausePhase.done || GamePreset.isWarmup || GamePreset.isTransit ||
+            award?.gameId != ladder.gameId || award?.level != played) {
+          return;
+        }
+        setState(() {
+          _recordedLevel = played;
+          _recordedStars = award!.stars;
+        });
+      } catch (error) {
+        debugPrint('[PauseScreen] Result was not saved: ${error.runtimeType}');
+      }
+    }());
   }
 
   /// Номер только что завершённого подхода дыхания — для итога (счётчик уже ушёл вперёд).
@@ -845,6 +891,9 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     _ticker.stop();
     unawaited(_voice.cancel());
     setState(() {
+      _resultRevision++;
+      _recordedLevel = null;
+      _recordedStars = null;
       _session = null;
       _eye = null;
       _eyePicked = eyeLevel;
@@ -854,6 +903,17 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
       _presetSeconds = null;
       phase = PausePhase.config;
     });
+  }
+
+  void _nextPractice() {
+    final ladder = _playLadder;
+    final replay = ladder?.lastUnlock == null ? _recordedLevel : null;
+    _again();
+    if (replay != null) {
+      ladder?.selectForSetup(replay);
+      if (_eyes) _eyePicked = replay;
+    }
+    start();
   }
 
   void stereoReveal() => setState(() => _stereoShown = true);
@@ -949,6 +1009,50 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
   }
 
+  Widget _setupLead() {
+    final engine = _engine!;
+    final ladder = _ladderReady && (!_eyes || _eyeByLevel) ? _playLadder : null;
+    Widget preview;
+    if (_eyes) {
+      if (!_eyeByLevel && _eyeMode == 'stereo') {
+        preview = Image.asset('assets/eye_stereograms/circle.png', fit: BoxFit.cover);
+      } else {
+        final cfg = eyeGymLevel(_eyePicked);
+        final run = EyeGymRun(
+          steps: _eyeByLevel ? eyeSteps('full', cfg.scale) : eyeSteps(_eyeMode, _eyeScale),
+          level: _eyePicked,
+          byLevel: _eyeByLevel,
+          speed: _eyeByLevel ? cfg.speed : _eyeSpeed,
+          now: 0,
+        );
+        preview = EyeGymStage(run: run, height: 146, preview: true);
+      }
+    } else {
+      try {
+        final plan = engine.plan(_request());
+        preview = PracticeStage(
+          engine: engine, cues: objects(engine.frame(plan, 0)['cues']),
+          elapsed: 0, running: false, locale: _locale,
+        );
+      } on PlanFailure {
+        preview = Icon(_breath ? Icons.air_rounded : Icons.self_improvement, size: 44);
+      }
+    }
+    return GameSetupLead(
+      slug: _eyes ? 'eye-gym' : (_breath ? 'breathing' : 'pause'),
+      icon: Icons.self_improvement,
+      preview: KeyedSubtree(key: const Key('practice-native-preview'), child: preview),
+      trail: ladder == null ? null : LadderSetupTrail(
+        ladder: ladder,
+        current: _eyes ? _eyePicked : ladder.level,
+        onPick: (level) => edit(() {
+          ladder.selectForSetup(level);
+          if (_eyes) _eyePicked = level;
+        }),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final engine = _engine;
@@ -1018,33 +1122,32 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
         ),
       // «Начать» — в липком низу: панель длинная, и кнопка под ней уезжала за край
       // телефона (поймала проба нажатиями на 390×844).
-      toolbar: phase == PausePhase.config
+      startAction: phase == PausePhase.config && !_wimWarning
+          ? GameStartAction(
+              key: const Key('pause-start'), label: ps('start'),
+              onTap: selectionReady && (!_ownsSetup || _ladderReady) ? start : null,
+            )
+          : null,
+      toolbar: phase == PausePhase.config && _wimWarning
           ? Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: _wimWarning
-                  // «Понимаю» и «Назад» — как у веба: передумавший уходит к технике, а не из игры.
-                  ? Row(children: [
-                      OutlinedButton(
-                        key: const Key('pause-wim-back'),
-                        onPressed: () => edit(() => _wimWarning = false),
-                        child: Text(L.t('back')),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton.icon(
-                          key: const Key('pause-wim-agree'),
-                          onPressed: startWim,
-                          icon: const Icon(Icons.check),
-                          label: Text(L.t('brWimAgree')),
-                        ),
-                      ),
-                    ])
-                  : FilledButton.icon(
-                      key: const Key('pause-start'),
-                      onPressed: selectionReady ? start : null,
-                      icon: const Icon(Icons.play_arrow),
-                      label: Text(ps('start')),
-                    ),
+              // Передумавший уходит к технике, а не из игры.
+              child: Row(children: [
+                OutlinedButton(
+                  key: const Key('pause-wim-back'),
+                  onPressed: () => edit(() => _wimWarning = false),
+                  child: Text(L.t('back')),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const Key('pause-wim-agree'),
+                    onPressed: startWim,
+                    icon: const Icon(Icons.check),
+                    label: Text(L.t('brWimAgree')),
+                  ),
+                ),
+              ]),
             )
           : null,
       // 🔴 СВОЕЙ «ПАУЗЫ» НЕТ: пауза одна — жёлтая кнопка каркаса, её меню общее для всех игр
@@ -1061,7 +1164,12 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
           ? AuxBar(children: [
               if (!(s['phase'] == 'running' || _leadUntil != null))
                 AuxAction(key: const Key('pause-practice-resume'), icon: Icons.play_arrow, label: ps('resume'), onPressed: () => act('resume')),
-              AuxAction(key: const Key('pause-skip'), icon: Icons.skip_next, label: pc('skipStepBtn'), onPressed: () => act('skip')),
+              AuxAction(
+                key: const Key('pause-skip'),
+                icon: Icons.air_rounded,
+                label: L.t('pauseNextPhase'),
+                onPressed: () => act('skip'),
+              ),
               AuxAction(key: const Key('pause-extend'), icon: Icons.more_time, label: pc('extend30'), onPressed: () => act('extend')),
               AuxAction(inPause: true, key: const Key('pause-restart'), icon: Icons.replay, label: ps('restart'), onPressed: _again),
             ])
@@ -1093,14 +1201,20 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     // шапка и нижняя панель оставались светлыми золотыми на чёрном поле (кадр с эмулятора 12.11.2026,
     // `~/Documents/TeamOps/psygames-warmup/dim-aurora-20261112/`). Поэтому тёмной делаем и рамку.
     if (!_dim) return shell;
-    ThemeData darkOf(ThemeData t) =>
-        t.copyWith(brightness: Brightness.dark, colorScheme: t.colorScheme.copyWith(brightness: Brightness.dark));
-    final fieldTheme = ChromeArt.aurora(context)
-        ? darkOf(Theme.of(context))
-        : ThemeData(brightness: Brightness.dark, colorSchemeSeed: const Color(0xff4ca1af));
     final auroraFrame = GameShell.auroraFrameOf(context);
+    // Changing only Brightness leaves light ColorScheme roles (and text)
+    // under dark chrome. Rebuild the dark roles, retaining the chosen crystal.
+    final nightFrame = auroraFrame == null ? null : appShellTheme(
+      widget.state,
+      brightness: Brightness.dark,
+      templateOverride: UiTemplate.aurora,
+      crystalOverride: auroraFrame.extension<CrystalPalette>(),
+    );
+    final fieldTheme = Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora
+        ? nightFrame!
+        : ThemeData(brightness: Brightness.dark, colorSchemeSeed: const Color(0xff4ca1af));
     final themed = Theme(data: fieldTheme, child: shell);
-    return auroraFrame == null ? themed : AuroraFrame(theme: darkOf(auroraFrame), child: themed);
+    return nightFrame == null ? themed : AuroraFrame(theme: nightFrame, child: themed);
   }
 }
 
@@ -1185,6 +1299,7 @@ class _BreathConfig extends StatelessWidget {
         key: const Key('pause-config'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (st._ownsSetup) st._setupLead(),
           const PauseAbout(descriptionKey: 'breathingIntroDesc', benefits: breathBenefits),
           const SizedBox(height: 12),
           Text(L.t('brTechniqueLabel'), style: label),
@@ -1264,17 +1379,6 @@ class _BreathConfig extends StatelessWidget {
                 ),
             ]),
           ],
-          const SizedBox(height: 16),
-          // Тропинка подходов (задача 936e3a5e): веб `LevelProgressMap countsRuns` — путь из
-          // подходов, не ступеней сложности, поэтому узлы не нажимаются.
-          PauseLevelTrail(
-            keyPrefix: 'pause-breath-trail',
-            title: L.f('levelOfMax', {'n': '${st._ledger.run}', 'max': '${math.max(15, st._ledger.run)}'}),
-            last: math.max(15, st._ledger.run),
-            best: st._ledger.run,
-            current: st._ledger.run,
-            stars: levelStarsOf(st.widget.state, 'breathing'),
-          ),
         ]),
       ),
     );
@@ -1311,25 +1415,13 @@ class _EyeConfig extends StatelessWidget {
         key: const Key('pause-config'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (st._ownsSetup) st._setupLead(),
           const PauseAbout(descriptionKey: 'eyeGymIntroDesc', benefits: eyeBenefits),
           const SizedBox(height: 12),
           chips<bool>('road', const [(true, 'sudokuModeLevels'), (false, 'sudokuModeFree')], st._eyeByLevel,
               (v) => st._eyeByLevel = v),
           const SizedBox(height: 12),
-          if (st._eyeByLevel)
-            // Тропинка уровней (задача af5c3ae9, веб `LevelProgressMap` с `onPickLevel`): весь путь
-            // до 15-го, пройденные нажимаются и переигрываются, дальше лучшего — замок, звёзды — общие с вебом.
-            PauseLevelTrail(
-              keyPrefix: 'pause-eye-level',
-              title: L.f('levelOfMax', {'n': '${st._eyePicked}', 'max': '$eyeMaxLevel'}),
-              last: eyeMaxLevel,
-              best: st.eyeBest,
-              current: st._eyePicked,
-              stars: levelStarsOf(st.widget.state, 'eye_gym'),
-              nodeLabel: (n) => '${eyeGymLevelMinutes(n)}′',
-              onPick: (n) => st.edit(() => st._eyePicked = n),
-            )
-          else ...[
+          if (!st._eyeByLevel) ...[
             Text(L.t('mode'), style: label),
             const SizedBox(height: 6),
             chips<String>('mode', const [('full', 'eyeModeFull'), ('pursuit', 'eyeModePursuit'), ('focus', 'eyeModeFocus'), ('relax', 'eyeModeRelax'), ('stereo', 'eyeModeStereo')],
@@ -1453,6 +1545,7 @@ class _Config extends StatelessWidget {
         key: const Key('pause-config'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (st._ownsSetup) st._setupLead(),
           Text(st.ps('ready'), style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(st.pc('context'), style: label),
@@ -1669,22 +1762,40 @@ class _Done extends StatelessWidget {
     final st = screen;
     final engine = st._engine!;
     void home() => Navigator.of(context).maybePop();
+    PauseResult result({
+      required String title,
+      String? subtitle,
+      required List<PauseResultStat> stats,
+      List<String> lines = const [],
+    }) => PauseResult(
+      title: title,
+      subtitle: subtitle,
+      stats: stats,
+      lines: lines,
+      onAgain: st._again,
+      onHome: home,
+      onNext: st._nextPractice,
+      rankedLadder: st._recordedLevel == null ? null : st._playLadder,
+      playedLevel: st._recordedLevel,
+      earnedStars: st._recordedStars,
+    );
     // 🔴 ИТОГ — ОБЩИМ ЭКРАНОМ (задача b9517e77): у веба это был `LevelCleared` — три звезды,
     // уровень, серия, звук победы. Здесь был голый «Готово». В «Авроре» — лист 15
     // (`GameResultPanel`), в Classic — та же раскладка.
     if (st._eyes && st._eye != null) {
       final e = st._eye!;
-      return PauseResult(
+      final next = st._playLadder?.lastUnlock?.to ??
+          (GamePreset.isWarmup && e.level + 1 == st.eyeLevel ? st.eyeLevel : null);
+      return result(
         title: L.t('pausePracticeComplete'),
         subtitle: L.t('eyeGym'),
         stats: [
-          if (e.byLevel)
+          if (e.byLevel && (st._recordedLevel != null || GamePreset.isWarmup))
             PauseResultStat(Icons.trending_up, L.f('levelOfMax', {'n': '${e.level}', 'max': '$eyeMaxLevel'}),
-                '${e.level} → ${st.eyeLevel}', key: const Key('pause-eye-level')),
+                next == null ? '${e.level}' : '${e.level} → $next',
+                key: const Key('pause-eye-level')),
           PauseResultStat(Icons.timer_outlined, L.t('time'), _mmss(e.totalSec)),
         ],
-        onAgain: st._again,
-        onHome: home,
       );
     }
     if (st._breath) {
@@ -1692,7 +1803,7 @@ class _Done extends StatelessWidget {
       final ms = wim != null ? wim.activeMs : (session['result']['durationMs'] as int);
       final run = st._lastRun ?? st._ledger.run;
       final streak = st._ledger.streakDays;
-      return PauseResult(
+      return result(
         title: L.t('brDoneTitle'),
         subtitle: L.t(st._tech.nameKey),
         stats: [
@@ -1702,14 +1813,12 @@ class _Done extends StatelessWidget {
           if (streak > 0)
             PauseResultStat(Icons.local_fire_department, L.t('streakLabel'), '🔥$streak', key: const Key('pause-breath-streak')),
         ],
-        onAgain: st._again,
-        onHome: home,
       );
     }
-    final Json result = session['result'];
-    final int duration = result['durationMs'];
-    final sets = List<String>.from(result['completedSetIds']);
-    return PauseResult(
+    final Json complete = session['result'];
+    final int duration = complete['durationMs'];
+    final sets = List<String>.from(complete['completedSetIds']);
+    return result(
       title: st.ps('completed'),
       stats: [
         PauseResultStat(Icons.timer_outlined, st.pc('summaryMin'), '${(duration / 60000).round()}'),
@@ -1719,8 +1828,6 @@ class _Done extends StatelessWidget {
         for (final id in sets) '✓ ${st._text(engine.set(id)['title'])}',
         st.pc('completionPrivacy'),
       ],
-      onAgain: st._again,
-      onHome: home,
     );
   }
 }

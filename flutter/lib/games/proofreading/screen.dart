@@ -25,12 +25,17 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/aux_action.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/hud_time.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/tap_latency.dart';
@@ -117,7 +122,9 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
   ProofPhase _phase = ProofPhase.ready;
   int? _wrongFlash;
   bool? _boss; // итог боя на вехе; null — боя не было
-  Timer? _tick;
+  bool _outcomeReady = false;
+  bool _countedWin = false;
+  GameTimer? _tick;
   Timer? _flash;
 
   /// Письменность партии или [proofDigits]; выбирается на настройке.
@@ -244,21 +251,72 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     final cfg = fillwordsLevel(_ladder.level);
     final key = '${_ladder.level}|$_fwSeed|$_diagonals|${pool.locale}';
     if (key != _puzzleKey) {
-      _puzzle = generateFillwords(
+      _puzzle = _makeFillwords(pool, cfg, _fwSeed);
+      _puzzleKey = key;
+    }
+    return _puzzle;
+  }
+
+  FillwordsPuzzle _makeFillwords(
+    FillwordsPool pool,
+    FillwordsLevelCfg cfg,
+    int seed,
+  ) =>
+      generateFillwords(
         FillwordsRequest(
           rows: cfg.rows,
           cols: cfg.cols,
           locale: pool.locale,
-          seed: _fwSeed,
+          seed: seed,
           maxWordLen: cfg.maxWordLen,
           minWordLen: cfg.minWordLen,
           diagonals: _diagonals,
         ),
         pool,
       );
-      _puzzleKey = key;
+
+  static const _setupPreviewHeight = 218.0;
+  ((int, bool, String), FillwordsPuzzle)? _setupFillwords;
+
+  Widget? _setupField(ProofGame game, {required bool fillwords}) {
+    final level = _ladder.level;
+    if (fillwords) {
+      final pool = _pool;
+      if (pool == null) return null;
+      final choice = (level, _diagonals, pool.locale);
+      var sample = _setupFillwords;
+      if (sample == null || sample.$1 != choice) {
+        sample = _setupFillwords = (
+          choice, _makeFillwords(pool, fillwordsLevel(level), 19785 + level),
+        );
+      }
+      final puzzle = sample.$2;
+      return LayoutBuilder(
+        key: const Key('proof-setup-fillwords'),
+        builder: (_, box) => FwGrid(
+          rows: puzzle.rows,
+          cols: puzzle.cols,
+          cell: min((box.maxWidth - 8) / puzzle.cols, (box.maxHeight - 8) / puzzle.rows),
+          letters: puzzle.letters,
+          look: (_) => (bg: null, ink: null, bold: false),
+          keyPrefix: 'proof-setup-fw',
+        ),
+      );
     }
-    return _puzzle;
+    return KeyedSubtree(
+      key: const Key('proof-setup-letters'),
+      child: _proofBoard(
+        buildGrid(
+          rows: game.params.rows,
+          cols: game.params.cols,
+          alphabet: game.alphabet,
+          rnd: Random(19785 + level).nextDouble,
+        ),
+        game.params,
+        height: _setupPreviewHeight,
+        keyPrefix: 'proof-setup',
+      ),
+    );
   }
 
   void _reset() {
@@ -275,12 +333,15 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
               wantRows: GamePreset.num('rows', 14), wantCols: GamePreset.num('cols', 12))
           : null,
       rnd: widget.rnd,
-      nowMs: widget.clock,
+      nowMs: widget.clock ?? gameNow,
     );
     _fw = null;
     _phase = ProofPhase.ready;
     _wrongFlash = null;
     _doneSec = 0;
+    _boss = null;
+    _outcomeReady = false;
+    _countedWin = false;
   }
 
   /// Выбор письменности — только до начала партии.
@@ -324,7 +385,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
         order: orderForGame(cfg.order, _showWords),
         hintsAllowed: cfg.hints,
         timeLimitSec: cfg.timeLimitSec,
-        nowMs: widget.clock,
+        nowMs: widget.clock ?? gameNow,
       )..begin();
     } else {
       _fw = null;
@@ -335,7 +396,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
       _wrongFlash = null;
     });
     // Часы партии тикают раз в секунду: на экране остаток времени (или прошедшее — у шага).
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+    _tick = gameInterval(const Duration(seconds: 1), () {
       if (!mounted || _phase != ProofPhase.playing) return;
       final fw = _fw;
       if (fw != null ? fw.timeUp : _game!.timeUp) {
@@ -352,7 +413,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
   }
 
   void _tap(int index) {
-    if (_phase != ProofPhase.playing) return;
+    if (_phase != ProofPhase.playing || isGameHeld()) return;
     final g = _game!;
     final out = g.tap(index);
     if (out == ProofTap.ignored) return;
@@ -375,7 +436,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
   /// Жест по полю филвордов: правило — в [FwRound], экран только перерисовывает и сдаёт.
   void _fwInput(FwOutcome Function(FwRound r) act) {
     final fw = _fw;
-    if (fw == null || _phase != ProofPhase.playing) return;
+    if (fw == null || _phase != ProofPhase.playing || isGameHeld()) return;
     final out = act(fw);
     if (out != FwOutcome.none) {
       final right = out == FwOutcome.hit;
@@ -386,7 +447,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
   }
 
   void _hint() {
-    if (_phase != ProofPhase.playing) return;
+    if (_phase != ProofPhase.playing || isGameHeld()) return;
     final fw = _fw;
     final taken = fw != null ? fw.takeHintNow() : _game!.takeHint() != null;
     if (taken) setState(() {});
@@ -396,10 +457,12 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     _tick?.cancel();
     _flash?.cancel();
     final fw = _fw;
+    final g = _game!;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «тапни гласную», потом итог. Веб
     // зовёт его из общего `finish` — и для букв, и для филвордов. Повторной сдачи партии нет:
     // сданная партия нажатия не берёт, часы остановлены строками выше.
     bool? boss;
+    var counted = false;
     if (fw != null) {
       fw.finished = true;
       _doneSec = fw.finalSec;
@@ -411,7 +474,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
       // Следующее поле — с новым зерном: повтор уровня той же раскладкой проверял бы память.
       _fwSeed = widget.fwSeed != null ? _fwSeed + 1 : Random().nextInt(1000000000) + 1;
       if (fw.cleared) {
-        boss = await BossRound.winThenBoss(context, _ladder,
+        final win = await BossRound.countedWinThenBoss(context, _ladder,
             type: BossType.oddletter,
             color: const Color(0xFFA8EDEA),
             win: () => _ladder.win(
@@ -421,6 +484,8 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
                 difficulty: difficulty,
                 mode: mode,
                 details: details));
+        counted = win.counted;
+        boss = win.boss;
       } else {
         await _ladder.fail(
             score: fw.found,
@@ -431,7 +496,6 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
             details: details);
       }
     } else {
-      final g = _game!;
       _doneSec = g.finalSec;
       setState(() => _phase = ProofPhase.done);
       // Метки партии — как у веба: размер поля и уровень (у шага зарядки уровня нет).
@@ -439,7 +503,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
       final mode = g.preset ? null : 'lvl${g.level}';
       final details = proofSessionDetails(g);
       if (g.passed) {
-        boss = await BossRound.winThenBoss(context, _ladder,
+        final win = await BossRound.countedWinThenBoss(context, _ladder,
             type: BossType.oddletter,
             color: const Color(0xFFA8EDEA),
             win: () => _ladder.win(
@@ -449,6 +513,8 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
                 difficulty: difficulty,
                 mode: mode,
                 details: details));
+        counted = win.counted;
+        boss = win.boss;
       } else {
         await _ladder.fail(
             score: g.found.length,
@@ -459,8 +525,45 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
             details: details);
       }
     }
-    if (!mounted) return;
-    setState(() => _boss = boss);
+    if (!mounted || !identical(_game, g)) return;
+    setState(() {
+      _boss = boss;
+      _countedWin = counted;
+      _outcomeReady = true;
+    });
+  }
+
+  Widget _outcome(ProofGame game, FwRound? fw) {
+    final played = fw?.level ?? game.level;
+    final passed = fw?.cleared ?? game.passed;
+    return LevelResult.rankedRound(
+      passed: passed,
+      countedWin: _countedWin,
+      settled: _outcomeReady,
+      playedLevel: played,
+      ladder: _ladder,
+      reportTitle: GamePreset.isWarmup ? L.t('done') : null,
+      titleKey: const Key('proof-verdict'),
+      next: () {
+        if (passed && _ladder.lastUnlock?.from != played) {
+          _ladder.selectForSetup(played);
+        }
+        setState(_reset);
+        _start();
+      },
+      settings: () => setState(_reset),
+      details: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (fw != null)
+          Text('${L.t('label_words')}: ${fw.found}/${fw.total} · ${L.t('hud_errors')}: ${fw.mistakes}',
+              key: const Key('proof-fw-result'))
+        else ...[
+          Text('${L.t('label_found')}: ${game.found.length}/${game.grid.total} · '
+              '${L.t('hud_errors')}: ${game.errors}'),
+          Text('${L.t('hud_missed')}: ${game.omissionPct}%', key: const Key('proof-omission')),
+        ],
+        BossOutcomeLine(_boss),
+      ]),
+    );
   }
 
   /// Примеры разбора: клетка С искомой буквой и клетка без неё.
@@ -528,8 +631,18 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     final readyFw = _phase == ProofPhase.ready && !letters;
     final limit = fw?.timeLimitSec ?? (readyFw ? fillwordsLevel(_ladder.level).timeLimitSec : g.params.timeLimitSec);
     final left = (limit - elapsed).clamp(0, limit.toDouble());
+    final personalSetup = _phase == ProofPhase.ready && !GamePreset.autostart && !GamePreset.isTransit;
+    final canStart = !readyFw || _fwPuzzle != null;
     return GameShell(
       title: L.t('proofreading'),
+      timeProgress: _phase == ProofPhase.playing && limit > 0
+          ? GameTimeProgress(
+              elapsedMs: (elapsed * 1000).round(),
+              totalMs: limit * 1000,
+            )
+          : null,
+      allowPause: !personalSetup,
+      startAction: personalSetup ? GameStartAction(onTap: canStart ? _start : null) : null,
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
         // Шаг зарядки идёт без лимита — в шапке прошедшее время, как у веба.
@@ -562,12 +675,26 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
             )
           : _Field(
               game: g,
-              fw: fw,
               phase: _phase,
               wrongFlash: _wrongFlash,
-              boss: _boss,
+              outcome: _phase == ProofPhase.done ? _outcome(g, fw) : null,
               height: h,
               script: _script,
+              setupLead: !personalSetup ? null : GameSetupLead(
+                slug: 'proofreading',
+                art: proofModeThumb(_task, widget.state.activeProfile),
+                icon: Icons.manage_search,
+                preview: _setupField(g, fillwords: readyFw),
+                previewHeight: _setupPreviewHeight,
+                trail: LadderSetupTrail(
+                  ladder: _ladder,
+                  current: _ladder.level,
+                  onPick: (level) => setState(() {
+                    _ladder.selectForSetup(level);
+                    _reset();
+                  }),
+                ),
+              ),
               setup: _SetupChoice(
                 task: _task,
                 fwAvailable: _fwAvailable,
@@ -589,7 +716,6 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
               ),
               onScript: _pickScript,
               onStart: _start,
-              onAgain: () => setState(_reset),
               onTap: _tap,
             ),
         ),
@@ -671,34 +797,31 @@ class _SetupChoice {
 class _Field extends StatelessWidget {
   const _Field({
     required this.game,
-    required this.fw,
     required this.phase,
     required this.wrongFlash,
-    required this.boss,
+    required this.outcome,
     required this.height,
     required this.script,
+    required this.setupLead,
     required this.setup,
     required this.onScript,
     required this.onStart,
-    required this.onAgain,
     required this.onTap,
   });
 
   final ProofGame game;
 
-  /// Сыгранная партия филвордов — для итога; у букв `null`.
-  final FwRound? fw;
   final ProofPhase phase;
   final int? wrongFlash;
-  final bool? boss;
+  final Widget? outcome;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
   final String script;
+  final Widget? setupLead;
   final _SetupChoice setup;
   final ValueChanged<String> onScript;
   final VoidCallback onStart;
-  final VoidCallback onAgain;
   final void Function(int) onTap;
 
   @override
@@ -707,85 +830,16 @@ class _Field extends StatelessWidget {
       case ProofPhase.ready:
         return _ready(context);
       case ProofPhase.done:
-        final f = fw;
-        return _Centered(
-          height: height,
-          children: [
-            Text(
-              game.preset
-                  ? L.t('done')
-                  : ((f != null ? f.cleared : game.passed)
-                      ? L.t('levelDone').replaceAll('{n}', '${f?.level ?? game.level}')
-                      : L.t('sameLevelRetry')),
-              key: const Key('proof-verdict'),
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            if (f != null)
-              Text('${L.t('label_words')}: ${f.found}/${f.total} · ${L.t('hud_errors')}: ${f.mistakes}',
-                  key: const Key('proof-fw-result'))
-            else ...[
-              Text('${L.t('label_found')}: ${game.found.length}/${game.grid.total} · '
-                  '${L.t('hud_errors')}: ${game.errors}'),
-              // Доля пропусков — мера раздела, показывается числом.
-              Text('${L.t('hud_missed')}: ${game.omissionPct}%', key: const Key('proof-omission')),
-            ],
-            BossOutcomeLine(boss),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onAgain, child: Text(L.t('start'))),
-          ],
-        );
+        return SizedBox(height: height, child: outcome);
       case ProofPhase.playing:
-        final g = game;
-        // Две цели — над полем: их надо держать в голове всю партию.
-        final targets = g.grid.targets.join('  ');
-        return SizedBox(
+        return _proofBoard(
+          game.grid,
+          game.params,
           height: height,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              const headerH = 44.0;
-              // 🔴 Клетка считается от МЕНЬШЕГО из двух: по ширине и по высоте.
-              // Возьми только ширину — на верхних уровнях поле уедет за нижний
-              // край, а прокрутка превратила бы пробу в «успеть пролистать».
-              final byWidth = (box.maxWidth - 8) / g.params.cols;
-              final byHeight = (box.maxHeight - headerH - 8) / g.params.rows;
-              final cell = min(byWidth, byHeight).floorToDouble();
-              return Column(
-                children: [
-                  SizedBox(
-                    height: headerH,
-                    child: Center(
-                      child: Text(
-                        '${L.t('find')}: $targets',
-                        key: const Key('proof-targets'),
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: cell * g.params.cols,
-                    height: cell * g.params.rows,
-                    child: GridView.builder(
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: EdgeInsets.zero,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: g.params.cols),
-                      itemCount: g.grid.letters.length,
-                      itemBuilder: (context, i) => _Cell(
-                        letter: g.grid.letters[i],
-                        index: i,
-                        found: g.found.contains(i),
-                        wrong: wrongFlash == i,
-                        hinted: g.hintCell == i && !g.found.contains(i),
-                        size: cell,
-                        onTap: () => onTap(i),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+          found: game.found,
+          wrongFlash: wrongFlash,
+          hintCell: game.hintCell,
+          onTap: onTap,
         );
     }
   }
@@ -818,6 +872,7 @@ class _Field extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    ?setupLead,
                     Text('${L.t('level')} ${game.level}', style: text.titleLarge),
                     const SizedBox(height: 8),
                     Text(fillwords && fws != null ? fws.rules : L.t('proofreadingDesc'),
@@ -876,15 +931,18 @@ class _Field extends StatelessWidget {
                       const SizedBox(height: 8),
                       // Список слов — ДРУГОЙ вид упражнения (узнавание вместо порождения),
                       // просьба Дениса 06.09.2026.
-                      CheckboxListTile(
-                        key: const Key('proof-fw-words'),
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        dense: true,
-                        value: s.showWords,
-                        onChanged: (v) => s.onShowWords(v ?? false),
-                        title: Text(L.t('fwShowWords'), style: text.labelLarge),
-                        subtitle: Text(L.t('fwShowWordsHint')),
+                      Material(
+                        type: MaterialType.transparency,
+                        child: CheckboxListTile(
+                          key: const Key('proof-fw-words'),
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          dense: true,
+                          value: s.showWords,
+                          onChanged: (v) => s.onShowWords(v ?? false),
+                          title: Text(L.t('fwShowWords'), style: text.labelLarge),
+                          subtitle: Text(L.t('fwShowWordsHint')),
+                        ),
                       ),
                     ] else ...[
                       // Письменность — выпадающим списком, как у веба (задача 6552ffb5: семь
@@ -969,7 +1027,7 @@ class _Field extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
+          if (setupLead == null) Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
             // Филворды ждут словаря: «Начать» раньше него дало бы буквы вместо слов.
             child: FilledButton(
@@ -980,6 +1038,61 @@ class _Field extends StatelessWidget {
     );
   }
 }
+
+Widget _proofBoard(
+  ProofGrid grid,
+  ProofLevel params, {
+  required double height,
+  Set<int> found = const {},
+  int? wrongFlash,
+  int? hintCell,
+  ValueChanged<int>? onTap,
+  String keyPrefix = 'proof',
+}) => SizedBox(
+  height: height,
+  child: LayoutBuilder(builder: (context, box) {
+    const headerH = 44.0;
+    final byWidth = (box.maxWidth - 8) / params.cols;
+    final byHeight = (box.maxHeight - headerH - 8) / params.rows;
+    final cell = min(byWidth, byHeight).floorToDouble();
+    return Column(
+      children: [
+        SizedBox(
+          height: headerH,
+          child: Center(
+            child: Text(
+              '${L.t('find')}: ${grid.targets.join('  ')}',
+              key: Key('$keyPrefix-targets'),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+        SizedBox(
+          width: cell * params.cols,
+          height: cell * params.rows,
+          child: GridView.builder(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: params.cols,
+            ),
+            itemCount: grid.letters.length,
+            itemBuilder: (_, i) => _Cell(
+              letter: grid.letters[i],
+              index: i,
+              found: found.contains(i),
+              wrong: wrongFlash == i,
+              hinted: hintCell == i && !found.contains(i),
+              size: cell,
+              keyPrefix: keyPrefix,
+              onTap: onTap == null ? null : () => onTap(i),
+            ),
+          ),
+        ),
+      ],
+    );
+  }),
+);
 
 /// Цвет подсказанной клетки — веба (`#fbbf24`): тот же, что у плиток задания в шапке.
 const Color proofHintColor = Color(0xFFFBBF24);
@@ -993,6 +1106,7 @@ class _Cell extends StatelessWidget {
     required this.hinted,
     required this.size,
     required this.onTap,
+    required this.keyPrefix,
   });
 
   final String letter;
@@ -1001,7 +1115,8 @@ class _Cell extends StatelessWidget {
   final bool wrong;
   final bool hinted;
   final double size;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final String keyPrefix;
 
   @override
   Widget build(BuildContext context) => TapLatency(
@@ -1009,7 +1124,7 @@ class _Cell extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: Container(
-            key: Key('proof-cell-$index'),
+            key: Key('$keyPrefix-cell-$index'),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: found
@@ -1029,23 +1144,6 @@ class _Cell extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        ),
-      );
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
           ),
         ),
       );

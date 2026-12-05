@@ -14,9 +14,13 @@ import '../../shell/session_report.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/l10n.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
+import '../../shell/level_map.dart';
+import '../../shell/setup_scroll.dart';
+import '../sudoku/family_flow.dart';
 import '../sudoku/lesson.dart';
 import '../fractal/rules.dart' show conflictsInChild;
 import '../sudoku/leave_guard.dart' show restartGuarded;
@@ -39,9 +43,10 @@ import 'tree.dart';
 /// выключенный по умолчанию. Снимок с приправой не поднимается (`_restore`): дерево такой
 /// партии здесь собралось бы другим. Карандаш есть — в формате веба (`marks`).
 class DeepScreen extends StatefulWidget {
-  const DeepScreen({super.key, required this.state});
+  const DeepScreen({super.key, required this.state, this.showLevelSetup = false});
 
   final SharedState state;
+  final bool showLevelSetup;
 
   @override
   State<DeepScreen> createState() => _DeepScreenState();
@@ -111,6 +116,17 @@ class _DeepScreenState extends State<DeepScreen> {
 
   ({int r, int c})? _selected;
   bool _won = false;
+  bool _settled = true;
+  bool _counted = false;
+  int? _wonScore;
+  late final bool _owned;
+  int? _replayLevel;
+  String? _saveSlot;
+  bool _homeRanked = true;
+  String _homePreset = 'scout';
+  int _homeBand = 0;
+  bool get _home => widget.showLevelSetup &&
+      showSudokuFamilyHome(_bank != null && _seed.isEmpty);
 
   /// Когда началась партия в ЭТОМ заходе. ⚠️ Продолжение партии из снимка считает
   /// время с открытия экрана: снимок веба длительности не хранит, и выдумывать её
@@ -122,12 +138,14 @@ class _DeepScreenState extends State<DeepScreen> {
   bool _reported = false;
   String? _failure;
 
-  DeepCfg get _cfg {
-    final p = _presets[_preset]!;
-    final lvl = _level == null ? null : deepLevel(_level!);
+  DeepCfg get _cfg => _configFor(_preset, _band, _level);
+
+  static DeepCfg _configFor(String preset, int band, int? level) {
+    final p = _presets[preset]!;
+    final lvl = level == null ? null : deepLevel(level);
     return DeepCfg(
       depth: p.depth,
-      rating: deepBands[_band.clamp(0, deepBands.length - 1)],
+      rating: deepBands[band.clamp(0, deepBands.length - 1)],
       feedCount: p.feedCount,
       unlockShare: lvl?.unlockShare ?? p.unlockShare,
       portalPairs: lvl?.portalPairs ?? 2,
@@ -150,6 +168,7 @@ class _DeepScreenState extends State<DeepScreen> {
   @override
   void initState() {
     super.initState();
+    _owned = isSudokuFamilyOwned;
     _sessionLaunch = SessionLaunch.capture();
     _boot();
   }
@@ -164,8 +183,78 @@ class _DeepScreenState extends State<DeepScreen> {
     final bank = await DeepBank.load();
     await _ladder.load();
     if (!mounted) return;
-    setState(() => _bank = bank);
-    if (!_restore()) _firstEntry();
+    if (_ladder.isReplay) _replayLevel = _ladder.level;
+    final saved = _readSnapshot(_resumeKey);
+    setState(() {
+      _bank = bank;
+      if (saved != null && saved['level'] == null) {
+        _homeRanked = false;
+        _homePreset = saved['preset'] as String;
+        _homeBand = ((saved['band'] as num?)?.toInt() ?? 0).clamp(0, deepBands.length - 1);
+      }
+    });
+    if (_home) return;
+    if (!_owned && _replayLevel == null && _restore()) return;
+    if (_owned || widget.showLevelSetup || GamePreset.autostart) {
+      _applyLevel(_ladder.level);
+      _restoreChoiceOrDeal();
+    } else {
+      _firstEntry();
+    }
+  }
+
+  Map<String, Object?>? _readSnapshot(String slot) {
+    try {
+      final raw = widget.state.get(slot);
+      if (raw == null) return null;
+      final envelope = (jsonDecode(raw) as Map).cast<String, Object?>();
+      if (envelope['v'] != resumeVersion) return null;
+      final saved = (envelope['state'] as Map).cast<String, Object?>();
+      if (!_presets.containsKey(saved['preset']) ||
+          saved['spice'] == true ||
+          saved['seed'] is! String || (saved['seed'] as String).isEmpty) {
+        return null;
+      }
+      return saved;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _selectedSaveSlot(int? level, String preset, int band) => level == null
+      ? '${SharedState.prefix}resume_${gameId}_free_${preset}_${band}_${widget.state.activeProfile}'
+      : '${SharedState.prefix}resume_${gameId}_ranked_${widget.state.activeProfile}';
+
+  static bool _matchesChoice(Map<String, Object?> saved, int? level, String preset, int band) =>
+      level == null
+          ? saved['level'] == null && saved['preset'] == preset && (saved['band'] ?? 0) == band
+          : saved['level'] == level;
+
+  void _startHome() {
+    if (_seed.isNotEmpty) return;
+    if (_homeRanked) {
+      _applyLevel(_ladder.level);
+      _replayLevel = _ladder.isReplay ? _ladder.level : null;
+    } else {
+      _level = null;
+      _preset = _homePreset;
+      _band = _homeBand;
+      _replayLevel = null;
+    }
+    _restoreChoiceOrDeal();
+  }
+
+  void _restoreChoiceOrDeal() {
+    if (!_owned && _replayLevel == null) {
+      final primary = _readSnapshot(_resumeKey);
+      if (primary != null && _matchesChoice(primary, _level, _preset, _band) && _restore()) return;
+      final selectedSlot = _selectedSaveSlot(_level, _preset, _band);
+      final selected = _readSnapshot(selectedSlot);
+      if (selected != null && _matchesChoice(selected, _level, _preset, _band) && _restore(slot: selectedSlot)) return;
+      _saveSlot = widget.state.get(_resumeKey) != null || selected != null
+          ? selectedSlot : _resumeKey;
+    }
+    _newGame();
   }
 
   /// 🔴 ПЕРВЫЙ ВХОД — СНАЧАЛА «КАК ИГРАТЬ», ПОТОМ ДОСКА (сверка 138f7818, строка 393).
@@ -184,13 +273,11 @@ class _DeepScreenState extends State<DeepScreen> {
   }
 
   /// Поднять незаконченную партию — ту же, что писала веб-версия.
-  bool _restore() {
+  bool _restore({String? slot}) {
     try {
-      final raw = widget.state.get(_resumeKey);
-      if (raw == null) return false;
-      final env = jsonDecode(raw) as Map<String, Object?>;
-      if ((env['v'] as num?)?.toInt() != resumeVersion) return false;
-      final s = (env['state'] as Map).cast<String, Object?>();
+      final key = slot ?? _resumeKey;
+      final s = _readSnapshot(key);
+      if (s == null) return false;
       final preset = s['preset'] as String?;
       if (preset == null || !_presets.containsKey(preset)) return false;
       // 🔴 Приправа листьев (термометры и суммы) у натива не перенесена: дерево такой
@@ -199,6 +286,10 @@ class _DeepScreenState extends State<DeepScreen> {
       if (s['spice'] == true) return false;
 
       setState(() {
+        _saveSlot = key;
+        _settled = true;
+        _counted = false;
+        _wonScore = null;
         _preset = preset;
         _band = (s['band'] as num?)?.toInt() ?? 0;
         _level = (s['level'] as num?)?.toInt();
@@ -246,6 +337,11 @@ class _DeepScreenState extends State<DeepScreen> {
         _reported = false;
         _startedAt = gameNow();
       });
+      if (_level != null) {
+        _ladder.restoreAttemptLevel(_level!);
+        _replayLevel = _ladder.isReplay ? _level : null;
+      }
+      if (s['lessonUsed'] == true) LessonUsed.mark();
       return _seed.isNotEmpty;
     } catch (_) {
       return false;   // снимок битый — начинаем заново, а не падаем
@@ -253,6 +349,12 @@ class _DeepScreenState extends State<DeepScreen> {
   }
 
   void _save() {
+    if (_owned || _replayLevel != null) return;
+    final slot = _saveSlot ?? _resumeKey;
+    if (_won) {
+      unawaited(widget.state.remove(slot));
+      return;
+    }
     final state = <String, Object?>{
       ..._otherFields,
       'preset': _preset,
@@ -264,6 +366,7 @@ class _DeepScreenState extends State<DeepScreen> {
       'grids': _grids,
       'errors': _errors,
       'marks': _marks,
+      if (LessonUsed.inRound) 'lessonUsed': true,
       // ⚠️ Лента ходов пишется в том же виде, что у веб-версии (`MoveStackData`),
       // иначе после возврата в веб отмена потеряла бы историю.
       'history': {
@@ -271,7 +374,7 @@ class _DeepScreenState extends State<DeepScreen> {
         'future': [for (final m in _future) {'path': m.path, 'r': m.r, 'c': m.c, 'prev': m.prev}],
       },
     };
-    widget.state.set(_resumeKey, jsonEncode({
+    widget.state.set(slot, jsonEncode({
       'v': resumeVersion,
       'savedAt': DateTime.now().millisecondsSinceEpoch, // wall-clock: отметка сохранения
       'state': state,
@@ -360,12 +463,21 @@ class _DeepScreenState extends State<DeepScreen> {
     setState(() {
       if (byLevel) {
         _applyLevel(_ladder.level);
+        _replayLevel = _ladder.isReplay ? _ladder.level : null;
       } else {
         _level = null;
+        _replayLevel = null;
         _preset = preset;
         _band = band;
       }
     });
+    if (widget.showLevelSetup && _replayLevel == null) {
+      final primary = _readSnapshot(_resumeKey);
+      final preservePrimary = widget.state.get(_resumeKey) != null &&
+          (primary == null || !_matchesChoice(primary, _level, _preset, _band));
+      _saveSlot = preservePrimary
+          ? _selectedSaveSlot(_level, _preset, _band) : _resumeKey;
+    }
     _newGame();
     return true;
   }
@@ -376,16 +488,21 @@ class _DeepScreenState extends State<DeepScreen> {
         context,
         live: _past.isNotEmpty && !_won,
         deal: () => unawaited(() async {
-          await _ladder.pick(level);
+          _ladder.selectForSetup(level);
+          _replayLevel = _ladder.isReplay ? _ladder.level : null;
           if (!mounted) return;
-          setState(() => _applyLevel(_ladder.level));
-          _newGame();
+          _applyLevel(_ladder.level);
+          _restoreChoiceOrDeal();
         }()),
       );
 
   void _newGame() {
     final rnd = Random();
+    LessonUsed.reset();
     setState(() {
+      _settled = true;
+      _counted = false;
+      _wonScore = null;
       _seed = 'бездна-${DateTime.now().millisecondsSinceEpoch}-${rnd.nextInt(9999)}'; // wall-clock: зерно раздачи
       _path = '';
       _grids.clear();
@@ -410,22 +527,32 @@ class _DeepScreenState extends State<DeepScreen> {
   /// Узел — через кэш и цепочку кормящих цифр. Листу применяется его сторона портала, как
   /// `nodeAt` веба: подсказка снята, дырок на одну больше, порог пересчитан — вся остальная
   /// арифметика дерева видит уже снятую доску.
-  DeepNode _nodeAt(String path) {
-    final hit = _cache[path];
+  DeepNode _nodeAt(String path) =>
+      _loadNode(path, _bank!, _seed, _cfg, _cache, _portals);
+
+  static DeepNode _loadNode(
+    String path,
+    DeepBank bank,
+    String seed,
+    DeepCfg cfg,
+    Map<String, DeepNode> cache,
+    Map<String, List<DeepPortal>> portals,
+  ) {
+    final hit = cache[path];
     if (hit != null) return hit;
     final par = parentOf(path);
-    final parentNode = par == null ? null : _nodeAt(par.parent);
+    final parentNode = par == null ? null : _loadNode(par.parent, bank, seed, cfg, cache, portals);
     final digit = par == null ? 0 : parentNode!.solution[par.cell[0]][par.cell[1]];
-    var node = materializeNode(_bank!, _seed, path, _cfg, digit);
-    if (par != null && depthOf(path) == _cfg.depth - 1) {
-      final plan = _portals.putIfAbsent(
+    var node = materializeNode(bank, seed, path, cfg, digit);
+    if (par != null && depthOf(path) == cfg.depth - 1) {
+      final plan = portals.putIfAbsent(
         par.parent,
-        () => deepPortalsFor(_bank!, _seed, par.parent, _cfg, parentNode!.solution),
+        () => deepPortalsFor(bank, seed, par.parent, cfg, parentNode!.solution),
       );
       final side = portalOfLeaf(plan, path);
-      if (side != null) node = withPortalSide(node, side, _cfg);
+      if (side != null) node = withPortalSide(node, side, cfg);
     }
-    return _cache[path] = node;
+    return cache[path] = node;
   }
 
   List<List<int>> _gridFor(String path) =>
@@ -535,10 +662,13 @@ class _DeepScreenState extends State<DeepScreen> {
     if (_reported) return;
     _reported = true;
     final solved = _grids.keys.where((p) => p != '' && deepNodeDone(_nodeAt, _grids, p)).length;
+    final lesson = LessonUsed.inRound;
+    final score = lesson ? 0 : max(0, solved * 120 - _errors * 20) + 2000;
+    _wonScore = score;
     unawaited(SessionReport.send(
       launch: _sessionLaunch,
       gameType: gameId,
-      score: max(0, solved * 120 - _errors * 20) + 2000,   // формула веба
+      score: score,
       timeSeconds: (gameNow() - _startedAt) ~/ 1000,
       difficulty: _preset,
       mode: 'deep',
@@ -549,16 +679,38 @@ class _DeepScreenState extends State<DeepScreen> {
         'depth': _cfg.depth,
         'solved_nodes': solved,
         'touched': _grids.length,
+        if (lesson) 'lesson': true,
       },
     ));
     // Партия по уровню — победа на лестнице «Бездны» (звёзды по ошибкам, исход ступени-переходу шлёт
     // сама лестница). Свободная — только исход: босс «Судоку» на «Бездне» стоит (уровни 128, 176),
     // итог ступени-переходу — отсюда (level_transition.dart).
     if (_level != null) {
-      unawaited(_ladder.win(report: false, errors: _errors));
+      final seed = _seed;
+      _settled = false;
+      unawaited(_ladder.win(report: false, errors: _errors).then((counted) {
+        if (mounted && seed == _seed && _won) {
+          setState(() {
+            _counted = counted;
+            _settled = true;
+          });
+        }
+      }));
     } else {
-      LevelLadder.reportOutcome(true);
+      LevelLadder.reportOutcome(true, lesson: lesson);
     }
+  }
+
+  void _nextRound() {
+    final level = _level;
+    if (level != null && _counted) {
+      _replayLevel = null;
+      _applyLevel(_ladder.level);
+      _restoreChoiceOrDeal();
+      return;
+    }
+    if (_replayLevel case final replay?) _ladder.selectForSetup(replay);
+    _newGame();
   }
 
   void _undo() {
@@ -612,6 +764,7 @@ class _DeepScreenState extends State<DeepScreen> {
     if (steps.isEmpty) return;
     final node = _nodeAt(_path);
     LessonUsed.mark();
+    _save();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: _title,
@@ -649,8 +802,198 @@ class _DeepScreenState extends State<DeepScreen> {
     ));
   }
 
+  static final _coordPath = RegExp(r'^[0-8],[0-8](/[0-8],[0-8])*$');
+
+  static DeepPlayed _displayGrids(Object? raw, int depth) => {
+    if (raw is Map)
+      for (final entry in raw.entries)
+        if (entry.key case final String path
+            when (path.isEmpty || _coordPath.hasMatch(path)) && depthOf(path) < depth)
+          if (entry.value case final List rows
+              when rows.length == deepN &&
+                  rows.every((r) => r is List && r.length == deepN))
+            path: [
+              for (final row in rows)
+                [for (final value in row as List) value is num ? value.toInt() : 0],
+            ],
+  };
+
+  Widget _setupField() {
+    final level = _homeRanked ? _ladder.level : null;
+    final step = level == null ? null : deepLevel(level);
+    final preset = step?.preset ?? _homePreset;
+    final band = step?.band ?? _homeBand;
+    if (!_homeRanked || !_ladder.isReplay) {
+      for (final slot in [_resumeKey, _selectedSaveSlot(level, preset, band)]) {
+        final saved = _readSnapshot(slot);
+        if (saved == null || !_matchesChoice(saved, level, preset, band)) continue;
+        final storedBand = saved['band'];
+        final cfg = _configFor(
+          saved['preset'] as String,
+          storedBand is num ? storedBand.toInt() : 0,
+          level,
+        );
+        final path = saved['path'] ?? '';
+        if (path is! String || (path.isNotEmpty && !_coordPath.hasMatch(path)) ||
+            depthOf(path) >= cfg.depth) {
+          continue;
+        }
+        return _setupPosition(
+          seed: saved['seed'] as String,
+          cfg: cfg,
+          path: path,
+          grids: _displayGrids(saved['grids'], cfg.depth),
+          marks: _displayGrids(saved['marks'], cfg.depth)[path],
+          saved: true,
+        );
+      }
+    }
+    return _setupPosition(
+      seed: 'deep-setup-$preset-$band-$level',
+      cfg: _configFor(preset, band, level),
+      path: '',
+      grids: const {},
+    );
+  }
+
+  Widget _setupPosition({
+    required String seed,
+    required DeepCfg cfg,
+    required String path,
+    required DeepPlayed grids,
+    List<List<int>>? marks,
+    bool saved = false,
+  }) {
+    final cache = <String, DeepNode>{};
+    final portals = <String, List<DeepPortal>>{};
+    DeepNode nodeAt(String p) => _loadNode(p, _bank!, seed, cfg, cache, portals);
+    final node = nodeAt(path);
+    return LayoutBuilder(
+      key: Key(saved ? 'deep-setup-resume' : 'deep-setup-sample'),
+      builder: (_, box) {
+        final side = (box.biggest.shortestSide - 16).clamp(0.0, 224.0);
+        return _fieldBoard(
+          node: node,
+          side: side,
+          value: (r, c) => deepValueAt(nodeAt, grids, path, r, c),
+          marks: marks,
+        );
+      },
+    );
+  }
+
+  Widget _fieldBoard({
+    required DeepNode node,
+    required double side,
+    required int Function(int, int) value,
+    List<List<int>>? marks,
+    ({int r, int c})? selected,
+    void Function(int, int)? onTap,
+  }) {
+    final cell = side / deepN;
+    final portal = node.portal;
+    return Center(
+      child: SizedBox.square(
+        dimension: side,
+        child: Column(
+          children: [
+            for (var r = 0; r < deepN; r++)
+              SizedBox(
+                height: cell,
+                child: Row(
+                  children: [
+                    for (var c = 0; c < deepN; c++)
+                      _Cell(
+                        size: cell,
+                        row: r,
+                        col: c,
+                        value: value(r, c),
+                        given: node.puzzle[r][c] != 0,
+                        feed: _isFeed(node, r, c),
+                        portal: portal != null && portal.cell[0] == r && portal.cell[1] == c,
+                        marks: marks?[r][c] ?? 0,
+                        selected: selected?.r == r && selected?.c == c,
+                        onTap: onTap,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_home) {
+      final chosen = deepLevel(_ladder.level);
+      return SudokuFamilyHome(
+        title: _title,
+        startKey: const Key('deep-start'),
+        lead: GameSetupLead(
+          slug: 'fractal-sudoku',
+          icon: Icons.layers_outlined,
+          preview: _setupField(),
+          previewHeight: 224,
+          trail: _homeRanked
+              ? LadderSetupTrail(
+                  ladder: _ladder,
+                  current: _ladder.level,
+                  onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+                )
+              : null,
+        ),
+        controls: [
+          SetupChoice<bool>(
+            label: L.t('mode'),
+            options: [
+              (true, L.t('sudokuModeLevels'), 'deep-mode-levels'),
+              (false, L.t('sudokuModeFree'), 'deep-mode-free'),
+            ],
+            value: _homeRanked,
+            onPick: (ranked) => setState(() => _homeRanked = ranked),
+          ),
+          const SizedBox(height: 12),
+          if (_homeRanked)
+            Text(
+              '${L.t('level')} ${_ladder.level} · ${L.t('deepPreset_${chosen.preset}')} · '
+              '${L.t(deepBandKeys[chosen.band])}',
+              key: const Key('deep-level-info'),
+              textAlign: TextAlign.center,
+            )
+          else ...[
+            RadioGroup<String>(
+              groupValue: _homePreset,
+              onChanged: (preset) {
+                if (preset != null) setState(() => _homePreset = preset);
+              },
+              child: Column(children: [
+                for (final preset in _presets.keys)
+                  RadioListTile<String>(
+                    key: Key('deep-preset-$preset'),
+                    value: preset,
+                    title: Text(L.t('deepPreset_$preset')),
+                    subtitle: Text(L.t('deepPresetDesc_$preset')),
+                  ),
+              ]),
+            ),
+            SetupChoice<int>(
+              label: L.t('difficultyLabel'),
+              options: [
+                for (var i = 0; i < deepBands.length; i++)
+                  (i, L.t(deepBandKeys[i]), 'deep-band-$i'),
+              ],
+              value: _homeBand,
+              onPick: (band) => setState(() => _homeBand = band),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(L.t('deepHowTo'), key: const Key('deep-howto'), textAlign: TextAlign.center),
+        ],
+        onStart: _startHome,
+      );
+    }
     final bank = _bank;
     final ready = bank != null && _seed.isNotEmpty;
     final node = ready ? _nodeAt(_path) : null;
@@ -683,48 +1026,22 @@ class _DeepScreenState extends State<DeepScreen> {
         if (bank == null) return const Center(child: CircularProgressIndicator());
         // Банк загружен, партии нет — открыто окно настройки, ждём человека, а не загрузку.
         if (!ready || node == null) return const SizedBox.shrink();
-        final pt = node.portal;
         return LayoutBuilder(
           builder: (context, c) {
             // Под доской — строка-подсказка веба (две строки мелким шрифтом).
             const hintH = 40.0;
             final avail = height - hintH;
             final side = (avail < c.maxWidth ? avail : c.maxWidth) - 8;
-            final cell = (side < 0 ? 0.0 : side) / deepN;
-            final board = Center(
-              child: SizedBox(
-                width: side < 0 ? 0 : side,
-                height: side < 0 ? 0 : side,
-                child: Column(
-                  children: [
-                    for (var r = 0; r < deepN; r++)
-                      SizedBox(
-                        height: cell,
-                        child: Row(
-                          children: [
-                            for (var col = 0; col < deepN; col++)
-                              _Cell(
-                                size: cell,
-                                row: r,
-                                col: col,
-                                value: deepValueAt(_nodeAt, _grids, _path, r, col),
-                                given: node.puzzle[r][col] != 0,
-                                feed: _isFeed(node, r, col),
-                                portal: pt != null && pt.cell[0] == r && pt.cell[1] == col,
-                                marks: _marks[_path]?[r][col] ?? 0,
-                                selected: _selected?.r == r && _selected?.c == col,
-                                onTap: _tap,
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            );
             return Column(
               children: [
-                board,
+                _fieldBoard(
+                  node: node,
+                  side: side < 0 ? 0 : side,
+                  value: (r, c) => deepValueAt(_nodeAt, _grids, _path, r, c),
+                  marks: _marks[_path],
+                  selected: _selected,
+                  onTap: _tap,
+                ),
                 SizedBox(
                   height: hintH,
                   child: Center(
@@ -764,7 +1081,11 @@ class _DeepScreenState extends State<DeepScreen> {
       toolbar: AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
-        child: _Toolbar(won: _won, onDigit: _place, onErase: _erase, onNext: _chooseAndStart),
+        child: _Toolbar(
+          won: _won, playedLevel: _level, onDigit: _place, onErase: _erase,
+          onNext: _nextRound, ladder: _ladder, owned: _owned, counted: _counted,
+          settled: _settled, wonScore: _wonScore,
+        ),
       ),
       pauseActions: [
         PauseAction(label: L.t('sdkNewGame'), icon: Icons.refresh, onPressed: _chooseAndStart),
@@ -800,12 +1121,13 @@ class _Cell extends StatelessWidget {
   /// Пометки карандаша клетки (битмаска); видны, пока в клетке нет цифры.
   final int marks;
   final bool selected;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final gc = GameColors.of(context);
+    final tap = onTap;
     return SizedBox(
       width: size,
       height: size,
@@ -816,8 +1138,8 @@ class _Cell extends StatelessWidget {
                 ? scheme.tertiaryContainer.withValues(alpha: 0.45)
                 : gc.cell,
         child: InkWell(
-          key: Key('cell_${row}_$col'),
-          onTap: () => onTap(row, col),
+          key: Key('${tap == null ? 'setup-' : ''}cell_${row}_$col'),
+          onTap: tap == null ? null : () => tap(row, col),
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border(
@@ -942,24 +1264,31 @@ class _Toolbar extends StatelessWidget {
     required this.onDigit,
     required this.onErase,
     required this.onNext,
+    this.playedLevel,
+    required this.ladder,
+    required this.owned,
+    required this.counted,
+    required this.settled,
+    this.wonScore,
   });
 
   final bool won;
   final void Function(int) onDigit;
   final VoidCallback onErase;
   final VoidCallback onNext;
+  final int? playedLevel;
+  final LevelLadder ladder;
+  final bool owned, counted, settled;
+  final int? wonScore;
 
   @override
   Widget build(BuildContext context) {
     if (won) {
-      return Padding(
-        padding: const EdgeInsets.all(12),
-        child: FilledButton.icon(
-          key: const Key('next'),
-          onPressed: onNext,
-          icon: const Icon(Icons.arrow_forward),
-          label: Text(L.t('sdkNewGame')),
-        ),
+      return sudokuFamilyResult(
+        ladder: ladder, won: true, counted: counted, settled: settled, owned: owned,
+        level: playedLevel, next: onNext,
+        score: wonScore == null ? null : '${L.t('score')}: $wonScore',
+        nextLabel: counted ? L.t('sdkNextLevel') : L.t('sdkNewGame'),
       );
     }
     return LayoutBuilder(

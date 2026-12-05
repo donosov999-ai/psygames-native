@@ -82,6 +82,7 @@ dependencies:
   share_plus: ^13.3.0
   file_picker: ^13.1.0
   url_launcher: ^6.3.2
+  http: 1.6.0
   ecosystem_account:
     path: ../packages/ecosystem_account
   ecosystem_cloud:
@@ -92,7 +93,6 @@ dependencies:
   flutter_secure_storage: 11.2.0
 
 dev_dependencies:
-  http: 1.6.0
   webview_flutter_platform_interface: ^2.15.1
   integration_test:
     sdk: flutter
@@ -143,6 +143,8 @@ flutter:
   shaders:
     - shaders/gem_palette.frag
   assets:
+    - assets/puzzle_pieces/
+    - assets/language_design/
     - assets/palette_pilot/
     # Игровая рамка «Авроры» — пилот Codex «стекло и камни» (31.10): подложки, фон, кнопки-шары;
     # наборы камней игр — вложенными каталогами (каждый каталог — своей строкой).
@@ -156,6 +158,7 @@ flutter:
     - assets/game_sfx_pilot/
     - assets/animation_pilot/
     - assets/levels/
+    - assets/mahjong_faces/
     - assets/number_run/
     - assets/number_run/env/
     - assets/digits/candy/
@@ -209,6 +212,7 @@ flutter:
     # Иконки игр «поле в миниатюре» для строк развилок — выгрузка веб-реестра
     # (flutter/tools/embed-game-icons.mjs), не править руками.
     - assets/game_icons/
+    - assets/profile_picker/
     # Isolated Aurora catalogue artwork. Classic and the source icon registry stay intact.
     - assets/hub_art/index.json
     - assets/hub_art/light/
@@ -252,7 +256,9 @@ flutter:
     - assets/proofreading/
     - assets/l10n/
     - assets/puzzles/
+    - assets/puzzles/previews/
     - assets/voice/
+    - assets/voice/phoneme-pairs/
     - assets/spatial/
     - assets/pause/
     - assets/eye_stereograms/

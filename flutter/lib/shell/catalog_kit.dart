@@ -86,6 +86,13 @@ class CatalogKit {
   String? iconFile(CatalogEntry e) =>
       ((icons['byNameKey'] as Map?)?[e.nameKey] ?? (icons['byRoute'] as Map?)?[e.route]) as String?;
 
+  Set<String> members(String route) => {
+    ...?catalog.hubMembership[route],
+    for (final layout in (hubs['layouts'] as Map? ?? const {}).values)
+      if (layout is Map && layout[route] is List)
+        ...((layout[route] as List).whereType<String>()),
+  };
+
   CatalogEntry? byRoute(String route) {
     for (final g in catalog.games) {
       if (g.route == route) return g;
@@ -104,7 +111,7 @@ class CatalogKit {
   }
 
   /// Плитка веба (`GameCard`) для записи каталога.
-  Widget tile(SharedState state, CatalogEntry g, {required Map<String, int> hubCount, required VoidCallback onTap}) =>
+  Widget tile(SharedState state, CatalogEntry g, {required Map<String, int> hubCount, required VoidCallback onTap, String? title}) =>
       // Под «Авророй» развилка с нарисованной картинкой — новая плитка; всё остальное прежнее.
       Builder(builder: (context) {
         final theme = Theme.of(context);
@@ -113,16 +120,16 @@ class CatalogKit {
             ? AuroraHubTile.assetFor(g.route, dark: theme.brightness == Brightness.dark)
             : null;
         if (aurora) {
-          return AuroraHubTile(asset: asset, title: g.name, hubCount: g.hub ? hubCount[g.route] : null, onTap: onTap,
+          return AuroraHubTile(asset: asset, title: title ?? g.name, hubCount: g.hub ? hubCount[g.route] : null, onTap: onTap,
             iconFile: iconFile(g), glyph: hubIcon(g.icon), starsCompleted: g.id == null ? 0 : starsCompleted(state, g.id!),
             showStars: g.id != null, description: g.desc, skill: g.skillKey == null ? '' : L.t(g.skillKey!));
         }
-        return _classicTile(state, g, hubCount: hubCount, onTap: onTap);
+        return _classicTile(state, g, hubCount: hubCount, onTap: onTap, title: title);
       });
 
-  Widget _classicTile(SharedState state, CatalogEntry g, {required Map<String, int> hubCount, required VoidCallback onTap}) =>
+  Widget _classicTile(SharedState state, CatalogEntry g, {required Map<String, int> hubCount, required VoidCallback onTap, String? title}) =>
       GameTile(
-        title: g.name,
+        title: title ?? g.name,
         description: g.desc,
         skill: g.skillKey == null ? '' : L.t(g.skillKey!),
         gradient: g.gradient.length >= 2 ? g.gradient : const [Color(0xFF667EEA), Color(0xFF764BA2)],

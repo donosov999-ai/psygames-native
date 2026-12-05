@@ -1,36 +1,46 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/game_colors.dart';
+import '../../shell/audio_host.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
+import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/voice.dart';
 import '../languages/bilingual.dart';
 import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
-import '../languages/json_asset.dart';
+import '../languages/learning_course.dart';
+import '../languages/learning_profile.dart';
+import '../languages/learning_setup.dart';
+import '../languages/pronunciation.dart';
+import '../languages/word_bank.dart';
+import 'appearance.dart';
 import 'model.dart';
 import 'typing.dart';
 
+const _pilot =
+    languageLearningPilot &&
+    !bool.fromEnvironment('PSYGAMES_LANGUAGE_SKIP_VOCAB_SRS');
+
 /// «Словарь SRS» — первый экран раздела «Языки» на Flutter.
 ///
-/// 🔴 ЗАЧЕМ ИМЕННО ЭТОТ ЭКРАН ПЕРВЫМ. Во-первых, он единственный в разделе не
-/// трогает озвучку — а замена озвучки в Flutter ещё не выбрана. Во-вторых, ровно
-/// на нём стоит 🔴-блокер с iOS (отчёт e0ad9f91, 18.09.2026): правая колонка
+/// На исходном экране был блокер на iOS (отчёт e0ad9f91, 18.09.2026): правая колонка
 /// шапки и нижний ряд ответов уходили за край экрана, и партию нельзя было
 /// закончить. Здесь этого класса беды нет по устройству каркаса: счётчики живут
 /// в `Wrap` (переносятся, а не вылезают), название — в `Expanded` с многоточием,
 /// а ряд ответов прибит снизу самим `GameShell`.
-///
-/// ⚠️ ЧЕГО ПОКА НЕТ (переносится следующим заходом, поэтому перехват маршрута
-/// НЕ ВКЛЮЧЁН — человек по-прежнему открывает веб-версию со всеми режимами):
-///   · ответ ПЕЧАТЬЮ (`typing`) — извлечение из памяти вместо узнавания;
-///   · билингво — две колоды вперемешку с раскладкой по ряду чередования.
 ///
 /// Правила и их сверка с живым TS — в `model.dart` и `test/vocab_srs_test.dart`.
 
@@ -52,6 +62,13 @@ enum VocabDirection { recognize, recall, typing }
 
 enum VocabPhase { config, playing, result }
 
+typedef _SessionQueue = ({
+  List<CardRef> cards,
+  Map<String, List<({String base, String target})>> pools,
+  int switches,
+});
+typedef _SpokenWord = ({String text, String lang});
+
 /// Сколько новых слов за подход — те же четыре значения, что в веб-версии.
 const List<int> vocabNewLimits = [5, 10, 20, 30];
 
@@ -68,6 +85,7 @@ class VocabSrsScreen extends StatefulWidget {
     this.vocabOverride,
     this.storeOverride,
     this.random,
+    this.voice,
   });
 
   final SharedState state;
@@ -82,6 +100,7 @@ class VocabSrsScreen extends StatefulWidget {
   final DeckStore? storeOverride;
 
   final double Function()? random;
+  final VoiceLayer? voice;
 
   @override
   State<VocabSrsScreen> createState() => _VocabSrsScreenState();
@@ -89,13 +108,27 @@ class VocabSrsScreen extends StatefulWidget {
 
 class _VocabSrsScreenState extends State<VocabSrsScreen> {
   late LevelLadder _runs;
-  late final _feedback = AnswerFeedback(widget.state);
-  List<VocabEntry>? _vocab;
+  late final SharedPreferences _preferences;
+  late final String _settingsKey;
+  late final Map<String, String> _preset;
+  late final bool _autostart;
+  late final bool _temporarySettings;
+  late final _feedback = AnswerFeedback(
+    widget.state,
+    adapter: spokenAnswerFeedback,
+  );
+  WordBank? _wordBank;
+  List<VocabEntry> get _vocab => _wordBank?.core ?? const [];
   LangNames _names = LangNames.empty;
 
   VocabPhase _phase = VocabPhase.config;
   String _targetLang = 'es';
   int _newLimit = 10;
+  String? _learningRun;
+  late final _learning = LearningStore(
+    widget.state,
+    now: () => DateTime.fromMillisecondsSinceEpoch(_now),
+  );
   VocabDirection _direction = VocabDirection.recognize;
 
   /// Режим билингво: две колоды вперемешку в одной партии.
@@ -104,6 +137,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   /// Второй язык, КАК ЕГО ВЫБРАЛ человек. Настоящий второй — [_second]: он
   /// гарантированно не совпадает ни с первым, ни с родным.
   String _wantedSecond = 'es';
+  bool _autoPronounce = false;
+  bool _pronounceBoth = false;
 
   List<CardRef> _queue = [];
   int _idx = 0;
@@ -112,8 +147,21 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   int _correct = 0;
   int _wrong = 0;
   int _shownAtMs = 0;
-  Timer? _next;
   SrsStats? _stats;
+  Future<CardRef?>? _setupCard;
+  bool _starting = false;
+  bool _finishing = false;
+  bool _hasNext = false;
+  int? _completedLevel;
+  bool _countedWin = false;
+  int? _nextReviewAt;
+  WordPronunciations _ipa = const {};
+  VoiceLayer? _voice;
+  int _voiceTicket = 0;
+  int? _speakingTicket;
+  Future<void>? _voiceStop;
+  String? _voiceMessage;
+  bool _reviewReady = false;
 
   /// Набор ответа: живёт ровно одну карточку.
   TypingState? _typing;
@@ -123,7 +171,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   /// отвлекающих — по языку карточки: у английского и испанского расписание
   /// повторов своё, и оценка, ушедшая не в ту колоду, вернула бы карточку по
   /// чужому графику. Отвлекающие из чужого языка сделали бы ответ очевидным.
-  final Map<String, VocabSrs> _engines = {};
+  final Map<(String, String?), VocabSrs> _engines = {};
+  int _statsRequest = 0;
   Map<String, List<({String base, String target})>> _pools = const {};
 
   /// Сколько раз язык НА САМОМ ДЕЛЕ сменился за партию (0 вне билингво).
@@ -135,30 +184,55 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   int _rtSum = 0;
   int _typosTotal = 0;
   int _reviewsDone = 0;
-  final Set<String> _newLearned = {};
+  final Set<WordId> _newLearned = {};
+  final Set<WordId> _retried = {};
 
   int get _now =>
       (widget.clock ?? () => DateTime.now().millisecondsSinceEpoch)();
 
-  /// Язык интерфейса — он же базовый язык колоды.
-  ///
-  /// Берётся готовым геттером моста, а не чтением ключа руками: язык веб-сторона
-  /// держит под ГОЛЫМ `language`, без приставки `psygames_`, и мост возит его
-  /// через поимённое исключение [SharedState.extraKeys]. Гейт
-  /// `flutter/test/bridge_carries_every_web_key_test.dart` сторожит, что ни один
-  /// ключ веб-стороны не остался за границей.
-  String get _baseLang => widget.state.language;
+  /// Learning profiles can change the translation language independently of
+  /// the interface; legacy decks still use the interface language.
+  String get _baseLang =>
+      _pilot ? learningAnchor(widget.state) : widget.state.language;
 
-  String get _second => secondNotFirst(_baseLang, _targetLang, _wantedSecond);
+  String? get _second {
+    final choices = _langs.where((l) => l != _targetLang);
+    if (choices.contains(_wantedSecond)) return _wantedSecond;
+    return choices.firstOrNull;
+  }
 
   List<String> get _langsInPlay =>
-      _bilingual ? [_targetLang, _second] : [_targetLang];
+      _bilingual ? [_targetLang, _second!] : [_targetLang];
   bool get _dualRecognition =>
       _bilingual && _direction == VocabDirection.recognize;
+
+  String? get _bilingualCaption {
+    final second = _second;
+    if (second == null) return null;
+    final firstName = _names.name(_targetLang);
+    final secondName = _names.name(second);
+    final baseName = _names.name(_baseLang);
+    return _direction == VocabDirection.recognize
+        ? '$firstName + $secondName → $baseName'
+        : '$baseName → $firstName / $secondName';
+  }
 
   @override
   void initState() {
     super.initState();
+    // Local UI preferences, not part of the WebView/cloud progress snapshot.
+    _settingsKey = 'device_vocab_srs_settings_${widget.state.activeProfile}';
+    _preset = GamePreset.params;
+    _autostart = GamePreset.autostart;
+    _temporarySettings =
+        _autostart ||
+        [
+          'targetLang',
+          'newLimit',
+          'direction',
+          bilingualKey,
+          'lang2',
+        ].any(_preset.containsKey);
     _runs = LevelLadder(
       gameId: 'vocab_srs',
       store: SharedLevelStore(widget.state),
@@ -168,86 +242,356 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
 
   @override
   void dispose() {
-    _next?.cancel();
+    _stopVoice();
     unawaited(_feedback.dispose());
     super.dispose();
   }
 
   Future<void> _boot() async {
+    _preferences = await SharedPreferences.getInstance();
     await _runs.load();
-    final vocab =
-        widget.vocabOverride ??
-        [
-          for (final e in await loadJsonAsset(
-            'assets/vocab/translation-vocab.json',
-          ) as List<dynamic>)
-            (e as Map).map((k, v) => MapEntry('$k', '$v')),
-        ];
+    final override = widget.vocabOverride;
+    final legacy = override == null
+        ? await loadWordBank()
+        : WordBank(core: override);
+    final WordBank bank;
+    if (_pilot && override == null) {
+      await _learning.loadCourse();
+      bank = WordBank(
+        core: await loadLearningVocabulary(),
+        extension: legacy.extension,
+      );
+    } else {
+      bank = legacy;
+    }
     final names = await LangNames.load();
+    final ipa = await loadWordPronunciations();
     if (!mounted) return;
+    final saved = _temporarySettings
+        ? const <String, Object?>{}
+        : _loadSettings();
     setState(() {
       _names = names;
-      _vocab = vocab;
+      _wordBank = bank;
+      _ipa = ipa;
       // 🔴 НАСТРОЙКИ ШАГА ЗАРЯДКИ — ИЗ АДРЕСА, КАК В ВЕБЕ (`useGamePreset`).
       // Языковая зарядка открывает словарь с `?targetLang=…&bilingual=1&lang2=…`;
       // без этого шаг зарядки открылся бы с настройками по умолчанию, и «два языка
       // вперемешку» молча стали бы одним. Умолчание языка — как в веб-версии:
       // англичанину испанский, остальным английский.
-      _targetLang = GamePreset.str(
-        'targetLang',
-        _baseLang == 'en' ? 'es' : 'en',
-      );
-      _newLimit = GamePreset.num('newLimit', 10);
-      _direction = switch (GamePreset.str('direction', 'recognize')) {
+      final defaultLang = _baseLang == 'en' ? 'es' : 'en';
+      final target = _preset['targetLang'] ?? saved['targetLang'];
+      _targetLang = target is String && _langs.contains(target)
+          ? target
+          : _langs.contains(defaultLang)
+          ? defaultLang
+          : _langs.firstOrNull ?? defaultLang;
+      final limit = _preset.containsKey('newLimit')
+          ? int.tryParse(_preset['newLimit']!)
+          : saved['newLimit'];
+      _newLimit = limit is int && vocabNewLimits.contains(limit) ? limit : 10;
+      _direction = switch (_preset['direction'] ?? saved['direction']) {
         'recall' => VocabDirection.recall,
         'typing' => VocabDirection.typing,
         _ => VocabDirection.recognize,
       };
-      _bilingual = GamePreset.str(bilingualKey) == '1';
-      _wantedSecond = GamePreset.str('lang2', pairFor(_baseLang)[1]);
+      final second = _preset['lang2'] ?? saved['lang2'];
+      _wantedSecond = second is String && _langs.contains(second)
+          ? second
+          : pairFor(_baseLang)[1];
+      final bilingual = _preset[bilingualKey] ?? saved[bilingualKey];
+      _bilingual =
+          _second != null &&
+          (bilingual == true || bilingual == 'true' || bilingual == '1');
+      _autoPronounce = saved['autoPronounce'] == true;
+      _pronounceBoth = saved['pronounceBoth'] == true;
     });
+    _refreshSetupPreview();
     await _refreshStats();
     // Уровень уже загружен — только теперь можно стартовать сам: иначе автостарт
     // («Вызов дня», шаг зарядки) сыграл бы первый подход человеку с двенадцатым.
-    if (mounted && GamePreset.autostart) await _start();
+    if (mounted && _autostart) await _start();
+  }
+
+  void _stopVoice() {
+    _voiceTicket++;
+    final wasSpeaking = _speakingTicket != null;
+    _speakingTicket = null;
+    final voice = _voice;
+    if (wasSpeaking && voice != null) {
+      final previous = _voiceStop;
+      _voiceStop = _cancelVoice(voice, previous);
+    }
+  }
+
+  Future<void> _cancelVoice(VoiceLayer voice, Future<void>? previous) async {
+    try {
+      await previous;
+      await voice.cancel().timeout(const Duration(milliseconds: 750));
+    } catch (_) {
+      // Cancelling an optional audio aid must not stop a round.
+    }
+  }
+
+  Future<void> _speak(String word, String lang) =>
+      _speakWords([(text: word, lang: lang)]);
+
+  Future<void> _speakWords(List<_SpokenWord> words) async {
+    _stopVoice();
+    final ticket = _voiceTicket;
+    final route = ModalRoute.of(context);
+    bool current() =>
+        mounted && ticket == _voiceTicket && (route?.isCurrent ?? true);
+    setState(() => _voiceMessage = null);
+    try {
+      final voice = _voice ??=
+          widget.voice ?? await AudioHost.voice(widget.state);
+      if (!current()) return;
+      await _voiceStop;
+      if (!current()) return;
+      _speakingTicket = ticket;
+      var missed = false;
+      for (final word in words) {
+        if (!current()) return;
+        final spoken = await voice.speak(
+          word.text,
+          word.lang,
+          stillCurrent: current,
+          requireSystemVoice: true,
+        );
+        missed |= !spoken;
+      }
+      if (missed && current()) {
+        setState(
+          () => _voiceMessage = L.t(
+            voice.soundOn() ? 'srsPronunciationUnavailable' : 'voiceSoundOff',
+          ),
+        );
+      }
+    } catch (_) {
+      if (current()) {
+        setState(() => _voiceMessage = L.t('srsPronunciationUnavailable'));
+      }
+    } finally {
+      if (_speakingTicket == ticket) _speakingTicket = null;
+    }
+  }
+
+  void _scheduleAutoVoice(CardRef card) {
+    if (!_autoPronounce || _temporarySettings || !appSoundOn(widget.state)) {
+      return;
+    }
+    final first = _langOf(card);
+    final words = <_SpokenWord>[
+      if (wordPronunciationLanguages.contains(first) &&
+          (_pronounceBoth || first == _targetLang))
+        (text: card.target, lang: first),
+      if (_pronounceBoth &&
+          card.secondTarget != null &&
+          wordPronunciationLanguages.contains(card.secondLang))
+        (text: card.secondTarget!, lang: card.secondLang!),
+    ];
+    if (words.isEmpty) return;
+    final ticket = _voiceTicket;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          ticket == _voiceTicket &&
+          _phase == VocabPhase.playing &&
+          _idx < _queue.length &&
+          identical(_queue[_idx], card) &&
+          (ModalRoute.of(context)?.isCurrent ?? true)) {
+        unawaited(_speakWords(words));
+      }
+    });
+  }
+
+  Map<String, Object?> _loadSettings() {
+    final raw = _preferences.getString(_settingsKey);
+    if (raw == null) return const {};
+    try {
+      final value = jsonDecode(raw);
+      return value is Map<String, Object?> ? value : const {};
+    } on FormatException {
+      return const {};
+    }
+  }
+
+  void _changeSettings(
+    VoidCallback change, {
+    bool affectsBank = false,
+    bool affectsQueue = false,
+  }) {
+    if (_starting) return;
+    setState(change);
+    if (affectsBank) unawaited(_refreshStats());
+    if (affectsBank || affectsQueue) _refreshSetupPreview();
+    if (_temporarySettings) return;
+    unawaited(_saveSettings());
+  }
+
+  Future<void> _saveSettings() async {
+    try {
+      final written = await _preferences.setString(
+        _settingsKey,
+        jsonEncode({
+          'targetLang': _targetLang,
+          'lang2': _wantedSecond,
+          bilingualKey: _bilingual,
+          'newLimit': _newLimit,
+          'direction': _direction.name,
+          'autoPronounce': _autoPronounce,
+          'pronounceBoth': _pronounceBoth,
+        }),
+      );
+      if (!written) throw StateError('SRS preferences were not saved');
+    } catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'SRS settings',
+        ),
+      );
+    }
   }
 
   List<String> get _langs {
-    final v = _vocab;
+    final v = _wordBank?.core;
     if (v == null || v.isEmpty) return const [];
     return [
       for (final k in v.first.keys)
-        if (k != 'cat' && k != _baseLang) k,
+        if (L.locales.contains(k) && k != _baseLang) k,
     ];
   }
 
-  VocabSrs _engineFor(String lang) => _engines.putIfAbsent(
-    lang,
-    () => VocabSrs(
-      vocab: _vocab ?? const [],
-      baseLang: _baseLang,
-      targetLang: lang,
-      store: widget.storeOverride ?? SharedDeckStore(widget.state),
-      nowMs: () => _now,
-      random: widget.random,
-    ),
-  );
-
-  Future<void> _refreshStats() async {
-    final s = await _engineFor(_targetLang).getStats();
-    if (mounted) setState(() => _stats = s);
+  VocabSrs _engineFor(String lang) {
+    final paired = _dualRecognition
+        ? (lang == _targetLang ? _second : _targetLang)
+        : null;
+    return _engines.putIfAbsent(
+      (lang, paired),
+      () => VocabSrs(
+        vocab:
+            _wordBank
+                ?.forLanguages({_baseLang, lang, ?paired}, interleave: true)
+                .where(
+                  (row) =>
+                      row[_baseLang] != row[lang] &&
+                      (paired == null || row[_baseLang] != row[paired]),
+                )
+                .toList() ??
+            const [],
+        baseLang: _baseLang,
+        targetLang: lang,
+        store:
+            widget.storeOverride ??
+            (_pilot ? _learning.decks : SharedDeckStore(widget.state)),
+        nowMs: () => _now,
+        random: widget.random,
+      ),
+    );
   }
 
-  Future<void> _start() async {
-    _next?.cancel();
-    _feedback.clear();
-    _engines.clear();
+  String? get _learningStatus {
+    if (!_pilot) return null;
+    final profile = _learning.read(_targetLang);
+    final now = DateTime.fromMillisecondsSinceEpoch(_now);
+    final active = profile.activeCount;
+    final fresh = profile.introducedToday(now);
+    final due = profile.pilotSummary(now).due;
+    return [
+      ?learningBandStatus(_learning, _targetLang, profile),
+      L.f('pgStudyLearningDueNewToday', {
+        'value1': '$active',
+        'value2': '$due',
+        'value3': '$fresh',
+        'value4': '$dailyWordLimit',
+      }),
+    ].join('\n');
+  }
+
+  Future<void> _refreshStats() async {
+    final request = ++_statsRequest;
+    final lang = _targetLang;
+    final s = await _engineFor(lang).getStats();
+    if (mounted && request == _statsRequest) setState(() => _stats = s);
+  }
+
+  void _refreshSetupPreview() {
+    if (!showPersonalGameHome(_wordBank != null)) return;
+    // Read the same queue as Start. Do not prepare/grade its first card,
+    // reserve a learning slot, run pronunciation or start session clocks.
+    final preview = _buildSessionQueue().then(
+      (queue) => queue.cards.firstOrNull,
+    );
+    setState(() {
+      _setupCard = preview;
+    });
+  }
+
+  Future<_SessionQueue> _buildSessionQueue({String? learningRun}) async {
+    // Freeze the settings of this read. A new preview may be requested while
+    // this one is still awaiting the saved deck.
     final langs = _langsInPlay;
+    final primary = _targetLang;
+    final baseLang = _baseLang;
+    final limit = _newLimit;
+    final vocabulary = _vocab;
+    final engines = {for (final lang in langs) lang: _engineFor(lang)};
+    final pairedWords = _dualRecognition
+        ? {for (final word in engines[primary]!.vocab) 'v:${word['en']}': word}
+        : null;
     final byLang = <String, List<CardRef>>{};
     final pools = <String, List<({String base, String target})>>{};
-    for (final l in langs) {
-      final q = await _engineFor(l).buildQueue(_newLimit);
+    for (final (index, l) in langs.indexed) {
+      final engine = engines[l]!;
+      final q = await engine.buildQueue(limit, includeAllNew: _pilot);
       pools[l] = q.pool;
+      if (_pilot) {
+        // Personal cards have one target language, not a translated pair.
+        // Leave them in the single-language decks without taking pair slots.
+        final due = [
+          for (final card in q.due)
+            if (pairedWords?.containsKey(card.id) ?? true) card,
+        ];
+        final all = {
+          for (final card in await engine.learningCards())
+            if (pairedWords?.containsKey(card.id) ?? true)
+              studyCardId(baseLang, card.id): card,
+        };
+        // The shared curriculum may recommend an active word from another
+        // game, but must not pull a card forward in this pair's SRS schedule.
+        final eligible = {
+          for (final card in [...due, ...q.fresh])
+            if (pairedWords?.containsKey(card.id) ?? true)
+              studyCardId(baseLang, card.id),
+        };
+        var ids = _learning.select(
+          l,
+          vocabulary,
+          eligible: eligible,
+          personal: all.keys.where((id) => id.startsWith('own:')),
+          newLimit: _learning.newWordLimit(langs.length, index, learningRun),
+        );
+        // A direction-specific review may be due even if that word was
+        // practiced more recently through a different translation language.
+        ids = {
+          ...due.map((card) => studyCardId(baseLang, card.id)),
+          ...ids,
+        }.toList();
+        final profile = _learning.read(l);
+        byLang[l] = [
+          for (final id in ids.take(12))
+            CardRef(
+              id: all[id]!.id,
+              base: all[id]!.base,
+              target: all[id]!.target,
+              isNew: !profile.words.containsKey(id),
+              lang: l,
+            ),
+        ];
+        continue;
+      }
       byLang[l] = [
         for (final c in [...q.due, ...q.fresh]) c.withLang(l),
       ];
@@ -255,58 +599,134 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
 
     List<CardRef> cards;
     var switches = 0;
-    if (_dualRecognition) {
-      cards = _combineDual(byLang);
-    } else if (_bilingual) {
+    if (pairedWords != null) {
+      final paired = _combineDual(
+        byLang,
+        pairedWords,
+        primary: primary,
+        secondLang: langs[1],
+        baseLang: baseLang,
+      );
+      cards = _pilot ? paired.take(12).toList() : paired;
+    } else if (langs.length > 1) {
       final total = byLang.values.fold<int>(0, (n, v) => n + v.length);
-      final spread = spreadByRow(byLang, total, langs);
+      final spread = spreadByRow(
+        byLang,
+        _pilot && total > 12 ? 12 : total,
+        langs,
+      );
       cards = [for (final x in spread.items) x.item];
       switches = spread.switches;
     } else {
-      cards = byLang[_targetLang] ?? const [];
+      cards = byLang[primary] ?? const [];
     }
 
-    if (!mounted) return;
-    if (cards.isEmpty) {
-      await _refreshStats();
-      if (mounted) setState(() => _phase = VocabPhase.result);
-      return;
+    return (cards: cards, pools: pools, switches: switches);
+  }
+
+  Future<void> _start() async {
+    if (_starting || _phase == VocabPhase.playing) return;
+    setState(() => _starting = true);
+    try {
+      _feedback.clear();
+      _engines.clear();
+      _learningRun = _pilot ? learningWorkoutId(_bilingual) : null;
+      if (_pilot &&
+          !await prepareLearning(
+            context: context,
+            store: _learning,
+            languages: _langsInPlay,
+            anchor: _baseLang,
+            vocabulary: _vocab,
+            names: _names,
+            auto: _autostart,
+          )) {
+        return;
+      }
+      if (!mounted) return;
+      final q = await _buildSessionQueue(learningRun: _learningRun);
+      if (!mounted) return;
+      if (q.cards.isEmpty) {
+        if (_pilot) showLearningEmpty(context);
+        await _showResult(hasNext: false);
+        return;
+      }
+      setState(() {
+        _pools = q.pools;
+        _switches = q.switches;
+        _queue = q.cards;
+        _idx = 0;
+        _correct = 0;
+        _wrong = 0;
+        _picked = null;
+        _answers = 0;
+        _rtSum = 0;
+        _typosTotal = 0;
+        _reviewsDone = 0;
+        _newLearned.clear();
+        _retried.clear();
+        _startMs = _now;
+        _phase = VocabPhase.playing;
+        _prepare(q.cards.first);
+        _shownAtMs = _now;
+      });
+      if (_direction == VocabDirection.recognize) {
+        _scheduleAutoVoice(q.cards.first);
+      }
+    } finally {
+      if (mounted) setState(() => _starting = false);
     }
+  }
+
+  Future<void> _showResult({
+    int? completedLevel,
+    required bool hasNext,
+    bool countedWin = false,
+  }) async {
+    final stats = await Future.wait([
+      for (final lang in _langsInPlay) _engineFor(lang).getStats(),
+    ]);
+    if (!mounted) return;
+    final dates = stats.map((s) => s.nextDueAt).whereType<int>();
+    final next = dates.isEmpty ? null : dates.reduce((a, b) => a < b ? a : b);
     setState(() {
-      _pools = pools;
-      _switches = switches;
-      _queue = cards;
-      _idx = 0;
-      _correct = 0;
-      _wrong = 0;
-      _picked = null;
-      _answers = 0;
-      _rtSum = 0;
-      _typosTotal = 0;
-      _reviewsDone = 0;
-      _newLearned.clear();
-      _startMs = _now;
-      _phase = VocabPhase.playing;
-      _prepare(cards.first);
-      _shownAtMs = _now;
+      _stats = stats.first;
+      _nextReviewAt = next;
+      _hasNext = hasNext;
+      _completedLevel = completedLevel;
+      _countedWin = countedWin;
+      _phase = VocabPhase.result;
     });
   }
 
-  List<CardRef> _combineDual(Map<String, List<CardRef>> byLang) {
-    final first = byLang[_targetLang] ?? const [];
-    final second = byLang[_second] ?? const [];
+  List<CardRef> _combineDual(
+    Map<String, List<CardRef>> byLang,
+    Map<String, VocabEntry> pairedWords, {
+    required String primary,
+    required String secondLang,
+    required String baseLang,
+  }) {
+    final first = byLang[primary] ?? const [];
+    final second = byLang[secondLang] ?? const [];
     final firstById = {for (final c in first) c.id: c};
     final secondById = {for (final c in second) c.id: c};
-    final ids = <String>[
-      ...firstById.keys,
-      ...secondById.keys.where((id) => !firstById.containsKey(id)),
-    ];
+    final ids = _pilot
+        ? {
+            for (final row in spreadByRow(
+              byLang,
+              first.length + second.length,
+              [primary, secondLang],
+            ).items)
+              row.item.id,
+          }
+        : {...firstById.keys, ...secondById.keys};
     final out = <CardRef>[];
     for (final id in ids) {
       final a = firstById[id], b = secondById[id];
-      final base = a?.base ?? b?.base ?? _wordFor(id, _baseLang) ?? '';
-      final firstTarget = a?.target ?? _wordFor(id, _targetLang) ?? '';
-      final secondTarget = b?.target ?? _wordFor(id, _second) ?? '';
+      final pair = pairedWords[id];
+      final base = pair?[baseLang] ?? a?.base ?? b?.base ?? '';
+      final firstTarget = pair?[primary] ?? a?.target ?? '';
+      final secondTarget = pair?[secondLang] ?? b?.target ?? '';
       if (base.isEmpty || firstTarget.isEmpty || secondTarget.isEmpty) continue;
       out.add(
         CardRef(
@@ -314,30 +734,41 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
           base: base,
           target: firstTarget,
           isNew: (a?.isNew ?? false) || (b?.isNew ?? false),
-          lang: _targetLang,
+          lang: primary,
           secondTarget: secondTarget,
-          secondLang: _second,
+          secondLang: secondLang,
+          // A displayed translation does not pull a future SRS review
+          // forward or consume a second language's new-word budget.
+          reviewLanguages: _pilot
+              ? {if (a != null) primary, if (b != null) secondLang}
+              : null,
         ),
       );
     }
     return out;
   }
 
-  String? _wordFor(String id, String lang) {
-    if (!id.startsWith('v:')) return null;
-    final en = id.substring(2);
-    for (final word in _vocab ?? const <VocabEntry>[]) {
-      if (word['en'] == en) return word[lang];
-    }
-    return null;
-  }
-
   String _langOf(CardRef card) => card.lang ?? _targetLang;
+
+  WordId _studyWord(CardRef card, [String? lang]) =>
+      (lang: lang ?? _langOf(card), id: studyCardId(_baseLang, card.id));
+
+  Set<String> _reviewLanguages(CardRef card) =>
+      card.reviewLanguages ?? {_langOf(card), ?card.secondLang};
 
   /// Что показать под карточкой: варианты ответа или поле набора.
   void _prepare(CardRef card) {
+    _reviewReady = false;
+    _voiceMessage = null;
+    if (_pilot) {
+      for (final lang in _reviewLanguages(card)) {
+        unawaited(_learning.show(_studyWord(card, lang), runId: _learningRun));
+      }
+    }
     if (_direction == VocabDirection.typing) {
-      _typing = TypingState.create([card.target], nowMs: () => _now);
+      _typing = _pilot
+          ? null
+          : TypingState.create([card.target], nowMs: () => _now);
       _typos = 0;
       _options = const [];
     } else {
@@ -351,9 +782,21 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     final right = _direction == VocabDirection.recognize
         ? card.base
         : card.target;
+    final alternateAnswers = <String>{};
+    final secondLang = card.secondLang;
+    if (secondLang != null) {
+      for (final p in _pools[secondLang] ?? const []) {
+        if (p.target == card.secondTarget) alternateAnswers.add(p.base);
+      }
+    }
     final words = [
       for (final p in pool)
-        _direction == VocabDirection.recognize ? p.base : p.target,
+        // Several words can have the same translation. Do not offer a second
+        // valid answer just because the bank stores it on another card.
+        if (_direction == VocabDirection.recognize
+            ? p.target != card.target && !alternateAnswers.contains(p.base)
+            : p.base != card.base)
+          _direction == VocabDirection.recognize ? p.base : p.target,
     ];
     return _engineFor(_langOf(card)).buildOptions(right, words);
   }
@@ -363,7 +806,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     _rtSum += rt;
     if (!correct) return;
     if (card.isNew) {
-      _newLearned.add(card.id);
+      _newLearned.add((lang: _pilot ? _langOf(card) : '', id: card.id));
     } else {
       _reviewsDone += 1;
     }
@@ -379,6 +822,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         : card.target;
     final rt = _now - _shownAtMs;
     final correct = option == right;
+    _stopVoice();
 
     setState(() {
       _picked = option;
@@ -391,43 +835,34 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     _countAnswer(card, correct: correct, rt: rt);
 
     var queue = _queue;
-    if (!correct) {
+    if (!correct &&
+        (!_pilot || _retried.add((lang: _langOf(card), id: card.id)))) {
       queue = [..._queue];
       queue.insert(
         (_idx + vocabRetryOffset).clamp(0, queue.length),
-        CardRef(
-          id: card.id,
-          base: card.base,
-          target: card.target,
-          isNew: card.isNew,
-          lang: card.lang,
-          secondTarget: card.secondTarget,
-          secondLang: card.secondLang,
-        ),
+        card.withLang(_langOf(card)),
       );
       if (mounted) setState(() => _queue = queue);
     }
 
     final grade = gradeFromAnswer(correct: correct, rtMs: rt);
+    final languages = _reviewLanguages(card);
     final grading = Future.wait([
-      _engineFor(_langOf(card)).gradeCard(card.id, grade),
-      if (_dualRecognition)
-        _engineFor(card.secondLang!).gradeCard(card.id, grade),
+      for (final lang in languages) _engineFor(lang).gradeCard(card.id, grade),
     ]);
     await _feedback.show(option, right, right: correct);
     await grading;
-    if (!mounted || _picked != option) return;
-    final next = _idx + 1;
-    if (next >= queue.length) {
-      _finish();
-      return;
+    if (_pilot) {
+      for (final lang in languages) {
+        await _learning.answer(
+          _studyWord(card, lang),
+          WordEvidence.recognition,
+          correct,
+        );
+      }
     }
-    setState(() {
-      _idx = next;
-      _picked = null;
-      _prepare(queue[next]);
-      _shownAtMs = _now;
-    });
+    if (!mounted || _picked != option) return;
+    await _answerChecked(card);
   }
 
   /// Нажатие клавиши при печати ответа.
@@ -453,24 +888,67 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     setState(() {});
     if (!r.finished) return;
 
+    await _completeTypedAnswer(true);
+  }
+
+  Future<void> _submitRecall(String? response) async {
+    if (_picked != null || _feedback.busy || _phase != VocabPhase.playing) {
+      return;
+    }
+    String comparable(String text) =>
+        text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    if (response != null && comparable(response).isEmpty) return;
+    await _completeTypedAnswer(
+      response != null &&
+          comparable(response) == comparable(_queue[_idx].target),
+    );
+  }
+
+  Future<void> _completeTypedAnswer(bool correct) async {
     final card = _queue[_idx];
     final rt = _now - _shownAtMs;
     setState(() {
       _picked = card.target;
-      _correct += 1;
+      if (correct) {
+        _correct += 1;
+      } else {
+        _wrong += 1;
+      }
     });
-    _countAnswer(card, correct: true, rt: rt);
+    _countAnswer(card, correct: correct, rt: rt);
     _typosTotal += _typos;
-    final grading = _engineFor(_langOf(card)).gradeCard(
-      card.id,
-      _typos == 0 && rt < vocabEasyRtMs * 3 ? Grade.easy : Grade.good,
-    );
-    await _feedback.show('typing', 'typing');
+    final grade = !correct
+        ? Grade.again
+        : (_typos == 0 && rt < vocabEasyRtMs * 3 ? Grade.easy : Grade.good);
+    final grading = _engineFor(_langOf(card)).gradeCard(card.id, grade);
+    await _feedback.show('typing', 'typing', right: correct);
     await grading;
+    if (_pilot) {
+      await _learning.answer(_studyWord(card), WordEvidence.recall, correct);
+    }
     if (!mounted || _picked != card.target) return;
+    await _answerChecked(card);
+  }
+
+  Future<void> _answerChecked(CardRef card) async {
+    // In an ordinary recall/typing round the answer stays readable and
+    // replayable after grading. Timed/playlist launches keep their cadence.
+    if (_direction != VocabDirection.recognize &&
+        !_autostart &&
+        wordPronunciationLanguages.contains(_langOf(card))) {
+      setState(() => _reviewReady = true);
+      _scheduleAutoVoice(card);
+      return;
+    }
+    await _advanceCard();
+  }
+
+  Future<void> _advanceCard() async {
+    _stopVoice();
+    if (_reviewReady) setState(() => _reviewReady = false);
     final next = _idx + 1;
     if (next >= _queue.length) {
-      _finish();
+      await _finish();
       return;
     }
     setState(() {
@@ -479,28 +957,47 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       _prepare(_queue[next]);
       _shownAtMs = _now;
     });
+    if (_direction == VocabDirection.recognize) {
+      _scheduleAutoVoice(_queue[next]);
+    }
   }
 
   Future<void> _finish() async {
-    _next?.cancel();
-    final doneRun = _runs.level;
+    if (_finishing) return;
+    _finishing = true;
+    try {
+      final played = _runs.level;
+      final counted = await _recordRound(played);
+      if (!mounted) return;
+      final next = await _buildSessionQueue(learningRun: _learningRun);
+      if (!mounted) return;
+      await _showResult(
+        completedLevel: played,
+        hasNext: next.cards.isNotEmpty,
+        countedWin: counted,
+      );
+    } finally {
+      _finishing = false;
+    }
+  }
+
+  Future<bool> _recordRound(int doneRun) {
     // 🔴 ОТЧЁТ О ПАРТИИ — ОДИН, И ШЛЁТ ЕГО ЛЕСТНИЦА. `LevelLadder.win()` сама
     // отдаёт партию в веб-половину (шаг зарядки, статистика, токены, серия дней).
     // Первая редакция слала ещё и свой отчёт — проба поймала ДВЕ партии на одну
     // игру: шаг зарядки двигался бы дважды, статистика удваивалась.
     //
-    // Подход доведён до конца — счётчик прохождений растёт. Это НЕ ступень
-    // сложности: трудность задаёт расписание повторов. ⚠️ В шаге зарядки счётчик
-    // НЕ растёт — так решила оболочка для всех игр (`GamePreset.isPreset` в
-    // `LevelLadder.win`); веб-версия считала и шаги зарядки. Партия при этом всё
-    // равно уходит в статистику.
+    // Повтор и изучение одинаково попадают в статистику и сохраняют расписание
+    // карточек, но обычный повтор не открывает уровень и не начисляет звёзды.
+    // У отдельной лестницы прогрессивной зарядки сохраняется прежний контракт.
     //
     // Поля `details` — те же, что пишет веб-версия, до имени. `passed` не пишем
     // НАМЕРЕННО, как и веб: провала у подхода нет.
-    await _runs.win(
+    return _runs.win(
       score: _correct,
       timeSeconds: ((_now - _startMs) / 1000).round(),
       errors: _wrong,
+      advance: _newLearned.isNotEmpty || GamePreset.progressive,
       mode: _direction.name,
       difficulty: '$_baseLang→$_targetLang',
       details: {
@@ -511,9 +1008,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         'target_lang': _bilingual ? _langsInPlay.join('+') : _targetLang,
         if (_bilingual) 'lang_switches': _switches,
         'cards_total': _queue.length,
-        // ⚠️ Считается по id карточки, как в вебе: в билингво «house» английской и
-        // испанской колоды — один id, и новое слово засчитывается один раз. Так
-        // пишет и веб-версия, а статистика обязана совпадать у обеих половин.
+        // Keep the legacy concept count. The pilot tracks each target language
+        // separately, so two successful translations can be two new cards.
         'new_learned': _newLearned.length,
         'reviews_done': _reviewsDone,
         'accuracy': _answers > 0 ? _correct / _answers : 0,
@@ -522,8 +1018,87 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         'typos': _typosTotal,
       },
     );
-    await _refreshStats();
-    if (mounted) setState(() => _phase = VocabPhase.result);
+  }
+
+  Widget _result(double height) {
+    final completed = _completedLevel;
+    final owned = GamePreset.isWarmup || GamePreset.isTransit;
+    final unavailable = _hasNext
+        ? null
+        : (
+            message: L.t('srsAllDone'),
+            detail: _nextReviewAt == null
+                ? null
+                : '${L.t('srsNextDue')}: ${_when(_nextReviewAt!)}',
+          );
+    void openSettings() {
+      setState(() => _phase = VocabPhase.config);
+      _refreshSetupPreview();
+    }
+
+    final settings = GameResultAction(
+      key: const Key('level-result-settings'),
+      label: L.t('settings'),
+      icon: Icons.tune_rounded,
+      onTap: openSettings,
+    );
+    final score =
+        '${L.t('hud_correct')}: $_correct · ${L.t('hud_errors')}: $_wrong';
+    if (completed == null || !_countedWin || owned) {
+      return SizedBox(
+        height: height,
+        child: LevelResult.adapt(
+          ReportOutcomeAdapter(
+            title: unavailable?.message ?? L.t('done'),
+            score: completed == null ? null : score,
+            details: unavailable?.detail == null
+                ? null
+                : Text(unavailable!.detail!),
+            action: owned
+                ? null
+                : _hasNext
+                ? GameResultAction(
+                    key: const Key('level-result-next'),
+                    label: L.t('exitConfirmStay'),
+                    icon: Icons.arrow_forward,
+                    onTap: _start,
+                  )
+                : settings,
+            moreActions: !owned && _hasNext ? [settings] : const [],
+          ),
+        ),
+      );
+    }
+    final stats = _stats;
+    return SizedBox(
+      height: height,
+      child: LevelResult.adapt(
+        LevelOutcomeAdapter(
+          passed: true,
+          playedLevel: completed,
+          advanceLadder: _runs,
+          score: score,
+          details: _learningStatus != null
+              ? Text(_learningStatus!)
+              : stats == null
+              ? null
+              : Text(
+                  '${L.t('srsLearnedLabel')}: ${stats.learned}/${stats.totalWords}',
+                ),
+          playNext: _hasNext ? _start : null,
+          unavailable: unavailable,
+          nextLabel: _runs.lastUnlock?.from == completed
+              ? '${L.t('sdkNextLevel')} · ${_runs.lastUnlock!.to}'
+              : L.t('retry'),
+          settings: openSettings,
+        ),
+      ),
+    );
+  }
+
+  static String _when(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}';
   }
 
   /// 🔴 РАЗБОР — ДО ПАРТИИ И НА ДАННЫХ САМОЙ ИГРЫ.
@@ -538,8 +1113,24 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   /// готовые ключи веб-версии (`vocabSrsIntroDesc` — как игра засчитывает ответ и
   /// двигает интервал; `srsTypingHint` — чем печать отличается), они уже
   /// переведены на все двенадцать языков, новых строк не заведено.
+  Future<String?> _listenLesson(
+    String word,
+    String lang,
+    bool Function() current,
+  ) async {
+    await _voiceStop;
+    if (!current()) return null;
+    final voice = _voice ??=
+        widget.voice ?? await AudioHost.voice(widget.state);
+    if (!current()) return null;
+    if (await voice.speak(word, lang, stillCurrent: current)) return null;
+    return voice.soundOn()
+        ? L.t('srsPronunciationUnavailable')
+        : L.t('voiceSoundOff');
+  }
+
   List<DemoTrial> _demoTrials() {
-    final v = _vocab ?? const <VocabEntry>[];
+    final v = _wordBank?.core ?? const <VocabEntry>[];
     final w = v.firstWhere(
       (e) =>
           (e[_baseLang] ?? '').isNotEmpty && (e[_targetLang] ?? '').isNotEmpty,
@@ -547,36 +1138,62 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     );
     final base = w[_baseLang] ?? '';
     final target = w[_targetLang] ?? '';
+    final lang = _targetLang;
+    final audio = target.isNotEmpty && wordPronunciationLanguages.contains(lang)
+        ? (bool Function() current) => _listenLesson(target, lang, current)
+        : null;
+    Future<void> stop() async => await _voice?.cancel();
     return [
       DemoTrial(
         text: target,
         sub: L.t('vocabSrsHint'),
         answer: base,
         rule: L.t('vocabSrsIntroDesc'),
+        playAudio: audio,
+        stopAudio: stop,
       ),
       DemoTrial(
         text: base,
         sub: L.t('srsTypingTask'),
         answer: target,
         rule: L.t('srsTypingHint'),
+        playAudio: audio,
+        stopAudio: stop,
       ),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_vocab == null) {
+    if (_wordBank == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final card = _phase == VocabPhase.playing ? _queue[_idx] : null;
+    final appearance = widget.state.activeProfile == 'kids'
+        ? SrsAppearance.kids
+        : SrsAppearance.adult;
     return GameShell(
       title: L.t('vocabSrs'),
-      onBack: () => Navigator.of(context).maybePop(),
-      onLesson: () => openDemoLesson(
-        context,
-        title: L.t('vocabSrs'),
-        trials: _demoTrials(),
-      ),
+      fieldBackground: card == null
+          ? null
+          : appearance.backdrop(
+              (GameShell.auroraFrameOf(context) ?? Theme.of(context))
+                  .brightness,
+            ),
+      startAction: _phase == VocabPhase.config && !_autostart
+          ? GameStartAction(
+              key: const Key('vocab-start'),
+              onTap: _starting ? null : _start,
+            )
+          : null,
+      onBack: () {
+        _stopVoice();
+        Navigator.of(context).maybePop();
+      },
+      onLesson: () {
+        _stopVoice();
+        openDemoLesson(context, title: L.t('vocabSrs'), trials: _demoTrials());
+      },
       hud: card == null
           ? const []
           : [
@@ -589,6 +1206,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
                     card.lang!,
                     _bilingual ? _langsInPlay : const [],
                   ),
+                  widthSample: 'WW·ww',
                   icon: Icons.translate,
                 ),
               HudItem(
@@ -608,59 +1226,138 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
               ),
             ],
       field: (context, h) => switch (_phase) {
-        VocabPhase.config => _Config(
-          height: h,
-          langs: _langs,
-          targetLang: _targetLang,
-          newLimit: _newLimit,
-          direction: _direction,
-          stats: _stats,
-          runs: _runs.level,
-          bilingual: _bilingual,
-          second: _second,
-          bilingualDesc: _names.bilingualDesc(_targetLang, _second),
-          langLabel: _names.name,
-          secondChoices: [
-            for (final l in _langs)
-              if (l != _targetLang) l,
-          ],
-          onLang: (l) {
-            setState(() => _targetLang = l);
-            _refreshStats();
-          },
-          onLimit: (n) => setState(() => _newLimit = n),
-          onDirection: (d) => setState(() => _direction = d),
-          onBilingual: (v) => setState(() => _bilingual = v),
-          onSecond: (l) => setState(() => _wantedSecond = l),
-          onStart: _start,
+        VocabPhase.config => Material(
+          type: MaterialType.transparency,
+          child: _Config(
+            height: h,
+            lead: showPersonalGameHome(_wordBank != null)
+                ? GameSetupLead(
+                    slug: 'vocab-srs',
+                    icon: Icons.style_outlined,
+                    preview: _SrsSetupPreview(
+                      card: _setupCard,
+                      direction: _direction,
+                      baseLang: _baseLang,
+                      targetLang: _targetLang,
+                      appearance: appearance,
+                    ),
+                    // This is a history of study milestones, not a way to
+                    // pull forward an old round or override due dates.
+                    trail: LadderSetupTrail(
+                      ladder: _runs,
+                      current: _runs.level,
+                    ),
+                  )
+                : null,
+            langs: _langs,
+            targetLang: _targetLang,
+            newLimit: _newLimit,
+            direction: _direction,
+            stats: _stats,
+            onChooseStart: !_pilot
+                ? null
+                : () async {
+                    final lang = _targetLang;
+                    final group = await chooseLearningStart(
+                      context: context,
+                      vocabulary: _vocab,
+                      lang: lang,
+                      anchor: _baseLang,
+                      names: _names,
+                      course: _learning.course,
+                    );
+                    if (group == null || !mounted) return;
+                    await _learning.setStart(lang, group);
+                    if (mounted) _refreshSetupPreview();
+                  },
+            anchorPicker: _pilot
+                ? LangDropdown(
+                    key: const Key('vocab-anchor'),
+                    keyPrefix: 'vocab-anchor',
+                    langs: L.locales,
+                    value: _baseLang,
+                    label: _names.name,
+                    onChanged: (lang) async {
+                      await widget.state.set(
+                        learningAnchorKey(widget.state),
+                        lang,
+                      );
+                      if (!mounted) return;
+                      _changeSettings(() {
+                        if (_targetLang == lang) {
+                          final fallback = lang == 'en' ? 'es' : 'en';
+                          _targetLang = _langs.contains(fallback)
+                              ? fallback
+                              : _langs.firstOrNull ?? fallback;
+                        }
+                        if (_second == null) _bilingual = false;
+                      }, affectsBank: true);
+                    },
+                  )
+                : null,
+            learningStatus: _learningStatus,
+            bilingual: _bilingual,
+            autoPronounce: _autoPronounce,
+            pronounceBoth: _pronounceBoth,
+            second: _second,
+            bilingualDesc: _bilingualCaption,
+            langLabel: _names.name,
+            secondChoices: [
+              for (final l in _langs)
+                if (l != _targetLang) l,
+            ],
+            onLang: (l) =>
+                _changeSettings(() => _targetLang = l, affectsBank: true),
+            onLimit: (n) =>
+                _changeSettings(() => _newLimit = n, affectsQueue: true),
+            onDirection: (d) =>
+                _changeSettings(() => _direction = d, affectsBank: true),
+            onBilingual: _second == null
+                ? null
+                : (v) =>
+                      _changeSettings(() => _bilingual = v, affectsBank: true),
+            onSecond: (l) =>
+                _changeSettings(() => _wantedSecond = l, affectsBank: true),
+            onAutoPronounce: (v) => _changeSettings(() => _autoPronounce = v),
+            onPronounceBoth: (v) => _changeSettings(() => _pronounceBoth = v),
+          ),
         ),
         VocabPhase.playing => _Card(
           height: h,
+          appearance: appearance,
           card: card!,
           direction: _direction,
           targetLang: _langOf(card),
+          reveal: _reviewReady,
+          ipa: _ipa,
+          onSpeak: _speak,
+          voiceMessage: _picked == null || _reviewReady ? _voiceMessage : null,
         ),
-        VocabPhase.result => _Result(
-          height: h,
-          correct: _correct,
-          wrong: _wrong,
-          stats: _stats,
-          // 🔴 Денис 12.11: «Ещё раз» — сразу новая партия; настройки — отдельной кнопкой.
-          onAgain: _start,
-          onSettings: () => setState(() => _phase = VocabPhase.config),
-        ),
+        VocabPhase.result => _result(h),
       },
       toolbar: card == null
           ? null
+          : _reviewReady
+          ? FilledButton(
+              key: const Key('vocab-next-card'),
+              onPressed: _advanceCard,
+              child: Text(L.t('nextLabel')),
+            )
           : _direction == VocabDirection.typing
           ? AnswerMark(
               feedback: _feedback,
               value: 'typing',
-              child: _Typing(
-                state: _typing!,
-                onKey: _type,
-                done: _picked != null,
-              ),
+              child: _pilot
+                  ? _RecallInput(
+                      key: ValueKey(_idx),
+                      revealed: _picked,
+                      onSubmit: _submitRecall,
+                    )
+                  : _Typing(
+                      state: _typing!,
+                      onKey: _type,
+                      done: _picked != null,
+                    ),
             )
           : _Options(
               options: _options,
@@ -690,13 +1387,15 @@ class SharedDeckStore implements DeckStore {
 class _Config extends StatelessWidget {
   const _Config({
     required this.height,
+    required this.lead,
     required this.langs,
     required this.targetLang,
     required this.newLimit,
     required this.direction,
     required this.stats,
-    required this.runs,
     required this.bilingual,
+    required this.autoPronounce,
+    required this.pronounceBoth,
     required this.second,
     required this.bilingualDesc,
     required this.secondChoices,
@@ -706,31 +1405,41 @@ class _Config extends StatelessWidget {
     required this.onDirection,
     required this.onBilingual,
     required this.onSecond,
-    required this.onStart,
+    required this.onAutoPronounce,
+    required this.onPronounceBoth,
+    this.anchorPicker,
+    this.onChooseStart,
+    this.learningStatus,
   });
 
   final double height;
+  final Widget? lead;
   final List<String> langs;
   final String targetLang;
+  final Widget? anchorPicker;
+  final VoidCallback? onChooseStart;
+  final String? learningStatus;
   final int newLimit;
   final VocabDirection direction;
   final SrsStats? stats;
-  final int runs;
   final bool bilingual;
+  final bool autoPronounce;
+  final bool pronounceBoth;
 
   /// Настоящий второй язык — уже не совпадающий ни с первым, ни с родным.
-  final String second;
+  final String? second;
 
   /// Подпись режима «два языка сразу» с подставленной парой.
-  final String bilingualDesc;
+  final String? bilingualDesc;
   final List<String> secondChoices;
   final String Function(String) langLabel;
   final void Function(String) onLang;
   final void Function(int) onLimit;
   final void Function(VocabDirection) onDirection;
-  final void Function(bool) onBilingual;
+  final void Function(bool)? onBilingual;
   final void Function(String) onSecond;
-  final VoidCallback onStart;
+  final ValueChanged<bool> onAutoPronounce;
+  final ValueChanged<bool> onPronounceBoth;
 
   @override
   Widget build(BuildContext context) {
@@ -738,8 +1447,10 @@ class _Config extends StatelessWidget {
     return SizedBox(
       height: height,
       child: ListView(
+        key: const Key('vocab-settings-scroll'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          ?lead,
           Text(L.t('vocabSrs'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
@@ -749,10 +1460,11 @@ class _Config extends StatelessWidget {
           const SizedBox(height: 4),
           // Та же строка, что в веб-версии: выучено / к повтору / своих.
           Text(
-            s == null
-                ? '…'
-                : '${L.t('srsLearnedLabel')}: ${s.learned}/${s.totalWords} · '
-                      '${L.t('srsDueLabel')}: ${s.dueNow} · ${L.t('srsOwnLabel')}: ${s.customCount}',
+            learningStatus ??
+                (s == null
+                    ? '…'
+                    : '${L.t('srsLearnedLabel')}: ${s.learned}/${s.totalWords} · '
+                          '${L.t('srsDueLabel')}: ${s.dueNow} · ${L.t('srsOwnLabel')}: ${s.customCount}'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
@@ -774,19 +1486,34 @@ class _Config extends StatelessWidget {
           ),
           const SizedBox(height: 8),
 
+          if (onChooseStart != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const Key('vocab-choose-start'),
+                onPressed: onChooseStart,
+                child: Text(L.t('pgStudyWhereToStart')),
+              ),
+            ),
+
           // 🔴 ДВА ЯЗЫКА СРАЗУ — тот же режим, что в веб-версии (`BilingualToggle`).
           // Второй язык выбирает человек, а не интерфейс: первая редакция веба
           // брала его от языка интерфейса и молча отменяла выбор (отчёт 2aa5892c).
-          SwitchListTile(
-            key: const Key('vocab-bilingual'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(L.t('bilingualMode')),
-            subtitle: Text(
-              bilingualDesc,
-              style: Theme.of(context).textTheme.bodySmall,
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              key: const Key('vocab-bilingual'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(L.t('bilingualMode')),
+              subtitle: bilingualDesc == null
+                  ? null
+                  : Text(
+                      bilingualDesc!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+              value: bilingual,
+              onChanged: onBilingual,
             ),
-            value: bilingual,
-            onChanged: onBilingual,
           ),
           if (bilingual) ...[
             const SizedBox(height: 6),
@@ -799,24 +1526,59 @@ class _Config extends StatelessWidget {
               onChanged: onSecond,
             ),
           ],
-          const SizedBox(height: 16),
-
-          Text(L.t('srsNewPerSession')),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final n in vocabNewLimits)
-                ChoiceChip(
-                  key: Key('vocab-limit-$n'),
-                  label: Text('$n'),
-                  selected: newLimit == n,
-                  onSelected: (_) => onLimit(n),
-                ),
-            ],
+          SwitchListTile(
+            key: const Key('vocab-auto-pronounce'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(L.t('srsAutoPronounce')),
+            subtitle: Text(
+              L.t('srsAutoPronounceDesc'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            value: autoPronounce,
+            onChanged: onAutoPronounce,
           ),
+          if (autoPronounce && bilingual)
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  key: const Key('vocab-pronounce-primary'),
+                  label: Text(L.t('srsPronouncePrimary')),
+                  selected: !pronounceBoth,
+                  onSelected: (_) => onPronounceBoth(false),
+                ),
+                ChoiceChip(
+                  key: const Key('vocab-pronounce-both'),
+                  label: Text(L.t('srsPronounceBoth')),
+                  selected: pronounceBoth,
+                  onSelected: (_) => onPronounceBoth(true),
+                ),
+              ],
+            ),
           const SizedBox(height: 16),
 
+          if (anchorPicker != null) ...[
+            Text(L.t('pgStudyTranslationLanguage')),
+            anchorPicker!,
+            const SizedBox(height: 12),
+          ],
+          if (anchorPicker == null) ...[
+            Text(L.t('srsNewPerSession')),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final n in vocabNewLimits)
+                  ChoiceChip(
+                    key: Key('vocab-limit-$n'),
+                    label: Text('$n'),
+                    selected: newLimit == n,
+                    onSelected: (_) => onLimit(n),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
           Text(L.t('srsDirection')),
           const SizedBox(height: 6),
           Wrap(
@@ -842,30 +1604,160 @@ class _Config extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          FilledButton(
-            key: const Key('vocab-start'),
-            onPressed: onStart,
-            child: Text(L.t('start')),
-          ),
+          if (learningStatus != null)
+            Text(
+              L.t('pgStudyToMasterAWordType'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
         ],
       ),
     );
   }
 }
 
+/// Render just the prompts from the queue, not the controls, answers or clock.
+class _SrsSetupPreview extends StatelessWidget {
+  const _SrsSetupPreview({
+    required this.card,
+    required this.direction,
+    required this.baseLang,
+    required this.targetLang,
+    required this.appearance,
+  });
+
+  final Future<CardRef?>? card;
+  final VocabDirection direction;
+  final String baseLang, targetLang;
+  final SrsAppearance appearance;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<CardRef?>(
+    future: card,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const SizedBox.square(
+          dimension: 24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        );
+      }
+      final next = snapshot.data;
+      if (snapshot.hasError) return const Icon(Icons.style_outlined);
+      if (next == null) {
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(L.t('srsAllDone'), textAlign: TextAlign.center),
+        );
+      }
+      final recognize = direction == VocabDirection.recognize;
+      final text = Theme.of(context).textTheme;
+      Widget prompt(String word, String language, String key) =>
+          appearance.prompt(
+            context,
+            compact: true,
+            child: Column(
+              children: [
+                Text(
+                  language.toUpperCase(),
+                  style: text.labelSmall?.copyWith(color: SrsAppearance.ink),
+                ),
+                Text(
+                  word,
+                  key: ValueKey(key),
+                  style: text.titleLarge?.copyWith(
+                    color: SrsAppearance.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          );
+      return Padding(
+        padding: const EdgeInsets.all(8),
+        child: LayoutBuilder(
+          builder: (context, box) => FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: box.maxWidth,
+              child: Column(
+                key: const Key('vocab-setup-card'),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  prompt(
+                    recognize ? next.target : next.base,
+                    recognize ? (next.lang ?? targetLang) : baseLang,
+                    'vocab-setup-word',
+                  ),
+                  if (next.secondTarget case final second?) ...[
+                    const SizedBox(height: 4),
+                    prompt(second, next.secondLang!, 'vocab-setup-word-second'),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class _Card extends StatelessWidget {
   const _Card({
     required this.height,
+    required this.appearance,
     required this.card,
     required this.direction,
     required this.targetLang,
+    required this.reveal,
+    required this.ipa,
+    required this.onSpeak,
+    this.voiceMessage,
   });
 
   final double height;
+  final SrsAppearance appearance;
   final CardRef card;
   final VocabDirection direction;
   final String targetLang;
+  final bool reveal;
+  final Map<String, Map<String, String>> ipa;
+  final void Function(String word, String lang) onSpeak;
+  final String? voiceMessage;
+
+  Widget _pronunciation(
+    BuildContext context,
+    String word,
+    String lang,
+    String slot,
+  ) {
+    if (!wordPronunciationLanguages.contains(lang)) {
+      return const SizedBox.shrink();
+    }
+    final text = wordIpaFor(ipa, lang, word);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (text != null)
+          Text(
+            text,
+            key: Key('vocab-ipa-$slot'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(color: SrsAppearance.ink),
+          ),
+        IconButton(
+          key: Key('vocab-speak-$slot'),
+          tooltip: '${L.t('srsListen')}: $word',
+          onPressed: () => onSpeak(word, lang),
+          icon: const Icon(Icons.volume_up_rounded, color: SrsAppearance.ink),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -879,137 +1771,126 @@ class _Card extends StatelessWidget {
     final hint = direction == VocabDirection.typing
         ? L.t('srsTypingTask')
         : L.t('vocabSrsHint');
+    Widget prompt({
+      required String word,
+      String? code,
+      required String slot,
+      Widget? pronunciation,
+      bool character = false,
+    }) => appearance.prompt(
+      context,
+      character: character,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (code != null)
+            Text(code.toUpperCase(), key: Key('vocab-lang-$slot')),
+          Text(
+            word,
+            key: Key(slot == 'first' ? 'vocab-word' : 'vocab-word-second'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: SrsAppearance.ink,
+              fontSize: card.secondTarget == null ? 33 : 29,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          ?pronunciation,
+        ],
+      ),
+    );
+    Widget note(Widget text) => Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: .94),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: text,
+        ),
+      ),
+    );
     return SizedBox(
       height: height,
       child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (card.isNew)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Chip(
-                    label: Text(L.t('srsNew')),
-                    visualDensity: VisualDensity.compact,
+                  child: Center(
+                    child: Chip(
+                      label: Text(L.t('srsNew')),
+                      visualDensity: VisualDensity.compact,
+                    ),
                   ),
                 ),
-              if (card.secondTarget != null)
-                Text(
-                  targetLang.toUpperCase(),
-                  key: const Key('vocab-lang-first'),
-                ),
-              Text(
-                shown,
-                key: const Key('vocab-word'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: card.secondTarget == null ? 38 : 30,
-                  fontWeight: FontWeight.w800,
-                ),
+              prompt(
+                word: shown,
+                code: card.secondTarget == null ? null : targetLang,
+                slot: 'first',
+                character: true,
+                pronunciation: direction == VocabDirection.recognize
+                    ? _pronunciation(context, card.target, targetLang, 'first')
+                    : null,
               ),
               if (card.secondTarget != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  card.secondLang!.toUpperCase(),
-                  key: const Key('vocab-lang-second'),
-                ),
-                Text(
-                  card.secondTarget!,
-                  key: const Key('vocab-word-second'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
+                const SizedBox(height: 8),
+                prompt(
+                  word: card.secondTarget!,
+                  code: card.secondLang,
+                  slot: 'second',
+                  pronunciation: _pronunciation(
+                    context,
+                    card.secondTarget!,
+                    card.secondLang!,
+                    'second',
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
-              Text(
-                hint,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Result extends StatelessWidget {
-  const _Result({
-    required this.height,
-    required this.correct,
-    required this.wrong,
-    required this.stats,
-    required this.onAgain,
-    this.onSettings,
-  });
-
-  final double height;
-  final int correct;
-  final int wrong;
-  final SrsStats? stats;
-  final VoidCallback onAgain;
-  final VoidCallback? onSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = stats;
-    return SizedBox(
-      height: height,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                correct + wrong == 0 ? L.t('srsAllDone') : L.t('resultsTitle'),
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              if (correct + wrong > 0)
-                Text(
-                  '${L.t('hud_correct')}: $correct · ${L.t('hud_errors')}: $wrong',
-                ),
-              if (s != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  '${L.t('srsLearnedLabel')}: ${s.learned}/${s.totalWords}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                Text(
-                  // Прочерк честнее нуля: ноль читался бы как «повторять прямо сейчас».
-                  '${L.t('srsNextDue')}: ${s.nextDueAt == null ? '—' : _when(s.nextDueAt!)}',
-                  style: Theme.of(context).textTheme.bodySmall,
+              if (reveal) ...[
+                const SizedBox(height: 8),
+                appearance.prompt(
+                  context,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        card.target,
+                        key: const Key('vocab-checked-word'),
+                        textAlign: TextAlign.center,
+                      ),
+                      _pronunciation(context, card.target, targetLang, 'first'),
+                    ],
+                  ),
                 ),
               ],
-              const SizedBox(height: 20),
-              FilledButton(
-                key: const Key('vocab-again'),
-                onPressed: onAgain,
-                child: Text(L.t('retry')),
-              ),
-              if (onSettings != null)
-                TextButton(
-                  key: const Key('vocab-to-settings'),
-                  onPressed: onSettings,
-                  child: Text(L.t('settings')),
+              if (voiceMessage case final message?)
+                note(
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(message, textAlign: TextAlign.center),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              if (!reveal)
+                note(
+                  Text(
+                    hint,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
             ],
           ),
         ),
       ),
     );
-  }
-
-  static String _when(int ms) {
-    final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    return '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}';
   }
 }
 
@@ -1020,6 +1901,79 @@ class _Result extends StatelessWidget {
 /// невидимое и служит только приёмником нажатий: после каждого символа
 /// содержимое сбрасывается, и движок видит РОВНО ОДНО нажатие. Вставленный
 /// кусок он не примет (проба «вставка целого слова одним куском не проходит»).
+class _RecallInput extends StatefulWidget {
+  const _RecallInput({
+    super.key,
+    required this.revealed,
+    required this.onSubmit,
+  });
+
+  final String? revealed;
+  final void Function(String?) onSubmit;
+
+  @override
+  State<_RecallInput> createState() => _RecallInputState();
+}
+
+class _RecallInputState extends State<_RecallInput> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final revealed = widget.revealed;
+    if (revealed != null) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          revealed,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const Key('vocab-recall-input'),
+            controller: _controller,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: TextInputAction.done,
+            onSubmitted: widget.onSubmit,
+            decoration: InputDecoration(
+              labelText: L.t('pgStudyYourTranslation'),
+            ),
+          ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => widget.onSubmit(null),
+                child: Text(L.t('pgStudyIDonTRemember')),
+              ),
+              FilledButton(
+                onPressed: () => widget.onSubmit(_controller.text),
+                child: Text(L.t('pgStudyCheck')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Typing extends StatefulWidget {
   const _Typing({required this.state, required this.onKey, required this.done});
   final TypingState state;
@@ -1055,6 +2009,7 @@ class _TypingState extends State<_Typing> {
   Widget build(BuildContext context) {
     final st = widget.state;
     final scheme = Theme.of(context).colorScheme;
+    final roles = GameColors.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       child: Column(
@@ -1080,8 +2035,8 @@ class _TypingState extends State<_Typing> {
                       fontSize: 30,
                       fontWeight: FontWeight.w500,
                       color: switch (st.marks[i]) {
-                        Mark.correct => const Color(0xFF22C55E),
-                        Mark.wrong => const Color(0xFFEF4444),
+                        Mark.correct => roles.correct,
+                        Mark.wrong => roles.wrong,
                         _ => scheme.onSurfaceVariant,
                       },
                     ),
@@ -1131,33 +2086,38 @@ class _Options extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget choice(String option) => AnswerMark(
+      feedback: feedback,
+      value: option,
+      radius: 20,
+      child: SrsAppearance.option(
+        label: option,
+        onPressed: picked == null ? () => onPick(option) : null,
+      ),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
+      padding: const EdgeInsets.fromLTRB(7, 5, 7, 7),
+      child: Column(
+        key: const Key('srs-choice-grid'),
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final o in options)
-            SizedBox(
-              width: (MediaQuery.sizeOf(context).width - 24 - 8) / 2,
-              height: 56,
-              child: AnswerMark(
-                feedback: feedback,
-                value: o,
-                radius: 16,
-                child: FilledButton(
-                  key: Key('vocab-option-$o'),
-                  onPressed: picked == null ? () => onPick(o) : null,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+          for (var i = 0; i < options.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 5),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: choice(options[i])),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: i + 1 < options.length
+                        ? choice(options[i + 1])
+                        : const SizedBox.shrink(),
                   ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(o, maxLines: 2, textAlign: TextAlign.center),
-                  ),
-                ),
+                ],
               ),
             ),
+          ],
         ],
       ),
     );

@@ -74,12 +74,21 @@ void main() {
       ];
 
   Future<void> expectEnglish(WidgetTester tester, String name, Widget screen,
-      {bool Function()? ready, Set<String> fromData = const {}, void Function()? also}) async {
+      {bool Function()? ready, Set<String> fromData = const {}, void Function()? also, bool checkAfterStart = false}) async {
     await open(tester, screen, ready: ready);
-    final texts = visibleText(tester);
-    expect(texts, isNotEmpty, reason: '$name: экран пуст — проба мерить нечего');
-    final russian = texts.where((t) => _cyrillic.hasMatch(t) && !fromData.contains(t)).toSet();
-    expect(russian, isEmpty, reason: '$name на английском показывает русский: $russian');
+    void verifyText() {
+      final texts = visibleText(tester);
+      expect(texts, isNotEmpty, reason: '$name: экран пуст — проба мерить нечего');
+      final russian = texts.where((t) => _cyrillic.hasMatch(t) && !fromData.contains(t)).toSet();
+      expect(russian, isEmpty, reason: '$name на английском показывает русский: $russian');
+    }
+
+    verifyText();
+    if (checkAfterStart) {
+      await tester.tap(find.byKey(const Key('game-start')).hitTestable());
+      await tester.pumpAndSettle();
+      verifyText();
+    }
     also?.call();
     // Снять экран, чтобы следующий не унаследовал состояние того же места дерева.
     await tester.pumpWidget(const SizedBox());
@@ -112,7 +121,8 @@ void main() {
 
   testWidgets('🔴 «Кошки» и «Кто спрятался?»', (tester) async {
     await expectEnglish(tester, 'Кошки', CatsScreen(state: state));
-    await expectEnglish(tester, 'Кто спрятался?', HiddenCharacterScreen(state: state));
+    await expectEnglish(tester, 'Кто спрятался?', HiddenCharacterScreen(state: state),
+        checkAfterStart: true, also: () => expect(find.byKey(const Key('hc-suspect-0')), findsOneWidget));
   });
 
   testWidgets('🔴 «Головоломки»: режим со своей лестницей русских имён — полоса по-английски', (tester) async {

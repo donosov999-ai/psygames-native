@@ -6,14 +6,17 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/puzzle_solution_preview.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'board.dart';
 import 'model.dart';
 
@@ -38,67 +41,93 @@ class _OneLineScreenState extends State<OneLineScreen> {
 
   /// Уровень партии: из адреса (шаг зарядки по правилу «освоенный −20 %», вызов дня) важнее
   /// сохранённого — как в вебе (`num('level', lvl.level)`). Сторож параметров #273, задача 3e685a46.
-  int get _playLevel => GamePreset.num('level', _ladder.level);
+  int get _playLevel => GamePreset.num('level', _ladder.level).clamp(1, _set!.levels.length);
   OneLineGame? _game;
+  OneLineGame? _solutionPreview;
   bool _won = false;
   int _deal = 0;
-  bool _nextPending = false;
-  Future<bool>? _resultFuture;
+  bool _setupOpen = false;
+  bool _settled = false;
+  bool _countedWin = false;
+  bool _claimed = false;
 
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'one_line', store: SharedLevelStore(widget.state));
     _boot();
   }
 
   Future<void> _boot() async {
-    final raw = await rootBundle.loadString('assets/levels/one_line.json');
+    final set = OneLineLevelSet.fromJsonString(await rootBundle.loadString('assets/levels/one_line.json'));
+    if (!mounted) return;
+    _ladder = LevelLadder(
+      gameId: 'one_line', store: SharedLevelStore(widget.state), maxLevel: set.levels.length,
+    );
     await _ladder.load();
     if (!mounted) return;
-    final set = OneLineLevelSet.fromJsonString(raw);
     setState(() {
       _set = set;
-      _game = OneLineGame(set.byLevel(_playLevel));
+      _setupOpen = showPersonalGameHome(true);
+      if (!_setupOpen) _dealAt(_playLevel);
     });
   }
 
-  void _restart() => setState(() {
-        _deal += 1;
-        _nextPending = false;
-        _resultFuture = null;
-        _game = OneLineGame(_set!.byLevel(_playLevel));
-        _won = false;
-      });
-
-  Future<void> _next() async {
-    if (!_won || _nextPending) return;
-    final deal = _deal;
-    setState(() => _nextPending = true);
-    try {
-      // Claim before await: double Next must not credit the same board twice.
-      await (_resultFuture ??= _ladder.win());
-      if (!mounted || deal != _deal || !_won) return;
-      _restart();
-    } finally {
-      if (mounted && deal == _deal) setState(() => _nextPending = false);
-    }
+  void _dealAt(int level) {
+    LessonUsed.reset();
+    _ladder.startIndependentAttempt();
+    _ladder.restoreAttemptLevel(level);
+    _answerFeedback.clear();
+    _deal += 1;
+    _game = OneLineGame(_set!.byLevel(level));
+    _solutionPreview = null;
+    _setupOpen = false;
+    _won = false;
+    _claimed = false;
+    _settled = false;
+    _countedWin = false;
   }
+
+  void _restart() => setState(() => _dealAt(_game!.level.level));
+
+  void _next() {
+    if (!_won || !_settled) return;
+    final played = _game!.level.level;
+    final unlock = _ladder.lastUnlock;
+    setState(() => _dealAt(_countedWin && unlock?.from == played ? unlock!.to : played));
+  }
+
+  void _showSetup() => setState(() {
+    _setupOpen = true;
+    if (_won) _game = null;
+  });
 
   void _showSolution() {
-    final g = _game!;
-    g.startAt(g.level.solutionVertexIds.first);
-    for (final id in g.level.solutionEdgeIds) {
-      g.walk(id);
+    final level = _game?.level;
+    if (_won || _solutionPreview != null || level == null ||
+        level.solutionVertexIds.isEmpty || level.solutionEdgeIds.isEmpty) {
+      return;
     }
-    setState(() => _won = true);
+    final preview = OneLineGame(level);
+    preview.startAt(level.solutionVertexIds.first);
+    for (final id in level.solutionEdgeIds) {
+      preview.walk(id);
+    }
+    _ladder.showSolutionForReview();
+    setState(() => _solutionPreview = preview);
   }
 
-  void _check() {
-    if (_game!.isWon && !_won) {
-      unawaited(_answerFeedback.show('answer', 'answer'));
-      setState(() => _won = true);
-    }
+  Future<void> _check() async {
+    if (_solutionPreview != null || !_game!.isWon || _claimed || isGameHeld()) return;
+    final deal = _deal;
+    _claimed = true;
+    unawaited(_answerFeedback.show('answer', 'answer'));
+    setState(() => _won = true);
+    final counted = await _ladder.win();
+    if (!mounted || _deal != deal) return;
+    setState(() {
+      _countedWin = counted;
+      _settled = true;
+    });
   }
 
   /// ⚠️ Название одной строкой: второй литерал — второе место переводить.
@@ -144,38 +173,92 @@ class _OneLineScreenState extends State<OneLineScreen> {
     super.dispose();
   }
 
+  Widget _setup(OneLineLevelSet set) {
+    final level = _playLevel;
+    final active = _game?.level.level == level && !_won && _solutionPreview == null ? _game : null;
+    final board = active ?? OneLineGame(set.byLevel(level));
+    return GameShell(
+      title: _title,
+      allowPause: false,
+      onRules: () => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(_title),
+          content: SingleChildScrollView(child: Text(L.t('oneLineIntroDesc'))),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(L.t('btn_got_it')),
+            ),
+          ],
+        ),
+      ),
+      startAction: GameStartAction(onTap: () => setState(() {
+        if (active == null) {
+          _dealAt(level);
+        } else {
+          _setupOpen = false;
+        }
+      })),
+      field: (context, h) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          GameSetupLead.ranked(
+            slug: 'one-line', icon: Icons.route_outlined, ladder: _ladder,
+            preview: OneLineBoard(
+              key: ValueKey('one-line-preview-$level'),
+              level: board.level, game: board, fieldHeight: 146, onChanged: () {},
+            ),
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
+          Text(L.t('oneLineDesc')),
+          const SizedBox(height: 8),
+          Text('${L.t('spatialDone')}: ${board.passesDone}/${board.level.totalPasses}'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final set = _set;
     final game = _game;
-    if (set == null || game == null) {
+    if (set == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    if (_setupOpen || game == null) return _setup(set);
     final level = game.level;
+    final preview = _solutionPreview;
+    final canShowSolution = !_won && preview == null &&
+        level.solutionVertexIds.isNotEmpty && level.solutionEdgeIds.isNotEmpty;
     return GameShell(
       title: _title,
+      allowPause: (!_won && preview == null) || GamePreset.isWarmup,
+      playLevel: (n) async => setState(() => _dealAt(n)),
       // Разбор — по ЭТАЛОННОМУ маршруту уровня: генератор посчитал его при сборке,
       // и искать заново нечего.
-      onLesson: level.solutionEdgeIds.isEmpty ? null : _openLesson,
+      onLesson: _won || preview != null || level.solutionEdgeIds.isEmpty ? null : _openLesson,
       hud: [
-        HudItem(label: L.t('level'), value: '$_playLevel', icon: Icons.flag_outlined),
+        HudItem(label: L.t('level'), value: '${level.level}', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(
             label: L.t('spatialDone'),
-            value: '${game.passesDone}/${level.totalPasses}',
+            value: '${(preview ?? game).passesDone}/${level.totalPasses}',
             icon: Icons.timeline),
       ],
-      // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень. Зачёт
-      // победы по-прежнему в [_next] — его и зовёт итог; пройденная линия остаётся снимком в подробностях.
+      // The completed board remains as a read-only detail, after the win is recorded.
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
         child: _won
           ? SizedBox(
               height: h,
-              child: LevelResult(
+              child: LevelResult.rankedRound(
                 passed: true,
-                level: _playLevel,
+                countedWin: _countedWin,
+                settled: _settled,
+                playedLevel: level.level,
+                ladder: _ladder,
                 details: IgnorePointer(
                   child: OneLineBoard(
                     level: level,
@@ -184,10 +267,25 @@ class _OneLineScreenState extends State<OneLineScreen> {
                     onChanged: () {},
                   ),
                 ),
-                onNext: _next,
+                next: _next,
+                settings: _showSetup,
+              ),
+            )
+          : preview != null
+          ? SizedBox(
+              height: h,
+              child: PuzzleSolutionPreview(
+                board: (height) => OneLineBoard(
+                  level: level,
+                  game: preview,
+                  fieldHeight: height,
+                  onChanged: () {},
+                ),
+                onRetry: _restart,
               ),
             )
           : OneLineBoard(
+              key: const Key('one-line-board'),
               level: level,
               game: game,
               fieldHeight: h,
@@ -198,7 +296,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
         AuxAction(
           icon: Icons.undo,
           label: L.t('btn_undo'),
-          onPressed: game.trail.isEmpty ? null : () => setState(() {
+          onPressed: _claimed || preview != null || game.trail.isEmpty ? null : () => setState(() {
             game.undo();
             _won = game.isWon;
           }),
@@ -208,12 +306,15 @@ class _OneLineScreenState extends State<OneLineScreen> {
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),
           tint: const Color(0xFFB45309),
-          onPressed: _won ? null : _showSolution,
+          onPressed: canShowSolution ? _showSolution : null,
         ),
       ]),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
-        PauseAction(
+        if (showPersonalGameHome(true))
+          PauseAction(label: L.t('settings'), icon: Icons.tune, onPressed: _showSetup),
+        if (canShowSolution)
+          PauseAction(
             label: L.t('puzzleShowSolution'), icon: Icons.lightbulb_outline, onPressed: _showSolution),
       ],
     );

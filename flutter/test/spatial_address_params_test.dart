@@ -10,6 +10,7 @@ import 'package:psygames_flutter/games/spatial_lab/deal.dart';
 import 'package:psygames_flutter/games/spatial_lab/screen.dart';
 import 'package:psygames_flutter/games/spatial_lab/twiddle.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -83,6 +84,47 @@ void main() {
     }
     return null;
   }
+
+  testWidgets(
+    'hub quick start, replay and free play start the requested lab board',
+    (tester) async {
+      await L.load('en');
+      final profile = state.activeProfile;
+      await state.set('psygames_spatial_lab_net_level_$profile', '3');
+      for (final (extra, level) in [
+        (<String, String>{}, 3),
+        ({'menuReplayLevel': '1'}, 1),
+        ({'spatialFree': '1'}, 0),
+      ]) {
+        GamePreset.set({
+          'auto': '1',
+          'hubModePicked': '1',
+          'mode': 'net',
+          ...extra,
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SpatialLabScreen(state: state, banks: banks),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.byKey(const Key('начать-ступень')), findsNothing);
+        expect(find.byKey(const Key('состояние')), findsOneWidget);
+        if (level > 0) {
+          final shell = tester.widget<GameShell>(find.byType(GameShell));
+          expect(
+            shell.hud.firstWhere((item) => item.label == L.t('level')).value,
+            '$level',
+          );
+        } else {
+          expect(find.text(L.t('spatialFreePlay')), findsWidgets);
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+      expect(state.get('psygames_spatial_lab_net_level_$profile'), '3');
+    },
+  );
 
   testWidgets(
     '🔴 карточка развилки открывает СВОЁ упражнение «Лаборатории», а не «Поворот чисел»',

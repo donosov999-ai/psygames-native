@@ -2,34 +2,36 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-/// ПОДПИСИ ПОЛЕЙ ПО КРАЯМ ДОСКИ — a–h снизу и 1–8 слева.
-///
-/// Просьба Дениса 03.09.2026: «как опция показывать разметку a, b и т. д. по
-/// краям доски». Одна рамка на обе доски «Доски в уме» — партии и серии, как в
-/// вебе (`renderBoardWithCoords`): правило одно, копий у него нет.
+/// Единая внешняя разметка шахматных игр: буквы снизу, цифры слева.
 ///
 /// 🔴 Доска канонически слева направо: при арабском языке a — всё равно слева.
 class ChessBoardFrame extends StatelessWidget {
   const ChessBoardFrame({
     super.key,
     required this.board,
-    required this.side,
-    required this.coords,
+    required this.cellSize,
+    this.rows = 8,
+    this.cols = 8,
+    this.coords = true,
+    this.whiteBottom = true,
   });
 
   /// Ширина полосы подписей.
   static const double labels = 18;
 
   final Widget board;
-  final double side;
+  final double cellSize;
+  final int rows;
+  final int cols;
   final bool coords;
+  final bool whiteBottom;
 
   @override
   Widget build(BuildContext context) {
     if (!coords) {
       return Directionality(textDirection: TextDirection.ltr, child: board);
     }
-    final step = side / 8;
+    final step = cellSize;
     final style = TextStyle(
       fontSize: max(10, step * 0.28),
       fontWeight: FontWeight.w600,
@@ -43,13 +45,18 @@ class ChessBoardFrame extends StatelessWidget {
         children: [
           SizedBox(
             width: labels,
-            height: side,
+            height: step * rows,
             child: Column(
               children: [
-                for (var r = 0; r < 8; r++)
+                for (var r = 0; r < rows; r++)
                   SizedBox(
                     height: step,
-                    child: Center(child: Text('${8 - r}', style: style)),
+                    child: Center(
+                      child: Text(
+                        '${whiteBottom ? rows - r : r + 1}',
+                        style: style,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -59,14 +66,21 @@ class ChessBoardFrame extends StatelessWidget {
             children: [
               board,
               SizedBox(
-                width: side,
+                width: step * cols,
                 height: labels,
                 child: Row(
                   children: [
-                    for (var c = 0; c < 8; c++)
+                    for (var c = 0; c < cols; c++)
                       SizedBox(
                         width: step,
-                        child: Center(child: Text('abcdefgh'[c], style: style)),
+                        child: Center(
+                          child: Text(
+                            String.fromCharCode(
+                              97 + (whiteBottom ? c : cols - 1 - c),
+                            ),
+                            style: style,
+                          ),
+                        ),
                       ),
                   ],
                 ),

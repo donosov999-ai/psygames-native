@@ -17,19 +17,205 @@
 /// трогает — как у веба.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show AssetBundle, AssetManifest;
 
+import 'asset_server.dart';
 import 'aurora_glass.dart';
 import 'aux_action.dart';
 import 'game_shell.dart';
-import 'level_ladder.dart' show LevelSector;
+import 'game_clock.dart';
+import 'game_preset.dart';
+import 'level_ladder.dart' show LevelLadder, LevelSector;
+import 'level_result.dart' show LevelResult;
 import 'chrome_art.dart';
 import 'game_colors.dart';
 import 'l10n.dart';
+import 'reward_effects.dart' show reducedRewardMotion;
 import 'shared_level_store.dart' show decodeLevelStars, encodeLevelStars;
 import 'shared_state.dart';
+import 'victory_style.dart';
+
+final _shownUnlocks = Expando<({int from, int to, int stars})>();
+final _presentingUnlock = Expando<bool>();
+
+/// A victory has three legible beats even on a fast device: see the earned
+/// stars, watch Synapse travel, then see which gem unlocked.
+abstract final class VictoryTrailTiming {
+  static const result = Duration(milliseconds: 1650);
+  static const departure = Duration(milliseconds: 700);
+  static const walk = Duration(milliseconds: 1150);
+  static const destination = Duration(milliseconds: 1400);
+}
+
+/// One animation and lifecycle path for every confirmed step, including
+/// finite ladders whose progress is stored outside LevelLadder.
+Future<bool> presentLevelJourney(
+  BuildContext context, {
+  required ({int from, int to, int stars}) unlock,
+  required int best,
+  required int last,
+  required Map<int, int> stars,
+  bool open = false,
+  List<LevelSector>? sectors,
+}) async {
+  final origin = ModalRoute.of(context);
+  if (origin?.isCurrent == false) return false;
+  final release = holdGame();
+  try {
+    final destination = await showLevelMap(
+      context,
+      current: unlock.to,
+      best: best,
+      last: last,
+      open: open,
+      stars: {
+        ...stars,
+        if ((stars[unlock.from] ?? 0) < unlock.stars) unlock.from: unlock.stars,
+      },
+      sectors: sectors,
+      advanceFrom: unlock.from,
+    );
+    return context.mounted && origin?.isCurrent != false &&
+        destination == unlock.to;
+  } finally {
+    release();
+  }
+}
+
+/// Present the confirmed unlock once. Returns false if the player backed out
+/// or the origin went away. A later explicit Continue may start without
+/// repeating the animation. The shared result controller owns this handoff.
+Future<bool> presentLevelAdvance(BuildContext context, LevelLadder ladder) async {
+  if (!LevelResult.effects || GamePreset.isWarmup || GamePreset.isTransit) {
+    return true;
+  }
+  final unlock = ladder.lastUnlock;
+  if (_presentingUnlock[ladder] ?? false) return false;
+  if (unlock == null || _shownUnlocks[ladder] == unlock) return true;
+  final route = ModalRoute.of(context);
+  if (route?.isCurrent == false) return false;
+  final stars = await ladder.stars();
+  if (!context.mounted || route?.isCurrent == false ||
+      ladder.lastUnlock != unlock) {
+    return false;
+  }
+  if (_shownUnlocks[ladder] == unlock) return false;
+  _shownUnlocks[ladder] = unlock;
+  _presentingUnlock[ladder] = true;
+  final open = ladder.lastLevel == null && ladder.maxLevel >= 999;
+  try {
+    final arrived = await presentLevelJourney(
+      context,
+      unlock: unlock,
+      best: ladder.best,
+      last: ladder.lastLevel ?? (open ? ladder.best + 3 : ladder.maxLevel),
+      open: open,
+      stars: stars,
+      sectors: ladder.sectors,
+    );
+    return context.mounted &&
+        (route?.isCurrent ?? true) &&
+        arrived &&
+        ladder.lastUnlock == unlock;
+  } finally {
+    _presentingUnlock[ladder] = null;
+  }
+}
+
+/// Compact victory summary. Opening it leads to the same full replay map as
+/// the game header, not a second copy of the path or a mandatory extra screen.
+class VictoryLevelTrail extends StatelessWidget {
+  const VictoryLevelTrail({
+    super.key,
+    required this.played,
+    required this.current,
+    required this.stars,
+    required this.openMap,
+  });
+
+  final int played;
+  final int current;
+  final int stars;
+  final VoidCallback openMap;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = GameColors.of(context);
+    return OutlinedButton(
+      key: const Key('level-result-open-map'),
+      onPressed: openMap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Icon(Icons.map_outlined, size: 20),
+            Text(L.t('levelMap')),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('$played', style: TextStyle(color: roles.reward)),
+                const SizedBox(width: 4),
+                LevelAwardStars(
+                  earned: stars, color: roles.reward, size: 15,
+                  spacing: 2, showUnfilled: false,
+                ),
+              ],
+            ),
+            if (current != played) ...[
+              const Icon(Icons.chevron_right_rounded, size: 19),
+              Text('$current', key: const Key('level-result-map-current')),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Draw the same award on the result and its map link without relying on the
+/// active font having the Unicode star glyphs (some app fonts don't).
+class LevelAwardStars extends StatelessWidget {
+  const LevelAwardStars({
+    super.key,
+    required this.earned,
+    required this.color,
+    this.size = 34,
+    this.spacing = 5,
+    this.showUnfilled = true,
+  });
+
+  final int earned;
+  final Color color;
+  final double size, spacing;
+  final bool showUnfilled;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = earned.clamp(0, 3);
+    final length = showUnfilled ? 3 : count;
+    return Semantics(
+      label: L.f('pairsKidsStars', {'n': '$count'}),
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: spacing,
+        children: [
+          for (var i = 0; i < length; i++)
+            Icon(i < count ? Icons.star_rounded : Icons.star_outline_rounded,
+              color: color, size: size),
+        ],
+      ),
+    );
+  }
+}
 
 String _starsKey(SharedState state, String gameId) => '${SharedState.prefix}${gameId}_stars_${state.activeProfile}';
 
@@ -64,7 +250,8 @@ List<LevelSector> defaultLevelSectors(int last, {int size = 10}) {
   ];
 }
 
-/// Открыть карту; вернёт выбранный пройденный уровень или null (закрыли / нажали текущий).
+/// Открыть карту; вернёт выбранный уровень или null при закрытии. В переходе
+/// [advanceFrom] возвращает новый уровень только после завершения показа.
 ///
 /// 🔴 ВИД — «ТРОПИНКА» КАК В ИГРАХ-САГАХ, В ЦВЕТАХ И МАТЕРИАЛЕ ТЕМЫ (Денис 11.11.2026: «надо к такой
 /// ближе, только в нашем цвете и стиле под тему»). Экран целиком: извилистая дорога снизу вверх,
@@ -78,27 +265,42 @@ Future<int?> showLevelMap(
   Map<int, int> stars = const {},
   bool open = false,
   List<LevelSector>? sectors,
+  int? advanceFrom,
 }) {
   final top = last < best ? best : last;
-  return Navigator.of(context).push<int>(MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (ctx) => _LevelMap(
+  final still = advanceFrom != null && reducedRewardMotion(context);
+  Widget map() => _LevelMap(
       current: current,
       best: best,
       last: last,
       stars: stars,
       open: open,
+      advanceFrom: advanceFrom,
+      still: still,
       sectors: [for (final s in sectors ?? defaultLevelSectors(top)) if (s.from <= top) s],
-    ),
-  ));
+    );
+  // On a transition map only arrival returns the target; Back returns null.
+  return Navigator.of(context).push<int>(still
+      ? PageRouteBuilder<int>(
+          fullscreenDialog: true,
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, _, _) => map(),
+        )
+      : MaterialPageRoute<int>(
+          fullscreenDialog: true,
+          builder: (_) => map(),
+        ));
 }
 
 class _LevelMap extends StatefulWidget {
-  const _LevelMap({required this.current, required this.best, required this.last, required this.stars, this.open = false, this.sectors = const []});
+  const _LevelMap({required this.current, required this.best, required this.last, required this.stars, this.open = false, this.sectors = const [], this.advanceFrom, required this.still});
 
   final int current, best, last;
   final Map<int, int> stars;
   final List<LevelSector> sectors;
+  final int? advanceFrom;
+  final bool still;
 
   /// Лестница без потолка: заголовок «Уровень N» без «из …», впереди — несколько закрытых узлов.
   final bool open;
@@ -142,10 +344,112 @@ class _MapColors {
   Color get onCurrent => aurora ? p.onPrimary : scheme.onPrimary;
 }
 
-class _LevelMapState extends State<_LevelMap> {
+class _LevelMapState extends State<_LevelMap>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   static const _step = 110.0, _bottomPad = 150.0, _topPad = 150.0, _node = 58.0, _currentNode = 72.0, _gap = 76.0;
   final _scroll = ScrollController();
+  AnimationController? _walk;
   bool _placed = false;
+  bool _positioned = false;
+  bool _travel = false;
+  bool _arrived = false;
+  bool _foreground = true;
+  bool _routeCurrent = false;
+  bool _finishing = false;
+  Timer? _advanceTimer;
+  int get _current => _arrived || widget.still
+      ? widget.current
+      : (widget.advanceFrom ?? widget.current);
+
+  double _scrollTo(int level, double viewport) =>
+      (_height - _yOf(level) - viewport / 2).clamp(0.0, _scroll.position.maxScrollExtent);
+
+  bool get _canRunJourney =>
+      mounted && _positioned && _foreground && _routeCurrent && !_finishing;
+
+  void _syncJourney() {
+    if (widget.advanceFrom == null) return;
+    if (!_canRunJourney) {
+      _advanceTimer?.cancel();
+      _advanceTimer = null;
+      _walk?.stop(canceled: false);
+      return;
+    }
+    if (widget.still || _arrived) {
+      // Waits are restarted if covered: the player always gets a readable
+      // beat at the destination, even after a long interruption.
+      _wait(VictoryTrailTiming.destination, _finishAdvance);
+    } else if (_travel) {
+      final walk = _walk!;
+      if (!walk.isAnimating) walk.forward();
+    } else {
+      _wait(VictoryTrailTiming.departure, () {
+        _travel = true;
+        _walk!.forward();
+      });
+    }
+  }
+
+  void _wait(Duration delay, VoidCallback run) {
+    _advanceTimer ??= Timer(delay, () {
+      _advanceTimer = null;
+      if (_canRunJourney) run();
+    });
+  }
+
+  void _followWalk() {
+    if (!_canRunJourney || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    final viewport = position.viewportDimension;
+    final from = _scrollTo(widget.advanceFrom!, viewport);
+    final to = _scrollTo(widget.current, viewport);
+    final progress = Curves.easeInOutCubic.transform(_walk!.value);
+    final target = from + (to - from) * progress;
+    if ((position.pixels - target).abs() > .001) position.jumpTo(target);
+  }
+
+  void _walkStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted || _arrived) return;
+    setState(() => _arrived = true);
+    _syncJourney();
+  }
+
+  void _finishAdvance() {
+    if (!_canRunJourney || ModalRoute.isCurrentOf(context) != true) return;
+    _finishing = true;
+    Navigator.of(context).pop(widget.current);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.advanceFrom == null) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+    if (!widget.still) {
+      _walk = AnimationController(
+        vsync: this,
+        duration: VictoryTrailTiming.walk,
+        animationBehavior: AnimationBehavior.preserve,
+      )..addListener(_followWalk)
+       ..addStatusListener(_walkStatus);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.advanceFrom == null) return;
+    _routeCurrent = ModalRoute.isCurrentOf(context) == true;
+    _syncJourney();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _syncJourney();
+  }
 
   int get _last => widget.last < widget.best ? widget.best : widget.last;
   /// Начала секторов после первого: перед каждым — зазор под плашку с названием.
@@ -172,6 +476,9 @@ class _LevelMapState extends State<_LevelMap> {
 
   @override
   void dispose() {
+    if (widget.advanceFrom != null) WidgetsBinding.instance.removeObserver(this);
+    _advanceTimer?.cancel();
+    _walk?.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -182,15 +489,18 @@ class _LevelMapState extends State<_LevelMap> {
     _placed = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
-      final target = _height - _yOf(widget.current) - viewport / 2;
-      _scroll.jumpTo(target.clamp(0.0, _scroll.position.maxScrollExtent));
+      _scroll.jumpTo(_scrollTo(_current, viewport));
+      _positioned = true;
+      _syncJourney();
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final c = _MapColors(context);
-    final levelValue = widget.open ? '${widget.current}' : '${widget.current}/$_last';
+    final from = widget.advanceFrom;
+    final travelling = from != null;
+    final levelValue = travelling || widget.open ? '$_current' : '${widget.current}/$_last';
     // 🔴 ШАПКА И НИЖНИЙ РЯД — ОБЩИЕ, КАРКАСА (канон APP_CHROME_DESIGN_STANDARD_REF.md §1, §3): карта — экран
     // на [GameShell], как любая игра. Своей шапки и своего тулбара у карты нет (ошибка 11.11, Денис:
     // «верхний ты тоже изменил… правило дизайна читал?»). Кнопки карты — в общий тулбар через [AuxBar].
@@ -198,15 +508,21 @@ class _LevelMapState extends State<_LevelMap> {
       title: L.t('levelMap'),
       hud: [HudItem(label: L.t('level'), value: levelValue, icon: Icons.trending_up)],
       levelMap: false,
+      intermission: travelling,
       auroraTransparentField: true,
-      auxRow: AuxBar(children: [
+      auxRow: travelling ? null : AuxBar(children: [
         AuxAction(key: const Key('level-map-current'), icon: Icons.my_location_rounded, label: L.t('level'), onPressed: _toCurrent),
         AuxAction(key: const Key('level-map-play'), icon: Icons.play_arrow_rounded, label: L.t('start'), onPressed: () => Navigator.of(context).pop()),
       ]),
       field: (context, _) => Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
-          child: Text(L.t('tapNodeToReplay'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.textSoft)),
+          child: Text(
+            travelling ? '${L.t('sdkNextLevel')} · $from → ${widget.current}' : L.t('tapNodeToReplay'),
+            key: travelling ? const Key('level-advance-trail') : null,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, color: c.textSoft),
+          ),
         ),
         Expanded(
           child: LayoutBuilder(builder: (context, box) {
@@ -215,22 +531,70 @@ class _LevelMapState extends State<_LevelMap> {
             return SingleChildScrollView(
               key: const Key('level-map'),
               controller: _scroll,
+              physics: travelling ? const NeverScrollableScrollPhysics() : null,
               reverse: true,
               child: SizedBox(
                 width: w,
                 height: _height,
                 child: Stack(clipBehavior: Clip.none, children: [
                   Positioned.fill(
-                    child: CustomPaint(painter: _Road([for (var n = 1; n <= _last; n++) _at(n, w)], widget.best, c)),
+                    child: CustomPaint(painter: _Road([for (var n = 1; n <= _last; n++) _at(n, w)], travelling ? _current : widget.best, c)),
                   ),
                   for (final s in widget.sectors) _sectorAt(s, w, c),
                   for (var n = 1; n <= _last; n++) _nodeAt(n, _at(n, w), c),
+                  _synapse(w, c, VictoryStyle.of(context)),
                 ]),
               ),
             );
           }),
         ),
       ]),
+    );
+  }
+
+  Widget _synapse(double width, _MapColors c, VictoryStyle style) {
+    const size = 72.0;
+    final from = widget.advanceFrom ?? widget.current;
+    final to = widget.current;
+    double beside(Offset node) => node.dx < width / 2 ? 63 : -63;
+    Widget at(Offset point, Widget child) => Positioned(
+      left: (point.dx - size / 2).clamp(0.0, math.max(0, width - size)),
+      top: point.dy - size / 2 - 8,
+      width: size,
+      height: size,
+      child: IgnorePointer(child: child),
+    );
+    final (a, b) = (_at(from, width), _at(to, width));
+    if (widget.still || widget.advanceFrom == null) {
+      return at(b.translate(beside(b), 0), _TrailSynapse(color: c.star));
+    }
+    final (p, q) = _roadControls(
+      _at(math.max(from - 1, 1), width), a, b,
+      _at(math.min(to + 1, _last), width),
+    );
+    return AnimatedBuilder(
+      animation: _walk!,
+      builder: (_, _) {
+        final time = _walk!.value;
+        final t = Curves.easeInOutCubic.transform(time);
+        // De Casteljau sampling of the same cubic the map paints underneath.
+        final ab = Offset.lerp(a, p, t)!;
+        final bc = Offset.lerp(p, q, t)!;
+        final cd = Offset.lerp(q, b, t)!;
+        final point = Offset.lerp(
+          Offset.lerp(ab, bc, t), Offset.lerp(bc, cd, t), t,
+        )!;
+        // Stand beside each node so the number and its earned stars stay
+        // unobstructed, then walk onto the road in between.
+        final endOffset = math.cos(math.pi * t);
+        final side = (beside(a) * (1 - t) + beside(b) * t) * endOffset * endOffset;
+        return at(point.translate(side, -style.synapseLift(time)), _TrailSynapse(
+          color: c.star,
+          frame: time > 0 && time < 1 ? (time * 12).floor() % 6 : null,
+          facesLeft: b.dx < a.dx,
+          preloadWalk: true,
+        ));
+      },
     );
   }
 
@@ -265,43 +629,260 @@ class _LevelMapState extends State<_LevelMap> {
   }
 
   Widget _nodeAt(int n, Offset at, _MapColors c) {
-    final passed = n <= widget.best;
-    final isCurrent = n == widget.current;
+    // The animation's focus moves from the played level to the next one.
+    // Access already changed when the win was saved; don't draw a false lock
+    // on the destination while Synapse is on its way.
+    final open = n <= widget.best;
+    final isCurrent = n == _current;
     final size = isCurrent ? _currentNode : _node;
     final s = (widget.stars[n] ?? 0).clamp(0, 3);
     return Positioned(
       left: at.dx - 60,
-      top: at.dy - size / 2 - (isCurrent ? 74 : 26),
+      top: at.dy - size / 2 - 26,
       width: 120,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (isCurrent) _Marker(c),
-        SizedBox(height: 24, child: passed && s > 0 ? _StarArc(key: Key('level-stars-$n'), count: s, c: c) : null),
-        Semantics(
-          button: passed && !isCurrent,
-          label: '${L.t('level')} $n',
-          child: GestureDetector(
-            key: Key('level-node-$n'),
-            behavior: HitTestBehavior.opaque,
-            // Закрытые узлы не нажимаются; текущий — тоже: он и так в игре.
-            onTap: passed && !isCurrent ? () => Navigator.of(context).pop(n) : null,
-            child: Container(
-              width: size,
-              height: size,
-              alignment: Alignment.center,
-              decoration: isCurrent ? c.currentNode() : (passed ? c.passed() : c.locked()),
-              child: passed
-                  ? Text('$n',
-                      style: TextStyle(
-                        fontSize: isCurrent ? 26 : 21,
-                        fontWeight: FontWeight.w800,
-                        color: isCurrent ? c.onCurrent : c.onPassed,
-                        shadows: isCurrent ? null : [Shadow(color: Colors.black.withValues(alpha: .35), blurRadius: 2)],
-                      ))
-                  : Icon(Icons.lock_rounded, size: 20, color: c.textSoft),
-            ),
-          ),
+        SizedBox(height: 24, child: open && s > 0 ? _StarArc(key: Key('level-stars-$n'), count: s, c: c) : null),
+        _MapGem(
+          level: n,
+          colors: c,
+          size: size,
+          open: open,
+          current: isCurrent,
+          onPick: open && !isCurrent && widget.advanceFrom == null
+              ? () => Navigator.of(context).pop(n)
+              : null,
         ),
       ]),
+    );
+  }
+}
+
+class _MapGem extends StatelessWidget {
+  const _MapGem({
+    required this.level, required this.colors, required this.size,
+    required this.open, required this.current, this.onPick,
+  });
+
+  final int level;
+  final _MapColors colors;
+  final double size;
+  final bool open, current;
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: onPick != null,
+    enabled: open,
+    selected: current,
+    label: '${L.t('level')} $level',
+    onTap: onPick,
+    excludeSemantics: true,
+    child: GestureDetector(
+      key: Key('level-node-$level'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onPick,
+      child: Container(
+        width: size, height: size, alignment: Alignment.center,
+        decoration: current ? colors.currentNode() : (open ? colors.passed() : colors.locked()),
+        child: open
+            ? Padding(
+                padding: const EdgeInsets.all(4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('$level', style: TextStyle(
+                    fontSize: current ? 26 : 21,
+                    fontWeight: FontWeight.w800,
+                    color: current ? colors.onCurrent : colors.onPassed,
+                    shadows: current ? null : [Shadow(color: Colors.black.withValues(alpha: .35), blurRadius: 2)],
+                  )),
+                ),
+              )
+            : Icon(Icons.lock_rounded, size: 20, color: colors.textSoft),
+      ),
+    ),
+  );
+}
+
+/// Choose an unlocked level for a mode on a shared ladder. If the player has
+/// not reached this mode yet, its first level is available only as practice.
+int setupLevelForMode<T>({
+  required int selected,
+  required int unlocked,
+  required int last,
+  required T mode,
+  required T Function(int) modeForLevel,
+}) {
+  if (modeForLevel(selected) == mode) return selected;
+  int? closest;
+  for (var level = 1; level <= math.min(last, unlocked); level++) {
+    if (modeForLevel(level) == mode &&
+        (closest == null || (selected - level).abs() < (selected - closest).abs())) {
+      closest = level;
+    }
+  }
+  if (closest != null) return closest;
+  for (var level = 1; level <= last; level++) {
+    if (modeForLevel(level) == mode) return level;
+  }
+  return selected;
+}
+
+/// Binds the common horizontal map to a real ladder without selecting or
+/// writing a level until the owning setup screen consumes the choice.
+class LadderSetupTrail extends StatefulWidget {
+  const LadderSetupTrail({
+    super.key,
+    required this.ladder,
+    required this.current,
+    this.onPick,
+  });
+
+  final LevelLadder ladder;
+  final int current;
+  final ValueChanged<int>? onPick;
+
+  @override
+  State<LadderSetupTrail> createState() => _LadderSetupTrailState();
+}
+
+class _LadderSetupTrailState extends State<LadderSetupTrail> {
+  static void _noPick(int _) {}
+  late var _stars = widget.ladder.stars();
+
+  @override
+  void didUpdateWidget(LadderSetupTrail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.ladder != widget.ladder) _stars = widget.ladder.stars();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ladder = widget.ladder;
+    final best = ladder.best.clamp(1, ladder.maxLevel);
+    final last = ladder.lastLevel ?? (ladder.maxLevel < 999 ? ladder.maxLevel : best + 4);
+    final content = FutureBuilder<Map<int, int>>(
+      future: _stars,
+      builder: (context, snapshot) => LevelSetupTrail(
+        current: widget.current.clamp(1, last),
+        best: math.min(best, last),
+        last: last,
+        stars: snapshot.data ?? const {},
+        onPick: widget.onPick ?? _noPick,
+        readOnly: widget.onPick == null,
+      ),
+    );
+    final frame = GameShell.auroraFrameOf(context);
+    return frame == null ? content : Theme(data: frame, child: content);
+  }
+}
+
+/// Horizontal view of the same map for an entry/setup screen. Selecting an
+/// unlocked gem is a local choice until the game's own Start action is used.
+class LevelSetupTrail extends StatefulWidget {
+  const LevelSetupTrail({
+    super.key, required this.current, required this.best, required this.last,
+    required this.stars, required this.onPick, this.readOnly = false,
+  });
+
+  final int current, best, last;
+  final Map<int, int> stars;
+  final ValueChanged<int> onPick;
+  final bool readOnly;
+
+  @override
+  State<LevelSetupTrail> createState() => _LevelSetupTrailState();
+}
+
+class _LevelSetupTrailState extends State<LevelSetupTrail> {
+  static const _step = 73.0;
+  late final _scroll = ScrollController(
+    initialScrollOffset: math.max(0, widget.current - 3) * _step,
+  );
+
+  @override
+  void didUpdateWidget(LevelSetupTrail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.current == widget.current) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      final start = (widget.current - 1) * _step;
+      if (start >= position.pixels &&
+          start + _step <= position.pixels + position.viewportDimension) {
+        return;
+      }
+      final offset = (start - (position.viewportDimension - _step) / 2)
+          .clamp(0.0, position.maxScrollExtent);
+      _scroll.jumpTo(offset);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _MapColors(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(L.t('levelMap'), style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 98,
+          child: ListView.builder(
+            key: const Key('setup-level-trail'),
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            itemExtent: _step,
+            itemCount: widget.last,
+            itemBuilder: (context, index) {
+              final n = index + 1;
+              final active = n == widget.current;
+              final open = n <= widget.best;
+              final stars = widget.stars[n] ?? 0;
+              final rtl = Directionality.of(context) == TextDirection.rtl;
+              return Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  PositionedDirectional(
+                    top: 60,
+                    start: index == 0 ? _step / 2 : -10,
+                    end: n == widget.last ? _step / 2 : -10,
+                    child: LayoutBuilder(builder: (_, size) => CustomPaint(
+                      painter: _Road(
+                        rtl ? [Offset(size.maxWidth, 0), Offset.zero] : [Offset.zero, Offset(size.maxWidth, 0)],
+                        open ? 2 : 1, c, scale: .48,
+                      ),
+                    )),
+                  ),
+                  Column(
+                    children: [
+                      SizedBox(height: 32, child: open && stars > 0
+                          ? _StarArc(key: Key('setup-level-stars-$n'), count: stars, c: c)
+                          : null),
+                      SizedBox(
+                        height: 56,
+                        child: Center(child: _MapGem(
+                          level: n, colors: c, size: active ? 54 : 48,
+                          open: open, current: active,
+                          onPick: open && !active && !widget.readOnly
+                              ? () => widget.onPick(n)
+                              : null,
+                        )),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -331,52 +912,87 @@ class _StarArc extends StatelessWidget {
       );
 }
 
-/// Маркер «ты здесь» над текущим узлом: золотое кольцо с фигуркой и хвостик вниз.
-class _Marker extends StatelessWidget {
-  const _Marker(this.c);
-  final _MapColors c;
+/// Cat frames bundled with the app. Resolve the exported web filenames through
+/// the asset manifest so a new export can change the hashes without breaking
+/// the trail. These images don't need the local HTTP server or a network.
+class _TrailSynapse extends StatefulWidget {
+  const _TrailSynapse({
+    required this.color,
+    this.frame,
+    this.facesLeft = false,
+    this.preloadWalk = false,
+  });
+
+  final Color color;
+  final int? frame;
+  final bool facesLeft;
+  final bool preloadWalk;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        key: const Key('level-map-marker'),
-        height: 50,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: c.aurora
-                ? AuroraGlass.primary(c.dark, radius: 20)
-                : BoxDecoration(shape: BoxShape.circle, color: c.scheme.tertiary),
-            child: Icon(Icons.emoji_people_rounded, size: 26, color: c.onCurrent),
-          ),
-          CustomPaint(size: const Size(14, 8), painter: _Tail(c.aurora ? c.p.primaryBottom : c.scheme.tertiary)),
+  State<_TrailSynapse> createState() => _TrailSynapseState();
+}
+
+class _TrailSynapseState extends State<_TrailSynapse> {
+  AssetBundle? _bundle;
+  Future<Map<String, String>>? _frames;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bundle = DefaultAssetBundle.of(context);
+    if (identical(bundle, _bundle)) return;
+    _bundle = bundle;
+    _frames = AssetManifest.loadFromAssetBundle(bundle).then((manifest) =>
+      AssetServer.unhashedIndex(manifest.listAssets()));
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, String>>(
+    key: const Key('level-map-synapse'),
+    future: _frames,
+    builder: (_, snapshot) {
+      const cat = 'assets/images/pet/cat';
+      final idle = snapshot.data?['$cat/idle0.webp'];
+      Widget fallback() => Icon(Icons.pets_rounded, color: widget.color, size: 28);
+      if (idle == null) return fallback();
+      final assets = [
+        idle,
+        if (widget.preloadWalk)
+          for (var i = 0; i < 6; i++)
+            snapshot.data?['$cat/walk$i.webp'] ?? idle,
+      ];
+      return Transform.flip(
+        flipX: widget.facesLeft && widget.frame != null,
+        child: Stack(fit: StackFit.expand, children: [
+          for (var i = 0; i < assets.length; i++)
+            Opacity(
+              opacity: i == (widget.frame ?? -1) + 1 ? 1 : 0,
+              child: Image.asset(
+                assets[i],
+                bundle: _bundle,
+                key: ValueKey('level-map-synapse-frame-$i'),
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => fallback(),
+              ),
+            ),
         ]),
       );
+    },
+  );
 }
 
-class _Tail extends CustomPainter {
-  _Tail(this.color);
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-        Path()
-          ..moveTo(0, 0)
-          ..lineTo(size.width, 0)
-          ..lineTo(size.width / 2, size.height)
-          ..close(),
-        Paint()..color = color,
-      );
-  @override
-  bool shouldRepaint(_Tail old) => old.color != color;
-}
+(Offset, Offset) _roadControls(Offset p0, Offset p1, Offset p2, Offset p3) =>
+    (p1 + (p2 - p0) / 6, p2 - (p3 - p1) / 6);
 
 /// Дорога через центры узлов: золотая кромка, стеклянное полотно, пунктир по оси. Пройденный участок —
 /// ярче, впереди — приглушённо.
 class _Road extends CustomPainter {
-  _Road(this.points, this.best, this.c);
+  _Road(this.points, this.best, this.c, {this.scale = 1});
   final List<Offset> points;
   final int best;
   final _MapColors c;
+  final double scale;
 
   Path _through(List<Offset> pts) {
     final path = Path();
@@ -385,7 +1001,7 @@ class _Road extends CustomPainter {
     // Сплайн Катмулла — Рома: на развороте дорога идёт дугой, а не прямой между двумя узлами у края.
     for (var i = 0; i < pts.length - 1; i++) {
       final p0 = pts[i == 0 ? 0 : i - 1], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2 < pts.length ? i + 2 : i + 1];
-      final c1 = p1 + (p2 - p0) / 6, c2 = p2 - (p3 - p1) / 6;
+      final (c1, c2) = _roadControls(p0, p1, p2, p3);
       path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
     }
     return path;
@@ -408,7 +1024,7 @@ class _Road extends CustomPainter {
     Paint stroke(Color color, double w) => Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = w
+      ..strokeWidth = w * scale
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     for (final (path, alpha) in [(ahead, .45), (done, 1.0)]) {
@@ -420,5 +1036,5 @@ class _Road extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Road old) => old.points != points || old.best != best || old.c.dark != c.dark || old.c.aurora != c.aurora;
+  bool shouldRepaint(_Road old) => old.points != points || old.best != best || old.c.dark != c.dark || old.c.aurora != c.aurora || old.scale != scale;
 }

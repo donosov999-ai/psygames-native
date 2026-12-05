@@ -23,6 +23,9 @@ import WarmupBridge from '@/app/warmup-bridge';
 declare function require(id: string): any;
 
 const mockStartDay = jest.fn();
+const mockStartNight = jest.fn();
+const mockStartEvening = jest.fn();
+const mockStartMorning = jest.fn();
 const mockStartPlaylist = jest.fn();
 const mockReplace = jest.fn();
 let mockMeta: any = null;
@@ -33,10 +36,23 @@ const mockSkipCurrent = jest.fn();
 const mockStopWarmup = jest.fn(async (_c: boolean) => {});
 
 jest.mock('@/src/contexts/ProfileContext', () => ({
-  useProfile: () => ({
-    profile: { id: 'nzt48', allowed_games: 'all', assessment_enabled: false, financial_brain_day_enabled: false },
-    составИзФайла: null,
-  }),
+  useProfile: () => {
+    if (process.env.WORKOUT_REVIEW_DIR) {
+      const { PROFILE_BY_ID, profileWithAllGames } = require('@/src/constants/profiles');
+      const { заводскойСостав, наложить, вСеткуЗарядки } = require('@/src/services/playlistOverride');
+      const состав = заводскойСостав();
+      const cfg = состав?.профили?.nzt48;
+      return {
+        profile: profileWithAllGames(наложить(PROFILE_BY_ID.nzt48, состав?.профили ?? null)),
+        составИзФайла: состав,
+        warmupSource: { grid: вСеткуЗарядки(cfg?.сетка), day: cfg?.день, night: cfg?.ночь },
+      };
+    }
+    return {
+      profile: { id: 'nzt48', allowed_games: 'all', assessment_enabled: false, financial_brain_day_enabled: false },
+      составИзФайла: null,
+    };
+  },
 }));
 jest.mock('@/src/contexts/WarmupContext', () => ({
   useWarmup: () => ({
@@ -45,7 +61,7 @@ jest.mock('@/src/contexts/WarmupContext', () => ({
     overtime: mockOvertime, stepsLeft: mockMeta ? mockMeta.steps.length - mockCurrentIdx : 0,
     dismissOvertime: jest.fn(), skipCurrent: mockSkipCurrent,
     stopWarmup: (c: boolean) => mockStopWarmup(c), startPlaylist: mockStartPlaylist,
-    startDay: mockStartDay, startNight: jest.fn(), startEvening: jest.fn(), startWarmup: jest.fn(),
+    startDay: mockStartDay, startNight: mockStartNight, startEvening: mockStartEvening, startWarmup: mockStartMorning,
   }),
 }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn(), back: jest.fn() }) }));
@@ -61,10 +77,12 @@ jest.mock('@/src/contexts/ThemeContext', () => ({
   useTheme: () => ({ colors: { background: '#fff', surface: '#eee', text: '#000', textSecondary: '#666', border: '#ccc', primary: '#7c6cf0', card: '#eee' } }),
 }));
 jest.mock('@/src/contexts/LanguageContext', () => {
-  const exporting = process.env.EXPORT_WORKOUT_UI === '1';
+  const review = process.env.WORKOUT_REVIEW_DIR;
+  const exporting = process.env.EXPORT_WORKOUT_UI === '1' || Boolean(review);
   const original = exporting ? jest.requireActual('@/src/contexts/LanguageContext') : null;
-  const t = (k: string) => original ? original.translateFor('en', k) : k;
-  return { useLanguage: () => ({ t, language: exporting ? 'en' : 'ru' }), translateFor: (_l: string, k: string) => t(k) };
+  const locale = review || !exporting ? 'ru' : 'en';
+  const t = (k: string) => original ? original.translateFor(locale, k) : k;
+  return { useLanguage: () => ({ t, language: locale }), translateFor: (_l: string, k: string) => t(k) };
 });
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('expo-linear-gradient', () => {
@@ -102,12 +120,17 @@ function оболочка() {
 beforeEach(() => {
   posted.length = 0;
   mockStartDay.mockClear();
+  mockStartNight.mockClear();
+  mockStartEvening.mockClear();
+  mockStartMorning.mockClear();
   mockStartPlaylist.mockClear();
   mockReplace.mockClear();
+  jest.spyOn(Date.prototype, 'getHours').mockReturnValue(13);
   delete w.PsyBridge;
   delete w.__psyHostNativeRoutes;
   delete w.__psyWarmupUi;
 });
+afterEach(() => { jest.restoreAllMocks(); });
 
 const последняя = (screen: string) => [...posted].reverse().find((m) => m.op === 'warmupUi' && m.screen === screen)?.model;
 
@@ -121,6 +144,51 @@ it('exports real picker model for Flutter design preview when requested', async 
   expect(model.slots.map((c: any) => c.key)).toEqual(['morning', 'day', 'evening', 'night']);
   expect(model.slots.filter((c: any) => c.on)).toHaveLength(1);
   require('fs').writeFileSync('../flutter/test/fixtures/warmup_model_from_screen_en.json', JSON.stringify(model, null, 2) + '\n');
+  await act(async () => { tr.unmount(); });
+});
+
+it('exports and verifies every NZT-48 slot and duration', async () => {
+  const dir = process.env.WORKOUT_REVIEW_DIR;
+  if (!dir) return;
+  const fs = require('fs');
+  const save = (name: string) => fs.writeFileSync(
+    `${dir}/${name}.json`, JSON.stringify(последняя('picker'), null, 2) + '\n',
+  );
+  оболочка();
+  const tr = await открыть(<WarmupPicker />);
+  expect(последняя('picker').start.disabled).toBe(false);
+  expect(последняя('picker').own.length).toBeGreaterThan(0);
+  expect(последняя('picker').series.length).toBeGreaterThan(3);
+  save('workout-catalog');
+  const slots = [
+    ['morning', mockStartMorning], ['day', mockStartDay],
+    ['evening', mockStartEvening], ['night', mockStartNight],
+  ] as const;
+  for (const [slot, launch] of slots) {
+    await act(async () => { w.__psyWarmupUi.picker.pick(slot); });
+    const sizes = new Set<number>();
+    for (const duration of [5, 10, 15]) {
+      await act(async () => { w.__psyWarmupUi.picker.dur(slot, duration); });
+      const model = последняя('picker');
+      const selected = model.slots.filter((c: any) => c.on);
+      expect(selected.map((c: any) => c.key)).toEqual([slot]);
+      const card = selected[0];
+      expect(card.durs.filter((d: any) => d.selected).map((d: any) => d.value)).toEqual([duration]);
+      expect(card.steps[0]).toContain('≈');
+      expect(card.stepTiles).toHaveLength(card.steps.length);
+      expect(card.stepTiles.every((s: any) => s.title && s.route.startsWith('/games/'))).toBe(true);
+      sizes.add(card.stepTiles.length);
+      if (duration === 5) save(`workout-${slot}`);
+      if (slot === 'night' && duration !== 5) save(`workout-night-${duration}`);
+      await act(async () => { w.__psyWarmupUi.picker.launch(); });
+      expect(launch).toHaveBeenLastCalledWith(duration);
+    }
+    expect(sizes.size).toBe(3);
+    expect(launch).toHaveBeenCalledTimes(3);
+  }
+  await act(async () => { w.__psyWarmupUi.picker.pick('morning'); });
+  const morning = последняя('picker').slots.find((c: any) => c.key === 'morning');
+  expect(morning.durs.find((d: any) => d.selected).value).toBe(15);
   await act(async () => { tr.unmount(); });
 });
 
@@ -139,15 +207,18 @@ describe('выбор зарядки', () => {
     await act(async () => { tr.unmount(); });
   });
 
-  it('🔴 под оболочкой отдаёт модель: четыре слота, выбран ровно один', async () => {
+  it('под оболочкой дневной слот уже выбран: один тап запускает его', async () => {
     оболочка();
     const tr = await открыть(<WarmupPicker />);
     const m = последняя('picker');
     expect(m).toBeTruthy();
     expect(m.slots.map((c: any) => c.key)).toEqual(['morning', 'day', 'evening', 'night']);
-    expect(m.slots.filter((c: any) => c.on)).toHaveLength(1);
-    expect(m.start.label).toBe('start');
-    expect(m.help.rows).toHaveLength(4);
+    expect(mockStartDay).not.toHaveBeenCalled();
+    expect(m.slots.filter((c: any) => c.on).map((c: any) => c.key)).toEqual(['day']);
+    expect(m.start).toEqual({ label: 'warmupPlayAction', disabled: false });
+    expect(m.help.rows.map((row: any) => row.name)).toEqual(['slotDay']);
+    await act(async () => { w.__psyWarmupUi.picker.launch(); });
+    expect(mockStartDay).toHaveBeenCalledTimes(1);
     await act(async () => { tr.unmount(); });
     expect(w.__psyWarmupUi?.picker).toBeUndefined();
   });
@@ -163,15 +234,17 @@ describe('выбор зарядки', () => {
     await act(async () => { tr.unmount(); });
   });
 
-  it('🔴 нажатия оболочки двигают тот же экран: «Дневная» → выбрана, «Начать» → запуск дня', async () => {
+  it('ручной выбор ночной зарядки важнее дневной по умолчанию', async () => {
     оболочка();
     const tr = await открыть(<WarmupPicker />);
-    const day = последняя('picker').slots.find((c: any) => c.key === 'day');
-    if (day.off) { await act(async () => { tr.unmount(); }); return; }   // в день отдыха слот гаснет
-    await act(async () => { w.__psyWarmupUi.picker.pick('day'); });
-    expect(последняя('picker').slots.find((c: any) => c.key === 'day').on).toBe(true);
+    await act(async () => { w.__psyWarmupUi.picker.pick('night'); });
+    const selected = последняя('picker');
+    expect(selected.slots.filter((c: any) => c.on).map((c: any) => c.key)).toEqual(['night']);
+    expect(selected.start.disabled).toBe(false);
+    expect(selected.help.rows.map((row: any) => row.name)).toEqual(['slotNight']);
     await act(async () => { w.__psyWarmupUi.picker.launch(); });
-    expect(mockStartDay).toHaveBeenCalledTimes(1);
+    expect(mockStartNight).toHaveBeenCalledTimes(1);
+    expect(mockStartDay).not.toHaveBeenCalled();
     await act(async () => { tr.unmount(); });
   });
 

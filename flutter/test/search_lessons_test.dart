@@ -102,6 +102,10 @@ void main() {
         }
       });
       await tester.pump();
+      if (const {'math_sprint', 'math_slider', 'counter', 'number_bonds'}.contains(e.key)) {
+        await tester.tap(find.byKey(Key(e.key == 'math_sprint' ? 'начать' : 'game-start')));
+        await tester.pump();
+      }
       if (LessonUsed.inRound) stuck.add(e.key);
       LessonUsed.reset();
     }

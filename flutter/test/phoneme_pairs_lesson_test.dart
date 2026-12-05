@@ -14,6 +14,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/lesson.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -125,6 +126,12 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_active_profile': 'nzt48'});
       state = await SharedState.open();
+      if (languageLearningPilot) {
+        final store = LearningStore(state, now: DateTime.now);
+        for (final lang in const ['en', 'zh']) {
+          await store.setStart(lang, 0);
+        }
+      }
       await L.load('ru');
     });
     tearDown(LessonUsed.reset);
@@ -202,10 +209,20 @@ void main() {
     testWidgets('китайский: место расхождения подчёркнуто в пиньине, иероглиф целиком', (tester) async {
       await boot(tester);
       // Язык выбирается выпадающей строкой (общий LangDropdown): открыть, выбрать пункт.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('ph-lang')),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.byKey(const Key('ph-lang')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(const Key('ph-lang-zh')).last);
+      final mandarin = find.byKey(const Key('ph-lang-zh')).last;
+      await tester.ensureVisible(mandarin);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: mandarin, matching: find.byType(Text)).hitTestable(),
+      );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byKey(const Key('game-lesson')));
       await tester.pump();

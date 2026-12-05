@@ -142,8 +142,9 @@ class PsyGamesPilotApp extends StatelessWidget {
         theme: appShellTheme(state),
         darkTheme: appShellTheme(state, brightness: Brightness.dark),
         // Кадр всего приложения — для снимка в отзыв с нативного экрана (`feedback_screen.dart`).
-        builder: (context, child) =>
-            RepaintBoundary(key: FeedbackHost.shotKey, child: child),
+        builder: (context, child) => AppStatusBarStyle(
+          child: RepaintBoundary(key: FeedbackHost.shotKey, child: child),
+        ),
         home: HybridApp(state: state, server: server, cloudPilot: cloud?.pilot),
       ),
     )),

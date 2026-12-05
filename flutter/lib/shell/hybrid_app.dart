@@ -1,11 +1,15 @@
 import 'app_look.dart';
 import 'aurora_scope.dart';
+import 'aurora_readability.dart';
+import 'main_tab_backdrop.dart';
 import 'level_ladder.dart';
 import 'settings_screen.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'feedback_shot_upload.dart';
 
 import '../games/corsi/screen.dart';
 import '../games/n_back/screen.dart';
@@ -39,6 +43,7 @@ import '../games/stroop/screen.dart';
 import '../games/submarines/screen.dart';
 import '../games/one_line/screen.dart';
 import '../games/anagrams/screen.dart';
+import '../games/anagrams/hub_group.dart';
 import '../games/anagrams/all_words_screen.dart';
 import '../games/anagrams/crossword_screen.dart';
 import '../games/anagrams/ring_screen.dart';
@@ -97,7 +102,10 @@ import 'feedback_fab.dart';
 import 'feedback_screen.dart';
 import 'mic_permission.dart';
 import 'home_screen.dart';
-import 'profile_switcher.dart';
+import 'profile_picker.dart';
+import 'profile_picker_model.dart';
+import 'profiles.dart';
+import 'playing_affinity.dart';
 import 'screen_ui.dart';
 import 'screen_model_recovery.dart';
 import 'native_tabs.dart';
@@ -122,6 +130,8 @@ import '../games/mnemonics/screen.dart';
 import '../games/rmet/screen.dart';
 import '../games/word_pairs/screen.dart';
 import '../games/vocab_srs/screen.dart';
+import '../games/languages/learning_hub_button.dart';
+import '../games/languages/learning_profile.dart';
 import '../games/semantic_sort/screen.dart';
 import '../games/cloze/screen.dart';
 import '../games/lexical_decision/screen.dart';
@@ -135,6 +145,7 @@ import '../games/rhythm_pitch/screen.dart';
 import 'catalog.dart';
 import 'catalog_screen.dart';
 import 'hub_screen.dart';
+import 'standalone_game_homes.dart';
 import 'warmup_bridge.dart';
 import 'warmup_step_bridge.dart';
 import 'warmup_owner.dart';
@@ -142,6 +153,9 @@ import 'game_pet.dart';
 import 'tab_chrome.dart';
 import 'session_report.dart';
 import 'game_preset.dart';
+import 'app_theme.dart';
+import 'crystal_palette.dart';
+import 'design_template.dart';
 import 'game_rules.dart';
 import 'level_transition.dart';
 import 'game_shell.dart';
@@ -167,6 +181,13 @@ import 'warmup_screens.dart';
 /// Прогресс общий: [SharedState] вливает снимок в страницу до её кода и ловит
 /// каждую запись обратно.
 class HybridApp extends StatefulWidget {
+  static const nightWorkoutRoute = '/warmup-night';
+  static const _languagesAccent = Color(0xFF0891B2);
+  static const _languagesWarmup = WarmupBridgeHeader(
+    bridgeId: 'languages',
+    accent: _languagesAccent,
+  );
+
   /// Скрипт страницы: дождаться адреса [path] (не дольше 60 кадров), ещё два кадра — и сказать
   /// оболочке `painted`. Адрес сверяется так же, как в [_onPagePath]: без `.html` и `/index`.
   static String paintedScript(int gen, String path) =>
@@ -268,20 +289,20 @@ class HybridApp extends StatefulWidget {
         '/games/stroop': (s) => StroopScreen(state: s),
         '/games/flanker': (s) => FlankerScreen(state: s),
         '/games/simon': (s) => SimonScreen(state: s),
-        '/games/sudoku': (s) => SudokuScreen(state: s),
+        '/games/sudoku': (s) => SudokuScreen(state: s, showLevelSetup: true),
         // Режимы той же доски: адрес отличается только хвостом, экран — тот же.
-        '/games/sudoku?mode=towers': (s) => SudokuScreen(state: s, mode: SideMode.towers),
-        '/games/sudoku?mode=unequal': (s) => SudokuScreen(state: s, mode: SideMode.unequal),
+        '/games/sudoku?mode=towers': (s) => SudokuScreen(state: s, mode: SideMode.towers, showLevelSetup: true),
+        '/games/sudoku?mode=unequal': (s) => SudokuScreen(state: s, mode: SideMode.unequal, showLevelSetup: true),
         // «Судоку для малышей» (4×4, звери) — только нативно: доски строит junior.dart.
-        '/games/sudoku?mode=junior': (s) => SudokuScreen(state: s, junior: true),
+        '/games/sudoku?mode=junior': (s) => SudokuScreen(state: s, junior: true, showLevelSetup: true),
         // «Киллер» и «Свободно» — режимы переключателя веб-экрана, потерянные при переносе
         // (задача 55b97845): карточки развилки ведут сюда.
-        '/games/sudoku?mode=killer': (s) => SudokuScreen(state: s, mode: SideMode.killer),
-        '/games/sudoku?mode=free': (s) => SudokuScreen(state: s, mode: SideMode.free),
+        '/games/sudoku?mode=killer': (s) => SudokuScreen(state: s, mode: SideMode.killer, showLevelSetup: true),
+        '/games/sudoku?mode=free': (s) => SudokuScreen(state: s, mode: SideMode.free, showLevelSetup: true),
         // «Кошки» (Queens / Star Battle) — первая игра, рождённая сразу нативной:
         // веб-страницы у неё нет вовсе, поэтому перехват не «отнимает» веб-версию,
         // а является единственным входом. Карточку в развилку кладёт координатор.
-        '/games/cats': (s) => CatsScreen(state: s),
+        '/games/cats': (s) => CatsScreen(state: s, showLevelSetup: true),
         // Развилки раздела — на ОБЩЕМ экране каркаса: карточки уже лежат в
         // `assets/hubs.json`, вторая копия начала бы отставать молча.
         '/games/sudoku-hub': (s) => HubScreen(
@@ -290,10 +311,11 @@ class HybridApp extends StatefulWidget {
               icon: Icons.apps,
               gradient: const [Color(0xFF3B2F7A), Color(0xFF5B4D9E)],
               isNative: native.containsKey,
+              standaloneHomes: StandaloneGameHomes.sudoku,
             ),
-        '/games/sudoku-samurai': (s) => SamuraiScreen(state: s),
-        '/games/sudoku-fractal': (s) => FractalScreen(state: s),
-        '/games/sudoku-fractal-deep': (s) => DeepScreen(state: s),
+        '/games/sudoku-samurai': (s) => SamuraiScreen(state: s, showLevelSetup: true),
+        '/games/sudoku-fractal': (s) => FractalScreen(state: s, showLevelSetup: true),
+        '/games/sudoku-fractal-deep': (s) => DeepScreen(state: s, showLevelSetup: true),
         '/games/go-no-go': (s) => GoNoGoScreen(state: s),
         '/games/mental-rotation': (s) => MentalRotationScreen(state: s),
         '/games/navigator': (s) => NavigatorScreen(state: s),
@@ -390,6 +412,10 @@ class HybridApp extends StatefulWidget {
               icon: Icons.psychology_alt,
               gradient: const [Color(0xFF7C3AED), Color(0xFFEC4899)],
               isNative: native.containsKey,
+              nativeModeSuites: const {
+                'suite_stroop', 'suite_arrows', 'suite_stream',
+                'suite_inhibition', 'suite_decisions',
+              },
             ),
         '/games/iowa': (s) => IowaScreen(state: s),
         '/games/prl': (s) => PrlScreen(state: s),
@@ -453,13 +479,23 @@ class HybridApp extends StatefulWidget {
               gradient: const [Color(0xFF8B5CF6), Color(0xFFEC4899)],
               header: const WarmupBridgeHeader(bridgeId: 'words', accent: Color(0xFF8B5CF6)),
               isNative: native.containsKey,
+              modeGroups: [anagramHubGroup(s.activeProfile)],
             ),
         '/games/languages-hub': (s) => HubScreen(
               state: s,
               hubRoute: '/games/languages-hub',
               icon: Icons.translate,
-              gradient: const [Color(0xFF0891B2), Color(0xFFA855F7)],
-              header: const WarmupBridgeHeader(bridgeId: 'languages', accent: Color(0xFF0891B2)),
+              gradient: const [_languagesAccent, Color(0xFFA855F7)],
+              header: languageLearningPilot
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LearningHubButton(state: s),
+                        const SizedBox(height: 12),
+                        _languagesWarmup,
+                      ],
+                    )
+                  : _languagesWarmup,
               isNative: native.containsKey,
             ),
         /*
@@ -628,6 +664,9 @@ RouteAction routeAction(String? opened, String? next) {
 class _HybridAppState extends State<HybridApp> {
   late final WebViewController _c;
   bool _loading = true;
+  late bool _firstProfile;
+  late Future<Profiles> _firstProfiles;
+  bool _nativeFirstGame = false;
 
 
   /// Экран сняли МЫ, потому что страница ушла вперёд, — а не человек кнопкой.
@@ -851,7 +890,57 @@ class _HybridAppState extends State<HybridApp> {
   }
 
   /// Чип профиля на нативной Главной — нативный переключатель профилей (5b3513bd).
-  void _openSwitcher() => openProfileSwitcher(context, widget.server.origin, state: widget.state);
+  Future<void> _openSwitcher() async {
+    final plist = Profiles.current.list.isEmpty ? await Profiles.load() : Profiles.current;
+    if (!mounted || plist.list.isEmpty) return;
+    final old = widget.state.activeProfile;
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (ctx) =>
+      ProfilePicker(
+        profiles: plist, initial: old, state: widget.state, origin: widget.server.origin,
+        onConfirm: (id) async {
+          if (await plist.switchTo(widget.state, id) && ctx.mounted) Navigator.of(ctx).pop();
+        },
+      ),
+    ));
+    if (mounted && old != widget.state.activeProfile) {
+      await _c.runJavaScript(widget.state.bootstrapJs());
+      if (mounted) await _c.runJavaScript('location.reload();');
+    }
+  }
+
+  Future<void> _finishProfile(String id, {required bool play}) async {
+    await finishFirstProfile(widget.state, id);
+    String? game;
+    if (play) {
+      try {
+        final catalog = await Catalog.load();
+        game = firstProfileGame(id, catalog, HybridApp.native.containsKey, state: widget.state);
+      } catch (_) {
+        // Saving a profile must still succeed if a bundled catalogue is unreadable.
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _firstProfile = false;
+      _nativeTab = '/';
+    });
+    if (game case final route?) {
+      _nativeFirstGame = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_playFirstGame(route)));
+    }
+    // The picker and first native game never wait for a WebView model.
+    unawaited(_c.loadRequest(Uri.parse('${widget.server.origin}/')).catchError((Object _) {}));
+  }
+
+  Future<void> _playFirstGame(String url) async {
+    try {
+      if (!mounted || _openedRoute != null) return;
+      final uri = Uri.parse(url);
+      await _openNative(uri.path, query: {...uri.queryParameters, 'auto': '1', 'diff': 'easy'});
+    } finally {
+      _nativeFirstGame = false;
+    }
+  }
 
   /// Нажатие на нижнюю вкладку: тело переключается сразу, страница уводится `router.replace`.
   Future<void> _selectTab(String route) async {
@@ -872,6 +961,35 @@ class _HybridAppState extends State<HybridApp> {
 
   /// Лист отзыва поверх всего, пока он открыт; null — закрыт.
   Route<void>? _feedbackRoute;
+  bool _uploadingFeedbackShot = false;
+
+  Future<void> _uploadFeedbackShot(Map<dynamic, dynamic> message) async {
+    if (!Platform.isIOS || _feedbackRoute?.isActive != true || _uploadingFeedbackShot) return;
+    final upload = FeedbackShotUpload.parse(message);
+    if (upload == null) return;
+    _uploadingFeedbackShot = true;
+    String? result;
+    try {
+      final current = Uri.tryParse(await _c.currentUrl() ?? '');
+      final local = Uri.parse(widget.server.origin);
+      if (!mounted || _feedbackRoute?.isActive != true ||
+          current == null || current.scheme != local.scheme ||
+          current.host != local.host || current.port != local.port) {
+        return;
+      }
+      result = await upload.send();
+    } catch (_) {
+      // The JS request also has a deadline (e.g. the page was torn down).
+    } finally {
+      _uploadingFeedbackShot = false;
+    }
+    if (mounted && result != null) {
+      await _c.runJavaScript(
+        'window.__psyFeedbackShotResult && window.__psyFeedbackShotResult('
+        '${jsonEncode(upload.id)},${jsonEncode(result)});',
+      ).catchError((Object _) {});
+    }
+  }
 
   /// Страница уже сказала «открыто» на этот лист: только после этого её «закрыто» закрывает лист.
   /// Иначе старая модель (`open: false`, пришедшая до `open`) захлопнула бы лист сразу.
@@ -919,6 +1037,10 @@ class _HybridAppState extends State<HybridApp> {
   /// Игра из нативного каталога: перенесённая — нативно поверх, остальная — страницей В ИСТОРИЮ
   /// (`router.push`), чтобы «назад» из неё вернул на вкладку «Игры».
   Future<void> _openFromCatalog(String route) async {
+    if (!HybridApp.webOnly && route == HybridApp.nightWorkoutRoute) {
+      await _startNightWorkout();
+      return;
+    }
     final native = HybridApp.routeOf('${widget.server.origin}$route');
     if (native != null && !HybridApp.opensThroughPage(native)) {
       await _openNative(native, query: HybridApp.queryOf(route));
@@ -946,6 +1068,10 @@ class _HybridAppState extends State<HybridApp> {
     // Делегат оставлен: он нужен для внешних ссылок и первой загрузки.
     try {
       final m = jsonDecode(message);
+      if (m is Map && m['op'] == 'feedbackShotUpload') {
+        unawaited(_uploadFeedbackShot(m));
+        return;
+      }
       // Модель экрана зарядки, который рисуем мы (`warmup_screens.dart`).
       if (WarmupUi.accept(m)) return;
       // Ответ веб-питомца нативному гуляке (`walking_pet.dart`).
@@ -969,10 +1095,17 @@ class _HybridAppState extends State<HybridApp> {
         final url = '${m['url']}';
         if (_onPagePath(url)) {
           // Страница пришла на нативную вкладку: экран поверх, если он был, уходит вместе с ней.
-          if (_openedRoute != null) _closeNativeBecausePageMoved();
+          if (_openedRoute != null && !(_nativeFirstGame && _nativeTab == '/')) {
+            _closeNativeBecausePageMoved();
+          }
           return;
         }
         final route = HybridApp.routeOf(url);
+        final visited = Uri.tryParse(url);
+        if (route == null && visited != null &&
+            visited.path.startsWith('/games/') && !visited.path.endsWith('-hub')) {
+          unawaited(rememberGameLaunch(widget.state, visited).catchError((Object _) {}));
+        }
         final incomingOwner = WarmupOwner.fromQuery(HybridApp.queryOf(url));
         final action = _openedRoute == route && _openedRoute != null &&
                 incomingOwner != _openedWarmupOwner
@@ -1008,6 +1141,10 @@ class _HybridAppState extends State<HybridApp> {
   @override
   void initState() {
     super.initState();
+    _firstProfile = HybridApp.startRoute.isEmpty && needsFirstProfile(widget.state.snapshot());
+    if (_firstProfile) {
+      _firstProfiles = Profiles.current.list.isEmpty ? Profiles.load() : Future.value(Profiles.current);
+    }
     // Ступень-переход (level_transition.dart) открывает чужую игру по маршруту — экраны
     // знает только оболочка.
     LevelTransition.resolve = (url) {
@@ -1102,13 +1239,15 @@ class _HybridAppState extends State<HybridApp> {
           }
           if (mounted) setState(() => _loading = false);
         },
-      ))
+      ));
       // 🔴 КОРЕНЬ, А НЕ /index.html. Замер 23.09.2026: по адресу `/index.html`
       // приложение грузится целиком (связка на 29,7 МБ доезжает), но
       // маршрутизатор такого маршрута не знает и показывает «страница не
       // найдена» — в журнале это видно по запросу unmatched.png. Корень он
       // разбирает как главную.
-      ..loadRequest(Uri.parse('${widget.server.origin}${HybridApp.startRoute}'));
+    if (!_firstProfile) {
+      unawaited(_c.loadRequest(Uri.parse('${widget.server.origin}${HybridApp.startRoute}')));
+    }
     // 🔴 СМЕНИЛАСЬ ВЛОЖЕННАЯ СБОРКА — СБРАСЫВАЕМ КЭШ WebView.
     //
     // 📍 Отчёт Дениса 24.09.2026 (71a0c36e): после обновления «картинки пропали
@@ -1189,6 +1328,10 @@ class _HybridAppState extends State<HybridApp> {
 
   /// Маршрут из нативного экрана: перенесённый — нативно, остальной — страницей в WebView.
   Future<void> _open(String route) async {
+    if (!HybridApp.webOnly && route == HybridApp.nightWorkoutRoute) {
+      await _startNightWorkout();
+      return;
+    }
     final native = HybridApp.routeOf('${widget.server.origin}$route');
     if (native != null) {
       await _openNative(native, query: HybridApp.queryOf(route));
@@ -1199,6 +1342,29 @@ class _HybridAppState extends State<HybridApp> {
     // закрываются, иначе человек остался бы смотреть на развилку, под которой уже другая игра.
     Navigator.of(context).popUntil((r) => r.isFirst);
     await _c.loadRequest(Uri.parse('${widget.server.origin}$route'));
+  }
+
+  /// The Flutter card calls the shared workout controller directly. In the
+  /// standalone web app the existing route still works for deep links.
+  Future<bool> _startNightWorkout() async {
+    final saved = int.tryParse(
+      widget.state.get('psygames_warmup_duration_night') ?? '',
+    );
+    final minutes = saved == 10 || saved == 15 ? saved : 5;
+    try {
+      final result = await _runJs(
+        'window.__psyWarmupHost?.startNight?.($minutes) === true;',
+      );
+      if (result == true || result == 'true') return true;
+    } catch (_) {
+      // The WebView controller may not yet be ready. Leave the card usable.
+    }
+    if (mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        content: Text('${L.t('slotNight')} · ${L.t('retry')}'),
+      ));
+    }
+    return false;
   }
 
   /*
@@ -1280,6 +1446,7 @@ class _HybridAppState extends State<HybridApp> {
     }.toList()
       ..sort();
     return 'window.__psyHostNativeRoutes=${jsonEncode(routes)};'
+        'window.__psyNativeFeedbackShot=${Platform.isIOS};'
         'window.__psyMusicNativeRoute=${jsonEncode(_nativeOver == null || _openedRoute == null ? null : {'token': _nativeOver, 'route': _openedRoute})};'
         // Страница перезагрузилась под открытым нативным экраном — метка возвращается (5f9d4ea0).
         'window.__psyNativeOver=${jsonEncode(_nativeOver)};'
@@ -1310,10 +1477,17 @@ class _HybridAppState extends State<HybridApp> {
   }
 
   /// ⏭ нативного шага — туда же, куда веб-⏭: `skipCurrent` веба.
-  Future<void> _skipNativeStep(Route<dynamic> page, WarmupOwner? owner) async {
-    if (!_ownsWarmupPage(page, owner)) return;
-    _closeNativeBecausePageMoved();
-    await _c.runJavaScript('window.__psyWarmupHost && window.__psyWarmupHost.skip && window.__psyWarmupHost.skip(${jsonEncode(owner!.toJson())});');
+  Future<bool> _skipNativeStep(Route<dynamic> page, WarmupOwner? owner) async {
+    if (!_ownsWarmupPage(page, owner)) return false;
+    try {
+      final accepted = await _c.runJavaScriptReturningResult(
+        'Boolean(window.__psyWarmupHost?.skip?.(${jsonEncode(owner!.toJson())}))',
+      );
+      if (accepted != true && accepted != 'true') return false;
+      if (_ownsWarmupPage(page, owner)) _closeNativeBecausePageMoved();
+      return true;
+    } catch (_) { /* Keep the original step open so the user can retry. */ }
+    return false;
   }
 
   /// One issued attempt, not an index/time debounce shared between different runs.
@@ -1334,6 +1508,28 @@ class _HybridAppState extends State<HybridApp> {
       'JSON.stringify(window.__psyWarmupHost && window.__psyWarmupHost.$method($args))',
     );
     return WarmupStepInfo.fromJson(_decodeHostResult(raw));
+  }
+
+  Future<bool> _replaceNativeStep(Route<dynamic> page, WarmupOwner owner) async {
+    if (!_ownsWarmupPage(page, owner) || _stepDoneOwner == owner) return false;
+    try {
+      final info = await _hostStep('replace', owner);
+      final next = info?.owner;
+      final url = info?.url;
+      if (next == null || url == null || next == owner || next.runId != owner.runId
+          || next.stepIdx != owner.stepIdx || info?.idx != owner.stepIdx) {
+        return false;
+      }
+      final query = HybridApp.queryOf(url);
+      if (WarmupOwner.fromQuery(query) != next) return false;
+      // The host updates the underlying URL too. If it already opened the new
+      // frame, don't close it or launch the same attempt a second time.
+      if (!_ownsWarmupPage(page, owner)) return true;
+      _closeNativeBecausePageMoved();
+      final target = HybridApp.routeOf(url);
+      if (target != null) unawaited(_openNative(target, query: query, stepInfo: info));
+      return true;
+    } catch (_) { return false; }
   }
 
   Future<bool> _retryNativeStep(Route<dynamic> page, ValueNotifier<WarmupStepInfo?> step) async {
@@ -1361,13 +1557,16 @@ class _HybridAppState extends State<HybridApp> {
     if (done == null || owner?.stepIdx != done.fromIdx || !_ownsWarmupPage(page, owner) ||
         owner == _stepDoneOwner) { return; }
     _stepDoneOwner = owner;
-    if (next == null) {
-      await _c.runJavaScript('window.__psyWarmupHost && window.__psyWarmupHost.advance(${done.fromIdx},${jsonEncode(owner!.toJson())});');
-      return;
-    }
     // Игра успевает показать свой итог — как у веб-зарядки (2 с, вечером 3,5).
     await Future<void>.delayed(Duration(milliseconds: done.evening ? 3500 : 2000));
     if (!mounted || !_ownsWarmupPage(page, owner)) return;
+    if (next == null || m['viaWeb'] == true) {
+      // iOS may suspend background WebView timers. Make the bridge visible
+      // before asking it to navigate (overtime or a non-native next game).
+      _closeNativeBecausePageMoved();
+      await _c.runJavaScript('window.__psyWarmupHost && window.__psyWarmupHost.advance(${done.fromIdx},${jsonEncode(owner!.toJson())});');
+      return;
+    }
     final choice = await Navigator.of(context).push<WarmupBridgeChoice>(
       MaterialPageRoute(builder: (_) => WarmupStepBridge(done: done)),
     );
@@ -1430,17 +1629,37 @@ class _HybridAppState extends State<HybridApp> {
     String route, {
     Map<String, String> query = const {},
     WarmupStepInfo? stepInfo,
+    String? resumeHubMode,
+    bool fromNativeModePicker = false,
   }) async {
     final game = HybridApp.native[route];
     final settingsOriginTab = NativeTabs.activeTab(_nativeTab ?? _pagePath);
     // Игра без отметки готовности остаётся в классической теме и под «Авророй» — см. [AuroraGameScope].
-    final build = route == '/settings'
+    final nativeBuilder = route == '/settings'
         ? (SharedState s) => SettingsScreen(state: s, cloudPilot: widget.cloudPilot,
-            originTab: settingsOriginTab, onFeedback: () => unawaited(_openFeedback('/settings')))
+            originTab: settingsOriginTab, origin: widget.server.origin,
+            onFeedback: () => unawaited(_openFeedback('/settings')))
         : game != null
-            ? (SharedState s) => AuroraGameScope(route: route, child: game(s))
+            ? (SharedState s) => AuroraGameScope(
+                  route: route,
+                  child: game(s),
+                )
             : HybridApp.shell[route];
-    if (build == null) return false;
+    if (nativeBuilder == null) return false;
+    Widget build(SharedState state) {
+      final screen = nativeBuilder(state);
+      return resumeHubMode == null
+          ? screen
+          : HubModeResume(route: resumeHubMode, child: screen);
+    }
+    if (game != null && (!fromNativeModePicker || query['auto'] == '1')) {
+      final launchQuery = fromNativeModePicker
+          ? (Map<String, String>.of(query)..remove('auto'))
+          : query;
+      unawaited(rememberGameLaunch(
+        widget.state, Uri(path: route, queryParameters: launchQuery),
+      ).catchError((Object _) {}));
+    }
     _openedRoute = route;
     _openedWarmupOwner = WarmupOwner.fromQuery(query);
     final over = _markNativeOver(route);
@@ -1464,20 +1683,28 @@ class _HybridAppState extends State<HybridApp> {
     // 🔴 ОДИН ЖУК bugFX НА ЭКРАН (канон §bugFX, решение Дениса 04.11). Экраны оболочки поверх
     // страницы (вкладка «Зарядка», развилки разделов) входа не имели вовсе: плавающая кнопка
     // стоит на корневом Scaffold и закрыта маршрутом. Игре — не нужно: у неё жук в шапке каркаса.
-    Widget withFeedbackFab(Widget child) => Stack(fit: StackFit.expand, children: [
-          child,
-          FeedbackFab(state: widget.state, onOpen: () => unawaited(_openFeedback(route))),
-        ]);
+    Widget withFeedbackFab(Widget child) => Builder(
+      builder: (context) => AuroraReadability.tab(context, route)
+          ? child
+          : Stack(fit: StackFit.expand, children: [
+              child,
+              FeedbackFab(state: widget.state, onOpen: () => unawaited(_openFeedback(route))),
+            ]),
+    );
     late final MaterialPageRoute<dynamic> page;
     page = MaterialPageRoute<dynamic>(
         // «Заново» в паузе любой игры — пересоздание экрана в RestartScope (restart_scope.dart).
         // 🔴 Экран-вкладка (`/warmup-picker`), открытый со страницы (карточка «Зарядка» на главной),
         // ложится маршрутом поверх корневого Scaffold — и нижние вкладки пропадали (Кодекс 31.10,
         // лаборатория aurora-chrome-parallel). Такой странице — своя полоса вкладок.
-        builder: (_) => step == null
+        builder: (pageContext) => step == null
             ? _tabsReady && NativeTabs.tabs.any((t) => t.route == route)
                 ? Scaffold(
-                    body: withFeedbackFab(RestartScope(builder: (_) => build(widget.state))),
+                    body: MainTabBackdrop(
+                      state: widget.state,
+                      origin: widget.server.origin,
+                      child: withFeedbackFab(RestartScope(builder: (_) => build(widget.state))),
+                    ),
                     bottomNavigationBar: NativeTabBar(
                       active: route,
                       accent: WebTheme.accent(widget.state),
@@ -1492,7 +1719,17 @@ class _HybridAppState extends State<HybridApp> {
                     : RestartScope(builder: (_) => build(widget.state))
             : WarmupStepFrame(
                 info: step,
+                chromeTheme: route == '/games/breathing' &&
+                        (query['dim'] == '1' || query['dim'] == 'true')
+                    ? appShellTheme(
+                        widget.state,
+                        brightness: Brightness.dark,
+                        templateOverride: Theme.of(pageContext).extension<UiTemplateTheme>()?.template,
+                        crystalOverride: Theme.of(pageContext).extension<CrystalPalette>(),
+                      )
+                    : null,
                 onSkip: () => _skipNativeStep(page, _openedWarmupOwner),
+                onReplace: (owner) => _replaceNativeStep(page, owner),
                 validateSkip: (info) => _ownsWarmupPage(page, info?.owner),
                 child: RestartScope(beforeRestart: () => _retryNativeStep(page, step), builder: (_) => build(widget.state)),
               ),
@@ -1596,11 +1833,25 @@ class _HybridAppState extends State<HybridApp> {
       return false;
     }
     final next = result.route;
+    if (!HybridApp.webOnly && next == HybridApp.nightWorkoutRoute) {
+      if (await _startNightWorkout() || !mounted) return false;
+      return _openNative(route, query: query);
+    }
     // Адрес карточки — как его пишет веб (`?mode=Light%20Up`); ключ карты ищем тем же
     // разбором, что и у перехвата страницы.
     final nativeNext = HybridApp.routeOf(next);
     if (nativeNext != null && (HybridApp.native.containsKey(nativeNext) || HybridApp.shell.containsKey(nativeNext))) {
-      final cameBack = await _openNative(nativeNext, query: HybridApp.queryOf(next));
+      final cameBack = await _openNative(
+        nativeNext,
+        fromNativeModePicker: result.resumeMode != null,
+        query: {
+          ...HybridApp.queryOf(next),
+          ...result.launchParams,
+          if (result.groupedMode) 'hubModePicked': '1',
+          if (route.startsWith('/games/') && nativeNext.startsWith('/games/'))
+            'hubLevelSetup': '1',
+        },
+      );
       /*
        * 🔴 ВЕРНУЛСЯ ИЗ ВЫБРАННОГО — СНОВА В ВЫБОР, НАТИВНЫЙ (задача f5025027).
        *
@@ -1612,7 +1863,13 @@ class _HybridAppState extends State<HybridApp> {
       // Плашка набора и смена режима — ЗАМЕНА экрана (a0fd8105): закрыли новый — возвращаемся туда, откуда
       // открыли прежний (развилка снова откроется в своём кадре), а не в прежнюю игру.
       if (result.replace) return cameBack;
-      if (mounted && cameBack) return _openNative(route, query: query);
+      if (mounted && cameBack) {
+        return _openNative(
+          route,
+          query: query,
+          resumeHubMode: result.resumeMode,
+        );
+      }
       return false;
     }
     await _c.loadRequest(Uri.parse('${widget.server.origin}$next'));
@@ -1633,7 +1890,29 @@ class _HybridAppState extends State<HybridApp> {
 
   @override
   Widget build(BuildContext context) {
+    if (_firstProfile) {
+      return FutureBuilder<Profiles>(
+        future: _firstProfiles,
+        builder: (context, snapshot) {
+          if (snapshot.data case final profiles? when profiles.list.isNotEmpty) {
+            return ProfilePicker(
+              profiles: profiles, initial: 'free', state: widget.state, origin: widget.server.origin,
+              onConfirm: (id) => _finishProfile(id, play: true),
+              onSkip: () => _finishProfile('free', play: false),
+            );
+          }
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          }
+          return ProfilePicker(
+            profiles: Profiles.empty, initial: 'free',
+            onConfirm: (_) async {}, onSkip: () => _finishProfile('free', play: false),
+          );
+        },
+      );
+    }
     final path = _nativeTab ?? _pagePath;
+    final readableTab = AuroraReadability.tab(context, path);
     final bar = _tabsReady && NativeTabs.barVisible(path);
     final shown = _shownIndex();
     final waiting = shown != 0 && _needsModel(_nativeTab);
@@ -1667,8 +1946,9 @@ class _HybridAppState extends State<HybridApp> {
             child: Listener(
               key: const ValueKey('native-cover'),
               behavior: HitTestBehavior.opaque,
-              child: ColoredBox(
-                color: WebTheme.of(context).background,
+              child: MainTabBackdrop(
+                state: widget.state,
+                origin: widget.server.origin,
                 child: ExcludeSemantics(
                   excluding: waiting,
                   child: IgnorePointer(
@@ -1699,6 +1979,7 @@ class _HybridAppState extends State<HybridApp> {
                 initialQuery: _catalogQuery,
                 initialFilter: _catalogFilter,
                 onOpen: _openFromCatalog,
+                standaloneGameHomes: true,
               )
             else
               const SizedBox.shrink(),
@@ -1773,7 +2054,7 @@ class _HybridAppState extends State<HybridApp> {
       // Питомец страницы скрыт вместе с ней — на нативной вкладке гуляет питомец оболочки
       // (облик и реплики — у веба, мостом `__psyPet`). Ниже кнопки отзыва, как `zIndex` веба.
       // На вкладке «Питомец» гуляки нет — питомец и так на экране (как `routeAllowed` веба).
-      if (_nativeTab != null && _nativeTab != PetScreen.route && bar)
+      if (_nativeTab != null && _nativeTab != PetScreen.route && bar && !readableTab)
         WalkingPet(
           origin: widget.server.origin,
           lift: NativeTabs.height,
@@ -1782,7 +2063,7 @@ class _HybridAppState extends State<HybridApp> {
           onOpenRoute: _openFromCatalog,
         ),
       // Кнопка отзыва веба стоит везде, кроме формы отзыва, — с полосой и без (итог оценки).
-      if (_nativeTab != null) FeedbackFab(state: widget.state, onOpen: () => _openFeedback(_nativeTab!)),
+      if (_nativeTab != null && !readableTab) FeedbackFab(state: widget.state, onOpen: () => _openFeedback(_nativeTab!)),
     ]),
     );
   }

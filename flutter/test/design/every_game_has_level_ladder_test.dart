@@ -16,15 +16,27 @@ void main() {
   bool isHub(String dir) => dir.endsWith('_hub');
 
   test('каждая игра с экраном на каркасе держит общую лестницу уровней', () {
+    // This shared setup has no attempt of its own. It receives the owning
+    // game's ladder and forwards it to the common setup map.
+    final modeSetup = File('lib/games/counting_common/mode_setup.dart').readAsStringSync();
+    expect(modeSetup, contains('required this.ladder'));
+    expect(modeSetup, matches(RegExp(r'GameSetupLead\.ranked\([\s\S]*?ladder: ladder,')));
     final missing = <String>[];
     for (final dir in Directory('lib/games').listSync().whereType<Directory>()) {
       final name = dir.path.replaceAll(r'\', '/').split('/').last;
       if (isHub(name)) continue;
       final texts = [
         for (final f in dir.listSync(recursive: true).whereType<File>())
-          if (f.path.endsWith('.dart')) f.readAsStringSync(),
+          if (f.path.endsWith('.dart') &&
+              // «Мой словарь» просматривает прогресс и не запускает партии.
+              // Исключаем только этот экран, не весь раздел «Языки».
+              f.path.replaceAll(Platform.pathSeparator, '/') !=
+                  'lib/games/languages/learning_progress.dart' &&
+              f.path.replaceAll(Platform.pathSeparator, '/') !=
+                  'lib/games/counting_common/mode_setup.dart')
+            f.readAsStringSync(),
       ];
-      if (!texts.any((t) => t.contains('GameShell('))) continue; // движок без экрана (раннер, словари)
+      if (!texts.any((t) => t.contains('GameShell(') || t.contains('CountingModeSetup('))) continue;
       if (!texts.any((t) => t.contains('LevelLadder('))) missing.add(name);
     }
     expect(

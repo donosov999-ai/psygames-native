@@ -95,7 +95,7 @@ class WebTheme {
     if (theme.extension<UiTemplateTheme>()?.template == UiTemplate.aurora) {
       Color token(String name) => auroraToken(name, dark: isDark)!;
       return WebColors(
-        background: CrystalPalette.of(context)?.background(isDark) ?? token('background'), surface: token('surface'),
+        background: theme.extension<CrystalPalette>()?.tabBackground(isDark) ?? token('background'), surface: token('surface'),
         card: token('card'), text: token('text'),
         textSecondary: token('textSecondary'), border: token('border'),
       );

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
@@ -10,12 +9,14 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/puzzle_solution_preview.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/module_strings.dart';
 import '../../shell/shared_state.dart';
 import 'board.dart';
+import 'level_bank.dart';
 import 'model.dart';
 
 /// Экран «Соедини точки» на общем каркасе — пилотная игра переезда на Flutter.
@@ -37,7 +38,10 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   /// сохранённого — как в вебе (`num('level', lvl.level)`). Сторож параметров #273, задача 3e685a46.
   int get _playLevel => GamePreset.num('level', _ladder.level);
   DotsGame? _game;
+  DotsGame? _solutionPreview;
   bool _won = false;
+  bool? _countedWin;
+  int? _playedAt;
 
   /// Текст партии — из словаря модуля веба (`assets/l10n/dots-connect.json`): «Покрытие» есть
   /// только у этой игры, в общем словаре его нет.
@@ -51,10 +55,9 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   }
 
   Future<void> _boot() async {
-    final raw = await rootBundle.loadString('assets/levels/dots_connect.json');
+    final set = await loadDotsLevelBank();
     await _ladder.load();
     final strings = await ModuleStrings.load('dots-connect');
-    final set = DotsLevelSet.fromJsonString(raw);
     if (!mounted) return;
     setState(() {
       _strings = strings;
@@ -64,27 +67,42 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   }
 
   void _restart() => setState(() {
+        LessonUsed.reset();
+        _ladder.startIndependentAttempt();
+        _countedWin = null;
+        _playedAt = null;
         _game = DotsGame(_set!.byLevel(_playLevel));
+        _solutionPreview = null;
         _won = false;
       });
 
-  Future<void> _next() async {
-    await _ladder.win();
-    _restart();
+  Future<void> _finish(DotsGame game, Future<void> feedback) async {
+    final counted = await _ladder.win();
+    await feedback;
+    if (mounted && identical(game, _game) && _won) {
+      setState(() => _countedWin = counted);
+    }
   }
 
   void _showSolution() {
-    final g = _game!;
-    for (final e in g.level.solution.entries) {
-      g.drawPath(e.key, e.value);
+    final level = _game?.level;
+    if (_won || _solutionPreview != null || level == null || level.solution.isEmpty) return;
+    final preview = DotsGame(level);
+    for (final e in level.solution.entries) {
+      preview.drawPath(e.key, e.value);
     }
-    setState(() => _won = true);
+    _ladder.showSolutionForReview();
+    setState(() => _solutionPreview = preview);
   }
 
   void _check() {
-    if (_game!.isWon && !_won) {
-      unawaited(_answerFeedback.show('answer', 'answer'));
-      setState(() => _won = true);
+    final game = _game;
+    if (_solutionPreview == null && game != null && game.isWon && !_won) {
+      setState(() {
+        _playedAt = _playLevel;
+        _won = true;
+      });
+      unawaited(_finish(game, _answerFeedback.show('answer', 'answer')));
     }
   }
 
@@ -139,30 +157,32 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final level = game.level;
+    final preview = _solutionPreview;
+    final canShowSolution = !_won && preview == null && level.solution.isNotEmpty;
     return GameShell(
       title: _title,
       // Разбор — из ЭТАЛОННОГО решения уровня: генератор посчитал его, когда
       // собирал уровень, и искать заново нечего.
       onLesson: level.solution.isEmpty ? null : _openLesson,
       hud: [
-        HudItem(label: L.t('level'), value: '$_playLevel', icon: Icons.flag_outlined),
+        HudItem(label: L.t('level'), value: '${_playedAt ?? _playLevel}', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(
             label: strings.t('hudCoverage'),
-            value: '${game.filledCells}/${level.playableCells}',
+            value: '${(preview ?? game).filledCells}/${level.playableCells}',
             icon: Icons.grid_4x4),
       ],
-      // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень. Решённая
-      // доска остаётся под итогом — только смотреть. Победа в лестницу пишется, как и раньше, при переходе.
+      // Victory is recorded before presenting Next; the shared shell owns the trail.
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
-        child: _won
+        child: _countedWin != null
           ? SizedBox(
               height: h,
-              child: LevelResult(
-                passed: true,
-                level: _playLevel,
+              child: LevelResult.recordedWin(
+                counted: _countedWin!,
+                playedLevel: _playedAt!,
+                ladder: _ladder,
                 score: '${strings.t('hudCoverage')}: ${game.filledCells}/${level.playableCells}',
                 details: SizedBox(
                   height: h * 0.45,
@@ -170,21 +190,34 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
                     child: DotsBoard(level: level, game: game, fieldHeight: h * 0.45, onChanged: () {}),
                   ),
                 ),
-                onNext: _next,
+                next: _restart,
               ),
             )
-          : DotsBoard(
+          : preview != null
+          ? SizedBox(
+              height: h,
+              child: PuzzleSolutionPreview(
+                board: (height) => DotsBoard(
+                  level: level,
+                  game: preview,
+                  fieldHeight: height,
+                  onChanged: () {},
+                ),
+                onRetry: _restart,
+              ),
+            )
+          : IgnorePointer(ignoring: _won, child: DotsBoard(
               level: level,
               game: game,
               fieldHeight: h,
               onChanged: _check,
-            ),
+            )),
         ),
       auxRow: AuxBar(children: [
         AuxAction(
           icon: Icons.undo,
           label: L.t('btn_undo'),
-          onPressed: game.paths.isEmpty
+          onPressed: _won || preview != null || game.paths.isEmpty
               ? null
               : () => setState(() => game.clearPath(game.paths.keys.last)),
         ),
@@ -193,12 +226,13 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
           icon: Icons.lightbulb_outline,
           label: L.t('puzzleShowSolution'),
           tint: const Color(0xFFB45309),
-          onPressed: _won ? null : _showSolution,
+          onPressed: canShowSolution ? _showSolution : null,
         ),
       ]),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
-        PauseAction(label: L.t('puzzleShowSolution'), icon: Icons.lightbulb_outline, onPressed: _showSolution),
+        if (canShowSolution)
+          PauseAction(label: L.t('puzzleShowSolution'), icon: Icons.lightbulb_outline, onPressed: _showSolution),
       ],
     );
   }

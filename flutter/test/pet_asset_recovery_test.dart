@@ -296,7 +296,7 @@ void main() {
   });
 
   testWidgets(
-    'PetScreen portrait and three still skins decode after resume recovery',
+    'PetScreen portrait and carousel previews decode after resume recovery',
     (t) async {
       final path = await shot(t);
       final model = (jsonDecode(
@@ -316,7 +316,11 @@ void main() {
         },
         'skins': [
           for (final skin in model['skins'] as List)
-            {...skin as Map, 'still': spec},
+            {
+              ...skin as Map,
+              if (skin['on'] != true) 'locked': true,
+              'still': {...spec, 'uris': ['$path&look=${skin['id']}']},
+            },
         ],
       };
       await real(t, () async {
@@ -343,8 +347,15 @@ void main() {
         }
         expect(await server.ensureAlive(), isTrue);
       });
-      await recovered(t, 4);
+      await recovered(t, 1);
       expect(urls(t), before);
+      for (final look in ['robot', 'constellation']) {
+        await t.tap(find.byKey(const ValueKey('pet-skin-next')));
+        await t.pump();
+        await recovered(t, 1);
+        expect(urls(t).single, contains('look=$look'));
+        expect(find.byKey(ValueKey('pet-preview-$look')), findsOneWidget);
+      }
       await unmount(t);
     },
   );

@@ -14,6 +14,7 @@
  * нейтив-вычитки (решение 22.07: ждём реальных пользователей через фидбек).
  */
 import type { PetStage } from '@/src/services/pet';
+import { petScreenLines } from './petScreenLines';
 
 export type PetSkill = 'memory' | 'attention' | 'logic' | 'speed';
 
@@ -889,11 +890,12 @@ export function pickPettedLine(language: string): PetLine {
 
 /** Простая случайная реплика без контекста (экран /pet, обратная
  *  совместимость со старым pickReaction). */
-/** Пул простой реплики (`pickSimpleLine`): покой и первая стадия на языке, нет языка — английский.
+/** Пул простой реплики (`pickSimpleLine`): покой, первая стадия и отдельный банк экрана.
  * Его выгружает проба натива (`flutter-pet-asset-fresh.test.ts`) — выбор на Dart по тому же пулу. */
 export function simpleLinePool(language: string): string[] {
-  const pack = L[language] || L.en;
-  return [...pack.idle, ...pack[`stage1` as Ctx]].map((l) => l.text);
+  const locale = language.toLowerCase().split(/[-_]/)[0];
+  const pack = L[locale] || L.en;
+  return [...[...pack.idle, ...pack.stage1].map((l) => l.text), ...(petScreenLines[locale] || petScreenLines.en)];
 }
 
 /** Языки, для которых реплики питомца написаны своими словами (остальные видят английский). */
@@ -902,6 +904,6 @@ export function petLineLanguages(): string[] {
 }
 
 export function pickSimpleLine(language: string): string {
-  const pack = L[language] || L.en;
-  return pickFrom([...pack.idle, ...pack[`stage1` as Ctx]]).text;
+  const lines = simpleLinePool(language);
+  return lines[Math.floor(Math.random() * lines.length)];
 }

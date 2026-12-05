@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show Random, min;
 
 import 'package:flutter/material.dart';
 
@@ -12,8 +13,10 @@ import '../../shell/l10n.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/preset_cap.dart';
@@ -22,6 +25,11 @@ import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'model.dart';
+import 'progression.dart';
+import 'progression_levels.dart';
+import 'progression_store.dart';
+import 'progression_text.dart';
+import 'progression_widgets.dart';
 import 'series_screen.dart';
 
 /// «Таблица Шульте» на общем каркасе — первая перенесённая тап-игра раздела.
@@ -69,8 +77,11 @@ class SchulteFreeConfig {
       groups = 1;
       if (direction == Direction.centerOut) direction = Direction.forward;
     }
-    if (groups > 1 && direction == Direction.centerOut) direction = Direction.forward;
-    if (content == ContentMode.letters && !schulteScriptById(script).fitsLetters(lettersMinGrid)) {
+    if (groups > 1 && direction == Direction.centerOut) {
+      direction = Direction.forward;
+    }
+    if (content == ContentMode.letters &&
+        !schulteScriptById(script).fitsLetters(lettersMinGrid)) {
       script = fallbackScript;
     }
     final cap = maxGridFor(content, schulteScriptById(script).length);
@@ -81,18 +92,20 @@ class SchulteFreeConfig {
   int get maxSize => maxGridFor(content, schulteScriptById(script).length);
 
   LevelParams toParams() => LevelParams(
-        gridSize: size,
-        contentMode: content,
-        direction: direction,
-        colorMode: color,
-        surpriseStart: false,
-        moving: moving,
-        groupCount: content == ContentMode.numbers ? groups : 1,
-      );
+    gridSize: size,
+    contentMode: content,
+    direction: direction,
+    colorMode: color,
+    surpriseStart: false,
+    moving: moving,
+    groupCount: content == ContentMode.numbers ? groups : 1,
+  );
 
   /// Метка режима партии для статистики — те же строки, что пишет веб (`schulte.tsx:550`).
   String get sessionMode {
-    if (content == ContentMode.numbers && groups > 1) return 'divided_attention_${groups}g';
+    if (content == ContentMode.numbers && groups > 1) {
+      return 'divided_attention_${groups}g';
+    }
     final c = switch (content) {
       ContentMode.numbers => 'numbers',
       ContentMode.letters => 'letters',
@@ -109,31 +122,48 @@ class SchulteFreeConfig {
 
 enum _Phase { ready, playing, done }
 
+enum _SchulteMode { levels, free, speed }
+
 class _SchulteScreenState extends State<SchulteScreen> {
-  late final _answerFeedback = AnswerFeedback(widget.state);
-  static const _levelErrorsAllowed = 2;   // ровно как в вебе: errsArg <= 2 — уровень взят
+  late final _answerFeedback = AnswerFeedback(
+    widget.state,
+    adapter: const ContinuousAnswerFeedbackAdapter(),
+  );
+  static const _levelErrorsAllowed =
+      2; // ровно как в вебе: errsArg <= 2 — уровень взят
   static const _ruleRevealDelay = Duration(milliseconds: 1500);
 
-  late LevelLadder _ladder;
+  late final LevelLadder _mainLadder;
+  late final LevelLadder _speedLadder;
+  LevelLadder get _ladder => _isSpeed ? _speedLadder : _mainLadder;
+  String _firstScript = 'latin';
+  String _secondScript = 'cyrillic';
+  final _previewRandom = Random(29);
+  SchulteGame? _sample;
   late final SessionLaunch _sessionLaunch;
   SchulteGame? _game;
 
   /// «Свободно» (веб `playMode == 'free'`): ручные настройки, лестница стоит. По умолчанию — «Уровни».
-  bool _free = false;
+  _SchulteMode _mode = _SchulteMode.levels;
   late final SchulteFreeConfig _cfg;
 
-  bool get _isFree => _free && !GamePreset.isPreset;
+  bool get _isFree => _mode == _SchulteMode.free && !GamePreset.isPreset;
+  bool get _isSpeed => _mode == _SchulteMode.speed && !GamePreset.isPreset;
+  int get _gameLevel =>
+      _ladder.level + (_isSpeed ? progressionFirstLevel - 1 : 0);
   _Phase _phase = _Phase.ready;
 
   /// Ось 9: до объявления правило скрыто, а нажатия не считаются.
   bool _ruleRevealed = true;
   bool _won = false;
+  bool _settled = false;
+  bool _countedWin = false;
 
   /// Итог боя с боссом после этой партии; `null` — боя не было (веб: `bossWon`).
   bool? _boss;
   Duration _elapsed = Duration.zero;
 
-  /// Время на таблицу этого уровня, секунд; `null` — лимита нет (уровни до 19-го).
+  /// Лимит в режиме скорости, в секундах. В зарядке и обычных уровнях — `null`.
   double? _limitSec;
 
   /// Партия кончилась тем, что время вышло, — а не ошибками.
@@ -147,7 +177,8 @@ class _SchulteScreenState extends State<SchulteScreen> {
   /// времени засчитал бы чтение паузы как медленную игру.
   int? _startedAt;
   int _frozenMs = 0;
-  int get _elapsedMs => _startedAt == null ? _frozenMs : gameNow() - _startedAt!;
+  int get _elapsedMs =>
+      _startedAt == null ? _frozenMs : gameNow() - _startedAt!;
   void _clockStop() {
     _frozenMs = _elapsedMs;
     _startedAt = null;
@@ -156,7 +187,19 @@ class _SchulteScreenState extends State<SchulteScreen> {
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'schulte_table', store: SharedLevelStore(widget.state));
+    final store = SharedLevelStore(widget.state);
+    _mainLadder = LevelLadder(
+      gameId: SchulteProgressionStore.gameId,
+      store: GamePreset.isPreset ? store : SchulteProgressionStore(store),
+      maxLevel: GamePreset.isPreset ? 999 : progressionLastLevel,
+    );
+    _speedLadder = LevelLadder(
+      gameId: SchulteSpeedStore.gameId,
+      store: SchulteSpeedStore(store),
+      sessionType: SchulteProgressionStore.gameId,
+      sessionMode: 'speed',
+      maxLevel: 999 - progressionFirstLevel + 1,
+    );
     _sessionLaunch = SessionLaunch.capture();
     _cfg = SchulteFreeConfig(script: _langScript);
     _boot();
@@ -171,43 +214,83 @@ class _SchulteScreenState extends State<SchulteScreen> {
   }
 
   Future<void> _boot() async {
-    await _ladder.load();
+    await SchulteProgressionText.load();
+    if (!mounted) return;
+    if (!GamePreset.isPreset) await _speedLadder.load();
+    if (!mounted) return;
+    await _mainLadder.load();
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (GamePreset.autostart) _start();
+    if (!showPersonalGameHome(true)) _start();
   }
 
   /// Письменность по умолчанию, как в вебе: у русского языка — кириллица, иначе латиница
   /// (`app/games/schulte.tsx:274`).
   String get _langScript {
-    final lang = widget.state.get('${SharedState.prefix}language') ??
+    final lang =
+        widget.state.get('${SharedState.prefix}language') ??
         widget.state.get('language') ??
         'ru';
     return lang.startsWith('ru') ? 'cyrillic' : 'latin';
   }
 
   /// Алфавит партии: по ступеням — по языку; в «Свободно» — выбранная письменность.
-  String get _alphabet => schulteScriptById(_isFree ? _cfg.script : _langScript).chars;
+  String get _alphabet =>
+      schulteScriptById(_isFree ? _cfg.script : _langScript).chars;
 
   void _reset() {
     // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
     // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
     // сброса один открытый разбор выключал бы рост уровня во всех играх.
     LessonUsed.reset();
+    _answerFeedback.clear();
     _reveal?.cancel();
     _ticker?.cancel();
     _startedAt = null;
     _frozenMs = 0;
     _elapsed = Duration.zero;
     final preset = _presetParams() ?? _freeParams();
-    _game = SchulteGame(level: _ladder.level, alphabet: _alphabet, override: preset);
+    final level = _gameLevel;
+    final definition = preset != null || _isSpeed
+        ? null
+        : progressionLevel(
+            level,
+            locale: L.locale,
+            first: _firstScript,
+            second: _secondScript,
+          );
+    LevelParams? parameters = preset;
+    if (definition != null) {
+      parameters = LevelParams(
+        gridSize: definition.side,
+        contentMode: ContentMode.numbers,
+        direction: Direction.forward,
+        colorMode: false,
+        surpriseStart: false,
+        moving: false,
+      );
+    }
+    SchulteGame deal(Random random) => SchulteGame(
+      level: level,
+      alphabet: _alphabet,
+      override: parameters,
+      rnd: random,
+      multi: definition == null ? null : SequenceBoard(definition, random),
+    );
+    _game = deal(Random());
+    _sample = !GamePreset.isPreset
+        ? deal(Random(_previewRandom.nextInt(1 << 30)))
+        : null;
     // Таблица шага — не таблица уровня: лимит времени уровня к ней не относится (у веба его нет).
-    _limitSec = preset != null ? null : schulteTimeLimitSec(_ladder.level);
+    _limitSec = _isSpeed ? schulteTimeLimitSec(level) : null;
     _timedOut = false;
     _phase = _Phase.ready;
     _ruleRevealed = !_game!.params.surpriseStart;
     _won = false;
+    _settled = false;
+    _countedWin = false;
+    _boss = null;
   }
 
   /// ШАГ ЗАРЯДКИ — СВОЯ ТАБЛИЦА: числа по порядку, сторона `?size=` шага (по умолчанию 5), но не
@@ -217,7 +300,11 @@ class _SchulteScreenState extends State<SchulteScreen> {
   LevelParams? _presetParams() {
     if (!GamePreset.isPreset) return null;
     final atLevel = LevelParams.of(_ladder.level).gridSize;
-    final size = capPresetByLevel(want: GamePreset.num('size', 5), atLevel: atLevel, atTop: atLevel >= 7);
+    final size = capPresetByLevel(
+      want: GamePreset.num('size', 5),
+      atLevel: atLevel,
+      atTop: atLevel >= 7,
+    );
     return LevelParams(
       gridSize: size,
       contentMode: ContentMode.numbers,
@@ -245,8 +332,34 @@ class _SchulteScreenState extends State<SchulteScreen> {
     });
   }
 
+  void _restart({bool play = false, int? level}) {
+    setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      _reset();
+    });
+    if (play || GamePreset.isWarmup || GamePreset.isTransit) _start();
+  }
+
+  void _next() {
+    if (_isFree || _isSpeed) {
+      _restart(play: true);
+      return;
+    }
+    final played = _game!.level;
+    final newlyUnlocked = _countedWin && _ladder.lastUnlock?.from == played;
+    final target = newlyUnlocked ? _ladder.level : played;
+    _restart(
+      play:
+          target >= progressionFirstLevel ||
+          !LevelRules.cardDue(widget.state, 'schulte_table', target),
+      level: newlyUnlocked ? null : played,
+    );
+  }
+
   void _start() {
+    if (_phase != _Phase.ready) return;
     final g = _game!;
+    _ladder.startIndependentAttempt();
     setState(() {
       _phase = _Phase.playing;
       _ruleRevealed = !g.params.surpriseStart;
@@ -273,7 +386,9 @@ class _SchulteScreenState extends State<SchulteScreen> {
     final res = g.press(cell, ruleRevealed: _ruleRevealed);
     if (res == PressResult.ignored) return;
     final right = res != PressResult.miss;
-    unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    unawaited(
+      _answerFeedback.show('answer', right ? 'answer' : null, right: right),
+    );
     setState(() {});
     if (res != PressResult.finished) return;
     _clockStop();
@@ -285,18 +400,60 @@ class _SchulteScreenState extends State<SchulteScreen> {
     // Последнее нажатие могло прийти после лимита, но до тика часов: решают часы, а не тик.
     final inTime = _inTime;
     final ok = g.errors <= _levelErrorsAllowed && inTime;
+    unawaited(_finishRanked(g, passed: ok, timedOut: !inTime));
+  }
+
+  Future<void> _finishRanked(
+    SchulteGame g, {
+    required bool passed,
+    required bool timedOut,
+  }) async {
     setState(() {
       _phase = _Phase.done;
-      _won = ok;
-      _timedOut = !inTime;
-      _boss = null; // итог боя — только этой партии; бой, если будет, допишет его ниже
+      _won = passed;
+      _timedOut = timedOut;
       _elapsed = Duration(milliseconds: _elapsedMs);
     });
-    if (!ok) {
-      _ladder.fail();
-      return;
+    var counted = false;
+    bool? boss;
+    if (passed) {
+      final result = await BossRound.countedWinThenBoss(
+        context,
+        _ladder,
+        type: BossType.counting,
+        color: const Color(0xFF667EEA),
+        win: () => _ladder.win(
+          timeSeconds: _isSpeed ? (_elapsedMs / 1000).round() : 0,
+          errors: _isSpeed ? g.errors : null,
+          stars: LevelLadder.starsForErrors(g.errors),
+          mode: _isSpeed
+              ? 'speed'
+              : g.multi != null
+              ? 'progression'
+              : null,
+          details: _isSpeed ? {'level': g.level} : null,
+        ),
+      );
+      counted = result.counted;
+      boss = result.boss;
+    } else {
+      await _ladder.fail(
+        timeSeconds: _isSpeed ? (_elapsedMs / 1000).round() : 0,
+        errors: _isSpeed ? g.errors : null,
+        mode: _isSpeed
+            ? 'speed'
+            : g.multi != null
+            ? 'progression'
+            : null,
+        details: _isSpeed ? {'level': g.level} : null,
+      );
     }
-    _winThenBoss();
+    if (!mounted || !identical(g, _game)) return;
+    setState(() {
+      _countedWin = counted;
+      _boss = boss;
+      _settled = true;
+    });
   }
 
   /// Конец свободной партии. 🔴 Лестницу не двигает ни в какую сторону (веб: `passed = useLevelRef &&
@@ -310,9 +467,12 @@ class _SchulteScreenState extends State<SchulteScreen> {
       _won = true;
       _timedOut = false;
       _boss = null;
+      _settled = true;
       _elapsed = Duration(milliseconds: ms);
     });
     final seconds = ms / 1000;
+    final lesson = LessonUsed.inRound;
+    LessonUsed.reset();
     SessionReport.send(
       launch: _sessionLaunch,
       gameType: 'schulte_table',
@@ -327,7 +487,9 @@ class _SchulteScreenState extends State<SchulteScreen> {
         'errors': g.errors,
         'total_cells': cells,
         'mean_rt_per_cell': cells > 0 ? seconds / cells : 0,
-        if (_cfg.content != ContentMode.numbers && _cfg.groups <= 1) 'script': _cfg.script,
+        if (lesson) 'lesson': true,
+        if (_cfg.content != ContentMode.numbers && _cfg.groups <= 1)
+          'script': _cfg.script,
         if (g.grouped) 'group_count': _cfg.groups,
       },
     );
@@ -342,28 +504,13 @@ class _SchulteScreenState extends State<SchulteScreen> {
     _clockStop();
     _ticker?.cancel();
     _reveal?.cancel();
-    setState(() {
-      _phase = _Phase.done;
-      _won = false;
-      _timedOut = true;
-      _boss = null;
-      _elapsed = Duration(milliseconds: _elapsedMs);
-    });
-    _ladder.fail();
+    unawaited(_finishRanked(_game!, passed: false, timedOut: true));
   }
 
   /// Лимит подписью: до десятых, а целые — без «,0».
   String _secText(double s) {
     final t = (s * 10).round() / 10;
     return '${t == t.roundToDouble() ? t.toStringAsFixed(0) : t.toStringAsFixed(1)} ${L.t('secShort')}';
-  }
-
-  /// Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
-  Future<void> _winThenBoss() async {
-    final boss = await BossRound.winThenBoss(context, _ladder,
-        type: BossType.counting, color: const Color(0xFF667EEA));
-    if (!mounted || boss == null) return;
-    setState(() => _boss = boss);
   }
 
   String get _time {
@@ -378,8 +525,8 @@ class _SchulteScreenState extends State<SchulteScreen> {
   /// Разбор объясняет ПРИЁМ: верный ответ человек и так увидит по итогу раунда,
   /// а вот чем объём берётся — нет.
   List<DemoTrial> _demoTrials() => [
-        DemoTrial(text: '', rule: L.t('teachSchulteCenter')),
-      ];
+    DemoTrial(text: '', rule: L.t('teachSchulteCenter')),
+  ];
 
   /// Подпись направления: диапазон ЗНАКОВ, которые реально лягут на поле (первые `n×n`), а не весь
   /// алфавит; у цифр — `1 → n×n`.
@@ -401,33 +548,106 @@ class _SchulteScreenState extends State<SchulteScreen> {
   /// ЭКРАН НАСТРОЙКИ: «Уровни / Свободно» (образец — `prl/screen.dart`, виджеты каркаса
   /// `SetupScroll`/`SetupChoice`). «Уровни» — прежнее: правило ступени и дверь серии. «Свободно» —
   /// все ручные модификации веба, каждая подписью, а не номером ступени.
-  Widget _setupPanel(double height, SchulteGame g) {
+  Widget _setupPanel(double height, SchulteGame g, bool personalSetup) {
     final text = Theme.of(context).textTheme;
     final cfg = _cfg;
     final small = text.bodySmall;
     return SetupScroll(
       height: height,
       onStart: _start,
+      shellOwnsStart: personalSetup,
       children: [
-        SetupChoice<bool>(
+        if (personalSetup)
+          GameSetupLead(
+            slug: 'schulte',
+            icon: Icons.grid_on,
+            preview: Semantics(
+              key: ValueKey('schulte-setup-${g.level}'),
+              label: L.f('schulteGridSize', {'n': '${g.size}'}),
+              excludeSemantics: true,
+              child: _SchulteBoard(game: _sample ?? g, preview: true),
+            ),
+            trail: _isFree
+                ? null
+                : LadderSetupTrail(
+                    ladder: _ladder,
+                    current: _ladder.level,
+                    onPick: (level) =>
+                        _setup(() => _ladder.selectForSetup(level)),
+                  ),
+          ),
+        SetupChoice<_SchulteMode>(
           label: L.t('mode'),
           options: [
-            (false, L.t('sudokuModeLevels'), 'schulte-mode-levels'),
-            (true, L.t('sudokuModeFree'), 'schulte-mode-free'),
+            (
+              _SchulteMode.levels,
+              L.t('sudokuModeLevels'),
+              'schulte-mode-levels',
+            ),
+            (_SchulteMode.free, L.t('sudokuModeFree'), 'schulte-mode-free'),
+            (
+              _SchulteMode.speed,
+              schulteText(SchulteText.speed),
+              'schulte-mode-speed',
+            ),
           ],
-          value: _free,
-          onPick: (v) => _setup(() => _free = v),
+          value: _mode,
+          onPick: (v) => _setup(() {
+            _mode = v;
+            _ladder.activateForCurrentScreen();
+          }),
         ),
         const SizedBox(height: 12),
         if (!_isFree) ...[
-          Text(_schulteRule(g.params), key: const Key('schulte-rule'), style: text.titleMedium, textAlign: TextAlign.center),
+          Text(
+            g.multi == null
+                ? _schulteRule(g.params)
+                : schulteText(
+                    g.multi!.level.rows.length == 1
+                        ? SchulteText.sequence
+                        : SchulteText.rows,
+                  ),
+            key: const Key('schulte-rule'),
+            style: text.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+          if (g.multi case final board?) SequenceOverview(board: board),
+          if (g.multi != null &&
+              (g.level == 51 || g.level == 54 || g.level == 55)) ...[
+            _scriptPicker(
+              3,
+              _firstScript,
+              (v) => _setup(() => _firstScript = v),
+            ),
+            _scriptPicker(
+              4,
+              _secondScript,
+              (v) => _setup(() => _secondScript = v),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(L.f('schulteGridSize', {'n': '${g.size}'}), style: small),
+          if (_limitSec != null)
+            Text(
+              '${L.t('time')}: ${_secText(_limitSec!)}',
+              key: const Key('schulte-limit-info'),
+              style: small,
+            ),
           if (g.params.surpriseStart)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(L.t('schulteSurpriseStart'), style: small, textAlign: TextAlign.center),
+              child: Text(
+                L.t('schulteSurpriseStart'),
+                style: small,
+                textAlign: TextAlign.center,
+              ),
             ),
           const SizedBox(height: 16),
-          SchulteSeriesDoor(state: widget.state, ladderSize: g.params.gridSize),
+          if (!_isSpeed)
+            SchulteSeriesDoor(
+              state: widget.state,
+              ladderSize: LevelParams.of(_mainLadder.level).gridSize,
+            ),
         ] else ...[
           // Что будет сыграно — живой пересказ выбранного: по нему видно, что кнопки сделали.
           Text(
@@ -440,10 +660,22 @@ class _SchulteScreenState extends State<SchulteScreen> {
           SetupChoice<ContentMode>(
             label: L.t('label_type'),
             options: [
-              (ContentMode.numbers, L.t('label_digits_numbers'), 'schulte-content-numbers'),
-              (ContentMode.letters, L.t('label_letters'), 'schulte-content-letters'),
+              (
+                ContentMode.numbers,
+                L.t('label_digits_numbers'),
+                'schulte-content-numbers',
+              ),
+              (
+                ContentMode.letters,
+                L.t('label_letters'),
+                'schulte-content-letters',
+              ),
               // Шульте–Горбов — по имени: красно-чёрная таблица, числа и буквы вперемешку (1-А-2-Б).
-              (ContentMode.mixed, '${L.t('schulteGorbov')} ${L.t('label_mixed_1a2b')}', 'schulte-content-mixed'),
+              (
+                ContentMode.mixed,
+                '${L.t('schulteGorbov')} ${L.t('label_mixed_1a2b')}',
+                'schulte-content-mixed',
+              ),
             ],
             value: cfg.content,
             onPick: (v) => _setup(() => cfg.content = v),
@@ -455,7 +687,8 @@ class _SchulteScreenState extends State<SchulteScreen> {
               options: [
                 for (final sc in schulteScripts)
                   // Для «букв» скрыты алфавиты короче 25 знаков (греческий): сетка 5×5 не наберётся.
-                  if (cfg.content == ContentMode.mixed || sc.fitsLetters(SchulteFreeConfig.lettersMinGrid))
+                  if (cfg.content == ContentMode.mixed ||
+                      sc.fitsLetters(SchulteFreeConfig.lettersMinGrid))
                     (sc.id, L.t(sc.labelKey), 'schulte-script-${sc.id}'),
               ],
               value: cfg.script,
@@ -471,13 +704,21 @@ class _SchulteScreenState extends State<SchulteScreen> {
                 (Direction.forward, _dirLabel(true), 'schulte-dir-forward'),
                 (Direction.backward, _dirLabel(false), 'schulte-dir-backward'),
                 if (cfg.content == ContentMode.numbers)
-                  (Direction.centerOut, L.t('schulteCenterOut'), 'schulte-dir-center'),
+                  (
+                    Direction.centerOut,
+                    L.t('schulteCenterOut'),
+                    'schulte-dir-center',
+                  ),
               ],
               value: cfg.direction,
               onPick: (v) => _setup(() => cfg.direction = v),
             ),
             const SizedBox(height: 4),
-            Text(L.t('hint_backward_harder'), style: small, textAlign: TextAlign.center),
+            Text(
+              L.t('hint_backward_harder'),
+              style: small,
+              textAlign: TextAlign.center,
+            ),
           ],
           if (cfg.content == ContentMode.numbers) ...[
             const SizedBox(height: 12),
@@ -491,17 +732,28 @@ class _SchulteScreenState extends State<SchulteScreen> {
               onPick: (v) => _setup(() => cfg.groups = v),
             ),
             const SizedBox(height: 4),
-            Text(L.t('schulteDividedHint'), style: small, textAlign: TextAlign.center),
+            Text(
+              L.t('schulteDividedHint'),
+              style: small,
+              textAlign: TextAlign.center,
+            ),
           ],
           const SizedBox(height: 12),
           SetupChoice<bool>(
             label: L.t('schulteMoving'),
-            options: [(false, L.t('label_off'), 'schulte-moving-off'), (true, L.t('label_on'), 'schulte-moving-on')],
+            options: [
+              (false, L.t('label_off'), 'schulte-moving-off'),
+              (true, L.t('label_on'), 'schulte-moving-on'),
+            ],
             value: cfg.moving,
             onPick: (v) => _setup(() => cfg.moving = v),
           ),
           const SizedBox(height: 4),
-          Text(L.t('schulteMovingHint'), style: small, textAlign: TextAlign.center),
+          Text(
+            L.t('schulteMovingHint'),
+            style: small,
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 12),
           SetupChoice<int>(
             label: L.t('size'),
@@ -517,7 +769,10 @@ class _SchulteScreenState extends State<SchulteScreen> {
             const SizedBox(height: 12),
             SetupChoice<bool>(
               label: L.t('mode'),
-              options: [(false, L.t('bwMode'), 'schulte-color-off'), (true, L.t('colorMode'), 'schulte-color-on')],
+              options: [
+                (false, L.t('bwMode'), 'schulte-color-off'),
+                (true, L.t('colorMode'), 'schulte-color-on'),
+              ],
               value: cfg.color,
               onPick: (v) => _setup(() => cfg.color = v),
             ),
@@ -527,30 +782,97 @@ class _SchulteScreenState extends State<SchulteScreen> {
     );
   }
 
+  Widget _scriptPicker(int row, String selected, ValueChanged<String> onPick) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${schulteText(SchulteText.row)} $row'),
+            DropdownButton<String>(
+              value: selected,
+              isExpanded: true,
+              key: Key('schulte-row-script-$row'),
+              items: [
+                for (final id in progressionScripts)
+                  DropdownMenuItem(value: id, child: Text(scriptLabel(id))),
+              ],
+              onChanged: (id) {
+                if (id != null) onPick(id);
+              },
+            ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final g = _game;
-    if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (g == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final personalSetup =
+        _phase == _Phase.ready && !GamePreset.isWarmup && !GamePreset.isTransit;
+    final showLiveHud = !personalSetup && _phase != _Phase.done;
+    final limit = _limitSec;
     return GameShell(
+      allowPause: showLiveHud || GamePreset.isWarmup,
+      startAction: personalSetup ? GameStartAction(onTap: _start) : null,
       title: _title,
+      timeProgress: _phase == _Phase.playing && limit != null
+          ? GameTimeProgress(
+              elapsedMs: _elapsed.inMilliseconds,
+              totalMs: (limit * 1000).round(),
+            )
+          : null,
       // «Свободно» — партия не по лестнице: ни карты уровней, ни «проще / сложнее» в паузе (каркас сам
       // убирает их при `levelMap: false`) — выбор двигал бы лестницу, по которой эта партия не идёт.
-      levelMap: !_isFree,
+      levelMap: !_isFree && !_isSpeed,
+      playLevel: _isFree || _isSpeed
+          ? null
+          : (level) async => _restart(level: level),
       // …и карточки правил уровня там не к месту.
-      levelRule: _isFree
+      levelRule: _isFree || _isSpeed || g.multi != null
           ? null
           : LevelRuleSpot(
-              gameId: 'schulte_table', level: _ladder.level, state: widget.state, calm: _phase != _Phase.playing),
-      onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+              gameId: 'schulte_table',
+              level: _ladder.level,
+              state: widget.state,
+              calm: personalSetup,
+            ),
+      onLesson: () =>
+          openDemoLesson(context, title: _title, trials: _demoTrials()),
+      hudTrailing: showLiveHud
+          ? AnswerFeedbackHudCue(feedback: _answerFeedback)
+          : null,
       hud: [
-        if (!_isFree) HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
-        if (!_isFree) HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
-        HudItem(label: L.t('errors'), value: '${g.errors}', icon: Icons.close),
-        HudItem(
-          label: L.t('time'),
-          value: _limitSec == null ? _time : '$_time / ${_secText(_limitSec!)}',
-          icon: Icons.timer_outlined,
-        ),
+        if (showLiveHud) ...[
+          if (!_isFree)
+            HudItem(
+              label: L.t('level'),
+              value: '${g.level}',
+              icon: Icons.flag_outlined,
+            ),
+          if (!_isFree)
+            HudItem(
+              label: L.t('personalBest'),
+              value:
+                  '${_ladder.best + (_isSpeed ? progressionFirstLevel - 1 : 0)}',
+              icon: Icons.emoji_events_outlined,
+            ),
+          HudItem(
+            label: L.t('errors'),
+            value: '${g.errors}',
+            icon: Icons.close,
+          ),
+          HudItem(
+            label: L.t('time'),
+            value: _limitSec == null
+                ? _time
+                : '$_time / ${_secText(_limitSec!)}',
+            icon: Icons.timer_outlined,
+          ),
+        ],
       ],
       field: (context, h) {
         if (_phase != _Phase.done) {
@@ -558,18 +880,23 @@ class _SchulteScreenState extends State<SchulteScreen> {
             feedback: _answerFeedback,
             value: 'answer',
             child: _Field(
-            game: g,
-            phase: _phase,
-            ruleRevealed: _ruleRevealed,
-            won: _won,
-            height: h,
-            onStart: _start,
-            onTap: _tap,
-            // Серия блоков — дверь уровней; в «Свободно» её нет (веб: она в блоке уровней).
-            door: GamePreset.isPreset || _isFree
-                ? null
-                : SchulteSeriesDoor(state: widget.state, ladderSize: g.params.gridSize),
-            setup: GamePreset.isPreset ? null : (h) => _setupPanel(h, g),
+              game: g,
+              phase: _phase,
+              ruleRevealed: _ruleRevealed,
+              won: _won,
+              height: h,
+              onStart: _start,
+              onTap: _tap,
+              // Серия блоков — дверь уровней; в «Свободно» её нет (веб: она в блоке уровней).
+              door: GamePreset.isPreset || _isFree || _isSpeed
+                  ? null
+                  : SchulteSeriesDoor(
+                      state: widget.state,
+                      ladderSize: g.params.gridSize,
+                    ),
+              setup: GamePreset.isPreset
+                  ? null
+                  : (h) => _setupPanel(h, g, personalSetup),
             ),
           );
         }
@@ -578,60 +905,76 @@ class _SchulteScreenState extends State<SchulteScreen> {
         final board = (h * 0.3).clamp(0.0, 220.0);
         return SizedBox(
           height: h,
-          child: LevelResult(
+          child: LevelResult.rankedRound(
             passed: _won,
-            // «Свободно» — без лестницы: итог «Готово!» и новая таблица, без «Ур. N+1».
-            level: _isFree || GamePreset.isPreset ? null : g.level,
+            countedWin: _countedWin,
+            playedLevel: _isSpeed
+                ? g.level - progressionFirstLevel + 1
+                : g.level,
+            ladder: _ladder,
+            personal: !_isFree,
+            settled: _settled,
             score: _won
                 ? L.f('schulteResultWin', {'t': _time, 'errors': '${g.errors}'})
                 : _timedOut
-                    ? L.f('schulteResultTimeUp', {'limit': _secText(_limitSec!)})
-                    : L.f('schulteResultFail', {'errors': '${g.errors}', 'max': '$_levelErrorsAllowed'}),
-            details: Column(mainAxisSize: MainAxisSize.min, children: [
-              BossOutcomeLine(_boss),
-              // Нажатия по вставшей таблице не считаются и не уводят с итога (тап по итогу — «дальше»).
-              GestureDetector(
-                onTap: () {},
-                child: SizedBox(
-                  height: board,
-                  child: _Field(
-                    game: g,
-                    phase: _phase,
-                    ruleRevealed: _ruleRevealed,
-                    won: _won,
+                ? L.f('schulteResultTimeUp', {'limit': _secText(_limitSec!)})
+                : L.f('schulteResultFail', {
+                    'errors': '${g.errors}',
+                    'max': '$_levelErrorsAllowed',
+                  }),
+            details: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BossOutcomeLine(_boss),
+                // Нажатия по вставшей таблице не считаются и не уводят с итога (тап по итогу — «дальше»).
+                GestureDetector(
+                  onTap: () {},
+                  child: SizedBox(
                     height: board,
-                    onStart: _start,
-                    onTap: _tap,
+                    child: _Field(
+                      game: g,
+                      phase: _phase,
+                      ruleRevealed: _ruleRevealed,
+                      won: _won,
+                      height: board,
+                      onStart: _start,
+                      onTap: _tap,
+                    ),
                   ),
                 ),
-              ),
-            ]),
+              ],
+            ),
             // Автопереход сразу в следующую таблицу (задача e90a53d5), а не на экран «Начать».
-            onNext: () {
-              setState(_reset);
-              _start();
-            },
+            next: _next,
             // «Настройки» — экран настройки: «Уровни / Свободно», размер и модификации.
-            onSettings: GamePreset.isPreset ? null : () => setState(_reset),
+            settings: () => _restart(),
           ),
         );
       },
-      auxRow: AuxBar(children: [
-        AuxAction(
-          // Тот же обработчик, что «Заново» в паузе — под «Авророй» только в паузе.
-          inPause: true,
-          icon: Icons.refresh,
+      auxRow: _phase != _Phase.playing
+          ? null
+          : AuxBar(
+              children: [
+                AuxAction(
+                  // Тот же обработчик, что «Заново» в паузе — под «Авророй» только в паузе.
+                  inPause: true,
+                  icon: Icons.refresh,
+                  label: L.t('restart'),
+                  onPressed: () => setState(_reset),
+                ),
+                AuxAction(
+                  icon: Icons.grid_view,
+                  label: L.f('schulteGridSize', {'n': '${g.size}'}),
+                  onPressed: null,
+                ),
+              ],
+            ),
+      pauseActions: [
+        PauseAction(
           label: L.t('restart'),
+          icon: Icons.refresh,
           onPressed: () => setState(_reset),
         ),
-        AuxAction(
-          icon: Icons.grid_view,
-          label: L.f('schulteGridSize', {'n': '${g.size}'}),
-          onPressed: null,
-        ),
-      ]),
-      pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
       ],
     );
   }
@@ -640,20 +983,25 @@ class _SchulteScreenState extends State<SchulteScreen> {
 /// Фраза целиком на каждое сочетание «что ищем × в каком порядке»: склейка
 /// «Ищи $что $куда» не переводится — в других языках другой порядок слов.
 String _schulteRule(LevelParams p) => switch ((p.contentMode, p.direction)) {
-      (ContentMode.numbers, Direction.forward) => L.t('schulteRuleNumFwd'),
-      (ContentMode.numbers, Direction.backward) => L.t('schulteRuleNumBack'),
-      (ContentMode.numbers, Direction.centerOut) => L.t('schulteRuleNumCenter'),
-      (ContentMode.letters, Direction.forward) => L.t('schulteRuleLetFwd'),
-      (ContentMode.letters, Direction.backward) => L.t('schulteRuleLetBack'),
-      (ContentMode.letters, Direction.centerOut) => L.t('schulteRuleLetCenter'),
-      (ContentMode.mixed, Direction.forward) => L.t('schulteRuleMixFwd'),
-      (ContentMode.mixed, Direction.backward) => L.t('schulteRuleMixBack'),
-      (ContentMode.mixed, Direction.centerOut) => L.t('schulteRuleMixCenter'),
-    };
+  (ContentMode.numbers, Direction.forward) => L.t('schulteRuleNumFwd'),
+  (ContentMode.numbers, Direction.backward) => L.t('schulteRuleNumBack'),
+  (ContentMode.numbers, Direction.centerOut) => L.t('schulteRuleNumCenter'),
+  (ContentMode.letters, Direction.forward) => L.t('schulteRuleLetFwd'),
+  (ContentMode.letters, Direction.backward) => L.t('schulteRuleLetBack'),
+  (ContentMode.letters, Direction.centerOut) => L.t('schulteRuleLetCenter'),
+  (ContentMode.mixed, Direction.forward) => L.t('schulteRuleMixFwd'),
+  (ContentMode.mixed, Direction.backward) => L.t('schulteRuleMixBack'),
+  (ContentMode.mixed, Direction.centerOut) => L.t('schulteRuleMixCenter'),
+};
 
 /// Цвета клеток: у режима «цвет» — помеха по значению, у «разделённого внимания» — идентификатор
 /// группы (цвет номер `g`). Четыре цвета на четыре группы — больше групп веб не даёт.
-const _cellPalette = [Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFFB45309)];
+const _cellPalette = [
+  Color(0xFFEF4444),
+  Color(0xFF2563EB),
+  Color(0xFF16A34A),
+  Color(0xFFB45309),
+];
 
 /// Поле: квадратная сетка внутри высоты, которую дал каркас, и строка цели над ней.
 class _Field extends StatelessWidget {
@@ -698,8 +1046,11 @@ class _Field extends StatelessWidget {
             if (game.params.surpriseStart)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(L.t('schulteSurpriseStart'),
-                    style: text.bodySmall, textAlign: TextAlign.center),
+                child: Text(
+                  L.t('schulteSurpriseStart'),
+                  style: text.bodySmall,
+                  textAlign: TextAlign.center,
+                ),
               ),
             const SizedBox(height: 12),
             FilledButton(onPressed: onStart, child: Text(L.t('start'))),
@@ -710,64 +1061,95 @@ class _Field extends StatelessWidget {
     }
 
     final target = ruleRevealed ? '${game.target}' : '?';
-    // «Аврора» (лист 11): цель — карточкой ПОД полем, число выделено; Classic — строка над полем.
-    final aurora = Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora;
+    // Как в «Поиске глазами» и «Корректуре»: цель всегда над сеткой.
+    final aurora =
+        Theme.of(context).extension<UiTemplateTheme>()?.template ==
+        UiTemplate.aurora;
     // В группах число окрашено цветом активной группы: без этого «найди 4» не говорит, в какой из раскрасок.
-    final accent = game.grouped ? _cellPalette[game.activeGroup % _cellPalette.length] : null;
+    final accent = game.grouped
+        ? _cellPalette[game.activeGroup % _cellPalette.length]
+        : null;
     final goal = phase == _Phase.done
-        ? Text(won ? L.t('storyDone') : L.t('schulteCollected'), key: const Key('цель'), style: text.titleMedium)
+        ? Text(
+            won ? L.t('storyDone') : L.t('schulteCollected'),
+            key: const Key('цель'),
+            style: text.titleMedium,
+          )
+        : game.multi != null
+        ? SequenceGoal(board: game.multi!)
         : aurora
-            ? _auroraGoal(context, target, accent: accent)
-            : accent != null
-                ? _groupGoal(context, target, accent)
-                : Text(L.f('schulteFind', {'x': target}), key: const Key('цель'), style: text.titleMedium);
+        ? _auroraGoal(context, target, accent: accent)
+        : accent != null
+        ? _groupGoal(context, target, accent)
+        : Text(
+            L.f('schulteFind', {'x': target}),
+            key: const Key('цель'),
+            style: text.titleMedium,
+          );
     return Column(
       children: [
-        if (!aurora) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: goal),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: goal),
+        if (game.multi case final board?)
+          if (board.level.rows[board.active].signs.any(
+            (sign) => sign.picture != null,
+          ))
+            SequenceChain(board: board, row: board.active),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, c) {
-              // 🔴 Сторона берётся от МЕНЬШЕГО из высоты каркаса и ширины. Высота
-              // здесь — та, что осталась под полем, а не высота окна.
-              final free = height - (aurora ? 76 : 34);   // строка цели над сеткой / карточка под ней
-              final side = (free < c.maxWidth ? free : c.maxWidth) - 12;
-              final n = game.size;
-              final cell = side / n;
-              // «Аврора»: сетка прижата к карточке цели под ней (лист 11), Classic — по центру.
-              return Align(
-                alignment: aurora ? Alignment.bottomCenter : Alignment.center,
-                child: SizedBox(
-                  width: side,
-                  height: side,
-                  child: Column(
+          child: _SchulteBoard(
+            game: game,
+            onTap: phase == _Phase.playing && ruleRevealed ? onTap : null,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SchulteBoard extends StatelessWidget {
+  const _SchulteBoard({required this.game, this.onTap, this.preview = false});
+
+  final SchulteGame game;
+  final void Function(int)? onTap;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, box) {
+      // The board fits the space left by the shell, not the full window.
+      final side = (min(box.maxHeight, box.maxWidth) - 12).clamp(
+        0.0,
+        double.infinity,
+      );
+      final n = game.size;
+      final cell = side / n;
+      return Align(
+        alignment: preview ? Alignment.center : Alignment.topCenter,
+        child: SizedBox.square(
+          dimension: side,
+          child: Column(
+            children: [
+              for (var row = 0; row < n; row++)
+                SizedBox(
+                  height: cell,
+                  child: Row(
                     children: [
-                      for (var row = 0; row < n; row++)
-                        SizedBox(
-                          height: cell,
-                          child: Row(
-                            children: [
-                              for (var col = 0; col < n; col++)
-                                _Cell(
-                                  index: row * n + col,
-                                  size: cell,
-                                  game: game,
-                                  enabled: phase == _Phase.playing && ruleRevealed,
-                                  onTap: onTap,
-                                ),
-                            ],
-                          ),
+                      for (var col = 0; col < n; col++)
+                        _Cell(
+                          index: row * n + col,
+                          size: cell,
+                          game: game,
+                          onTap: onTap,
+                          preview: preview,
                         ),
                     ],
                   ),
                 ),
-              );
-            },
+            ],
           ),
         ),
-        if (aurora) Padding(padding: const EdgeInsets.only(top: 8), child: goal),
-      ],
-    );
-  }
+      );
+    },
+  );
 }
 
 class _Cell extends StatelessWidget {
@@ -775,21 +1157,23 @@ class _Cell extends StatelessWidget {
     required this.index,
     required this.size,
     required this.game,
-    required this.enabled,
     required this.onTap,
+    required this.preview,
   });
 
   final int index;
   final double size;
   final SchulteGame game;
-  final bool enabled;
-  final void Function(int) onTap;
+  final void Function(int)? onTap;
+  final bool preview;
 
   /// Цвет клетки — помеха, а не правило (ось «двойная задача»). Он закреплён за
   /// ЗНАЧЕНИЕМ, а не за местом: на убегающей цели клетки меняются местами, и
   /// цвет, привязанный к месту, мигал бы на каждом ходу.
   Color? _tint(ColorScheme scheme) {
-    if (game.grouped) return _cellPalette[game.cellGroup[index] % _cellPalette.length];
+    if (game.grouped) {
+      return _cellPalette[game.cellGroup[index] % _cellPalette.length];
+    }
     if (!game.params.colorMode) return null;
     return _cellPalette[game.items[index].hashCode.abs() % _cellPalette.length];
   }
@@ -798,7 +1182,19 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final value = game.items[index];
+    final puzzleCell = game.multi?.cells[index];
     final tint = _tint(scheme);
+    final label = Text(
+      '$value',
+      style: TextStyle(
+        fontSize: size * 0.42,
+        fontWeight: FontWeight.w700,
+        // Найденное в группах гаснет, чтобы глаз шёл по оставшимся.
+        color: game.isFound(index)
+            ? (tint ?? scheme.onSurface).withValues(alpha: 0.3)
+            : (tint ?? scheme.onSurface),
+      ),
+    );
     return SizedBox(
       width: size,
       height: size,
@@ -808,19 +1204,19 @@ class _Cell extends StatelessWidget {
           color: scheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(8),
           child: InkWell(
-            key: Key('клетка$index'),
+            key: Key(preview ? 'schulte-preview-cell-$index' : 'клетка$index'),
             borderRadius: BorderRadius.circular(8),
-            onTap: enabled ? () => onTap(index) : null,
+            onTap: onTap == null ? null : () => onTap!(index),
             child: Center(
-              child: Text(
-                '$value',
-                style: TextStyle(
-                  fontSize: size * 0.42,
-                  fontWeight: FontWeight.w700,
-                  // Найденное в группах гаснет (веб: `isFound`), чтобы глаз шёл по оставшимся.
-                  color: game.isFound(index) ? (tint ?? scheme.onSurface).withValues(alpha: 0.3) : (tint ?? scheme.onSurface),
-                ),
-              ),
+              child: puzzleCell != null
+                  ? SequenceTile(
+                      cell: puzzleCell,
+                      board: game.multi!,
+                      size: size,
+                    )
+                  : preview
+                  ? FittedBox(fit: BoxFit.scaleDown, child: label)
+                  : label,
             ),
           ),
         ),
@@ -833,7 +1229,8 @@ class _Cell extends StatelessWidget {
 /// Подпись берётся из словаря целиком и режется по `{x}`: в других языках другой порядок слов.
 Widget _auroraGoal(BuildContext context, String target, {Color? accent}) {
   final roles = GameColors.of(context);
-  final style = Theme.of(context).textTheme.titleLarge?.copyWith(color: roles.onCell, fontWeight: FontWeight.w600);
+  final style = Theme.of(context).textTheme.titleLarge
+      ?.copyWith(color: roles.onCell, fontWeight: FontWeight.w600);
   final parts = L.t('schulteFind').split('{x}');
   return Container(
     height: 60,
@@ -846,11 +1243,20 @@ Widget _auroraGoal(BuildContext context, String target, {Color? accent}) {
       border: Border.all(color: roles.boardLine),
     ),
     child: Text.rich(
-      TextSpan(children: [
-        TextSpan(text: parts.first),
-        TextSpan(text: target, style: TextStyle(color: accent ?? roles.highlight, fontWeight: FontWeight.w800, fontSize: 26)),
-        if (parts.length > 1) TextSpan(text: parts.sublist(1).join('{x}')),
-      ]),
+      TextSpan(
+        children: [
+          TextSpan(text: parts.first),
+          TextSpan(
+            text: target,
+            style: TextStyle(
+              color: accent ?? roles.highlight,
+              fontWeight: FontWeight.w800,
+              fontSize: 26,
+            ),
+          ),
+          if (parts.length > 1) TextSpan(text: parts.sublist(1).join('{x}')),
+        ],
+      ),
       key: const Key('цель'),
       style: style,
     ),
@@ -862,11 +1268,16 @@ Widget _groupGoal(BuildContext context, String target, Color accent) {
   final style = Theme.of(context).textTheme.titleMedium;
   final parts = L.t('schulteFind').split('{x}');
   return Text.rich(
-    TextSpan(children: [
-      TextSpan(text: parts.first),
-      TextSpan(text: target, style: TextStyle(color: accent, fontWeight: FontWeight.w800)),
-      if (parts.length > 1) TextSpan(text: parts.sublist(1).join('{x}')),
-    ]),
+    TextSpan(
+      children: [
+        TextSpan(text: parts.first),
+        TextSpan(
+          text: target,
+          style: TextStyle(color: accent, fontWeight: FontWeight.w800),
+        ),
+        if (parts.length > 1) TextSpan(text: parts.sublist(1).join('{x}')),
+      ],
+    ),
     key: const Key('цель'),
     style: style,
   );

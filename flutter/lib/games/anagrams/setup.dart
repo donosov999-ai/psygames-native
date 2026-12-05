@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart' show HubCardTap;
 import '../../shell/l10n.dart';
-import '../../shell/restart_scope.dart';
+import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
 import '../languages/lang_names.dart';
 import 'mode_switch.dart';
 import 'model.dart';
 import 'options.dart';
+import 'setup_preview.dart';
 import 'word_lang.dart';
 
 class AnagramSetup extends StatefulWidget {
@@ -19,7 +20,10 @@ class AnagramSetup extends StatefulWidget {
     required this.level,
     required this.lang,
     required this.height,
-    required this.onStart,
+    required this.ladder,
+    required this.onLevel,
+    required this.onLanguage,
+    this.learning = false,
     this.packCount,
     this.ringCount,
     this.bilingual = false,
@@ -37,7 +41,10 @@ class AnagramSetup extends StatefulWidget {
   final int level;
   final String lang;
   final double height;
-  final VoidCallback onStart;
+  final LevelLadder ladder;
+  final ValueChanged<int> onLevel;
+  final ValueChanged<String> onLanguage;
+  final bool learning;
   final int? packCount;
   final int? ringCount;
   final bool bilingual;
@@ -65,6 +72,9 @@ class _AnagramSetupState extends State<AnagramSetup> {
   }
 
   String get _params {
+    if (widget.learning) {
+      return L.t('pgStudyTheRoundUsesWordsFrom');
+    }
     final p = AnagramLevel.of(widget.level);
     final args = {'n': '${p.trials}', 'l': '${p.length}', 'w': '${p.wordSec}'};
     return switch (widget.mode) {
@@ -97,16 +107,6 @@ class _AnagramSetupState extends State<AnagramSetup> {
         .pop(HubCardTap(anagramModeRoute(mode), replace: true));
   }
 
-  Future<void> _pickLang(String lang) async {
-    if (lang == widget.lang) return;
-    await widget.state.set(
-      anagramWordLangKey(widget.state.activeProfile),
-      lang,
-    );
-    if (!mounted) return;
-    RestartScope.of(context)?.call();
-  }
-
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -115,8 +115,29 @@ class _AnagramSetupState extends State<AnagramSetup> {
         : widget.packCount;
     return SetupScroll(
       height: widget.height,
-      onStart: widget.onStart,
+      onStart: null,
+      shellOwnsStart: true,
       children: [
+        GameSetupLead.ranked(
+          slug: 'anagrams',
+          icon: Icons.shuffle_rounded,
+          preview: AnagramSetupExample(
+            key: ValueKey((
+              widget.state.activeProfile, widget.mode, widget.level,
+              widget.lang, widget.bilingual, widget.secondLang, widget.theme,
+            )),
+            state: widget.state,
+            mode: widget.mode,
+            level: widget.level,
+            lang: widget.lang,
+            bilingual: widget.bilingual,
+            secondLang: widget.secondLang,
+            theme: widget.theme,
+          ),
+          previewHeight: AnagramSetupExample.height,
+          ladder: widget.ladder,
+          onPick: widget.onLevel,
+        ),
         Text(
           L.t('anagramsDesc'),
           textAlign: TextAlign.center,
@@ -141,7 +162,9 @@ class _AnagramSetupState extends State<AnagramSetup> {
           ),
           const SizedBox(height: 6),
           Text(
-            _names.bilingualDesc(widget.lang, widget.secondLang),
+            widget.learning && widget.bilingual
+                ? L.t('pgStudyOneMeaningInYourReference')
+                : _names.bilingualDesc(widget.lang, widget.secondLang),
             textAlign: TextAlign.center,
             style: text.bodySmall,
           ),
@@ -213,7 +236,7 @@ class _AnagramSetupState extends State<AnagramSetup> {
                 (lang, _names.label(lang), 'anagram-setup-lang-$lang'),
             ],
             value: widget.lang,
-            onPick: (lang) => _pickLang(lang),
+            onPick: widget.onLanguage,
           ),
         ],
       ],

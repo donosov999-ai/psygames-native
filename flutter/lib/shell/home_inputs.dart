@@ -264,6 +264,7 @@ HomeJson homeInputsFrom(
   required HomeJson colors,
   required num winW,
   HomeJson events = const {},
+  bool reviewSavedGoal = false,
 }) {
   final inp = d.inputs;
   final w = wall(now);
@@ -463,7 +464,11 @@ HomeJson homeInputsFrom(
       ? streakGoal
       : {...streakGoal, 'reachedAt': today};
   final lastAskedAt = state.get('psygames_streak_goal_asked_$pid');
-  final String? ask = lastAskedAt == today
+  final interval = goalCfg['askEveryDays']! as num;
+  final tooRecent = [lastAskedAt, noticed?['askedAt'], noticed?['startedAt']]
+      .any((date) => _daysBetween(date, today) < interval);
+  final canReview = reviewSavedGoal && noticed != null;
+  final String? ask = tooRecent && !canReview
       ? null
       : noticed == null
       ? 'first'
@@ -473,9 +478,7 @@ HomeJson homeInputsFrom(
       ? 'reached'
       : dayStreak == 0
       ? 'broken'
-      : _daysBetween(noticed['askedAt'], today) >= (goalCfg['askEveryDays']! as num)
-      ? 'weekly'
-      : null;
+      : 'weekly';
   final suggestion = _suggestGoal(
     dayMarks,
     goalDays,

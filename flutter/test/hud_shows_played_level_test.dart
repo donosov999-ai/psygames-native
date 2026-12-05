@@ -10,6 +10,7 @@ import 'package:psygames_flutter/games/samurai/screen.dart';
 import 'package:psygames_flutter/games/sudoku/marks.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -61,8 +62,17 @@ void main() {
     expect(find.byKey(const Key('level-result-next')), findsOneWidget, reason: 'победа на экране');
     expect(state.get('${SharedState.prefix}cats_level_nzt48'), '2', reason: 'лестница уже поднята');
     expect(hud(tester, L.t('level')), ['${L.t('level')}: 1'], reason: 'над решённой доской — сыгранная ступень');
-    await tester.tap(find.byKey(const Key('level-result-next')));
+    final next = find.byKey(const Key('level-result-next'));
+    await tester.ensureVisible(next);
+    await tester.pump();
+    expect(next.hitTestable(), findsOneWidget);
+    await tester.tap(next.hitTestable());
     await settle(tester);
+    if (LevelResult.effects) {
+      expect(find.byKey(const Key('level-advance-trail')), findsOneWidget);
+      expect(hud(tester, L.t('level')), ['${L.t('level')}: 1']);
+      await tester.pumpAndSettle();
+    }
     expect(hud(tester, L.t('level')), ['${L.t('level')}: 2'], reason: 'новая доска — новая ступень');
     semantics.dispose();
   });

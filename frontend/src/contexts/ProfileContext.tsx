@@ -1,12 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ProfileId, ProfileDef, PROFILE_BY_ID, PROFILES, profileWithAllGames } from '@/src/constants/profiles';
-import { загрузить as загрузитьСостав, наложить, поПорядку, вСеткуЗарядки, type СохранённыйСостав } from '@/src/services/playlistOverride';
+import { ProfileId, ProfileDef, PROFILE_BY_ID, SELECTABLE_PROFILES, profileWithAllGames } from '@/src/constants/profiles';
+import { retiredProfiles, retiredProfileFallback } from '@/src/constants/profileOrder';
+import { загрузить as загрузитьСостав, наложить, поПорядку, вСеткуЗарядки, КЛЮЧ_СОСТАВА, type СохранённыйСостав } from '@/src/services/playlistOverride';
 import { установитьХабыИзФайла } from '@/src/constants/hubContents';
 import { hubVisibility, HUB_VISIBLE_KEY } from '@/src/services/hubVisibility';
 import { установитьЗамкиИзФайла } from '@/src/services/featureLadder';
 import { установитьПорогиФигурок } from '@/src/services/collection';
-import { установитьПравилоУровня, установитьНаборыДняИНочи, установитьЯвноеНазначение, установитьСеткуИзФайла } from '@/src/services/warmup';
+import { установитьПравилоУровня, установитьНаборыДняИНочи, установитьЯвноеНазначение, установитьСеткуИзФайла, type SlotPlaylistSource } from '@/src/services/warmup';
 
 const ACTIVE_PROFILE_KEY = 'psygames_active_profile';
 
@@ -30,6 +31,7 @@ interface ProfileCtx {
 
   /** Наложенный файлом состав (null = заводской из сборки). Для экрана настроек. */
   составИзФайла: СохранённыйСостав | null;
+  warmupSource: SlotPlaylistSource;
   /** Перечитать файл состава после загрузки или сброса — без перезапуска приложения. */
   перечитатьСостав: () => Promise<void>;
 }
@@ -54,10 +56,15 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
    * паузы на 63 экранах поимённо вместо одной правки каркаса.
    */
   const [состав, setСостав] = useState<СохранённыйСостав | null>(null);
+  const [manualLayout, setManualLayout] = useState<Partial<СохранённыйСостав> | null>(null);
 
   /** Перечитать файл состава — зовётся после загрузки файла и после сброса. */
   const перечитатьСостав = useCallback(async () => {
-    setСостав(await загрузитьСостав());
+    const [combined, raw] = await Promise.all([
+      загрузитьСостав(), AsyncStorage.getItem(КЛЮЧ_СОСТАВА).catch(() => null),
+    ]);
+    setСостав(combined);
+    try { setManualLayout(raw ? JSON.parse(raw) : null); } catch { setManualLayout(null); }
   }, []);
 
   // Load on mount
@@ -82,9 +89,9 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
         if (savedProfile) {
           // Legacy install: saved profile was Денис/Алекс/Валя/Юля/Гость → silently
           // fall back to FREE (v1.3.0 removed personal profiles from the public app).
-          if (LEGACY_REMOVED_IDS.has(savedProfile)) {
-            setProfile(PROFILE_BY_ID.free);
-            try { await AsyncStorage.setItem(ACTIVE_PROFILE_KEY, 'free'); } catch {}
+          if (LEGACY_REMOVED_IDS.has(savedProfile) || retiredProfiles.has(savedProfile)) {
+            setProfile(PROFILE_BY_ID[retiredProfileFallback]);
+            try { await AsyncStorage.setItem(ACTIVE_PROFILE_KEY, retiredProfileFallback); } catch {}
           } else if (savedProfile in PROFILE_BY_ID) {
             // 🔴 21.10.2026 (решение Дениса, d5e5814a): монетизации нет — все профили открыты всем.
             setProfile(PROFILE_BY_ID[savedProfile as ProfileId]);
@@ -95,14 +102,14 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
          * оставляет заводской состав из сборки. Приложение обязано открываться
          * даже с испорченным хранилищем.
          */
-        try { setСостав(await загрузитьСостав()); } catch {}
+        try { await перечитатьСостав(); } catch {}
       } catch (e) {
         console.warn('ProfileContext load failed:', e);
       } finally {
         setReady(true);
       }
     })();
-  }, []);
+  }, [перечитатьСостав]);
 
   // Mark first run completed (called when welcome modal is dismissed)
   const completeFirstRun = useCallback(async () => {
@@ -112,7 +119,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
 
   const switchProfile = useCallback(async (id: ProfileId) => {
     const next = PROFILE_BY_ID[id];
-    if (!next) return;
+    if (!next || retiredProfiles.has(id)) return;
     setProfile(next);
     try {
       await AsyncStorage.setItem(ACTIVE_PROFILE_KEY, id);
@@ -133,6 +140,10 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   /* Наложенные профили считаются один раз на смену состава, а не каждый рендер:
      новый объект профиля на каждом кадре перерисовывал бы весь каталог. */
   const профильСоСоставом = React.useMemo(() => profileWithAllGames(наложить(profile, состав?.профили ?? null)), [profile, состав]);
+  const warmupSource = React.useMemo((): SlotPlaylistSource => {
+    const cfg = состав?.профили[profile.id];
+    return { grid: вСеткуЗарядки(cfg?.сетка), day: cfg?.день, night: cfg?.ночь };
+  }, [profile.id, состав]);
 
   /**
    * 🔴 СОСТАВ РАЗВИЛОК СТАВИТСЯ ПОД АКТИВНЫЙ ПРОФИЛЬ, А НЕ ОДИН НА ВСЕХ.
@@ -148,8 +159,12 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
    * во время него.
    */
   React.useEffect(() => {
-    установитьХабыИзФайла(состав?.профили?.[profile.id]?.хабы ?? состав?.хабы ?? null);
-  }, [profile.id, состав]);
+    const custom = new Set([
+      ...Object.keys(manualLayout?.хабы ?? {}),
+      ...Object.keys(manualLayout?.профили?.[profile.id]?.хабы ?? {}),
+    ]);
+    установитьХабыИзФайла(состав?.профили?.[profile.id]?.хабы ?? состав?.хабы ?? null, profile.id, custom);
+  }, [profile.id, состав, manualLayout]);
 
   /**
    * 🔴 СОСТАВ РАЗВИЛОК — В ОБЩУЮ ПАМЯТЬ ДЛЯ НАТИВНОЙ ПОЛОВИНЫ (задача c86ddae6).
@@ -159,7 +174,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
    */
   React.useEffect(() => {
     AsyncStorage.setItem(HUB_VISIBLE_KEY, JSON.stringify(hubVisibility(профильСоСоставом))).catch(() => {});
-  }, [профильСоСоставом, состав]);
+  }, [профильСоСоставом, состав, manualLayout]);
 
   /**
    * Баланс — общий на всё приложение, а не на профиль: экономика одна. Поэтому
@@ -179,22 +194,22 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     установитьНаборыДняИНочи(мой?.день ?? null, мой?.ночь ?? null);
     /* Сетка «день × слот × длина» — самая точная форма назначения; она перекрывает
        и заводское, и наборы слотов выше, но только в названных клетках. */
-    установитьСеткуИзФайла(вСеткуЗарядки(мой?.сетка));
+    установитьСеткуИзФайла(warmupSource.grid);
     /* Есть свой набор хотя бы на один слот — значит наборы назначены осознанно,
        и профильный срез к ним не применяется. */
     установитьЯвноеНазначение(Boolean(мой?.утро || мой?.день || мой?.вечер || мой?.ночь || мой?.сетка));
-  }, [profile.id, состав]);
+  }, [profile.id, состав, warmupSource]);
   /* Порядок из файла применяется ЗДЕСЬ же: список профилей расходится по экранам
      отсюда, и сортировать его на каждом экране отдельно значило бы разойтись. */
   const всеСоСоставом = React.useMemo(
-    () => поПорядку(PROFILES.map((p) => profileWithAllGames(наложить(p, состав?.профили ?? null))), состав?.порядок ?? null),
+    () => поПорядку(SELECTABLE_PROFILES.map((p) => profileWithAllGames(наложить(p, состав?.профили ?? null))), состав?.порядок ?? null),
     [состав],
   );
 
   return (
     <Ctx.Provider value={{
       profile: профильСоСоставом, switchProfile, ready, allProfiles: всеСоСоставом,
-      составИзФайла: состав, перечитатьСостав,
+      составИзФайла: состав, перечитатьСостав, warmupSource,
       isFirstRun, completeFirstRun,
     }}>
       {children}

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/corsi/model.dart';
 import 'package:psygames_flutter/games/corsi/screen.dart';
 import 'package:psygames_flutter/shell/ability_wallet.dart';
@@ -147,7 +149,7 @@ void main() {
   testWidgets('🔴 пробный заход: уровень пройден, но не засчитан и не записан; списана одна штука', (tester) async {
     await withWallet(tester, 2);
     expect(find.byKey(const Key('practice-run-switch')), findsOneWidget, reason: 'переключатель на экране настройки');
-    await tester.tap(find.byKey(const Key('practice-run-switch')));
+    await tapSetupControl(tester, find.byKey(const Key('practice-run-switch')));
     await tester.pump();
     await playPassedRound(tester);
     expect(find.byKey(const Key('practice-run-spent')), findsOneWidget, reason: 'на итоге — «никуда не записана»');
@@ -244,6 +246,21 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('настройка показывает живую доску текущего уровня без запуска', (tester) async {
+    await open(tester, 4);
+    final preview = find.byKey(const Key('corsi-setup-4'));
+    expect(preview, findsOneWidget);
+    expect(find.descendant(of: preview, matching: find.byType(CorsiBoardView)), findsOneWidget);
+    for (var i = 0; i < corsiBlocks; i++) {
+      final block = find.byKey(Key('corsi-preview-block-$i'));
+      expect(tester.widget<InkWell>(block).onTap, isNull);
+    }
+    await tester.pump(const Duration(seconds: 9));
+    expect(preview, findsOneWidget);
+    expect(litBlock(tester), isNull, reason: 'нет активной игровой доски');
+    expect(state.get('psygames_corsi_level_nzt48'), '4');
+  });
+
   /// Смотрит показ до конца — пока подпись «Запомни» не сменится вводом. На 3-м уровне
   /// ряд из пяти-шести блоков идёт дольше четырёх секунд окна [watch].
   Future<List<int>> watchAll(WidgetTester tester) async {
@@ -253,7 +270,13 @@ void main() {
       final lit = litBlock(tester);
       if (lit == null) {
         dark = true;
-        if (find.text(L.t('memorize')).evaluate().isEmpty) break;
+        // The caption retains its layout even when hidden. The input action
+        // is the authoritative handoff from presentation to recall.
+        final firstBlock = find.byKey(const Key('corsi-block-0'));
+        if (firstBlock.evaluate().isNotEmpty &&
+            tester.widget<InkWell>(firstBlock).onTap != null) {
+          break;
+        }
       } else if (dark) {
         seen.add(lit);
         dark = false;

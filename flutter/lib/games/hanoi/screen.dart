@@ -19,6 +19,7 @@ import 'board.dart';
 import 'puzzle.dart';
 import 'model.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 
 /// ЭКРАН «ХАНОЙСКОЙ БАШНИ».
 ///
@@ -191,13 +192,21 @@ class _HanoiScreenState extends State<HanoiScreen> {
     setState(() => _start(level: _playedLevel));
   }
 
+  String _moveScore(HanoiState board) =>
+      '${L.t('hud_moves')}: $_moves / ${frameStewart(board.discs, board.pegs.length)}';
+
   Future<void> _next() async {
     if (!_won || _nextPending) return;
     setState(() => _nextPending = true);
     _cancelNext();
     final generation = _generation;
     try {
-      await (_resultFuture ??= _ladder.win());
+      final counted = await (_resultFuture ??= _ladder.win());
+      if (!mounted || generation != _generation || !_won) return;
+      final mayContinue = await LevelResult.presentSavedBoardWin(
+        context, _ladder, counted: counted, score: _moveScore(_board!),
+      );
+      if (!mayContinue) return;
       if (!mounted || generation != _generation || !_won) return;
       setState(_start);
     } finally {
@@ -330,7 +339,6 @@ class _HanoiScreenState extends State<HanoiScreen> {
     // мимо лестницы, и шапка показывала бы ЧУЖИЕ диски и чужой минимум ходов
     // при верной доске на экране.
     final min = frameStewart(board.discs, board.pegs.length);
-    final stars = hanoiStars(_moves, min);
 
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
@@ -450,29 +458,10 @@ class _HanoiScreenState extends State<HanoiScreen> {
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _won
-          ? Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 📍 «Непонятно, что ты молодец»: говорим числом — сколько
-                  // ходов против минимума, сколько звёзд и какой уровень дальше.
-                  Text(
-                    _moves == min
-                        ? L.f('hanoiWonMin', {'m': '$_moves', 's': '$stars'})
-                        : L.f('hanoiWon', {'m': '$_moves', 'min': '$min', 's': '$stars'}),
-                    key: const ValueKey('hanoi-result'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: _nextPending ? null : _next,
-                    icon: const Icon(Icons.arrow_forward),
-                    label: Text(L.f('nextLevelBtn', {'n': '${_ladder.level + (_resultFuture == null ? 1 : 0)}'})),
-                  ),
-                ],
-              ),
+          ? LevelResult.pendingBoard(
+              score: _moveScore(board),
+              titleKey: const ValueKey('hanoi-result'),
+              confirm: _nextPending ? null : _next,
             )
           : null,
       pauseActions: [

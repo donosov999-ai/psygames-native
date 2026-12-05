@@ -8,6 +8,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -15,8 +16,11 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart' show showPersonalGameHome;
+import '../counting_common/mode_setup.dart';
 import '../../shell/suite_switch.dart' show SuiteModeAction;
 import '../sum_mixed/route.dart' show sumMixedMode;
+import '../sum_mixed/target_display.dart';
 import '../../shell/swipe_select.dart';
 import '../counting_common/generator_shadow.dart';
 import 'model.dart';
@@ -70,6 +74,8 @@ class _CounterScreenState extends State<CounterScreen> {
   /// Итог боя с боссом после этой партии; `null` — боя не было (веб: `bossWon`).
   bool? _boss;
   bool _ready = false;
+  bool _home = false;
+  bool _countedWin = false;
   _Phase _phase = _Phase.playing;
   int _leftMs = 0;
   GameTimer? _tick;
@@ -105,12 +111,15 @@ class _CounterScreenState extends State<CounterScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      _home = showPersonalGameHome(true);
+      if (!_home) _reset();
       _ready = true;
     });
   }
 
   void _reset() {
+    _home = false;
+    _countedWin = false;
     // Новая партия — снова зачётная. Отметку «разбор смотрели» ставит плеер, а
     // снимать её обязана новая раздача (договор shell/lesson.dart): без этого
     // один открытый разбор навсегда выключал бы рост уровня — отметка общая.
@@ -222,15 +231,19 @@ class _CounterScreenState extends State<CounterScreen> {
       _shadow.outcome(passed: passed, errors: _errors);
       // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
       bool? boss;
+      var counted = false;
       if (passed) {
-        boss = await BossRound.winThenBoss(context, _ladder,
+        final win = await BossRound.countedWinThenBoss(context, _ladder,
             type: BossType.counting, color: const Color(0xFFFA709A));
+        counted = win.counted;
+        boss = win.boss;
       } else {
         await _ladder.fail();
       }
       if (!mounted) return;
       setState(() {
         _won = passed;
+        _countedWin = counted;
         _boss = boss;
         _phase = _Phase.result;
       });
@@ -285,8 +298,30 @@ class _CounterScreenState extends State<CounterScreen> {
     if (!_ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    if (_home) {
+      final cfg = counterLevelParams(_ladder.level);
+      return CountingModeSetup(
+        title: L.t('suiteSum'),
+        mode: L.t('suiteModeSpeed'),
+        slug: 'counter',
+        icon: Icons.grid_on,
+        ladder: _ladder,
+        preview: previewCounterField(cfg, _ladder.level),
+        rules: L.t('counterHint'),
+        summary: '${cfg.gridSize}×${cfg.gridSize} · ${L.t('hud_trials')}: ${cfg.rounds} · ${countingRoundTime(cfg.roundLimitMs)}',
+        onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+        onStart: () => setState(_reset),
+        onLesson: () => openDemoLesson(context, title: L.t('suiteSum'), trials: _demoTrials()),
+      );
+    }
     return GameShell(
       title: L.t('suiteSum'),
+      timeProgress: _phase == _Phase.result
+          ? null
+          : GameTimeProgress.fromRemaining(
+              remainingMs: _leftMs,
+              totalMs: _cfg.roundLimitMs,
+            ),
       onLesson: () => openDemoLesson(context, title: L.t('suiteSum'), trials: _demoTrials()),
       hud: [
         HudItem(
@@ -376,12 +411,20 @@ class _CounterScreenState extends State<CounterScreen> {
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход — сразу новая партия (после победы
   /// лестница уже на следующем уровне). Просрочки показываются отдельно от переборов: это разные промахи —
   /// «не успел искать» и «сложил лишнего», и лечатся они по-разному.
-  Widget _result() => LevelResult(
+  Widget _result() => LevelResult.rankedRound(
         passed: _won,
-        level: _levelPlayed,
+        countedWin: _countedWin,
+        playedLevel: _levelPlayed,
+        ladder: _ladder,
         score: '$_hits/${_cfg.rounds} · ${L.t('errors')} $_errors · ${L.t('hud_missed')} $_timeouts',
         details: BossOutcomeLine(_boss),
-        onNext: () => setState(_reset),
+        next: () => setState(() {
+          if (!_countedWin || _ladder.lastUnlock?.from != _levelPlayed) {
+            _ladder.selectForSetup(_levelPlayed);
+          }
+          _reset();
+        }),
+        settings: () => setState(() => _home = true),
       );
 
   Widget _toolbar(BuildContext context) {
@@ -403,6 +446,28 @@ class _CounterScreenState extends State<CounterScreen> {
 /// Отклик на ход, который рисует поле: ничего / верно / время вышло.
 enum CounterFeedback { none, success, timeout }
 
+/// An illustrative deal for the selected level, not the live attempt's RNG.
+Widget previewCounterField(CounterCfg cfg, int level, {String mode = 'counter'}) {
+  final side = cfg.gridSize;
+  final deal = makeCounterRound(
+    side, cfg.cellMax, cfg.tripleShare, createRng('setup:$mode:$level'),
+  );
+  return CounterField(
+    key: ValueKey('$mode-preview-$level'),
+    numbers: deal.numbers,
+    picked: const {},
+    gridSize: side,
+    target: deal.target,
+    sum: 0,
+    feedback: CounterFeedback.none,
+    height: 146,
+    compactPreview: true,
+    onTap: (_) {},
+    onSwipePick: (_) {},
+    onSwipeUnpick: (_) {},
+  );
+}
+
 /// Поле: цель, набранная сумма и сетка. Размер клетки считает `counterCellSize`
 /// от высоты, которую отдал каркас, — та же формула, что в вебе. Публичное: то же поле рисует
 /// режим «Вперемешку» набора «Собери сумму» (`games/sum_mixed`) — второй копии вёрстки нет.
@@ -419,6 +484,7 @@ class CounterField extends StatelessWidget {
     required this.onTap,
     required this.onSwipePick,
     required this.onSwipeUnpick,
+    this.compactPreview = false,
   });
 
   final List<int> numbers;
@@ -431,9 +497,57 @@ class CounterField extends StatelessWidget {
   final void Function(int) onTap;
   final void Function(int) onSwipePick;
   final void Function(int) onSwipeUnpick;
+  final bool compactPreview;
+
+  Widget _preview(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(6),
+    child: Row(
+      children: [
+        Expanded(
+          flex: 2,
+          child: SumTargetDisplay(
+            value: target,
+            status: '',
+            targetKey: const Key('target'),
+            statusKey: const Key('sum'),
+            maxHeight: 103,
+          ),
+        ),
+        Expanded(
+          flex: 3,
+          child: LayoutBuilder(builder: (_, bounds) {
+            final gap = gridSize <= 5 ? 4.0 : 2.0;
+            final span = math.min(bounds.maxWidth, bounds.maxHeight);
+            final cell = ((span - gap * (gridSize - 1)) / gridSize).clamp(1.0, 38.0);
+            return Center(
+              child: SizedBox(
+                width: cell * gridSize + gap * (gridSize - 1),
+                child: Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (var i = 0; i < numbers.length; i++)
+                      _Cell(
+                        key: Key('cell$i'),
+                        value: numbers[i],
+                        size: cell,
+                        selected: false,
+                        onTap: null,
+                        compact: true,
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
+    if (compactPreview) return _preview(context);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return LayoutBuilder(
@@ -442,12 +556,15 @@ class CounterField extends StatelessWidget {
         // сумма стоят НАД сеткой, поэтому их высота вычитается из того, что
         // досталось сетке: иначе нижний ряд уезжает под ряд значков (тот самый
         // дефект, из-за которого в вебе 16.09.2026 три клетки стали ненажимаемыми).
-        const headH = 64.0;
         // ⚠️ У СТРОКИ ОТКЛИКА («ВЕРНО!» / «Время вышло») ТОЖЕ ДОЛЖЕН БЫТЬ БЮДЖЕТ.
         // Без него строка появлялась поверх сверстанного и роняла колонку на 4 px
         // ровно в момент ответа — то есть каждый второй кадр партии. Место под неё
         // держится всегда, поэтому сетка не дёргается, когда отклик приходит.
         const footH = 22.0;
+        final minBoard = gridSize * 28.0 + (gridSize - 1) * 8;
+        final headH = (height - minBoard - footH - 8).clamp(
+          76.0, SumTargetDisplay.height,
+        );
         final place = math.max(60.0, height - headH - footH);
         final cell = counterCellSize(
           gridSize: gridSize,
@@ -459,34 +576,12 @@ class CounterField extends StatelessWidget {
         final board = cell * gridSize + (gridSize - 1) * 8;
         return Column(
           children: [
-            SizedBox(
-              height: headH,
-              // Шапка ужимается в свой бюджет: на другом языке или при крупном шрифте
-              // системы строки выше, и без этого колонка роняла кадр на несколько
-              // точек — ровно тем же переполнением, что ловила проба.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(L.t('label_find_sum'), style: text.labelSmall),
-                    Text(
-                      '$target',
-                      key: const Key('target'),
-                      style: text.headlineSmall,
-                    ),
-                    Text(
-                      '${L.t('label_your_sum')} $sum',
-                      key: const Key('sum'),
-                      style: text.bodyMedium?.copyWith(
-                        color: feedback == CounterFeedback.success
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            SumTargetDisplay(
+              value: target,
+              status: '${L.t('label_your_sum')} $sum',
+              targetKey: const Key('target'),
+              statusKey: const Key('sum'),
+              maxHeight: headH,
             ),
             Expanded(
               // ⚠️ У КЛЕТКИ ЕСТЬ ПОЛ 28 px (порог нажатия), и на тесном экране сетка
@@ -555,12 +650,14 @@ class _Cell extends StatelessWidget {
     required this.size,
     required this.selected,
     required this.onTap,
+    this.compact = false,
   });
 
   final int value;
   final double size;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -581,18 +678,16 @@ class _Cell extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(10),
         ),
-        // 🔴 ЦИФРА — ОТ РАЗМЕРА ПЛИТКИ. Раньше текст без размера лежал в FittedBox под Align
-        // контейнера: Align ослабляет ограничения, FittedBox оставался размером с текст и вверх
-        // не растил — на плитке 90 pt цифра была ~16 pt (скрин Дениса 13.11.2026). Теперь размер
-        // задан плиткой, а FittedBox только ужимает длинные числа.
+        // Плитка сохраняет размер нажатия; цифра не перерастает цель даже
+        // на большом поле с малым количеством клеток.
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 1 : 4),
             child: Text(
               '$value',
               style: TextStyle(
-                fontSize: size * 0.48,
+                fontSize: SumTargetDisplay.tileFontSize(size),
                 fontWeight: FontWeight.w700,
                 color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
               ),

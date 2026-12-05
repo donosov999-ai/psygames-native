@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/memory_matrix/model.dart';
 import 'package:psygames_flutter/games/memory_matrix/screen.dart';
 import 'package:psygames_flutter/shell/app_haptics.dart';
@@ -85,6 +87,34 @@ void main() {
 
   Set<int> inState(WidgetTester tester, String s) => {for (final e in cells(tester).entries) if (e.value == s) e.key};
   String caption(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('mm-caption'))).data ?? '';
+
+  testWidgets('the setup renders the selected grid and its flash without starting', (tester) async {
+    const level = 18;
+    await boot(tester, level: level);
+    final staticGrid = find.byKey(const Key('mm-setup-preview-18-static'));
+    final sequentialGrid = find.byKey(const Key('mm-setup-preview-18-sequential'));
+    final p = LevelParams.of(level);
+    expect(tester.widget<MatrixGridView>(staticGrid).gridSize, p.gridSize);
+    expect(tester.widget<MatrixGridView>(staticGrid).onTap, isNull);
+    expect(cells(tester), isEmpty);
+    await tapSetupControl(tester, find.text(L.t('label_mode_sequential')));
+    await tester.pump();
+    expect(staticGrid, findsNothing);
+    final grid = tester.widget<MatrixGridView>(sequentialGrid);
+    final active = [
+      for (var i = 0; i < p.gridSize * p.gridSize; i++)
+        if (grid.stateOf(i) != MmCellState.idle) i,
+    ];
+    expect(active, hasLength(1));
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.widget<MatrixGridView>(sequentialGrid).stateOf(active.single), grid.stateOf(active.single));
+    expect(cells(tester), isEmpty);
+    expect(sent, isEmpty);
+    await tapSetupControl(tester, find.byKey(const Key('mm-start')));
+    await tester.pump();
+    expect(sequentialGrid, findsNothing);
+    expect(cells(tester), hasLength(p.gridSize * p.gridSize));
+  });
 
   Future<void> pumpUntil(WidgetTester tester, bool Function() ok, {int maxMs = 15000}) async {
     for (var t = 0; t < maxMs && !ok(); t += 50) {
@@ -194,7 +224,7 @@ void main() {
   testWidgets('🔴 режим «по порядку»: клетки по одной, ввод в порядке загорания; не в свой черёд — промах',
       (tester) async {
     await boot(tester, level: 2);
-    await tester.tap(find.text(L.t('label_mode_sequential')));
+    await tapSetupControl(tester, find.text(L.t('label_mode_sequential')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('mm-start')));
     await tester.pump();
@@ -231,7 +261,7 @@ void main() {
   testWidgets('🔴 «по порядку» с L16: ложные вспыхивают с крестом вперемешку с серией; ввод — серия без них',
       (tester) async {
     await boot(tester, level: 16);
-    await tester.tap(find.text(L.t('label_mode_sequential')));
+    await tapSetupControl(tester, find.text(L.t('label_mode_sequential')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('mm-start')));
     await tester.pump();
@@ -445,7 +475,7 @@ void main() {
         await tapAll(tester, lit.skip(1));
         expect(buzz.first, 'HapticFeedbackType.selectionClick');
         expect(buzz.last, 'HapticFeedbackType.selectionClick', reason: 'раунд собран: $buzz');
-        expect(find.byKey(const Key('answer-mark-good')), findsOneWidget);
+        expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
       }
       await tester.tap(find.byTooltip(L.t('restart')));
       await tester.pump();

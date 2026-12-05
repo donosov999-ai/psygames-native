@@ -14,9 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 🔴 «СОБЕРИ СУММУ»: РЕЖИМ НАБОРА ВЫБИРАЕТСЯ С ЭКРАНА ПАРТИИ.
 ///
 /// 📍 Решение Дениса 13.11.2026: «Считалка: счёт» и «Числовые пары: счёт» — одна игра, режимы внутри
-/// (набор `suite_sum`, `frontend/src/constants/gameSuites.ts`). У обеих партия начинается сразу,
-/// экрана настройки нет, поэтому плашкам набора негде встать: режим открывается пунктом «Режим»
-/// (`SuiteModeAction`) в ряду значков. Проба гоняет настоящие экраны: пункт виден, лист показывает
+/// (набор `suite_sum`, `frontend/src/constants/gameSuites.ts`). После «Начать» режим можно сменить
+/// пунктом «Режим» (`SuiteModeAction`) в ряду значков. Проба гоняет настоящие экраны: пункт виден, лист показывает
 /// оба режима, выбор другого закрывает экран с заменой маршрута (так оболочка открывает режим), а
 /// выбор того же ничего не делает.
 void main() {
@@ -58,6 +57,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
+    final start = find.byKey(const Key('game-start'));
+    expect(start.hitTestable(), findsOneWidget);
+    await tester.tap(start);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
   }
 
   const both = ['/games/counter', '/games/number-bonds'];

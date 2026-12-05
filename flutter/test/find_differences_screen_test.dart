@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/find_differences/model.dart';
 import 'package:psygames_flutter/games/find_differences/screen.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,7 +25,8 @@ void main() {
     await L.load('ru');
   });
 
-  Future<void> open(WidgetTester tester, {int level = 1, Size? screen, String seed = 'проба'}) async {
+  Future<void> open(WidgetTester tester, {int level = 1, Size? screen, String seed = 'проба', bool start = true}) async {
+    LevelLadder.newScreen();
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = screen ?? const Size(390, 844);
     addTearDown(tester.view.reset);
@@ -36,6 +40,18 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump();
+    final go = find.byKey(const Key('game-start'));
+    if (start && go.evaluate().isNotEmpty) {
+      final intro = find.byKey(const Key('level-rule-ok'));
+      if (intro.evaluate().isNotEmpty) {
+        await tester.pumpAndSettle();
+        await tester.tap(intro);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(go);
+      await tester.pump();
+      await tester.pump();
+    }
   }
 
   /// Размер сцены, который в этой партии дал каркас, — читаем с экрана.
@@ -70,6 +86,61 @@ void main() {
     }
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'партия дошла до итога');
     expect(find.descendant(of: find.byKey(const Key('level-result-next')), matching: find.textContaining(L.t('nextLabel'))), findsOneWidget, reason: 'все три раунда закрыты — уровень взят');
+    final ladder = LevelLadder.current!;
+    expect(await ladder.stars(), {1: 3});
+    expect(ladder.lastUnlock, (from: 1, to: 2, stars: 3));
+  });
+
+  testWidgets('passive scene before Start preserves the timed deal and walkthrough rules', (tester) async {
+    const seed = 'walkthrough';
+    await open(tester, seed: seed, start: false);
+    final before = state.snapshot();
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    final preview = find.byKey(const Key('fd-setup-scenes'));
+    expect(preview, findsOneWidget);
+    expect(find.byKey(const Key('сцена-право')), findsNothing);
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lesson-close')));
+    await tester.pumpAndSettle();
+    expect(state.snapshot(), before);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    await tester.pump();
+    expect(preview, findsNothing);
+    final size = sceneOnScreen(tester);
+    final p = levelParams(1);
+    final rnd = createRng(seed);
+    for (var i = 0; i < p.rounds; i++) {
+      final scene = generateScene(size.width, size.height, p.objectCount, p.spriteAlphabet, rnd);
+      final alt = withDifference(scene, p.diffCount, p.spriteAlphabet, rnd);
+      for (final idx in alt.diffIdx) {
+        await tapShape(tester, alt.shapes[idx]);
+      }
+      await tester.pump(const Duration(milliseconds: 800));
+    }
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.report, isNotNull);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    final ladder = LevelLadder.current!;
+    expect(ladder.level, 1);
+    expect(ladder.lastUnlock, isNull);
+    expect(await ladder.stars(), isEmpty);
+  });
+
+  testWidgets('the common pause freezes the current Find Differences round', (tester) async {
+    await open(tester, level: 20);
+    final release = holdGame();
+    addTearDown(release);
+    await tester.pump(const Duration(seconds: 45));
+    expect(find.text('1/${levelParams(20).rounds}'), findsOneWidget);
+    release();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('1/${levelParams(20).rounds}'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 14));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.text('2/${levelParams(20).rounds}'), findsOneWidget);
   });
 
   testWidgets('🔴 нажатие по НЕизменённому объекту не засчитывается', (tester) async {
@@ -168,11 +239,20 @@ void main() {
     });
   });
 
-  testWidgets('🔴 ПОТОЛКА НЕТ: 34-й играется тонкими отличиями, а карточка правила встаёт на итоге', (tester) async {
+  testWidgets('🔴 34-й играется тонкими отличиями: карточка до партии, победа без перекрытия', (tester) async {
     // Экран раздаёт отличия с той же тонкостью, что модель: проба повторяет раздачу с subtlety
     // уровня и попадает в каждое отличие. Не передай экран тонкость — нажатия уйдут мимо.
     await tester.runAsync(LevelRules.load);
-    await open(tester, level: 34, seed: 'тонко');
+    await open(tester, level: 34, seed: 'тонко', start: false);
+    await tester.pumpAndSettle();
+    final title = find.text(L.t('lr_find_differences_subtle_title'));
+    expect(title, findsOneWidget);
+    expect(find.byKey(const Key('сцена-право')), findsNothing);
+    await tester.tap(find.byKey(const Key('level-rule-ok')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    await tester.pump();
     final p = levelParams(34);
     final s = sceneOnScreen(tester);
     final rnd = createRng('тонко');
@@ -191,8 +271,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(state.get('${SharedState.prefix}find_differences_level_nzt48'), '35', reason: '34-й взят тонкими отличиями');
-    expect(find.text(L.t('lr_find_differences_subtle_title')), findsOneWidget,
-        reason: 'на экране итога — карточка «Отличия тоньше»: таймер раунда под ней не идёт');
+    expect(title, findsNothing, reason: 'the already read rule does not cover the result');
   });
 
   testWidgets('🔴 ПОТОЛКА НЕТ: с 34-го в партии лишние раунды — взять уровень можно, только закрыв все', (tester) async {

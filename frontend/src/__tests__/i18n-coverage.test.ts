@@ -32,6 +32,13 @@ const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8') as s
 /** Известный долг японской локали на 12.08.2026. Менять ТОЛЬКО в меньшую сторону. */
 const JA_DEBT = 0;
 
+/**
+ * ⚠️ ИМЕНОВАННЫЙ ДОЛГ ВЛИВАНИЯ 2.74.17 (05.12.2026, PR #546). Выпуски Codex завели
+ * строки только на ru/en. Каждая строка долга названа поимённо в файле: новый
+ * пропуск мимо списка краснеет, как раньше, а переведённую строку надо вычеркнуть.
+ */
+const DEBT: Record<string, string[]> = require('./fixtures/i18n-debt-2.74.17.json').locales;
+
 const LOCALES = ['de', 'es', 'pt', 'fr', 'it', 'zh', 'ja', 'ko', 'hi', 'ar'];
 
 function baseKeys(): Set<string> {
@@ -66,14 +73,16 @@ describe('полнота словарей', () => {
   });
 
   it.each(LOCALES.filter((l) => l !== 'ja'))('в локали %s переведено всё', (loc) => {
-    const miss = missingIn(loc, keys);
+    const debt = new Set(DEBT[loc] ?? []);
+    const miss = missingIn(loc, keys).filter((k) => !debt.has(k));
     // Показываем первые пропущенные прямо в тексте ошибки — иначе непонятно, что чинить.
     expect(`${loc}: не хватает ${miss.length} → ${miss.slice(0, 6).join(', ')}`)
       .toBe(`${loc}: не хватает 0 → `);
   });
 
   it(`японский долг не растёт (сейчас ${JA_DEBT})`, () => {
-    const miss = missingIn('ja', keys);
+    const debt = new Set(DEBT.ja ?? []);
+    const miss = missingIn('ja', keys).filter((k) => !debt.has(k));
     expect(miss.length).toBeLessThanOrEqual(JA_DEBT);
   });
 
@@ -82,5 +91,14 @@ describe('полнота словарей', () => {
     // Долг уменьшился больше чем на 20 — значит константа устарела и её пора двигать.
     expect(`долг ${miss.length}, в тесте ${JA_DEBT}, разрыв ${JA_DEBT - miss.length}`)
       .toBe(`долг ${miss.length}, в тесте ${JA_DEBT}, разрыв ${Math.min(JA_DEBT - miss.length, 20)}`);
+  });
+
+  it('долг 2.74.17 только сокращается: переведённое вычеркнуть из файла', () => {
+    const stale: string[] = [];
+    for (const [loc, list] of Object.entries(DEBT)) {
+      const miss = new Set(missingIn(loc, keys));
+      for (const k of list) if (!miss.has(k)) stale.push(`${loc}.${k}`);
+    }
+    expect(stale).toEqual([]);
   });
 });

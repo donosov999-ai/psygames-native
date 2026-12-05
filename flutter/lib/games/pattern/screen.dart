@@ -16,7 +16,9 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import '../counting_common/generator_shadow.dart';
+import '../counting_common/mode_setup.dart';
 import 'model.dart';
 
 /// «Паттерны» на общем каркасе: игрок видит ряд и называет следующее число.
@@ -39,7 +41,7 @@ class PatternScreen extends StatefulWidget {
   State<PatternScreen> createState() => _PatternScreenState();
 }
 
-enum _Phase { playing, feedback, result }
+enum _Phase { setup, playing, feedback, result }
 
 class _PatternScreenState extends State<PatternScreen> {
   late LevelLadder _ladder;
@@ -59,12 +61,12 @@ class _PatternScreenState extends State<PatternScreen> {
   int _hintStage = 0;
   bool _hintUsed = false;
   bool? _right;
-  _Phase _phase = _Phase.playing;
+  _Phase _phase = _Phase.setup;
   bool _won = false;
+  bool _countedWin = false;
   /// Сыгранный уровень — для общего итога: после победы лестница уже на следующем.
   int _levelPlayed = 1;
   bool _ready = false;
-  Timer? _timer;
 
   /// Тень генератора уровней (звено 4, задача 4e584381): раздача с новой партией, исход до лестницы.
   late final LadderShadow _shadow =
@@ -81,7 +83,6 @@ class _PatternScreenState extends State<PatternScreen> {
 
   @override
   void dispose() {
-    _timer?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -90,28 +91,46 @@ class _PatternScreenState extends State<PatternScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      if (!showPersonalGameHome(true)) _startRound();
       _ready = true;
     });
   }
 
-  void _reset() {
-    // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
-    // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
-    // сброса один открытый разбор выключал бы рост уровня во всех играх.
-    LessonUsed.reset();
-    _timer?.cancel();
+  void _startRound() {
+    _ladder.startIndependentAttempt();
     _answerFeedback.clear();
-    _trials = GamePreset.isPreset ? GamePreset.num('trials', trialsPerRound) : trialsPerRound;
+    _trials = GamePreset.isPreset ? math.max(1, GamePreset.num('trials', trialsPerRound)) : trialsPerRound;
     _round = 1;
     _hits = 0;
     _errors = 0;
     _hintUsed = false;
     _won = false;
+    _countedWin = false;
     _phase = _Phase.playing;
     _shadow.deal(_ladder.level);
     _newRound();
   }
+
+  void _restart({bool play = false, int? level}) {
+    setState(() {
+      if (level != null) _ladder.selectForSetup(level);
+      LessonUsed.reset();
+      if (play || GamePreset.isWarmup || GamePreset.isTransit) {
+        _startRound();
+      } else {
+        _answerFeedback.clear();
+        _seq = null;
+        _phase = _Phase.setup;
+      }
+    });
+  }
+
+  void _next() => _restart(
+    play: true,
+    level: _ladder.lastUnlock?.from == _levelPlayed && _countedWin
+        ? null
+        : _levelPlayed,
+  );
 
   void _newRound() {
     _hintStage = 0;
@@ -154,14 +173,16 @@ class _PatternScreenState extends State<PatternScreen> {
       _shadow.outcome(passed: passed, assisted: _hintUsed, errors: _errors, hints: _hintUsed ? 1 : 0);
       final details = _details();
       final played = _ladder.level;
+      var counted = false;
       if (passed) {
-        await _ladder.win(details: details);
+        counted = await _ladder.win(details: details, stars: _stars);
       } else {
         await _ladder.fail(details: details);
       }
-      if (!mounted) return;
+      if (!mounted || !identical(seq, _seq)) return;
       setState(() {
         _won = passed;
+        _countedWin = counted;
         _levelPlayed = played;
         _phase = _Phase.result;
       });
@@ -191,15 +212,40 @@ class _PatternScreenState extends State<PatternScreen> {
         DemoTrial(text: '', rule: L.t('teachPatternPeriod')),
       ];
 
+  void _openLesson() => openDemoLesson(context, title: _title, trials: _demoTrials());
+
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_phase == _Phase.setup) {
+      final level = _ladder.level;
+      return CountingModeSetup(
+        title: _title,
+        slug: 'patterns',
+        icon: Icons.pattern,
+        ladder: _ladder,
+        preview: _Field(
+          key: ValueKey('pattern-preview-$level'),
+          seq: makeSequence(level, createRng('setup:pattern:$level')),
+          height: 146,
+          right: null,
+          hintStage: 0,
+          preview: true,
+        ),
+        rules: L.t('patternDesc'),
+        summary: '${L.t('hud_trials')}: $trialsPerRound',
+        onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+        onStart: () => setState(_startRound),
+        onLesson: _openLesson,
+      );
+    }
     final seq = _seq!;
     return GameShell(
       title: _title,
-      onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+      onLesson: _openLesson,
+      playLevel: (level) async => _restart(level: level),
       hud: [
-        HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
+        HudItem(label: L.t('level'), value: '${_phase == _Phase.result ? _levelPlayed : _ladder.level}', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(label: L.t('round'), value: '$_round/$_trials', icon: Icons.repeat),
         HudItem(label: L.t('hud_correct'), value: '$_hits', icon: Icons.check_circle_outline),
@@ -209,11 +255,14 @@ class _PatternScreenState extends State<PatternScreen> {
       field: (context, h) => _phase == _Phase.result
           ? SizedBox(
               height: h,
-              child: LevelResult(
+              child: LevelResult.rankedRound(
                 passed: _won,
-                level: _levelPlayed,
+                countedWin: _countedWin,
+                playedLevel: _levelPlayed,
+                ladder: _ladder,
                 score: _resultLine,
-                onNext: () => setState(_reset),
+                next: _next,
+                settings: () => _restart(),
               ),
             )
           : _Field(
@@ -222,7 +271,7 @@ class _PatternScreenState extends State<PatternScreen> {
               right: _right,
               hintStage: _hintStage,
             ),
-      auxRow: AuxBar(children: [
+      auxRow: _phase == _Phase.result ? null : AuxBar(children: [
         AuxAction(
           icon: Icons.lightbulb_outline,
           label: _hintStage == 0
@@ -236,11 +285,10 @@ class _PatternScreenState extends State<PatternScreen> {
                   })
               : null,
         ),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
       ]),
       toolbar: _toolbar(context),
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart()),
       ],
     );
   }
@@ -248,9 +296,10 @@ class _PatternScreenState extends State<PatternScreen> {
   /// Счёт партии строкой — для общего итога.
   String get _resultLine {
     final percent = (_hits / _trials * 100).round();
-    return _won
-        ? L.f('patResultWin', {'p': '$percent', 'stars': '$_stars'})
-        : L.f('qcResultFail', {'p': '$percent', 'need': '${(passHitRate * 100).round()}'});
+    if (_won || GamePreset.isWarmup || GamePreset.isTransit) {
+      return '${L.t('hud_correct')}: $_hits/$_trials';
+    }
+    return L.f('qcResultFail', {'p': '$percent', 'need': '${(passHitRate * 100).round()}'});
   }
 
   Widget _toolbar(BuildContext context) {
@@ -285,12 +334,20 @@ class _PatternScreenState extends State<PatternScreen> {
 
 /// Поле: строка-вопрос, ряд клеток по правилу `cellSize` и — по запросу — подсказка.
 class _Field extends StatelessWidget {
-  const _Field({required this.seq, required this.height, required this.right, required this.hintStage});
+  const _Field({
+    super.key,
+    required this.seq,
+    required this.height,
+    required this.right,
+    required this.hintStage,
+    this.preview = false,
+  });
 
   final Sequence seq;
   final double height;
   final bool? right;
   final int hintStage;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -302,21 +359,25 @@ class _Field extends StatelessWidget {
         final labels = [...seq.items.map(showNumber), '?'];
         final size = cellSizeFor(c.maxWidth, height, labels, hasHint: hintStage >= 1);
         final cellH = cellHeight(size.font);
-        return Column(
+        final content = Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(L.t('patternHint'), style: text.bodyMedium, textAlign: TextAlign.center),
             SizedBox(height: math.min(16, height * 0.04)),
             Wrap(
-              key: const Key('ряд'),
+              key: preview ? const Key('pattern-preview-row') : const Key('ряд'),
               spacing: size.gap,
               runSpacing: size.gap,
               alignment: WrapAlignment.center,
               children: [
                 for (var i = 0; i < labels.length; i += 1)
                   Container(
-                    key: i == labels.length - 1 ? const Key('клетка-вопрос') : Key('клетка$i'),
+                    key: preview
+                        ? Key('pattern-preview-cell-$i')
+                        : i == labels.length - 1
+                            ? const Key('клетка-вопрос')
+                            : Key('клетка$i'),
                     // ⚠️ ШИРИНА КЛЕТКИ ЗАДАЁТСЯ ЧИСЛОМ ПРАВИЛА, а не минимумом:
                     // с `minWidth` контейнер растягивался на всю ширину поля, и
                     // ряд вставал СТОЛБЦОМ — поймано пробой раскладки.
@@ -379,6 +440,20 @@ class _Field extends StatelessWidget {
               ),
             ],
           ],
+        );
+        if (preview) {
+          return Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(width: c.maxWidth, child: content),
+            ),
+          );
+        }
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight),
+            child: content,
+          ),
         );
       }),
     );

@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/sdmt/model.dart';
 import 'package:psygames_flutter/games/sdmt/screen.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,6 +26,7 @@ void main() {
 
   Future<void> open(WidgetTester tester,
       {int level = 1, Size? screen, String seed = 'проба', int seconds = 10}) async {
+    LevelLadder.newScreen();
     if (screen != null) {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = screen;
@@ -121,7 +125,8 @@ void main() {
 
   testWidgets('🔴 легенда видна ВСЁ время партии — иначе это замер памяти', (tester) async {
     await open(tester);
-    expect(find.byKey(const Key('легенда')), findsOneWidget);
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('легенда')), findsNothing, reason: 'mapping is not revealed before the timed task');
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
     expect(find.byKey(const Key('легенда')), findsOneWidget, reason: 'в игре легенда на экране');
@@ -129,6 +134,37 @@ void main() {
     await tester.tap(find.byKey(Key('цифра${legend[stimOnScreen(tester)]}')));
     await tester.pump();
     expect(find.byKey(const Key('легенда')), findsOneWidget, reason: 'и после ответа тоже');
+  });
+
+  testWidgets('SDMT freezes its timer and a solved walkthrough run does not unlock a level', (tester) async {
+    await open(tester, seconds: 3);
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lesson-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('начать')));
+    await tester.pump();
+    final release = holdGame();
+    addTearDown(release);
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.byKey(const Key('легенда')), findsOneWidget, reason: 'the timer did not run under the pause');
+    expect(find.byType(LevelResult), findsNothing);
+    release();
+    final p = levelParams(1);
+    final legend = legendOnScreen(tester, p.symbolCount);
+    for (var i = 0; i < p.targetHits; i++) {
+      final digit = legend[stimOnScreen(tester)]!;
+      await tester.tap(find.byKey(Key('цифра$digit')));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(seconds: 4));
+    final result = tester.widget<LevelResult>(find.byType(LevelResult));
+    expect(result.report, isNotNull);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    final ladder = LevelLadder.current!;
+    expect(ladder.lastUnlock, isNull);
+    expect(ladder.level, 1);
+    expect(await ladder.stars(), isEmpty);
   });
 
   testWidgets('🔴 РАСКЛАДКА: три клавиши в ряд и не мельче пальца — 360×640 и 390×844', (tester) async {

@@ -49,7 +49,7 @@
   },
   "petLabel": "Synapse pet",
   "chip": {
-   "name": "NZT-48 (full)",
+   "name": "NZT-48",
    "image": "/assets/avatars/fox.png",
    "emoji": "💊",
    "bg": "#FFFFFFF2",

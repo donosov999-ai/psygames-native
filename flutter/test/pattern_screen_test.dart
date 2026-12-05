@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/pattern/model.dart';
 import 'package:psygames_flutter/games/pattern/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,7 +20,8 @@ void main() {
   late SharedState state;
   var opens = 0;
 
-  Future<void> open(WidgetTester tester, {int level = 1, Size? screen, String seed = 'проба'}) async {
+  Future<void> open(WidgetTester tester, {int level = 1, Size? screen, String seed = 'проба', bool start = true}) async {
+    LevelLadder.newScreen();
     if (screen != null) {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = screen;
@@ -35,6 +38,10 @@ void main() {
     ));
     await tester.pump();
     await tester.pump();
+    if (start) {
+      await tester.tap(find.byKey(const Key('game-start')));
+      await tester.pump();
+    }
   }
 
   /// Числа ряда, прочитанные с экрана.
@@ -47,6 +54,26 @@ void main() {
     }
     return out;
   }
+
+  testWidgets('settings show a real generated sequence without dealing the round', (tester) async {
+    const level = 35;
+    await open(tester, level: level, screen: const Size(312, 568), seed: 'round', start: false);
+    final preview = find.byKey(const Key('pattern-preview-35'));
+    final setup = makeSequence(level, createRng('setup:pattern:$level'));
+    expect(preview, findsOneWidget);
+    for (final (i, value) in setup.items.indexed) {
+      expect(find.descendant(
+        of: find.byKey(Key('pattern-preview-cell-$i')),
+        matching: find.text(showNumber(value)),
+      ), findsOneWidget);
+    }
+    expect(find.byKey(const Key('ряд')), findsNothing);
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    expect(preview, findsNothing);
+    expect(rowOnScreen(tester), makeSequence(level, createRng('round')).items.map(showNumber));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('🔴 партия из десяти проб играется нажатиями и берёт уровень', (tester) async {
     // Та же раздача, что у экрана: одно зерно, один генератор.
@@ -66,7 +93,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
     }
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'десять из десяти — уровень взят');
-    expect(find.textContaining('звёзд 3'), findsOneWidget, reason: 'без ошибок и без подсказки — три звезды');
+    final stars = find.byKey(const Key('level-result-stars'));
+    expect(find.descendant(of: stars, matching: find.byIcon(Icons.star_rounded)), findsNWidgets(3));
+    final ladder = LevelLadder.current!;
+    expect(await ladder.stars(), {1: 3});
+    expect(ladder.lastUnlock, (from: 1, to: 2, stars: 3));
   });
 
   testWidgets('🔴 верный ответ всегда среди кнопок, и кнопок ровно четыре', (tester) async {
@@ -114,7 +145,41 @@ void main() {
         makeOptions(s.answer, rng, tail: tailLure(s.items));   // та же тень экрана (на L1 хвост = ответ)
       }
     }
-    expect(find.textContaining('звёзд 2'), findsOneWidget, reason: 'подсказка опускает потолок до двух');
+    final stars = find.byKey(const Key('level-result-stars'));
+    expect(find.descendant(of: stars, matching: find.byIcon(Icons.star_rounded)), findsNWidgets(2));
+    expect(find.descendant(of: stars, matching: find.byIcon(Icons.star_outline_rounded)), findsOneWidget);
+    final ladder = LevelLadder.current!;
+    expect(await ladder.stars(), {1: 2});
+    expect(ladder.lastUnlock, (from: 1, to: 2, stars: 2));
+  });
+
+  testWidgets('a round after showing the walkthrough has no stars or unlock', (tester) async {
+    const seed = 'demo';
+    await open(tester, seed: seed, start: false);
+    final before = state.snapshot();
+    expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
+    expect(find.byKey(const Key('ряд')), findsNothing);
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lesson-close')));
+    await tester.pumpAndSettle();
+    expect(state.snapshot(), before, reason: 'viewing setup must not create progress');
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    final rng = createRng(seed);
+    for (var i = 0; i < trialsPerRound; i++) {
+      final seq = makeSequence(1, rng);
+      makeOptions(seq.answer, rng, tail: tailLure(seq.items));
+      await tester.tap(find.byKey(Key('ответ${seq.answer}')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+    }
+    expect(tester.widget<LevelResult>(find.byType(LevelResult)).report, isNotNull);
+    final ladder = LevelLadder.current!;
+    expect(ladder.level, 1);
+    expect(ladder.lastUnlock, isNull);
+    expect(await ladder.stars(), isEmpty);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
   });
 
   testWidgets('🔴 четыре ошибки из десяти уровень не берут — порог 70%', (tester) async {

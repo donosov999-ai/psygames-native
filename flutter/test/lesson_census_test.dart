@@ -2,9 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
+import 'package:psygames_flutter/shell/demo_lesson.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/lesson_player.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -118,11 +122,21 @@ void main() {
   });
 
   testWidgets('🔴 разбор не пропал ни у одной игры, где он уже был', (tester) async {
+    const openLessons = bool.fromEnvironment('PSY_LESSON_OPEN_AUDIT');
+    const openFilter = String.fromEnvironment('PSY_LESSON_OPEN_FILTER');
+    if (openLessons) {
+      tester.view.physicalSize = const Size(780, 1688);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+    }
     SharedPreferences.setMockInitialValues({'psygames_active_profile': 'nzt48'});
     final state = await SharedState.open();
     final has = <String>[];
     final no = <String>[];
     final broke = <String, String>{};
+    final opened = <String, int>{};
+    final noPlayer = <String>[];
+    final layoutIssues = <String, String>{};
 
     for (final e in HybridApp.native.entries) {
       // Развилки — не игры, разбирать там нечего. Что такое развилка — одно
@@ -155,23 +169,102 @@ void main() {
           for (var i = 0; i < 20; i++) {
             await tester.pump(const Duration(milliseconds: 30));
             await Future<void>.delayed(const Duration(milliseconds: 10));
-            if (e.key == '/games/sudoku-fractal-deep' &&
-                find.byKey(const Key('deep-start')).evaluate().isNotEmpty) {
-              // New first-entry settings require the user's explicit Start.
-              await tester.pumpAndSettle();
-              await tester.tap(find.byKey(const Key('deep-start')));
-              await tester.pumpAndSettle();
-            }
             if (find.byKey(const Key('game-lesson')).evaluate().isNotEmpty) break;
           }
         });
         await tester.pump();
-        (find.byKey(const Key('game-lesson')).evaluate().isNotEmpty ? has : no).add(e.key);
+        final lesson = find.byKey(const Key('game-lesson'));
+        final classicPlacement = languageLearningPilot &&
+            (e.key == '/games/anagrams' || e.key == '/games/anagrams?mode=classic');
+        if (!classicPlacement && lesson.evaluate().isEmpty) {
+          // A separate home doesn't need to expose answers for a live board.
+          // Follow the same Start control a player would use before checking
+          // that the lesson is reachable; don't invoke a Dart callback directly.
+          for (final shell in tester.widgetList<GameShell>(find.byType(GameShell))) {
+            final start = shell.startAction;
+            if (start?.onTap == null) continue;
+            final button = find.byKey(start!.key).hitTestable();
+            if (button.evaluate().isEmpty) continue;
+            await tester.tap(button);
+            await tester.runAsync(() async {
+              for (var i = 0; i < 35; i++) {
+                await tester.pump(const Duration(milliseconds: 35));
+                if (lesson.evaluate().isNotEmpty) break;
+                await Future<void>.delayed(const Duration(milliseconds: 10));
+              }
+            });
+            break;
+          }
+        }
+        if (classicPlacement && lesson.evaluate().isEmpty) {
+          // The released language course starts with a user-selected level
+          // before there is a word for the classic game to demonstrate.
+          final start = find.text(L.t('start'));
+          if (start.evaluate().isNotEmpty) {
+            await tester.ensureVisible(start.first);
+            await tester.tap(start.first);
+            await tester.pumpAndSettle();
+          }
+          final placementEntry = find.byKey(const Key('learning-start-group-0'));
+          if (placementEntry.evaluate().isNotEmpty) {
+            await tester.ensureVisible(placementEntry);
+            await tester.tap(placementEntry);
+            await tester.pumpAndSettle();
+          }
+        }
+        (lesson.evaluate().isNotEmpty ? has : no).add(e.key);
+        if (openLessons && lesson.evaluate().isNotEmpty &&
+            (openFilter.isEmpty || openFilter.split(',').contains(e.key))) {
+          // The first-level rule is pushed on the next frame. Let its route
+          // settle before testing the game button behind the modal barrier.
+          final levelRule = find.byKey(const Key('level-rule-ok')).hitTestable();
+          final lessonTap = lesson.hitTestable();
+          for (var i = 0; i < 10; i++) {
+            await tester.pump(const Duration(milliseconds: 150));
+            if (levelRule.evaluate().isNotEmpty) {
+              await tester.tap(levelRule);
+            } else if (lessonTap.evaluate().isNotEmpty) {
+              break;
+            }
+          }
+          if (lessonTap.evaluate().isNotEmpty) {
+            await tester.runAsync(() async {
+              await tester.tap(lessonTap.first);
+              for (var i = 0; i < 22; i++) {
+                await tester.pump(const Duration(milliseconds: 35));
+                await Future<void>.delayed(const Duration(milliseconds: 10));
+                if (find.byType(LessonPlayerScreen).evaluate().isNotEmpty && i >= 10) break;
+              }
+            });
+          }
+          final players = find.byType(LessonPlayerScreen);
+          if (players.evaluate().isEmpty) {
+            noPlayer.add(e.key);
+          } else {
+            final player = tester.widget<LessonPlayerScreen>(players.first);
+            opened[e.key] = player.steps.length;
+            final blank = tester.widgetList<DemoCard>(find.byType(DemoCard))
+                .any((card) => !card.trial.hasStimulus);
+            if (blank) layoutIssues[e.key] = 'empty stimulus card';
+          }
+          if (tester.takeException() case final Object error) {
+            layoutIssues[e.key] = '$error'.split('\n').first;
+          }
+        }
       } catch (err) {
         broke[e.key] = '$err'.split('\n').first;
       }
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
+      LessonUsed.reset();
+    }
+
+    if (openLessons) {
+      // ignore: avoid_print
+      print('OPEN AUDIT: common player ${opened.length}; other or not opened: $noPlayer. Issues: $layoutIssues');
+      // ignore: avoid_print
+      print('OPEN AUDIT steps: $opened');
+      expect(layoutIssues, isEmpty);
     }
 
     // Экран, который вообще не поднимается, — отдельная беда, и молчать о ней

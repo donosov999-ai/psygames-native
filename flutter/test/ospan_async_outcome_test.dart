@@ -51,6 +51,12 @@ Future<void> boot(WidgetTester tester, SharedState state) async {
     ),
   );
   await tester.pumpAndSettle();
+  final start = find.byKey(const Key('ospan-start'));
+  if (start.evaluate().isNotEmpty) {
+    expect(find.byKey(const Key('равенство')), findsNothing);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+  }
   expect(find.byKey(const Key('равенство')), findsOneWidget);
 }
 

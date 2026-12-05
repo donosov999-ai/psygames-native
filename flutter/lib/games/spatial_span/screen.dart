@@ -6,9 +6,12 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
+import '../../shell/lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
+import '../../shell/suite_switch.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
@@ -43,6 +46,8 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
   /// «Пробный заход» (веб `practice_run`): партия, которая не записывается никуда.
   late final PracticeRun _practice = PracticeRun(widget.state);
   bool _ready = false;
+  bool _settled = false;
+  bool _counted = false;
 
   SpatialSpanGame? _game;
   Phase _phase = Phase.ready;
@@ -92,6 +97,9 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
     _after?.cancel();
     _answerFeedback.clear();
     setState(() {
+      _settled = false;
+      _counted = false;
+      LessonUsed.reset();
       _game = SpatialSpanGame(level: _ladder.level, random: widget.random);
       _phase = Phase.ready;
       _lit = -1;
@@ -177,16 +185,22 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
       _lit = -1;
     });
     // ⚠️ ПРОБНЫЙ ЗАХОД РАЗБИРАЕТСЯ ПЕРВЫМ (веб `settlePracticeRun`): уровень не трогаем ни вверх, ни вниз.
-    if (await _practice.settle()) {
-      if (mounted) setState(() {});
-      return;
+    final practice = await _practice.settle();
+    if (!identical(_game, g)) return;
+    var counted = false;
+    if (!practice) {
+      if (g.passed) {
+        counted = await _ladder.win();
+      } else {
+        await _ladder.fail();
+      }
     }
-    if (g.passed) {
-      await _ladder.win();
-    } else {
-      await _ladder.fail();
+    if (mounted && identical(_game, g)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
     }
-    if (mounted) setState(() {});
   }
 
   /// Заголовок один на экран и на разбор. Все подписи экрана — из общего с вебом словаря
@@ -205,7 +219,14 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final g = _game!;
+    final home = showPersonalGameHome(_phase == Phase.ready);
+    final sample = home
+        ? SpatialSpanGame(level: g.level, random: math.Random(g.level * 113))
+        : null;
+    sample?.deal(g.params.startSpan);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('показать-ряд'), onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'spatial_span', level: _ladder.level, state: widget.state, calm: _phase == Phase.ready || _phase == Phase.done),
       title: _title,
@@ -231,7 +252,37 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
           icon: Icons.close,
         ),
       ],
-      field: (context, h) => _phase == Phase.done
+      field: (context, h) => home
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(children: [
+                GameSetupLead.ranked(
+                  slug: 'spatial-span',
+                  icon: Icons.grid_on, ladder: _ladder,
+                  preview: _Field(
+                    key: ValueKey('spatial-span-setup-${g.level}'),
+                    game: sample!,
+                    phase: Phase.show,
+                    lit: sample.sequence.first,
+                    lastAnswer: null,
+                    height: 146,
+                    onTap: (_) {},
+                    preview: true,
+                  ),
+                  onPick: (level) {
+                    _ladder.selectForSetup(level);
+                    _restart();
+                  },
+                ),
+                Text(L.t('spatialSpanIntroDesc'), textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                Text('${L.t('lengthLabel')}: ${g.params.startSpan}'),
+                PracticeRunSwitch(controller: _practice),
+                if (!GamePreset.flag('hubModePicked'))
+                  SuiteSwitch(route: '/games/spatial-span', state: widget.state),
+              ]),
+            )
+          : _phase == Phase.done
           ? SizedBox(height: h, child: _result(g))
           : AnswerMark(
               feedback: _answerFeedback,
@@ -251,7 +302,7 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
         ],
       ),
       toolbar: switch (_phase) {
-        Phase.ready => Padding(
+        Phase.ready => home ? null : Padding(
           padding: const EdgeInsets.all(12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (!GamePreset.isPreset) PracticeRunSwitch(controller: _practice),
@@ -277,13 +328,16 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
   /// «Дальше» — новая партия и сразу показ ряда (раньше кнопка вела на «Начать»).
   Widget _result(SpatialSpanGame g) {
     final span = '${L.t('hud_span')}: ${g.span}';
-    return LevelResult(
+    return LevelResult.rankedRound(
       passed: g.passed,
-      // Пробный заход уровень не двигает — итог без «Уровень N пройден» и «Ур. N+1».
-      level: _practice.used ? null : g.level,
+      playedLevel: g.level,
+      ladder: _ladder,
+      countedWin: _counted,
+      settled: _settled,
+      personal: !_practice.used,
       score: g.passed ? span : '$span / ${g.params.startSpan}',
       details: PracticeRunSpent(controller: _practice),
-      onNext: () {
+      next: () {
         _restart();
         _start();
       },
@@ -294,12 +348,14 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
 /// Поле: сетка клеток и подпись, что сейчас делать. Всё внутри высоты, которую дал каркас.
 class _Field extends StatelessWidget {
   const _Field({
+    super.key,
     required this.game,
     required this.phase,
     required this.lit,
     required this.lastAnswer,
     required this.height,
     required this.onTap,
+    this.preview = false,
   });
 
   final SpatialSpanGame game;
@@ -308,6 +364,7 @@ class _Field extends StatelessWidget {
   final bool? lastAnswer;
   final double height;
   final void Function(int) onTap;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -335,12 +392,14 @@ class _Field extends StatelessWidget {
       builder: (context, c) {
         // 🔴 Доска считается от МЕНЬШЕЙ стороны поля, а не от окна: подпись и полоса счётчиков
         // окну неизвестны, и сетка вылезала бы ровно на их высоту.
-        final side = math.min(c.maxWidth - 24, height - 72).clamp(120.0, 520.0).toDouble();
+        final side = preview
+            ? math.min(c.maxWidth - 12, c.maxHeight - 12)
+            : math.min(c.maxWidth - 24, height - 72).clamp(120.0, 520.0).toDouble();
         final cell = (side - (n - 1) * 6) / n;
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
+            if (!preview) Text(
               note,
               key: const Key('подсказка'),
               textAlign: TextAlign.center,
@@ -353,7 +412,7 @@ class _Field extends StatelessWidget {
                 fontWeight: lastAnswer == null ? FontWeight.normal : FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 10),
+            if (!preview) const SizedBox(height: 10),
             SizedBox(
               width: side,
               height: side,
@@ -372,6 +431,7 @@ class _Field extends StatelessWidget {
                             picked: game.entered.contains(row * n + col),
                             on: phase == Phase.recall,
                             onTap: onTap,
+                            preview: preview,
                           ),
                         ],
                       ],
@@ -395,6 +455,7 @@ class _Cell extends StatelessWidget {
     required this.picked,
     required this.on,
     required this.onTap,
+    this.preview = false,
   });
 
   final int index;
@@ -403,6 +464,7 @@ class _Cell extends StatelessWidget {
   final bool picked;
   final bool on;
   final void Function(int) onTap;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -411,7 +473,7 @@ class _Cell extends StatelessWidget {
       width: size,
       height: size,
       child: Material(
-        key: Key('клетка$index'),
+        key: Key(preview ? 'spatial-span-setup-cell-$index' : 'клетка$index'),
         color: lit
             ? scheme.primary
             : picked

@@ -17,6 +17,10 @@
    "badge": "/assets/images/profiles/free.webp"
   },
   {
+   "id": "preschool",
+   "badge": "/assets/images/profiles/preschool.webp"
+  },
+  {
    "id": "kids",
    "badge": "/assets/images/profiles/kids.webp"
   },
@@ -62,6 +66,8 @@
   "profileDesc_women",
   "profileName_free",
   "profileDesc_free",
+  "profileName_preschool",
+  "profileDesc_preschool",
   "profileName_kids",
   "profileDesc_kids",
   "profileName_seniors",

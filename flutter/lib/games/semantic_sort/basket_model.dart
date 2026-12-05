@@ -18,6 +18,7 @@ List<SemanticRound> buildBasketRounds({
       correctCat: picked[i]['cat']!,
       cats: List.unmodifiable(cats),
       lang: languages[i % languages.length],
+      wordId: picked[i]['en'] == null ? null : "v:${picked[i]['en']}",
     ),
 ];
 

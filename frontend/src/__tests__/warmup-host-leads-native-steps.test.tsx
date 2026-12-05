@@ -12,7 +12,7 @@
  *   · оба шага нативные → веб шлёт `warmupStepDone` с адресом и именем следующего шага
  *     и НЕ уходит на свой мост;
  *   · оболочка ответила `goTo(1)` → учёт на шаге 1, адрес страницы — на нём же;
- *   · следующий шаг — веб-игра → прежний путь через мост, оболочке ничего;
+ *   · следующий шаг — веб-игра → оболочка сначала открывает видимый WebView;
  *   · оболочки нет → прежний путь;
  *   · время зарядки вышло → прежний путь: спросить человека умеет пока только веб-мост.
  *
@@ -27,10 +27,11 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { WarmupProvider, useWarmup } from '@/src/contexts/WarmupContext';
 
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 let mockListener: ((s: any) => Promise<void> | void) | null = null;
 let mockGate: ((s: any) => boolean) | null = null;
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn(), back: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: mockPush, back: jest.fn() }) }));
 jest.mock('@/src/contexts/ProfileContext', () => ({ useProfile: () => ({ profile: { id: 'free' } }) }));
 jest.mock('@/src/services/feedback', () => ({ fbCorrect: () => {}, fbComplete: () => {} }));
 jest.mock('@/src/services/api', () => ({
@@ -73,6 +74,7 @@ function оболочка(native: string[]) {
 beforeEach(() => {
   jest.useFakeTimers();
   mockReplace.mockClear();
+  mockPush.mockClear();
   mockListener = null;
   ctx = null;
   posted.length = 0;
@@ -100,6 +102,32 @@ async function партия(steps: object[], durationMin = 5) {
 }
 
 const наМост = () => mockReplace.mock.calls.some((c) => c[0] === '/warmup-bridge');
+
+it('Flutter night shortcut starts the same night playlist without a launcher or replacing the parent route', async () => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = TestRenderer.create(<WarmupProvider><Probe onCtx={(c) => { ctx = c; }} /></WarmupProvider>);
+  });
+  try {
+    await act(async () => {
+      expect(w.__psyWarmupHost.startNight(10)).toBe(true);
+      expect(w.__psyWarmupHost.startNight(15)).toBe(false);
+    });
+    expect(ctx.meta.slot).toBe('night');
+    expect(ctx.meta.track).toBe('rest');
+    expect(ctx.sessionTag).toBe('manual');
+    expect(ctx.attemptOwner.step_idx).toBe(0);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: ctx.currentStep.game_route,
+      params: expect.objectContaining({ wu: '1', calm: '1', wuRun: ctx.warmupId, wuStep: '0' }),
+    });
+    expect(mockPush.mock.calls[0][0].params.progress).toBeUndefined();
+  } finally {
+    await act(async () => renderer.unmount());
+  }
+});
 
 it('🔴 оба шага нативные — веб шлёт оболочке warmupStepDone и НЕ уходит на свой мост', async () => {
   оболочка(['/games/digit-span', '/games/schulte']);
@@ -134,10 +162,12 @@ it('оболочка не взялась — advance ведёт прежним �
   expect(наМост()).toBe(true);
 });
 
-it('следующий шаг — веб-игра: прежний путь через мост, оболочке ничего', async () => {
+it('следующий шаг — веб-игра: оболочка передаёт переход видимому веб-мосту', async () => {
   оболочка(['/games/digit-span']);
   await партия([ЦИФРЫ, ВЕБ]);
-  expect(posted).toHaveLength(0);
+  expect(posted).toEqual([expect.objectContaining({ op: 'warmupStepDone', viaWeb: true, fromIdx: 0 })]);
+  expect(наМост()).toBe(false);
+  await act(async () => { w.__psyWarmupHost.advance(0, ctx.owner()); jest.advanceTimersByTime(10); });
   expect(наМост()).toBe(true);
 });
 
@@ -162,7 +192,9 @@ it('время зарядки вышло — прежний путь: спрос
   await act(async () => { jest.advanceTimersByTime(4000); });
   await act(async () => { jest.advanceTimersByTime(10); });
   spy.mockRestore();
-  expect(posted).toHaveLength(0);
+  expect(posted).toEqual([expect.objectContaining({ op: 'warmupStepDone', viaWeb: true, fromIdx: 0 })]);
+  expect(наМост()).toBe(false);
+  await act(async () => { w.__psyWarmupHost.advance(0, ctx.owner()); jest.advanceTimersByTime(10); });
   expect(наМост()).toBe(true);
 });
 
@@ -253,6 +285,7 @@ it('последний шаг, оболочки нет — прежний пут
 it('последний шаг — веб-игра: оболочке ничего, страница сама уходит на итог', async () => {
   оболочка(['/games/digit-span']);
   await партия([ЦИФРЫ, ВЕБ]);                            // шаг 0 нативный, дальше веб — мост веба
+  await act(async () => { w.__psyWarmupHost.advance(0, ctx.owner()); jest.advanceTimersByTime(10); });
   mockReplace.mockClear();
   posted.length = 0;
   await act(async () => { await mockListener!({ id: 'web-last', game_type: 'tetris', score: 3, time_seconds: 30, errors: 0, details: { warmup_owner: ctx.owner() } }); });

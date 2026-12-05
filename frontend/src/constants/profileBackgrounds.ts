@@ -85,6 +85,7 @@ export const PROFILE_BACKGROUNDS: Record<string, number> = {
   students: require('../../assets/images/profile-bg/students.webp'),
   chess: require('../../assets/images/profile-bg/chess.webp'),
   kids: require('../../assets/images/profile-bg/kids.webp'),
+  preschool: require('../../assets/images/profile-bg/preschool.webp'), // копия kids.webp — своего рисунка нет
   vasilyeva: require('../../assets/images/profile-bg/vasilyeva.webp'),
   drivers: require('../../assets/images/profile-bg/drivers.webp'),
   seniors: require('../../assets/images/profile-bg/seniors.webp'),

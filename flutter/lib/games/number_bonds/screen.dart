@@ -12,14 +12,18 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart' show showPersonalGameHome;
+import '../counting_common/mode_setup.dart';
 import '../../shell/suite_switch.dart' show SuiteModeAction;
 import '../sum_mixed/route.dart' show sumMixedMode;
+import '../sum_mixed/target_display.dart';
 import '../../shell/swipe_select.dart';
 import '../counting_common/generator_shadow.dart';
 import 'model.dart';
@@ -68,6 +72,8 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
   /// Итог боя с боссом после этой партии; `null` — боя не было (веб: `bossWon`).
   bool? _boss;
   bool _ready = false;
+  bool _home = false;
+  bool _countedWin = false;
   _Phase _phase = _Phase.playing;
   int _leftMs = 0;
   GameTimer? _tick;
@@ -97,12 +103,15 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      _home = showPersonalGameHome(true);
+      if (!_home) _reset();
       _ready = true;
     });
   }
 
   void _reset() {
+    _home = false;
+    _countedWin = false;
     // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
     // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
     // сброса один открытый разбор выключал бы рост уровня во всех играх.
@@ -196,15 +205,19 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
         _shadow.outcome(passed: passed, errors: _errors);
         // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
         bool? boss;
+        var counted = false;
         if (passed) {
-          boss = await BossRound.winThenBoss(context, _ladder,
+          final win = await BossRound.countedWinThenBoss(context, _ladder,
               type: BossType.counting, color: const Color(0xFF36D1DC));
+          counted = win.counted;
+          boss = win.boss;
         } else {
           await _ladder.fail();
         }
         if (!mounted) return;
         setState(() {
           _won = passed;
+          _countedWin = counted;
           _boss = boss;
           _phase = _Phase.result;
         });
@@ -241,9 +254,32 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_home) {
+      final cfg = levelParams(_ladder.level);
+      return CountingModeSetup(
+        title: _title,
+        mode: L.t('suiteModeComposition'),
+        slug: 'counter',
+        icon: Icons.add_circle_outline,
+        ladder: _ladder,
+        preview: previewBondsField(cfg, _ladder.level),
+        rules: L.t('numberBondsDesc'),
+        summary: '${L.t('hud_trials')}: ${cfg.trials} · ${L.t('time')}: '
+            '${cfg.windowMs > 0 ? countingRoundTime(cfg.windowMs) : '—'}',
+        onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+        onStart: () => setState(_reset),
+        onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+      );
+    }
     final p = _puzzle!;
     return GameShell(
       title: _title,
+      timeProgress: _phase == _Phase.result
+          ? null
+          : GameTimeProgress.fromRemaining(
+              remainingMs: _leftMs,
+              totalMs: _cfg.windowMs,
+            ),
       onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
@@ -259,14 +295,22 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
       field: (context, h) => _phase == _Phase.result
           ? SizedBox(
               height: h,
-              child: LevelResult(
+              child: LevelResult.rankedRound(
                 passed: _won,
-                level: _levelPlayed,
+                countedWin: _countedWin,
+                playedLevel: _levelPlayed,
+                ladder: _ladder,
                 score: _won
                     ? L.f('nbResultWin', {'hits': '$_hits', 'errors': '$_errors'})
                     : L.f('nbResultFail', {'errors': '$_errors', 'max': '$bondsErrorsAllowed'}),
                 details: BossOutcomeLine(_boss),
-                onNext: () => setState(_reset),
+                next: () => setState(() {
+                  if (!_countedWin || _ladder.lastUnlock?.from != _levelPlayed) {
+                    _ladder.selectForSetup(_levelPlayed);
+                  }
+                  _reset();
+                }),
+                settings: () => setState(() => _home = true),
               ),
             )
           : AnswerMark(
@@ -315,8 +359,28 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
   }
 }
 
-/// Поле: цель, набранная сумма и фишки. Размер фишки берётся от высоты поля. Публичное: то же поле
-/// рисует режим «Вперемешку» набора «Собери сумму» (`games/sum_mixed`).
+/// Read-only sample with a separate seed for each mode and selected level.
+Widget previewBondsField(BondsCfg cfg, int level, {String mode = 'number-bonds'}) {
+  final puzzle = makePuzzle(cfg, createRng('setup:$mode:$level'));
+  const height = 254.0;
+  return countingFieldPreview(
+    key: ValueKey('$mode-preview-$level'),
+    width: 310,
+    height: height,
+    field: BondsField(
+      puzzle: puzzle,
+      picked: const [],
+      sum: 0,
+      right: null,
+      height: height,
+      onTap: (_) {},
+      onSwipePick: (_) {},
+      onSwipeUnpick: (_) {},
+    ),
+  );
+}
+
+/// Поле: цель, набранная сумма и фишки. То же поле рисует режим «Вперемешку».
 class BondsField extends StatelessWidget {
   const BondsField({
     super.key,
@@ -345,72 +409,71 @@ class BondsField extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: LayoutBuilder(builder: (context, c) {
-        const head = 96.0;   // цель и строка суммы
+        const head = SumTargetDisplay.height + 12;
         final size = chipSize(c.maxWidth, math.max(0, height - head), puzzle.chips.length);
         return Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              '${puzzle.target}',
-              key: const Key('цель'),
-              style: TextStyle(
-                fontSize: 40,
-                fontWeight: FontWeight.w700,
-                color: right == null
-                    ? scheme.primary
-                    : (right! ? GameColors.of(context).correct : _auroraOr(context, GameColors.of(context).wrong, const Color(0xFFF43F5E))),
-              ),
-            ),
-            Text(
-              picked.isEmpty ? L.t('nbPickChips') : L.f('nbCollected', {'sum': '$sum'}),
-              key: const Key('сумма'),
-              style: Theme.of(context).textTheme.bodyMedium,
+            SumTargetDisplay(
+              value: puzzle.target,
+              status: picked.isEmpty ? L.t('nbPickChips') : L.f('nbCollected', {'sum': '$sum'}),
+              targetKey: const Key('цель'),
+              statusKey: const Key('сумма'),
+              color: right == null
+                  ? null
+                  : (right! ? GameColors.of(context).correct : _auroraOr(context, GameColors.of(context).wrong, const Color(0xFFF43F5E))),
             ),
             const SizedBox(height: 12),
-            SwipeSelect(
-              isSelected: picked.contains,
-              onSelect: onSwipePick,
-              onUnselect: onSwipeUnpick,
-              child: Wrap(
-              key: const Key('фишки'),
-              spacing: 10,
-              runSpacing: 10,
-              alignment: WrapAlignment.center,
-              children: [
-                for (var i = 0; i < puzzle.chips.length; i += 1)
-                  SwipeTarget(
-                    index: i,
-                    child: SizedBox(
-                    width: size,
-                    height: size,
-                    child: Material(
-                      color: picked.contains(i) ? scheme.primary : scheme.surfaceContainerHighest,
-                      shape: CircleBorder(
-                        side: BorderSide(
-                          color: picked.contains(i) ? scheme.primary : scheme.outlineVariant,
-                          width: 2,
-                        ),
-                      ),
-                      child: InkWell(
-                        key: Key('фишка$i'),
-                        customBorder: const CircleBorder(),
-                        onTap: () => onTap(i),
-                        child: Center(
-                          child: Text(
-                            '${puzzle.chips[i]}',
-                            style: TextStyle(
-                              fontSize: size * 0.33,
-                              fontWeight: FontWeight.w800,
-                              color: picked.contains(i) ? scheme.onPrimary : scheme.onSurface,
+            Flexible(
+              child: SingleChildScrollView(
+                child: SwipeSelect(
+                  isSelected: picked.contains,
+                  onSelect: onSwipePick,
+                  onUnselect: onSwipeUnpick,
+                  child: Wrap(
+                    key: const Key('фишки'),
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (var i = 0; i < puzzle.chips.length; i += 1)
+                        SwipeTarget(
+                          index: i,
+                          child: SizedBox(
+                            width: size,
+                            height: size,
+                            child: Material(
+                              color: picked.contains(i) ? scheme.primary : scheme.surfaceContainerHighest,
+                              shape: CircleBorder(side: BorderSide(
+                                color: picked.contains(i) ? scheme.primary : scheme.outlineVariant,
+                                width: 2,
+                              )),
+                              child: InkWell(
+                                key: Key('фишка$i'),
+                                customBorder: const CircleBorder(),
+                                onTap: () => onTap(i),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${puzzle.chips[i]}',
+                                      style: TextStyle(
+                                        fontSize: SumTargetDisplay.tileFontSize(size),
+                                        fontWeight: FontWeight.w800,
+                                        color: picked.contains(i) ? scheme.onPrimary : scheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                    ],
                   ),
-                  ),
-              ],
+                ),
               ),
             ),
           ],

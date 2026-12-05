@@ -18,7 +18,7 @@ const path = require('path');
 describe('временный полный каталог во всех профилях', () => {
   it('131 публичная игра/режим открыты каждому профилю', () => {
     expect(ALL_PROFILES_ALL_GAMES).toBe(true);
-    expect(PROFILES).toHaveLength(13);
+    expect(PROFILES).toHaveLength(14); // 2.74.11: +«Дети 4–6» (preschool)
     const publicGames = GAMES.filter((g) => !g.sandbox);
     for (const profile of PROFILES) {
       const allowed = filterAllowedGames(profile);

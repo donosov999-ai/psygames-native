@@ -9,11 +9,12 @@ import '../../shell/setup_scroll.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -79,6 +80,7 @@ class _StroopScreenState extends State<StroopScreen> {
   StroopOutcome? _flash;
   Timer? _window;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   /// Правило партии: из адреса, затем выбор на настройке, как у веба.
@@ -124,6 +126,7 @@ class _StroopScreenState extends State<StroopScreen> {
     _phase = StroopPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   /// Выбор правила — только до начала партии.
@@ -206,20 +209,24 @@ class _StroopScreenState extends State<StroopScreen> {
     final passed = g.accuracy >= stroopPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(
+      final outcome = await BossRound.countedWinThenBoss(
         context,
         _ladder,
         type: BossType.gonogo,
         color: const Color(0xFFFC466B),
       );
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail();
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = StroopPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -230,7 +237,10 @@ class _StroopScreenState extends State<StroopScreen> {
     if (g == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final home = showPersonalGameHome(_phase == StroopPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(
         gameId: 'stroop',
@@ -269,26 +279,35 @@ class _StroopScreenState extends State<StroopScreen> {
               title: L.t('stroop'),
               trials: _demoTrials(),
             ),
-      suiteSwitch: _phase == StroopPhase.ready
-          ? SuiteSwitch(route: '/games/stroop', state: widget.state)
-          : null,
       field: (context, h) => _Field(
         game: g,
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/stroop', state: widget.state, ladder: _ladder,
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _StroopWord(trial: stroopDemoTrials(g.palette)[1].trial),
+          ),
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onMode: _pickMode,
-        nextLevel:
-            _passed &&
-                !GamePreset.isPreset &&
-                !GamePreset.isTransit &&
-                _ladder.level > g.level
-            ? _ladder.level
-            : null,
         onContinue: () {
           setState(_reset);
           _start();
@@ -327,32 +346,50 @@ String stroopWord(StroopColor c) {
 Color _hex(String hex) =>
     Color(int.parse(hex.substring(1), radix: 16) | 0xFF000000);
 
+class _StroopWord extends StatelessWidget {
+  const _StroopWord({required this.trial, this.wordKey});
+
+  final StroopTrial trial;
+  final Key? wordKey;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    stroopWord(trial.word),
+    key: wordKey,
+    textAlign: TextAlign.center,
+    style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: _hex(trial.ink.hex)),
+  );
+}
+
 class _Field extends StatelessWidget {
   const _Field({
     required this.game,
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
     required this.onMode,
-    required this.nextLevel,
     required this.onContinue,
   });
 
   final StroopGame game;
   final StroopPhase phase;
   final StroopOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
-  final int? nextLevel;
   final VoidCallback onContinue;
   final ValueChanged<String> onMode;
 
@@ -365,7 +402,9 @@ class _Field extends StatelessWidget {
         return SetupScroll(
           height: height,
           onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text(
               '${L.t('level')} ${game.level}',
               style: Theme.of(context).textTheme.titleLarge,
@@ -418,45 +457,38 @@ class _Field extends StatelessWidget {
         );
       case StroopPhase.done:
         final interference = game.interferenceMs;
-        return _Centered(
+        return SizedBox(
           height: height,
-          children: [
-            Text(
-              passed
-                  ? L.t('levelDone').replaceAll('{n}', '${game.level}')
-                  : L.t('sameLevelRetry'),
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal} · '
-              '${L.t('hud_errors')}: ${game.errors}',
-            ),
-            Text(
-              game.meanRtMs == null
-                  ? '${L.t('meanReaction')}: —'
-                  : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}',
-            ),
-            Text(
-              // Прочерк честнее нуля: ноль означал бы «интерференции нет».
-              interference == null
-                  ? '${L.t('hud_interference')}: —'
-                  : '${L.t('hud_interference')}: $interference ${L.t('msShort')}',
-            ),
-            BossOutcomeLine(boss),
-            const SizedBox(height: 16),
-            if (nextLevel != null)
-              FilledButton(
-                key: const Key('stroop-next-level'),
-                onPressed: onContinue,
-                child: Text(
-                  L.t('nextLevelBtn').replaceAll('{n}', '$nextLevel'),
-                ),
-              )
-            else
-              FilledButton(onPressed: onAgain, child: Text(L.t('retry'))),
-          ],
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('stroop-next-level'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal} · '
+                    '${L.t('hud_errors')}: ${game.errors}',
+                  ),
+                  Text(
+                    game.meanRtMs == null
+                        ? '${L.t('meanReaction')}: —'
+                        : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}',
+                  ),
+                  Text(
+                    // Прочерк честнее нуля: ноль означал бы «интерференции нет».
+                    interference == null
+                        ? '${L.t('hud_interference')}: —'
+                        : '${L.t('hud_interference')}: $interference ${L.t('msShort')}',
+                  ),
+                  BossOutcomeLine(boss),
+                ],
+              ),
+          ),
         );
       case StroopPhase.playing:
         final t = game.trial!;
@@ -468,15 +500,9 @@ class _Field extends StatelessWidget {
             children: [
               _DecoyRow(glyphs: decoys.take(2).toList()),
               const SizedBox(height: 12),
-              Text(
-                stroopWord(t.word),
-                key: const Key('stroop-stimulus'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 44,
-                  fontWeight: FontWeight.w800,
-                  color: _hex(t.ink.hex),
-                ),
+              _StroopWord(
+                trial: t,
+                wordKey: const Key('stroop-stimulus'),
               ),
               const SizedBox(height: 12),
               // Правило пробы — под стимулом: часть проб идёт по другому правилу,
@@ -517,23 +543,6 @@ class _Field extends StatelessWidget {
         );
     }
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: height,
-    child: Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: children),
-      ),
-    ),
-  );
 }
 
 class _DecoyRow extends StatelessWidget {

@@ -29,7 +29,7 @@ void main() {
   late Trace trace;
   setUp(() async {
     resetHarnessSingletons();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'psygames_first_run_done': '1'});
     state = await SharedState.open();
     await GameRules.load();
     await LevelRules.load();
@@ -40,6 +40,57 @@ void main() {
     trace = Trace();
   });
   tearDown(() async => server.stop());
+
+  Future<void> tapNightCard(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(navigatorObservers: [trace], home: HybridApp(state: state, server: server)));
+    await tester.pump(const Duration(milliseconds: 400));
+    HybridApp.open!('/games/relaxation-hub');
+    final card = find.byKey(const Key('hub-card-/warmup-night'));
+    for (var i = 0; i < 40 && card.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(card, findsOneWidget);
+    await tester.ensureVisible(card);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(card.hitTestable());
+  }
+
+  testWidgets('Relaxation night card launches the stored duration through the controller', (tester) async {
+    await state.set('psygames_warmup_duration_night', '15');
+    web.reply = (js) async => js.contains('startNight?.(') ? 'true' : 'null';
+    await tapNightCard(tester);
+    final page = web.controllers.first;
+    final card = find.byKey(const Key('hub-card-/warmup-night'));
+    for (var i = 0; i < 30 && !page.js.any((js) => js.contains('startNight?.(15)')); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    for (var i = 0; i < 10 && card.evaluate().isNotEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(page.js.where((js) => js.contains('startNight?.(15)')), hasLength(1));
+    expect(trace.routes, hasLength(1), reason: 'no intermediate launcher screen');
+    expect(find.byKey(const Key('hub-card-/warmup-night')).hitTestable(), findsNothing);
+
+    await state.set('psygames_warmup_duration_night', '7');
+    HybridApp.open!(HybridApp.nightWorkoutRoute);
+    await tester.pump();
+    expect(page.js.where((js) => js.contains('startNight?.(5)')), hasLength(1));
+  });
+
+  testWidgets('Relaxation night card stays retryable when the controller declines', (tester) async {
+    web.reply = (js) async => js.contains('startNight?.(') ? false : 'null';
+    await tapNightCard(tester);
+    final page = web.controllers.first;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(page.js.where((js) => js.contains('startNight?.(5)')), hasLength(1));
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.byKey(const Key('hub-card-/warmup-night')).hitTestable(), findsOneWidget);
+  });
 
   testWidgets('шаг 6/6 открыт мостом оболочки → страница ушла на /warmup-complete → N-back закрыт', (tester) async {
     tester.view.physicalSize = const Size(390, 844);

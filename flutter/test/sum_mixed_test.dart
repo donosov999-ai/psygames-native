@@ -5,6 +5,8 @@ import 'package:psygames_flutter/games/number_bonds/model.dart';
 import 'package:psygames_flutter/games/sum_mixed/model.dart';
 import 'package:psygames_flutter/games/sum_mixed/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -75,10 +77,15 @@ void main() {
     late SharedState state;
 
     Future<void> open(WidgetTester tester, {String seed = 'вперемешку'}) async {
+      LevelLadder.newScreen();
       SharedPreferences.setMockInitialValues({});
       state = await SharedState.open();
       await tester.pumpWidget(MaterialApp(home: SumMixedScreen(key: ValueKey(seed), state: state, rnd: createRng(seed))));
       await tester.pump();
+      await tester.pump();
+      final start = find.byKey(const Key('game-start'));
+      expect(start.hitTestable(), findsOneWidget);
+      await tester.tap(start);
       await tester.pump();
     }
 
@@ -161,10 +168,9 @@ void main() {
       fail('нет зерна с «на скорость» в первом раунде');
     });
 
-    testWidgets('🔴 партия целиком: оба правила встретились, десять верных, уровень растёт в СВОЕЙ лестнице', (tester) async {
-      await open(tester);
+    Future<Set<SumRule>> solveLevel(WidgetTester tester, {int from = 1}) async {
       final seen = <SumRule>[];
-      for (var round = 1; round <= mixedRounds; round++) {
+      for (var round = from; round <= mixedRounds; round++) {
         final rule = ruleOnBanner(tester);
         expect(rule, isNotNull, reason: 'раунд $round: нет плашки правила');
         seen.add(rule!);
@@ -173,16 +179,61 @@ void main() {
         await tester.pump(const Duration(milliseconds: 900));
       }
       await tester.pump(const Duration(milliseconds: 400));
-      expect(seen.toSet(), {SumRule.speed, SumRule.composition}, reason: 'за партию правило не менялось: $seen');
+      return seen.toSet();
+    }
+
+    testWidgets('🔴 партия целиком: оба правила встретились, десять верных, уровень растёт в СВОЕЙ лестнице', (tester) async {
+      LevelResult.effects = true;
+      addTearDown(() => LevelResult.effects = false);
+      await open(tester);
+      expect(await solveLevel(tester), {SumRule.speed, SumRule.composition});
       expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'итог партии (общий каркаса) не показан');
       expect(find.textContaining('$mixedRounds/$mixedRounds'), findsWidgets, reason: 'счёт партии в итоге');
       expect(find.byKey(const Key('level-result-next')), findsOneWidget);
+      final result = tester.widget<LevelResult>(find.byType(LevelResult));
+      expect(result.advanceLadder?.lastUnlock, (from: 1, to: 2, stars: 3));
 
       final prefs = await SharedPreferences.getInstance();
       final keys = prefs.getKeys();
       expect(keys.where((k) => k.contains('sum_mixed')), isNotEmpty, reason: 'уровень «Вперемешку» не записан: $keys');
       expect(keys.where((k) => k.contains('counter_level') || k.contains('number_bonds_level')), isEmpty,
           reason: 'партия «Вперемешку» тронула лестницу родителя: $keys');
+      await tester.tap(find.byKey(const Key('level-result-next')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('level-advance-trail')), findsOneWidget);
+      expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+      final trail = find.byKey(const Key('level-advance-trail'));
+      for (var i = 0; i < 24 && trail.evaluate().isNotEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      await tester.pumpAndSettle();
+      expect(trail, findsNothing);
+      expect(find.byKey(const Key('level-result')), findsNothing);
+    });
+
+    testWidgets('разбор: та же ступень без засчитанной победы и звёзд', (tester) async {
+      await open(tester);
+      await tester.tap(find.byKey(const Key('game-lesson')));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      final first = ruleOnBanner(tester);
+      if (first == null) {
+        final rule = find.byKey(const Key('cell0')).evaluate().isNotEmpty
+            ? SumRule.speed : SumRule.composition;
+        await solve(tester, rule);
+        await tester.pump(const Duration(milliseconds: 900));
+      }
+      await solveLevel(tester, from: first == null ? 2 : 1);
+      final result = tester.widget<LevelResult>(find.byType(LevelResult));
+      expect(result.report, isNotNull);
+      expect(state.get('psygames_sum_mixed_level_nzt48'), isNull);
+      expect(state.get('psygames_sum_mixed_stars_nzt48'), isNull);
+      expect(find.byKey(const Key('level-advance-trail')), findsNothing);
+      await tester.tap(find.byKey(const Key('level-result-next')));
+      await tester.pump();
+      expect(ruleOnBanner(tester), isNotNull);
     });
 
     testWidgets('«Числовые пары»-раунд: неверная сумма по «Проверить» — ошибка, раунд потерян', (tester) async {

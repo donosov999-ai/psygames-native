@@ -10,6 +10,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
@@ -51,6 +52,7 @@ class CorsiScreen extends StatefulWidget {
 
 class _CorsiScreenState extends State<CorsiScreen> {
   late LevelLadder _ladder;
+  bool _counted = false;
 
   /// «Пробный заход» (веб `practice_run`): партия, которая не записывается никуда.
   late final PracticeRun _practice = PracticeRun(widget.state);
@@ -103,6 +105,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
   }
 
   void _reset() {
+    _counted = false;
     _timer?.cancel();
     _answerFeedback.clear();
     // В шаге зарядки и «Оценки» правила задаёт шаг: длина ряда, темп и направление
@@ -235,7 +238,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
       });
       return;
     }
-    if (!mounted) return;
+    if (!mounted || !identical(_game, g)) return;
     /*
      * 🔴 МЕТКИ ПАРТИИ — КАК У ВЕБ-ЭКРАНА, А В ШАГЕ «ОЦЕНКИ» — МЕТКИ ШАГА.
      * «Оценка» опознаёт партию по difficulty и mode ДОСЛОВНО (sessionFitsStep,
@@ -257,18 +260,23 @@ class _CorsiScreenState extends State<CorsiScreen> {
     // не принимает (_tap ждёт Feedback.none), а «спокойного момента» для правила
     // уровня ещё нет — карточка правила не встанет поверх боя.
     bool? boss;
+    var counted = false;
     if (g.passed) {
       boss = await BossRound.winThenBoss(context, _ladder,
           type: BossType.counting,
           color: const Color(0xFF0083B0),
-          win: () => _ladder.win(score: g.score, timeSeconds: seconds, errors: g.errors,
-              mode: mode, difficulty: difficulty, details: details));
+          win: () async {
+            counted = await _ladder.win(score: g.score, timeSeconds: seconds, errors: g.errors,
+                mode: mode, difficulty: difficulty, details: details);
+            return counted;
+          });
     } else {
       await _ladder.fail(score: g.score, timeSeconds: seconds, errors: g.errors,
           mode: mode, difficulty: difficulty, details: details);
     }
-    if (!mounted) return;
+    if (!mounted || !identical(_game, g)) return;
     setState(() {
+      _counted = counted;
       _phase = Phase.done;
       _feedback = Feedback.none;
       _lit = null;
@@ -282,7 +290,10 @@ class _CorsiScreenState extends State<CorsiScreen> {
     if (g == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final home = showPersonalGameHome(_phase == Phase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'corsi', level: _ladder.level, state: widget.state, calm: _phase == Phase.ready || _phase == Phase.done),
       title: L.t('corsi'),
@@ -313,12 +324,38 @@ class _CorsiScreenState extends State<CorsiScreen> {
                 feedback: _feedback,
                 lit: _lit,
                 revealed: _revealed,
-                height: h,
                 onStart: _start,
                 onTap: _tap,
                 // Набор «Позиции»: плашки Матрица · Корси · Наоборот (веб GameSuiteSwitch).
-                suiteSwitch: SuiteSwitch(route: '/games/corsi', state: widget.state),
+                suiteSwitch: GamePreset.flag('hubModePicked')
+                    ? null
+                    : SuiteSwitch(route: '/games/corsi', state: widget.state),
                 practice: GamePreset.isPreset ? null : _practice,
+                lead: home ? GameSetupLead.ranked(
+                  slug: 'corsi', icon: Icons.grid_on, ladder: _ladder,
+                  preview: LayoutBuilder(
+                    key: ValueKey('corsi-setup-${g.level}'),
+                    builder: (_, box) => CorsiBoardView(
+                      width: box.maxWidth,
+                      height: 146,
+                      block: (i, _) => _Block(
+                        index: i,
+                        game: g,
+                        phase: Phase.show,
+                        feedback: Feedback.none,
+                        // Illustrate a flash without exposing the live sequence.
+                        lit: 4,
+                        order: 0,
+                        onTap: (_) {},
+                        preview: true,
+                      ),
+                    ),
+                  ),
+                  onPick: (level) => setState(() {
+                    _ladder.selectForSetup(level);
+                    _reset();
+                  }),
+                ) : null,
               ),
             ),
       auxRow: AuxBar(children: [
@@ -348,11 +385,12 @@ class _CorsiScreenState extends State<CorsiScreen> {
   /// автоперехода, а под ним — доска с номерами ряда, чтобы ответ можно было разглядеть.
   Widget _result(CorsiGame g, double h) => SizedBox(
         height: h,
-        child: LevelResult(
+        child: LevelResult.rankedRound(
           passed: g.passed && !_revealed,
-          // Пробный заход уровень не двигает — итог без «Уровень N пройден» и «Ур. N+1».
-          level: GamePreset.isPreset || _practice.used ? null : g.level,
-          auto: !_revealed,
+          playedLevel: g.level,
+          ladder: _ladder,
+          countedWin: _counted,
+          personal: !_revealed && !GamePreset.isPreset && !_practice.used,
           score: _revealed
               ? null
               : '${L.t('score')}: ${g.score} · ${L.t('time')}: ${_seconds ~/ 60}:${(_seconds % 60).toString().padLeft(2, '0')}'
@@ -371,18 +409,17 @@ class _CorsiScreenState extends State<CorsiScreen> {
                     feedback: _feedback,
                     lit: _lit,
                     revealed: true,
-                    height: h * 0.5,
                     onStart: _start,
                     onTap: (_) {},
                   ),
                 ),
             ],
           ),
-          onNext: () {
+          next: () {
             setState(_reset);
             _start();
           },
-          onSettings: () => setState(_reset),
+          settings: () => setState(_reset),
         ),
       );
 }
@@ -395,11 +432,11 @@ class _Board extends StatelessWidget {
     required this.feedback,
     required this.lit,
     required this.revealed,
-    required this.height,
     required this.onStart,
     required this.onTap,
     this.suiteSwitch,
     this.practice,
+    this.lead,
   });
 
   final CorsiGame game;
@@ -407,12 +444,12 @@ class _Board extends StatelessWidget {
   final Feedback feedback;
   final int? lit;
   final bool revealed;
-  final double height;
   final VoidCallback onStart;
   final void Function(int) onTap;
 
   /// «Пробный заход» — переключатель на экране настройки (личная игра).
   final PracticeRun? practice;
+  final Widget? lead;
 
   /// Переключатель режимов набора — только на экране настройки, до партии.
   final Widget? suiteSwitch;
@@ -420,45 +457,74 @@ class _Board extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (phase == Phase.ready) {
-      return Center(
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ?lead,
             ?suiteSwitch,
             Text(
-              game.params.reverse ? L.t('reproduceBackward') : L.t('reproduceForward'),
+              _direction(),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (practice != null) PracticeRunSwitch(controller: practice!),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
+            if (lead == null) ...[
+              const SizedBox(height: 12),
+              FilledButton(onPressed: onStart, child: Text(L.t('start'))),
+            ],
           ],
         ),
       );
     }
     return LayoutBuilder(
       builder: (context, c) {
-        // 🔴 Доска влезает целиком: масштаб берётся от МЕНЬШЕГО из ширины и высоты
-        // поля. Подпись фазы занимает свою строку и в этот расчёт не лезет.
-        const captionH = 34.0;
+        // The direction is visible before the first flash. Keep the same
+        // space above the board on recall so the positions don't move.
+        final showing = phase == Phase.show || phase == Phase.hold;
+        final styles = Theme.of(context).textTheme;
         return Column(
           children: [
-            SizedBox(
-              height: captionH,
-              child: Center(child: Text(_caption(), style: Theme.of(context).textTheme.bodyMedium)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (phase != Phase.done)
+                  Visibility(
+                    visible: showing,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: Text(L.t('memorize'), style: styles.bodyMedium, maxLines: 1),
+                  ),
+                Text(
+                  phase == Phase.done ? L.t('puzzleShowSolution') : _direction(),
+                  key: const Key('corsi-direction-prompt'),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: styles.titleSmall,
+                ),
+              ]),
             ),
-            CorsiBoardView(
-              width: c.maxWidth - 24,
-              height: height - captionH,
-              block: (i, side) => _Block(
-                index: i,
-                game: game,
-                phase: phase,
-                feedback: feedback,
-                lit: lit,
-                order: revealed ? game.expected.indexOf(i) + 1 : 0,
-                onTap: onTap,
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, field) => Align(
+                  alignment: Alignment.topCenter,
+                  child: CorsiBoardView(
+                    width: max(0.0, c.maxWidth - 24),
+                    height: field.maxHeight,
+                    block: (i, side) => _Block(
+                      index: i,
+                      game: game,
+                      phase: phase,
+                      feedback: feedback,
+                      lit: lit,
+                      order: revealed ? game.expected.indexOf(i) + 1 : 0,
+                      onTap: onTap,
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -467,13 +533,8 @@ class _Board extends StatelessWidget {
     );
   }
 
-  String _caption() {
-    if (phase == Phase.show) return L.t('memorize');
-    if (phase == Phase.hold) return L.t('memorize');
-    // Доска после партии видна только под итогом, когда ответ подсмотрен (см. `_result`).
-    if (phase == Phase.done) return L.t('puzzleShowSolution');
-    return game.params.reverse ? L.t('reproduceBackward') : L.t('reproduceForward');
-  }
+  String _direction() =>
+      game.params.reverse ? L.t('reproduceBackward') : L.t('reproduceForward');
 }
 
 class _Block extends StatelessWidget {
@@ -485,6 +546,7 @@ class _Block extends StatelessWidget {
     required this.lit,
     required this.order,
     required this.onTap,
+    this.preview = false,
   });
 
   final int index;
@@ -496,6 +558,7 @@ class _Block extends StatelessWidget {
   /// Номер блока в ответе (1…n), когда показан ответ; 0 — блок в ответ не входит.
   final int order;
   final void Function(int) onTap;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -516,12 +579,12 @@ class _Block extends StatelessWidget {
       fill = scheme.secondary;
     }
 
-    final enabled = phase == Phase.recall && feedback == Feedback.none;
+    final enabled = !preview && phase == Phase.recall && feedback == Feedback.none;
     return Material(
       color: fill,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        key: Key('corsi-block-$index'),
+        key: Key(preview ? 'corsi-preview-block-$index' : 'corsi-block-$index'),
         borderRadius: BorderRadius.circular(10),
         onTap: enabled ? () => onTap(index) : null,
         child: order > 0
@@ -557,7 +620,7 @@ class CorsiBoardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scale = (width / corsiBoardWidth).clamp(0.1, height / corsiBoardHeight);
+    final scale = max(0.0, min(width / corsiBoardWidth, height / corsiBoardHeight));
     final side = 60 * scale;
     return SizedBox(
       width: corsiBoardWidth * scale,

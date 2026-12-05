@@ -51,16 +51,16 @@ class TolBoard extends StatelessWidget {
     required this.goal,
     required this.fieldHeight,
     required this.selected,
-    required this.onTapPeg,
-    required this.onDrop,
+    this.onTapPeg,
+    this.onDrop,
   });
 
   final TolState state;
   final TolState goal;
   final double fieldHeight;
   final int? selected;
-  final void Function(int peg) onTapPeg;
-  final void Function(int from, int to) onDrop;
+  final void Function(int peg)? onTapPeg;
+  final void Function(int from, int to)? onDrop;
 
   /// Доля высоты поля под образец сверху.
   static const double goalShare = 0.18;
@@ -104,6 +104,7 @@ class TolBoard extends StatelessWidget {
                       title: L.t('goalLabel'),
                       maxBall: 24,
                       interactive: false,
+                      prefix: 'goal',
                       selected: null,
                       onTapPeg: (_) {},
                       onDrop: (_, _) {},
@@ -124,10 +125,11 @@ class TolBoard extends StatelessWidget {
                       width: boardW,
                       title: null,
                       maxBall: 64,
-                      interactive: true,
+                      interactive: onTapPeg != null && onDrop != null,
+                      prefix: 'peg',
                       selected: selected,
-                      onTapPeg: onTapPeg,
-                      onDrop: onDrop,
+                      onTapPeg: onTapPeg ?? (_) {},
+                      onDrop: onDrop ?? (_, _) {},
                     ),
                   ),
                 ),
@@ -148,6 +150,7 @@ class _Pegs extends StatelessWidget {
     required this.title,
     required this.maxBall,
     required this.interactive,
+    required this.prefix,
     required this.selected,
     required this.onTapPeg,
     required this.onDrop,
@@ -161,6 +164,7 @@ class _Pegs extends StatelessWidget {
   /// Потолок шара: образец мелкий (24), рабочая доска крупная (64).
   final double maxBall;
   final bool interactive;
+  final String prefix;
   final int? selected;
   final void Function(int peg) onTapPeg;
   final void Function(int from, int to) onDrop;
@@ -197,7 +201,7 @@ class _Pegs extends StatelessWidget {
                   ball: ball.toDouble(),
                   interactive: interactive,
                   selected: selected == i,
-                  prefix: interactive ? 'peg' : 'goal',
+                  prefix: prefix,
                   onTapPeg: onTapPeg,
                   onDrop: onDrop,
                 ),

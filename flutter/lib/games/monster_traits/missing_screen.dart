@@ -8,6 +8,7 @@ import '../../shell/game_colors.dart';
 import '../../shell/app_haptics.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -15,6 +16,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'model.dart';
 import 'screen.dart' show MonsterPainter, traitLabel;
 
@@ -51,9 +53,12 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
   int _correct = 0;
   bool? _lastOk;
   bool _won = false;
+  bool _ready = false;
+  bool _countedWin = false;
+  int _attempt = 0;
   int _levelNo = 1;
   // Часы партии (lib/shell/game_clock.dart): стоят под паузой, разбором и в фоне.
-  int _startedMs = gameNow();
+  int _startedMs = 0;
   GameTimer? _timer;
 
   @override
@@ -72,7 +77,10 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    setState(_newLevel);
+    setState(() {
+      _ready = true;
+      if (!showPersonalGameHome(true)) _newLevel();
+    });
   }
 
   @override
@@ -82,14 +90,32 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
   }
 
   void _newLevel() {
-    // Новая партия — снова зачётная: отметку разбора снимает новая раздача.
-    LessonUsed.reset();
+    _attempt += 1;
+    _ladder.startIndependentAttempt();
     _levelNo = _ladder.level;
     _trial = 0;
     _correct = 0;
     _won = false;
+    _countedWin = false;
     _startedMs = gameNow();
     _deal();
+  }
+
+  void _restart({bool play = false, int? level}) => setState(() {
+    if (level != null) _ladder.selectForSetup(level);
+    LessonUsed.reset();
+    if (play || !showPersonalGameHome(true)) {
+      _newLevel();
+    } else {
+      _attempt += 1;
+      _timer?.cancel();
+      _round = null;
+    }
+  });
+
+  void _next() {
+    final unlocked = _countedWin && _ladder.lastUnlock?.from == _levelNo;
+    _restart(play: true, level: unlocked ? null : _levelNo);
   }
 
   void _deal() {
@@ -104,7 +130,7 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
   }
 
   void _toggle(Monster m) {
-    if (_phase != _Phase.recall) return;
+    if (_phase != _Phase.recall || isGameHeld()) return;
     setState(() {
       if (!_picked.remove(m)) _picked.add(m);
     });
@@ -112,7 +138,7 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
 
   Future<void> _check() async {
     final round = _round!;
-    if (_phase != _Phase.recall || _picked.length != round.gone.length) return;
+    if (_phase != _Phase.recall || isGameHeld() || _picked.length != round.gone.length) return;
     final ok = round.check(_picked);
     ok ? _haptics.win() : _haptics.miss();
     setState(() {
@@ -146,22 +172,24 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
       'correct': _correct,
       'trials': missingTrials,
     };
+    final attempt = _attempt;
+    var counted = false;
     if (passed) {
-      await _ladder.win(score: _correct * 100, timeSeconds: seconds, errors: missingTrials - _correct, details: details);
+      counted = await _ladder.win(score: _correct * 100, timeSeconds: seconds, errors: missingTrials - _correct, details: details);
     } else {
       await _ladder.fail(score: _correct * 100, timeSeconds: seconds, errors: missingTrials - _correct, details: details);
     }
-    if (!mounted) return;
+    if (!mounted || attempt != _attempt) return;
     setState(() {
       _won = passed;
+      _countedWin = counted;
       _phase = _Phase.result;
     });
   }
 
   /// РАЗБОР — ПРИЁМ: называть каждого про себя ТРЕМЯ признаками. Картинку целиком память
   /// держит плохо, а тройку слов — хорошо; убранного узнаёшь по тому, какой тройки нет.
-  List<DemoTrial> _demoTrials() {
-    final r = _round!;
+  List<DemoTrial> _demoTrials(MissingRound r) {
     final gone = r.goneMonsters.first;
     String name(Monster m) =>
         '${traitLabel(Trait.color, m.color)} · ${traitLabel(Trait.body, m.body)} · ${traitLabel(Trait.eyes, m.eyes)}';
@@ -171,16 +199,50 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
     ];
   }
 
+  Widget _setup() {
+    final current = _ladder.level;
+    final params = missingLevelFor(current);
+    final example = MissingRound.deal(current, math.Random(12539 + current));
+    final seconds = params.studyMs / 1000;
+    return GameShell(
+      title: L.t('monsterMissing'),
+      allowPause: false,
+      onLesson: () => openDemoLesson(
+        context, title: L.t('monsterMissing'), trials: _demoTrials(example), markRound: false,
+      ),
+      startAction: GameStartAction(onTap: () => setState(_newLevel)),
+      field: (context, h) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          GameSetupLead.ranked(
+            slug: 'monster-traits',
+            icon: Icons.visibility_outlined,
+            preview: _HandArt(key: ValueKey('mm-preview-$current'), monsters: example.hand),
+            ladder: _ladder,
+            onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+          ),
+          Text(L.t('monsterMissingDesc'), style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 8),
+          Text('${L.t('kidsSortCards')}: ${params.hand}'),
+          Text('${L.t('mtRemember')}: ${seconds.toStringAsFixed(seconds == seconds.round() ? 0 : 1)} ${L.t('secShort')}'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final round = _round;
-    if (round == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (round == null) return _setup();
     final lv = missingLevelFor(_levelNo);
     return GameShell(
       title: L.t('monsterMissing'),
       onLesson: _phase == _Phase.study || _phase == _Phase.recall
-          ? () => openDemoLesson(context, title: L.t('monsterMissing'), trials: _demoTrials())
+          ? () => openDemoLesson(context, title: L.t('monsterMissing'), trials: _demoTrials(round))
           : null,
+      allowPause: _phase != _Phase.result || GamePreset.isWarmup,
+      playLevel: (level) async => _restart(level: level),
       hud: [
         HudItem(label: L.t('level'), value: '$_levelNo', icon: Icons.flag_outlined),
         HudItem(label: L.t('round'), value: '${math.min(_trial + 1, missingTrials)}/$missingTrials', icon: Icons.repeat),
@@ -190,11 +252,14 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
       field: (context, h) => _phase == _Phase.result
           ? SizedBox(
               height: h,
-              child: LevelResult(
+              child: LevelResult.rankedRound(
                 passed: _won,
-                level: _levelNo,
+                countedWin: _countedWin,
+                playedLevel: _levelNo,
+                ladder: _ladder,
                 score: '${L.t('hud_correct')}: $_correct/$missingTrials',
-                onNext: () => setState(_newLevel),
+                next: _next,
+                settings: _restart,
               ),
             )
           : LayoutBuilder(builder: (context, c) {
@@ -261,7 +326,7 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
         },
       ),
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_newLevel)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart(play: true, level: _levelNo)),
       ],
     );
   }
@@ -372,7 +437,7 @@ class _Options extends StatelessWidget {
 
 /// Рисунок шага разбора: рука монстров тем же рисовальщиком, что на столе.
 class _HandArt extends StatelessWidget {
-  const _HandArt({required this.monsters});
+  const _HandArt({super.key, required this.monsters});
   final List<Monster> monsters;
 
   @override

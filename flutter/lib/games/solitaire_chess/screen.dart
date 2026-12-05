@@ -8,6 +8,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
@@ -81,6 +82,8 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
   SolitaireCorpus? _corpus;
   String? _error;
   _Phase _phase = _Phase.config;
+  bool _settled = false;
+  bool _counted = false;
   SolitaireRun? _run;
   int _runLevel = 1;
   SolitaireResult? _last;
@@ -179,6 +182,8 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
     };
     setState(() {
       _last = r;
+      _settled = false;
+      _counted = false;
       _phase = _Phase.done;
     });
     final args = (
@@ -188,8 +193,9 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
       mode: 'levels',
       difficulty: solitaireDifficulty(level),
     );
+    var counted = false;
     if (r.passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: args.score,
         timeSeconds: args.timeSeconds,
         errors: args.errors,
@@ -218,7 +224,12 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
         details: details,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted && _phase == _Phase.done && identical(_last, r)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// 🔴 РАЗБОР — ДО ПАРТИИ: кнопка стоит сразу, доски — те же, что раздаст «Начать».
@@ -256,6 +267,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
     final corpus = _corpus;
     if (corpus == null) {
       return GameShell(
+        profilePlaySurface: true,
         title: L.t('solitaireChess'),
         onLesson: _openLesson,
         field: (context, h) => Center(
@@ -267,7 +279,11 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
     }
     final run = _run;
     final playing = _phase == _Phase.playing && run != null;
+    final home = showPersonalGameHome(_phase == _Phase.config);
     return GameShell(
+      profilePlaySurface: true,
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('sol-start'), onTap: _start) : null,
       title: L.t('solitaireChess'),
       onLesson: _openLesson,
       hud: [
@@ -289,7 +305,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          _Phase.config => _config(),
+          _Phase.config => _config(home),
           _Phase.playing => run == null ? const SizedBox.shrink() : _play(run, h),
           _Phase.done => SizedBox(height: h, child: _result()),
         },
@@ -306,13 +322,38 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
     );
   }
 
-  Widget _config() {
+  Widget? _setupField() {
+    final level = _ladder.level;
+    final puzzle = solitaireDeckFor(
+      _corpus!,
+      level,
+      seed: ChessSetupField.exampleSeed(level),
+    ).firstOrNull;
+    if (puzzle == null) return null;
+    return ChessSetupField(
+      key: const Key('sol-setup-field'),
+      child: SolitaireBoardView(
+        board: puzzle.board,
+        side: ChessSetupField.side,
+        keyPrefix: 'sol-setup',
+      ),
+    );
+  }
+
+  Widget _config(bool home) {
     final step = solitaireStep(_ladder.level);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (home)
+            GameSetupLead.ranked(
+              slug: 'solitaire-chess', icon: Icons.extension_outlined, ladder: _ladder,
+              preview: _setupField(),
+              previewHeight: ChessSetupField.height,
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
           Text(
             L.t('solitaireChessDesc'),
             style: Theme.of(context).textTheme.bodyMedium,
@@ -324,7 +365,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
-          FilledButton(
+          if (!home) FilledButton(
             key: const Key('sol-start'),
             onPressed: _start,
             style: FilledButton.styleFrom(
@@ -370,7 +411,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
           box.maxWidth - 16,
           fieldHeight - 160,
         ).clamp(120.0, 440.0);
-        return Column(
+        return CenteredGameField.list(
           children: [
             Text(
               L.t('solRule'),
@@ -461,17 +502,22 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
   Widget _result() {
     final r = _last;
     if (r == null) return const SizedBox.shrink();
-    return LevelResult(
+    return LevelResult.rankedRound(
       passed: r.passed,
-      level: _runLevel,
+      playedLevel: _runLevel,
+      ladder: _ladder,
+      countedWin: _counted,
+      settled: _settled,
+      personal: r.passed || r.failed,
+      reportTitle: L.t('done'),
       score: '${L.t('hud_correct')}: ${r.solved}/${r.total}',
       details: Text(
         L.f('solClean', {'n': '${r.clean}'}),
         key: const Key('sol-clean'),
         textAlign: TextAlign.center,
       ),
-      onNext: _start,
-      onSettings: () => setState(() => _phase = _Phase.config),
+      next: _start,
+      settings: () => setState(() => _phase = _Phase.config),
     );
   }
 }
@@ -508,7 +554,6 @@ class SolitaireBoardView extends StatelessWidget {
     side: side,
     dim: board.dim,
     keyPrefix: keyPrefix,
-    cornerCoords: true,
     onTapSquare: onTapSquare,
     selected: selected,
     targets: targets,

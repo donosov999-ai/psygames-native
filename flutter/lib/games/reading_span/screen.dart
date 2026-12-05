@@ -9,6 +9,7 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
@@ -66,6 +67,8 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
 
   late LevelLadder _ladder;
+  bool _settled = false;
+  bool _counted = false;
   late final double Function() _rng = widget.rng ?? Random().nextDouble;
   final _input = TextEditingController();
   List<RspanSentence> _pool = const [];
@@ -122,6 +125,8 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
   /// Правила партии: по уровню, а в шаге зарядки — по шагу (размер набора — желание шага,
   /// но не выше освоенного + 1, правило `capPresetByLevel`; удержания в шаге нет).
   void _reset() {
+    _settled = false;
+    _counted = false;
     _timer?.cancel();
     _answerFeedback.clear();
     final p = RspanLevelParams.of(_ladder.level, _pool.length);
@@ -213,8 +218,9 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
       'recalled': g.hits,
       'expected': g.recall!.expected.join(' '),
     };
+    var counted = false;
     if (g.passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: g.score,
         timeSeconds: seconds,
         errors: g.errors,
@@ -232,7 +238,12 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
         details: details,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_game, g) && _phase == RspanPhase.done) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// «Показать решение»: весь набор с последними словами по порядку и пометкой смысла;
@@ -256,7 +267,10 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
         _phase == RspanPhase.judge ||
         _phase == RspanPhase.hold ||
         _phase == RspanPhase.recall;
+    final home = showPersonalGameHome(_phase == RspanPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('rspan-start'), onTap: _start) : null,
       levelRule: LevelRuleSpot(
         gameId: 'reading_span',
         level: _ladder.level,
@@ -301,7 +315,19 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
         ),
       ],
       field: (context, h) => switch (_phase) {
-        RspanPhase.ready => _Ready(level: _ladder.level, onStart: _start),
+        RspanPhase.ready => _Ready(
+          level: _ladder.level,
+          onStart: _start,
+          lead: home ? GameSetupLead.ranked(
+            slug: 'reading-span', icon: Icons.menu_book_outlined, ladder: _ladder,
+            previewHeight: 204,
+            preview: _sentenceExample(),
+            onPick: (level) => setState(() {
+              _ladder.selectForSetup(level);
+              _reset();
+            }),
+          ) : null,
+        ),
         RspanPhase.judge => _Judge(sentence: g!.current, language: _lang),
         RspanPhase.hold => const _Hold(),
         RspanPhase.recall => _Recall(
@@ -316,12 +342,15 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
           child: AnswerMark(
             feedback: _answerFeedback,
             value: 'answer',
-            child: LevelResult(
+            child: LevelResult.rankedRound(
               passed: g!.passed,
-              level: g.level,
+              playedLevel: g.level,
+              ladder: _ladder,
+              countedWin: _counted,
+              settled: _settled,
               details: _Done(game: g, levelNow: _ladder.level),
               // Сразу в следующий круг; на «Начать» — только если ждёт карточка нового правила уровня.
-              onNext: () {
+              next: () {
                 setState(_reset);
                 if (!LevelRules.cardDue(
                   widget.state,
@@ -389,13 +418,30 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
       ],
     );
   }
+  Widget _sentenceExample() {
+    final level = _ladder.level;
+    return CompactGameExample(
+      key: Key('rspan-setup-field-$_lang-$level'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_pool.isNotEmpty)
+            RspanSentenceCard(sentence: _pool[(level - 1) % _pool.length], language: _lang),
+          const SizedBox(height: 8),
+          Text(L.t('readingSpanJudge'), textAlign: TextAlign.center),
+          const _JudgeButtons(last: null, onJudge: null),
+        ],
+      ),
+    );
+  }
 }
 
 class _Ready extends StatelessWidget {
-  const _Ready({required this.level, required this.onStart});
+  const _Ready({required this.level, required this.onStart, this.lead});
 
   final int level;
   final VoidCallback onStart;
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -405,8 +451,8 @@ class _Ready extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.menu_book_outlined, size: 48, color: _accent),
-          const SizedBox(height: 8),
+          lead ?? const Icon(Icons.menu_book_outlined, size: 48, color: _accent),
+          if (lead == null) const SizedBox(height: 8),
           Text(
             L.t('readingSpanDesc'),
             textAlign: TextAlign.center,
@@ -419,8 +465,8 @@ class _Ready extends StatelessWidget {
             textAlign: TextAlign.center,
             style: text.bodySmall,
           ),
-          const SizedBox(height: 20),
-          FilledButton(
+          if (lead == null) const SizedBox(height: 20),
+          if (lead == null) FilledButton(
             key: const Key('rspan-start'),
             onPressed: onStart,
             child: Text(L.t('start')),
@@ -503,7 +549,7 @@ class _Judge extends StatelessWidget {
   final String language;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
+  Widget build(BuildContext context) => CenteredGameField(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     child: Column(
       children: [
@@ -562,7 +608,7 @@ class _JudgeButtons extends StatelessWidget {
   const _JudgeButtons({required this.last, required this.onJudge});
 
   final bool? last;
-  final ValueChanged<bool> onJudge;
+  final ValueChanged<bool>? onJudge;
 
   @override
   Widget build(BuildContext context) {
@@ -580,12 +626,14 @@ class _JudgeButtons extends StatelessWidget {
           // Цвет текста — по яркости фона, как веб `textOn()`: белый на зелёном #22C55E —
           // контраст ≈2,3 : 1 при норме 4,5 (сверка веб → натив 02.10.2026).
           foregroundColor: rspanOnColor(color),
+          disabledBackgroundColor: color,
+          disabledForegroundColor: rspanOnColor(color),
           minimumSize: const Size(0, 56),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
         ),
-        onPressed: () => onJudge(says),
+        onPressed: onJudge == null ? null : () => onJudge!(says),
         icon: Icon(icon, size: 26),
         // Подпись переносится, а не обрезается: при крупном шрифте «Имеет смысл» не влезала.
         // Но переносится только по пробелам — слово целиком ([_WholeWordsLabel]).
@@ -597,7 +645,7 @@ class _JudgeButtons extends StatelessWidget {
       child: Row(
         children: [
           button(
-            const Key('rspan-sense'),
+            Key(onJudge == null ? 'rspan-setup-sense' : 'rspan-sense'),
             true,
             Icons.check,
             L.t('makesSense'),
@@ -605,7 +653,7 @@ class _JudgeButtons extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           button(
-            const Key('rspan-nonsense'),
+            Key(onJudge == null ? 'rspan-setup-nonsense' : 'rspan-nonsense'),
             false,
             Icons.close,
             L.t('nonsense'),
@@ -648,7 +696,7 @@ class _Recall extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return SingleChildScrollView(
+    return CenteredGameField(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
         children: [

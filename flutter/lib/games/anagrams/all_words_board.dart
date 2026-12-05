@@ -64,7 +64,7 @@ class AllWordsBoard extends StatelessWidget {
     final wheelH = fieldHeight - listH - draftH - gaps;
 
     return LayoutBuilder(builder: (context, c) {
-      final side = min(wheelH, c.maxWidth);
+      final side = letterWheelSide(min(wheelH, c.maxWidth), letters.length);
       return Column(
         children: [
           SizedBox(
@@ -123,13 +123,13 @@ class AllWordsBoard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final done = found.contains(word);
     final open = opened[word] ?? 0;
-    final runes = word.runes.map(String.fromCharCode).toList();
+    final tiles = pack.wordTiles(word).toList();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         key: ValueKey('target-$word'),
         children: [
-          for (var i = 0; i < runes.length; i++)
+          for (var i = 0; i < tiles.length; i++)
             Container(
               width: 22,
               height: 24,
@@ -143,7 +143,7 @@ class AllWordsBoard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(5),
               ),
               child: Text(
-                done || i < open ? runes[i].toUpperCase() : '',
+                done || i < open ? tiles[i].toUpperCase() : '',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,

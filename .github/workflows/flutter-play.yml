@@ -44,6 +44,10 @@ on:
         description: 'Залить в Play AAB из прогона build_only (id прогона) — тот самый файл, что проверили на эмуляторе'
         required: false
         default: ''
+      smoke_from_run:
+        description: 'Перед продвижением проверить запуск подписанного APK из этого прогона build_only'
+        required: false
+        default: ''
 
 concurrency:
   # Две заливки одной версии подряд — гарантированный отказ Play («version code already used»).
@@ -55,7 +59,7 @@ jobs:
     name: Продвижение загруженной сборки
     if: inputs.promote_version_code != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Продакшн — только с подтверждением
         if: inputs.track == 'production'
@@ -68,6 +72,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/download-artifact@v4
+        if: inputs.smoke_from_run != ''
+        with:
+          name: flutter-hybrid-aab
+          path: ./qa-apk
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.smoke_from_run }}
+      - name: Запустить подписанный APK на изолированном эмуляторе
+        if: inputs.smoke_from_run != ''
+        env:
+          EXPECTED_VERSION_CODE: ${{ inputs.promote_version_code }}
+        run: bash .github/scripts/android-release-smoke.sh qa-apk/app-release.apk
       - name: Назначить сборку дорожке
         env:
           GOOGLE_PLAY_SA_JSON: ${{ secrets.GOOGLE_PLAY_SA_JSON }}

@@ -56,7 +56,9 @@ List<(String, String)> phPool(List<(String, String)> all, bool easyOnly) =>
     easyOnly ? all.take(max(2, (all.length / 2).ceil())).toList() : all;
 
 class PhTrial {
-  const PhTrial(this.words, this.correctIdx);
+  const PhTrial(this.words, this.correctIdx, {this.wordId});
+
+  final String? wordId;
 
   /// Порядок на кнопках (перемешан).
   final (String, String) words;

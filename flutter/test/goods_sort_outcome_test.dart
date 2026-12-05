@@ -10,6 +10,7 @@ import 'package:psygames_flutter/games/goods_sort/solver.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,6 +40,17 @@ Future<void> tapMove(WidgetTester tester, String item, int to) async {
   await tester.pump();
   await tester.tap(find.byKey(ValueKey('niche-$to')));
   await tester.pump();
+}
+
+Future<List<GoodsMove>> solveRound(WidgetTester tester) async {
+  final initial = tester.widget<GoodsField>(find.byType(GoodsField));
+  final solution = solveStrict(GoodsPlay.start(initial.level));
+  expect(solution.solvable, isTrue);
+  for (final move in solution.path) {
+    final field = tester.widget<GoodsField>(find.byType(GoodsField));
+    await tapMove(tester, 'item-${move.from}-${field.board.cells[move.from].length - 1}', move.to);
+  }
+  return solution.path;
 }
 
 // Real exported L16: shuttle type21 between niches0 and1. No clears, no
@@ -125,7 +137,10 @@ void main() {
   ]) {
     testWidgets('win: ${run.timer ? 'timer' : 'manual'} first, restart=${run.restart}, delayed save stays in its deal', (tester) async {
       final state = await SharedState.open();
+      LevelResult.autoAdvance = true;
+      addTearDown(() => LevelResult.autoAdvance = false);
       await state.set('psygames_goods_sort_level_nzt48', '1');
+      await state.set('psygames_goods_sort_best_nzt48', '1');
       final gate = Completer<void>();
       final reports = <Map<String, dynamic>>[];
       final outcomes = <bool>[];
@@ -135,19 +150,17 @@ void main() {
       };
       LevelLadder.onOutcome = (passed, lesson) => outcomes.add(passed);
       await boot(tester, state);
-      final initial = tester.widget<GoodsField>(find.byType(GoodsField));
-      final solution = solveStrict(GoodsPlay.start(initial.level));
-      expect(solution.solvable, isTrue);
-      for (final move in solution.path) {
-        final field = tester.widget<GoodsField>(find.byType(GoodsField));
-        await tapMove(tester, 'item-${move.from}-${field.board.cells[move.from].length - 1}', move.to);
-      }
-      final next = find.widgetWithIcon(FilledButton, Icons.arrow_forward);
+      await solveRound(tester);
+      final next = find.byKey(const Key('goods-confirm-win'));
       expect(next, findsOneWidget);
-      if (run.timer) await tester.pump(const Duration(milliseconds: 1400));
-      await tester.tap(next);
-      await tester.pump();
-      await tester.tap(next, warnIfMissed: false);
+      if (run.timer) {
+        await tester.pump(const Duration(milliseconds: 1400));
+      } else {
+        await tester.tap(next);
+        await tester.pump();
+      }
+      expect(tester.widget<FilledButton>(next).onPressed, isNull);
+      expect(find.byKey(const Key('level-result-sparks')), findsNothing);
       await tester.pump(const Duration(milliseconds: 1400));
       expect(reports, hasLength(1));
       expect(outcomes, isEmpty, reason: 'outcome waits for the existing save contract');
@@ -167,4 +180,52 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets('a confirmed win below the best continues without a false unlock', (tester) async {
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = false);
+    final state = await SharedState.open();
+    await state.set('psygames_goods_sort_level_nzt48', '1');
+    await boot(tester, state);
+    await solveRound(tester);
+    await tester.tap(find.byKey(const Key('goods-confirm-win')));
+    await tester.pumpAndSettle();
+    expect(state.get('psygames_goods_sort_best_nzt48'), '16');
+    expect(state.get('psygames_goods_sort_level_nzt48'), '2');
+    expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+    expect(find.byKey(const Key('level-result-open-map')), findsNothing);
+    expect(find.byKey(const Key('level-advance-trail')), findsNothing);
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<GoodsField>(find.byType(GoodsField)).level.level, 2);
+  });
+
+  testWidgets('Undo before submission removes provisional win and writes nothing', (tester) async {
+    final state = await SharedState.open();
+    await state.set('psygames_goods_sort_level_nzt48', '1');
+    final reports = <String>[];
+    SessionReport.sink = (body) async => reports.add(body);
+    await boot(tester, state);
+    final moves = await solveRound(tester);
+    final confirm = find.byKey(const Key('goods-confirm-win'));
+    expect(confirm, findsOneWidget);
+    expect(reports, isEmpty);
+    await tester.tap(find.bySemanticsLabel(L.t('btn_undo')).first);
+    await tester.pump(const Duration(seconds: 2));
+    expect(confirm, findsNothing);
+    expect(reports, isEmpty);
+    expect(state.get('psygames_goods_sort_level_nzt48'), '1');
+    expect(state.get('psygames_goods_sort_stars_nzt48'), isNull);
+
+    final move = moves.last;
+    final field = tester.widget<GoodsField>(find.byType(GoodsField));
+    await tapMove(tester, 'item-${move.from}-${field.board.cells[move.from].length - 1}', move.to);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(reports, hasLength(1));
+    expect(state.get('psygames_goods_sort_level_nzt48'), '2');
+    expect(state.get('psygames_goods_sort_stars_nzt48'), '{"1":3}');
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+  });
 }

@@ -10,6 +10,8 @@ import '../../shell/game_colors.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
+import '../../shell/game_clock.dart';
+import '../../shell/game_time_strip.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/lesson.dart';
@@ -17,6 +19,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'model.dart';
 
 /// «Трекер объектов» на общем каркасе — игра про удержание нескольких целей.
@@ -38,7 +41,7 @@ class ObjectTrackerScreen extends StatefulWidget {
   State<ObjectTrackerScreen> createState() => _ObjectTrackerScreenState();
 }
 
-enum _Phase { preview, moving, selection, result }
+enum _Phase { setup, preview, moving, selection, result }
 
 class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTickerProviderStateMixin {
   late final _answerFeedback = AnswerFeedback(widget.state);
@@ -49,11 +52,12 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
 
   late LevelLadder _ladder;
   late Ticker _ticker;
+  late final VoidCallback _stopListeningToHold;
   Duration _lastTick = Duration.zero;
 
   ObjectTrackerRound? _round;
   TrackerWorld? _world;
-  _Phase _phase = _Phase.preview;
+  _Phase _phase = _Phase.setup;
   final List<String> _selected = [];
   ObjectTrackerMetrics? _result;
   /// Сыгранный уровень — для общего итога: после победы лестница уже на следующем.
@@ -61,6 +65,9 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
   bool _reduced = false;
   bool _ready = false;
   bool _submitted = false;
+  bool _countedWin = false;
+  bool _ranked = false;
+  bool _useLaunchLevel = true;
   int _attempt = 0;
 
   @override
@@ -69,12 +76,16 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
     // Потолка нет (правило Дениса 06.09): выше 41-го растёт скорость — см. model.dart.
     _ladder = LevelLadder(gameId: 'object_tracker', store: SharedLevelStore(widget.state), maxLevel: 999);
     _ticker = createTicker(_onTick);
+    _stopListeningToHold = onGameHold((held) {
+      if (!held) _lastTick = Duration.zero;
+    });
     _boot();
   }
 
   @override
   void dispose() {
     _ticker.dispose();
+    _stopListeningToHold();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -83,7 +94,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      if (!showPersonalGameHome(true)) _preview();
       _ready = true;
     });
   }
@@ -96,17 +107,20 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
   /// шаг несёт уровень по правилу «освоенный минус 20 %», а потолок лестницы
   /// держится и здесь — выше генератор не растёт. Зерно строится от него же.
   /// Уровень шага зарядки — но не выше предела лестницы: с 02.10.2026 это 999, а не прежний потолок 41.
-  int get _playLevel => math.min(_ladder.maxLevel, GamePreset.num('level', _ladder.level));
+  int get _playLevel => _useLaunchLevel
+      ? GamePreset.num('level', _ladder.level).clamp(1, _ladder.maxLevel)
+      : _ladder.level;
 
   String get _seed => 'object-tracker-$_playLevel';
 
-  void _reset() {
+  void _preview() {
     _attempt += 1;
     _submitted = false;
-    // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
-    // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
-    // сброса один открытый разбор выключал бы рост уровня во всех играх.
-    LessonUsed.reset();
+    _countedWin = false;
+    _levelPlayed = _playLevel;
+    _ranked = _levelPlayed == _ladder.level || GamePreset.isWarmup;
+    _ladder.startIndependentAttempt();
+    _answerFeedback.clear();
     _ticker.stop();
     _lastTick = Duration.zero;
     final round = generateObjectTrackerRound(_seed, _playLevel);
@@ -117,19 +131,49 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
     _result = null;
   }
 
+  void _pick(int level) {
+    _useLaunchLevel = false;
+    _ladder.selectForSetup(level);
+  }
+
+  void _restart({bool play = false, int? level}) {
+    setState(() {
+      if (level != null) _pick(level);
+      LessonUsed.reset();
+      if (play || GamePreset.isWarmup || GamePreset.isTransit) {
+        _preview();
+      } else {
+        _attempt += 1;
+        _ticker.stop();
+        _answerFeedback.clear();
+        _phase = _Phase.setup;
+        _round = null;
+        _world = null;
+      }
+    });
+  }
+
+  void _next() {
+    final newlyUnlocked = _countedWin && _ladder.lastUnlock?.from == _levelPlayed;
+    final owned = GamePreset.isWarmup || GamePreset.isTransit;
+    _restart(play: true, level: newlyUnlocked || !_ranked || owned ? null : _levelPlayed);
+  }
+
   void _begin() {
+    if (_phase != _Phase.preview || isGameHeld()) return;
     setState(() => _phase = _Phase.moving);
     if (_reduced) return;   // в щадящем режиме мир двигают нажатием, а не кадрами
     _lastTick = Duration.zero;
     _ticker.start();
   }
 
-  /// Мир двигают ДЕЛЬТЫ КАДРОВ, а не часы: на паузе тикер остановлен, поэтому
-  /// шарики не разлетаются, пока человек читает правила или пишет отзыв.
+  /// Обновляем отметку кадра и под паузой, чтобы её длительность не стала
+  /// скачком движения после возврата.
   void _onTick(Duration elapsed) {
     final round = _round!;
     final delta = _lastTick == Duration.zero ? 16.0 : (elapsed - _lastTick).inMicroseconds / 1000.0;
     _lastTick = elapsed;
+    if (isGameHeld()) return;
     final next = advanceTrackerWorld(round, _world!, delta);
     setState(() => _world = next);
     if (next.timeMs >= round.durationMs) {
@@ -139,6 +183,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
   }
 
   void _step() {
+    if (_phase != _Phase.moving || isGameHeld()) return;
     final round = _round!;
     final next = advanceTrackerWorld(round, _world!, _reducedStepMs);
     setState(() => _world = next);
@@ -162,7 +207,6 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
     setState(() => _submitted = true);
     final attempt = _attempt;
     final round = _round!;
-    final played = _playLevel;
     final metrics = scoreObjectTrackerCompletion(
       round,
       List<String>.of(_selected),
@@ -171,21 +215,24 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
     );
     final right = isPassed(metrics);
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    var counted = false;
     if (right) {
-      await _ladder.win();
+      counted = await _ladder.win(advance: _ranked);
     } else {
-      await _ladder.fail();
+      await _ladder.fail(advance: _ranked);
     }
     if (!mounted || attempt != _attempt) return;
     setState(() {
       _result = metrics;
-      _levelPlayed = played;
+      _countedWin = counted;
       _phase = _Phase.result;
     });
   }
 
   String get _line {
     switch (_phase) {
+      case _Phase.setup:
+        return L.t('objectTrackerDesc');
       case _Phase.preview:
         return L.f('trkPreview', {'n': '${_round!.targetCount}'});
       case _Phase.moving:
@@ -194,9 +241,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
         return L.t('trkSelect');
       case _Phase.result:
         final m = _result!;
-        return isPassed(m)
-            ? L.f('trkResultWin', {'hits': '${m.hits}', 'total': '${m.hits + m.misses}', 'extra': '${m.falseSelections}'})
-            : L.f('trkResultFail', {'hits': '${m.hits}', 'total': '${m.hits + m.misses}', 'extra': '${m.falseSelections}'});
+        return L.f('trkResultWin', {'hits': '${m.hits}', 'total': '${m.hits + m.misses}', 'extra': '${m.falseSelections}'});
     }
   }
 
@@ -210,17 +255,88 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
         DemoTrial(text: '', rule: L.t('teachTrackerGroup')),
       ];
 
+  void _openLesson() => openDemoLesson(context, title: _title, trials: _demoTrials());
+
+  Widget _setupField() {
+    // The sample uses the same level geometry, but must not show the actual
+    // marked balls that have to be remembered after Start.
+    final round = generateObjectTrackerRound('tracker-setup-$_playLevel', _playLevel);
+    return FittedBox(
+      key: const Key('tracker-setup-field'),
+      fit: BoxFit.scaleDown,
+      child: SizedBox.square(
+        dimension: 340,
+        child: _Field(
+          round: round,
+          world: round.initialWorld,
+          phase: _Phase.preview,
+          selected: const [],
+          height: 340,
+          minBall: _minBall,
+          fieldMax: _fieldMax,
+          pad: _fieldPad,
+          onTap: null,
+          setup: true,
+        ),
+      ),
+    );
+  }
+
+  Widget _setup() => GameShell(
+    title: _title,
+    allowPause: false,
+    startAction: GameStartAction(onTap: () => setState(_preview)),
+    onLesson: _openLesson,
+    field: (context, h) => ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      children: [
+        GameSetupLead.ranked(
+          slug: 'object-tracker',
+          icon: Icons.adjust,
+          ladder: _ladder,
+          preview: _setupField(),
+          previewHeight: 224,
+          onPick: (level) => setState(() => _pick(level)),
+        ),
+        if (_playLevel != _ladder.level)
+          Text('${L.t('level')}: $_playLevel'),
+        Text(L.t('objectTrackerDesc'), style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Material(
+          type: MaterialType.transparency,
+          child: SwitchListTile(
+            key: const Key('tracker-gentle-toggle'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(L.t('trkGentle')),
+            value: _reduced,
+            onChanged: (value) => setState(() => _reduced = value),
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_phase == _Phase.setup) return _setup();
     final round = _round!;
     final world = _world!;
     final left = round.durationMs - world.timeMs;
+    final inPlay = _phase != _Phase.result;
     return GameShell(
       title: _title,
-      onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
-      hud: [
-        HudItem(label: L.t('level'), value: '$_playLevel', icon: Icons.flag_outlined),
+      timeProgress: _phase == _Phase.moving && !_reduced
+          ? GameTimeProgress(
+              elapsedMs: world.timeMs.round(),
+              totalMs: round.durationMs.round(),
+            )
+          : null,
+      onLesson: _openLesson,
+      allowPause: inPlay || GamePreset.isWarmup,
+      playLevel: (level) async => _restart(level: level),
+      hud: inPlay ? [
+        HudItem(label: L.t('level'), value: '$_levelPlayed', icon: Icons.flag_outlined),
         HudItem(label: L.t('personalBest'), value: '${_ladder.best}', icon: Icons.emoji_events_outlined),
         HudItem(label: L.t('trkTargets'), value: '${round.targetCount}', icon: Icons.adjust),
         HudItem(
@@ -230,7 +346,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
               : '${_selected.length}/${round.targetCount}',
           icon: _phase == _Phase.moving ? Icons.timer_outlined : Icons.check_circle_outline,
         ),
-      ],
+      ] : const [],
       // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень, а снимок
       // поля с открытыми целями остаётся в подробностях — правду о круге человек видит, как раньше.
       field: (context, h) => AnswerMark(
@@ -239,9 +355,12 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
         child: _phase == _Phase.result
           ? SizedBox(
               height: h,
-              child: LevelResult(
+              child: LevelResult.rankedRound(
                 passed: isPassed(_result!),
-                level: _levelPlayed,
+                countedWin: _countedWin,
+                playedLevel: _levelPlayed,
+                ladder: _ladder,
+                personal: _ranked,
                 score: _line,
                 details: _Field(
                   round: round,
@@ -254,7 +373,8 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
                   pad: _fieldPad,
                   onTap: null,
                 ),
-                onNext: () => setState(_reset),
+                next: _next,
+                settings: () => _restart(),
               ),
             )
           : _Field(
@@ -269,23 +389,22 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
               onTap: _submitted ? null : _toggle,
             ),
         ),
-      auxRow: AuxBar(children: [
-        AuxAction(
-          icon: Icons.slow_motion_video,
-          label: L.t('trkGentle'),
-          active: _reduced,
-          onPressed: _phase == _Phase.preview ? () => setState(() => _reduced = !_reduced) : null,
-        ),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
-      ]),
-      toolbar: Padding(
+      auxRow: inPlay ? AuxBar(children: [
+        if (_phase == _Phase.preview)
+          AuxAction(
+            icon: Icons.slow_motion_video,
+            label: L.t('trkGentle'),
+            active: _reduced,
+            onPressed: () => setState(() => _reduced = !_reduced),
+          ),
+        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'),
+          onPressed: () => _restart(play: true)),
+      ]) : null,
+      toolbar: inPlay ? Padding(
         padding: const EdgeInsets.all(12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          // На итоге строку счёта пишет общий итог каркаса.
-          if (_phase != _Phase.result) ...[
-            Text(_line, key: const Key('строка'), textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-          ],
+          Text(_line, key: const Key('строка'), textAlign: TextAlign.center),
+          const SizedBox(height: 8),
           if (_phase == _Phase.preview)
             FilledButton.icon(
               key: const Key('поехали'),
@@ -308,9 +427,9 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
               label: Text(L.t('storyDone')),
             ),
         ]),
-      ),
+      ) : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart(play: true)),
       ],
     );
   }
@@ -329,6 +448,7 @@ class _Field extends StatelessWidget {
     required this.fieldMax,
     required this.pad,
     required this.onTap,
+    this.setup = false,
   });
 
   final ObjectTrackerRound round;
@@ -337,6 +457,7 @@ class _Field extends StatelessWidget {
   final List<String> selected;
   final double height, minBall, fieldMax, pad;
   final void Function(String)? onTap;
+  final bool setup;
 
   @override
   Widget build(BuildContext context) {
@@ -348,7 +469,7 @@ class _Field extends StatelessWidget {
 
       return Center(
         child: SizedBox(
-          key: const Key('поле'),
+          key: Key(setup ? 'setup-поле' : 'поле'),
           width: side,
           height: side,
           child: Stack(children: [
@@ -362,7 +483,7 @@ class _Field extends StatelessWidget {
             ),
             for (var i = 0; i < world.objects.length; i += 1)
               _Ball(
-                key: Key('шарик$i'),
+                key: Key('${setup ? 'setup-' : ''}шарик$i'),
                 index: i,
                 object: world.objects[i],
                 side: side,

@@ -24,6 +24,12 @@
    "plate": "#FFFFFFD1",
    "badge": "/assets/images/profiles/free.webp"
   },
+  "preschool": {
+   "bg": "/assets/images/profile-bg/preschool.webp",
+   "logo": "/assets/images/logos/logo3.webp",
+   "plate": "#12151AC7",
+   "badge": "/assets/images/profiles/preschool.webp"
+  },
   "kids": {
    "bg": "/assets/images/profile-bg/kids.webp",
    "logo": "/assets/images/logos/logo3.webp",
@@ -767,7 +773,7 @@
    14,
    30
   ],
-  "askEveryDays": 7,
+  "askEveryDays": 14,
   "streakCountsFrom": 2,
   "maxLen": 90,
   "exampleKeys": [

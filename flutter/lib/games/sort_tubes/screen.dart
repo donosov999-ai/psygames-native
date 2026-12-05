@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
@@ -17,8 +15,10 @@ import '../../shell/lesson_player.dart';
 import 'puzzle.dart';
 import '../../shell/shared_state.dart';
 import 'board.dart';
+import 'level_bank.dart';
 import 'model.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 
 /// ЭКРАН ДВИЖКА СОСУДОВ: «Переливалка», «Шарики», «Гайки».
 ///
@@ -121,15 +121,12 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
   }
 
   Future<void> _boot() async {
-    final raw = await rootBundle.loadString('assets/levels/sort_tubes.json');
+    final assets = await loadTubeLevelBank();
     await _ladder.load();
     if (!mounted) return;
-    final j = jsonDecode(raw) as Map<String, dynamic>;
     setState(() {
-      _palette = (j['palette'] as List)
-          .map((e) => PieceColor.fromJson(e as Map<String, dynamic>))
-          .toList();
-      _set = TubeLevelSet.fromJsonString(raw);
+      _palette = assets.palette;
+      _set = assets.bank;
       _start(_set!.byLevel(_ladder.level));
     });
   }
@@ -161,6 +158,8 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
     setState(() => _start(_level!));
   }
 
+  String get _moveScore => '${L.t('hud_moves')}: $_moves';
+
   Future<void> _next() async {
     if (!_won || _nextPending) return;
     final deal = _deal;
@@ -168,7 +167,12 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
     setState(() => _nextPending = true);
     try {
       // Undo may review the same board; only _start creates a fresh claim.
-      await (_resultFuture ??= _ladder.win());
+      final counted = await (_resultFuture ??= _ladder.win());
+      if (!mounted || deal != _deal || !_won) return;
+      final mayContinue = await LevelResult.presentSavedBoardWin(
+        context, _ladder, counted: counted, score: _moveScore,
+      );
+      if (!mayContinue) return;
       if (!mounted || deal != _deal || !_won) return;
       setState(() => _start(_set!.byLevel(_ladder.level)));
     } finally {
@@ -343,7 +347,6 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final collected = field.doneCount();
-    final stars = starsFor(_moves, level.reference, level.level);
 
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
@@ -421,13 +424,9 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _won
-          ? Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton.icon(
-                onPressed: _nextPending ? null : _next,
-                icon: const Icon(Icons.arrow_forward),
-                label: Text(L.f('levelWonNext', {'s': '$stars'})),
-              ),
+          ? LevelResult.pendingBoard(
+              score: _moveScore,
+              confirm: _nextPending ? null : _next,
             )
           : null,
       pauseActions: [

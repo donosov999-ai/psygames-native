@@ -177,15 +177,19 @@ void main() {
     expect(state.get(key), isNull, reason: 'проигранная партия не поднимается');
   });
 
-  testWidgets('🔴 снимок чужой дороги не поднимается', (tester) async {
+  testWidgets('🔴 снимок другой дороги не поднимается и не перезаписывается', (tester) async {
     await boot(tester, {'psygames_sudoku_level_nzt48': '5'});
     final d = firstEmpty(tester, 9);
     await tap(tester, find.byKey(Key('cell_${d.r}_${d.c}')));
     await tap(tester, find.byKey(const Key('digit5')));
     await leave(tester);
-    state.set(sudokuRoadKey('nzt48'), 'easy');   // дорогу сменили — партия «обычной» не её
+    final normal = state.get(key);
+    await state.set(sudokuRoadKey('nzt48'), 'easy');
     await reboot(tester);
-    expect(stored()['road'], 'easy', reason: 'раздана своя доска «полегче» — снимок перезаписан');
+    final easy = state.get('psygames_resume_sudoku_road_easy_nzt48');
+    expect(easy, isNotNull);
+    expect((jsonDecode(easy!) as Map)['state']['road'], 'easy');
+    expect(state.get(key), normal, reason: 'доска обычной дороги остаётся');
   });
 
   testWidgets('выход с лестницы обещает сохранение', (tester) async {

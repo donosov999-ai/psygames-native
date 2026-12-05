@@ -296,7 +296,10 @@ void main() {
     expect(d(stored: 'voice'), Delivery.voice);
     expect(d(stored: 'мусор'), Delivery.all, reason: 'битое значение — умолчание');
     expect(d(param: 'screen', stored: 'all'), Delivery.screen, reason: 'параметр адреса сильнее');
-    expect(d(warm: true), Delivery.screen, reason: 'шаг зарядки без параметра — по одной цифре, как было');
+    expect(d(warm: true, stored: 'screen'), Delivery.all,
+        reason: 'обычная зарядка показывает весь ряд, личный выбор не влияет');
+    expect(d(warm: true, param: 'screen'), Delivery.screen,
+        reason: 'явный режим в плейлисте сохраняется');
     expect(d(warm: true, param: 'all', stored: 'voice'), Delivery.all, reason: 'шаг зарядки — по своему параметру, а не по выбору игрока');
   });
 }

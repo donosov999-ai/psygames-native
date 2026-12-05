@@ -7,6 +7,158 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.17",
+   "date": "2026-12-04",
+   "items": [
+    "Browse games as tiles or a list, switch between the full catalogue and your profile selection, and sort without losing hubs",
+    "Reopen recently played games from compact shortcuts and see your four most-played games on Home",
+    "The mobile app no longer flashes the update notice on launch; read the notes in What’s new"
+   ]
+  },
+  {
+   "version": "v2.74.16",
+   "date": "2026-12-03",
+   "items": [
+    "Schulte Tables add levels 19–58 with up to four independent sequences, letters and pictograms",
+    "Try new N-back practices, including color, sound, backward blocks and arithmetic",
+    "Profile ranks now continue past Cyberbrain up to level 100"
+   ]
+  },
+  {
+   "version": "v2.74.15",
+   "date": "2026-12-03",
+   "items": [
+    "N-back has boards up to 9×9, changing look-back depth and new look-alike repeats on later levels",
+    "Preview and resume unfinished Picture Pairs and Memory Palace sessions",
+    "Start the Night Workout directly from Relaxation"
+   ]
+  },
+  {
+   "version": "v2.74.14",
+   "date": "2026-12-03",
+   "items": [
+    "Game setup screens show a real board or task example before you start",
+    "N-back makes the current number of steps to look back easier to see",
+    "Workouts show completed, skipped and current steps on one progress bar"
+   ]
+  },
+  {
+   "version": "v2.74.13",
+   "date": "2026-12-03",
+   "items": [
+    "More games open with a preview, settings and a level path before play",
+    "Level wins show earned stars, sparks and Synapse walking to the next level",
+    "Workouts have clearer controls; Word Sort starts in Baskets mode",
+    "Pipes and Word Pairs report time actually played",
+    "Home shows recently played games and daily check-in rewards"
+   ]
+  },
+  {
+   "version": "v2.74.12",
+   "date": "2026-11-30",
+   "items": [
+    "Counting has six game families with quick start and individual mode settings",
+    "Bilingual vocabulary shows both words at once and offers four answers in your base language",
+    "Math Scale has larger numbers on the marker and a softer highlight"
+   ]
+  },
+  {
+   "version": "v2.74.11",
+   "date": "2026-11-30",
+   "items": [
+    "Choose from all profiles on one screen, with optional age and audience filters",
+    "Frequently played games and their categories move higher in your profile. All games stay available",
+    "Set an optional weekly goal instead of seeing a recurring streak prompt"
+   ]
+  },
+  {
+   "version": "v2.74.10",
+   "date": "2026-11-30",
+   "items": [
+    "Counting shows all three Make the Sum modes, both Number Run modes, and related exercises together without merging their progress",
+    "Mahjong has colorful tiles again and restores the same board, score, and remaining moves after you leave",
+    "Visual Search groups the two Monster modes; Sea Battle has a new board with distinct miss, hit, and sunk-ship markers",
+    "Pick a Connect the Chain or Navigator mode before playing and replay unlocked levels from the horizontal path",
+    "Take more time to see earned stars and watch Synapse reach the next level; vocabulary reviews do not award level stars"
+   ]
+  },
+  {
+   "version": "v2.74.9",
+   "date": "2026-11-29",
+   "items": [
+    "Spatial and Counting puzzles have grouped mode pickers with separate progress",
+    "Sum targets are larger; Tents and Undead have new game pieces",
+    "Vocabulary has 1,500 offline cards in 12 languages and redesigned SRS for kids and adults",
+    "Synapse walks to newly unlocked levels and earned stars stay visible",
+    "Profiles reorder games and hubs; Workouts suggests a program for the time of day",
+    "Improved puzzle walkthroughs; revealing an answer does not complete a level"
+   ]
+  },
+  {
+   "version": "v2.74.8",
+   "date": "2026-11-29",
+   "items": [
+    "Clear the Road now has detailed cars, parking lanes and a highlighted exit",
+    "Game boards are better centered, and Odd or Even has clearer tiles in both themes",
+    "Share vocabulary progress across language games and SRS, with offline word recognition",
+    "Replay completed Sudoku levels and see the next level on the map after a win"
+   ]
+  },
+  {
+   "version": "v2.74.7",
+   "date": "2026-11-29",
+   "items": [
+    "In Sudoku, choose a level before playing and replay completed levels without losing progress",
+    "A Sudoku win celebrates on the board, then the level map shows where you go next",
+    "Game controls are more consistent, and Math Sprint checks complete answers automatically"
+   ]
+  },
+  {
+   "version": "v2.74.6",
+   "date": "2026-11-29",
+   "items": [
+    "Choose a starting set in 12 languages and carry vocabulary progress across language games and SRS",
+    "Vocabulary SRS keeps bilingual settings and existing review schedules",
+    "The word recognition test works without an internet connection",
+    "Listening games let you retry audio before answering when a prompt does not play"
+   ]
+  },
+  {
+   "version": "v2.74.5",
+   "date": "2026-11-28",
+   "items": [
+    "All five main tabs now use the same header, bottom navigation, and profile background",
+    "Choose the crystal color and background together in Appearance settings"
+   ]
+  },
+  {
+   "version": "v2.74.4",
+   "date": "2026-11-27",
+   "items": [
+    "Choose an illustrated workout by time of day and see its exercises in a compact grid",
+    "The Games catalogue shows illustrated hubs in two columns again",
+    "Synapse is easier to see, and game help and the red report icon are larger"
+   ]
+  },
+  {
+   "version": "v2.74.3",
+   "date": "2026-11-27",
+   "items": [
+    "Answer feedback no longer shifts the game board or keyboard",
+    "In workouts, skip an exercise or swap it for another of the same kind",
+    "In Sudoku, a purchased second life lets a completed puzzle count toward the next level"
+   ]
+  },
+  {
+   "version": "v2.74.2",
+   "date": "2026-11-21",
+   "items": [
+    "Vocabulary SRS has 927 entries in 12 languages, including modern terms, and remembers your bilingual settings",
+    "New words are mixed; English and Spanish cards include pronunciation and phonetic transcription",
+    "Cloze has more English and Spanish sentences and lets you listen to the complete sentence after answering"
+   ]
+  },
+  {
    "version": "v2.74.1",
    "date": "2026-11-20",
    "items": [

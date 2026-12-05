@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
-import 'package:psygames_flutter/shell/game_colors.dart';
+import 'package:psygames_flutter/shell/chrome_art.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
 
@@ -42,13 +42,25 @@ void main() {
       .color!;
 
   for (final b in Brightness.values) {
+    testWidgets('${b.name}: Russian labels stay in one line at 130%', (t) async {
+      await show(t, UiTemplate.aurora, b, width: 360, scale: 1.3);
+      for (final tab in NativeTabs.tabs) {
+        final item = find.byKey(ValueKey('native-tab-${tab.route}'));
+        final label = t.widget<Text>(find.descendant(of: item, matching: find.text(L.t(tab.labelKey))));
+        expect(t.getSize(item).height, greaterThanOrEqualTo(48));
+        expect(label.maxLines, 1);
+        expect(label.softWrap, isFalse);
+        expect(label.style!.fontSize, 12);
+      }
+      expect(t.takeException(), isNull);
+    });
 
-    testWidgets('${b.name}: «Аврора» — фон шаблона, активная оранжевая, прочие вторичным текстом', (t) async {
+    testWidgets('${b.name}: «Аврора» — читаемая подложка и золотое выделение', (t) async {
       await show(t, UiTemplate.aurora, b);
       final bar = t.widget<Container>(find.byKey(const ValueKey('native-tab-bar')));
       expect((bar.decoration! as BoxDecoration).image!.centerSlice, isNotNull);
       final activeLabel = t.widget<Text>(find.text(L.t('tabGames')));
-      expect(activeLabel.style!.color, GameColors.aurora(b).highlight);
+      expect(activeLabel.style!.color, AuroraChromeColors.of(t.element(find.text(L.t('tabGames')))).ink);
       expect(find.byType(Image), findsNWidgets(5));
       final widths = NativeTabs.tabs.map((tab) => t.getSize(find.byKey(ValueKey('native-tab-${tab.route}'))).width).toSet();
       expect(widths.length, 1, reason: 'five equal tap targets');
@@ -57,6 +69,8 @@ void main() {
       final underline = find.byKey(const ValueKey('native-tab-underline'));
       expect(underline, findsOneWidget);
       expect(find.descendant(of: find.byKey(const ValueKey('native-tab-/games')), matching: underline), findsOneWidget);
+      expect(find.byKey(const ValueKey('aurora-tab-readability-band')), findsOneWidget);
+      expect(find.byKey(const ValueKey('aurora-tab-active-outline')), findsOneWidget);
     });
 
     testWidgets('${b.name}: Classic — прежнее стекло и акцент профиля', (t) async {

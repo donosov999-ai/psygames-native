@@ -58,7 +58,12 @@ class TypingStats {
 }
 
 class TypingState {
-  TypingState._(this.pattern, this.marks, {required int Function() nowMs}) : _now = nowMs;
+  TypingState._(
+    this.pattern,
+    this.marks, {
+    required int Function() nowMs,
+    required this.punctuation,
+  }) : _now = nowMs;
 
   /// Плоский образец: строки соединены переводом строки.
   final String pattern;
@@ -67,6 +72,7 @@ class TypingState {
   final List<int> marks;
 
   final int Function() _now;
+  final bool Function(String) punctuation;
 
   int pos = 0;
   int errors = 0;
@@ -80,16 +86,23 @@ class TypingState {
   /// (он слышен паузой между словами), а пробел ПЕРЕД первым словом поставил тот
   /// же знак, которого человек не печатал. Без этого курсор вставал на пробел и
   /// партия запиралась на первом же символе.
-  factory TypingState.create(List<String> lines, {bool lenient = false, int Function()? nowMs}) {
+  factory TypingState.create(
+    List<String> lines, {
+    bool lenient = false,
+    int Function()? nowMs,
+    bool Function(String) punctuation = isPunct,
+  }) {
     final pattern = lines.join('\n');
     final st = TypingState._(
       pattern,
       List<int>.filled(pattern.length, Mark.pending),
       nowMs: nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
+      punctuation: punctuation,
     );
     if (lenient) {
       while (st.pos < pattern.length &&
-          (isPunct(pattern[st.pos]) || RegExp(r'\s').hasMatch(pattern[st.pos]))) {
+          (punctuation(pattern[st.pos]) ||
+              RegExp(r'\s').hasMatch(pattern[st.pos]))) {
         st.marks[st.pos] = Mark.correct;
         st.pos += 1;
       }
@@ -98,7 +111,7 @@ class TypingState {
   }
 
   void _skipPunct() {
-    while (pos < pattern.length && isPunct(pattern[pos])) {
+    while (pos < pattern.length && punctuation(pattern[pos])) {
       marks[pos] = Mark.correct;
       pos += 1;
     }

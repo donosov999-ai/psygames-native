@@ -9,6 +9,7 @@ import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 🔴 «ГИМНАСТИКА ДЛЯ ГЛАЗ»: ПОЛЕ ВО ВЕСЬ ЭКРАН И СТЕРЕОКАРТИНКИ (задача a72e77a1).
@@ -40,13 +41,13 @@ void main() {
     SessionReport.sink = null;
   });
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {ValueNotifier<WarmupStepInfo?>? workout}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: PauseScreen(state: state, flavor: PauseFlavor.eyeGym, engine: engine, copy: copy, clock: () => now),
-    ));
+    final game = PauseScreen(state: state, flavor: PauseFlavor.eyeGym, engine: engine, copy: copy, clock: () => now);
+    await tester.pumpWidget(MaterialApp(home: workout == null
+        ? game : WarmupStepFrame(info: workout, onSkip: () => true, child: game)));
     await tester.pump();
     await tester.pump();
   }
@@ -78,6 +79,8 @@ void main() {
     expect(find.byKey(const Key('field-only-pause')), findsOneWidget);
     expect(find.byKey(const Key('pause-pause')), findsNothing, reason: 'ряд значков под полем остался');
     expect(find.byKey(const Key('pause-restart')), findsNothing);
+    expect(find.byKey(const Key('warmup-position')), findsNothing);
+    expect(find.byKey(const Key('eye-gym-progress')).hitTestable(), findsOneWidget);
     expect(find.text(L.t('eyeGym')), findsNothing, reason: 'шапка с названием осталась над полем');
     final field = tester.getSize(find.byKey(const Key('game-field')));
     expect(field.height, greaterThan(800), reason: 'поле не во весь экран: ${field.height}');
@@ -85,6 +88,36 @@ void main() {
     final btn = tester.getRect(find.byKey(const Key('field-only-pause')));
     final instr = tester.getRect(find.byKey(const Key('pause-eye-instr')));
     expect(btn.overlaps(instr), isFalse, reason: 'кнопка паузы накрыла подпись: $btn / $instr');
+  });
+
+  testWidgets('eye workout puts the route above the field and retains skip below', (tester) async {
+    GamePreset.set({'wu': '1'});
+    tester.view.padding = const FakeViewPadding(top: 32, bottom: 20);
+    final workout = ValueNotifier<WarmupStepInfo?>(null);
+    addTearDown(workout.dispose);
+    await open(tester, workout: workout);
+    await at(tester, 1000);
+    expect(find.byKey(const Key('pause-eye')), findsOneWidget);
+    expect(find.byKey(const Key('pause-start')), findsNothing);
+    final local = find.byKey(const Key('eye-gym-progress')).hitTestable();
+    expect(local, findsOneWidget);
+    final before = tester.getRect(find.byKey(const Key('pause-eye-dot')));
+    workout.value = WarmupStepInfo.fromJson({
+      'active': true, 'idx': 1, 'total': 4, 'title': 'Гимнастика для глаз',
+      'playedSteps': [0],
+    });
+    await tester.pump();
+    expect(local, findsNothing);
+    expect(tester.getRect(find.byKey(const Key('pause-eye-dot'))), before);
+    final rail = tester.getRect(find.byKey(const Key('warmup-position')));
+    final field = tester.getRect(find.byKey(const Key('game-field')));
+    final instr = tester.getRect(find.byKey(const Key('pause-eye-instr')));
+    final skip = find.byKey(const Key('warmup-skip-step')).hitTestable();
+    expect(rail.top, 32);
+    expect(rail.bottom, field.top);
+    expect(rail.overlaps(instr), isFalse);
+    expect(tester.getRect(skip).top, greaterThan(rail.bottom));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('🔴 меню паузы держит подход: время не идёт, после «Продолжить» — идёт', (tester) async {

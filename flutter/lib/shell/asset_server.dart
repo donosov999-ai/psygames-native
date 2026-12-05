@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -20,7 +21,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 /// однажды окажется занят чужой программой, и приложение встретит человека
 /// белым экраном.
 class AssetServer {
-  AssetServer._(this._server, this.port);
+  AssetServer._(this._server, this.port, {this._offlineTest = false});
 
   /*
    * 🔴 iOS ОТБИРАЕТ СЛУШАЮЩИЙ СОКЕТ У ПРИЛОЖЕНИЯ В ФОНЕ — СЕРВЕР ОБЯЗАН ПОДНИМАТЬСЯ ЗАНОВО.
@@ -40,6 +41,7 @@ class AssetServer {
    */
   HttpServer _server;
   final int port;
+  final bool _offlineTest;
   bool _alive = true;
   bool _stopped = false;
   Future<bool>? _recovery;
@@ -99,6 +101,16 @@ class AssetServer {
     }
     final server = bound ?? await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final self = AssetServer._(server, server.port);
+    unawaited(self._serve());
+    return self;
+  }
+
+  /// Real bundled pages and routing, without using the app's persistent
+  /// WebView origin or allowing requests to external endpoints.
+  @visibleForTesting
+  static Future<AssetServer> startOfflineTest() async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final self = AssetServer._(server, server.port, offlineTest: true);
     unawaited(self._serve());
     return self;
   }
@@ -273,8 +285,31 @@ class AssetServer {
     if (kDebugMode) debugPrint('[раздача] ${req.uri.path} → $key (${data.length} б)');
     req.response.headers.contentType = _type(key);
     req.response.headers.set('Cache-Control', 'no-store');
-    req.response.add(data);
+    if (_offlineTest) {
+      req.response.headers.set('Content-Security-Policy',
+        "default-src 'self' data: blob:; "
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; "
+        "style-src 'self' 'unsafe-inline'; connect-src 'self'; "
+        "form-action 'none'; frame-src 'none'; object-src 'none'",
+      );
+    }
+    req.response.add(
+      (Platform.isIOS || Platform.isAndroid) && key.endsWith('.html')
+          ? markMobileDocument(data)
+          : data,
+    );
     await req.response.close();
+  }
+
+  /// The page must know before React mounts, not via a later WebView callback.
+  @visibleForTesting
+  static List<int> markMobileDocument(List<int> data) {
+    final html = utf8.decode(data);
+    final head = RegExp(r'<head\b[^>]*>', caseSensitive: false).firstMatch(html);
+    if (head == null) return data;
+    return utf8.encode(html.replaceRange(
+      head.end, head.end, '<meta name="psygames-mobile-shell" content="1">',
+    ));
   }
 
   /// Есть ли файл во ВЛОЖЕННОЙ сборке (а не на диске): пробам нужно знать, что

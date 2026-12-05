@@ -8,6 +8,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/lesson.dart';
@@ -17,6 +18,7 @@ import '../../shell/session_report.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../chess_common/board.dart';
+import '../chess_common/board_frame.dart';
 import 'game.dart';
 import 'ladder.dart';
 import 'lesson.dart';
@@ -74,6 +76,8 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
   KqCorpus? _corpus;
   String? _error;
   _Phase _phase = _Phase.config;
+  bool _settled = false;
+  bool _counted = false;
   KqRun? _run;
   int _runLevel = 1;
   KqResult? _last;
@@ -100,6 +104,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
       }
       final corpus = widget.corpus ?? await KqCorpus.load();
       if (!mounted) return;
+      _ladder.activateForCurrentScreen();
       setState(() => _corpus = corpus);
       if (GamePreset.autostart) _start();
     } catch (e) {
@@ -188,11 +193,14 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     };
     setState(() {
       _last = r;
+      _settled = false;
+      _counted = false;
       _phase = _Phase.done;
     });
     final difficulty = kqDifficulty(level);
+    var counted = false;
     if (r.passed) {
-      await ladder.win(
+      counted = await ladder.win(
         score: r.solved,
         timeSeconds: seconds,
         errors: r.total - r.solved,
@@ -221,7 +229,12 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
         details: details,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted && _phase == _Phase.done && identical(_last, r)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// 🔴 РАЗБОР — ДО ПАРТИИ: задача — та же, что раздаст «Начать».
@@ -258,6 +271,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     final corpus = _corpus;
     if (corpus == null) {
       return GameShell(
+        profilePlaySurface: true,
         title: L.t('knightsQueens'),
         onLesson: _openLesson,
         field: (context, h) => Center(
@@ -269,7 +283,16 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     }
     final run = _run;
     final playing = _phase == _Phase.playing && run != null;
+    final home = showPersonalGameHome(_phase == _Phase.config);
     return GameShell(
+      profilePlaySurface: true,
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('kq-start'), onTap: _start) : null,
+      levelMap: !home,
+      playLevel: (level) async {
+        _ladder.selectForSetup(level);
+        _start();
+      },
       title: L.t('knightsQueens'),
       onLesson: _openLesson,
       hud: [
@@ -291,7 +314,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          _Phase.config => _config(),
+          _Phase.config => _config(home),
           _Phase.playing => run == null ? const SizedBox.shrink() : _play(run, h),
           _Phase.done => _result(),
         },
@@ -347,12 +370,46 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     ]);
   }
 
-  Widget _config() {
+  Widget? _setupField() {
+    final corpus = _corpus!;
+    final level = _ladder.level;
+    final seed = ChessSetupField.exampleSeed(level);
+    final Widget field;
+    if (_mode == KqMode.queens) {
+      final puzzle = queensDeckFor(corpus, level, seed: seed).firstOrNull;
+      if (puzzle == null) return null;
+      field = KqBoardView.queens(
+        board: puzzle.board,
+        side: ChessSetupField.side,
+        keyPrefix: 'kq-setup',
+      );
+    } else {
+      final puzzle = toursDeckFor(corpus, level, seed: seed).firstOrNull;
+      if (puzzle == null) return null;
+      final board = puzzle.board;
+      field = KqBoardView.tour(
+        board: board,
+        path: [board.start],
+        side: ChessSetupField.side,
+        keyPrefix: 'kq-setup',
+      );
+    }
+    return ChessSetupField(key: const Key('kq-setup-field'), child: field);
+  }
+
+  Widget _config(bool home) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (home)
+            GameSetupLead.ranked(
+              slug: 'knights-queens', icon: Icons.grid_on, ladder: _ladder,
+              preview: _setupField(),
+              previewHeight: ChessSetupField.height,
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
           // Режим и «Начать» — сверху: на 320×568 длинное описание уводило кнопку
           // за край, и игра не начиналась без прокрутки (поймано пробой размера).
           SegmentedButton<KqMode>(
@@ -368,7 +425,10 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
               ),
             ],
             selected: {_mode},
-            onSelectionChanged: (s) => setState(() => _mode = s.first),
+            onSelectionChanged: (s) => setState(() {
+              _mode = s.first;
+              _ladder.activateForCurrentScreen();
+            }),
           ),
           const SizedBox(height: 16),
           Text(
@@ -377,7 +437,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
-          FilledButton(
+          if (!home) FilledButton(
             key: const Key('kq-start'),
             onPressed: _start,
             style: FilledButton.styleFrom(
@@ -437,11 +497,12 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
       builder: (context, box) {
         // Запас под текстами и рядом под доской; «Отменить», «Где ошибка», «Подсказка» ушли в
         // нижний тулбар каркаса (он сам вычитается из поля) — запас меньше на их ряд (48 + отступ).
-        final side = min(box.maxWidth - 16, fieldHeight - 170).clamp(
+        final side = min(box.maxWidth - 16, fieldHeight - 170 + ChessBoardFrame.labels).clamp(
           120.0,
           440.0,
         );
-        return Column(
+        final compact = box.maxHeight < 430;
+        return CenteredGameField.list(
           children: [
             Text(
               rule(),
@@ -449,7 +510,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: compact ? 2 : 6),
             SizedBox(
               width: side,
               child: LinearProgressIndicator(
@@ -463,7 +524,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
               '${left.toStringAsFixed(0)} ${L.t('secShort')} · ${run.step + 1}/${run.deckLength} · ${count()}',
               key: const Key('kq-count'),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: compact ? 2 : 6),
             if (queens != null)
               KqBoardView.queens(
                 board: queens.board,
@@ -483,7 +544,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
                 mistake: tour.mistakeCell,
                 onTap: (c) => _move(tour, () => tour.tap(c)),
               ),
-            const SizedBox(height: 8),
+            SizedBox(height: compact ? 4 : 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -534,17 +595,22 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
   Widget _result() {
     final r = _last;
     if (r == null) return const SizedBox.shrink();
-    return LevelResult(
+    return LevelResult.rankedRound(
       passed: r.passed,
-      level: GamePreset.isPreset ? null : _runLevel,
+      playedLevel: _runLevel,
+      ladder: _ladder,
+      countedWin: _counted,
+      settled: _settled,
+      personal: r.passed || r.failed,
+      reportTitle: L.t('done'),
       score: '${L.t('hud_correct')}: ${r.solved}/${r.total}',
       details: Text(
         L.f('solClean', {'n': '${r.clean}'}),
         key: const Key('kq-clean'),
         textAlign: TextAlign.center,
       ),
-      onNext: _start,
-      onSettings: () => setState(() => _phase = _Phase.config),
+      next: _start,
+      settings: () => setState(() => _phase = _Phase.config),
     );
   }
 }
@@ -567,6 +633,7 @@ class KqBoardView extends StatelessWidget {
     bool highlight = false,
     int? hint,
     int? mistake,
+    String keyPrefix = 'kq',
     void Function(int cell)? onTap,
   }) {
     final conflicts = board.conflicts;
@@ -587,7 +654,7 @@ class KqBoardView extends StatelessWidget {
             : i == hint
             ? const Color(0xFFE0A800)
             : null,
-        keyName: 'kq-${board.givens.contains(i) ? 'given' : board.placed.contains(i) ? 'queen' : 'sq'}-$i',
+        keyName: '$keyPrefix-${board.givens.contains(i) ? 'given' : board.placed.contains(i) ? 'queen' : 'sq'}-$i',
         child: board.queens.contains(i)
             ? ChessPieceImage(
                 type: 'Q',
@@ -606,6 +673,7 @@ class KqBoardView extends StatelessWidget {
     Set<int> targets = const {},
     int? hint,
     int? mistake,
+    String keyPrefix = 'kq',
     void Function(int cell)? onTap,
   }) {
     final order = {for (var k = 0; k < path.length; k++) path[k]: k + 1};
@@ -626,7 +694,7 @@ class KqBoardView extends StatelessWidget {
             : i == hint
             ? const Color(0xFFE0A800)
             : null,
-        keyName: 'kq-${order.containsKey(i) ? 'seen' : 'sq'}-$i',
+        keyName: '$keyPrefix-${order.containsKey(i) ? 'seen' : 'sq'}-$i',
         child: i == path.last
             ? ChessPieceImage(type: 'N', white: true, size: size * 0.8)
             : order.containsKey(i)
@@ -651,8 +719,12 @@ class KqBoardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = side / max(rows, cols);
-    return SizedBox(
+    final size = (side - ChessBoardFrame.labels) / max(rows, cols);
+    return ChessBoardFrame(
+      cellSize: size,
+      rows: rows,
+      cols: cols,
+      board: SizedBox(
       key: const Key('kq-board'),
       width: size * cols,
       height: size * rows,
@@ -670,6 +742,7 @@ class KqBoardView extends StatelessWidget {
               ],
             ),
         ],
+      ),
       ),
     );
   }

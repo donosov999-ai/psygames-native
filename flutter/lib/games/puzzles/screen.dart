@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
+import '../../shell/direction_pad.dart';
+import '../../shell/board_tile_style.dart';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
@@ -15,7 +18,10 @@ import '../../shell/generator/shadow.dart';
 import '../../shell/generator/store.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/puzzle_solution_preview.dart';
+import '../../shell/session_report.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/lesson.dart';
@@ -26,8 +32,10 @@ import 'recovery.dart';
 import 'lesson.dart';
 import 'ladder.dart';
 import 'step_title.dart';
+import 'sprite_atlas.dart';
 import 'undead_glyph.dart';
 import 'zoom.dart';
+import 'board_surface.dart';
 
 /// ГОЛОВОЛОМКИ ТЭТХЭМА на общем каркасе: один экран на все режимы.
 ///
@@ -91,10 +99,14 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   List<PuzzleStep> _steps = const [];
 
   PuzzleFrame _frame = const PuzzleFrame([], []);
+  Map<PuzzlePiece, ui.Image> _sprites = const {};
+  Map<int, PuzzleSpriteStamp> _spriteStamps = const {};
+  Rect? _viewport;
   List<List<int>> _palette = const [];
   ({int w, int h}) _size = (w: 0, h: 0);
   String _status = '';
   bool _won = false;
+  bool? _countedWin;
   String? _failure;
 
   /// Нужна панель восстановления: явный статус −1 («Заливка», «Угадай код»)
@@ -113,6 +125,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 
   /// Ступень, на которой розданы доска и партия: после победы лестница уже шагнула.
   int _dealLevel = 1;
+  final _attemptTime = GameAttemptTime();
 
   /*
    * 🔴 ТЕНЬ ГЕНЕРАТОРА НА ВСЕ 42 РЕЖИМА (звено 2 цепочки генератора, задача 543d853c).
@@ -148,7 +161,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 
   Future<void> _boot() async {
     await _prepareMode();
-    if (_failure != null) return;
+    if (!mounted || _failure != null) return;
+    if (_mode.engineName == 'Tents' || _mode.engineName == 'Undead') {
+      unawaited(_loadSprites());
+    }
     try {
       final engine = TathamEngine.openPlatform(path: widget.libraryPath);
       final index = engine.indexOf(_mode.engineName);
@@ -189,8 +205,21 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     }
   }
 
+  Future<void> _loadSprites() async {
+    final images = await loadPuzzleSprites(_mode.engineName);
+    if (!mounted) {
+      for (final image in images.values) {
+        image.dispose();
+      }
+      return;
+    }
+    setState(() => _sprites = images);
+  }
+
   /// Умеет ли движок решать ЭТУ игру — флаг берётся у автора, а не из нашего списка.
   bool _canSolve = false;
+  bool _solutionAvailable = false;
+  int _dealRevision = 0;
 
   /// Шаги разбора ЭТОЙ раздачи. Пусто — разбора нет, и кнопки тоже.
   List<LessonStep> _lessonSteps = const [];
@@ -212,6 +241,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (steps.isEmpty) return;
     LessonUsed.mark();
     final base = engine.draw();
+    final surface = _surfaceColours(context);
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: _mode.title,
@@ -225,11 +255,17 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
             for (var i = 0; i < shown && i < steps.length; i++)
               ...(steps[i].payload as List<String>),
           ];
+          final frame = PuzzleFrame.parse(lines);
           return CustomPaint(
             size: Size(side, side),
             painter: PuzzlePainter(
-              frame: PuzzleFrame.parse(lines),
+              frame: frame,
+              sprites: _sprites,
+              spriteStamps: puzzleSpriteStamps(frame, _mode.engineName),
               palette: _palette,
+              surfaceColours: surface,
+              numberedTileMode: _numberedTileMode,
+              numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),
               engineSize: _size,
               background: Theme.of(context).colorScheme.surface,
             ),
@@ -247,7 +283,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     LessonUsed.reset();   // новая доска — партия снова зачётная
     final at = (_ladder.level - 1).clamp(0, _steps.length - 1);
     final step = _steps[at];
+    _dealRevision++;
+    _solutionAvailable = false;
+    _lessonSteps = const [];
     _solverUsed = false;
+    _countedWin = null;
+    _ladder.startIndependentAttempt();
     _lost = false;
     _resultRecorded = false;
     _reviewAfterLoss = false;
@@ -259,6 +300,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       _shadow?.recordDeal(level: _dealLevel, given: _given!, pool: _genPool, mode: Leniency.normal);
     }
     final ok = engine.start(_gameIndex, step.params, widget.seed ?? DateTime.now().millisecondsSinceEpoch % 100000);
+    if (ok) _attemptTime.restart();
     // Новая доска — незаконченный жест прошлой не держит ввод: иначе следующее нажатие
     // отбрасывалось бы (`_press` ждёт `_pointer == null`).
     _pointer = null;
@@ -269,11 +311,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       if (ok) {
         _palette = engine.colours;
         _size = engine.size;
+        _viewport = null;
         _zoom.reset();   // новая доска — другого размера: вид с начала
       }
     });
     _refresh();
-    _prepareLesson();
+    if (ok) _prepareLesson();
   }
 
   /// Посчитать разбор для нынешней раздачи.
@@ -284,9 +327,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   Future<void> _prepareLesson() async {
     final engine = _engine;
     if (engine == null || _gameIndex < 0) return;
-    final moves = _canSolve
-        ? await TathamLesson(engine, canSolve: true, gameName: _mode.engineName).steps()
-        : const <LessonStep>[];
+    final revision = _dealRevision;
+    final lesson = TathamLesson(engine, canSolve: _canSolve, gameName: _mode.engineName);
+    final moves = await lesson.steps();
     // 🔴 РАЗБОР НАЧИНАЕТСЯ С ПРАВИЛА, ЕСЛИ У РЕЖИМА ЕСТЬ ПОЛНАЯ СПРАВКА (отзыв ab1e8434, 10.10:
     // «в учителе непонятно ничего, что за игра»). Решатель движка про игру не знает ничего и
     // показывал ходы без единого слова о правилах. Первый шаг — сама справка, доска ещё пустая.
@@ -294,7 +337,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     final steps = moves.isEmpty || help == null
         ? moves
         : [LessonStep(text: L.t(help), payload: const <String>[]), ...moves];
-    if (mounted) setState(() => _lessonSteps = steps);
+    if (mounted && revision == _dealRevision) {
+      setState(() {
+        _lessonSteps = steps;
+        _solutionAvailable = lesson.solutionAvailable;
+      });
+    }
   }
 
   void _showAnswer(bool right) {
@@ -308,9 +356,15 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (engine == null) return;
     final frame = PuzzleFrame.parse(engine.draw());
     final status = engine.status;
-    final finished = status != 0 && !_resultRecorded;
+    final finished = status != 0 && !_resultRecorded && !_solverUsed;
     setState(() {
       _frame = frame;
+      _spriteStamps = puzzleSpriteStamps(frame, _mode.engineName);
+      // Rectangles has a decorative ¾-tile C border on each side. Trim that
+      // whitespace once, keeping the outer grid and the same hit transform.
+      if (const {'Undead', 'Dominosa', 'Rectangles'}.contains(_mode.engineName)) {
+        _viewport ??= puzzleInkBounds(frame, _size);
+      }
       _status = engine.statusText;
       _won = status == 1;
       // Some Tatham games intentionally keep status 0 after a dead end, to
@@ -327,21 +381,24 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   /// Конец партии: одна запись на исход — с тем, что в вебе (`puzzles.tsx`): тип
   /// `puzzles`, режим, трудность `<режим>-<ступень>`, решатель в подробностях.
   void _finish({required bool won}) {
-    // Разбор («Показать решение» или плеер разбора) — третье состояние: партия пишется,
-    // ступень не двигается ни вверх, ни вниз. Флаг разбора читается ДО win/fail: лестница
-    // его сбрасывает.
-    if (_solverUsed) LessonUsed.mark();
+    _attemptTime.stop();
+    final timeSeconds = _attemptTime.seconds;
+    // Плеер разбора и полный показ решения не один сценарий: полный показ
+    // останавливает попытку до этой точки.
     final assisted = LessonUsed.inRound;
     final details = <String, Object?>{
       'level': _dealLevel,
       'mode': _mode.engineName,
-      'solver_used': _solverUsed,
+      'solver_used': false,
     };
     final difficulty = '${_mode.engineName}-$_dealLevel';
     if (won) {
-      unawaited(_ladder.win(difficulty: difficulty, details: details));
+      final attempt = _eventId;
+      unawaited(_ladder.win(timeSeconds: timeSeconds, difficulty: difficulty, details: details).then((counted) {
+        if (mounted && attempt == _eventId) setState(() => _countedWin = counted);
+      }));
     } else {
-      unawaited(_ladder.fail(difficulty: difficulty, details: details));
+      unawaited(_ladder.fail(timeSeconds: timeSeconds, difficulty: difficulty, details: details));
     }
     final given = _given;
     if (given != null && !GamePreset.isPreset) {
@@ -405,6 +462,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   void dispose() {
     _holdTimer?.cancel();
     unawaited(_feedback.dispose());
+    for (final image in _sprites.values) {
+      image.dispose();
+    }
     super.dispose();
   }
 
@@ -481,7 +541,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   }
 
   /// Точка касания в коробке → точка холста движка, через масштаб вида.
-  ({int x, int y}) _at(Offset local, Size box) => toEngine(_zoom.toBoard(local), box, _size);
+  ({int x, int y}) _at(Offset local, Size box) =>
+      toEngine(_zoom.toBoard(local), box, _size, viewport: _viewport);
 
   void _press(int pointer, Offset at, Size widgetSize, {int mouseButtons = 0}) {
     final engine = _engine;
@@ -561,10 +622,39 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 
   void _solve() {
     final engine = _engine;
-    if (engine == null || _won || _lost) return;
+    if (engine == null || !_solutionAvailable || _won || _lost || _solverUsed) return;
+    if (!engine.solve()) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(L.t('puzzleSolutionUnavailable'))));
+      return;
+    }
     _solverUsed = true;
-    engine.solve();
+    _ladder.showSolutionForReview();
     _refresh();
+    // Keep standalone analysis history but don't send a workout completion or
+    // a transit outcome. In those modes the user can still play this step.
+    final launch = SessionLaunch.capture();
+    if (launch.isWarmup || launch.isTransit) return;
+    unawaited(SessionReport.send(
+      launch: launch,
+      gameType: 'puzzles',
+      score: 0,
+      timeSeconds: 0,
+      difficulty: '${_mode.engineName}-$_dealLevel',
+      mode: _mode.engineName,
+      details: {
+        'level': _dealLevel,
+        'mode': _mode.engineName,
+        'solver_used': true,
+        'passed': false,
+        'lesson': true,
+      },
+    ));
+    final given = _given;
+    if (given != null && !GamePreset.isPreset) {
+      _shadow?.recordOutcome(given: given, outcome: Outcome.assisted, eventId: _eventId);
+    }
   }
 
   /// Клетка ступени на экране мельче [smallCellPt]: ширина доски на число столбцов.
@@ -573,6 +663,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (cols == null || cols <= 0) return true;
     return _boardBox.width > 0 && _boardBox.width / cols < smallCellPt;
   }
+
+  NumberedTileMode? get _numberedTileMode =>
+      puzzleNumberedTiles(_mode.engineName);
+
+  Map<int, Color> _surfaceColours(BuildContext context) =>
+      puzzleSurfaceColours(context, _mode.engineName);
 
   @override
   Widget build(BuildContext context) {
@@ -585,9 +681,36 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     // Ступень РАЗДАЧИ, а не лестницы: победа поднимает лестницу сразу, и шапка с выбором масштаба
     // брали бы следующую доску над решённой (тот же дефект, что [_endLevel] у соседей, 21.10).
     final step = _steps[(_dealLevel - 1).clamp(0, _steps.length - 1)];
+    final region = _mode.engineName == 'Palisade'
+        ? RegExp(r'^([0-9]+)x([0-9]+)n([0-9]+)$').firstMatch(step.params)
+        : null;
+    final directions = _mode.arrows
+        ? DirectionControlsPreference(widget.state, _mode.levelKey, defaultVisible: _mode.directionControlsDefault)
+        : null;
+    final secondKey = _mode.touchSecondKey;
+    final rotateUnderBoard = _mode.engineName == 'Twiddle' && secondKey != null;
+    const rotationRowHeight = 56.0;
+    final surface = _surfaceColours(context);
+
+    Widget toolbar(bool shown) => _Toolbar(
+          mode: _mode,
+          params: step.params,
+          reviewAfterLoss: _reviewAfterLoss,
+          status: _status,
+          moved: (_engine?.statePos ?? 0) > _dealPos,
+          palette: _palette,
+          sprites: _sprites,
+          onDigit: _digit,
+          onArrow: _arrow,
+          onDiagonal: _diagonal,
+          onPick: _pick,
+          showDirections: shown,
+        );
 
     return GameShell(
       title: _mode.title,
+      directionControls: directions,
+      profilePlaySurface: true,
       /*
        * 🔴 КНОПКА ЕСТЬ ТОЛЬКО ТАМ, ГДЕ РАЗБОР ДЕЙСТВИТЕЛЬНО ПОЛУЧИЛСЯ.
        *
@@ -604,8 +727,22 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
           ? null
           : () => showGameRules(context, title: _mode.title, ruleKey: _mode.rulesKey!),
       hud: [
-        HudItem(label: L.t('puzzleHudLevel'), value: '$_dealLevel/${_steps.length}', icon: Icons.trending_up),
-        HudItem(label: L.t('puzzleHudBoard'), value: stepTitle(step), icon: Icons.grid_on),
+        HudItem(
+          label: L.t('puzzleHudLevel'),
+          value: '$_dealLevel/${_steps.length}',
+          widthSample: '88/88',
+          icon: Icons.trending_up,
+          priority: HudPriority.essential,
+        ),
+        HudItem(
+          label: L.t('puzzleHudBoard'),
+          value: region == null ? stepTitle(step) : L.f('puzzlePalisadeBoardHud', {
+            'w': region[1]!, 'h': region[2]!, 'size': region[3]!,
+          }),
+          displayValue: region == null ? null : '${region[1]}×${region[2]} · ${region[3]}',
+          widthSample: region == null ? stepTitle(step) : null,
+          icon: Icons.grid_on,
+        ),
       ],
       field: (context, height) {
         if (_failure != null) return Center(child: Text(_failure!));
@@ -636,8 +773,15 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
              * стороны.
              */
             final boxW = c.maxWidth - 8;
-            final boxH = height - 8;
+            final boxH = height - 8 - (rotateUnderBoard ? rotationRowHeight : 0);
             final ew = _size.w, eh = _size.h;
+            final compactClues = _mode.engineName == 'Pattern';
+            final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
+            if (compactClues || rotateUnderBoard) {
+              _viewport ??= puzzleInkBounds(
+                _frame, _size, compactRowClues: compactClues, fontFamily: fontFamily,
+              );
+            }
             final Size size;
             if (boxW <= 0 || boxH <= 0) {
               size = Size.zero;
@@ -646,8 +790,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
               final side = boxW < boxH ? boxW : boxH;
               size = Size(side, side);
             } else {
-              final k = (boxW / ew) < (boxH / eh) ? boxW / ew : boxH / eh;
-              size = Size(ew * k, eh * k);
+              size = PuzzleViewport.fit(Size(boxW, boxH), _size, _viewport).visibleSize;
             }
             if (size != _boardBox) {
               _boardBox = size;
@@ -656,8 +799,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                 if (mounted) setState(() {});
               });
             }
-            return Center(
-              child: AnswerMark(
+            final board = AnswerMark(
                 feedback: _feedback,
                 value: 'board',
                 radius: 8,
@@ -683,15 +825,43 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                           painter: PuzzlePainter(
                             frame: _frame,
                             palette: _palette,
+                            sprites: _sprites,
+                            spriteStamps: _spriteStamps,
+                            surfaceColours: surface,
+                            numberedTileMode: _numberedTileMode,
+                            numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),
                             engineSize: _size,
+                            viewport: _viewport,
+                            compactRowClues: compactClues,
                             background: Theme.of(context).colorScheme.surface,
+                            fontFamily: fontFamily,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+            );
+            return Center(
+              child: _solverUsed ? IgnorePointer(child: board) : rotateUnderBoard
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [
+                      board,
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        height: rotationRowHeight - 6,
+                        child: SegmentedButton<bool>(
+                          key: const Key('twiddle-rotation-choice'),
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment(value: false, label: Text(L.t('a11yLeft')), icon: const Icon(Icons.rotate_left)),
+                            ButtonSegment(value: true, label: Text(L.t('a11yRight')), icon: const Icon(Icons.rotate_right)),
+                          ],
+                          selected: {_second},
+                          onSelectionChanged: _won || _lost ? null : (value) => setState(() => _second = value.single),
+                        ),
+                      ),
+                    ])
+                  : board,
             );
           },
         );
@@ -710,42 +880,92 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
           ),
         // Второе действие — у 30 режимов из 42 (флажок, крестик, карандаш…). Подпись —
         // что кнопка делает В ЭТОЙ игре, ключ из карточки режима (как в вебе).
-        if (_mode.secondKey != null)
+        if (secondKey != null && !rotateUnderBoard)
           AuxAction(
             key: const Key('puzzle-second-action'),
             icon: Icons.swap_horiz,
-            label: L.t(_mode.secondKey!),
+            label: L.t(secondKey),
             active: _second,
             onPressed: _won ? null : () => setState(() => _second = !_second),
           ),
-        AuxAction(
-          icon: Icons.lightbulb_outline,
-          label: L.t('puzzleShowSolution'),
-          tint: const Color(0xFFB45309),
-          onPressed: _won || _lost ? null : _solve,
-        ),
+        if (_solutionAvailable)
+          AuxAction(
+            key: const Key('puzzle-show-solution'),
+            icon: Icons.lightbulb_outline,
+            label: L.t('puzzleShowSolution'),
+            tint: const Color(0xFFB45309),
+            onPressed: _won || _lost || _solverUsed ? null : _solve,
+          ),
       ]),
-      toolbar: _Toolbar(
-        mode: _mode,
-        params: step.params,
-        won: _won,
-        lost: _lost,
-        reviewAfterLoss: _reviewAfterLoss,
-        status: _status,
-        moved: (_engine?.statePos ?? 0) > _dealPos,
-        palette: _palette,
-        onDigit: _digit,
-        onArrow: _arrow,
-        onDiagonal: _diagonal,
-        onPick: _pick,
-        onNext: () {
-          _deal();
-        },
-      ),
+      toolbar: _solverUsed
+          ? PuzzleSolutionRetry(onRetry: _deal)
+          : (_won || _lost ? _outcomeBar() : (directions?.watch(toolbar) ?? toolbar(false))),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _deal),
       ],
     );
+  }
+
+  Widget _outcomeBar() {
+    final owned = GamePreset.isWarmup || GamePreset.isTransit;
+    if (_lost) {
+      final moves = RegExp(r'(\d+)\s*/\s*(\d+)').firstMatch(_status);
+      final summary = _mode.engineName == 'Flood' && moves != null
+          ? L.f('puzzleFloodLimit', {'moves': moves.group(1)!, 'limit': moves.group(2)!})
+          : L.t('puzzleRoundLost');
+      if (!owned) {
+        return LevelResult.adapt(
+          key: const Key('puzzle-loss'),
+          LevelOutcomeAdapter(
+            passed: false,
+            playedLevel: _dealLevel,
+            advanceLadder: _ladder,
+            layout: GameOutcomeLayout.inline,
+            score: summary,
+            nextKey: const Key('puzzle-retry'),
+            playNext: _deal,
+          ),
+        );
+      }
+      return LevelResult.adapt(
+        key: const Key('puzzle-loss'),
+        ReportOutcomeAdapter(
+          layout: GameOutcomeLayout.inline,
+          title: summary,
+          action: GameResultAction(
+            key: const Key('puzzle-retry'),
+            label: L.t('retry'),
+            icon: Icons.refresh,
+            onTap: _deal,
+          ),
+        ),
+      );
+    }
+    if (_reviewAfterLoss || owned || _countedWin == false) {
+      final retry = _reviewAfterLoss || !owned;
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        layout: GameOutcomeLayout.inline,
+        title: _reviewAfterLoss ? L.t('puzzleLossReview') : L.t('done'),
+        action: GameResultAction(
+          key: const Key('next'),
+          label: retry ? L.t('retry') : L.t('puzzleNextLevel'),
+          icon: Icons.arrow_forward,
+          onTap: _deal,
+        ),
+      ));
+    }
+    if (_countedWin == null) return const SizedBox.shrink();
+    final advanced = _ladder.lastUnlock?.from == _dealLevel;
+    return LevelResult.adapt(LevelOutcomeAdapter(
+      layout: GameOutcomeLayout.inline,
+      passed: true,
+      playedLevel: _dealLevel,
+      advanceLadder: _ladder,
+      nextKey: const Key('next'),
+      playNext: _deal,
+      nextLabel: advanced ? L.t('puzzleNextLevel') : null,
+      auto: advanced,
+    ));
   }
 }
 
@@ -778,30 +998,27 @@ int puzzleKeyCount(PuzzleMode mode, String params) {
   return first == null ? 9 : int.parse(first.group(1)!);
 }
 
-/// Липкий низ: ряд клавиш режима (у «Нежити» они подписаны чудовищами) и победа.
+/// Липкий низ: ряд клавиш режима (у «Нежити» они подписаны чудовищами).
 class _Toolbar extends StatelessWidget {
   const _Toolbar({
     required this.mode,
     required this.params,
-    required this.won,
-    required this.lost,
     required this.reviewAfterLoss,
     required this.status,
     this.moved = true,
     this.palette = const [],
+    this.sprites = const {},
     required this.onDigit,
     required this.onArrow,
     required this.onDiagonal,
     required this.onPick,
-    required this.onNext,
+    required this.showDirections,
   });
 
   final PuzzleMode mode;
 
   /// Параметры ТЕКУЩЕЙ ступени — по ним считается ряд клавиш.
   final String params;
-  final bool won;
-  final bool lost;
   final bool reviewAfterLoss;
   final String status;
 
@@ -810,31 +1027,28 @@ class _Toolbar extends StatelessWidget {
 
   /// Палитра движка — клавиши «Нежити» рисуют чудовищ теми же цветами, что доска.
   final List<List<int>> palette;
+  final Map<PuzzlePiece, ui.Image> sprites;
   final void Function(int) onDigit;
   final void Function(int side) onArrow;
   final void Function(String digit) onDiagonal;
   final void Function({bool second}) onPick;
-  final VoidCallback onNext;
+  final bool showDirections;
 
   int get _keys => puzzleKeyCount(mode, params);
 
-  /*
-   * 🔴 СТРЕЛКИ И «ВЗЯТЬ» — НАД РЯДОМ КЛАВИШ, КАК В ВЕБЕ (puzzles.tsx: крестовина и команды выбора).
-   * Замер 01.10.2026: в modes.json признаки лежали (arrows 16 режимов, eightWays 1, pick 12,
-   * pickSecond 6), а нативный экран их не читал — «Куб» и «Инерция», где автор принимает
-   * ТОЛЬКО стрелки, не играли вовсе; у «Распутай», «Колышек», «Карты» не было «Взять».
-   */
+  // Cursor actions are an alternate way to play. Hiding the pad hides its
+  // cursor-only commands, not the direct-touch actions in the game toolbar.
   @override
   Widget build(BuildContext context) {
     final panel = _main(context);
-    final main = reviewAfterLoss && !won && !lost
+    final main = reviewAfterLoss
         ? Column(mainAxisSize: MainAxisSize.min, children: [
             Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(L.t('puzzleLossReview'), textAlign: TextAlign.center)),
             panel,
           ])
         : panel;
-    if (won || lost || (!mode.arrows && !mode.pick)) return main;
+    if (!showDirections && (mode.arrows || !mode.pick)) return main;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -845,36 +1059,6 @@ class _Toolbar extends StatelessWidget {
   }
 
   Widget _main(BuildContext context) {
-    if (lost) {
-      final moves = RegExp(r'(\d+)\s*/\s*(\d+)').firstMatch(status);
-      final summary = mode.engineName == 'Flood' && moves != null
-          ? L.f('puzzleFloodLimit', {'moves': moves.group(1)!, 'limit': moves.group(2)!})
-          : L.t('puzzleRoundLost');
-      return Padding(
-        key: const Key('puzzle-loss'),
-        padding: const EdgeInsets.all(12),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(summary, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 8),
-          FilledButton.icon(key: const Key('puzzle-retry'), onPressed: onNext,
-              icon: const Icon(Icons.refresh), label: Text(L.t('retry'))),
-        ]),
-      );
-    }
-    if (won) {
-      return Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (reviewAfterLoss) Text(L.t('puzzleLossReview'), textAlign: TextAlign.center),
-          FilledButton.icon(
-          key: const Key('next'),
-          onPressed: onNext,
-          icon: const Icon(Icons.arrow_forward),
-          label: Text(reviewAfterLoss ? L.t('retry') : L.t('puzzleNextLevel')),
-        ),
-        ]),
-      );
-    }
     if (!mode.digits) {
       // Singles: ввод только тычками, ряд клавиш был бы обманом.
       // Там, где касание не делает ничего, — подсказка «тяни» (веб, `ТОЛЬКО_ПРОТЯЖКА`):
@@ -931,6 +1115,7 @@ class _Toolbar extends StatelessWidget {
                                     key: Key('undead-glyph-$v'),
                                     monster: undeadMonsterForKey(v),
                                     palette: palette,
+                                    sprite: sprites[undeadPiece(undeadMonsterForKey(v))],
                                   ),
                                 ),
                               )
@@ -964,42 +1149,27 @@ class _CursorPad extends StatelessWidget {
   final void Function(String digit) onDiagonal;
   final void Function({bool second}) onPick;
 
-  static const _size = 44.0;
-
-  Widget _btn(String key, IconData icon, VoidCallback onTap) => SizedBox(
-        width: _size,
-        height: _size,
-        child: IconButton.filledTonal(
-          key: Key(key),
-          padding: EdgeInsets.zero,
-          onPressed: onTap,
-          icon: Icon(icon),
-        ),
+  DirectionPadAction _btn(String key, VoidCallback onTap) => DirectionPadAction(
+        key: Key(key),
+        onPressed: onTap,
       );
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(width: 6, height: 6);
-    final up = _btn('cursor-up', Icons.arrow_upward, () => onArrow(0));
-    final down = _btn('cursor-down', Icons.arrow_downward, () => onArrow(1));
-    final left = _btn('cursor-left', Icons.arrow_back, () => onArrow(2));
-    final right = _btn('cursor-right', Icons.arrow_forward, () => onArrow(3));
-    Widget? cross;
-    if (mode.arrows && mode.eightWays) {
-      // Восемь направлений сеткой 3×3: диагонали — по своим углам, середина пустая.
-      Widget row(List<Widget> c) => Row(mainAxisSize: MainAxisSize.min, children: c);
-      cross = Column(mainAxisSize: MainAxisSize.min, children: [
-        row([_btn('cursor-up-left', Icons.north_west, () => onDiagonal('7')), gap, up, gap,
-            _btn('cursor-up-right', Icons.north_east, () => onDiagonal('9'))]),
-        gap,
-        row([left, gap, const SizedBox(width: _size, height: _size), gap, right]),
-        gap,
-        row([_btn('cursor-down-left', Icons.south_west, () => onDiagonal('1')), gap, down, gap,
-            _btn('cursor-down-right', Icons.south_east, () => onDiagonal('3'))]),
-      ]);
-    } else if (mode.arrows) {
-      cross = Row(mainAxisSize: MainAxisSize.min, children: [left, gap, up, gap, down, gap, right]);
-    }
+    final cross = mode.arrows ? DirectionPad(slots: {
+      PadDirection.up: _btn('cursor-up', () => onArrow(0)),
+      PadDirection.down: _btn('cursor-down', () => onArrow(1)),
+      PadDirection.left: _btn('cursor-left', () => onArrow(2)),
+      PadDirection.right: _btn('cursor-right', () => onArrow(3)),
+      if (mode.eightWays)
+        for (final (direction, id, digit) in const [
+          (PadDirection.upLeft, 'up-left', '7'),
+          (PadDirection.upRight, 'up-right', '9'),
+          (PadDirection.downLeft, 'down-left', '1'),
+          (PadDirection.downRight, 'down-right', '3'),
+        ])
+          direction: _btn('cursor-$id', () => onDiagonal(digit)),
+    }) : null;
     final secondLabel = mode.secondPickKey ?? mode.secondKey ?? 'puzzleSecondAction';
     return Padding(
       padding: const EdgeInsets.only(top: 6),

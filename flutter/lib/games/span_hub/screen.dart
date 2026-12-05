@@ -27,5 +27,6 @@ class SpanHubScreen extends StatelessWidget {
         icon: hubIcon('albums'),
         gradient: const [Color(0xFF0EA5E9), Color(0xFF10B981)],
         isNative: isNative,
+        nativeModeSuites: const {'suite_positions'},
       );
 }

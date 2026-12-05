@@ -9,6 +9,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/setup_controls.dart';
 import 'support/boss_probe.dart';
 
 /// ПАРТИЯ В «ТОРМОЖЕНИЕ» ИГРАЕТСЯ НАЖАТИЯМИ.
@@ -283,14 +284,14 @@ void main() {
     expect(tester.widget<ChoiceChip>(find.byKey(const Key('inhibition-mode-go_no_go'))).selected, isTrue);
     expect(find.text(L.t('inhibitionGngHint')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('inhibition-mode-stop_signal')));
+    await tapSetupControl(tester, find.byKey(const Key('inhibition-mode-stop_signal')));
     await tester.pumpAndSettle();
     expect(tester.widget<ChoiceChip>(find.byKey(const Key('inhibition-mode-stop_signal'))).selected, isTrue);
     expect(find.text(L.t('inhibitionSsHint')), findsOneWidget, reason: 'правило не сменилось вместе с парадигмой');
     final params = (find.byKey(const Key('inhibition-params')).evaluate().first.widget as Text).data!;
     expect(params.contains('${InhibitionLevel.of(1).ssdMs}'), isTrue, reason: 'у стоп-сигнала своя строка параметров: $params');
 
-    await tester.tap(find.byKey(const Key('inhibition-mode-mixed')));
+    await tapSetupControl(tester, find.byKey(const Key('inhibition-mode-mixed')));
     await tester.pumpAndSettle();
     expect(find.text(L.t('inhibitionMixedHint')), findsOneWidget);
     // Выбранная парадигма доезжает в партию: в миксе первой пробой идёт либо Go/No-Go, либо стоп-сигнал,

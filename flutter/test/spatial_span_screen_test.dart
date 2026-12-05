@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/spatial_span/model.dart';
 import 'package:psygames_flutter/games/spatial_span/screen.dart';
 import 'package:psygames_flutter/shell/ability_wallet.dart';
@@ -64,6 +66,26 @@ void main() {
     }
     return seen;
   }
+
+  testWidgets('a passive sample matches the level grid without consuming the live deal', (tester) async {
+    await boot(tester, random: Random(42), size: const Size(320, 568));
+    final params = levelParams(1);
+    final sample = SpatialSpanGame(level: 1, random: Random(113))..deal(params.startSpan);
+    final preview = find.byKey(const Key('spatial-span-setup-1'));
+    final first = find.byKey(Key('spatial-span-setup-cell-${sample.sequence.first}'));
+    final tile = tester.widget<Material>(first);
+    expect(preview, findsOneWidget);
+    expect(tile.color, Theme.of(tester.element(first)).colorScheme.primary);
+    expect(tester.widget<InkWell>(find.descendant(of: first, matching: find.byType(InkWell))).onTap, isNull);
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.widget<Material>(first).color, tile.color);
+    expect(find.byKey(const Key('клетка0')), findsNothing);
+    await tester.tap(find.byKey(const Key('показать-ряд')));
+    await tester.pump();
+    expect(preview, findsNothing);
+    final live = SpatialSpanGame(level: 1, random: Random(42))..deal(params.startSpan);
+    expect(await watchFlashes(tester, params.cells), live.sequence);
+  });
 
   testWidgets('🔴 ряд вспыхивает, ответ задом наперёд растит длину', (tester) async {
     await boot(tester, random: Random(42));
@@ -149,7 +171,7 @@ void main() {
       (tester) async {
     await reboot(tester, {AbilityWallet.key: wallet});
     expect(find.byKey(const Key('practice-run-switch')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('practice-run-switch')));
+    await tapSetupControl(tester, find.byKey(const Key('practice-run-switch')));
     await tester.pump();
     await playPassedRound(tester);
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'партия кончилась');
@@ -168,6 +190,9 @@ void main() {
 
   testWidgets('🔴 доска берёт сторону у поля: на 360×640 сетка целиком в кадре', (tester) async {
     await boot(tester, random: Random(3), size: const Size(360, 640));
+    expect(find.byKey(const Key('клетка0')), findsNothing);
+    await tester.tap(find.byKey(const Key('показать-ряд')));
+    await tester.pump();
     expect(tester.takeException(), isNull);
     final first = tester.getRect(find.byKey(const Key('клетка0')));
     final last = tester.getRect(find.byKey(const Key('клетка15')));

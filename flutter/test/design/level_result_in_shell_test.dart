@@ -22,13 +22,32 @@ const _ownMeaning = <String, String>{
 };
 
 final _pattern = RegExp(r"L\.t\('(nextLabel|nextNow)'\)");
+// These keyed actions advance a card, or advance a host-owned exercise using
+// the shared report. Any other next-label match in those games still fails.
+final _nextCard = {
+  'lib/games/cloze/screen.dart': RegExp(
+    r"key: const Key\('cloze-next'\),\s*onPressed: _finishing \? null : _continueAfterReview,\s*child: Text\(L\.t\('nextLabel'\)\)",
+  ),
+  'lib/games/vocab_srs/screen.dart': RegExp(
+    r"key: const Key\('vocab-next-card'\),\s*onPressed: _advanceCard,\s*child: Text\(L\.t\('nextLabel'\)\)",
+  ),
+  'lib/games/kids_sort/screen.dart': RegExp(
+    r"LevelResult\.adapt\(ReportOutcomeAdapter\([\s\S]*?action: GameResultAction\(\s*"
+    r"key: const ValueKey\('ks-next'\),\s*onTap: _finishing \? null : _next,\s*"
+    r"icon: Icons\.arrow_forward,\s*label: s\.passed \? L\.t\('nextLabel'\) : L\.t\('retry'\)",
+  ),
+};
 
 void main() {
   test('🔴 своего экрана итога со «Следующий» нет ни у одной игры вне храповика', () {
     final own = <String>{};
     for (final f in Directory('lib/games').listSync(recursive: true).whereType<File>()) {
       if (!f.path.endsWith('.dart')) continue;
-      if (_pattern.hasMatch(f.readAsStringSync())) own.add(f.path.split('/')[2]);
+      final p = f.path.replaceAll(r'\', '/');
+      final src = f.readAsStringSync();
+      final roundAction = _nextCard[p];
+      final results = roundAction == null ? src : src.replaceFirst(roundAction, '');
+      if (_pattern.hasMatch(results)) own.add(p.split('/')[2]);
     }
     final fresh = own.difference(remaining).difference(_ownMeaning.keys.toSet());
     expect(fresh, isEmpty, reason: 'итог уровня — LevelResult каркаса, не свой экран со «Следующий»');

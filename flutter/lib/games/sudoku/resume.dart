@@ -21,6 +21,8 @@
 /// лестницы. Пилот генератора и малыши не сохраняются.
 library;
 
+import 'rules.dart';
+
 /// Версия снимка — та же, что у веба (`SUDOKU_RESUME_V`).
 const sudokuResumeVersion = 4;
 
@@ -148,6 +150,7 @@ class SudokuResumed {
     required this.colors,
     required this.marks,
     required this.geometry,
+    required this.boardGeometry,
     required this.errors,
     required this.hintUses,
     required this.backtracks,
@@ -165,6 +168,7 @@ class SudokuResumed {
   final List<List<int>> puzzle, solution, grid, colors, marks;
   final List<List<bool>> given;
   final Map<String, Object?> geometry;
+  final BoardGeometry boardGeometry;
   final int errors, hintUses, backtracks, elapsed;
   final List<SudokuResumeMove> moves;
   final bool answersRevealed;
@@ -206,13 +210,34 @@ SudokuResumed? sudokuFromSnapshot(Map<String, Object?> s, {String mode = 'levels
   // Пометки и цвет: битое — пусто (потерять пометки не страшно, уронить партию — страшно).
   final empty = [for (var r = 0; r < n; r++) List<int>.filled(n, 0)];
   final moves = <SudokuResumeMove>[];
-  for (final m in ((s['history'] as Map?)?['past'] as List?) ?? const []) {
+  final history = s['history'];
+  final past = history is Map ? history['past'] : null;
+  for (final m in past is List ? past : const []) {
     if (m is! Map) continue;
     final r = _int(m['r']), c = _int(m['c']), from = _int(m['from']), to = _int(m['to']);
-    if (r == null || c == null || from == null || to == null || r >= n || c >= n) continue;
-    final kind = m['kind'] == null ? 'digit' : m['kind'] as String;
-    if (kind != 'digit' && kind != 'pencil' && kind != 'color') continue;
+    if (r == null ||
+        c == null ||
+        from == null ||
+        to == null ||
+        r < 0 ||
+        c < 0 ||
+        r >= n ||
+        c >= n) {
+      continue;
+    }
+    final kind = m['kind'] ?? 'digit';
+    if (kind is! String || (kind != 'digit' && kind != 'pencil' && kind != 'color')) continue;
     moves.add((kind: kind, r: r, c: c, from: from, to: to));
+  }
+  final Map<String, Object?> geometry;
+  final BoardGeometry boardGeometry;
+  try {
+    geometry = exportGeometry(s);
+    boardGeometry = BoardGeometry.fromJson(geometry);
+  } on TypeError {
+    return null;
+  } on FormatException {
+    return null;
   }
   return SudokuResumed(
     level: level,
@@ -227,7 +252,8 @@ SudokuResumed? sudokuFromSnapshot(Map<String, Object?> s, {String mode = 'levels
     given: given,
     colors: _ints(s['cellColors'], n) ?? [for (final row in empty) [...row]],
     marks: _ints(s['marks'], n) ?? [for (final row in empty) [...row]],
-    geometry: exportGeometry(s),
+    geometry: geometry,
+    boardGeometry: boardGeometry,
     errors: _int(s['errors']) ?? 0,
     hintUses: _int(s['hintUses']) ?? 0,
     // An absent optional field in a legacy snapshot is not evidence that an

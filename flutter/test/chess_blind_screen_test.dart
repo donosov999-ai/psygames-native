@@ -257,16 +257,33 @@ void main() {
     }
     await wait(tester, 200);
     expect(
-      find.byKey(const Key('cb-stars')),
+      find.byKey(const Key('level-result-stars')),
       findsOneWidget,
       reason: 'партия дошла до итога',
     );
-    expect(tester.widget<Text>(find.byKey(const Key('cb-stars'))).data, '★★★');
+    expect(find.descendant(
+      of: find.byKey(const Key('level-result-stars')),
+      matching: find.byIcon(Icons.star_rounded),
+    ), findsNWidgets(3));
     expect(
       state.get('psygames_chess_blind_level_nzt48'),
       '${level + 1}',
       reason: 'ступень не выросла',
     );
+  });
+
+  testWidgets('помощь на доске сохраняется только после старта', (tester) async {
+    final state = await open(tester, level: 3, seed: 12);
+    final key = ChessAssist.keyFor(state.activeProfile);
+    final before = state.get(key);
+    final board = find.byKey(const Key('cb-assist-board'));
+    await tester.ensureVisible(board);
+    await tester.tap(board);
+    await tester.pump();
+    expect(tester.widget<CheckboxListTile>(board).value, isTrue);
+    expect(state.get(key), before);
+    await start(tester);
+    expect(ChessAssist.read(state).board, isTrue);
   });
 
   testWidgets(
@@ -300,7 +317,8 @@ void main() {
         i++;
       }
       await wait(tester, 200);
-      expect(find.byKey(const Key('cb-stars')), findsOneWidget);
+      expect(find.byKey(const Key('level-result-next')), findsOneWidget);
+      expect(find.byKey(const Key('level-result-stars')), findsNothing);
       expect(
         state.get('psygames_chess_blind_level_nzt48'),
         '$level',

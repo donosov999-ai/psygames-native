@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
@@ -119,6 +120,52 @@ void main() {
   });
 
   group('выбор зарядки', () {
+    testWidgets('общая панель 320 dp: при x2 подписи целиком, состояние меняется без сдвига', (t) async {
+      const helpKey = Key('warmup-picker-help-btn');
+      const playKey = Key('warmup-picker-start');
+      final model = picker();
+      (model['start'] as Map)['label'] = 'Играть';
+      (model['help'] as Map)['label'] = 'Как играть';
+      model['slots'] = [card('morning'), card('day'), card('evening'), card('night')];
+      WarmupUi.picker.value = model;
+      t.view.physicalSize = const Size(320, 720);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(classicShellTheme(Brightness.dark), UiTemplate.aurora),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: const WarmupPickerScreen(),
+      ));
+      final help = find.byKey(helpKey);
+      final play = find.byKey(playKey);
+      final before = t.getRect(play);
+      expect(t.widget<FilledButton>(play).onPressed, isNull);
+      expect(t.getRect(help).height, before.height);
+      expect(t.getRect(help).width, lessThan(before.width));
+      for (final label in ['Как играть', 'Играть']) {
+        expect(t.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines, isFalse);
+      }
+      WarmupUi.picker.value = {
+        ...model,
+        'slots': [card('morning'), card('day'), card('evening'), card('night', on: true)],
+      };
+      await t.pumpAndSettle();
+      expect(t.getRect(play), before);
+      await t.tap(help);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('warmup-picker-help')), findsOneWidget);
+      expect(called('picker', 'launch'), isFalse);
+      await t.tap(find.text('Понятно'));
+      await t.pumpAndSettle();
+      expect(t.getRect(play), before);
+      await t.tap(play);
+      expect(called('picker', 'launch'), isTrue);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('пока модели нет — ждём и просим страницу прислать её ещё раз', (tester) async {
       await pump(tester, const WarmupPickerScreen());
       expect(find.byKey(const Key('warmup-ui-waiting')), findsOneWidget);
@@ -212,7 +259,7 @@ void main() {
             ],
             'hints': ['Подтяните память'],
           },
-          'total': {'label': 'totalScoreLabel', 'value': '19', 'compare': null, 'combo': null},
+          'total': {'label': 'totalScoreLabel', 'value': '19', 'compare': 'Лучший: 100', 'combo': null},
           'streak': {'value': '3 дня подряд', 'label': 'dontBreakStreak'},
           'verdict': {'title': 'brainTodayTitle', 'msg': 'Сегодня лучше обычного', 'tone': 'up'},
           'reminder': {'kind': 'ask', 'title': 'Напомнить завтра?', 'body': 'body', 'enable': 'Включить', 'later': 'Не сейчас'},
@@ -227,14 +274,50 @@ void main() {
       expect(find.text('warmupDoneTitle'), findsOneWidget);
       expect(find.text('Объём цифр'), findsOneWidget);
       expect(find.byIcon(Icons.close), findsOneWidget, reason: 'ошибки — значком, не знаком «✗»');
-      expect(find.byKey(const Key('warmup-complete-total')), findsOneWidget);
-      expect(find.text('3 дня подряд'), findsOneWidget);
-      expect(find.text('Сегодня лучше обычного'), findsOneWidget);
+      final total = find.byKey(const Key('warmup-complete-total'));
+      expect(total, findsOneWidget);
+      expect(tester.getTopLeft(total).dy,
+          greaterThan(tester.getBottomLeft(find.byKey(const Key('warmup-complete-hero'))).dy));
+      expect(tester.getBottomLeft(find.text('Лучший: 100')).dy,
+          lessThan(tester.getTopLeft(find.text('resultsTitle')).dy));
       expect(find.text('Подтяните память'), findsNothing, reason: 'разбор свёрнут по умолчанию');
-      await tester.tap(find.byKey(const Key('warmup-complete-breakdown')));
+      final breakdown = find.byKey(const Key('warmup-complete-breakdown'));
+      await tester.scrollUntilVisible(breakdown, 160);
+      await tester.tap(breakdown);
       await tester.pump();
       expect(find.text('Подтяните память'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Сегодня лучше обычного'), 160);
+      expect(find.text('3 дня подряд'), findsOneWidget);
       expect(find.byKey(const Key('warmup-complete-actions')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('узкий итог с большим шрифтом: обе подписи целиком и обе кнопки доступны', (tester) async {
+      WarmupUi.complete.value = complete();
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: const WarmupCompleteScreen(),
+      ));
+      final again = find.byKey(const Key('warmup-complete-again'));
+      final home = find.byKey(const Key('warmup-complete-home'));
+      expect(tester.getRect(again).bottom, lessThan(tester.getRect(home).top));
+      for (final (button, label) in [(again, 'Ещё раз'), (home, 'На главную')]) {
+        final text = find.descendant(of: button, matching: find.text(label));
+        expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse);
+        expect(tester.getRect(button).contains(tester.getRect(text).bottomRight - const Offset(1, 1)), isTrue);
+        expect(button.hitTestable(), findsOneWidget);
+      }
+      await tester.tap(again);
+      await tester.tap(home);
+      expect(called('complete', 'again'), isTrue);
+      expect(called('complete', 'home'), isTrue);
       expect(tester.takeException(), isNull);
     });
 
@@ -246,9 +329,12 @@ void main() {
       await tester.tap(find.byKey(const Key('warmup-complete-home')));
       expect(called('complete', 'home'), isTrue);
       // Список итога ленивый: напоминание ниже края экрана — докручиваем.
-      await tester.scrollUntilVisible(find.byKey(const Key('warmup-complete-remind')), 200,
+      await tester.scrollUntilVisible(find.text('Не сейчас'), 200,
           scrollable: find.byType(Scrollable).first);
-      await tester.tap(find.byKey(const Key('warmup-complete-remind')));
+      final remind = find.byKey(const Key('warmup-complete-remind'));
+      await tester.ensureVisible(remind);
+      await tester.pumpAndSettle();
+      await tester.tap(remind);
       expect(called('complete', 'remindEnable'), isTrue);
     });
 

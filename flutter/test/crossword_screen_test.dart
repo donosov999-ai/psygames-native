@@ -26,7 +26,13 @@ Future<void> _boot(WidgetTester tester, SharedState state) async {
   });
   await tester.pump();
   await tester.tap(find.text(L.t('start')));
-  await tester.pump();
+  await tester.pumpAndSettle();
+  final basics = find.byKey(const Key('learning-start-group-0'));
+  if (basics.evaluate().isNotEmpty) {
+    await tester.ensureVisible(basics);
+    await tester.tap(basics);
+    await tester.pumpAndSettle();
+  }
 }
 
 CrosswordBoard _board(WidgetTester t) => t.widget<CrosswordBoard>(find.byType(CrosswordBoard));
@@ -84,6 +90,21 @@ void main() {
     expect(b.picked, isEmpty, reason: 'после зачёта черновик сбрасывается');
     final hud = tester.widget<GameShell>(find.byType(GameShell)).hud;
     expect(hud.firstWhere((h) => h.label == L.t('label_found')).value, startsWith('1/'));
+  });
+
+  testWidgets('решённая сетка показывает общий итог и только потом новую сетку', (tester) async {
+    await _boot(tester, state);
+    final words = _board(tester).crossword.words.map((e) => e.word).toList();
+    for (final word in words) {
+      await _spell(tester, word);
+      await tester.tap(find.byKey(const ValueKey('crossword-check')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(state.get('psygames_anagrams_cross_level_nzt48'), '2');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pumpAndSettle();
+    expect(_board(tester).revealed, isEmpty);
   });
 
   testWidgets('🔴 слова НЕ из сетки не засчитываются, даже если они настоящие', (tester) async {

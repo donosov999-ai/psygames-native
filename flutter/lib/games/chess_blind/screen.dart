@@ -8,6 +8,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
@@ -16,7 +17,8 @@ import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../chess_common/board.dart';
-import 'board_frame.dart';
+import '../../shell/aux_action.dart';
+import '../../shell/game_rules.dart';
 import 'game.dart';
 import 'lesson.dart';
 import 'ladder.dart';
@@ -176,6 +178,8 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
   late ChessAssist _assist = ChessAssist.read(widget.state);
 
   _Stage _stage = _Stage.config;
+  bool _settled = false;
+  bool _counted = false;
   ChessBlindGame? _game;
   int _level = 1;
   int _phaseStart = 0;
@@ -228,6 +232,9 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
   }
 
   void _openSeries({bool replace = false}) {
+    if (!replace && showPersonalGameHome(true)) {
+      unawaited(_assist.write(widget.state));
+    }
     final route = MaterialPageRoute<void>(
       builder: (_) =>
           ChessBlindSeriesScreen(state: widget.state, corpus: _corpus),
@@ -239,6 +246,9 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
   void _start() {
     final corpus = _corpus;
     if (corpus == null) return;
+    if (showPersonalGameHome(_stage == _Stage.config)) {
+      unawaited(_assist.write(widget.state));
+    }
     final level = GamePreset.isPreset
         ? GamePreset.num('level', 1)
         : _ladder.level;
@@ -253,6 +263,8 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
       _game = game;
       _level = level;
       _stage = _Stage.play;
+      _settled = false;
+      _counted = false;
       _phaseStart = _now();
       _startedAt = _phaseStart;
       _shownMoves = 0;
@@ -388,8 +400,9 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
       'quiz_type': g.params.quizType.name,
     };
     setState(() => _stage = _Stage.done);
+    var counted = false;
     if (g.passed) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: score,
         timeSeconds: seconds,
         errors: g.errors,
@@ -407,7 +420,12 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
         details: details,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_game, g) && _stage == _Stage.done) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// 🔴 РАЗБОР ДО ПАРТИИ: материал — партия той же ступени, собранная теми же
@@ -447,7 +465,6 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
                 sideDiscs: true,
                 revealed: {?f.reveal},
                 outlines: outlines,
-                cornerCoords: true,
                 pieces: {
                   for (final p in f.pieces)
                     p.sq: BoardPiece(p.type, white: p.white),
@@ -460,16 +477,19 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
     );
   }
 
-  Future<void> _setAssist(ChessAssist a) async {
+  void _setAssist(ChessAssist a) {
     setState(() => _assist = a);
-    await a.write(widget.state);
   }
 
   @override
   Widget build(BuildContext context) {
     final g = _game;
     final playing = _stage == _Stage.play && g != null;
+    final home = showPersonalGameHome(_stage == _Stage.config && _corpus != null);
     return GameShell(
+      profilePlaySurface: true,
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('cb-start'), onTap: _start) : null,
       title: L.t('chessBlind'),
       onLesson: _openLesson,
       hud: [
@@ -507,7 +527,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
           feedback: _answerFeedback,
           value: 'answer',
           child: switch (_stage) {
-            _Stage.config => _config(),
+            _Stage.config => _config(home),
             _Stage.play =>
               g!.phase == ChessBlindPhase.interference && _reveal == null
                   ? _interference(g)
@@ -517,6 +537,19 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
         );
       },
       toolbar: playing ? _options(g) : null,
+      auxRow: playing
+          ? AuxBar(children: [
+              AuxAction(
+                key: const Key('cb-toolbar-hint'),
+                icon: Icons.lightbulb_outline,
+                label: L.t('btn_hint'),
+                // The reminder explains the task, without revealing a piece.
+                onPressed: g.phase == ChessBlindPhase.quiz && _reveal == null
+                    ? () => showGameRules(context, title: L.t('btn_hint'), ruleKey: 'chessBlindConfigDesc')
+                    : null,
+              ),
+            ])
+          : null,
       pauseActions: [
         if (playing)
           PauseAction(
@@ -528,7 +561,39 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
     );
   }
 
-  Widget _config() {
+  (int, Map<int, BoardPiece>)? _setupPosition;
+
+  Widget _setupField(int level) {
+    var position = _setupPosition;
+    if (position == null || position.$1 != level) {
+      final params = puzzleLevelParams(level);
+      final puzzle = _corpus!.pickPuzzle(
+        params.pieces,
+        puzzleMinUnique(params.quizType, params.questions),
+        Random(ChessSetupField.exampleSeed(level)),
+      );
+      position = _setupPosition = (
+        level,
+        {
+          for (final p in piecesFromFen(puzzle.fen))
+            p.sq: BoardPiece(p.type, white: p.white),
+        },
+      );
+    }
+    return ChessSetupField(
+      key: const Key('cb-setup-field'),
+      child: ChessBoardView(
+        pieces: position.$2,
+        side: ChessSetupField.side,
+        keyPrefix: 'cb-setup',
+        masked: true,
+        sideDiscs: true,
+        showCoordinates: _assist.coords,
+      ),
+    );
+  }
+
+  Widget _config(bool home) {
     final level = _ladder.level;
     final p = puzzleLevelParams(level);
     final band = puzzlePiecesBand(p.pieces);
@@ -547,6 +612,13 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (home)
+            GameSetupLead.ranked(
+              slug: 'chess-blind', icon: Icons.visibility_off_outlined, ladder: _ladder,
+              preview: _setupField(level),
+              previewHeight: ChessSetupField.height,
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
           Text(
             L.t('chessBlindConfigDesc'),
             style: Theme.of(context).textTheme.bodyMedium,
@@ -586,7 +658,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
-          FilledButton(
+          if (!home) FilledButton(
             key: const Key('cb-start'),
             onPressed: _start,
             style: FilledButton.styleFrom(
@@ -680,11 +752,9 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
 
     return LayoutBuilder(
       builder: (context, box) {
-        const labels = ChessBoardFrame.labels;
-        final reserved =
-            64.0 + (pick && quizLike ? 34 : 0) + (_assist.coords ? labels : 0);
+        final reserved = 64.0 + (pick && quizLike ? 34 : 0);
         final side = min(
-          box.maxWidth - 16 - (_assist.coords ? labels : 0),
+          box.maxWidth - 16,
           fieldHeight - reserved,
         ).clamp(120.0, 560.0);
         final board = ChessBoardView(
@@ -695,7 +765,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
           revealed: revealed,
           outlines: outlines,
           strong: strong,
-          cornerCoords: !_assist.coords,
+          showCoordinates: _assist.coords,
           onTapSquare: canTap
               ? (sq) {
                   if (pick && !g.pendingSquares.contains(sq)) return;
@@ -706,7 +776,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
             for (final p in shown) p.sq: BoardPiece(p.type, white: p.white),
           },
         );
-        return Column(
+        return CenteredGameField.list(
           children: [
             Text(
               _hint(g),
@@ -738,7 +808,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
                 ),
               ),
             const SizedBox(height: 6),
-            ChessBoardFrame(board: board, side: side, coords: _assist.coords),
+            board,
           ],
         );
       },
@@ -869,23 +939,15 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
   Widget _result() {
     final g = _game;
     if (g == null) return const SizedBox.shrink();
-    final stars = g.errors == 0
-        ? 3
-        : g.errors <= 1
-        ? 2
-        : 1;
-    return LevelResult(
+    return LevelResult.rankedRound(
       passed: g.passed,
-      level: GamePreset.isPreset ? null : g.level,
+      playedLevel: g.level,
+      ladder: _ladder,
+      countedWin: _counted,
+      settled: _settled,
       score: "${L.t('hud_correct')}: ${g.right}/${g.total}",
-      details: Text(
-        '★' * stars + '☆' * (3 - stars),
-        key: const Key('cb-stars'),
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 28, color: Color(0xFFE0A800)),
-      ),
-      onNext: _start,
-      onSettings: () => setState(() => _stage = _Stage.config),
+      next: _start,
+      settings: () => setState(() => _stage = _Stage.config),
     );
   }
 }

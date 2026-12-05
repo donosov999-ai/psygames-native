@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
 
 /// РАЗВИЛКА «СОРТИРОВКА» — тонкий маршрут поверх общего хаба, как в вебе.
@@ -17,6 +18,10 @@ class SortingHubScreen extends StatelessWidget {
   final SharedState state;
   final bool Function(String route)? isNative;
 
+  // Keep the registered card/engine identities. Entry homes don't regroup
+  // the exercises or touch routes that the workout host calls directly.
+  static const homeRoutes = StandaloneGameHomes.sorting;
+
   @override
   Widget build(BuildContext context) => HubScreen(
         state: state,
@@ -24,5 +29,6 @@ class SortingHubScreen extends StatelessWidget {
         icon: Icons.filter_alt_outlined,
         gradient: const [Color(0xFFF7971E), Color(0xFF0EA5E9)],
         isNative: isNative,
+        standaloneHomes: homeRoutes,
       );
 }

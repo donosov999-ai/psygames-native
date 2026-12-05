@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +11,7 @@ import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/warmup_progress.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 
 import 'hybrid_overlay_route_repro_test.dart' show Trace, resetHarnessSingletons;
@@ -30,7 +33,7 @@ void main() {
   late Trace trace;
   setUp(() async {
     resetHarnessSingletons();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'psygames_first_run_done': '1'});
     state = await SharedState.open();
     await GameRules.load();
     await LevelRules.load();
@@ -41,6 +44,75 @@ void main() {
     trace = Trace();
   });
   tearDown(() async => server.stop());
+
+  testWidgets('native Skip retries a rejected owner request and closes only the accepted step', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var skipCalls = 0;
+    web.reply = (js) async => js.contains('?.skip?.(') ? ++skipCalls == 2 : 'null';
+    await tester.pumpWidget(MaterialApp(navigatorObservers: [trace], home: HybridApp(state: state, server: server)));
+    await tester.pump(const Duration(milliseconds: 400));
+    final page = web.controllers.first;
+    page.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}/games/sdmt?wu=1&wuRun=local&wuStep=2&wuAttempt=old'});
+    for (var i = 0; i < 20; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(find.byType(SdmtScreen), findsOneWidget);
+    final confirm = find.byKey(const Key('skip-step-confirm'));
+    await tester.tap(find.byKey(const Key('warmup-skip-step')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(confirm);
+    for (var i = 0; i < 5; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(find.byKey(const Key('skip-step-failed')), findsOneWidget);
+    expect(find.byType(SdmtScreen), findsOneWidget);
+    await tester.tap(confirm);
+    for (var i = 0; i < 5; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(skipCalls, 2);
+    expect(page.js.where((js) => js.contains('?.skip?.(')).every((js) =>
+        js.contains('"run_id":"local"') && js.contains('"attempt_id":"old"')), isTrue);
+    expect(find.byType(SdmtScreen), findsNothing);
+    page.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}/games/switching-task?wu=1&wuRun=local&wuStep=3&wuAttempt=new'});
+    for (var i = 0; i < 20; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(find.byType(SwitchingTaskScreen), findsOneWidget);
+    expect(find.byType(SdmtScreen), findsNothing);
+  });
+
+  testWidgets('replacement mounts one new game on the same step and rejects the old completion', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const newUrl = '/games/switching-task?wu=1&wuRun=run&wuStep=2&wuAttempt=new';
+    web.reply = (js) async => js.contains('.replace(') ? jsonEncode({
+      'active': true, 'idx': 2, 'total': 4, 'title': 'Replacement', 'url': newUrl,
+      'playedSteps': [0],
+      'owner': {'run_id': 'run', 'step_idx': 2, 'attempt_id': 'new'},
+    }) : 'null';
+    await tester.pumpWidget(MaterialApp(navigatorObservers: [trace], home: HybridApp(state: state, server: server)));
+    await tester.pump(const Duration(milliseconds: 400));
+    final page = web.controllers.first;
+    page.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}/games/sdmt?wu=1&wuRun=run&wuStep=2&wuAttempt=old'});
+    for (var i = 0; i < 20; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    await tester.tap(find.byKey(const Key('warmup-skip-step')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('skip-step-replace')));
+    await tester.pump(const Duration(milliseconds: 300));
+    page.emit(SharedState.channel, {'op': 'route', 'url': '${server.origin}$newUrl'});
+    page.emit(SharedState.channel, {
+      'op': 'warmupStepDone', 'fromIdx': 2, 'total': 4, 'evening': false,
+      'owner': {'run_id': 'run', 'step_idx': 2, 'attempt_id': 'old'},
+      'next': {'url': '/games/sdmt?wu=1', 'title': 'Old'},
+    });
+    for (var i = 0; i < 25; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(find.byType(SwitchingTaskScreen), findsOneWidget);
+    expect(find.byType(SdmtScreen), findsNothing);
+    expect(find.byType(WarmupStepBridge), findsNothing);
+    final strip = find.byKey(const Key('warmup-position'));
+    expect(tester.widget<WarmupProgressStrip>(strip).progress.segments, [
+      WarmupSegmentState.played, WarmupSegmentState.skipped,
+      WarmupSegmentState.active, WarmupSegmentState.pending,
+    ]);
+    expect(find.textContaining('3/4'), findsNothing);
+    expect(page.js.where((j) => j.contains('__psyWarmupHost.replace(')), hasLength(1));
+  });
 
   testWidgets('два «готов» после SDMT — один мост, дальше «Переключение задач», зарядка не остановлена', (tester) async {
     tester.view.physicalSize = const Size(390, 844);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/warmup_bridge.dart';
 
@@ -41,4 +42,5 @@ HubScreen chessHubScreen({
     accent: Color(0xFF8E5B2F),
   ),
   isNative: isNative,
+  standaloneHomes: StandaloneGameHomes.chess,
 );

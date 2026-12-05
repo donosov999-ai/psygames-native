@@ -12,6 +12,8 @@ import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/l10n.dart';
+import '../../shell/game_preset.dart';
+import '../../shell/level_result.dart';
 import 'keypad.dart';
 import 'leave_guard.dart';
 import 'marks.dart';
@@ -19,6 +21,8 @@ import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/session_report.dart';
+import '../../shell/setup_scroll.dart';
+import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'generator/contract.dart';
 import 'generator/engine.dart';
@@ -37,6 +41,7 @@ import 'reject_why.dart';
 import 'level_map.dart';
 import 'rule_help.dart';
 import 'modes.dart';
+import 'recorded_progress.dart';
 import 'resume.dart';
 import 'roads.dart';
 import 'rules.dart';
@@ -91,7 +96,7 @@ const _ladderBossText = <String, (String, String)>{
 };
 
 class SudokuScreen extends StatefulWidget {
-  const SudokuScreen({super.key, required this.state, this.mode, this.junior = false});
+  const SudokuScreen({super.key, required this.state, this.mode, this.junior = false, this.showLevelSetup = false});
 
   final SharedState state;
 
@@ -104,6 +109,9 @@ class SudokuScreen extends StatefulWidget {
   /// обычная лестница на 92 ступени, пилот генератора и бой с боссом не трогаются.
   /// Значки по умолчанию — звери (пока игрок сам не выбрал другие).
   final bool junior;
+
+  /// Manual catalogue and hub entries show the home; quick starts bypass it.
+  final bool showLevelSetup;
 
   @override
   State<SudokuScreen> createState() => _SudokuScreenState();
@@ -134,6 +142,31 @@ class _SudokuScreenState extends State<SudokuScreen> {
   late final _feedback = AnswerFeedback(widget.state);
   SudokuLevels? _levels;
   SudokuBoard? _board;
+  bool _startedFromSetup = false;
+  bool _startingFromSetup = false;
+  bool _setupReplay = false;
+  int? _setupPick;
+  int? _sideAttemptStep;
+  SudokuRoad? _setupRoad;
+  SkinChoice? _setupSkin;
+  Future<Map<int, int>>? _setupStars;
+  int? _modeStars;
+  RecordedLevelJourney? _modeJourney;
+  bool _settlingWin = false;
+  bool _roadWinCounted = false;
+
+  bool get _showSetup => widget.showLevelSetup &&
+      showPersonalGameHome(!_startedFromSetup) && !GamePreset.flag('resume');
+
+  late final bool _ownedLaunch;
+  String get _finiteId =>
+      widget.junior ? juniorLadderId : 'sudoku_${widget.mode!.name}';
+  int? get _finiteCurrent => widget.junior
+      ? _junior?.step
+      : widget.mode != null && widget.mode != SideMode.free ? _side?.step : null;
+  int? get _finiteLast => widget.junior
+      ? _junior?.steps
+      : widget.mode != null && widget.mode != SideMode.free ? sideStepsOf(widget.mode!) : null;
 
   /// Половина режима: доски, счётчик ступени и текущая доска.
   SideModes? _sideModes;
@@ -211,11 +244,31 @@ class _SudokuScreenState extends State<SudokuScreen> {
   bool _rejectIndependent(String id) => id == _avoidAnswerId || _revealed.contains(id);
   void _newIndependentBoard() {
     if (_solution != null) _avoidAnswerId = _answerId;
+    if (_setupReplay && _won && !_assisted) {
+      _setupReplay = false;
+      _sideAttemptStep = null;
+      final resume = widget.mode != null
+          ? _resumeMode()
+          : _onRoad ? _resumeLadder() : Future.value(false);
+      unawaited(resume.then((restored) {
+        if (mounted && !restored) _deal();
+      }));
+      return;
+    }
     _deal();
   }
 
   void _beginAttempt() {
+    _resetOutcome();
     _answersRevealed = _solution != null && _revealed.contains(_answerId);
+  }
+
+  void _resetOutcome() {
+    _endLevel = null;
+    _roadWinCounted = false;
+    _modeStars = null;
+    _modeJourney = null;
+    _settlingWin = false;
   }
 
   /// 🔴 ЗНАЧКИ ВМЕСТО ЦИФР (задача f1e1ff9c): предпочтение игрока и набор значков
@@ -365,8 +418,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
   ///
   /// Ошибки кончились, а в кошельке есть штука — партия не обрывается, а ЗАМИРАЕТ и
   /// спрашивает ([_deathOffer]), как в «Мишенях». Потраченная жизнь даёт ровно одну ошибку
-  /// сверх ступени ([_errorCap]); сами ошибки остаются в записи. Одна на партию, и такая
-  /// партия лестницу не двигает (`advance: false`): иначе за штуку покупалась бы ступень.
+  /// сверх ступени ([_errorCap]); сами ошибки остаются в записи. Одна на партию.
+  /// Это дополнительная жизнь, а не показ решения: решённая доска засчитывается.
   /// Купленная подсказка — помощь, как бесплатная: ступень засчитывается (правило #355, 20.10).
   late final _wallet = AbilityWallet(widget.state);
   bool _deathOffer = false;
@@ -390,6 +443,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   void initState() {
     super.initState();
     _sessionLaunch = SessionLaunch.capture();
+    _ownedLaunch = GamePreset.isWarmup || GamePreset.isTransit;
     _road = sudokuRoadOf(widget.state.get(sudokuRoadKey(widget.state.activeProfile))) ?? defaultSudokuRoad;
     _ladder = _ladderUpTo(SudokuLevels.fallbackLast);
     _boot();
@@ -460,9 +514,11 @@ class _SudokuScreenState extends State<SudokuScreen> {
         _kids = kids;
         _junior = JuniorProgress(widget.state, kids.steps.length);
       }
+      if (_showSetup) _loadSetupStars();
     });
-    if (_onRoad && await _resumeLadder()) return;
-    if (widget.mode != null && await _resumeMode()) return;
+    if (_showSetup) return;
+    if (!_ownedLaunch && _onRoad && await _resumeLadder()) return;
+    if (!_ownedLaunch && widget.mode != null && await _resumeMode()) return;
     _deal();
   }
 
@@ -480,6 +536,26 @@ class _SudokuScreenState extends State<SudokuScreen> {
     widget.mode == null ? sudokuGameId : '${sudokuGameId}_${sideModeName(widget.mode!)}',
     sudokuResumeVersion,
   );
+  ResumeStore? _attemptResume;
+
+  /// Older builds kept one slot. Keep it when it matches, and give another
+  /// road or free preset a separate slot rather than replacing that board.
+  Future<Map<String, Object?>?> _loadResume({
+    String? alternate,
+    required bool Function(Map<String, Object?>) sameSlot,
+  }) async {
+    final old = await _resume.load(preserveInvalid: widget.showLevelSetup);
+    if (alternate != null && (old == null || !sameSlot(old))) {
+      final scoped = ResumeStore(widget.state, alternate, sudokuResumeVersion);
+      final saved = await scoped.load(preserveInvalid: widget.showLevelSetup);
+      if (saved != null || old != null) {
+        _attemptResume = scoped;
+        return saved;
+      }
+    }
+    _attemptResume = _resume;
+    return old;
+  }
 
   /// Вариант правил доски режима — как его понимает проверка хода.
   String _modeVariant(SideMode mode) => switch (mode) {
@@ -491,14 +567,16 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// Записать (или стереть, если партия кончилась). Лестница и режимы; пилот и малыши не
   /// сохраняются. Без ожидания — экран не ждёт диска между касаниями.
   void _persist() {
+    if (_setupReplay || _ownedLaunch) return;
     final board = _board, side = _sideBoard, mode = widget.mode;
     final modeGame = mode != null && side != null;
     if (!(modeGame || (_onRoad && board != null)) || _grid.isEmpty) return;
+    final slot = _attemptResume ?? _resume;
     if (_won || _lost) {
-      unawaited(_resume.clear());
+      unawaited(slot.clear());
       return;
     }
-    unawaited(_resume.save(sudokuSnapshot(
+    unawaited(slot.save(sudokuSnapshot(
       mode: modeGame ? sideModeName(mode) : 'levels',
       level: modeGame ? side.step : board!.level,
       road: modeGame ? defaultSudokuRoad.name : _road.name,
@@ -534,11 +612,14 @@ class _SudokuScreenState extends State<SudokuScreen> {
     )));
   }
 
-  /// Поднять партию лестницы. Чужая ступень или дорога не поднимаются — тогда раздаётся своя
-  /// доска, и снимок она перезапишет. Банк узнаём по ступени: полоса — дорогой, как при раздаче.
+  /// Поднять партию выбранной дороги и ступени, не заменяя доску другой
+  /// дороги. Банк узнаём по ступени, как при раздаче.
   Future<bool> _resumeLadder() async {
     final levels = _levels;
-    final saved = await _resume.load();
+    final saved = await _loadResume(
+      alternate: 'sudoku_road_${_road.name}',
+      sameSlot: (raw) => sudokuFromSnapshot(raw)?.road == _road.name,
+    );
     if (levels == null || saved == null || !mounted) return false;
     final r = sudokuFromSnapshot(saved);
     if (r == null || r.level != _ladder.level || r.road != _road.name) return false;
@@ -551,12 +632,13 @@ class _SudokuScreenState extends State<SudokuScreen> {
       variant: r.variant,
       puzzle: r.puzzle,
       solution: r.solution,
-      geometry: BoardGeometry.fromJson(r.geometry),
+      geometry: r.boardGeometry,
       geometryJson: r.geometry,
       rating: cfg.fromBank ? levels.bankRating(r.level, shift: sudokuRoadShift(_road)) : null,
     );
     setState(() {
       _board = board;
+      _resetOutcome();
       _applySymbols(board, r.level);
       _failure = null;
       _grid = r.grid;
@@ -605,10 +687,15 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// другой пресет) — тогда раздаётся своя доска, и снимок она перезапишет.
   Future<bool> _resumeMode() async {
     final mode = widget.mode, side = _side;
-    final saved = await _resume.load();
-    if (mode == null || side == null || saved == null || !mounted) return false;
+    if (mode == null || side == null) return false;
+    final step = _sideAttemptStep ?? side.step;
+    final saved = await _loadResume(
+      alternate: mode == SideMode.free ? 'sudoku_free_preset_$step' : null,
+      sameSlot: (raw) => sudokuFromSnapshot(raw, mode: sideModeName(mode))?.level == step,
+    );
+    if (saved == null || !mounted) return false;
     final r = sudokuFromSnapshot(saved, mode: sideModeName(mode));
-    if (r == null || r.level != side.step) return false;
+    if (r == null || r.level != (_sideAttemptStep ?? side.step)) return false;
     final board = SideBoard(
       step: r.level,
       n: r.n,
@@ -616,11 +703,12 @@ class _SudokuScreenState extends State<SudokuScreen> {
       bc: r.bc,
       puzzle: r.puzzle,
       solution: r.solution,
-      geometry: BoardGeometry.fromJson(r.geometry),
+      geometry: r.boardGeometry,
       geometryJson: r.geometry,
     );
     setState(() {
       _sideBoard = board;
+      _resetOutcome();
       _failure = null;
       _grid = r.grid;
       _given = r.given;
@@ -680,7 +768,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     if (junior == null || kids == null) return;
     final seed = DateTime.now().millisecondsSinceEpoch; // wall-clock: зерно раздачи
     final board = sudokuDistinctBoard<SudokuBoard>(
-      draw: (i) => kids.board(junior.step, seed + i),
+      draw: (i) => kids.board(_sideAttemptStep ?? junior.step, seed + i),
       identity: (b) => sudokuAnswerId(b.puzzle, b.solution),
       reject: _rejectIndependent,
     );
@@ -715,7 +803,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   void _juniorWin() {
     final junior = _junior;
     if (junior == null) return;
-    final step = junior.step;
+    final step = _board?.level ?? junior.step;
     unawaited(SessionReport.send(
       launch: _sessionLaunch,
       gameType: 'sudoku',
@@ -734,7 +822,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         if (_lifeSpent) 'second_life': true,
       },
     ));
-    if (!_lifeSpent) junior.win();   // купленная жизнь ступень малышей тоже не двигает
+    _finishFiniteMode(step);
   }
 
   void _deal() {
@@ -749,7 +837,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       if (modes == null || side == null) return;
       final seed = DateTime.now().millisecondsSinceEpoch; // wall-clock: зерно независимой раздачи
       final board = sudokuDistinctBoard<SideBoard>(
-        draw: (i) => modes.boardFor(mode, side.step, seed: seed + i),
+        draw: (i) => modes.boardFor(mode, _sideAttemptStep ?? side.step, seed: seed + i),
         identity: (b) => sudokuAnswerId(b.puzzle, b.solution),
         reject: _rejectIndependent,
       );
@@ -1004,12 +1092,12 @@ class _SudokuScreenState extends State<SudokuScreen> {
   Future<void> _switchRoad(SudokuRoad next) async {
     final levels = _levels;
     if (next == _road || levels == null) return;
-    widget.state.set(sudokuRoadKey(widget.state.activeProfile), next.name);
+    _setupReplay = false;
+    await widget.state.set(sudokuRoadKey(widget.state.activeProfile), next.name);
     _road = next;
     _ladder = _ladderUpTo(levels.lastStep, levels);
     await _ladder.load();
-    if (!mounted) return;
-    _deal();
+    if (mounted && !await _resumeLadder() && mounted) _deal();
   }
 
   void _togglePilot() {
@@ -1215,6 +1303,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
 
   Future<void> _playLevel(int level) async {
     await _ladder.pick(level);
+    if (level >= _ladder.best) _setupReplay = false;
     if (mounted) _deal();
   }
 
@@ -1474,6 +1563,47 @@ class _SudokuScreenState extends State<SudokuScreen> {
     ));
   }
 
+  void _finishFiniteMode(int step) {
+    final current = _finiteCurrent;
+    final last = _finiteLast;
+    if (_ownedLaunch) {
+      if (GamePreset.isTransit) LevelLadder.reportOutcome(true);
+      return;
+    }
+    if (current == null || last == null) return;
+    final stepKey = widget.junior ? _junior!.key : _side!.key;
+    final board = widget.junior ? _board : _sideBoard;
+    final earned = sudokuStars(_errors);
+    _settlingWin = true;
+    unawaited(() async {
+      try {
+        final result = await recordFiniteSudokuWin(
+          state: widget.state,
+          gameId: _finiteId,
+          stepKey: stepKey,
+          played: step,
+          current: current,
+          last: last,
+          stars: earned,
+          replay: _setupReplay,
+        );
+        if (mounted && _won && identical(board, widget.junior ? _board : _sideBoard)) {
+          setState(() {
+            _endLevel = step;
+            _modeStars = result.stars;
+            _modeJourney = result.journey;
+          });
+        }
+      } on StateError catch (error, stack) {
+        FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack));
+      } finally {
+        if (mounted && identical(board, widget.junior ? _board : _sideBoard)) {
+          setState(() => _settlingWin = false);
+        }
+      }
+    }());
+  }
+
   void _checkWin() {
     if (_won || _lost) return;
     final solution = _solution;
@@ -1489,10 +1619,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
       return;
     }
     if (widget.mode != null) {
-      _reportModeWin(_side?.step ?? 1);   // шаг — ДО прибавки, как в вебе
-      // Ступень режима — свой счётчик, основная лестница не трогается. Купленная жизнь
-      // замораживает и его.
-      if (!_lifeSpent) _side?.win();
+      final step = _sideBoard?.step ?? _side?.step ?? 1;
+      _reportModeWin(step);
+      _finishFiniteMode(step);
       return;
     }
     if (widget.junior) {
@@ -1500,8 +1629,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
       return;
     }
     // Подсказками доигранная партия рейтинг не повышает — это правило движка, не экрана.
-    // Купленная жизнь — тоже помощь: рейтинг пилота и тени такую победу не засчитывают.
-    final helped = _hintsUsed > 0 || _lifeSpent;
+    // Дополнительная жизнь не подставляет ответ и не меняет тип победы.
+    final helped = _hintsUsed > 0;
     if (_pilot) {
       _pilotFinish(helped ? Outcome.assisted : Outcome.passed);
       return;
@@ -1530,8 +1659,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         if (_skinShown != null) 'skin': _skinShown,
         if (_lifeSpent) 'second_life': true,
       },
-      advance: !_lifeSpent,
-      // Звёзды карты пишет лестница (общий слой); ступень с купленной жизнью не засчитана — без звёзд.
+      // Звёзды карты считаются по реальному числу ошибок, включая потраченную жизнь.
       stars: sudokuStars(_errors),
     )));
   }
@@ -1565,9 +1693,16 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// боссов было бы две правды.
   Future<void> _winWithBoss(Future<bool> Function() win) async {
     final played = _ladder.level;
-    final counted = await win();
-    if (!counted || !mounted) return;
-    await _bossAfter(played);
+    final board = _board;
+    _settlingWin = true;
+    try {
+      final counted = await win();
+      if (!mounted || !identical(board, _board) || !_won) return;
+      setState(() => _roadWinCounted = counted);
+      if (counted && !_setupReplay) await _bossAfter(played);
+    } finally {
+      if (mounted && identical(board, _board)) setState(() => _settlingWin = false);
+    }
   }
 
   /// Ступень выше досок, у которой в файле переходов строка-игра. Ниже досок строка-игра
@@ -1722,7 +1857,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// 🔴 С 24.09 (коммит b658621d4) у режимов здесь стояло `L.t('teachTitle')`: над
   /// «Небоскрёбами» и «Неравенствами» было написано «Разбор по шагам». Теперь — имя режима
   /// теми же ключами, что у карточек развилки (задача 55b97845).
-  String get _title => switch (widget.mode) {
+  String get _title => widget.junior ? L.t('sudokuJuniorTitle') : switch (widget.mode) {
         null => L.t('sudoku'),
         SideMode.towers => L.t('sudokuTowersTitle'),
         SideMode.unequal => L.t('sudokuUnequalTitle'),
@@ -1750,9 +1885,11 @@ class _SudokuScreenState extends State<SudokuScreen> {
     return '${p.size}×${p.size} · ${L.t(p.difficulty)}';
   }
 
-  void _chooseFree(int step) {
-    _side?.choose(step);
-    _deal();
+  Future<void> _chooseFree(int step) async {
+    final side = _side;
+    if (side == null) return;
+    await widget.state.set(side.key, '$step');
+    if (mounted && !await _resumeMode() && mounted) _deal();
   }
 
   Future<void> _openLesson() async {
@@ -1862,9 +1999,303 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// `liveGame && touched`, sudoku.tsx; сверка 138f7818 п.2).
   bool get _live => (_history.isNotEmpty || _errors > 0 || _hintsUsed > 0) && !_won && !_lost;
 
+  void _loadSetupStars() {
+    _setupStars = _onRoad
+        ? _ladder.stars()
+        : _finiteCurrent == null ? null : SharedLevelStore(widget.state).readStars(_finiteId);
+  }
+
+  // Keep the sample stable while the carousels scroll. No deal, solve session,
+  // symbol preference, or timer is changed by building a preview.
+  final _setupExamples = <(int, SudokuRoad), SudokuBoard?>{};
+  final _setupSideExamples = <int, SideBoard?>{};
+
+  SudokuResumed? _peekSetupSave(SudokuRoad road, int level) {
+    if (widget.junior || _pilot) return null;
+    final mode = widget.mode;
+    final name = mode == null ? 'levels' : sideModeName(mode);
+    final primary = _resume.peek();
+    SudokuResumed? decode(Map<String, Object?>? raw) =>
+        raw == null ? null : sudokuFromSnapshot(raw, mode: name);
+    var match = decode(primary);
+    final alternate = mode == SideMode.free
+        ? 'sudoku_free_preset_$level'
+        : mode == null ? 'sudoku_road_${road.name}' : null;
+    final belongs = mode == SideMode.free
+        ? match?.level == level
+        : match?.road == road.name;
+    if (alternate != null && !belongs) {
+      match = decode(ResumeStore(widget.state, alternate, sudokuResumeVersion).peek());
+    }
+    if (match?.level != level || (mode == null && match?.road != road.name)) {
+      return null;
+    }
+    return match;
+  }
+
+  Widget? _setupField(SudokuLevels levels, SudokuRoad road, int level, int initial) {
+    final mode = widget.mode;
+    if (_onRoad && level > levels.lastLevel) {
+      final transit = _gameStepAt(levels, level);
+      if (transit == null) return null;
+      return Padding(
+        key: const Key('sudoku-transit-preview'),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.extension_outlined, size: 32),
+            const SizedBox(height: 8),
+            Text(L.t(_gameTitleKey(transit.game)), textAlign: TextAlign.center),
+            Text('${L.t('level')} ${transit.gameLevel ?? 1}'),
+          ],
+        ),
+      );
+    }
+    final saved = (level == initial || mode == SideMode.free)
+        ? _peekSetupSave(road, level)
+        : null;
+    final seed = saved?.level ?? 7301 + level;
+    SudokuBoard? board;
+    SideBoard? side;
+    if (mode != null) {
+      side = saved == null
+          ? _setupSideExamples.putIfAbsent(
+              level, () => _sideModes?.boardFor(mode, level, seed: seed),
+            )
+          : SideBoard(
+              step: saved.level, n: saved.n, br: saved.br, bc: saved.bc,
+              puzzle: saved.puzzle, solution: saved.solution,
+              geometry: saved.boardGeometry, geometryJson: saved.geometry,
+            );
+      if (side == null) return null;
+      if (mode == SideMode.killer || mode == SideMode.free) {
+        board = _asLadderBoard(side);
+      }
+    } else {
+      if (saved != null) {
+        board = SudokuBoard(
+          level: saved.level, n: saved.n, br: saved.br, bc: saved.bc,
+          variant: saved.variant, puzzle: saved.puzzle, solution: saved.solution,
+          geometry: saved.boardGeometry, geometryJson: saved.geometry,
+        );
+      } else {
+        final source = _pilot ? _ladder.level : level;
+        if (!widget.junior && source > levels.lastLevel) return null;
+        board = _setupExamples.putIfAbsent(
+          (source, road),
+          () => widget.junior
+              ? _kids?.board(source, seed)
+              : levels.boardFor(source, seed: seed, road: road),
+        );
+      }
+      if (board == null) return null;
+    }
+
+    final puzzle = board?.puzzle ?? side!.puzzle;
+    final grid = saved?.grid ?? puzzle;
+    final given = saved?.given ?? [
+      for (final row in puzzle) [for (final digit in row) digit != 0],
+    ];
+    final variantMode = mode == null && board != null ? ladderModeOf(board) : mode;
+    const sideLength = 256.0;
+    final Widget picture;
+    if (variantMode == SideMode.towers || variantMode == SideMode.unequal) {
+      picture = ModeBoard(
+        board: side ?? ladderAsSide(board!),
+        mode: variantMode!,
+        grid: grid, given: given, marks: saved?.marks ?? const [], colors: saved?.colors ?? const [],
+        selected: null, height: sideLength,
+      );
+    } else {
+      final skin = _setupSkin ?? _choice;
+      picture = SudokuBoardView(
+        board: board!,
+        grid: grid, given: given, marks: saved?.marks ?? const [], colors: saved?.colors ?? const [],
+        selected: null, height: sideLength,
+        symbols: mode != null ? null : symbolsFor(
+          skin: skin.skin, style: skin.style, variant: board.variant,
+          solution: board.solution, language: widget.state.language, seed: seed,
+        ),
+      );
+    }
+    return Semantics(
+      key: Key(saved == null ? 'sudoku-sample-preview' : 'sudoku-resume-preview'),
+      label: '$_title · ${L.t('level')} $level',
+      excludeSemantics: true,
+      child: IgnorePointer(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox.square(dimension: sideLength, child: picture),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startSetup() async {
+    final levels = _levels;
+    if (_startingFromSetup || levels == null) return;
+    final road = _setupRoad ?? _road;
+    final picked = _setupPick;
+    setState(() => _startingFromSetup = true);
+    if (_onRoad && road != _road) {
+      await widget.state.set(sudokuRoadKey(widget.state.activeProfile), road.name);
+      if (!mounted) return;
+      _road = road;
+      _ladder = _ladderUpTo(levels.lastStep, levels);
+      await _ladder.load();
+    }
+    if (!mounted) return;
+    if (_onRoad && picked != null && picked != _ladder.level && picked <= _ladder.best) {
+      // A replay must not replace the saved unfinished board on the main path.
+      _setupReplay = true;
+      _ladder.selectForSetup(picked);
+    } else if (_finiteCurrent case final current?) {
+      _setupReplay = picked != null && picked < current;
+      _sideAttemptStep = _setupReplay ? picked : null;
+    } else if (widget.mode == SideMode.free && picked != null && picked != _side?.step) {
+      await widget.state.set(_side!.key, '$picked');
+    }
+    final skin = _setupSkin;
+    if (skin != null && skin.name != _choice.name) {
+      await widget.state.set(_skinKey, skin.name);
+      _choice = skin;
+    }
+    if (!mounted) return;
+    var resumed = false;
+    if (!_setupReplay) {
+      if (_onRoad) resumed = await _resumeLadder();
+      if (widget.mode != null) resumed = await _resumeMode();
+    }
+    if (!mounted) return;
+    setState(() {
+      _startedFromSetup = true;
+      _startingFromSetup = false;
+    });
+    if (resumed) return;
+    if (mounted) _deal();
+  }
+
+  Widget _levelSetup(SudokuLevels levels) {
+    final road = _setupRoad ?? _road;
+    final mode = widget.mode;
+    final last = _onRoad ? levels.lastStep : _finiteLast;
+    final initial = _onRoad
+        ? road == _road ? _ladder.level : effectiveRoadLevel(widget.state, widget.state.activeProfile, road)
+        : _finiteCurrent ?? _side?.step ?? _pilotWins + 1;
+    final best = _onRoad && road == _road ? _ladder.best : initial;
+    final pick = _setupPick ?? initial;
+    final selected = last == null ? pick : pick.clamp(1, last);
+    final preview = _setupField(levels, road, selected, initial);
+    final rules = switch (mode) {
+      SideMode.towers => L.t('sudokuTowersHubDesc'),
+      SideMode.unequal => L.t('sudokuUnequalHubDesc'),
+      SideMode.killer => L.t('sudokuKillerHubDesc'),
+      SideMode.free => L.t('sudokuFreeHubDesc'),
+      null => L.t('sudokuDesc'),
+    };
+    final canUseSymbols = widget.junior ||
+        (_onRoad && selected <= levels.lastLevel && skinApplies(levels.config(selected).variant));
+    final choices = <(String, String, String)>[
+      ('digits', L.t('digitsPlain'), 'setup-symbol-digits'),
+      if (canUseSymbols) ('letters', L.t('sudokuSkinLetters'), 'setup-symbol-letters'),
+      if (canUseSymbols) ('animals', L.t('sudokuSkinAnimals'), 'setup-symbol-animals'),
+      for (final style in digitStyles)
+        if (styleOwned(style, widget.state.activeProfile, _unlocked))
+          (SkinChoice(SudokuSkin.drawn, style).name, _styleName(style), 'setup-symbol-$style'),
+    ];
+    return GameShell(
+      title: _title,
+      hud: [
+        if (mode != SideMode.free)
+          HudItem(label: L.t('level'), value: '$selected', icon: Icons.trending_up),
+      ],
+      levelMap: false,
+      allowPause: false,
+      auroraTransparentField: true,
+      startAction: GameStartAction(onTap: _startingFromSetup ? null : _startSetup),
+      field: (context, height) => SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: math.max(0, height - 36)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GameSetupPreview(
+                key: const Key('sudoku-setup-preview'),
+                art: null,
+                previewHeight: preview?.key == const Key('sudoku-transit-preview')
+                    ? GameSetupPreview.height
+                    : 224,
+                fallback: preview ?? const Icon(Icons.grid_on, size: 56),
+              ),
+              if (last != null) Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: FutureBuilder<Map<int, int>>(
+                  future: _setupStars,
+                  builder: (context, snapshot) => LevelSetupTrail(
+                    key: ValueKey(road),
+                    current: selected,
+                    best: best.clamp(1, last),
+                    last: last,
+                    stars: snapshot.data ?? const {},
+                    onPick: (level) {
+                      if (!_startingFromSetup) setState(() => _setupPick = level);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              if (_onRoad) SetupChoice<SudokuRoad>(
+                label: L.t('difficultyLabel'),
+                options: [
+                  for (final option in SudokuRoad.values)
+                    (option, L.t(sudokuRoadNameKey(option)), 'setup-road-${option.name}'),
+                ],
+                value: road,
+                onPick: (option) {
+                  if (_startingFromSetup) return;
+                  setState(() {
+                    _setupRoad = option;
+                    _setupPick = null;
+                  });
+                },
+              ),
+              if (mode == SideMode.free) SetupChoice<int>(
+                label: L.t('difficultyLabel'),
+                options: [
+                  for (var step = 1; step <= sideStepsOf(SideMode.free); step++)
+                    (step, _freeLabel(step), 'setup-free-$step'),
+                ],
+                value: selected,
+                onPick: (step) {
+                  if (!_startingFromSetup) setState(() => _setupPick = step);
+                },
+              ),
+              if (mode == null) ...[
+                const SizedBox(height: 12),
+                SetupChoice<String>(
+                  label: L.t('digitStyle'),
+                  options: choices,
+                  value: (_setupSkin ?? _choice).name,
+                  onPick: (name) {
+                    if (!_startingFromSetup) setState(() => _setupSkin = SkinChoice.parse(name));
+                  },
+                ),
+              ],
+              const SizedBox(height: 12),
+              Text(rules, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final levels = _levels;
+    if (levels != null && _showSetup) return _levelSetup(levels);
     final board = _board;
     final cfg = levels?.config(_ladder.level);
     // Правило доски: у режима — его имя, у лестницы — имя варианта ступени, у пилота и
@@ -1881,6 +2312,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       // Пилот Codex «стекло и камни» (31.10): поле прозрачное на фоне рамки, пауза — камень.
       auroraTransparentField: true,
       auroraJewelPause: true,
+      suppressAnswerCue: _won && _endLevel != null && !_assisted,
       practice: _assisted,
       title: _title,
       // 🔴 «?» В ШАПКЕ — ПРАВИЛО ЭТОЙ ДОСКИ (отзыв 0c682daf, 10.10: «Небоскрёбы», «ничего не понятно»).
@@ -1897,11 +2329,11 @@ class _SudokuScreenState extends State<SudokuScreen> {
           label: L.t('level'),
           // У пилота номер — счётчик побед: только растёт, конца нет (решение 18.09).
           value: widget.junior
-              ? '${_junior?.step ?? 1}/${_junior?.steps ?? 1}'
+              ? '${board?.level ?? _junior?.step ?? 1}/${_junior?.steps ?? 1}'
               : widget.mode == SideMode.free
                   ? _freeLabel(_side?.step ?? 1)
                   : widget.mode != null
-                      ? '${_side?.step ?? 1}/${sideStepsOf(widget.mode!)}'
+                      ? '${_sideBoard?.step ?? _side?.step ?? 1}/${sideStepsOf(widget.mode!)}'
                       : _pilot ? '${_pilotWins + 1}' : '$_hudLevel',
           icon: _pilot ? Icons.auto_awesome : Icons.trending_up,
         ),
@@ -2033,6 +2465,14 @@ class _SudokuScreenState extends State<SudokuScreen> {
               zero: _isSchro,
               won: _won,
               lost: _lost,
+              playedLevel: _lost ? _sideBoard?.step ?? board?.level :
+                  _won && !_assisted && (_roadWinCounted || _modeStars != null) ? _endLevel : null,
+              advanceLadder: _onRoad ? _ladder : null,
+              earnedStars: _modeStars,
+              journey: _modeJourney,
+              pending: _settlingWin,
+              owned: _ownedLaunch,
+              score: _won && !_assisted ? '${L.t('score')}: ${_score(_endLevel ?? _sideBoard?.step ?? board?.level ?? 1)}' : null,
               offer: _deathOffer
                   ? SecondLifeOffer(
                       left: _wallet.count(AbilityWallet.secondLife),
@@ -2040,7 +2480,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
                       onDecline: _declineLife,
                     )
                   : null,
-              lifeNote: _lifeSpent ? L.t('abilityLifeSpentNote') : null,
+              lifeNote: _lifeSpent ? L.t('sudokuSecondLifeUsed') : null,
               onDigit: _onKey,
               onErase: _erase,
               onNext: _newIndependentBoard,
@@ -2196,7 +2636,7 @@ class SudokuBoardView extends StatelessWidget {
     required this.colors,
     required this.selected,
     required this.height,
-    required this.onTap,
+    this.onTap,
     this.symbols,
   });
 
@@ -2207,7 +2647,7 @@ class SudokuBoardView extends StatelessWidget {
   final List<List<int>> colors;
   final ({int r, int c})? selected;
   final double height;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
 
   /// Значки вместо цифр (`symbols.dart`); `null` — цифры.
   final SudokuSymbols? symbols;
@@ -2465,7 +2905,7 @@ class _Cell extends StatelessWidget {
   /// Подсветка клетки: совпадение с выбранной цифрой, её строка/столбец, ошибка (`highlight.dart`).
   final SudokuCellLook look;
   final ColorScheme scheme;
-  final void Function(int r, int c) onTap;
+  final void Function(int r, int c)? onTap;
 
   /// Толстая черта там, где кончается блок — а у кривых блоков там, где кончается регион.
   BorderSide _side(GameColors gc, bool thick) => BorderSide(
@@ -2528,7 +2968,7 @@ class _Cell extends StatelessWidget {
         child: Material(
           color: Color.alphaBlend(scheme.outline.withValues(alpha: 0.38), scheme.surface),
           child: InkWell(
-            key: Key('cell_${row}_$col'),
+            key: Key('${onTap == null ? 'setup-' : ''}cell_${row}_$col'),
             onTap: null,
             child: DecoratedBox(
               decoration: BoxDecoration(border: border),
@@ -2558,8 +2998,8 @@ class _Cell extends StatelessWidget {
           ring: ring,
         ),
         child: InkWell(
-          key: Key('cell_${row}_$col'),
-          onTap: () => onTap(row, col),
+          key: Key('${onTap == null ? 'setup-' : ''}cell_${row}_$col'),
+          onTap: onTap == null ? null : () => onTap!(row, col),
           child: DecoratedBox(
             decoration: BoxDecoration(border: border),
             // Цифра ГАСИТ пометки, но не стирает их: убрал цифру — кандидаты
@@ -2683,6 +3123,13 @@ class _Toolbar extends StatelessWidget {
     required this.onDigit,
     required this.onErase,
     required this.onNext,
+    this.playedLevel,
+    this.advanceLadder,
+    this.earnedStars,
+    this.journey,
+    this.pending = false,
+    this.owned = false,
+    this.score,
     this.nextLabel,
     this.onRepeat,
     required this.paint,
@@ -2705,11 +3152,18 @@ class _Toolbar extends StatelessWidget {
   /// Карточка второй жизни ([SecondLifeOffer]) — стоит вместо клавиш, пока человек решает.
   final Widget? offer;
 
-  /// «Вторая жизнь потрачена — уровень за эту партию не растёт» — над клавишами и в итоге.
+  /// Отметка о потраченной жизни над клавишами и в итоге.
   final String? lifeNote;
   final void Function(int) onDigit;
   final VoidCallback onErase;
   final VoidCallback onNext;
+  final LevelLadder? advanceLadder;
+  final int? playedLevel;
+  final int? earnedStars;
+  final RecordedLevelJourney? journey;
+  final bool pending;
+  final bool owned;
+  final String? score;
   final String? nextLabel;
 
   /// «Ещё раз эту же» — только у пилота и только после проигрыша: та же трудность,
@@ -2742,52 +3196,41 @@ class _Toolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final o = offer;
     if (o != null) return o;
+    if (pending) return const SizedBox.shrink();
     if (won || lost) {
-      final next = FilledButton.icon(
-        key: const Key('next'),
-        onPressed: onNext,
-        icon: Icon(won ? Icons.arrow_forward : Icons.refresh),
-        label: Text(nextLabel ?? (won ? L.t('sdkNextLevel') : L.t('retry'))),
-      );
       final repeat = onRepeat;
       final note = won ? (wonNote ?? lifeNote) : lostNote;
-      final Widget body = (lost && repeat != null)
-            ? Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  next,
-                  OutlinedButton.icon(
-                    key: const Key('repeat'),
-                    onPressed: repeat,
-                    icon: const Icon(Icons.replay),
-                    label: Text(L.t('sudokuRepeatSame')),
-                  ),
-                ],
-              )
-            : next;
-      return Padding(
-        padding: const EdgeInsets.all(12),
-        child: note == null && boss == null
-            ? body
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (note != null) ...[
-                    Text(
-                      note,
-                      key: Key(won ? 'hidden-word' : 'lost-note'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (boss != null) ...[BossOutcomeLine(boss), const SizedBox(height: 8)],
-                  body,
-                ],
-              ),
-      );
+      final label = nextLabel ?? (won ? L.t('sdkNextLevel') : L.t('retry'));
+      final details = note == null && boss == null ? null : Column(mainAxisSize: MainAxisSize.min, children: [
+        if (note != null)
+          Text(note, key: Key(won ? 'hidden-word' : 'lost-note'), textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        if (boss != null) BossOutcomeLine(boss),
+      ]);
+      // Adaptive retry must retain its same-template action even when the
+      // generated board carries a source level from the fixed ladder.
+      return LevelResult.adapt(!owned && repeat == null && (playedLevel != null || lost)
+          ? LevelOutcomeAdapter(
+              passed: won, playedLevel: playedLevel, layout: GameOutcomeLayout.inline,
+              advanceLadder: advanceLadder,
+              recordedJourney: journey,
+              earnedStars: earnedStars,
+              score: score,
+              playNext: onNext, nextKey: const Key('next'), nextLabel: label,
+              auto: false, details: details,
+            )
+          : ReportOutcomeAdapter(
+              title: won ? L.t('done') : L.t('sameLevelRetry'),
+              layout: GameOutcomeLayout.inline,
+              score: score,
+              details: details,
+              action: GameResultAction(key: const Key('next'), label: label,
+                  icon: won ? Icons.arrow_forward : Icons.refresh, onTap: onNext),
+              moreActions: [
+                if (lost && repeat != null)
+                  GameResultAction(key: const Key('repeat'), label: L.t('sudokuRepeatSame'), icon: Icons.replay, onTap: repeat),
+              ],
+            ));
     }
     final keys = SudokuKeys(
         n: n, onDigit: onDigit, onErase: onErase, paint: paint, onPaint: onPaint, label: label, icon: icon, zero: zero,

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/anagrams/learning_rounds.dart';
+import 'package:psygames_flutter/games/anagrams/puzzle_learning.dart';
+import 'package:psygames_flutter/games/languages/learning_course.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/anagrams/all_words_board.dart';
 import 'package:psygames_flutter/games/anagrams/all_words_screen.dart';
 import 'package:psygames_flutter/games/anagrams/board.dart';
@@ -14,7 +18,6 @@ import 'package:psygames_flutter/games/anagrams/word_lang.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/restart_scope.dart';
-import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -49,8 +52,8 @@ void main() {
         ('en', AnagramMode.classic, 'en'),
         ('ru', AnagramMode.classic, 'ru'),
         ('de', AnagramMode.square, 'de'),
-        ('zh', AnagramMode.all, 'en'), // слов на китайском нет
-        ('hi', AnagramMode.classic, 'en'),
+        ('zh', AnagramMode.all, languageLearningPilot ? 'zh' : 'en'),
+        ('hi', AnagramMode.classic, languageLearningPilot ? 'hi' : 'en'),
       ]) {
         final s = await stateWith({'language': ui});
         expect(anagramWordLang(s, mode), want, reason: 'интерфейс $ui, режим ${mode.name}');
@@ -75,11 +78,11 @@ void main() {
       final s = await stateWith({'language': 'ru', key: 'ko'});
       expect(anagramWordLang(s, AnagramMode.all), 'ko');
       expect(anagramWordLang(s, AnagramMode.cross), 'ko');
-      expect(anagramWordLang(s, AnagramMode.classic), 'en', reason: 'у классики нет корейского');
+      expect(anagramWordLang(s, AnagramMode.classic), languageLearningPilot ? 'ko' : 'en');
       expect(s.get(key), 'ko', reason: 'веб тут писал pick(\'en\') и терял выбор — здесь нельзя');
       final ar = await stateWith({key: 'ar'});
-      expect(anagramWordLang(ar, AnagramMode.cross), 'en', reason: 'арабский кроссворд не влезает в экран');
-      expect(anagramWordLang(ar, AnagramMode.square), 'en', reason: 'колец на арабском нет');
+      expect(anagramWordLang(ar, AnagramMode.cross), languageLearningPilot ? 'ar' : 'en');
+      expect(anagramWordLang(ar, AnagramMode.square), languageLearningPilot ? 'ar' : 'en');
       expect(anagramWordLang(ar, AnagramMode.all), 'ar');
     });
   });
@@ -89,8 +92,44 @@ void main() {
     // `resolve` молча подменяет незнакомый язык английским, поэтому сверяется и код банка.
     for (final mode in AnagramMode.values) {
       test(mode.name, () async {
+        if (languageLearningPilot && mode == AnagramMode.classic) {
+          final store = LearningStore(await stateWith({}), now: DateTime.now);
+          await store.loadCourse();
+          final entries = await loadLearningVocabulary();
+          for (final lang in anagramLangsOf(mode)) {
+            final rounds = learningAnagrams(
+              store: store,
+              vocabulary: entries,
+              languages: [lang],
+              primary: lang,
+              level: AnagramLevel.of(1),
+              theme: 'all',
+              wordThemes: const {},
+              runId: null,
+            );
+            expect(rounds, isNotEmpty, reason: lang);
+            expect(rounds.map((round) => round.lang).toSet(), {lang});
+          }
+          return;
+        }
         for (final l in anagramLangsOf(mode)) {
-          if (mode == AnagramMode.square) {
+          if (languageLearningPilot &&
+              mode == AnagramMode.all &&
+              !WordBank.locales.contains(l)) {
+            final learning = PuzzleLearning(await stateWith({}), l);
+            await learning.load();
+            expect(learning.dealSharedWords(1)?.words, isNotEmpty, reason: l);
+          } else if (languageLearningPilot &&
+              mode == AnagramMode.cross &&
+              const {'ar', 'zh', 'hi'}.contains(l)) {
+            final learning = PuzzleLearning(await stateWith({}), l);
+            await learning.load();
+            expect(learning.dealSharedCrossword(1)?.grid.words, isNotEmpty, reason: l);
+          } else if (languageLearningPilot && mode == AnagramMode.square && !RingPacks.locales.contains(l)) {
+            final learning = PuzzleLearning(await stateWith({}), l, preserveSpelling: true);
+            await learning.load();
+            expect(learning.dealSharedRing(1)?.words, hasLength(4));
+          } else if (mode == AnagramMode.square) {
             final p = await RingPacks.load(l);
             expect(p.locale, l, reason: 'кольца $l подменены другим языком');
             expect(p.rings, isNotEmpty, reason: 'колец $l нет');
@@ -143,8 +182,15 @@ void main() {
         for (var i = 0; i < 200; i++) {
           await tester.pump(const Duration(milliseconds: 50));
           await Future<void>.delayed(const Duration(milliseconds: 50));
-          if (find.byType(SetupScroll).evaluate().isNotEmpty) {
-            await tester.tap(find.text(L.t('start')));
+          final basics = find.byKey(const Key('learning-start-group-0'));
+          if (basics.evaluate().isNotEmpty) {
+            await tester.ensureVisible(basics);
+            if (basics.hitTestable().evaluate().isNotEmpty) {
+              await tester.tap(basics);
+              await tester.pump();
+            }
+          } else if (find.byKey(const Key('game-start')).hitTestable().evaluate().isNotEmpty) {
+            await tester.tap(find.byKey(const Key('game-start')));
             await tester.pump();
           }
           if (find.byType(board).evaluate().isNotEmpty) break;
@@ -180,8 +226,10 @@ void main() {
       await tester.pumpAndSettle();
       // Подписи — на своём языке, а языков классики ровно столько, сколько она тянет.
       expect(find.text('Deutsch'), findsOneWidget);
-      expect(find.text('한국어'), findsNothing, reason: 'у классики нет корейского — предлагать нельзя');
-      await tester.tap(find.byKey(const Key('anagram-wordlang-de')));
+      expect(find.text('한국어'), languageLearningPilot ? findsOneWidget : findsNothing);
+      final german = find.byKey(const Key('anagram-wordlang-de'));
+      await tester.ensureVisible(german);
+      await tester.tap(german);
       await tester.pumpAndSettle();
       await waitBoard(tester, AnagramBoard);
 

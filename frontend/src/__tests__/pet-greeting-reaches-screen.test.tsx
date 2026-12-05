@@ -149,8 +149,9 @@ describe('встреча при заходе доходит до экрана', 
       for (const n of [3, 2, 1, 0]) {
         await m.earn.recordRound({ profileId: 'free', game: 'schulte', score: 10, errors: 0, warmupStep: false, now: назад(n) });
       }
-      const восемь = m.earn.dayKey(назад(8));
-      await m.goal.saveStreakGoal('free', { days: 30, startedAt: восемь, askedAt: восемь, reachedAt: null });
+      // Интервал окна — ASK_EVERY_DAYS (2.74.x: 14 дней, было 7). Берём заведомо больше.
+      const давно = m.earn.dayKey(назад(m.goal.ASK_EVERY_DAYS + 1));
+      await m.goal.saveStreakGoal('free', { days: 30, startedAt: давно, askedAt: давно, reachedAt: null });
     })).join('');
     expect(ожидаемыеРеплики().filter((t) => текст.includes(t))).toEqual([]);
   });

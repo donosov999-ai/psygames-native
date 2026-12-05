@@ -7,13 +7,16 @@ import 'package:flutter/services.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
+import '../../shell/direction_pad.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/js_compat.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'board.dart';
@@ -66,6 +69,12 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
   int _level = 1;
   bool _reported = false;
   bool _passed = false;
+  bool _settled = false;
+  bool _counted = false;
+  late final _hubSetup = showPersonalGameHome(true);
+  int? _setupLevel;
+  bool _modePractice = false;
+  NavigatorSession? _setupExample;
 
   num _now() => widget.now?.call() ?? _clock.elapsedMicroseconds / 1000;
 
@@ -97,19 +106,36 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     setState(() {
       _s = strings;
       _deal();
+      if (GamePreset.autostart) {
+        _session = startNavigatorRound(_session!, _now());
+      }
     });
   }
 
   /// Новая партия на текущем уровне. Уровень из шага зарядки важнее сохранённого.
-  void _deal() {
+  void _deal({int? practiceLevel}) {
     // Новая раздача — снова зачётная (договор shell/lesson.dart).
     LessonUsed.reset();
-    _level = GamePreset.num('level', _ladder.level).clamp(1, navigatorLevels);
+    _modePractice = practiceLevel != null;
+    _level = practiceLevel ?? GamePreset.num('level', _ladder.level).clamp(1, navigatorLevels);
     final asked = GamePreset.str('mode');
     final mode = NavigatorMode.values.where((m) => m.wire == asked).firstOrNull ?? navigatorModeForLevel(_level);
     _session = createNavigatorSession(NavigatorSessionConfig(seed: 'navigator-$_level', level: _level, mode: mode));
     _reported = false;
     _passed = false;
+    _settled = false;
+    _counted = false;
+  }
+
+  void _startHubRound() {
+    final chosen = _setupLevel ?? _ladder.level;
+    final practice = chosen > _ladder.best;
+    if (!practice) _ladder.selectForSetup(chosen);
+    setState(() {
+      _setupLevel = null;
+      _deal(practiceLevel: practice ? chosen : null);
+      _session = startNavigatorRound(_session!, _now());
+    });
   }
 
   void _update(NavigatorSession Function(NavigatorSession) step) {
@@ -121,26 +147,35 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     final result = next.result;
     if (next.phase == NavigatorPhase.result && result != null && !_reported) {
       _reported = true;
-      _report(result);
+      unawaited(_report(next, result));
     }
   }
 
   /// Итог уходит в лестницу, а лестница отдаёт партию веб-половине (`SessionReport`).
-  Future<void> _report(NavigatorMetrics m) async {
+  Future<void> _report(NavigatorSession played, NavigatorMetrics m) async {
     _passed = isPassed(m);
     unawaited(_answerFeedback.show('answer', _passed ? 'answer' : null, right: _passed));
     final seconds = jsRound(m.durationMs / 1000).toInt();
+    if (_modePractice) return;
+    var counted = false;
     if (_passed) {
-      await _ladder.win(score: m.score, timeSeconds: seconds, errors: m.errors, mode: m.mode.wire);
+      counted = await _ladder.win(score: m.score, timeSeconds: seconds, errors: m.errors, mode: m.mode.wire);
     } else {
       await _ladder.fail(score: m.score, timeSeconds: seconds, errors: m.errors, mode: m.mode.wire);
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_session, played)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   void _restart() {
     _reported = false;
     _passed = false;
+    _settled = false;
+    _counted = false;
     _update((s) => restartNavigatorSession(s, _now()));
   }
 
@@ -177,18 +212,27 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     final session = _session;
     if (s == null || session == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final done = session.phase == NavigatorPhase.result;
+    final setup = _hubSetup && session.phase == NavigatorPhase.rules;
+    final directions = DirectionControlsPreference(widget.state, 'navigator', defaultVisible: true);
     return Focus(
       focusNode: _keys,
       autofocus: true,
       onKeyEvent: _onKey,
       child: GameShell(
         title: L.t('navigator'),
+        allowPause: !setup,
+        practice: _modePractice ? true : null,
+        startAction: setup
+            ? GameStartAction(key: const Key('nav-start'), onTap: _startHubRound)
+            : null,
+        directionControls: directions,
+        profilePlaySurface: true,
         onLesson: () => openDemoLesson(context, title: L.t('navigator'), trials: navigatorLessonTrials(s)),
-        hud: [HudItem(label: L.t('level'), value: '$_level', icon: Icons.flag_outlined)],
+        hud: [HudItem(label: L.t('level'), value: '${setup ? (_setupLevel ?? _level) : _level}', icon: Icons.flag_outlined)],
         field: (context, h) => AnswerMark(
           feedback: _answerFeedback,
           value: 'answer',
-          child: _field(context, h, s, session),
+          child: directions.watch((shown) => _field(context, h, s, session, shown)),
         ),
         auxRow: AuxBar(children: [
           AuxAction(inPause: true, icon: Icons.refresh, label: s.t('restart'), onPressed: done ? null : _restart),
@@ -200,9 +244,82 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     );
   }
 
-  Widget _field(BuildContext context, double h, NavigatorStrings s, NavigatorSession session) {
+  Widget _setupField(NavigatorStrings strings, int level) {
+    var example = _setupExample;
+    if (example == null || example.config.level != level) {
+      // The ranked route is fixed for the level. Never show that route
+      // in setup, where the player could study it outside the round.
+      example = _setupExample = createNavigatorSession(
+        NavigatorSessionConfig(seed: 'navigator-setup-$level', level: level),
+      );
+    }
+    return FittedBox(
+      key: const Key('nav-setup-field'),
+      fit: BoxFit.scaleDown,
+      child: example.round.mode == NavigatorMode.turnSequence
+          ? SizedBox(
+              width: 290,
+              child: NavigatorTurnStudy(session: example, strings: strings, compact: true),
+            )
+          : NavigatorMap(
+              session: example,
+              strings: strings,
+              side: 208,
+              showRoute: true,
+              showCurrent: false,
+            ),
+    );
+  }
+
+  Widget _field(BuildContext context, double h, NavigatorStrings s, NavigatorSession session, bool showDirections) {
     switch (session.phase) {
       case NavigatorPhase.rules:
+        if (_hubSetup) {
+          final selected = _setupLevel ?? _ladder.level;
+          return SingleChildScrollView(
+            key: const Key('nav-rules'),
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GameSetupLead(
+                  slug: 'navigator',
+                  icon: Icons.explore_outlined,
+                  preview: _setupField(s, selected),
+                  previewHeight: 224,
+                  trail: LadderSetupTrail(
+                    ladder: _ladder,
+                    current: selected,
+                    onPick: (n) => setState(() => _setupLevel = n),
+                  ),
+                ),
+                Text(s.t('rulesBody'), textAlign: TextAlign.center),
+                const SizedBox(height: 18),
+                SetupChoice<NavigatorMode>(
+                  label: L.t('mode'),
+                  options: [
+                    for (final mode in NavigatorMode.values)
+                      (mode, s.mode(mode), 'nav-setup-mode-${mode.wire}'),
+                  ],
+                  value: navigatorModeForLevel(selected),
+                  onPick: (mode) => setState(() {
+                    _setupLevel = setupLevelForMode(
+                      selected: selected,
+                      unlocked: _ladder.best,
+                      last: navigatorLevels,
+                      mode: mode,
+                      modeForLevel: navigatorModeForLevel,
+                    );
+                  }),
+                ),
+                if (selected > _ladder.best) ...[
+                  const SizedBox(height: 6),
+                  Text(L.t('abName_practice_run'), key: const Key('nav-setup-practice'), textAlign: TextAlign.center),
+                ],
+              ],
+            ),
+          );
+        }
         return _RulesView(
           strings: s,
           onStart: () {
@@ -239,28 +356,47 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
           ),
         ]);
       case NavigatorPhase.result:
-        // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход — к правилам следующей
-        // партии (уровень уже следующий после победы), как раньше вела кнопка; вид задания — в подробностях.
+        // Переход возможен только после открытия ступени именно этой лестницей.
         final m = session.result!;
+        final score = '${L.t('score')}: ${m.score} · ${L.t('errors')}: ${m.errors}';
+        if (_modePractice) {
+          return SizedBox(
+            height: h,
+            child: LevelResult.adapt(ReportOutcomeAdapter(
+              title: L.t('abName_practice_run'),
+              score: score,
+              details: Text(s.mode(m.mode), textAlign: TextAlign.center),
+              action: GameResultAction(
+                label: L.t('settings'),
+                icon: Icons.tune_rounded,
+                onTap: () => setState(_deal),
+              ),
+            )),
+          );
+        }
         return SizedBox(
           height: h,
-          child: LevelResult(
+          child: LevelResult.rankedRound(
             passed: _passed,
-            level: _level,
-            score: '${L.t('score')}: ${m.score} · ${L.t('errors')}: ${m.errors}',
+            playedLevel: _level,
+            ladder: _ladder,
+            countedWin: _counted,
+            settled: _settled,
+            score: score,
             details: Text(s.mode(m.mode), textAlign: TextAlign.center),
-            onNext: () => setState(_deal),
+            next: _hubSetup ? _startHubRound : () => setState(_deal),
+            settings: () => setState(_deal),
           ),
         );
       case NavigatorPhase.disposed:
         return const SizedBox.shrink();
       case NavigatorPhase.study:
       case NavigatorPhase.recall:
-        return _play(context, h, s, session);
+        return _play(context, h, s, session, showDirections);
     }
   }
 
-  Widget _play(BuildContext context, double h, NavigatorStrings s, NavigatorSession session) {
+  Widget _play(BuildContext context, double h, NavigatorStrings s, NavigatorSession session, bool showDirections) {
     final scheme = Theme.of(context).colorScheme;
     final round = session.round;
     final isStudy = session.phase == NavigatorPhase.study;
@@ -278,6 +414,7 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
       NavigatorMode.homeDirection => s.t('homePrompt'),
     };
     final turnMode = round.mode == NavigatorMode.turnSequence;
+    final homePad = round.mode == NavigatorMode.homeDirection && showDirections;
     final squareMap = !turnMode && (isStudy || !round.hideMapDuringRecall);
 
     // Невидимое, но с размером: шапка держит место под более длинный из двух заголовков, строка
@@ -331,21 +468,29 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
       style: TextStyle(fontSize: 14, height: 1.43, fontWeight: FontWeight.w800, color: scheme.onSurfaceVariant),
     );
 
-    final answers = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        NavigatorSwipeSurface(
-          label: prompt,
-          hint: s.t('swipeHint'),
-          compact: compact,
-          onSwipe: (dx, dy) => _update((x) => handleNavigatorSwipe(x, dx, dy, _now())),
-        ),
-        SizedBox(height: compact ? 6 : 10),
-        NavigatorChoices(session: session, strings: s, onAnswer: _answer, compact: compact),
-      ],
+    void swipe(double dx, double dy) => _update((x) => handleNavigatorSwipe(x, dx, dy, _now()));
+    final swipeSurface = NavigatorSwipeSurface(
+      label: prompt,
+      hint: s.t('swipeHint'),
+      compact: compact,
+      onSwipe: swipe,
     );
+    final choices = NavigatorChoices(session: session, strings: s, onAnswer: _answer, compact: compact);
+    final answers = switch ((showDirections, homePad, turnMode)) {
+      (false, _, _) => swipeSurface,
+      (true, true, _) => Center(heightFactor: 1, child: choices),
+      (true, false, true) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [swipeSurface, SizedBox(height: compact ? 6 : 10), choices],
+      ),
+      _ => Row(children: [
+        Expanded(child: swipeSurface),
+        const SizedBox(width: 8),
+        choices,
+      ]),
+    };
 
-    final Widget map;
+    Widget map;
     if (turnMode) {
       map = isStudy ? NavigatorTurnStudy(session: session, strings: s, compact: compact) : const SizedBox.shrink();
     } else if (squareMap) {
@@ -360,6 +505,15 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
       );
     } else {
       map = NavigatorHiddenMap(strings: s);
+    }
+    if (!isStudy && (homePad || (!showDirections && !turnMode))) {
+      map = NavigatorSwipeSurface(
+        surfaceKey: homePad ? const Key('nav-swipe') : const Key('nav-map-swipe'),
+        label: prompt,
+        hint: s.t('swipeHint'),
+        onSwipe: swipe,
+        child: map,
+      );
     }
 
     // 🔴 ЗАПАС ПОД ОРГАНЫ ОТВЕТА ПРИ ИЗУЧЕНИИ — ТОЛЬКО ТАМ, ГДЕ КАРТА ВИДНА И В ОТВЕТЕ (ступени 1–5):
@@ -388,8 +542,8 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
           squareMap: squareMap,
           gap: compact ? 6 : 10,
           header: header,
-          // У «Домой» строка хода — дословно вопрос с поля свайпа; на низком поле второй раз его не пишем.
-          progress: compact && round.mode == NavigatorMode.homeDirection
+          // Без кнопок у «Домой» вопрос уже написан в полосе свайпа.
+          progress: compact && round.mode == NavigatorMode.homeDirection && !homePad
               ? const SizedBox.shrink()
               : !isStudy
                   ? progressLine
@@ -550,7 +704,7 @@ List<DemoTrial> navigatorLessonTrials(NavigatorStrings s) {
     DemoTrial(
       text: '',
       art: map(turns),
-      answer: turns.round.turns.map((t) => '${navigatorTurnGlyphs[t]} ${s.turn(t)}').join(' · '),
+      answer: turns.round.turns.map(s.turn).join(' · '),
       rule: L.t('teachNavigatorTurns'),
     ),
     DemoTrial(

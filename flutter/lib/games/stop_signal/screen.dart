@@ -9,10 +9,12 @@ import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/attention_game_flow.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 import 'strings.dart';
@@ -56,6 +58,7 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
   Timer? _timer;
   Timer? _stopTimer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   /// Накопленное окно проб и ступень — общие с веб-версией.
@@ -94,12 +97,6 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   void _reset() {
     _timer?.cancel();
     _stopTimer?.cancel();
@@ -112,6 +109,7 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
     _phase = StopSignalPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -186,18 +184,22 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     // Повторной сдачи партии нажатием здесь нет: `press()` после ответа возвращает null.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo, color: const Color(0xFFEE0979));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail();
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _state = next;
       _estimate = estimateSsrt(pool);
       _phase = StopSignalPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -226,7 +228,10 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
     if (g == null || text == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final home = showPersonalGameHome(_phase == StopSignalPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('stopSignal'),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
@@ -235,7 +240,6 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
         HudItem(label: L.t('hud_held'), value: '${g.inhibited}', icon: Icons.pan_tool_outlined),
       ],
       onLesson: () => openDemoLesson(context, title: L.t('stopSignal'), trials: _demoTrials()),
-      suiteSwitch: _phase == StopSignalPhase.ready ? SuiteSwitch(route: '/games/stop-signal', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -247,11 +251,29 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/stop-signal', state: widget.state, ladder: _ladder,
+          preview: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: StopSignalStimulus(stop: true, preview: true),
+          ),
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
@@ -311,22 +333,23 @@ String _doubtText(StopSignalStrings text, SsrtEstimate est) {
 /// а ОТМЕНИТЬ начатое — в этом вся разница со «жми и держись». Разбор со своей
 /// картинкой мог бы показать их рядом, и тогда объяснялась бы другая задача.
 class StopSignalStimulus extends StatelessWidget {
-  const StopSignalStimulus({super.key, required this.stop});
+  const StopSignalStimulus({super.key, required this.stop, this.preview = false});
 
   /// true — кадр со знаком «стоп», false — кадр с GO.
   final bool stop;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => stop
       ? Container(
-          key: const Key('stopsignal-stop'),
+          key: Key(preview ? 'setup-stopsignal-stop' : 'stopsignal-stop'),
           width: 150,
           height: 150,
           decoration: const BoxDecoration(color: _stopRed, shape: BoxShape.circle),
           child: const Icon(Icons.pan_tool, size: 72, color: Colors.white),
         )
       : Icon(Icons.arrow_forward,
-          key: const Key('stopsignal-go'),
+          key: Key(preview ? 'setup-stopsignal-go' : 'stopsignal-go'),
           size: 96,
           color: Theme.of(context).colorScheme.primary);
 }
@@ -340,12 +363,14 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
     required this.onPress,
   });
 
@@ -355,15 +380,16 @@ class _Field extends StatelessWidget {
   final LadderState pool;
   final StopSignalPhase phase;
   final StopOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
   final VoidCallback onPress;
 
   Widget _ssrtBlock(BuildContext context) {
@@ -393,9 +419,12 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (phase) {
       case StopSignalPhase.ready:
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(text.t('raceHint'), textAlign: TextAlign.center),
@@ -416,40 +445,39 @@ class _Field extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 12),
             _ssrtBlock(context),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case StopSignalPhase.done:
-        return _Centered(
+        return SizedBox(
           height: height,
-          children: [
-            Text(
-              passed
-                  ? L.t('levelDone').replaceAll('{n}', '${game.level}')
-                  : L.t('sameLevelRetry'),
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text('${L.t('hud_correct')}: ${game.hits} · ${L.t('hud_held')}: ${game.inhibited}'),
-            Text('${L.t('hud_missed')}: ${game.misses} · ${L.t('hud_errors')}: ${game.failedStops}'),
-            Text(game.meanGoRtMs == null
-                ? '${text.t('goRtLabel')}: —'
-                : '${text.t('goRtLabel')}: ${game.meanGoRtMs} ${L.t('msShort')}'),
-            const SizedBox(height: 12),
-            _ssrtBlock(context),
-            BossOutcomeLine(boss),
-            const SizedBox(height: 16),
-            if (nextLevel != null)
-              FilledButton(
-                key: const Key('level-next'),
-                onPressed: onContinue,
-                child: Text(L.t('nextLevelBtn').replaceAll('{n}', '$nextLevel')),
-              )
-            else
-              FilledButton(onPressed: onAgain, child: Text(L.t('retry'))),
-          ],
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${L.t('hud_correct')}: ${game.hits} · ${L.t('hud_held')}: ${game.inhibited}',
+                  ),
+                  Text(
+                    '${L.t('hud_missed')}: ${game.misses} · ${L.t('hud_errors')}: ${game.failedStops}',
+                  ),
+                  Text(
+                    game.meanGoRtMs == null
+                        ? '${text.t('goRtLabel')}: —'
+                        : '${text.t('goRtLabel')}: ${game.meanGoRtMs} ${L.t('msShort')}',
+                  ),
+                  const SizedBox(height: 12),
+                  _ssrtBlock(context),
+                  BossOutcomeLine(boss),
+                ],
+              ),
+          ),
         );
       case StopSignalPhase.playing:
         return TapLatency(
@@ -497,23 +525,4 @@ class _Field extends StatelessWidget {
         );
     }
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: Column(mainAxisSize: MainAxisSize.min, children: children),
-            ),
-          ),
-        ),
-      );
 }

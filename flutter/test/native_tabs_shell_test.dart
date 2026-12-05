@@ -7,8 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:psygames_flutter/games/one_line/screen.dart';
+import 'package:psygames_flutter/games/picture_pairs/screen.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/catalog_screen.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/feedback_fab.dart';
 import 'package:psygames_flutter/shell/feedback_screen.dart';
 import 'package:psygames_flutter/shell/friends_screen.dart';
@@ -80,6 +83,7 @@ class RecController extends wv.PlatformWebViewController {
   RecController(super.params) : super.implementation();
   final channels = <String, void Function(wv.JavaScriptMessage)>{};
   final js = <String>[];
+  final loads = <Uri>[];
   Future<void> Function(String)? delayedJs;
 
   /// Ответы веб-питомца на вопросы моста (`__psyPet.ask`); `null` — моста на странице нет.
@@ -98,7 +102,7 @@ class RecController extends wv.PlatformWebViewController {
   @override
   Future<void> setPlatformNavigationDelegate(wv.PlatformNavigationDelegate handler) async {}
   @override
-  Future<void> loadRequest(wv.LoadRequestParams params) async {}
+  Future<void> loadRequest(wv.LoadRequestParams params) async => loads.add(params.uri);
   @override
   Future<void> clearCache() async {}
   @override
@@ -172,14 +176,18 @@ void main() {
     await t.pump();
   }
 
-  Future<void> mount(WidgetTester t, {Map<String, String> prefs = const {}}) async {
+  Future<void> mount(WidgetTester t, {Map<String, String> prefs = const {}, bool aurora = false}) async {
+    await state.set('psygames_first_run_done', '1');
     for (final e in prefs.entries) {
       await state.set(e.key, e.value);
     }
     t.view.physicalSize = const Size(780, 1688);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(home: HybridApp(state: state, server: server)));
+    await t.pumpWidget(MaterialApp(
+      theme: aurora ? applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora) : null,
+      home: HybridApp(state: state, server: server),
+    ));
     await settle(t, () => find.byType(NativeTabBar).evaluate().isNotEmpty);
   }
 
@@ -193,6 +201,37 @@ void main() {
   // Верхняя полоса: экран-вкладка поверх страницы рисует свою (см. тест «главная → выбор зарядки»).
   String? active(WidgetTester t) => t.widgetList<NativeTabBar>(find.byType(NativeTabBar)).last.active;
   bool catalogShown() => find.byType(CatalogScreen).evaluate().isNotEmpty; // скрытая вкладка — вне сцены
+
+  testWidgets('clean install chooses a profile before the WebView is loaded', (t) async {
+    await t.pumpWidget(MaterialApp(home: HybridApp(state: state, server: server)));
+    final confirm = find.byKey(const ValueKey('profile-confirm'));
+    await settle(t, () => confirm.evaluate().isNotEmpty);
+    expect(confirm, findsOneWidget);
+    expect(page().loads, isEmpty);
+    expect(find.byType(WebViewWidget), findsNothing);
+    await t.tap(find.byKey(const ValueKey('profile-skip')));
+    await settle(t, () => page().loads.isNotEmpty);
+    expect(state.activeProfile, 'free');
+    expect(state.get('psygames_first_run_done'), '1');
+    expect(page().loads.single.path, '/');
+    expect(confirm, findsNothing);
+    await t.tap(find.byKey(const ValueKey('native-tab-/games')));
+    await t.pump();
+    expect(confirm, findsNothing);
+  });
+
+  testWidgets('Start opens the selected profile’s native game without a web model', (t) async {
+    await t.pumpWidget(MaterialApp(home: HybridApp(state: state, server: server)));
+    final confirm = find.byKey(const ValueKey('profile-confirm'));
+    await settle(t, () => confirm.evaluate().isNotEmpty);
+    await t.tap(confirm);
+    final game = find.byType(PicturePairsScreen);
+    await settle(t, () => game.evaluate().isNotEmpty);
+    expect(state.activeProfile, 'free');
+    expect(game, findsOneWidget);
+    await route(t, '/');
+    expect(game, findsOneWidget, reason: 'the background Home must not cover the first game');
+  });
 
   testWidgets('🔴 полоса на главной; «Игры» — нативная вкладка, страница уводится router.replace', (t) async {
     await mount(t);
@@ -387,6 +426,25 @@ void main() {
     expect(find.byType(FeedbackScreen), findsNothing);
   });
 
+  testWidgets('Aurora Games keeps its overlays with shared chrome; Help can report a bug', (t) async {
+    await mount(t, aurora: true, prefs: {uiTemplateKey: UiTemplate.aurora.id});
+    await toGames(t);
+    expect(find.byKey(const ValueKey('feedback-fab')), findsOneWidget);
+    expect(find.byType(WalkingPet), findsOneWidget);
+    expect(find.byKey(const ValueKey('aurora-tab-readability-band')), findsOneWidget);
+    expect(find.byKey(const ValueKey('aurora-tab-active-outline')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('catalog-settings')));
+    final help = find.byKey(const Key('settings-open-help'));
+    await settle(t, () => help.evaluate().isNotEmpty);
+    await t.ensureVisible(help);
+    await t.tap(help);
+    final report = find.byKey(const Key('settings-report'));
+    await settle(t, () => report.evaluate().isNotEmpty);
+    await t.tap(report);
+    await settle(t, () => page().js.any((s) => s.contains('["#feedback"].open(')));
+    expect(page().js.any((s) => s.contains('["#feedback"].open("/settings"')), isTrue);
+  });
+
   testWidgets('🔴 форму открыла страница (кнопка веб-экрана, окно правил) — лист; «закрыть» — действие и лист убран', (t) async {
     await mount(t);
     final m = (jsonDecode(File('test/fixtures/feedback_model.json').readAsStringSync()) as Map).cast<String, Object?>();
@@ -478,11 +536,15 @@ void main() {
     expect((img.image as NetworkImage).url, '${server.origin}/assets/assets/images/pet/cat/idle0.h.webp',
         reason: 'кадр — адрес веб-сборки с хешем, а не придуманное имя');
     final r = t.getRect(pet);
-    expect(r.size, const Size(56, 56));
-    expect(r.bottom, 844 - 6 - 58, reason: 'над полосой вкладок на 6, как BOTTOM_BAR_LIFT веба');
+    final displaySize = WalkingPet.displaySize(390, 56);
+    expect(displaySize, closeTo(90, 1));
+    expect(r.width, closeTo(displaySize, 0.01));
+    expect(r.height, closeTo(displaySize, 0.01));
+    expect(r.bottom, closeTo(844 - 6 - 58, 0.01), reason: 'над полосой вкладок на 6, как BOTTOM_BAR_LIFT веба');
     // Вещь — на месте нулевого кадра, в долях размера.
-    expect(t.getRect(find.byKey(const ValueKey('pet-accessory'))).topLeft,
-        Offset(r.left + 0.27 * 56, r.top - 0.2 * 56));
+    final accessory = t.getRect(find.byKey(const ValueKey('pet-accessory'))).topLeft;
+    expect(accessory.dx, closeTo(r.left + 0.27 * displaySize, 0.01));
+    expect(accessory.dy, closeTo(r.top - 0.2 * displaySize, 0.01));
     // Нет на веб-вкладке (там гуляет питомец самой страницы). «Прогресс» с 07.10 нативный — берём «Зарядку».
     await t.tap(find.byKey(const ValueKey('native-tab-/warmup-picker')));
     await t.pump();
@@ -497,7 +559,7 @@ void main() {
     await t.pump(const Duration(seconds: 12));
     final x1 = t.getRect(find.byKey(const ValueKey('walking-pet-body'))).left;
     expect(x1, isNot(x0));
-    expect(x1 >= 390 * 0.10 - 0.5 && x1 <= 390 * 0.90 - 56 + 0.5, isTrue, reason: 'x=$x1');
+    expect(x1 >= 390 * 0.10 - 0.5 && x1 <= 390 * 0.90 - WalkingPet.displaySize(390, 56) + 0.5, isTrue, reason: 'x=$x1');
   });
 
   testWidgets('🔴 встреча от веба доходит до пузыря и не повторяется при новом заходе', (t) async {
@@ -558,7 +620,7 @@ void main() {
     // Ноль случайности: отдых 3 с — короткий, значит мелочь безделья (зевок 1,82 с) успевает.
     WalkingPet.randomForTest = _Zero();
     await petMount(t, petPage(walks: false, first: {'state': 'wave', 'text': 'Серия 4, до цели 26', 'showMs': 6000}));
-    final seat = WalkingPet.seatX(390, 56);
+    final seat = WalkingPet.seatX(390, WalkingPet.displaySize(390, 56));
     expect(t.getRect(find.byKey(const ValueKey('walking-pet'))).left, seat, reason: 'с первого кадра — на своём месте');
     var walked = false, yawned = false;
     for (var i = 0; i < 120; i++) {
@@ -762,7 +824,7 @@ void main() {
         reason: 'на Главной «назад» не перехватываем — система закрывает приложение');
   });
 
-  testWidgets('🔴 окно цели серии Главной не всплывает поверх другого экрана тела (знакомство)', (t) async {
+  testWidgets('окно серии не открывается само при знакомстве и при возврате на Главную', (t) async {
     // Живой замер 07.10.2026: на свежей установке окно «сколько дней подряд» легло поверх знакомства —
     // Главная стоит в теле всегда, а её последняя модель несла goalSheet.
     // Своя модель (7б): цели ещё нет — повод «первая цель», окно в модели есть с первого кадра.
@@ -771,12 +833,11 @@ void main() {
     page().emit(SharedState.channel, {'op': 'screenUi', 'route': OnboardingScreen.route, 'model': fixture('onboarding_model.json')});
     await settle(t, () => find.byKey(const ValueKey('onboarding-quiz')).evaluate().isNotEmpty);
     expect(find.byKey(const ValueKey('goal-sheet')), findsNothing, reason: 'Главная не на экране — окна нет');
-    // Знакомство пройдено (веб ставит отметку выбора) и вернулись на Главную — окно открывается, как у веба.
-    // Профиль — как у веба на пустой памяти (`ProfileContext`: «free»), его и видит Главная.
+    // Даже после сохранения профиля и возврата на Главную окно не открываем.
     await t.runAsync(() => state.set('psygames_onboarding_picked_${state.get('psygames_active_profile') ?? 'free'}', '1'));
     await route(t, '/');
-    await settle(t, () => find.byKey(const ValueKey('goal-sheet')).evaluate().isNotEmpty);
-    expect(find.byKey(const ValueKey('goal-sheet')), findsOneWidget);
+    await settle(t, () => find.byKey(const ValueKey('home-screen')).evaluate().isNotEmpty);
+    expect(find.byKey(const ValueKey('goal-sheet')), findsNothing);
   });
 
   testWidgets('native Whats New opens full archive without WEB model or model-recovery wait', (t) async {
@@ -851,7 +912,10 @@ void main() {
     for (var i = 0; i < 10; i++) { await t.pump(const Duration(milliseconds: 100)); }
     expect(find.byType(WarmupPickerScreen), findsOneWidget);
     page().emit(SharedState.channel, {'op': 'warmupUi', 'screen': 'picker', 'model': {
-      'title': 'Зарядка', 'hint': '', 'back': 'Назад', 'slots': <Object>[],
+      'title': 'Зарядка', 'hint': '', 'back': 'Назад',
+      'slots': [
+        {'key': 'morning', 'title': 'Утро', 'on': true, 'off': false},
+      ],
       'series': <Object>[], 'own': <Object>[],
       'start': {'label': 'Начать', 'disabled': false, 'tint': '#f7b733'},
       'help': <String, Object?>{},

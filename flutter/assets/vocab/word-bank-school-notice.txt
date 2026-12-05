@@ -1,0 +1,27 @@
+PsyGames vocabulary expansion
+Files: word-bank-school.json and word-bank-school-ledger.json
+
+Source: English Wiktionary contributors, extracted by Tatu Ylönen's
+Kaikki / Wiktextract. The Kaikki English dictionary listed extraction
+2026-10-30 from the 2026-10-01 enwiktionary dump, Wiktextract revisions
+19f9a30 and 6f96ddf, when this work started.
+https://kaikki.org/dictionary/English/
+https://en.wiktionary.org/
+https://en.wiktionary.org/wiki/Wiktionary:Copyrights
+
+The entry for a headword is available at
+https://en.wiktionary.org/wiki/<headword>#English and its attribution
+history at https://en.wiktionary.org/w/index.php?title=<headword>&action=history.
+The adjacent ledger identifies each source headword and contains a digest
+of the Kaikki source entry used.
+
+The expansion and ledger are adapted data under CC BY-SA 4.0:
+https://creativecommons.org/licenses/by-sa/4.0/
+PsyGames selected and aligned one sense across its supported languages,
+trimmed entries, normalized writing variants, converted Mandarin to
+simplified Chinese, selected one translation per language and applied the
+editorial corrections marked in the ledger. The ranking uses wordfreq
+under its existing notice. See learning-frequency-notice.txt.
+
+The license applies to these adapted data files. All runtime data used by
+the application are included in its assets.

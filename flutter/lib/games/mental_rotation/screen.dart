@@ -8,15 +8,19 @@ import 'package:flutter/material.dart' as ui show Axis;
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/setup_scroll.dart';
 import 'formation.dart';
 import 'geometry.dart';
 import 'memory.dart';
@@ -93,11 +97,15 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
   int _reviewStep = 0;
   bool _memoryHidden = false;
   bool _passed = false;
+  bool _settled = false;
+  bool _countedWin = false;
+  int _attempt = 0;
+  int _attemptLevel = 1;
 
-  Timer? _tick;
-  Timer? _expose;
-  Timer? _advance;
-  Timer? _replay;
+  GameTimer? _tick;
+  GameTimer? _expose;
+  GameTimer? _advance;
+  GameTimer? _replay;
   int _runStartMs = 0;
   int _trialStartMs = 0;
   double _elapsed = 0;
@@ -117,10 +125,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
   void dispose() {
     // ⚠️ Четыре таймера обязаны умереть вместе с экраном: показ «Памяти», секундомер, переход к
     // следующей пробе и прокрутка разбора. Любой из них, оставшись, дёргает setState на трупе.
-    _tick?.cancel();
-    _expose?.cancel();
-    _advance?.cancel();
-    _replay?.cancel();
+    _cancelClocks();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -132,7 +137,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
     if (!mounted) return;
     setState(() => _ready = true);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (GamePreset.autostart) _startRun();
+    if (!showPersonalGameHome(true)) _startRun();
   }
 
   // ─── партия ─────────────────────────────────────────────────────────────
@@ -157,6 +162,12 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
   }
 
   void _startRun() {
+    _cancelClocks();
+    _attempt += 1;
+    _attemptLevel = _ladder.level;
+    _ladder.startIndependentAttempt();
+    _answerFeedback.clear();
+    LessonUsed.reset();
     final practice = _chosenKind;
     final level = practice != null ? practiceLevel(practice, _ladder.level) : _ladder.level;
     setState(() {
@@ -169,14 +180,42 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
       _round = 0;
       _phase = Phase.playing;
       _elapsed = 0;
+      _settled = false;
+      _countedWin = false;
+      _passed = false;
     });
-    _runStartMs = DateTime.now().millisecondsSinceEpoch;
-    _tick?.cancel();
-    _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
+    _runStartMs = gameNow();
+    _tick = gameInterval(const Duration(milliseconds: 100), () {
       if (!mounted) return;
-      setState(() => _elapsed = (DateTime.now().millisecondsSinceEpoch - _runStartMs) / 1000);
+      setState(() => _elapsed = (gameNow() - _runStartMs) / 1000);
     });
     _nextTrial();
+  }
+
+  void _cancelClocks() {
+    _tick?.cancel();
+    _expose?.cancel();
+    _advance?.cancel();
+    _replay?.cancel();
+  }
+
+  void _openSetup() {
+    _cancelClocks();
+    _attempt += 1;
+    LessonUsed.reset();
+    _answerFeedback.clear();
+    setState(() {
+      _phase = Phase.config;
+      _task = null;
+      _kindListOpen = false;
+    });
+  }
+
+  void _retry() {
+    if (!_countedWin || _ladder.lastUnlock?.from != _attemptLevel) {
+      _ladder.selectForSetup(_attemptLevel);
+    }
+    _startRun();
   }
 
   void _nextTrial() {
@@ -195,14 +234,14 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
       _reviewStep = 0;
       _memoryHidden = task is! MemoryTask;
     });
-    _trialStartMs = DateTime.now().millisecondsSinceEpoch;
+    _trialStartMs = gameNow();
     if (task is MemoryTask) {
       _expose?.cancel();
-      _expose = Timer(Duration(milliseconds: task.exposureMs), () {
+      _expose = gameTimeout(Duration(milliseconds: task.exposureMs), () {
         if (!mounted) return;
         setState(() => _memoryHidden = true);
         // Время ответа считается с появления вариантов, а не с показа фигуры.
-        _trialStartMs = DateTime.now().millisecondsSinceEpoch;
+        _trialStartMs = gameNow();
       });
     }
   }
@@ -216,20 +255,20 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
 
   void _pick(int idx) {
     final task = _task;
-    if (task == null || _feedback != null || _studying) return;
+    if (_phase != Phase.playing || task == null || _feedback != null || _studying || isGameHeld()) return;
     final ok = _optionIsMatch(task, idx);
     _records.add(
       TrialRecord(
         kind: task.kind,
         angle: _angleOf(task),
-        rt: DateTime.now().millisecondsSinceEpoch - _trialStartMs,
+        rt: gameNow() - _trialStartMs,
         correct: ok,
       ),
     );
     setState(() => _feedback = (idx: idx, ok: ok));
     unawaited(_answerFeedback.show('answer', ok ? 'answer' : null, right: ok));
     if (ok) {
-      _advance = Timer(const Duration(milliseconds: 650), () {
+      _advance = gameTimeout(const Duration(milliseconds: 650), () {
         if (mounted) _nextTrial();
       });
       return;
@@ -237,10 +276,10 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
     // Промах: разбор крутится сам, шаг крупный — поворот надо успеть увидеть, а не проводить
     // глазами смазанное движение.
     if (_frames.length > 1) {
-      _replay = Timer.periodic(const Duration(milliseconds: 850), (t) {
+      _replay = gameInterval(const Duration(milliseconds: 850), () {
         if (!mounted) return;
         if (_reviewStep + 1 >= _frames.length) {
-          t.cancel();
+          _replay?.cancel();
           return;
         }
         setState(() => _reviewStep += 1);
@@ -249,23 +288,34 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
   }
 
   Future<void> _finish() async {
-    _tick?.cancel();
+    if (_phase != Phase.playing) return;
+    _cancelClocks();
+    final attempt = _attempt;
     final hits = _records.where((r) => r.correct).length;
     final passed = hits / _trials >= 0.7;
     setState(() {
       _phase = Phase.result;
       _passed = passed;
-      _elapsed = (DateTime.now().millisecondsSinceEpoch - _runStartMs) / 1000;
+      _elapsed = (gameNow() - _runStartMs) / 1000;
     });
     // ⚠️ Отработка одного вида уровень НЕ двигает: доля поворотных проб — правило смеси, у
     // отработки её нет, и «Проекция» ×10 не сравнивается со смесью того же уровня.
-    if (_practice != null) return;
-    if (passed) {
-      await _ladder.win();
-    } else {
-      await _ladder.fail();
+    var counted = false;
+    if (_practice == null) {
+      final errors = _trials - hits;
+      final time = _elapsed.round();
+      final details = <String, Object?>{'correct': hits, 'trials': _trials};
+      if (passed) {
+        counted = await _ladder.win(errors: errors, timeSeconds: time, details: details);
+      } else {
+        await _ladder.fail(errors: errors, timeSeconds: time, details: details);
+      }
     }
-    if (mounted) setState(() {});
+    if (!mounted || attempt != _attempt) return;
+    setState(() {
+      _countedWin = counted;
+      _settled = true;
+    });
   }
 
   bool _optionIsMatch(MentalRotationTask task, int i) => switch (task) {
@@ -310,21 +360,65 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
 
   /// Разбор объясняет ПРИЁМ: верный ответ человек и так увидит по итогу раунда,
   /// а вот чем объём берётся — нет.
-  List<DemoTrial> _demoTrials() => [
-        DemoTrial(text: '', rule: L.t('teachRotationAnchor')),
-      ];
+  List<DemoTrial> _demoTrials() {
+    final kind = _task?.kind ?? _chosenKind ?? TaskKind.rotation;
+    final task = buildTask(kind, practiceLevel(kind, _ladder.level), createRng('rotation-lesson'));
+    final Widget art;
+    if (task is RotationTask) {
+      final frames = rotationReplay(task);
+      art = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(dimension: 100, child: CustomPaint(painter: ShapePainter(task.base))),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Icon(Icons.rotate_right)),
+          SizedBox.square(dimension: 100, child: CustomPaint(painter: ShapePainter(frames.last.shape))),
+        ],
+      );
+    } else {
+      art = SizedBox.square(
+        dimension: 240,
+        child: _TaskField(
+          task: task,
+          height: 240,
+          studying: task is MemoryTask,
+          reviewing: false,
+          reviewStep: 0,
+          frames: const [],
+        ),
+      );
+    }
+    return [
+      DemoTrial(
+        text: '',
+        rule: kind == TaskKind.rotation ? L.t('teachRotationAnchor') : reviewHint(kind),
+        art: art,
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final hits = _records.where((r) => r.correct).length;
     final task = _task;
+    final personalSetup = _phase == Phase.config && !GamePreset.autostart && !GamePreset.isTransit;
 
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'mental_rotation', level: _ladder.level, state: widget.state, calm: _phase != Phase.playing),
       title: _title,
-      onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+      allowPause: _phase == Phase.playing || GamePreset.isWarmup,
+      startAction: personalSetup
+          ? GameStartAction(key: const Key('начать'), onTap: _startRun)
+          : null,
+      levelMap: _chosenKind == null,
+      onLesson: _phase == Phase.result ? null : () => openDemoLesson(
+        context, title: _title, trials: _demoTrials(), markRound: _phase == Phase.playing,
+      ),
+      playLevel: _chosenKind != null ? null : (level) async {
+        _ladder.selectForSetup(level);
+        _openSetup();
+      },
       onRules: () => _showRules(context),
       hud: _phase == Phase.playing
           ? [
@@ -337,7 +431,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
                 icon: Icons.timer_outlined,
               ),
             ]
-          : [
+          : personalSetup ? const [] : [
               HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
               HudItem(
                 label: L.t('personalBest'),
@@ -349,7 +443,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          Phase.config => _config(context, h),
+          Phase.config => _config(context, h, personalSetup),
           Phase.playing =>
             task == null
                 ? const SizedBox.shrink()
@@ -392,7 +486,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
             )
           : null,
       toolbar: switch (_phase) {
-        Phase.config => Padding(
+        Phase.config => personalSetup ? null : Padding(
           padding: const EdgeInsets.all(12),
           child: FilledButton.icon(
             key: const Key('начать'),
@@ -409,14 +503,14 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
         PauseAction(
           label: L.t('settings'),
           icon: Icons.tune,
-          onPressed: () => setState(() => _phase = Phase.config),
+          onPressed: _openSetup,
         ),
       ],
     );
   }
 
   void _showRules(BuildContext context) {
-    final kind = _task?.kind ?? TaskKind.rotation;
+    final kind = _task?.kind ?? _chosenKind ?? TaskKind.rotation;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -431,11 +525,39 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
 
   // ─── настройка ──────────────────────────────────────────────────────────
 
-  Widget _config(BuildContext context, double height) {
+  Widget _config(BuildContext context, double height, bool personalSetup) {
     final scheme = Theme.of(context).colorScheme;
-    return ListView(
+    final chosen = _chosenKind;
+    final selectedLevel = _ladder.level.clamp(1, _ladder.maxLevel);
+    final level = chosen == null ? selectedLevel : practiceLevel(chosen, selectedLevel);
+    final rng = createRng('setup|$level|${chosen?.name ?? 'mixed'}');
+    final kind = chosen ?? planTaskKinds(level, _trials, rng).first;
+    final example = buildTask(kind, level, rng);
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (personalSetup)
+          GameSetupLead(
+            slug: 'mental-rotation',
+            icon: Icons.view_in_ar_outlined,
+            preview: Column(
+              key: ValueKey('rotation-preview-$level-${kind.name}'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(kindWord(kind), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 4),
+                _TaskField(
+                  task: example, height: 146, studying: example is MemoryTask,
+                  reviewing: false, reviewStep: 0, frames: const [],
+                )._reference(context, 80),
+              ],
+            ),
+            trail: _chosenKind != null ? null : LadderSetupTrail(
+              ladder: _ladder,
+              current: _ladder.level,
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
+          ),
         Text('${L.t('level')} ${_ladder.level}', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
         Text(levelSummary(_ladder.level), style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -502,7 +624,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
               ),
           ],
         ),
-      ],
+      ]),
     );
   }
 
@@ -531,7 +653,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
 
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень, свои
   /// показатели партии (время, наклон, виды заданий) — в подробностях. Отработка одного вида лестницы
-  /// не двигает: итог — «Готово!» без номера уровня, «дальше» — та же отработка ещё раз.
+  /// не двигает: итог — «Готово!» без номера уровня, «ещё раз» повторяет ту же отработку.
   Widget _result(BuildContext context, double height) {
     final hits = _records.where((r) => r.correct).length;
     final slope = angleResponseSlope(_records);
@@ -539,9 +661,14 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
     final counts = taskKindCounts(_records);
     return SizedBox(
       height: height,
-      child: LevelResult(
+      child: LevelResult.rankedRound(
         passed: _practice != null || _passed,
-        level: _practice != null ? null : _level,
+        countedWin: _countedWin,
+        settled: _settled,
+        playedLevel: _attemptLevel,
+        ladder: _ladder,
+        personal: _practice == null,
+        nextLabel: _practice != null ? L.t('retry') : null,
         score: '${L.t('hud_correct')}: $hits/$_trials',
         details: Column(
           mainAxisSize: MainAxisSize.min,
@@ -566,8 +693,8 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
               if (e.value > 0) _line(kindWord(e.key), '${e.value}'),
           ],
         ),
-        onNext: _startRun,
-        onSettings: () => setState(() => _phase = Phase.config),
+        next: _retry,
+        settings: _openSetup,
       ),
     );
   }
@@ -797,11 +924,14 @@ class _TaskField extends StatelessWidget {
     // 🔴 Эталон ОДНОГО размера в игре и в разборе (жалоба e30392f6): раньше в разборе он сжимался
     // с 0.62 до 0.42 высоты поля — вместе с ростом нижней панели это и было «ездит вверх-вниз».
     // Долю взяли такую, чтобы разбор (подсказка, кадры, шаг) помещался под эталоном без прокрутки.
-    final base = (height * 0.44).clamp(120.0, 320.0).toDouble();
-    return ListView(
+    final base = (height * (height < 400 ? 0.40 : 0.44))
+        .clamp(108.0, 320.0)
+        .toDouble();
+    return CenteredGameField.list(
       // Своя прокрутка на каждое задание: прошлое положение не переносится в новый раунд.
       key: ObjectKey(task),
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Вид задания подписан в поле, а не в шапке: шапка — про счётчики, а смена задания
         // посреди партии должна быть видна рядом с вопросом.

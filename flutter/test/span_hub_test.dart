@@ -1,8 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/span_hub/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_mode_picker.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/profiles.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,6 +54,7 @@ void main() {
       'psygames_listening_span_level_nzt48': '7',
     });
   });
+  tearDown(GamePreset.clear);
 
   const exercises = {
     '/games/digit-span': 'Запомни цифры',
@@ -58,6 +67,23 @@ void main() {
     '/games/ospan': 'OSpan: счёт+память',
     '/games/mnemonics': 'Мнемоника: порядок',
   };
+
+  testWidgets('catalogue scope and recency are respected inside the same hub', (tester) async {
+    final state = await SharedState.open();
+    await tester.runAsync(Profiles.load);
+    await state.set('psygames_active_profile', 'free');
+    await state.set('psygames_sessions', jsonEncode([
+      {'profile_id': 'free', 'game_type': 'n_back', 'timestamp': '2026-12-03T08:00:00Z'},
+      {'profile_id': 'free', 'game_type': 'picture_pairs', 'timestamp': '2026-12-04T08:00:00Z'},
+    ]));
+    GamePreset.set({'catalogOrder': 'recent', 'catalogProfile': '1'});
+    await boot(tester, SpanHubScreen(state: state, isNative: (r) => true));
+    final pairs = tester.getTopLeft(card('/games/picture-pairs'));
+    final nback = tester.getTopLeft(card('/games/n-back'));
+    expect(pairs.dy < nback.dy || pairs.dy == nback.dy && pairs.dx < nback.dx, isTrue);
+    expect(card('/games/digit-span'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('показывает все восемь упражнений раздела, каждое своим названием', (tester) async {
     final state = await SharedState.open();
@@ -132,7 +158,10 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
         if (find.byType(Card).evaluate().isNotEmpty) break;
       }
-      await tester.tap(card('/games/listening-span'));
+      final listening = card('/games/listening-span');
+      await tester.scrollUntilVisible(listening, 120, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(listening.hitTestable());
       for (var i = 0; i < 20 && popped == null; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -141,5 +170,77 @@ void main() {
     await tester.pumpAndSettle();
     expect(popped, isA<HubCardTap>());
     expect((popped! as HubCardTap).route, '/games/listening-span');
+  });
+
+  testWidgets('Позиции: каждый режим сохранил шестерёнку, свой старт и быстрый запуск', (t) async {
+    final state = await SharedState.open();
+    final before = state.snapshot();
+    final navKey = GlobalKey<NavigatorState>();
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(navigatorKey: navKey, home: const Scaffold()));
+    final nav = navKey.currentState!;
+    const primary = '/games/memory-matrix';
+    const modes = [primary, '/games/corsi', '/games/spatial-span'];
+    const startKeys = ['mm-start', 'game-start', 'показать-ряд'];
+
+    Future<void> tap(Finder control) async {
+      await t.ensureVisible(control);
+      await t.pumpAndSettle();
+      expect(control.hitTestable(), findsOneWidget);
+      await t.tap(control);
+      await t.pumpAndSettle();
+    }
+
+    for (final (i, route) in modes.indexed) {
+      for (final quick in [false, true]) {
+        final chosen = nav.push<HubCardTap>(MaterialPageRoute(
+          builder: (_) => HybridApp.native['/games/span']!(state),
+        ));
+        await t.runAsync(() async {
+          for (var tick = 0; tick < 40 && card(primary).evaluate().isEmpty; tick++) {
+            await Future<void>.delayed(const Duration(milliseconds: 12));
+            await t.pump(const Duration(milliseconds: 35));
+          }
+        });
+        await t.pumpAndSettle();
+        await tap(card(primary));
+        expect(t.widget<HubModePicker>(find.byType(HubModePicker))
+            .options.map((m) => m.route), modes);
+        for (final member in modes) {
+          expect(find.byKey(Key('hub-mode-settings-$member')), findsOneWidget);
+        }
+        if (quick) {
+          await tap(find.byKey(Key('hub-mode-$route')));
+          await tap(find.byKey(const Key('hub-mode-play')));
+        } else {
+          await tap(find.byKey(Key('hub-mode-settings-$route')));
+        }
+        final choice = (await chosen)!;
+        expect(choice.route, route);
+        expect(choice.groupedMode, isTrue);
+        expect(choice.resumeMode, quick ? route : primary);
+        expect(choice.launchParams, quick ? {'auto': '1'} : isEmpty);
+
+        GamePreset.set({...choice.launchParams, 'hubModePicked': '1', 'hubLevelSetup': '1'});
+        LevelLadder.newScreen();
+        nav.push<void>(MaterialPageRoute(builder: (_) => HybridApp.native[route]!(state)));
+        // These modes animate a stimulus once they start, not while in setup.
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 350));
+        expect(find.byType(GameSetupPreview), quick ? findsNothing : findsOneWidget);
+        expect(find.byKey(const Key('setup-level-trail')), quick ? findsNothing : findsOneWidget);
+        expect(find.byKey(const Key('suite-switch-suite_positions')), findsNothing);
+        if (!quick) {
+          await tap(find.byKey(Key(startKeys[i])));
+          expect(find.byType(GameSetupPreview), findsNothing);
+        }
+        nav.pop();
+        await t.pumpAndSettle();
+        GamePreset.clear();
+      }
+    }
+    expect(state.snapshot(), before, reason: 'setup and short launches do not mutate progress');
   });
 }

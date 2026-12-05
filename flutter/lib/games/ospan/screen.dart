@@ -8,6 +8,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -50,10 +51,12 @@ class _OspanScreenState extends State<OspanScreen> {
   int _mathErrors = 0;
   int _recallErrors = 0;
   bool _won = false;
+  bool _counted = false;
 
   /// Сыгранный уровень — для общего итога: после победы лестница уже на следующем.
   int _levelPlayed = 1;
   bool _ready = false;
+  late bool _showHome = showPersonalGameHome(true);
   bool _submitted = false;
   int _attempt = 0;
   _Phase _phase = _Phase.equation;
@@ -91,7 +94,7 @@ class _OspanScreenState extends State<OspanScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      if (!_showHome) _reset();
       _ready = true;
     });
   }
@@ -123,6 +126,7 @@ class _OspanScreenState extends State<OspanScreen> {
     _mathErrors = 0;
     _recallErrors = 0;
     _won = false;
+    _counted = false;
     _phase = _Phase.equation;
     _eq = makeEquation(_params.mathLoad, _params.hardMath, _rng);
   }
@@ -186,8 +190,9 @@ class _OspanScreenState extends State<OspanScreen> {
       ),
     );
     _shadow.outcome(passed: passed, errors: errors + _mathErrors);
+    var counted = false;
     if (passed) {
-      await _ladder.win();
+      counted = await _ladder.win();
     } else {
       await _ladder.fail();
     }
@@ -195,6 +200,7 @@ class _OspanScreenState extends State<OspanScreen> {
     setState(() {
       _recallErrors = errors;
       _won = passed;
+      _counted = counted;
       _levelPlayed = played;
       _phase = _Phase.result;
     });
@@ -215,6 +221,31 @@ class _OspanScreenState extends State<OspanScreen> {
   Widget build(BuildContext context) {
     if (!_ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_showHome) {
+      final level = _ladder.level;
+      final params = levelParams(level);
+      return GameShell(
+        title: _title,
+        allowPause: false,
+        startAction: GameStartAction(key: const Key('ospan-start'), onTap: () => setState(() {
+          _showHome = false;
+          _reset();
+        })),
+        field: (context, h) => SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(children: [
+            GameSetupLead.ranked(
+              slug: 'ospan', icon: Icons.calculate_outlined, ladder: _ladder,
+              preview: _equationExample(level, params),
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
+            Text('${L.t('level')} $level · ${L.t('label_letters')}: ${params.setSize}'),
+            const SizedBox(height: 8),
+            Text(L.t('ospanIntroDesc'), textAlign: TextAlign.center),
+          ]),
+        ),
+      );
     }
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
@@ -281,14 +312,16 @@ class _OspanScreenState extends State<OspanScreen> {
           child: AnswerMark(
             feedback: _answerFeedback,
             value: 'answer',
-            child: LevelResult(
+            child: LevelResult.rankedRound(
               passed: _won,
-              level: _levelPlayed,
+              playedLevel: _levelPlayed,
+              ladder: _ladder,
+              countedWin: _counted,
               score: _won
                   ? L.f('ospanResultWin', {'n': '${_letters.length}'})
                   : L.f('ospanResultFail', {'n': '$_recallErrors'}),
               details: field,
-              onNext: () => setState(_reset),
+              next: () => setState(_reset),
             ),
           ),
         );
@@ -314,37 +347,25 @@ class _OspanScreenState extends State<OspanScreen> {
     );
   }
 
+  Widget _equationExample(int level, OspanParams params) {
+    final eq = makeEquation(params.mathLoad, params.hardMath,
+        createRng('ospan-setup-$level'));
+    return CompactGameExample(
+      key: Key('ospan-setup-field-$level'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _EquationText(eq, textKey: const Key('ospan-setup-equation')),
+          const _EquationButtons(),
+        ],
+      ),
+    );
+  }
+
   Widget _toolbar(BuildContext context) {
     switch (_phase) {
       case _Phase.equation:
-        return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                height: 56,
-                child: FilledButton.icon(
-                  key: const Key('верно'),
-                  onPressed: () => _answerEquation(true),
-                  icon: const Icon(Icons.check),
-                  // Короткие подписи, как были: «Правильно / Неправильно» не влезают в ряд на 360 px.
-                  label: Text(L.t('hud_correct')),
-                ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                height: 56,
-                child: FilledButton.icon(
-                  key: const Key('неверно'),
-                  onPressed: () => _answerEquation(false),
-                  icon: const Icon(Icons.close),
-                  label: Text(L.t('a11yWrong')),
-                ),
-              ),
-            ],
-          ),
-        );
+        return _EquationButtons(onAnswer: _answerEquation);
       case _Phase.letter:
         return Padding(
           padding: const EdgeInsets.all(12),
@@ -395,6 +416,50 @@ class _OspanScreenState extends State<OspanScreen> {
   }
 }
 
+class _EquationText extends StatelessWidget {
+  const _EquationText(this.equation, {required this.textKey});
+  final Equation equation;
+  final Key textKey;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      '${equation.left} = ${equation.right}',
+      key: textKey,
+      style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
+class _EquationButtons extends StatelessWidget {
+  const _EquationButtons({this.onAnswer});
+  final ValueChanged<bool>? onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(bool answer, Key key, IconData icon, String label) => SizedBox(
+      height: 56,
+      child: FilledButton.icon(
+        key: key,
+        onPressed: onAnswer == null ? null : () => onAnswer!(answer),
+        icon: Icon(icon),
+        label: Text(label),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Wrap(
+        spacing: 12, runSpacing: 8, alignment: WrapAlignment.center,
+        children: [
+          button(true, Key(onAnswer == null ? 'ospan-setup-true' : 'верно'), Icons.check, L.t('hud_correct')),
+          button(false, Key(onAnswer == null ? 'ospan-setup-false' : 'неверно'), Icons.close, L.t('a11yWrong')),
+        ],
+      ),
+    );
+  }
+}
+
 class _Field extends StatelessWidget {
   const _Field({
     required this.phase,
@@ -423,13 +488,7 @@ class _Field extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: switch (phase) {
-          _Phase.equation => FittedBox(
-            child: Text(
-              '${eq!.left} = ${eq!.right}',
-              key: const Key('равенство'),
-              style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700),
-            ),
-          ),
+          _Phase.equation => _EquationText(eq!, textKey: const Key('равенство')),
           _Phase.letter => Text(
             letter,
             key: const Key('буква'),

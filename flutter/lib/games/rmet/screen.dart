@@ -19,7 +19,9 @@ import '../../shell/game_preset.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
+import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
@@ -257,8 +259,12 @@ class _RmetScreenState extends State<RmetScreen> {
       );
     }
     final s = _session;
+    final home = showPersonalGameHome(s == null);
     return GameShell(
       title: L.t('rmet'),
+      allowPause: !home,
+      levelMap: false,
+      startAction: home ? GameStartAction(key: const ValueKey('rmet-start'), onTap: _start) : null,
       onLesson: _openLesson,
       hud: [
         HudItem(label: L.t('score'), value: '${s?.hits ?? 0}', icon: Icons.check_circle_outline),
@@ -276,7 +282,7 @@ class _RmetScreenState extends State<RmetScreen> {
       auxRow: AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _start),
       ]),
-      toolbar: _toolbar(context, s),
+      toolbar: home ? null : _toolbar(context, s),
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _start),
       ],
@@ -288,24 +294,37 @@ class _RmetScreenState extends State<RmetScreen> {
     if (s == null) {
       return _Pad(
         height: h,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        child: SingleChildScrollView(child: Column(children: [
+          if (showPersonalGameHome(true))
+            GameSetupLead(
+              slug: 'rmet',
+              icon: Icons.visibility_outlined,
+              previewHeight: 244,
+              preview: _eyeExample(context, c),
+            ),
           Text(L.t('rmetDesc'), textAlign: TextAlign.center),
-        ]),
+        ])),
       );
     }
     if (s.finished) {
       final m = s.metrics;
-      return _Pad(
+      // The material is constant; a run counter is not a new difficulty.
+      return SizedBox(
         height: h,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(m.passed ? Icons.emoji_events_outlined : Icons.replay_outlined,
-              size: 44, color: m.passed ? scheme.primary : scheme.onSurfaceVariant),
-          const SizedBox(height: 10),
-          Text('${m.hits}/${m.total}', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 6),
-          Text('${(m.accuracy * 100).round()}%', style: Theme.of(context).textTheme.titleLarge),
-          if (m.meanRtMs > 0) Text('${(m.meanRtMs / 1000).toStringAsFixed(1)} s'),
-        ]),
+        child: LevelResult.adapt(ReportOutcomeAdapter(
+          title: L.t('done'),
+          score: '${m.hits}/${m.total}',
+          action: GameResultAction(
+            key: const ValueKey('rmet-again'),
+            label: L.t('retry'),
+            icon: Icons.replay,
+            onTap: _start,
+          ),
+          details: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('${(m.accuracy * 100).round()}%', style: Theme.of(context).textTheme.titleLarge),
+            if (m.meanRtMs > 0) Text('${(m.meanRtMs / 1000).toStringAsFixed(1)} s'),
+          ]),
+        )),
       );
     }
     final file = s.currentFile;
@@ -313,22 +332,7 @@ class _RmetScreenState extends State<RmetScreen> {
     return _Pad(
       height: h,
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (file != null)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.asset(
-              'assets/rmet/$file',
-              width: side * 1.6,
-              height: side,
-              fit: BoxFit.cover,
-              // ⚠️ Снимок не доехал — показываем знак эмоции, а не пустое место:
-              // пустой экран человек читает как поломку игры, а не картинки.
-              errorBuilder: (context, error, stack) =>
-                  Text(s.current.emoji, style: const TextStyle(fontSize: 64)),
-            ),
-          )
-        else
-          Text(s.current.emoji, style: const TextStyle(fontSize: 64)),
+        _eyeStimulus(s.current, file, side),
         const SizedBox(height: 10),
         Text(s.current.hintFor(s.locale),
             textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -361,6 +365,54 @@ class _RmetScreenState extends State<RmetScreen> {
     );
   }
 
+  Widget _eyeExample(BuildContext context, RmetContent content) {
+    final item = content.items.firstOrNull;
+    if (item == null) return const Icon(Icons.visibility_outlined);
+    final file = item.files.firstOrNull;
+    return CompactGameExample(
+      key: const Key('rmet-setup-field'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _eyeStimulus(item, file, 92),
+          const SizedBox(height: 8),
+          LayoutBuilder(builder: (context, box) => _eyeChoices(
+            item.optionsFor(_locale),
+            width: (box.maxWidth - 8) / 2,
+          )),
+        ],
+      ),
+    );
+  }
+
+  Widget _eyeStimulus(EyeItem item, String? file, double side) {
+    final fallback = Text(item.emoji, style: const TextStyle(fontSize: 64));
+    if (file == null) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Image.asset(
+        'assets/rmet/$file',
+        width: side * 1.6,
+        height: side,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback,
+      ),
+    );
+  }
+
+  Widget _eyeChoices(List<String> options, {double width = 160, ValueChanged<String>? onPick}) =>
+      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+        for (final option in options)
+          SizedBox(
+            width: width,
+            child: OutlinedButton(
+              key: ValueKey('${onPick == null ? 'rmet-setup-option' : 'rmet-option'}-$option'),
+              onPressed: onPick == null ? null : () => onPick(option),
+              child: Text(option, textAlign: TextAlign.center),
+            ),
+          ),
+      ]);
+
   Widget? _toolbar(BuildContext context, RmetSession? s) {
     Widget bar(List<Widget> children) => Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -376,16 +428,7 @@ class _RmetScreenState extends State<RmetScreen> {
         ),
       ]);
     }
-    if (s.finished) {
-      return bar([
-        FilledButton.icon(
-          key: const ValueKey('rmet-again'),
-          onPressed: _start,
-          icon: const Icon(Icons.refresh),
-          label: Text(L.t('retry')),
-        ),
-      ]);
-    }
+    if (s.finished) return null;
     if (s.feedback != null) {
       return bar([
         FilledButton.icon(
@@ -396,17 +439,10 @@ class _RmetScreenState extends State<RmetScreen> {
         ),
       ]);
     }
-    return bar([
-      for (final option in s.options)
-        SizedBox(
-          width: 160,
-          child: OutlinedButton(
-            key: ValueKey('rmet-option-$option'),
-            onPressed: () => _answer(option),
-            child: Text(option, textAlign: TextAlign.center),
-          ),
-        ),
-    ]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: _eyeChoices(s.options, onPick: _answer),
+    );
   }
 }
 

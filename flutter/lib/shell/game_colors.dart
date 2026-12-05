@@ -1,5 +1,19 @@
 import 'package:flutter/material.dart';
 
+/// Fixed categorical colors for memory stimuli. These convey task content,
+/// not success or failure, so they do not change with the skin.
+abstract final class MemoryStimulusPalette {
+  static const categories = <Color>[
+    Color(0xFF1460D2),
+    Color(0xFFDA2929),
+    Color(0xFF138347),
+    Color(0xFFE0AE00),
+    Color(0xFF8A3DBA),
+    Color(0xFFE66B00),
+  ];
+  static const secondaryMarker = Color(0xFF9A5A00);
+}
+
 /// 🎨 СМЫСЛОВЫЕ ЦВЕТА ИГР — ОДИН ИСТОЧНИК НА ВСЁ ПРИЛОЖЕНИЕ (дизайн «Аврора», план 28.10.2026, задача ed1cc06d).
 ///
 /// Игра не пишет `Color(0xFF22C55E)` для «верно» — она берёт `GameColors.of(context).correct`. Тогда смена
@@ -33,9 +47,30 @@ import 'package:flutter/material.dart';
 /// «Аврору» (обёртка classic-темы), остаётся прежним.
 @immutable
 class GameColors extends ThemeExtension<GameColors> {
-  /// Судоку в «Авроре» (пилот Codex 31.10): поле прозрачное на фоне рамки — свои клетки и золотые
-  /// толстые линии; роли других игр не меняет.
-  static GameColors sudokuGlass(GameColors base, Brightness brightness) => brightness == Brightness.dark
+  // Изумрудная грань общей круглой кнопки «Начать».
+  static const startFace = [
+    Color(0xFF0F725F),
+    Color(0xFF084839),
+    Color(0xFF062E28),
+  ];
+  static const startRim = Color(0xFF1F8C76);
+  static const startShadow = Color(0x46043126);
+
+  /// A player's position on a scale: warm badge and high-contrast digits,
+  /// with a pin that stands out from the field in either theme. This is not
+  /// a success, warning, or crystal-selection color.
+  static ({Color fill, Color ink, Color pin}) positionMarker(
+    Brightness brightness,
+  ) => (
+    fill: const Color(0xFFF1CD94),
+    ink: const Color(0xFF38240F),
+    pin: brightness == Brightness.dark
+        ? const Color(0xFFE0AA65)
+        : const Color(0xFF8A591F),
+  );
+
+  /// Shared crystal board surfaces. Individual games still own stimulus colors.
+  static GameColors crystalBoard(GameColors base, Brightness brightness) => brightness == Brightness.dark
       ? base.copyWith(
           cell: const Color(0xFF061E32),
           cellAlt: const Color(0xFF0A2C42),
@@ -48,6 +83,9 @@ class GameColors extends ThemeExtension<GameColors> {
           boardLine: const Color(0xFFC0B6A5),
           boardLineStrong: const Color(0xFF9A6200),
         );
+
+  static GameColors sudokuGlass(GameColors base, Brightness brightness) =>
+      crystalBoard(base, brightness);
 
   const GameColors({
     required this.correct,
@@ -420,6 +458,24 @@ class ChromePilot {
   static const programSeamLight = Color(0xFFFFF5E3);
   static const materializationGlowDark = Color(0xFF75DFFF);
   static const materializationGlowLight = Color(0xFF3075B5);
+  static const victorySparkGlint = Color(0xFFFFDF7B);
+  static const victorySparkPlayfulGlint = Color(0xFFFFEFAC);
+  static const victorySparkEdge = Color(0xFF9B5514);
+  static const victorySparkRay = Color(0xFFD68A1C);
+
+  /// Fixed high-contrast ink and backplates for text over Aurora artwork.
+  static const readableInk = Color(0xFFFFF7EB);
+  static const readableSecondaryInk = Color(0xFFF5E7D6);
+  static const readableMatteEdge = Color(0x00150E10);
+  static const readableMatteCenter = Color(0xBF150E10);
+  static const workoutCaptionBackplate = Color(0xFF252133);
+
+  /// Fallback ink and translucent backing for the shared five-tab chrome.
+  /// Profile crystal ink takes precedence when an explicit palette is active.
+  static const navLightInk = Color(0xFFFFF7EC);
+  static const navDarkInk = Color(0xFF141927);
+  static const navDarkBacking = Color(0x73000000);
+  static const navLightBacking = Color(0x78FFFFFF);
 
   /// Подложка шапки и нижнего ряда (поверх картинки `*_chrome_glass`).
   static const chromeDark = [Color(0xF04A7482), Color(0xF01A4157), Color(0xF0082135), Color(0xF0193C4C)];

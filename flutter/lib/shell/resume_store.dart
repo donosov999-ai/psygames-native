@@ -42,44 +42,51 @@ class ResumeStore {
   /// Тот же срок, что у веб-стороны (`RESUME_MAX_AGE_MS`).
   static const maxAge = Duration(days: 30);
 
-  String get _key => '${SharedState.prefix}resume_${gameId}_${_state.activeProfile}';
+  String get _key =>
+      '${SharedState.prefix}resume_${gameId}_${_state.activeProfile}';
 
   /// Сохранить незаконченную партию. Пустое состояние не пишем: запись без
   /// содержимого выглядит как «есть что продолжить», а продолжать нечего.
   Future<void> save(Map<String, Object?> state) async {
     if (state.isEmpty) return;
-    await _state.set(_key, jsonEncode({
-      'v': schemaVersion,
-      'savedAt': DateTime.now().millisecondsSinceEpoch,
-      'state': state,
-    }));
+    await _state.set(
+      _key,
+      jsonEncode({
+        'v': schemaVersion,
+        'savedAt': DateTime.now().millisecondsSinceEpoch,
+        'state': state,
+      }),
+    );
   }
 
   /// Прочитать. Возвращает null и ЧИСТИТ запись, если она чужой версии,
   /// просрочена или разобралась с ошибкой — чтобы битая запись не висела вечно.
-  Future<Map<String, Object?>?> load() async {
+  /// [preserveInvalid] позволяет экрану оставить чужой формат нетронутым.
+  Future<Map<String, Object?>?> load({bool preserveInvalid = false}) async {
     final raw = _state.get(_key);
     if (raw == null) return null;
+    final snapshot = _decode(raw);
+    if (snapshot == null && !preserveInvalid) await clear();
+    return snapshot;
+  }
+
+  /// Настройки показывают позицию, но не удаляют и не продлевают сохранение.
+  Map<String, Object?>? peek() {
+    final raw = _state.get(_key);
+    return raw == null ? null : _decode(raw);
+  }
+
+  Map<String, Object?>? _decode(String raw) {
     try {
       final env = jsonDecode(raw) as Map<String, dynamic>;
       final saved = env['savedAt'];
-      if (env['v'] != schemaVersion || saved is! int) {
-        await clear();
-        return null;
-      }
+      if (env['v'] != schemaVersion || saved is! int) return null;
       final age = DateTime.now().millisecondsSinceEpoch - saved;
-      if (age > maxAge.inMilliseconds) {
-        await clear();
-        return null;
-      }
+      if (age > maxAge.inMilliseconds) return null;
       final state = env['state'];
-      if (state is! Map) {
-        await clear();
-        return null;
-      }
+      if (state is! Map) return null;
       return state.cast<String, Object?>();
     } catch (_) {
-      await clear();
       return null;
     }
   }

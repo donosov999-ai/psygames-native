@@ -9,11 +9,13 @@ import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
-import '../../shell/tap_latency.dart';
+import '../../shell/setup_scroll.dart';
+import '../../shell/reaction_answer.dart';
+import '../../shell/tap_latency.dart' show measureStimulusFrame;
 import 'model.dart';
 
 /// Поля партии для «Оценки» — как веб (`flanker.tsx`, saveSession details). Домен
@@ -75,6 +77,7 @@ class _FlankerScreenState extends State<FlankerScreen> {
   FlankerOutcome? _flash;
   Timer? _timer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   @override
@@ -104,12 +107,6 @@ class _FlankerScreenState extends State<FlankerScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   void _reset() {
     _timer?.cancel();
     _feedback.clear();
@@ -124,6 +121,7 @@ class _FlankerScreenState extends State<FlankerScreen> {
     _phase = FlankerPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -216,21 +214,25 @@ class _FlankerScreenState extends State<FlankerScreen> {
     final passed = g.accuracy >= flankerPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(
+      final outcome = await BossRound.countedWinThenBoss(
         context,
         _ladder,
         type: BossType.gonogo,
         color: const Color(0xFF16222A),
         win: () => _ladder.win(details: flankerSessionDetails(g)),
       );
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail(details: flankerSessionDetails(g));
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = FlankerPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -241,7 +243,10 @@ class _FlankerScreenState extends State<FlankerScreen> {
     if (g == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final home = showPersonalGameHome(_phase == FlankerPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
       title: L.t('flanker'),
       hud: [
@@ -273,19 +278,39 @@ class _FlankerScreenState extends State<FlankerScreen> {
               title: L.t('flanker'),
               trials: _demoTrials(context),
             ),
-      suiteSwitch: _phase == FlankerPhase.ready
-          ? SuiteSwitch(route: '/games/flanker', state: widget.state)
-          : null,
       field: (context, h) => _Field(
         game: g,
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/flanker', state: widget.state, ladder: _ladder,
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: FlankerRow(
+              preview: true,
+              trial: flankerDemoTrials().firstWhere((t) => t.kind == FlankerKind.incongruent),
+              gapPx: g.params.gapPx,
+              centerColor: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
@@ -310,18 +335,22 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
   });
 
   final FlankerGame game;
   final FlankerPhase phase;
   final FlankerOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
 
   /// Высота поля приходит числом от каркаса — ряд не считается от окна.
@@ -330,16 +359,18 @@ class _Field extends StatelessWidget {
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
     switch (phase) {
       case FlankerPhase.ready:
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text(
               '${L.t('level')} ${game.level}',
               style: Theme.of(context).textTheme.titleLarge,
@@ -358,51 +389,42 @@ class _Field extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case FlankerPhase.done:
         final effect = game.flankerEffectMs;
-        return _Centered(
+        return SizedBox(
           height: height,
-          children: [
-            Text(
-              passed
-                  ? L.t('levelDone').replaceAll('{n}', '${game.level}')
-                  : L.t('sameLevelRetry'),
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal} · '
-              '${L.t('hud_errors')}: ${game.errors}',
-            ),
-            Text(
-              game.meanRtMs == null
-                  ? '${L.t('meanReaction')}: —'
-                  : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}',
-            ),
-            Text(
-              // Прочерк честнее нуля: ноль означал бы «конфликт не мешает».
-              effect == null
-                  ? '${L.t('hud_interference')}: —'
-                  : '${L.t('hud_interference')}: $effect ${L.t('msShort')}',
-            ),
-            BossOutcomeLine(boss),
-            const SizedBox(height: 16),
-            if (nextLevel != null)
-              FilledButton(
-                key: const Key('level-next'),
-                onPressed: onContinue,
-                child: Text(
-                  L.t('nextLevelBtn').replaceAll('{n}', '$nextLevel'),
-                ),
-              )
-            else
-              FilledButton(onPressed: onAgain, child: Text(L.t('retry'))),
-          ],
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal} · '
+                    '${L.t('hud_errors')}: ${game.errors}',
+                  ),
+                  Text(
+                    game.meanRtMs == null
+                        ? '${L.t('meanReaction')}: —'
+                        : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}',
+                  ),
+                  Text(
+                    // Прочерк честнее нуля: ноль означал бы «конфликт не мешает».
+                    effect == null
+                        ? '${L.t('hud_interference')}: —'
+                        : '${L.t('hud_interference')}: $effect ${L.t('msShort')}',
+                  ),
+                  BossOutcomeLine(boss),
+                ],
+              ),
+          ),
         );
       case FlankerPhase.playing:
         final t = game.trial!;
@@ -483,11 +505,13 @@ class FlankerRow extends StatelessWidget {
     required this.trial,
     required this.gapPx,
     required this.centerColor,
+    this.preview = false,
   });
 
   final FlankerTrial trial;
   final double gapPx;
   final Color centerColor;
+  final bool preview;
 
   Widget _arrow(FlankerDirection d, double size, Color color) => Icon(
     d == FlankerDirection.left ? Icons.arrow_back : Icons.arrow_forward,
@@ -516,14 +540,14 @@ class FlankerRow extends StatelessWidget {
       ],
     );
     return Row(
-      key: const Key('flanker-row'),
+      key: Key(preview ? 'setup-flanker-row' : 'flanker-row'),
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         side(0),
         // Цель крупнее флангов: 56 против 36, как в веб-версии.
         Container(
-          key: const Key('flanker-stimulus'),
+          key: Key(preview ? 'setup-flanker-stimulus' : 'flanker-stimulus'),
           child: _arrow(trial.center, 56, centerColor),
         ),
         SizedBox(width: gapPx),
@@ -531,23 +555,6 @@ class FlankerRow extends StatelessWidget {
       ],
     );
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: height,
-    child: Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: children),
-      ),
-    ),
-  );
 }
 
 /// Две кнопки ответа.
@@ -562,40 +569,17 @@ class _Answers extends StatelessWidget {
   final void Function(FlankerDirection) onPick;
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.ltr,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      child: Row(
-        children: [
-          for (final d in FlankerDirection.values)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: AnswerMark(
-                  feedback: feedback,
-                  value: d,
-                  child: TapLatency(
-                    where: 'Flutter/Flanker',
-                    child: SizedBox(
-                      height: 56,
-                      child: FilledButton(
-                        key: Key('flanker-answer-${d.name}'),
-                        onPressed: () => onPick(d),
-                        child: Icon(
-                          d == FlankerDirection.left
-                              ? Icons.arrow_back
-                              : Icons.arrow_forward,
-                          size: 32,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+  Widget build(BuildContext context) => ReactionAnswerBar(children: [
+    for (final side in FlankerDirection.values)
+      AnswerMark(
+        feedback: feedback,
+        value: side,
+        child: ReactionAnswerButton.arrow(
+          controlKey: Key('flanker-answer-${side.name}'),
+          onPressed: () => onPick(side),
+          latencySource: 'Flutter/Flanker',
+          left: side == FlankerDirection.left,
+        ),
       ),
-    ),
-  );
+  ]);
 }

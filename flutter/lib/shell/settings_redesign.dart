@@ -21,7 +21,7 @@ extension _SettingsRedesign on _SettingsScreenState {
 
   String get _paneTitle => switch (_pane) {
     _SettingsPane.root => L.t('settings'),
-    _SettingsPane.profiles => L.t('settingsTrainingProfile'),
+    _SettingsPane.profiles => L.t('auroraProfilesTitle'),
     _SettingsPane.appearance => L.t('theme_selection'),
     _SettingsPane.sound => L.t('settingsSoundHaptics'),
     _SettingsPane.synapse => L.t('petName'),
@@ -97,7 +97,14 @@ extension _SettingsRedesign on _SettingsScreenState {
                       Expanded(
                         child: SingleChildScrollView(
                           key: ValueKey('settings-scroll-${_pane.name}'),
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 100),
+                          padding: EdgeInsets.fromLTRB(
+                            14,
+                            12,
+                            14,
+                            _pane == _SettingsPane.profiles
+                                ? AuroraReadability.bottomGap
+                                : 100,
+                          ),
                           child: Align(
                             alignment: Alignment.topCenter,
                             child: ConstrainedBox(
@@ -115,7 +122,7 @@ extension _SettingsRedesign on _SettingsScreenState {
                 ),
               ),
               // One drag preference, positioned against the full window.
-              if (widget.onFeedback != null)
+              if (widget.onFeedback != null && _pane != _SettingsPane.profiles)
                 FeedbackFab(state: _s, onOpen: widget.onFeedback!),
             ],
           ),
@@ -125,55 +132,162 @@ extension _SettingsRedesign on _SettingsScreenState {
   );
 
   Widget _settingsHeader(BuildContext context) {
-    final color = CrystalPalette.of(context)?.foreground ?? _ink;
+    final profiles = _pane == _SettingsPane.profiles;
+    final profileChrome = CrystalPalette.of(context) != null;
+    final matte = profiles && !profileChrome;
+    final color = matte
+        ? AuroraReadability.ink
+        : (profileChrome ? AuroraChromeColors.of(context).ink : _ink);
+    final titleRow = Row(
+      children: [
+        _jewelIcon(
+          context,
+          key: const Key('settings-back'),
+          icon: Icons.arrow_back,
+          label: L.t('a11yBack'),
+          onTap: _settingsBack,
+          color: matte && !_dark ? ChromePalette.light.text : color,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            _paneTitle,
+            key: const Key('settings-pane-title'),
+            style: TextStyle(
+              color: color,
+              fontSize: 28,
+              height: 1.15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          key: const Key('settings-header-pet'),
+          tooltip: L.t('tabPet'),
+          onPressed: () => Navigator.of(context).pop(HubCardTap('/pet')),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          icon: PetHost.ready
+              ? GamePet(
+                  state: PetHost.state!,
+                  origin: PetHost.origin!,
+                  size: 42,
+                  focusFace: true,
+                  errorPlaceholder: Icon(Icons.pets_outlined, color: color),
+                )
+              : Icon(Icons.pets_outlined, color: color),
+        ),
+      ],
+    );
     return Container(
       key: const Key('settings-jewel-header'),
-      constraints: const BoxConstraints(minHeight: 104),
+      constraints: BoxConstraints(minHeight: profiles ? 70 : 104),
       margin: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 18, 12, 18),
       decoration: BoxDecoration(
         image: ChromeArt.header(_dark, context: context),
       ),
-      child: Row(
-        children: [
-          _jewelIcon(
-            context,
-            key: const Key('settings-back'),
-            icon: Icons.arrow_back,
-            label: L.t('a11yBack'),
-            onTap: _settingsBack,
-            color: color,
+      child: DecoratedBox(
+        decoration: matte ? AuroraReadability.matte : const BoxDecoration(),
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            12,
+            profiles ? 8 : 18,
+            12,
+            profiles ? 8 : 18,
           ),
-          const SizedBox(width: 12),
-          Expanded(
+          child: titleRow,
+        ),
+      ),
+    );
+  }
+
+  Widget _readableProfiles() {
+    final list = _profiles.list;
+    const icons = {
+      'odv999': Icons.build_outlined,
+      'whatsnew': Icons.auto_awesome_outlined,
+      'women': Icons.spa_outlined,
+      'free': Icons.grid_view_rounded,
+      'kids': Icons.child_care_outlined,
+      'seniors': Icons.self_improvement,
+      'chess': Icons.extension_outlined,
+      'drivers': Icons.bolt_rounded,
+      'execs': Icons.work_outline,
+      'students': Icons.school_outlined,
+      'nzt48': Icons.psychology_outlined,
+      'vasilyeva': Icons.menu_book_outlined,
+      'polyglot': Icons.translate_rounded,
+    };
+    final ordered = [
+      ...list.where((p) => p.id == _s.activeProfile),
+      ...list.where((p) => p.id != _s.activeProfile),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton(
+          key: const ValueKey('settings-open-profile-picker'),
+          onPressed: _pickProfile,
+          child: Text(L.t('profilePickerTitle')),
+        ),
+        if (_profiles.publicGameCount > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
             child: Text(
-              _paneTitle,
-              key: const Key('settings-pane-title'),
-              style: TextStyle(
-                color: color,
-                fontSize: 28,
-                height: 1.15,
-                fontWeight: FontWeight.w700,
-              ),
+              L
+                  .t('auroraProfilesLibrary')
+                  .replaceAll('{n}', '${_profiles.publicGameCount}'),
+              style: TextStyle(fontSize: 14, color: _secondary, height: 1.3),
             ),
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            key: const Key('settings-header-pet'),
-            tooltip: L.t('tabPet'),
-            onPressed: () => Navigator.of(context).pop(HubCardTap('/pet')),
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            icon: PetHost.ready
-                ? GamePet(
-                    state: PetHost.state!,
-                    origin: PetHost.origin!,
-                    size: 36,
-                    errorPlaceholder: Icon(Icons.pets_outlined, color: color),
-                  )
-                : Icon(Icons.pets_outlined, color: color),
+        for (final p in ordered)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _settingsPanel(context, [
+              Semantics(
+                selected: p.id == _s.activeProfile,
+                child: ListTile(
+                  key: Key('profile-${p.id}'),
+                  leading: Icon(
+                    icons[p.id] ?? Icons.person_outline,
+                    color: _ink,
+                    size: 26,
+                  ),
+                  title: Text(
+                    L.t('profileName_${p.id}'),
+                    style: TextStyle(fontWeight: FontWeight.w800, color: _ink),
+                  ),
+                  subtitle: Text(
+                    [
+                      _desc(p),
+                      if (p.sessionMinutes != null)
+                        '${p.sessionMinutes!} ${L.t('unitMin')}',
+                    ].where((s) => s.isNotEmpty).join(' · '),
+                    style: TextStyle(fontSize: 14, color: _secondary),
+                  ),
+                  trailing: p.id == _s.activeProfile
+                      ? Icon(
+                          Icons.check_circle,
+                          color: ChromeArt.selection(context),
+                        )
+                      : Icon(Icons.chevron_right, color: _secondary),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  onTap: () => _switch(p.id),
+                  onLongPress: () => _details(p, dark: _dark),
+                ),
+              ),
+            ],
+              key: ValueKey('settings-profile-card-${p.id}'),
+              selected: p.id == _s.activeProfile,
+              profilePalette: CrystalPalette.of(context) == null
+                  ? null
+                  : CrystalPalette.read(_s, profileId: p.id),
+            ),
           ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -184,25 +298,51 @@ extension _SettingsRedesign on _SettingsScreenState {
     required String label,
     VoidCallback? onTap,
     Color? color,
-  }) => IconButton(
-    key: key,
-    tooltip: label,
-    onPressed: onTap,
-    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-    padding: EdgeInsets.zero,
-    icon: Container(
-      width: 44,
-      height: 44,
-      decoration: AuroraGlass.ring(_dark),
-      child: Icon(icon, color: color ?? _ink, size: 23),
-    ),
-  );
+  }) {
+    final ink = color ?? _ink;
+    final onDark = ink.computeLuminance() > .5;
+    final crystal = CrystalPalette.of(context);
+    return IconButton(
+      key: key,
+      tooltip: label,
+      onPressed: onTap,
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      padding: EdgeInsets.zero,
+      icon: Container(
+        width: 44,
+        height: 44,
+        decoration: crystal == null
+            ? AuroraGlass.ring(_dark)
+            : BoxDecoration(
+                shape: BoxShape.circle,
+                color: crystal.chromeTone(
+                  lightness: onDark ? .18 : .90,
+                  strength: .75,
+                ),
+                border: Border.all(
+                  color: ChromeArt.selection(context, onDark: onDark),
+                  width: 1.6,
+                ),
+              ),
+        child: Icon(icon, color: ink, size: 23),
+      ),
+    );
+  }
 
-  Widget _settingsPanel(BuildContext context, List<Widget> children) =>
+  Widget _settingsPanel(
+    BuildContext context,
+    List<Widget> children, {
+    Key? key,
+    bool selected = false,
+    CrystalPalette? profilePalette,
+  }) =>
       Container(
+        key: key,
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: ChromeArt.panel(context),
+        decoration: ChromeArt.panel(
+          context, selected: selected, profilePalette: profilePalette,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -359,7 +499,7 @@ extension _SettingsRedesign on _SettingsScreenState {
 
   List<Widget> _settingsContents(BuildContext context) => switch (_pane) {
     _SettingsPane.root => _settingsHub(context),
-    _SettingsPane.profiles => [_profileSection(dark: _dark)],
+    _SettingsPane.profiles => [_readableProfiles()],
     _SettingsPane.appearance => _appearancePane(context),
     _SettingsPane.sound => _soundPane(context),
     _SettingsPane.synapse => _synapsePane(context),
@@ -486,8 +626,10 @@ extension _SettingsRedesign on _SettingsScreenState {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: selected
               ? BoxDecoration(
-                  image: ChromeArt.compactAction,
-                  color: _chrome.primaryTop,
+                  image: ChromeArt.actionOn(context, compact: true),
+                  color: CrystalPalette.of(context) == null
+                      ? _chrome.primaryTop
+                      : ChromeArt.actionFill(context),
                   borderRadius: BorderRadius.circular(16),
                 )
               : ChromeArt.panel(context).copyWith(color: _chrome.glass),
@@ -522,7 +664,7 @@ extension _SettingsRedesign on _SettingsScreenState {
   List<Widget> _appearancePane(BuildContext context) {
     final mode = _s.get(AppLook.overrideKey) ?? 'profile';
     final palette = CrystalPalette.read(_s);
-    final options = [...profileGemPresets, ...extraGemPresets];
+    final options = [...CrystalPalette.selectableProfiles, ...extraGemPresets];
     return [
       _sectionLabel(L.t('themeLabel')),
       _choices(context, [
@@ -552,7 +694,7 @@ extension _SettingsRedesign on _SettingsScreenState {
             context,
             key: 'settings-template-${item.$1.name}',
             text: item.$2,
-            selected: item.$1 == UiTemplate.aurora,
+            selected: item.$1 == parseUiTemplate(_s.get(uiTemplateKey)),
             icon: Icons.dashboard_customize_outlined,
             onTap: () async {
               await _s.set(uiTemplateKey, item.$1.id);
@@ -616,6 +758,18 @@ extension _SettingsRedesign on _SettingsScreenState {
               '${L.t('gemPaletteHue')} · ${L.t('gemPaletteLightness')} · ${L.t('gemPaletteGlow')}',
           onTap: _openCrystal,
         ),
+        _settingsRow(
+          context,
+          key: 'settings-customize-background',
+          icon: Icons.wallpaper_outlined,
+          title: L.t('gemPaletteBackground'),
+          subtitle: L.t(
+            palette.tabBackgroundHue == null
+                ? 'theme_profile'
+                : 'gemPaletteCustom',
+          ),
+          onTap: () => _openCrystal(backgroundOnly: true),
+        ),
       ]),
       ExpansionTile(
         key: const Key('settings-appearance-details'),
@@ -634,9 +788,15 @@ extension _SettingsRedesign on _SettingsScreenState {
     ];
   }
 
-  Future<void> _openCrystal() async {
+  Future<void> _openCrystal({bool backgroundOnly = false}) async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => CrystalSettingsScreen(state: _s)),
+      MaterialPageRoute(
+        builder: (_) => CrystalSettingsScreen(
+          state: _s,
+          origin: widget.origin,
+          backgroundOnly: backgroundOnly,
+        ),
+      ),
     );
     _redraw();
   }
@@ -663,7 +823,7 @@ extension _SettingsRedesign on _SettingsScreenState {
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
           decoration: ChromeArt.panel(context, square: true).copyWith(
             border: Border.all(
-              color: selected ? _chrome.gold : Colors.transparent,
+              color: selected ? ChromeArt.selection(context) : Colors.transparent,
               width: 2,
             ),
           ),
@@ -691,7 +851,7 @@ extension _SettingsRedesign on _SettingsScreenState {
                           ),
                   ),
                   if (selected)
-                    Icon(Icons.check_circle, color: _chrome.gold, size: 16),
+                    Icon(Icons.check_circle, color: ChromeArt.selection(context), size: 16),
                 ],
               ),
               const SizedBox(height: 6),
@@ -717,8 +877,7 @@ extension _SettingsRedesign on _SettingsScreenState {
     _paletteSaving = true;
     _redraw();
     try {
-      await _s.set('$crystalKeyPrefix${_s.activeProfile}', palette.encode());
-      await _s.set(crystalEnabledKey, palette.enabled ? '1' : '0');
+      await palette.save(_s);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)

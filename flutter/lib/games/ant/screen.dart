@@ -25,11 +25,12 @@ import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -64,6 +65,7 @@ class _AntScreenState extends State<AntScreen> {
   bool _cueVisible = false;
   Timer? _timer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   @override
@@ -90,12 +92,6 @@ class _AntScreenState extends State<AntScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   void _reset() {
     _timer?.cancel();
     _game = AntGame(level: _ladder.level, rnd: widget.rnd, nowMs: widget.clock);
@@ -103,6 +99,7 @@ class _AntScreenState extends State<AntScreen> {
     _flash = null;
     _cueVisible = false;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -192,18 +189,22 @@ class _AntScreenState extends State<AntScreen> {
     final seconds = g.elapsedSeconds.round();
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo,
           color: const Color(0xFF005C97),
           win: () => _ladder.win(score: g.hits * 10, timeSeconds: seconds, errors: g.errors));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail(score: g.hits * 10, timeSeconds: seconds, errors: g.errors);
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = AntPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -212,7 +213,10 @@ class _AntScreenState extends State<AntScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == AntPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('ant'),
       hud: [
         HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
@@ -223,7 +227,6 @@ class _AntScreenState extends State<AntScreen> {
       onLesson: _game == null
           ? null
           : () => openDemoLesson(context, title: L.t('ant'), trials: _demoTrials()),
-      suiteSwitch: _phase == AntPhase.ready ? SuiteSwitch(route: '/games/ant', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -233,11 +236,33 @@ class _AntScreenState extends State<AntScreen> {
         flash: _flash,
         cueVisible: _cueVisible,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/ant', state: widget.state, ladder: _ladder,
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: AntField(
+              trial: antDemoTrials().last,
+              cueVisible: false,
+              preview: true,
+            ),
+          ),
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
@@ -261,28 +286,31 @@ class AntField extends StatelessWidget {
     required this.trial,
     this.cueVisible = true,
     this.targetShown = true,
+    this.preview = false,
   });
 
   final AntTrial trial;
   final bool cueVisible;
   final bool targetShown;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           AntRow(
-            slot: 'top',
+            slot: preview ? 'setup-top' : 'top',
             active: trial.pos == Position.top,
             trial: trial,
             cueVisible: cueVisible,
             targetShown: targetShown,
           ),
           const SizedBox(height: 24),
-          const Text('+', key: Key('ant-fixation'), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+          Text('+', key: Key(preview ? 'setup-ant-fixation' : 'ant-fixation'),
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
           const SizedBox(height: 24),
           AntRow(
-            slot: 'bottom',
+            slot: preview ? 'setup-bottom' : 'bottom',
             active: trial.pos == Position.bottom,
             trial: trial,
             cueVisible: cueVisible,
@@ -299,19 +327,23 @@ class _Field extends StatelessWidget {
     required this.flash,
     required this.cueVisible,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
   });
 
   final AntGame game;
   final AntPhase phase;
   final AntOutcome? flash;
   final bool cueVisible;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
 
   /// Высота поля приходит числом от каркаса — доска не считается от окна.
@@ -320,8 +352,7 @@ class _Field extends StatelessWidget {
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +361,9 @@ class _Field extends StatelessWidget {
         return SetupScroll(
           height: height,
           onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('hint_center_arrow'), textAlign: TextAlign.center),
@@ -348,33 +381,41 @@ class _Field extends StatelessWidget {
         );
       case AntPhase.done:
         final n = game.networks;
-        return _Centered(
+        return SizedBox(
           height: height,
-          children: [
-            Text(
-              passed ? L.t('levelDone').replaceAll('{n}', '${game.level}') : L.t('sameLevelRetry'),
-              key: const Key('ant-verdict'),
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text('${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal}'),
-            // Три сети — рядом и подписаны каждая своим именем: общее имя не дало
-            // бы понять, какая из трёх просела.
-            Text('${L.t('hud_netAlerting')}: ${n.alertingMs} ${L.t('msShort')}', key: const Key('ant-alerting')),
-            Text('${L.t('hud_netOrienting')}: ${n.orientingMs} ${L.t('msShort')}', key: const Key('ant-orienting')),
-            Text('${L.t('hud_netExecutive')}: ${n.executiveMs} ${L.t('msShort')}', key: const Key('ant-executive')),
-            BossOutcomeLine(boss),
-            const SizedBox(height: 16),
-            if (nextLevel != null)
-              FilledButton(
-                key: const Key('level-next'),
-                onPressed: onContinue,
-                child: Text(L.t('nextLevelBtn').replaceAll('{n}', '$nextLevel')),
-              )
-            else
-              FilledButton(onPressed: onAgain, child: Text(L.t('retry'))),
-          ],
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            titleKey: const Key('ant-verdict'),
+            details: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal}',
+                  ),
+                  // Три сети — рядом и подписаны каждая своим именем: общее имя не дало
+                  // бы понять, какая из трёх просела.
+                  Text(
+                    '${L.t('hud_netAlerting')}: ${n.alertingMs} ${L.t('msShort')}',
+                    key: const Key('ant-alerting'),
+                  ),
+                  Text(
+                    '${L.t('hud_netOrienting')}: ${n.orientingMs} ${L.t('msShort')}',
+                    key: const Key('ant-orienting'),
+                  ),
+                  Text(
+                    '${L.t('hud_netExecutive')}: ${n.executiveMs} ${L.t('msShort')}',
+                    key: const Key('ant-executive'),
+                  ),
+                  BossOutcomeLine(boss),
+                ],
+              ),
+          ),
         );
       case AntPhase.playing:
         final t = game.trial!;
@@ -493,23 +534,6 @@ class _Glyph extends StatelessWidget {
         child: Text(
           text,
           style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: GameColors.of(context).onCell),
-        ),
-      );
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
         ),
       );
 }

@@ -89,6 +89,8 @@ class GamePet extends StatefulWidget {
     this.mood = PetMood.idle,
     this.size = 46,
     this.errorPlaceholder,
+    this.focusFace = false,
+    this.framelessFace = false,
   });
 
   final SharedState state;
@@ -98,6 +100,10 @@ class GamePet extends StatefulWidget {
 
   final PetMood mood;
   final double size;
+  final bool focusFace;
+  final bool framelessFace;
+  static const headerSize = 42.0;
+  static Color get idleRing => _ring[PetMood.idle]!;
   /// Optional visible fallback for navigation; gameplay keeps its quiet default.
   final Widget? errorPlaceholder;
 
@@ -116,6 +122,12 @@ class GamePet extends StatefulWidget {
   /// (`AssetServer.unhashedIndex`).
   static String frameUrl(String origin, SharedState s, PetMood mood) =>
       '$origin/assets/images/pet/${skin(s)}/${_look[mood]}0.webp';
+
+  /// Losing a round uses the cat's actual sad pose. Other skins retain the
+  /// available quiet reaction, and the in-game tap reactions stay unchanged.
+  static String retryFrameUrl(String origin, SharedState s) => skin(s) == 'cat'
+      ? '$origin/assets/images/pet/cat/sad0.webp'
+      : frameUrl(origin, s, PetMood.bad);
 
   @visibleForTesting
   static List<String> frameUrlsForTest(SharedState s) =>
@@ -145,6 +157,18 @@ class _GamePetState extends State<GamePet> {
   Widget build(BuildContext context) {
     if (!GamePet.enabled(widget.state)) return const SizedBox.shrink();
     final url = GamePet.frameUrl(widget.origin, widget.state, _shown);
+    final portrait = PetHost.retryingImage(widget.origin, url, (key) => Image.network(
+        url,
+        key: key,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => widget.errorPlaceholder ?? const SizedBox.shrink(),
+      ));
+    if (widget.focusFace && widget.framelessFace) {
+      return SizedBox.square(
+        dimension: widget.size,
+        child: HeaderPetFace(frame: url, frameless: true, child: portrait),
+      );
+    }
     return Container(
       width: widget.size,
       height: widget.size,
@@ -153,14 +177,66 @@ class _GamePetState extends State<GamePet> {
         border: Border.all(color: _ring[_shown]!, width: 2),
       ),
       clipBehavior: Clip.antiAlias,
-      child: PetHost.retryingImage(widget.origin, url, (key) => Image.network(
-        url,
-        key: key,
-        fit: BoxFit.cover,
-        // Кадра нет или сервер не отдал — показываем ПУСТОЙ кружок, а не значок
-        // ошибки: питомец не должен кричать о себе посреди партии.
-        errorBuilder: (_, _, _) => widget.errorPlaceholder ?? const SizedBox.shrink(),
-      )),
+      child: widget.focusFace ? HeaderPetFace(frame: url, child: portrait) : portrait,
     );
   }
+}
+
+/// 2× crop of the existing artwork. Centre the eyes and muzzle of each skin
+/// instead of magnifying the middle of the whole sprite (often its body).
+class HeaderPetFace extends StatelessWidget {
+  const HeaderPetFace({
+    super.key,
+    required this.frame,
+    required this.child,
+    this.frameless = false,
+  });
+
+  final String frame;
+  final Widget child;
+  final bool frameless;
+  static bool isCat(String frame) => frame.contains('/cat/');
+
+  @override
+  Widget build(BuildContext context) {
+    final bareCat = frameless && isCat(frame);
+    final face = Transform.scale(
+      key: const ValueKey('header-pet-face-zoom'),
+      scale: bareCat ? 1.8 : 2,
+      alignment: bareCat
+          ? const Alignment(.33, -.55)
+          : frame.contains('/robot/')
+          ? const Alignment(0, .84)
+          : frame.contains('/constellation/')
+              ? const Alignment(0, .34)
+              : const Alignment(.32, -.24),
+      child: child,
+    );
+    if (bareCat) return ClipPath(clipper: const _CatHeadClip(), child: face);
+    return frameless ? ClipRect(child: face) : ClipOval(child: face);
+  }
+}
+
+/// Preserve the ears / antennae and mask only the tail and shoulders of the
+/// existing transparent idle sprite. Coordinates are relative to its 1.8× crop.
+class _CatHeadClip extends CustomClipper<Path> {
+  const _CatHeadClip();
+
+  @override
+  Path getClip(Size size) {
+    final w = size.width;
+    final h = size.height;
+    return Path()
+      ..lineTo(w, 0)
+      ..lineTo(w, .79 * h)
+      ..quadraticBezierTo(.95 * w, .93 * h, .75 * w, .93 * h)
+      ..quadraticBezierTo(.54 * w, .96 * h, .36 * w, .91 * h)
+      ..quadraticBezierTo(.16 * w, .87 * h, .12 * w, .77 * h)
+      ..lineTo(.12 * w, .69 * h)
+      ..lineTo(0, .57 * h)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_CatHeadClip oldClipper) => false;
 }

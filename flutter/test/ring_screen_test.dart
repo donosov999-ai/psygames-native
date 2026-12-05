@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/anagrams/ring.dart';
 import 'package:psygames_flutter/games/anagrams/ring_board.dart';
 import 'package:psygames_flutter/games/anagrams/ring_screen.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
@@ -26,7 +27,7 @@ Future<void> _boot(WidgetTester tester, SharedState state) async {
   await tester.pump();
   if (find.byType(SetupScroll).evaluate().isNotEmpty) {
     await tester.tap(find.text(L.t('start')));
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 }
 
@@ -57,6 +58,9 @@ void main() {
     GamePreset.clear();
     SharedPreferences.setMockInitialValues({});
     state = await SharedState.open();
+    if (languageLearningPilot) {
+      await LearningStore(state, now: DateTime.now).setStart('ru', 0);
+    }
     // Подписи — из ТОГО ЖЕ словаря, что и в сборке: проба заодно проверяет, что
     // `assets/l10n/ru.json` собран и читается, а не сверяется с переписанной строкой.
     await L.load('ru');
@@ -94,8 +98,20 @@ void main() {
           await answers([ring.bottom, ring.left]);
         }
         expect(reports.length, 1, reason: 'закрытая доска не должна оставаться тупиком на 4/4');
+        final title = find.byKey(const Key('level-result-title'));
+        if (preset) {
+          expect(title, findsNothing, reason: 'шаг зарядки не выдаёт личную победу');
+        } else {
+          expect(title, findsOneWidget);
+          expect(tester.widget<Text>(title).data, hintsLast
+              ? L.t('done')
+              : L.f('levelDone', {'n': '1'}));
+          await tester.tap(find.byKey(const Key('level-result-next')));
+          await tester.pumpAndSettle();
+        }
         expect(_board(tester).solved, isEmpty, reason: 'настоящая новая партия, не только новое название кнопки');
-        expect(state.get('psygames_anagrams_square_level_nzt48'), preset ? isNull : '2');
+        expect(state.get('psygames_anagrams_square_level_nzt48'), preset || hintsLast ? isNull : '2');
+        expect(state.get('psygames_anagrams_square_stars_nzt48'), preset || hintsLast ? isNull : isNotNull);
         await tester.pumpWidget(const SizedBox.shrink());
       });
     }
@@ -202,7 +218,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
     }
     final board = tester.widgetList<RingBoard>(find.byType(RingBoard)).last;
-    expect(board.solved, {ring.top, ring.right, ring.bottom, ring.left});
+    expect(board.solved, Ring.sides.toSet());
+    for (final (column, tile) in ring.tiles('top').indexed) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('ring-cell-0-$column')),
+          matching: find.text(tile.toUpperCase()),
+        ),
+        findsOneWidget,
+      );
+    }
   });
 
   testWidgets('🔴 партия с разбором перестаёт быть зачётной', (tester) async {

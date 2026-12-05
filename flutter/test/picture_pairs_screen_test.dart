@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/picture_pairs/model.dart';
 import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
@@ -179,12 +181,12 @@ void main() {
     final other = List.generate(seen.length, (i) => i).firstWhere((i) => seen[i] != seen[a]);
     await tapCard(tester, a);
     await tapCard(tester, mate);
-    expect(find.byKey(const Key('answer-mark-good')), findsOneWidget);
+    expect(find.byKey(const Key('answer-feedback-center-good')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 450));
     final oMate = List.generate(seen.length, (i) => i).firstWhere((i) => i != other && seen[i] != seen[other] && seen[i] != seen[a]);
     await tapCard(tester, other);
     await tapCard(tester, oMate);
-    expect(find.byKey(const Key('answer-mark-bad')), findsOneWidget);
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 850));
     expect(kinds, [
       'HapticFeedbackType.selectionClick',
@@ -226,7 +228,7 @@ void main() {
   testWidgets('🔴 свободная партия с открытым разбором уходит в отчёт с меткой lesson, как партия уровня',
       (tester) async {
     await boot(tester, level: 1);
-    await tester.tap(find.text(L.t('sudokuModeFree')));
+    await tapSetupControl(tester, find.text(L.t('sudokuModeFree')));
     await tester.pump();
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
@@ -400,7 +402,7 @@ void main() {
     // Свободная партия: число пар, фото-показ и его длительность — больше всего выборов.
     await expectSettingsFit(tester, () async {
       await boot(tester, level: 3);
-      await tester.tap(find.text(L.t('sudokuModeFree')));
+      await tapSetupControl(tester, find.text(L.t('sudokuModeFree')));
       await tester.pump();
     }, where: 'picture-pairs, свободно');
     await tester.pumpWidget(const SizedBox());

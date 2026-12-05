@@ -248,12 +248,6 @@ HistoryView historyView(List<HistoryDay> days, {required bool anySessions, requi
 
 // ── Уровень, столбики, неделя ────────────────────────────────────────────────────────────────────
 
-/// Титулы уровней — списком для сборщика словаря (`levelTitle${n}` у веба).
-const levelTitleKeys = <String>[
-  'levelTitle0', 'levelTitle1', 'levelTitle2', 'levelTitle3', 'levelTitle4', 'levelTitle5', //
-  'levelTitle6', 'levelTitle7', 'levelTitle8', 'levelTitle9', 'levelTitle10',
-];
-
 typedef LevelInfo = ({int level, String titleKey, double intoLevel, double? span, double progress});
 
 /// `levelInfo`: уровень по порогам, доля пути до следующего.

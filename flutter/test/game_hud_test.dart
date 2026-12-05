@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/game_hud.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+
+void main() {
+  setUp(() async => L.load('ru'));
+
+  Future<void> show(
+    WidgetTester t, {
+    required double width,
+    required int value,
+  }) {
+    return t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: width,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GameHud(
+                    aurora: true,
+                    items: [
+                      HudItem(
+                        label: L.t('level'),
+                        value: '12',
+                        icon: Icons.flag_outlined,
+                        widthSample: '888',
+                      ),
+                      HudItem(
+                        label: L.t('round'),
+                        value: '5/20',
+                        icon: Icons.numbers,
+                        widthSample: '888',
+                      ),
+                      HudItem(
+                        label: L.t('hud_correct'),
+                        value: '3',
+                        icon: Icons.check,
+                        widthSample: '888',
+                      ),
+                      HudItem(
+                        label: L.t('reaction'),
+                        value: '$value',
+                        icon: Icons.bolt,
+                        widthSample: '888',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(key: Key('field-probe'), height: 100),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets(
+    'standard and compact spacing both keep one row when counters widen',
+    (t) async {
+      for (final (width, stage) in [(610.0, 'standard'), (410.0, 'compact')]) {
+        await show(t, width: width, value: 9);
+        final row = find.byKey(Key('game-hud-$stage'));
+        expect(row, findsOneWidget);
+        final before = t.getRect(find.byKey(const Key('field-probe')));
+        await show(t, width: width, value: 101);
+        expect(row, findsOneWidget);
+        final reaction = t.getCenter(find.text('101'));
+        final round = t.getCenter(find.text('5/20'));
+        expect(reaction.dy, round.dy);
+        expect(t.getRect(find.byKey(const Key('field-probe'))), before);
+        expect(find.byKey(const Key('game-hud-more')), findsNothing);
+        expect(t.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'tight HUD retains priority counters and exposes the rest through More',
+    (t) async {
+      await show(t, width: 260, value: 101);
+      expect(find.byKey(const Key('game-hud-overflow')), findsOneWidget);
+      expect(find.text('5/20'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('101'), findsNothing);
+      final more = find.byKey(const Key('game-hud-more'));
+      expect(t.getSize(more), const Size(48, 48));
+      expect(
+        t.widget<IconButton>(more).icon,
+        isA<Icon>().having((icon) => icon.size, 'visible size', 22),
+      );
+      final before = t.getRect(find.byKey(const Key('field-probe')));
+      await show(t, width: 260, value: 801);
+      expect(t.getRect(find.byKey(const Key('field-probe'))), before);
+      // Tap outside the painted glyph, inside the 48 × 48 touch target.
+      await t.tapAt(t.getRect(more).topLeft + const Offset(3, 3));
+      await t.pumpAndSettle();
+      expect(find.text(L.t('hudPanelTitle')), findsOneWidget);
+      expect(find.byKey(const Key('aurora-game-panel')), findsOneWidget);
+      expect(find.text('${L.t('reaction')}: 801'), findsOneWidget);
+      await t.tap(find.text(L.t('close')));
+      await t.pumpAndSettle();
+      expect(t.getRect(find.byKey(const Key('field-probe'))), before);
+      expect(t.takeException(), isNull);
+    },
+  );
+}

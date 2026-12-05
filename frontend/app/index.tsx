@@ -39,10 +39,10 @@ import { chestState, earnedTotal, фигурки } from '@/src/services/collecti
 import { sndToken, sndLevelUp, sndStreak } from '@/src/services/feedback';
 import { useFocusEffect } from 'expo-router';
 import { GAMES, visibleInCatalog, GameConfig } from '@/src/constants/games';
-import { filterAllowedGames } from '@/src/constants/profiles';
+import { filterAllowedGames, isGameAllowed } from '@/src/constants/profiles';
 import { loadWeakSkill, gameForWeakSkill } from '@/src/services/weakSkill';
 import {
-  buildMorningWarmupPlaylist, buildEveningWarmupPlaylist, buildFixedPlaylist, getCurrentWeekday, loadWarmupHistory, computeStreak, WarmupHistoryEntry,
+  resolveSlotPlaylist, getCurrentWeekday, loadWarmupHistory, computeStreak, WarmupHistoryEntry,
   currentSlot, WarmupSlot,
 } from '@/src/services/warmup';
 import { checkForUpdateDaily, updateUrl } from '@/src/services/appUpdates';
@@ -66,7 +66,6 @@ import { weakestDomainGame } from '@/src/services/assessment';
 import { getSessions, GameSession } from '@/src/services/api';
 import { todayEarnings, TodaySummary, DAY_STREAK_FOR_MULT, loadDayMarks } from '@/src/services/earn';
 import DailyGoalCard from '@/src/components/DailyGoalCard';
-import StreakGoalSheet from '@/src/components/StreakGoalSheet';
 import {
   askReason, goalReward, loadGoalAskedAt, loadStreakGoal, noticeReached, rememberAsked,
   saveStreakGoal, startGoal, GOAL_DAYS, type AskReason, type GoalDays, type StreakGoal,
@@ -122,7 +121,7 @@ function FullHome() {
   const { t, language } = useLanguage();
   const router = useRouter();
   const warmup = useWarmup();
-  const { profile, ready: profileReady, составИзФайла } = useProfile();
+  const { profile, ready: profileReady, составИзФайла, warmupSource } = useProfile();
   /**
    * Какие блоки главной показывать у этого профиля — из файла настроек.
    * `null` = файл про главную ничего не сказал, показываем всё, как в сборке.
@@ -141,7 +140,7 @@ function FullHome() {
    * Таблица и разбор — в `profileLogos.ts`.
    */
   const logoPlateBg = LOGO_PLATE_BG[logoPlateFor(profile?.id)];
-  const eveningMeta = buildEveningWarmupPlaylist({ weekday: getCurrentWeekday(), profileEvening: profile.evening_playlist });   // вечер: ротация по дню (или профильный фикс)
+  const eveningMeta = resolveSlotPlaylist(profile, 'evening', getCurrentWeekday(), 5, id => isGameAllowed(profile, id), warmupSource);
   const [duration, setDuration] = useState<5 | 10 | 15>(5);
   // З1: длительность выбирается в пикере и запоминается — превью на главной
   // обязано считаться той же цифрой, иначе карточка обещает не тот набор.
@@ -232,9 +231,9 @@ function FullHome() {
   }, [profile.id, обновление]));
 
   /*
-   * 🎯 ЦЕЛЬ — СКОЛЬКО ДНЕЙ ПОДРЯД. Окно приходит при заходе, когда для него есть
-   * повод: цели нет · серия оборвалась · срок взят · прошла неделя с прошлого
-   * показа (`askReason` в streakGoal.ts). Один тап, ввода текста нет.
+   * 🎯 ЦЕЛЬ — СКОЛЬКО ДНЕЙ ПОДРЯД. Модель отдельно от бонуса за вход.
+   * `askReason` ограничивает предложения цели одним разом в 14 календарных дней.
+   * Во Flutter сохранённая цель открывается только по явному нажатию.
    *
    * ⚠️ ДОСТИЖЕНИЕ ОТМЕЧАЕТСЯ ДО ВОПРОСА. `noticeReached` ставит день, когда срок
    * взят; иначе человек, дошедший до конца и не открывший приложение в тот день,
@@ -453,7 +452,9 @@ function FullHome() {
       // Первый вход в каждый профиль → выбор одной из трёх игр. Старый глобальный
       // psygames_onboarded мигрируется внутри сервиса, чтобы существующих людей
       // не встречать новым экраном внезапно после обновления.
-      if (await shouldOpenOnboardingPicker(profile.id)) {
+      const nativeHost = typeof window !== 'undefined' && typeof
+        (window as unknown as { PsyBridge?: { postMessage?: unknown } }).PsyBridge?.postMessage === 'function';
+      if (!nativeHost && await shouldOpenOnboardingPicker(profile.id)) {
         if (active) {
           router.replace('/onboarding' as any);
         }
@@ -542,13 +543,7 @@ function FullHome() {
   const доЗамка = useMemo(() => levelsToNextLock(уровеньИгрока), [уровеньИгрока]);
 
   // Preview the playlist for current weekday
-  const todayPreview = useMemo(() => {
-    // Фиксированный утренний набор профиля (полиглот и др.) — иначе превью врёт (показывает дефолтный weekday).
-    if (profile.morning_playlist && profile.morning_playlist.length > 0) {
-      return buildFixedPlaylist(profile.morning_playlist, 'morning', getCurrentWeekday());
-    }
-    return buildMorningWarmupPlaylist({ duration, weekday: getCurrentWeekday(), profilePlaylists: profile.custom_playlists });
-  }, [duration, profile]);
+  const todayPreview = resolveSlotPlaylist(profile, 'morning', getCurrentWeekday(), duration, id => isGameAllowed(profile, id), warmupSource);
 
   const lastScore = history.length > 0 ? history[history.length - 1].total_score : 0;
   const bestScore = history.length > 0 ? Math.max(...history.map((h) => h.total_score)) : 0;
@@ -1115,19 +1110,6 @@ function FullHome() {
             Закрытая на сегодня карточка не рисуется вовсе (state='hidden' → null),
             места под собой не оставляет и вернётся только завтра. */}
         {/* Окно цели поверх экрана — только когда для него есть повод. */}
-        {goalAsk !== null && goalSuggestion !== null && (
-          <StreakGoalSheet
-            reason={goalAsk}
-            suggestion={goalSuggestion}
-            today={{ games: today.rounds, tokens: today.total, streak: today.dayStreak }}
-            language={language}
-            petSkin={petSkin}
-            colors={colors}
-            t={t}
-            onPick={onGoalPick}
-            onSkip={onGoalSkip}
-          />
-        )}
         {показыватьБлок('цель_дня', блокиГлавной) && (
         <DailyGoalCard
           state={goalCard.state}

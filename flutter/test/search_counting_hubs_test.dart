@@ -64,14 +64,13 @@ void main() {
     ]);
   });
 
-  testWidgets('«Счёт» показывает все шесть карточек раздела (седьмое упражнение — режим набора «Собери сумму»)', (tester) async {
+  testWidgets('«Счёт» показывает семьи как карточки, отдельные игры — отдельно', (tester) async {
     final state = await SharedState.open();
     await boot(tester, CountingHubScreen(state: state, isNative: (r) => true));
     expect(find.text('Счёт'), findsWidgets, reason: 'заголовок развилки');
     await seeAll(tester, [
-      // 13.11.2026 (решение Дениса, bf1c918c): «Считалка» и «Числовые пары» — одна карточка набора
-      // «Собери сумму», режимы внутри (`suite_sum`): карточек шесть, упражнений по-прежнему семь.
-      'Собери сумму', 'Математическая шкала', 'Числовой забег', 'Математический спринт',
+      'Собери сумму', 'Вычисление и оценка', 'Числовой забег',
+      'Закрась по подсказкам', 'Раздели поле', 'Расстановка на поле',
       'Паттерны: мышление',
       // 07.10.2026: переезды по решению Дениса 18.09 (задача 668bcc73): OSpan уехал в «Объём памяти», «Быстрый счёт» приехал из «Поиска глазами».
       'Быстрый счёт',
@@ -86,9 +85,13 @@ void main() {
     expect(find.text('ур. 1'), findsWidgets, reason: 'у нетронутых игр — первый');
 
     await boot(tester, CountingHubScreen(state: state, isNative: (r) => true));
-    // Карточка набора «Собери сумму» ведёт на первый режим («На скорость» = «Считалка»), его уровень и стоит.
+    // У набора несколько лестниц: уровень должен стоять рядом со своим режимом.
     await tester.scrollUntilVisible(find.text('Собери сумму'), 120, scrollable: find.byType(Scrollable).first);
-    expect(find.text('ур. 14'), findsOneWidget, reason: 'уровень первого режима набора («Считалки») из общей памяти');
+    await tester.tap(find.byKey(const Key('hub-card-/games/counter')));
+    await tester.pumpAndSettle();
+    final speed = find.byKey(const Key('hub-mode-/games/counter'));
+    expect(find.descendant(of: speed, matching: find.text('ур. 14')), findsOneWidget,
+        reason: 'уровень режима «На скорость» из общей памяти');
   });
 
   testWidgets('🔴 нажатие ВОЗВРАЩАЕТ МАРШРУТ наверх, а не открывает игру само', (tester) async {
@@ -120,6 +123,10 @@ void main() {
       // ⚠️ Нажатие и ожидание — ВНУТРИ runAsync: продолжение await push живёт в
       // настоящем асинхронном мире, выйди раньше — и оно не выполнится никогда.
       await tester.tap(find.byKey(const ValueKey('hub-card-/games/number-run')));
+      await tester.pumpAndSettle();
+      expect(popped, isNull, reason: 'открытие выбора режима не запускает игру');
+      expect(find.byKey(const Key('hub-mode-/games/number-run')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('hub-mode-play')));
       for (var i = 0; i < 20 && popped == null; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -127,7 +134,9 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(popped, isA<HubCardTap>());
-    expect((popped! as HubCardTap).route, '/games/number-run',
+    final tap = popped! as HubCardTap;
+    expect(tap.groupedMode, isTrue);
+    expect(tap.route, '/games/number-run',
         reason: 'маршрут обязан уходить ЦЕЛИКОМ — срежь его, и карточки откроют не то');
   });
 }

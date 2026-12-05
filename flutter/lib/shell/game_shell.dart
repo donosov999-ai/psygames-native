@@ -5,10 +5,13 @@ import 'aurora_glass.dart';
 import 'aux_action.dart';
 import 'aurora_scope.dart';
 import 'design_template.dart';
+import 'direction_pad.dart';
+import 'crystal_palette.dart';
 import 'game_clock.dart';
 import 'game_colors.dart';
 import 'feedback_fab.dart';
 import 'game_about.dart';
+import 'game_hud.dart';
 import 'game_pet.dart';
 import 'game_rules.dart';
 import 'l10n.dart';
@@ -19,7 +22,23 @@ import 'level_map.dart';
 import 'restart_scope.dart';
 import 'game_preset.dart';
 import 'warmup_owner.dart';
+import 'warmup_progress.dart';
+import 'warmup_step_bridge.dart';
 import 'lesson.dart';
+import 'game_time_strip.dart';
+
+export 'centered_game_field.dart' show CenteredGameField;
+export 'game_hud.dart' show HudItem, HudPriority;
+
+/// Present only in a manual pre-game phase. A null callback keeps it visibly
+/// disabled while preparing; an absent action does not reserve space.
+class GameStartAction {
+  const GameStartAction({required this.onTap, this.key = const Key('game-start'), this.label});
+
+  final VoidCallback? onTap;
+  final Key key;
+  final String? label;
+}
 
 /// Каркас игрового экрана — перенос GameShell из React-версии PsyGames.
 ///
@@ -36,19 +55,30 @@ class GameShell extends StatelessWidget {
     required this.title,
     required this.field,
     this.hud = const [],
+    this.hudTrailing,
+    this.timeProgress,
     this.auxRow,
     this.suiteSwitch,
     this.toolbar,
+    this.startAction,
+    this.setupLadder,
+    this.onSetupLevelChanged,
     this.onBack,
     this.onRules,
     this.onLesson,
     this.pauseActions = const [],
+    this.directionControls,
+    this.profilePlaySurface = false,
     this.levelMap = true,
+    this.intermission = false,
+    this.suppressAnswerCue = false,
+    this.allowPause = true,
     this.playLevel,
     this.levelRule,
     this.fieldOnly = false,
     this.fieldOnlyPauseBottom = false,
     this.auroraTransparentField = false,
+    this.fieldBackground,
     this.auroraJewelPause = true,
     this.practice,
   });
@@ -59,11 +89,24 @@ class GameShell extends StatelessWidget {
   /// state (Sudoku) supply it explicitly, including after restoration.
   final bool? practice;
 
+  /// A brief view between rounds with only the normal Back control.
+  final bool intermission;
+  /// A game may supply continuous artwork under the existing shared chrome.
+  final Decoration? fieldBackground;
+  final bool suppressAnswerCue;
+  final bool allowPause;
+
   /// Игра получает высоту поля и рисует доску под неё.
   final Widget Function(BuildContext context, double fieldHeight) field;
 
   /// Счётчики: уровень, ошибки, время.
   final List<HudItem> hud;
+
+  /// Fixed HUD slot for game-specific presentation of shared answer feedback.
+  final Widget? hudTrailing;
+
+  /// Optional progress of this attempt's clock, rendered once below the HUD.
+  final GameTimeProgress? timeProgress;
 
   /// Ряд служебных значков ПОД полем (AuxBar).
   final Widget? auxRow;
@@ -76,6 +119,13 @@ class GameShell extends StatelessWidget {
 
   /// Липкий низ: клавиатура цифр, варианты ответа.
   final Widget? toolbar;
+
+  /// The game decides when it is ready to start; the shell owns the button.
+  final GameStartAction? startAction;
+
+  /// Only present while this game is on its genuine pre-start screen.
+  final LevelLadder? setupLadder;
+  final VoidCallback? onSetupLevelChanged;
 
   final VoidCallback? onBack;
   final VoidCallback? onRules;
@@ -96,6 +146,13 @@ class GameShell extends StatelessWidget {
 
   /// Пункты меню паузы: те же служебные действия плюс выход.
   final List<PauseAction> pauseActions;
+
+  /// Optional settings for games with on-screen directional input.
+  final DirectionControlsPreference? directionControls;
+
+  /// Use the profile surface behind the board. Independent of input: a game
+  /// played entirely by touch can share the same backdrop.
+  final bool profilePlaySurface;
 
   /// Карта уровней каркаса в паузе (общая для всех игр с лестницей). `false` — у партии сейчас нет
   /// лестницы (режим «Свободно», малыши, пилот), хотя объект лестницы у экрана есть.
@@ -178,53 +235,78 @@ class GameShell extends StatelessWidget {
   Widget _fieldArea() {
     Widget game() => LayoutBuilder(builder: (context, c) => field(context, c.maxHeight));
     final plates = suiteSwitch;
-    if (plates == null) return game();
+    final ladder = setupLadder;
+    final trail = ladder != null &&
+        GamePreset.flag('hubLevelSetup') &&
+        !GamePreset.autostart &&
+        !GamePreset.isTransit;
+    if (plates == null && !trail) return game();
     return Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: plates),
+      if (plates != null)
+        Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: plates),
       Expanded(child: game()),
+      if (trail)
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
+          child: LadderSetupTrail(
+            ladder: ladder,
+            current: ladder.level,
+            onPick: (n) {
+              ladder.selectForSetup(n);
+              onSetupLevelChanged?.call();
+            },
+          ),
+        ),
     ]);
   }
 
   @override
   Widget build(BuildContext context) {
     feedbackState = _feedbackState();
+    final warmupSkip = WarmupSkipScope.of(context);
     // «Об игре» в паузе берёт таблицу из ассета — загрузить заранее, к нажатию паузы она готова.
     GameAboutData.ensureLoaded().ignore();
     if (fieldOnly && fieldOnlyPauseBottom) {
       // Поле до краёв экрана (раннер: дорога под строкой статуса и полоской «домой»), пауза — в
       // безопасной зоне. Отступы для своих надписей игра берёт из MediaQuery.paddingOf.
+      final content = Stack(children: [
+        Positioned.fill(
+          child: LayoutBuilder(
+            key: const Key('game-field'),
+            builder: (context, c) => field(context, c.maxHeight),
+          ),
+        ),
+        SafeArea(child: Stack(children: [
+          Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
+          _positionFieldOnlyFooter(context, warmupSkip),
+        ])),
+      ]);
       return Scaffold(
-        body: _withFeedback(_withAnswerFeedback(Stack(children: [
+        body: _withFeedback(_withAnswerFeedback(
+          _withFullscreenWarmupProgress(context, content),
+        )),
+      );
+    }
+    if (fieldOnly) {
+      final content = SafeArea(
+        child: Stack(children: [
           Positioned.fill(
             child: LayoutBuilder(
               key: const Key('game-field'),
               builder: (context, c) => field(context, c.maxHeight),
             ),
           ),
-          SafeArea(child: Stack(children: [
-            Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
-            Positioned(left: 16, bottom: 10, child: _fieldOnlyPause(context)),
-          ])),
-        ]))),
+          Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
+          if (warmupSkip != null)
+            _positionFieldOnlyFooter(context, warmupSkip)
+          else
+            Positioned(top: 8, right: 12, child: _fieldOnlyPause(context)),
+        ]),
       );
-    }
-    if (fieldOnly) {
       return Scaffold(
-        body: _withFeedback(_withAnswerFeedback(SafeArea(
-          child: Stack(children: [
-            Positioned.fill(
-              child: LayoutBuilder(
-                key: const Key('game-field'),
-                builder: (context, c) => field(context, c.maxHeight),
-              ),
-            ),
-            Positioned(top: 8, left: 12, child: _practiceHud(fieldOnly: true)),
-            if (fieldOnlyPauseBottom)
-              Positioned(left: 16, bottom: 10, child: _fieldOnlyPause(context))
-            else
-              Positioned(top: 8, right: 12, child: _fieldOnlyPause(context)),
-          ]),
-        ))),
+        body: _withFeedback(_withAnswerFeedback(
+          _withFullscreenWarmupProgress(context, content),
+        )),
       );
     }
     final scheme = Theme.of(context).colorScheme;
@@ -239,19 +321,25 @@ class GameShell extends StatelessWidget {
         _AuroraHeader(
           title: title,
           onBack: () => _leave(context),
-          onRules: onRules ?? _rulesByRoute(context),
-          onLesson: onLesson,
+          onRules: intermission ? null : onRules ?? _rulesByRoute(context),
+          onLesson: intermission ? null : onLesson,
           onLevelMap: _levelMapEntry(context),
-          onFeedback: GameExit.feedback,
+          onFeedback: intermission ? null : GameExit.feedback,
           levelRuleTitle: hasRule ? L.t(LevelRules.textKey(spot.gameId, ruleKey, 'title')) : null,
           onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
         ),
       );
+      final dark = frame.brightness == Brightness.dark;
+      final profileColor = profilePlaySurface
+          ? frame.extension<CrystalPalette>()?.tabBackground(dark)
+          : null;
       return Scaffold(
-        backgroundColor: auroraToken('background', dark: frame.brightness == Brightness.dark),
+        backgroundColor: profileColor ?? auroraToken('background', dark: dark),
         // Тот же фон, что у паузы (стандарт: стекло и золото на глубоком синем).
         body: _withAnswerFeedback(DecoratedBox(
-          decoration: AuroraGlass.backdrop(frame.brightness == Brightness.dark, lightPilot: auroraTransparentField),
+          decoration: fieldBackground ?? (profileColor == null
+              ? AuroraGlass.backdrop(dark, lightPilot: auroraTransparentField || profilePlaySurface)
+              : BoxDecoration(color: profileColor)),
           child: SafeArea(child: spot == null ? body : LevelRuleWatcher(spot: spot, child: body)),
         )),
       );
@@ -272,17 +360,18 @@ class GameShell extends StatelessWidget {
                * спрашивает сам, по адресу открытой игры (`GameRules`), а экран
                * может уточнить своё — тогда берётся его.
                */
-              onRules: onRules ?? _rulesByRoute(context),
-              onLesson: onLesson,
+              onRules: intermission ? null : onRules ?? _rulesByRoute(context),
+              onLesson: intermission ? null : onLesson,
               onLevelMap: _levelMapEntry(context),
-              onPause: () => _pause(context),
+              onPause: allowPause && !intermission && warmupSkip == null ? () => _pause(context) : null,
               // Отзыв из игры — значком в шапке, а не только пунктом паузы (задача e780e5b0):
               // нативная игра закрывает плавающую веб-кнопку, и 2.56.11 не давал написать вовсе.
-              onFeedback: GameExit.feedback,
+              onFeedback: intermission ? null : GameExit.feedback,
               levelRuleTitle: hasRule ? L.t(LevelRules.textKey(spot.gameId, ruleKey, 'title')) : null,
               onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
             ),
             _practiceHud(),
+            _headerProgress(context),
             Expanded(
               // Ключ нужен пробам: по нему меряется, вписалась ли доска в поле.
               // Без него проверить это снаружи нечем — `Wrap` и `Stack` о
@@ -296,8 +385,24 @@ class GameShell extends StatelessWidget {
             if (toolbar != null)
               Container(
                 width: double.infinity,
-                color: scheme.surface,
+                color: fieldBackground == null ? scheme.surface : Colors.transparent,
                 child: toolbar,
+              ),
+            if (startAction case final action?)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 10),
+                  child: _GameStartTile(action: action),
+                ),
+              ),
+            if (warmupSkip case final skip?)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: _classicWarmupControls(context, skip),
+                ),
               ),
           ],
         );
@@ -305,9 +410,111 @@ class GameShell extends StatelessWidget {
     // как в «Авроре»; плавающая здесь была второй (Classic — шаблон по умолчанию). Плавающая
     // остаётся только у экрана «только поле», где шапки нет.
     return Scaffold(
-      body: _withAnswerFeedback(SafeArea(
-        child: spot == null ? body : LevelRuleWatcher(spot: spot, child: body),
+      body: _withAnswerFeedback(DecoratedBox(
+        decoration: fieldBackground ?? const BoxDecoration(),
+        child: SafeArea(
+          child: spot == null ? body : LevelRuleWatcher(spot: spot, child: body),
+        ),
       )),
+    );
+  }
+
+  Widget _headerProgress(BuildContext context) {
+    if (intermission) return const SizedBox.shrink();
+    final step = WarmupSkipScope.stepInfoOf(context);
+    if (step == null) {
+      final time = timeProgress;
+      return time != null && time.totalMs > 0
+          ? GameTimeStrip(key: const Key('game-time-strip'), progress: time)
+          : const SizedBox.shrink();
+    }
+    // Inside a workout this slot belongs to the whole route, including timed
+    // exercises. A game's own countdown can still be shown in its HUD.
+    return ValueListenableBuilder<WarmupStepInfo?>(
+      valueListenable: step,
+      builder: (context, info, _) {
+        final progress = info?.progress;
+        // Keep the field stable while the host resolves its current playlist.
+        if (progress == null) return const SizedBox(height: GameProgressRail.height);
+        return WarmupProgressStrip(
+          key: const Key('warmup-position'),
+          progress: progress,
+        );
+      },
+    );
+  }
+
+  Widget _withFullscreenWarmupProgress(BuildContext context, Widget content) {
+    if (intermission || WarmupSkipScope.stepInfoOf(context) == null) {
+      return content;
+    }
+    // Reserve a strip above the field rather than drawing over the game's
+    // own readouts. SafeArea consumes the status inset once; the content
+    // still owns its bottom safe area and the footer stays in place.
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: _headerProgress(context),
+          ),
+          Expanded(child: content),
+        ],
+      ),
+    );
+  }
+
+  Widget _positionFieldOnlyFooter(BuildContext context, VoidCallback? skip) {
+    if (skip == null) return Positioned(left: 16, bottom: 10, child: _fieldOnlyPause(context));
+    final frame = auroraFrameOf(context);
+    return Positioned(
+      left: 0, right: 0, bottom: 0,
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        child: frame == null
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: _classicWarmupControls(context, skip),
+              )
+            : Theme(data: frame, child: _AuroraGameBar(
+                onPause: () => _pause(context),
+                onSkip: skip,
+                jewelPause: auroraJewelPause,
+                controlsOnly: true,
+              )),
+      ),
+    );
+  }
+
+  Widget _classicWarmupControls(BuildContext context, VoidCallback skip) {
+    Widget tile(Key key, IconData icon, String label, VoidCallback action) =>
+        Semantics(
+          key: key, button: true, label: label, onTap: action,
+          child: ExcludeSemantics(child: InkWell(
+            borderRadius: BorderRadius.circular(22), onTap: action,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 44, height: 44,
+                  decoration: const BoxDecoration(color: pauseYellow, shape: BoxShape.circle),
+                  child: Icon(icon, color: onPauseYellow),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ]),
+            ),
+          )),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+        SizedBox(width: 68, child: tile(const Key('warmup-footer-pause'), Icons.pause_rounded, L.t('teachPause'), () => _pause(context))),
+        SizedBox(width: 72, child: tile(const Key('warmup-skip-step'), Icons.skip_next_rounded, L.t('skip'), skip)),
+      ]),
     );
   }
 
@@ -350,11 +557,14 @@ class GameShell extends StatelessWidget {
           icon: Icons.school_outlined,
         ),
       ];
-      return items.isEmpty ? const SizedBox.shrink() : _HudRow(items: items);
+      return items.isEmpty && hudTrailing == null
+          ? const SizedBox.shrink()
+          : GameHud(items: items, trailing: fieldOnly ? null : hudTrailing);
     },
   );
 
-  Widget _withAnswerFeedback(Widget body) => AnswerFeedbackOverlay(child: body);
+  Widget _withAnswerFeedback(Widget body) =>
+      intermission || suppressAnswerCue ? body : AnswerFeedbackOverlay(child: body);
 
   Widget _withFeedback(Widget body) {
     // HybridApp уже публикует общую память здесь; отдельного хранилища нет.
@@ -428,22 +638,34 @@ class GameShell extends StatelessWidget {
    */
   Widget _auroraBody(BuildContext context, ThemeData frame, Widget header) {
     Widget chrome(Widget w) => Theme(data: frame, child: w);
+    final transparent = auroraTransparentField || profilePlaySurface || fieldBackground != null;
+    final skip = WarmupSkipScope.of(context);
     return Column(children: [
       chrome(header),
-      if (hud.isNotEmpty) chrome(_HudRow(items: hud, aurora: true)),
+      if (hud.isNotEmpty || hudTrailing != null)
+        chrome(GameHud(items: hud, aurora: true, trailing: hudTrailing)),
+      chrome(_headerProgress(context)),
       Expanded(
         key: const Key('game-field'),
         child: ColoredBox(
-          color: auroraTransparentField ? Colors.transparent : Theme.of(context).scaffoldBackgroundColor,
+          color: transparent ? Colors.transparent : Theme.of(context).scaffoldBackgroundColor,
           child: _fieldArea(),
         ),
       ),
       if (toolbar != null)
         Container(
             width: double.infinity,
-            color: auroraTransparentField ? Colors.transparent : Theme.of(context).colorScheme.surface,
+            color: transparent ? Colors.transparent : Theme.of(context).colorScheme.surface,
             child: toolbar),
-      chrome(_AuroraGameBar(onPause: () => _pause(context), aux: auxRow, jewelPause: auroraJewelPause)),
+      if (!intermission && (allowPause || skip != null || auxRow != null || startAction != null))
+        chrome(_AuroraGameBar(
+        onPause: () => _pause(context),
+        showPause: allowPause,
+        onSkip: skip,
+        aux: auxRow,
+        jewelPause: auroraJewelPause,
+        start: startAction,
+      )),
     ]);
   }
 
@@ -511,7 +733,28 @@ class GameShell extends StatelessWidget {
    */
   VoidCallback? _levelMapEntry(BuildContext context) {
     final ladder = LevelLadder.current;
-    if (ladder == null || !levelMap || GamePreset.isPreset || GamePreset.isWarmup) return null;
+    return ladder == null ? null : _openMapAction(context, ladder);
+  }
+
+  /// The victory screen uses exactly the same map and replay action as the
+  /// header and pause menu. It must not bypass mode or ladder restrictions.
+  static bool permitsVictoryTrail(BuildContext context) =>
+      context.findAncestorWidgetOfExactType<GameShell>()?.levelMap ?? true;
+
+  static Future<void> Function()? levelMapForVictory(
+    BuildContext context,
+    LevelLadder ladder,
+  ) {
+    if (!identical(LevelLadder.current, ladder)) return null;
+    final shell = context.findAncestorWidgetOfExactType<GameShell>();
+    return shell?._openMapAction(context, ladder);
+  }
+
+  Future<void> Function()? _openMapAction(
+    BuildContext context,
+    LevelLadder ladder,
+  ) {
+    if (!levelMap || GamePreset.isPreset || GamePreset.isWarmup) return null;
     final restart = RestartScope.of(context);
     if (_levelMapAction(context, ladder, restart) == null) return null;
     return () async {
@@ -583,6 +826,7 @@ class GameShell extends StatelessWidget {
           about: GameAboutData.of(LevelLadder.current?.gameId),
           hud: hud,
           actions: actions,
+          directionControls: directionControls,
           onLeave: () => _leave(context),
           frame: auroraFrameOf(context),
         ),
@@ -616,6 +860,7 @@ class _PauseScreen extends StatelessWidget {
     this.about,
     required this.hud,
     required this.actions,
+    this.directionControls,
     required this.onLeave,
     this.frame,
   });
@@ -628,7 +873,15 @@ class _PauseScreen extends StatelessWidget {
 
   final List<HudItem> hud;
   final List<PauseAction> actions;
+  final DirectionControlsPreference? directionControls;
   final VoidCallback onLeave;
+
+  Widget _gameSettings() => ExpansionTile(
+        key: const Key('pause-game-settings'),
+        leading: const Icon(Icons.settings_outlined),
+        title: Text(L.t('settings')),
+        children: [directionControls!.checkbox()],
+      );
 
   /// Тема «Авроры» — пауза по листу 15; null — Classic.
   final ThemeData? frame;
@@ -714,6 +967,7 @@ class _PauseScreen extends StatelessWidget {
                       button(L.t('exitConfirmStay'), Icons.play_arrow,
                           () => Navigator.of(context).pop(),
                           primary: true, key: const Key('pause-resume')),
+                      if (directionControls != null) _gameSettings(),
                       if (GameExit.feedback != null)
                         button(L.t('feedbackFabLabel'), Icons.bug_report_outlined,
                             GameExit.feedback!, key: const Key('pause-feedback')),
@@ -973,6 +1227,14 @@ extension on _PauseScreen {
                   ),
                 ),
               ]),
+              if (directionControls != null)
+                Padding(
+                  padding: EdgeInsets.only(top: gap),
+                  child: DecoratedBox(
+                    decoration: AuroraGlass.panel(dark, radius: 18),
+                    child: _gameSettings(),
+                  ),
+                ),
               // «Уровни · Сложность» — пункты игры с `group: 'levels'` одной раскрытой панелью (реф
               // pause-grouped-levels-v4, пилот Codex 31.10): уровни, генератор, дорога сложности рядом,
               // но режимы не сливаются — каждый пункт остаётся своим действием игры.
@@ -1159,13 +1421,6 @@ class _AuroraPauseRulesState extends State<_AuroraPauseRules> {
   }
 }
 
-class HudItem {
-  const HudItem({required this.label, required this.value, this.icon});
-  final String label;
-  final String value;
-  final IconData? icon;
-}
-
 class PauseAction {
   const PauseAction({required this.label, required this.icon, required this.onPressed, this.group});
   final String label;
@@ -1210,7 +1465,7 @@ class _Header extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
         child: Row(
           children: [
-            IconButton(
+            if (onPause != null) IconButton(
               onPressed: onPause,
               icon: const Icon(Icons.pause),
               tooltip: L.t('teachPause'),
@@ -1226,7 +1481,7 @@ class _Header extends StatelessWidget {
             if (PetHost.ready)
               Padding(
                 padding: const EdgeInsets.only(right: 4),
-                child: GamePet(state: PetHost.state!, origin: PetHost.origin!, size: 34),
+                child: _GameHeaderPet(size: GamePet.headerSize),
               ),
             if (onLevelRule != null)
               IconButton(
@@ -1239,11 +1494,11 @@ class _Header extends StatelessWidget {
               IconButton(
                 key: const Key('game-lesson'),
                 onPressed: onLesson,
-                icon: const Icon(Icons.school_outlined),
+                icon: const Icon(Icons.school_outlined, size: 32),
                 tooltip: L.t('teachButton'),
               ),
             if (onRules != null)
-              IconButton(onPressed: onRules, icon: const Icon(Icons.help_outline), tooltip: L.t('btn_rules')),
+              IconButton(onPressed: onRules, icon: const Icon(Icons.help_outline, size: 30), tooltip: L.t('btn_rules')),
             if (onLevelMap != null)
               IconButton(
                 key: const Key('game-level-map'),
@@ -1252,45 +1507,82 @@ class _Header extends StatelessWidget {
                 tooltip: L.t('levelMap'),
               ),
             if (onFeedback != null)
-              _feedbackButton(context),
+              GameHeaderBug(onPressed: onFeedback!),
             if (onBack != null)
               IconButton(onPressed: onBack, icon: const Icon(Icons.arrow_back), tooltip: L.t('back')),
           ],
         ),
       ));
 
-  Widget _feedbackButton(BuildContext context) {
-    Widget button() {
-      final size = FeedbackBugMark.sizeOf(context);
-      return Semantics(
-        button: true,
-        label: L.t('feedbackFabLabel'),
-        onTap: onFeedback,
-        excludeSemantics: true,
-        child: IconButton(
-        key: const Key('game-feedback'),
-        onPressed: onFeedback,
-        icon: ExcludeSemantics(child: FeedbackBugMark(color: FabRules.color)),
-        padding: EdgeInsets.zero,
-        constraints: BoxConstraints.tight(size),
-        style: IconButton.styleFrom(
-          fixedSize: size,
-          minimumSize: size,
-          visualDensity: VisualDensity.standard,
-        ),
-        tooltip: L.t('feedbackFabLabel'),
-        ),
-      );
-    }
+}
 
+class _GameHeaderPet extends StatelessWidget {
+  const _GameHeaderPet({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => GamePet(
+    state: PetHost.state!,
+    origin: PetHost.origin!,
+    size: size,
+    focusFace: true,
+    framelessFace: true,
+  );
+}
+
+/// The floating report control keeps its own look. Only the game header uses
+/// a larger red glyph without a visual caption.
+class GameHeaderBug extends StatelessWidget {
+  const GameHeaderBug({super.key, required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
     final state = PetHost.state;
-    if (state == null) return button();
+    final button = _gameHeaderIcon(
+      key: const Key('game-feedback'),
+      icon: Icons.bug_report,
+      color: FabRules.color,
+      glyphSize: 42,
+      label: L.t('feedbackFabLabel'),
+      onPressed: onPressed,
+    );
+    if (state == null) return button;
     return ValueListenableBuilder<int>(
       valueListenable: state.writes,
-      builder: (context, _, _) => state.get(FabRules.visibleKey) == '0' ? const SizedBox.shrink() : button(),
+      child: button,
+      builder: (context, _, child) => state.get(FabRules.visibleKey) == '0'
+          ? const SizedBox.shrink()
+          : child!,
     );
   }
 }
+
+Widget _gameHeaderIcon({
+  Key? key,
+  required IconData icon,
+  required Color color,
+  required double glyphSize,
+  required String label,
+  required VoidCallback onPressed,
+}) => Semantics(
+  button: true,
+  label: label,
+  onTap: onPressed,
+  excludeSemantics: true,
+  child: IconButton(
+    key: key,
+    tooltip: label,
+    onPressed: onPressed,
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+    style: IconButton.styleFrom(
+      fixedSize: const Size.square(48),
+      visualDensity: VisualDensity.standard,
+    ),
+    icon: Icon(icon, size: glyphSize, color: color),
+  ),
+);
 
 class _HudRow extends StatelessWidget {
   const _HudRow({
@@ -1359,46 +1651,17 @@ class _AuroraHeader extends StatelessWidget {
   final String? levelRuleTitle;
   final VoidCallback? onFeedback;
 
-  /// Круглая кнопка шапки — стеклянный шар в золотом кольце (реф header-help-dropdown-v1).
-  static Widget ring(BuildContext context, {Key? key, required IconData icon, required String tooltip, required VoidCallback onTap, required double size}) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Tooltip(
-        message: tooltip,
-        child: Semantics(
-          button: true,
-          label: tooltip,
-          excludeSemantics: true,
-          onTap: onTap,
-          child: Container(
-            key: key,
-            width: size,
-            height: size,
-            decoration: AuroraGlass.ring(dark),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onTap,
-                child: Icon(icon, size: size * 0.55, color: ChromePalette.of(dark).text),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final p = ChromePalette.of(dark);
     final m = ChromeMetrics.of(context);
-    final narrow = MediaQuery.sizeOf(context).width < 380;
-    final size = narrow ? m.headerRing - 4 : m.headerRing;
-    // Реф: стеклянная полоса во всю ширину, «‹» слева в кольце, крупное название, справа Синапс
-    // в фиолетовом кольце, «Обучение и справка» и жук — в золотых кольцах.
+    Widget action(IconData icon, String label, VoidCallback onPressed,
+        {Key? key, double glyphSize = 26}) => _gameHeaderIcon(
+      key: key, icon: icon, color: p.text, glyphSize: glyphSize,
+      label: label, onPressed: onPressed,
+    );
     return Container(
       key: const Key('game-header-aurora'),
       margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
@@ -1406,8 +1669,7 @@ class _AuroraHeader extends StatelessWidget {
       height: m.headerHeight,
       decoration: AuroraGlass.chrome(dark, radius: 22),
       child: Row(children: [
-        ring(context, key: const Key('game-back'), icon: Icons.chevron_left_rounded, tooltip: L.t('back'), onTap: onBack, size: size),
-        const SizedBox(width: 8),
+        action(Icons.chevron_left_rounded, L.t('back'), onBack, key: const Key('game-back'), glyphSize: 32),
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
@@ -1420,79 +1682,37 @@ class _AuroraHeader extends StatelessWidget {
             ),
           ),
         ),
-        if (PetHost.ready)
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            width: size + 4,
-            height: size + 4,
-            padding: const EdgeInsets.all(2.5),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: p.ringFill,
-              border: Border.all(color: p.petRing, width: 2.5),
-              boxShadow: [BoxShadow(color: p.petRing.withValues(alpha: 0.5), blurRadius: 10)],
-            ),
-            child: ClipOval(child: GamePet(state: PetHost.state!, origin: PetHost.origin!, size: size - 4)),
-          ),
+        if (PetHost.ready) const _GameHeaderPet(size: 46),
         if (onLevelRule != null)
-          ring(context, key: const Key('game-level-rule'), icon: Icons.new_releases_outlined, tooltip: levelRuleTitle ?? '', onTap: onLevelRule!, size: size),
-        // Учитель и правила — ОДНОЙ кнопкой «Обучение и справка» с раздельными пунктами (реф Codex
-        // 30.10, header-help-dropdown-v1): открытие меню само ничего не включает, учебной попытку
-        // делает только «Разбор», как и раньше. Есть одно из двух — один значок, как было.
+          action(Icons.new_releases_outlined, levelRuleTitle ?? '', onLevelRule!,
+              key: const Key('game-level-rule')),
+        // The adapter still supplies the lesson, rules and level map independently.
         if (onLesson != null && onRules != null)
-          _AuroraHelpMenu(onLesson: onLesson!, onRules: onRules!, onLevelMap: onLevelMap, size: size)
+          _AuroraHelpMenu(onLesson: onLesson!, onRules: onRules!, onLevelMap: onLevelMap)
         else ...[
           if (onLesson != null)
-            ring(context, key: const Key('game-lesson'), icon: Icons.school_outlined, tooltip: L.t('teachButton'), onTap: onLesson!, size: size),
-          if (onRules != null) ring(context, icon: Icons.help_outline, tooltip: L.t('btn_rules'), onTap: onRules!, size: size),
+            action(Icons.school_outlined, L.t('teachButton'), onLesson!,
+                key: const Key('game-lesson'), glyphSize: 34),
+          if (onRules != null)
+            action(Icons.school_outlined, L.t('btn_rules'), onRules!, glyphSize: 34),
           if (onLevelMap != null)
-            ring(context, key: const Key('game-level-map'), icon: Icons.map_outlined, tooltip: L.t('levelMap'), onTap: onLevelMap!, size: size),
+            action(Icons.map_outlined, L.t('levelMap'), onLevelMap!,
+                key: const Key('game-level-map')),
         ],
-        // Отзыв — КРАСНЫМ жуком bugFX, как везде (канон §bugFX): золотое кольцо с контурным жуком
-        // не читалось как «сообщить о проблеме». Зона нажатия — не меньше 44 px, даже если кольцо
-        // на узком экране меньше.
-        if (onFeedback != null)
-          Tooltip(
-            message: L.t('feedbackFabLabel'),
-            child: Semantics(
-              button: true,
-              label: L.t('feedbackFabLabel'),
-              excludeSemantics: true,
-              onTap: onFeedback,
-              child: InkResponse(
-                key: const Key('game-feedback'),
-                onTap: onFeedback,
-                radius: 26,
-                child: SizedBox(
-                  width: math.max(44, size + 8),
-                  height: math.max(44, size),
-                  child: Center(
-                    child: Container(
-                      width: size,
-                      height: size,
-                      decoration: AuroraGlass.ring(Theme.of(context).brightness == Brightness.dark),
-                      child: Center(child: FittedBox(child: FeedbackBugMark(color: FabRules.color))),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+        if (onFeedback != null) GameHeaderBug(onPressed: onFeedback!),
       ]),
     );
   }
 }
 
-/// «Обучение и справка» шапки «Авроры» (реф header-help-dropdown-v1): шапочка в золотом кольце
-/// с ▾; меню — стеклянная панель с заголовком и раздельными пунктами «Разбор» и «Правила».
+/// One academic-cap button for learning, rules and (when available) the map.
 class _AuroraHelpMenu extends StatelessWidget {
-  const _AuroraHelpMenu({required this.onLesson, required this.onRules, this.onLevelMap, required this.size});
+  const _AuroraHelpMenu({required this.onLesson, required this.onRules, this.onLevelMap});
   final VoidCallback onLesson;
   final VoidCallback onRules;
 
   /// «Карта уровней» — третий пункт: у игры с лестницей вход на карту есть и до старта (задача 15686620).
   final VoidCallback? onLevelMap;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -1503,8 +1723,8 @@ class _AuroraHelpMenu extends StatelessWidget {
           value: go,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: AuroraGlass.panel(dark, radius: 14, glow: false),
             child: Row(children: [
               Icon(icon, color: p.text, size: 24),
@@ -1529,36 +1749,39 @@ class _AuroraHelpMenu extends StatelessWidget {
         item('game-rules', Icons.help_outline, L.t('btn_rules'), onRules),
         if (onLevelMap != null) item('game-level-map', Icons.map_outlined, L.t('levelMap'), onLevelMap!),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Container(
-          width: size + 4,
-          height: size + 4,
-          decoration: AuroraGlass.ring(dark),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.school_outlined, size: size * 0.5, color: p.text),
-            Icon(Icons.keyboard_arrow_down_rounded, size: size * 0.32, color: p.text),
-          ]),
-        ),
+      child: SizedBox.square(
+        dimension: 48,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.school_outlined, size: 33, color: p.text),
+          Icon(Icons.keyboard_arrow_down_rounded, size: 13, color: p.text),
+        ]),
       ),
     );
   }
 }
 
 /// Нижний ряд игры в «Авроре» — реф sudoku-even-toolbar-v4: стеклянная панель во всю ширину,
-/// жёлтая глянцевая «Пауза» и кнопки игры — ОДНИМ рядом равных колонок (пауза — первая колонка),
+/// «Пауза» занимает фиксированный левый слот; кнопки игры делят место справа.
 /// подписи под кругами. Пятивкладочной панели оболочки поверх игры нет.
 class _AuroraGameBar extends StatelessWidget {
-  const _AuroraGameBar({required this.onPause, this.aux, this.jewelPause = false});
+  const _AuroraGameBar({required this.onPause, this.onSkip, this.aux, this.jewelPause = false, this.start, this.showPause = true, this.controlsOnly = false});
   final VoidCallback onPause;
+  final VoidCallback? onSkip;
   final Widget? aux;
   final bool jewelPause;
+  final GameStartAction? start;
+  final bool showPause;
+  final bool controlsOnly;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final p = ChromePalette.of(dark);
     final m = ChromeMetrics.of(context);
+    // Theme/locale font metrics must not shift the common hit targets,
+    // including when a single breathing step temporarily switches theme.
+    final captionHeight = onSkip == null ? null
+        : MediaQuery.textScalerOf(context).scale(m.barLabel) * 1.4;
     final pause = Semantics(
       button: true,
       label: L.t('gamePauseOpen'),
@@ -1570,50 +1793,159 @@ class _AuroraGameBar extends StatelessWidget {
         // Круг — по ширине колонки (до 62, пилот Codex); у игры с набором камней — нарисованная пауза.
         child: LayoutBuilder(builder: (context, box) {
           final size = box.maxWidth.isFinite ? m.circleFor(box.maxWidth) : m.barCircle;
-          return Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              key: const Key('game-pause'),
-              decoration: jewelPause ? null : AuroraGlass.pause(dark),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: onPause,
-                  child: SizedBox(
-                    width: size,
-                    height: size,
-                    child: jewelPause
-                        ? Image.asset('assets/aurora_game_chrome/sudoku_buttons/${dark ? 'dark' : 'light'}_pause.webp')
-                        : Icon(Icons.pause_rounded, size: size * 0.56, color: p.onPrimary),
-                  ),
-                ),
+          final hit = Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onPause,
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: jewelPause
+                    ? Image.asset('assets/aurora_game_chrome/sudoku_buttons/${dark ? 'dark' : 'light'}_pause.webp')
+                    : Icon(Icons.pause_rounded, size: size * 0.56, color: p.onPrimary),
               ),
             ),
+          );
+          final finish = jewelPause ? null : AuroraGlass.pause(dark);
+          const pauseKey = Key('game-pause');
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            if (captionHeight != null && finish != null)
+              DecoratedBox(key: pauseKey, decoration: finish, child: hit)
+            else
+              Container(key: pauseKey, decoration: finish, child: hit),
             SizedBox(height: m.compact ? 3 : 5),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(L.t('teachPause'), maxLines: 1, style: TextStyle(fontSize: m.barLabel, height: 1.1, color: p.text)),
+            SizedBox(
+              height: captionHeight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(L.t('teachPause'), maxLines: 1, style: TextStyle(fontSize: m.barLabel, height: 1.1, color: p.text)),
+              ),
             ),
           ]);
         }),
       ),
     );
     // Кнопки игры из её AuxBar — в те же равные колонки, что и пауза (реф: пять равных колонок).
-    final items = aux is AuxBar ? (aux! as AuxBar).auroraChildren : null;
+    final items = aux is AuxBar ? (aux! as AuxBar).auroraChildren
+        : aux == null && onSkip != null ? const <Widget>[] : null;
+    final skip = onSkip == null ? null : _warmupSkipTile(onSkip!, captionHeight!);
+    final play = start == null ? null : _GameStartTile(action: start!, aurora: true);
     return Container(
       key: const Key('game-bar-aurora'),
       margin: const EdgeInsets.fromLTRB(8, 2, 8, 4),
       padding: m.barPadding,
       decoration: AuroraGlass.chrome(dark, radius: 24),
-      child: items != null
-          ? Row(key: const Key('aux-bar-aurora'), crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Center(child: pause)),
+      child: LayoutBuilder(builder: (context, box) {
+        // Pause and workout Skip keep their slots independently of game actions.
+        // Only the game's auxiliary buttons share the remaining width.
+        final actionWidth = m.compact ? 56.0 : 68.0;
+        if (!showPause && play != null && aux == null && skip == null) {
+          return Center(child: SizedBox(width: 72, child: play));
+        }
+        return Row(
+          key: items == null ? null : const Key('aux-bar-aurora'),
+          mainAxisSize: controlsOnly ? MainAxisSize.min : MainAxisSize.max,
+          textDirection: TextDirection.ltr,
+          // A taller game action can increase the row upwards. In a workout
+          // the common controls must still anchor to the same bottom edge.
+          crossAxisAlignment: skip == null ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+          children: [
+            if (showPause || skip != null) SizedBox(width: actionWidth, child: pause),
+            if (skip != null) SizedBox(width: actionWidth, child: skip),
+            if (items != null) ...[
               for (final c in items) Expanded(child: Center(child: c)),
-            ])
-          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: 72, child: pause),
+              if (play != null) Expanded(child: Center(child: play)),
+            ] else ...[
               Expanded(child: aux ?? const SizedBox.shrink()),
-            ]),
+              if (play != null) SizedBox(width: 72, child: play),
+            ],
+          ],
+        );
+      }),
+    );
+  }
+}
+
+Widget _warmupSkipTile(VoidCallback skip, double captionHeight) => AuxAction(
+  key: const Key('warmup-skip-step'),
+  icon: Icons.skip_next_rounded,
+  label: L.t('skip'),
+  onPressed: skip,
+  auroraCaptionHeight: captionHeight,
+);
+
+/// A fixed-size play jewel, visually distinct from the yellow Pause jewel.
+/// Keep the caption off the glossy surface in both themes.
+class _GameStartTile extends StatelessWidget {
+  const _GameStartTile({required this.action, this.aurora = false});
+
+  final GameStartAction action;
+  final bool aurora;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = ChromePalette.of(theme.brightness == Brightness.dark);
+    final metrics = ChromeMetrics.of(context);
+    final label = action.label ?? L.t('start');
+    final enabled = action.onTap != null;
+    final foreground = aurora ? palette.text : theme.colorScheme.onSurface;
+    return Semantics(
+      key: action.key,
+      button: true,
+      enabled: enabled,
+      label: label,
+      excludeSemantics: true,
+      onTap: action.onTap,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: action.onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: LayoutBuilder(builder: (context, box) {
+            final size = aurora && box.maxWidth.isFinite
+                ? metrics.circleFor(box.maxWidth)
+                : 48.0;
+            return Column(mainAxisSize: MainAxisSize.min, children: [
+              Opacity(
+                opacity: enabled ? 1 : 0.55,
+                child: Container(
+                  key: const Key('game-start-face'),
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: GameColors.startFace,
+                    ),
+                    border: Border.all(
+                      color: aurora ? palette.goldSoft : GameColors.startRim,
+                      width: aurora ? 2 : 1,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(color: GameColors.startShadow, offset: Offset(0, 2), blurRadius: 5),
+                    ],
+                  ),
+                  child: Icon(Icons.play_arrow_rounded, size: size * 0.56, color: Colors.white),
+                ),
+              ),
+              SizedBox(height: metrics.compact ? 3 : 5),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, maxLines: 1, style: TextStyle(
+                  color: foreground,
+                  fontSize: metrics.barLabel,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                )),
+              ),
+            ]);
+          }),
+        ),
+      ),
     );
   }
 }

@@ -13,6 +13,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
@@ -100,13 +101,15 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
 
   final Map<String, LevelLadder> _ladders = {};
   LevelLadder? _ladder;
+  bool _settled = false;
+  bool _counted = false;
   VoiceLayer? _voice;
   VoiceBlock? _block;
   DsStrings _ds = DsStrings.empty;
   bool _loaded = false;
 
   /// Выбор на экране настроек: способ подачи; в шаге зарядки — ещё темп, направление и длина.
-  Delivery _delivery = Delivery.screen;
+  Delivery _delivery = Delivery.all;
   Pace _pace = Pace.normal;
   Direction _presetDir = Direction.forward;
   int _presetLen = 4;
@@ -207,12 +210,13 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
 
   Future<void> _chooseDelivery(Delivery d) async {
     _delivery = d;
-    if (!GamePreset.isWarmup) unawaited(widget.state.set(dsDeliveryKey(widget.state.activeProfile), d.name));
     await _useLadder();
     if (mounted) setState(_reset);
   }
 
   void _reset() {
+    _settled = false;
+    _counted = false;
     _runId++;
     _cancelTimers();
     _voice?.cancel();
@@ -232,6 +236,9 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     _block = await _voice!.blockedReason(L.locale);
     await _useLadder();
     if (!mounted || _phase != DsPhase.ready) return;
+    if (showPersonalGameHome(true)) {
+      unawaited(widget.state.set(dsDeliveryKey(widget.state.activeProfile), _delivery.name));
+    }
     final isPreset = GamePreset.isPreset;
     final effLevel = isPreset ? 1 : _ladder!.level;
     final p = LevelParams.of(effLevel);
@@ -368,9 +375,10 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     // ⚠️ ПРОБНЫЙ ЗАХОД РАЗБИРАЕТСЯ ПЕРВЫМ (веб `settlePracticeRun`): уровень не трогаем ни вверх, ни вниз,
     // отчёта, звёзд и рекорда не остаётся нигде.
     if (await _practice.settle()) {
-      if (mounted) setState(() {});
+      if (mounted && identical(_s, s)) setState(() => _settled = true);
       return;
     }
+    if (!identical(_s, s)) return;
     // Метки и details — как пишет веб-экран (`saveSession` в digit-span.tsx).
     final labels = sessionLabels(
         isPreset: s.isPreset, diff: GamePreset.str('diff', 'medium'), direction: s.direction, finalLength: s.seqLen);
@@ -382,22 +390,28 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       'direction': s.direction.name,
       'delivery': _playDelivery.name,
     };
+    var counted = false;
     if (s.passed) {
-      await ladder.win(
+      counted = await ladder.win(
           score: s.score, timeSeconds: seconds, errors: s.errors, mode: labels.mode, difficulty: labels.difficulty, details: details);
     } else {
       await ladder.fail(
           score: s.score, timeSeconds: seconds, errors: s.errors, mode: labels.mode, difficulty: labels.difficulty, details: details);
     }
     // Рекорд пишется локально тем же ключом, что у веба; отправка в общую таблицу — общий слой.
-    if (_counts) {
+    if (_counts && identical(_s, s)) {
       final best = int.tryParse(widget.state.get(dsPersonalBestKey) ?? '');
       if (best == null || s.maxSpan > best) {
         await widget.state.set(dsPersonalBestKey, '${s.maxSpan}');
         _storedBest = s.maxSpan;
       }
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_s, s)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// «Показать решение»: ряд раскрыт, партия кончается без зачёта и без записи.
@@ -429,10 +443,14 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     final record = hudRecord(_storedBest, s?.maxSpan ?? 0, s != null && _counts);
     final calm = _phase == DsPhase.ready || _phase == DsPhase.done || _phase == DsPhase.revealed;
     final playing = _phase == DsPhase.showing || _phase == DsPhase.input;
+    final home = showPersonalGameHome(_phase == DsPhase.ready);
+    void start() => unawaited(_start());
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх показа.
       levelRule: LevelRuleSpot(gameId: 'digit_span', level: ladder.level, state: widget.state, calm: calm),
       title: L.t('digitSpan'),
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('ds-start'), onTap: start) : null,
       onLesson: () => openDemoLesson(context, title: L.t('digitSpan'), trials: digitSpanLessonTrials()),
       hud: [
         HudItem(label: L.t('level'), value: '${ladder.level}', icon: Icons.flag_outlined),
@@ -445,6 +463,14 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       ],
       field: (context, h) => switch (_phase) {
         DsPhase.ready => _Ready(
+            lead: home ? GameSetupLead.ranked(
+              slug: 'digit-span', icon: Icons.dialpad, ladder: ladder,
+              preview: _setupPreview(ladder.level, p),
+              onPick: (level) => setState(() {
+                ladder.selectForSetup(level);
+                _reset();
+              }),
+            ) : null,
             practice: _practice,
             ds: _ds,
             level: ladder.level,
@@ -460,7 +486,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
             onPace: (v) => setState(() => _pace = v),
             onDir: (v) => setState(() => _presetDir = v),
             onLen: (v) => setState(() => _presetLen = v),
-            onStart: () => unawaited(_start()),
+            onStart: start,
           ),
         DsPhase.showing => _Showing(
             height: h,
@@ -502,6 +528,23 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     );
   }
 
+  Widget _setupPreview(int level, LevelParams params) {
+    final delivery = effectiveDelivery(_delivery, _block);
+    final sample = generateSeq(
+      delivery == Delivery.all ? params.startLen : 1,
+      Random(level * 131).nextDouble,
+    );
+    return _Showing(
+      key: ValueKey('digit-span-setup-$level-${delivery.name}'),
+      height: 146,
+      holding: false,
+      voice: delivery == Delivery.voice,
+      text: sample.join(' '),
+      listening: _ds.t('listening'),
+      preview: true,
+    );
+  }
+
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): «дальше» — сразу новая партия (после победы
   /// лестница уже на следующем уровне), «Настройки» — экран подачи и старта. Под счётом — поле ответа с
   /// последним рядом («Было: …»). Подсмотренный ряд в лестницу не идёт: «ещё раз» без автоперехода, чтобы
@@ -510,11 +553,13 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     final revealed = _phase == DsPhase.revealed;
     return SizedBox(
       height: h,
-      child: LevelResult(
+      child: LevelResult.rankedRound(
         passed: !revealed && s.passed,
-        // Пробный заход уровень не двигает — итог без «Уровень N пройден» и «Ур. N+1».
-        level: GamePreset.isPreset || _practice.used ? null : s.level,
-        auto: !revealed,
+        playedLevel: s.level,
+        ladder: _ladder!,
+        countedWin: _counted,
+        settled: _settled || revealed,
+        personal: !revealed && !s.isPreset && !_practice.used,
         score: revealed ? null : '${L.t('hud_span')}: ${s.maxSpan} · ${L.t('errors')}: ${s.errors}',
         details: Column(mainAxisSize: MainAxisSize.min, children: [
           PracticeRunSpent(controller: _practice),
@@ -530,11 +575,11 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
           ),
         ),
         ]),
-        onNext: () {
+        next: () {
           setState(_reset);
           unawaited(_start());
         },
-        onSettings: () => setState(_reset),
+        settings: () => setState(_reset),
       ),
     );
   }
@@ -559,6 +604,7 @@ class _Ready extends StatelessWidget {
     required this.onDir,
     required this.onLen,
     required this.onStart,
+    this.lead,
   });
 
   final PracticeRun practice;
@@ -577,6 +623,7 @@ class _Ready extends StatelessWidget {
   final ValueChanged<Direction> onDir;
   final ValueChanged<int> onLen;
   final VoidCallback onStart;
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -599,8 +646,8 @@ class _Ready extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.dialpad, size: 44, color: _accent),
-                  const SizedBox(height: 8),
+                  lead ?? const Icon(Icons.dialpad, size: 44, color: _accent),
+                  if (lead == null) const SizedBox(height: 8),
                   Text(L.t('digitSpanDesc'), textAlign: TextAlign.center, style: text.titleMedium),
                   if (!preset) ...[
                     const SizedBox(height: 8),
@@ -691,7 +738,7 @@ class _Ready extends StatelessWidget {
           ),
         ),
         // «Начать» прибита под настройками и видна без прокрутки (веб: GameSetupBar).
-        Padding(
+        if (lead == null) Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
           child: FilledButton(key: const Key('ds-start'), onPressed: onStart, child: Text(L.t('start'))),
         ),
@@ -703,11 +750,13 @@ class _Ready extends StatelessWidget {
 /// Поле показа: цифра, весь ряд, «слушайте» или удержание.
 class _Showing extends StatelessWidget {
   const _Showing({
+    super.key,
     required this.height,
     required this.holding,
     required this.voice,
     required this.text,
     required this.listening,
+    this.preview = false,
   });
 
   final double height;
@@ -715,6 +764,7 @@ class _Showing extends StatelessWidget {
   final bool voice;
   final String text;
   final String listening;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -733,7 +783,7 @@ class _Showing extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.volume_up, size: 64, color: _accent),
           const SizedBox(height: 8),
-          Text(listening, key: const Key('ds-listening'), style: style),
+          Text(listening, key: Key(preview ? 'ds-setup-listening' : 'ds-listening'), style: style),
         ]),
       );
     }
@@ -743,7 +793,11 @@ class _Showing extends StatelessWidget {
         // Весь ряд разом — до двенадцати цифр: ужимается в ширину, а не уезжает за край.
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: DsRowView(text, textKey: const Key('ds-digit'), fontSize: height * 0.32),
+          child: DsRowView(
+            text,
+            textKey: Key(preview ? 'ds-setup-digit' : 'ds-digit'),
+            fontSize: height * 0.32,
+          ),
         ),
       ),
     );

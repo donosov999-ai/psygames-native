@@ -9,10 +9,12 @@ import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/attention_game_flow.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/suite_switch.dart';
+
 import '../../shell/tap_latency.dart';
 import 'model.dart';
 
@@ -55,6 +57,7 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
   GoNoGoOutcome? _flash;
   Timer? _timer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   @override
@@ -81,18 +84,13 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   void _reset() {
     _timer?.cancel();
     _game = GoNoGoGame(level: _ladder.level, nowMs: widget.clock, rnd: widget.rnd);
     _phase = GoNoGoPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -157,16 +155,20 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «тапни гласную», потом итог.
     // Повторной сдачи партии нажатием нет: последняя проба закрыта, `respond()` даёт null.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.oddletter, color: const Color(0xFF11998E));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail();
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = GoNoGoPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -175,7 +177,10 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == GoNoGoPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря (L.t), а не зашиты: экран обязан говорить на всех
       // двенадцати языках приложения. Ключи те же, что зовёт веб-версия этой игры.
       title: L.t('goNoGo'),
@@ -188,7 +193,6 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
       onLesson: _game == null
           ? null
           : () => openDemoLesson(context, title: L.t('goNoGo'), trials: _demoTrials()),
-      suiteSwitch: _phase == GoNoGoPhase.ready ? SuiteSwitch(route: '/games/go-no-go', state: widget.state) : null,
       field: (context, h) => AnswerMark(
         feedback: _answerFeedback,
         value: 'answer',
@@ -197,11 +201,34 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/go-no-go', state: widget.state, ladder: _ladder,
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final (index, stimulus) in GoNoGoStim.values.indexed) ...[
+                if (index != 0) const SizedBox(width: 20),
+                GoNoGoStimulus(stim: stimulus, preview: true),
+              ],
+            ]),
+          ),
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
@@ -228,20 +255,21 @@ const Color _nogoColor = Color(0xFFEF4444);
 /// правду о виде стимула: форма здесь несёт смысл (круг ≠ квадрат), и разойдись
 /// они — человек учился бы различать не то.
 class GoNoGoStimulus extends StatelessWidget {
-  const GoNoGoStimulus({super.key, required this.stim});
+  const GoNoGoStimulus({super.key, required this.stim, this.preview = false});
 
   final GoNoGoStim stim;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => switch (stim) {
         GoNoGoStim.go => Container(
-            key: const Key('gonogo-go'),
+            key: Key(preview ? 'setup-gonogo-go' : 'gonogo-go'),
             width: 140,
             height: 140,
             decoration: const BoxDecoration(color: _goColor, shape: BoxShape.circle),
           ),
         GoNoGoStim.nogo => Container(
-            key: const Key('gonogo-nogo'),
+            key: Key(preview ? 'setup-gonogo-nogo' : 'gonogo-nogo'),
             width: 140,
             height: 140,
             decoration: BoxDecoration(
@@ -258,19 +286,23 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
     required this.onTap,
   });
 
   final GoNoGoGame game;
   final GoNoGoPhase phase;
   final GoNoGoOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
 
   /// Высота поля приходит числом от каркаса.
@@ -279,17 +311,19 @@ class _Field extends StatelessWidget {
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     switch (phase) {
       case GoNoGoPhase.ready:
-        return _Centered(
+        return SetupScroll(
           height: height,
+          onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('goNoGoDesc'), textAlign: TextAlign.center),
@@ -303,39 +337,38 @@ class _Field extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onStart, child: Text(L.t('start'))),
           ],
         );
       case GoNoGoPhase.done:
-        return _Centered(
+        return SizedBox(
           height: height,
-          children: [
-            Text(
-              passed
-                  ? L.t('levelDone').replaceAll('{n}', '${game.level}')
-                  : L.t('sameLevelRetry'),
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            // Четыре исхода порознь: попадание, удержание, пропуск, ложная тревога.
-            Text('${L.t('hud_correct')}: ${game.hits} · ${L.t('hud_held')}: ${game.correctRejections}'),
-            Text('${L.t('hud_missed')}: ${game.misses} · ${L.t('hud_errors')}: ${game.falseAlarms}'),
-            Text(game.meanRtMs == null
-                ? '${L.t('meanReaction')}: —'
-                : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}'),
-            BossOutcomeLine(boss),
-            const SizedBox(height: 16),
-            if (nextLevel != null)
-              FilledButton(
-                key: const Key('level-next'),
-                onPressed: onContinue,
-                child: Text(L.t('nextLevelBtn').replaceAll('{n}', '$nextLevel')),
-              )
-            else
-              FilledButton(onPressed: onAgain, child: Text(L.t('retry'))),
-          ],
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Четыре исхода порознь: попадание, удержание, пропуск, ложная тревога.
+                  Text(
+                    '${L.t('hud_correct')}: ${game.hits} · ${L.t('hud_held')}: ${game.correctRejections}',
+                  ),
+                  Text(
+                    '${L.t('hud_missed')}: ${game.misses} · ${L.t('hud_errors')}: ${game.falseAlarms}',
+                  ),
+                  Text(
+                    game.meanRtMs == null
+                        ? '${L.t('meanReaction')}: —'
+                        : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}',
+                  ),
+                  BossOutcomeLine(boss),
+                ],
+              ),
+          ),
         );
       case GoNoGoPhase.playing:
         final s = game.stimulus;
@@ -378,21 +411,4 @@ class _Field extends StatelessWidget {
         );
     }
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      );
 }

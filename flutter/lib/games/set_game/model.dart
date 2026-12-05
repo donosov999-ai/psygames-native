@@ -148,17 +148,25 @@ const double setMinCard = 56;
 const int setColumns = 3;
 
 class SetTable {
-  const SetTable({required this.card, required this.gap, required this.rows});
+  const SetTable({
+    required this.card, required this.gap, required this.rows,
+    this.columns = setColumns,
+  });
   final double card, gap;
-  final int rows;
+  final int rows, columns;
 }
 
-SetTable setTable(double width, double height, {int count = setBoardSize}) {
-  const gap = 8.0;
-  final rows = (count / setColumns).ceil();
-  final byWidth = (width - gap * (setColumns - 1)) / setColumns;
+SetTable setTable(double width, double height, {
+  int count = setBoardSize,
+  bool compact = false,
+}) {
+  final gap = compact ? 4.0 : 8.0;
+  // A passive example has no tap targets and can use the wide preview area.
+  final columns = compact ? setColumns * 2 : setColumns;
+  final rows = (count / columns).ceil();
+  final byWidth = (width - gap * (columns - 1)) / columns;
   final byHeight = (height - gap * (rows - 1)) / rows;
   // Карта стоймя: высота в полтора раза больше ширины, как в вебе.
-  final card = math.max(setMinCard, math.min(byWidth, byHeight / 1.5)).floorToDouble();
-  return SetTable(card: card, gap: gap, rows: rows);
+  final card = math.max(compact ? 1.0 : setMinCard, math.min(byWidth, byHeight / 1.5)).floorToDouble();
+  return SetTable(card: card, gap: gap, rows: rows, columns: columns);
 }

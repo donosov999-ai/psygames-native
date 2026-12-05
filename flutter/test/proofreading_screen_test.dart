@@ -1,12 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
+import 'package:psygames_flutter/shell/game_time_strip.dart';
 import 'package:psygames_flutter/games/proofreading/model.dart';
 import 'package:psygames_flutter/games/proofreading/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -61,6 +66,16 @@ void main() {
   }
 
   testWidgets('🔴 поле и цели читаются с экрана, все цели находятся нажатиями', (tester) async {
+    final saving = Completer<void>();
+    var savingStarted = false;
+    SessionReport.sink = (_) {
+      savingStarted = true;
+      return saving.future;
+    };
+    addTearDown(() {
+      if (!saving.isCompleted) saving.complete();
+      SessionReport.sink = null;
+    });
     await tester.pumpWidget(MaterialApp(
         home: ProofreadingScreen(
             key: const ValueKey('p'), state: state, rnd: Random(4), clock: fakeClock(tester))));
@@ -84,12 +99,43 @@ void main() {
       await tester.tap(find.byKey(Key('proof-cell-${places[i]}')));
       await tester.pump();
     }
+    expect(savingStarted, isTrue);
+    expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsNothing);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    expect(find.byKey(const Key('level-result-next')), findsNothing);
+    saving.complete();
     await tester.pumpAndSettle(
         const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(find.byKey(const Key('proof-verdict')), findsOneWidget, reason: 'партия не кончилась');
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
     expect(find.textContaining('${L.t('hud_missed')}: 0%'), findsOneWidget, reason: 'пропуски есть при всех найденных');
     expect(state.get(_levelKey), '2', reason: 'лестница не шагнула');
+  });
+
+  testWidgets('решение с разбором выводит нейтральный итог и не начисляет звёзды', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: ProofreadingScreen(state: state, rnd: Random(4), clock: fakeClock(tester))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L.t('start')));
+    await tester.pump();
+    LessonUsed.mark();
+    final targets = targetsOnScreen(tester);
+    final letters = lettersOnScreen(tester, ProofLevel.of(1).cells);
+    for (var i = 0; i < letters.length; i++) {
+      if (!targets.contains(letters[i])) continue;
+      await tester.tap(find.byKey(Key('proof-cell-$i')));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.text(L.t('done')), findsOneWidget);
+    expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsNothing);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    expect(state.get(_levelKey) ?? '1', '1');
+    expect(state.get('psygames_proofreading_stars_nzt48'), isNull);
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump();
+    expect(find.byKey(const Key('proof-targets')), findsOneWidget);
+    expect(find.byKey(const Key('proof-params')), findsNothing);
   });
 
   testWidgets('🔴 нажатие мимо цели — ошибка, повтор по найденной — ничего', (tester) async {
@@ -134,12 +180,23 @@ void main() {
   testWidgets('🔴 время вышло — партия кончается, найденное засчитано как есть', (tester) async {
     await tester.pumpWidget(MaterialApp(
         home: ProofreadingScreen(
-            key: const ValueKey('time'), state: state, rnd: Random(6), clock: fakeClock(tester))));
+            key: const ValueKey('time'), state: state, rnd: Random(6))));
     await tester.pumpAndSettle();
+    final strip = find.byKey(const Key('game-time-strip'));
+    expect(strip, findsNothing);
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
 
     final p = ProofLevel.of(1);
+    GameTimeProgress progress() => tester.widget<GameTimeStrip>(strip).progress;
+    expect(progress().totalMs, p.timeLimitSec * 1000);
+    await tester.pump(const Duration(seconds: 1));
+    expect(progress().elapsedMs, 1000);
+    final release = holdGame();
+    addTearDown(release);
+    await tester.pump(Duration(seconds: p.timeLimitSec + 2));
+    expect(progress().elapsedMs, 1000);
+    release();
     final targets = targetsOnScreen(tester);
     final letters = lettersOnScreen(tester, p.cells);
     final places = [for (var i = 0; i < letters.length; i++) if (targets.contains(letters[i])) i];
@@ -151,9 +208,15 @@ void main() {
       if (find.byKey(const Key('proof-verdict')).evaluate().isNotEmpty) break;
     }
     expect(find.byKey(const Key('proof-verdict')), findsOneWidget, reason: 'время вышло, а партия идёт');
+    expect(strip, findsNothing);
     // Одна цель из многих — порога 80 % не хватает.
     expect(find.text(L.t('sameLevelRetry')), findsOneWidget, reason: 'одна цель засчитана проходом');
     expect(state.get(_levelKey) ?? '1', '1', reason: 'лестница шагнула на одной цели');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump();
+    expect(find.byKey(const Key('proof-targets')), findsOneWidget, reason: 'повтор сразу запускает поле');
+    expect(find.byKey(const Key('proof-params')), findsNothing);
+    expect(find.byKey(const Key('proof-verdict')), findsNothing);
   });
 
   testWidgets('🔴 поле L15 влезает ЦЕЛИКОМ: 192 клетки и ни одной прокрутки', (tester) async {

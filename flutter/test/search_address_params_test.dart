@@ -103,14 +103,22 @@ void main() {
     });
 
     testWidgets('🔴 у шага зарядки нет лимита времени уровня', (tester) async {
-      // С 19-го уровня у таблицы лимит времени (ось роста, 7f81fbc6); шаг играет простую таблицу.
-      // Лимит виден в показателе ещё до «Начать» (на L20 кнопку закрывает карточка нового правила).
+      // Прежний уровень 20 переносит лимит в отдельную лестницу скорости.
+      // Обычное прохождение и шаг зарядки остаются без этого лимита.
       await open(tester, (s) => SchulteScreen(state: s), levels: {'schulte_table': '20'});
-      expect(hud(tester, Icons.timer_outlined), contains('/'), reason: 'на L20 без шага лимит обязан быть');
+      final limitInfo = find.byKey(const Key('schulte-limit-info'));
+      expect(limitInfo, findsNothing);
+      final speed = find.byKey(const Key('schulte-mode-speed'));
+      await tester.ensureVisible(speed);
+      await tester.tap(speed);
+      await tester.pumpAndSettle();
+      final limit = tester.widget<Text>(limitInfo);
+      expect(limit.data, contains('144 ${L.t('secShort')}'));
 
       GamePreset.set({'wu': '1', 'size': '5'});
       await open(tester, (s) => SchulteScreen(state: s), levels: {'schulte_table': '20'});
       expect(hud(tester, Icons.timer_outlined), isNot(contains('/')), reason: 'лимит уровня перенёсся в шаг зарядки');
+      expect(schulteTarget(tester), '1');
     });
   });
 
@@ -160,6 +168,7 @@ void main() {
   group('«Шкала» ?trials', () {
     /// Тренировочный вопрос в счёт не идёт: подтвердить, «дальше» — и счётчик заданий виден.
     Future<String> afterTraining(WidgetTester tester) async {
+      await start(tester);
       await tester.tap(find.byKey(const Key('подтвердить')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('дальше')));
@@ -196,6 +205,7 @@ void main() {
   group('«Состав числа» ?trials', () {
     testWidgets('🔴 шаг зарядки — своё число задач (по умолчанию 8), вне шага — по уровню', (tester) async {
       await open(tester, (s) => NumberBondsScreen(state: s, rnd: createRng('probe')));
+      await start(tester);
       expect(hud(tester, Icons.repeat), '1/6', reason: 'L1 без шага — шесть задач уровня');
 
       GamePreset.set({'wu': '1', 'trials': '3'});

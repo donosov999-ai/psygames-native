@@ -158,6 +158,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: KeyedSubtree(key: ValueKey('открытие${opens += 1}'), child: screen(state))));
     await tester.pump();
     await tester.pump();
+    if (const {'counter', 'number_bonds', 'math_slider', 'ospan', 'pattern'}.contains(game)) {
+      expect(GeneratorStore(state, gameId: game).shadowLog(), isEmpty);
+      await tester.tap(find.byKey(Key(game == 'ospan' ? 'ospan-start' : 'game-start')));
+      await tester.pump();
+    }
   }
 
   /// Раздача при открытии: одна строка тени, шаблон — ступень этого уровня.
@@ -215,7 +220,7 @@ void main() {
         reason: 'исход генератора — тот же, что засчитала лестница');
   });
 
-  testWidgets('🔴 «Паттерны»: раздача при открытии, исход после десяти неверных ответов', (tester) async {
+  testWidgets('🔴 «Паттерны»: раздача только по «Начать», исход после десяти неверных ответов', (tester) async {
     await open(tester, (s) => PatternScreen(state: s, rnd: createRng('тень')), game: 'pattern');
     expectDeal('pattern', patternStepKey(1), 1);
     final rng = createRng('тень');

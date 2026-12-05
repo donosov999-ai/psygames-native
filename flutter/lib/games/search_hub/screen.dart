@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
+import 'groups.dart';
 
 /// РАЗВИЛКА «ПОИСК ГЛАЗАМИ» — тонкий маршрут поверх общего хаба, как в вебе.
 ///
@@ -20,10 +22,15 @@ class SearchHubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HubScreen(
-        state: state,
-        hubRoute: '/games/search-hub',
-        icon: Icons.search,
-        gradient: const [Color(0xFFF59E0B), Color(0xFFEF4444)],
-        isNative: isNative,
-      );
+    state: state,
+    hubRoute: '/games/search-hub',
+    icon: Icons.search,
+    gradient: const [Color(0xFFF59E0B), Color(0xFFEF4444)],
+    isNative: isNative,
+    modeGroups: searchModeGroups,
+    modeHomes: true,
+    // Keep Schulte and proofreading's existing mode selectors and Mahjong's
+    // personal-resume path until their own setup adapters are migrated.
+    standaloneHomes: StandaloneGameHomes.search,
+  );
 }

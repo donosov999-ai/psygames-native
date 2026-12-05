@@ -14,8 +14,10 @@ import '../../shell/js_compat.dart' show jsRound;
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
 import '../../shell/preset_cap.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'model.dart';
@@ -62,6 +64,11 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
   double _startedAt = 0;
   double _elapsed = 0;
   bool _passed = false;
+  bool _settled = false;
+  bool _counted = false;
+  late final _hubSetup = showPersonalGameHome(true);
+  int? _setupLevel;
+  bool _modePractice = false;
   GameTimer? _tick;
   Offset? _drag;
 
@@ -99,8 +106,12 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
   void _start() {
     LessonUsed.reset();
     _tick?.cancel();
-    final p = trailLevelParams(_ladder.level);
-    _level = _ladder.level;
+    final chosen = _hubSetup ? _setupLevel : null;
+    _setupLevel = null;
+    _modePractice = chosen != null && chosen > _ladder.best;
+    if (chosen != null && !_modePractice) _ladder.selectForSetup(chosen);
+    _level = _modePractice ? chosen! : _ladder.level;
+    final p = trailLevelParams(_level);
     if (GamePreset.isPreset) {
       // Шаг зарядки: вид и число узлов — из адреса, но не больше освоенного плюс шаг; лимита нет.
       _mode = GamePreset.str('mode', 'B') == 'A' ? TrailMode.a : TrailMode.b;
@@ -116,6 +127,8 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
       _game = null; // раскладку поставит первый кадр партии — по полю, каким оно будет в игре
       _phase = TrailPhase.playing;
       _passed = false;
+      _settled = false;
+      _counted = false;
       _drag = null;
       _startedAt = _now();
       _elapsed = 0;
@@ -149,18 +162,26 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
     });
     final score = trailScore(seconds, g.errors);
     final time = jsRound(seconds).toInt();
+    if (_modePractice) return;
+    var counted = false;
     if (passed) {
-      await _ladder.win(score: score, timeSeconds: time, errors: g.errors, mode: '${_count}n');
+      counted = await _ladder.win(score: score, timeSeconds: time, errors: g.errors, mode: '${_count}n');
     } else {
       await _ladder.fail(score: score, timeSeconds: time, errors: g.errors, mode: '${_count}n');
     }
-    if (mounted) setState(() {});
+    if (mounted && identical(_game, g) && _phase == TrailPhase.done) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   void _restart() {
     _tick?.cancel();
     setState(() {
       _phase = TrailPhase.ready;
+      _modePractice = false;
       _game = null;
       _drag = null;
       _elapsed = 0;
@@ -172,10 +193,16 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final g = _game;
     final total = g?.layout.nodes.length ?? 0;
+    final setup = _hubSetup && _phase == TrailPhase.ready;
     return GameShell(
       title: L.t('trailMaking'),
+      allowPause: !setup,
+      profilePlaySurface: setup,
+      practice: _modePractice ? true : null,
       onLesson: () => openDemoLesson(context, title: L.t('trailMaking'), trials: trailLessonTrials(L.locale)),
-      hud: [
+      hud: setup ? [
+        HudItem(label: L.t('level'), value: '${_setupLevel ?? _ladder.level}', icon: Icons.trending_up),
+      ] : [
         HudItem(label: L.t('hud_point'), value: '${g?.current ?? 0}/$total', icon: Icons.my_location),
         HudItem(
           label: L.t('time'),
@@ -188,7 +215,10 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
         // Тот же `_restart`, что «Заново» в паузе (там доступен всегда) — под «Авророй» только в паузе.
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _phase == TrailPhase.playing ? _restart : null),
       ]),
-      toolbar: switch (_phase) {
+      startAction: setup
+          ? GameStartAction(key: const Key('trail-start'), onTap: _start)
+          : null,
+      toolbar: !_hubSetup ? switch (_phase) {
         TrailPhase.ready => Padding(
             padding: const EdgeInsets.all(12),
             child: FilledButton.icon(
@@ -199,7 +229,7 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
             ),
           ),
         _ => null,
-      },
+      } : null,
       pauseActions: [PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart)],
     );
   }
@@ -271,21 +301,54 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
     });
   }
 
-  /// Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующий уровень.
-  /// Заголовок «Уровень N пройден!» рисует каркас, счёт и ошибки — строкой игры.
+  /// Каркас ведёт к следующей ступени только после засчитанной победы.
   Widget _result() {
     final g = _game!;
-    return LevelResult(
+    final score = '${L.t('score')}: ${trailScore(_elapsed, g.errors)} · ${L.t('errors')}: ${g.errors}';
+    if (_modePractice) {
+      return LevelResult.adapt(ReportOutcomeAdapter(
+        title: L.t('abName_practice_run'),
+        score: score,
+        action: GameResultAction(label: L.t('settings'), icon: Icons.tune_rounded, onTap: _restart),
+      ));
+    }
+    return LevelResult.rankedRound(
       passed: _passed,
-      level: _level,
-      score: '${L.t('score')}: ${trailScore(_elapsed, g.errors)} · ${L.t('errors')}: ${g.errors}',
-      onNext: _start,
+      playedLevel: _level,
+      ladder: _ladder,
+      countedWin: _counted,
+      settled: _settled,
+      score: score,
+      next: _start,
+      settings: _restart,
+    );
+  }
+
+  Widget _setupField(int level, TrailLevel params) {
+    const size = Size(256, 200);
+    final layout = trailMakeNodes(
+      params.mode, params.count, L.locale, size.width, size.height,
+      math.Random(20261203 + level),
+    );
+    return FittedBox(
+      key: const Key('trail-setup-field'),
+      fit: BoxFit.scaleDown,
+      child: _Canvas(
+        game: TrailGame(layout),
+        size: size,
+        drag: null,
+        onTap: null,
+        onDrag: null,
+        onDragEnd: null,
+        keyPrefix: 'trail-setup',
+      ),
     );
   }
 
   Widget _readyCard(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final p = trailLevelParams(_ladder.level);
+    final selected = _setupLevel ?? _ladder.level;
+    final p = trailLevelParams(selected);
     final params = p.mode == TrailMode.a ? L.f('trailLvlParamsA', {'n': '${p.count}'}) : L.t('trailLvlParamsB');
     return Center(
       child: SingleChildScrollView(
@@ -294,14 +357,26 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
           key: const Key('trail-ready'),
           constraints: const BoxConstraints(maxWidth: 520),
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
+          decoration: _hubSetup ? null : BoxDecoration(
             color: scheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('${L.t('level')} ${_ladder.level}',
+              if (_hubSetup)
+                GameSetupLead(
+                  slug: 'trail-making',
+                  icon: Icons.polyline_outlined,
+                  preview: _setupField(selected, p),
+                  previewHeight: 216,
+                  trail: LadderSetupTrail(
+                    ladder: _ladder,
+                    current: selected,
+                    onPick: (n) => setState(() => _setupLevel = n),
+                  ),
+                ),
+              Text('${L.t('level')} $selected',
                   style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text('$params · ${L.f('trailNodes', {'n': '${p.totalNodes}'})}',
@@ -312,6 +387,30 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
+              if (_hubSetup) ...[
+                const SizedBox(height: 18),
+                SetupChoice<TrailMode>(
+                  label: L.t('mode'),
+                  options: [
+                    (TrailMode.a, L.t('catVocab_numbers'), 'trail-setup-mode-a'),
+                    (TrailMode.b, '${L.t('catVocab_numbers')} + ${L.t('label_letters')}', 'trail-setup-mode-b'),
+                  ],
+                  value: p.mode,
+                  onPick: (mode) => setState(() {
+                    _setupLevel = setupLevelForMode(
+                      selected: selected,
+                      unlocked: _ladder.best,
+                      last: trailLevels,
+                      mode: mode,
+                      modeForLevel: (n) => trailLevelParams(n).mode,
+                    );
+                  }),
+                ),
+                if (selected > _ladder.best) ...[
+                  const SizedBox(height: 6),
+                  Text(L.t('abName_practice_run'), key: const Key('trail-setup-practice')),
+                ],
+              ],
             ],
           ),
         ),
@@ -329,6 +428,7 @@ class _Canvas extends StatelessWidget {
     required this.onTap,
     required this.onDrag,
     required this.onDragEnd,
+    this.keyPrefix = 'trail',
   });
 
   final TrailGame game;
@@ -336,7 +436,8 @@ class _Canvas extends StatelessWidget {
   final Offset? drag;
   final void Function(int index)? onTap;
   final void Function(Offset at)? onDrag;
-  final VoidCallback onDragEnd;
+  final VoidCallback? onDragEnd;
+  final String keyPrefix;
 
   @override
   Widget build(BuildContext context) {
@@ -346,11 +447,11 @@ class _Canvas extends StatelessWidget {
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 3)),
       child: GestureDetector(
-        key: const Key('trail-canvas'),
+        key: Key('$keyPrefix-canvas'),
         behavior: HitTestBehavior.opaque,
         onPanStart: onDrag == null ? null : (d) => onDrag!(d.localPosition),
         onPanUpdate: onDrag == null ? null : (d) => onDrag!(d.localPosition),
-        onPanEnd: (_) => onDragEnd(),
+        onPanEnd: onDragEnd == null ? null : (_) => onDragEnd!(),
         onPanCancel: onDragEnd,
         child: Container(
           width: size.width,
@@ -366,7 +467,7 @@ class _Canvas extends StatelessWidget {
                   width: l.size,
                   height: l.size,
                   child: TrailNodeDot(
-                    key: Key('trail-node-$i'),
+                    key: Key('$keyPrefix-node-$i'),
                     label: l.nodes[i].label,
                     size: l.size,
                     done: i < game.current,

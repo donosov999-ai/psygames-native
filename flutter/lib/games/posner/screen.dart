@@ -7,15 +7,16 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
-import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import '../../shell/tap_latency.dart';
+import '../../shell/reaction_answer.dart';
+import '../../shell/tap_latency.dart' show measureStimulusFrame;
 import 'model.dart';
 
 /// Поля партии для «Оценки» — как веб (`posner.tsx`, saveSession details). Домен
@@ -75,6 +76,7 @@ class _PosnerScreenState extends State<PosnerScreen> {
   PosnerOutcome? _flash;
   Timer? _timer;
   bool _passed = false;
+  bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
 
   @override
@@ -101,12 +103,6 @@ class _PosnerScreenState extends State<PosnerScreen> {
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
-  int? get _nextLevel {
-    final g = _game;
-    if (g == null || GamePreset.isPreset || GamePreset.isTransit) return null;
-    return _ladder.level > g.level ? _ladder.level : null;
-  }
-
   void _reset() {
     _timer?.cancel();
     // Шаг «Оценки» и зарядки задаёт длину партии, как в вебе (`num('trials', p.trials)`).
@@ -118,6 +114,7 @@ class _PosnerScreenState extends State<PosnerScreen> {
     _phase = PosnerPhase.ready;
     _flash = null;
     _passed = false;
+    _counted = false;
   }
 
   void _start() {
@@ -199,17 +196,21 @@ class _PosnerScreenState extends State<PosnerScreen> {
     final passed = g.accuracy >= posnerPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
+    var counted = false;
     if (passed) {
-      boss = await BossRound.winThenBoss(context, _ladder,
+      final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo, color: const Color(0xFF3A6186),
           win: () => _ladder.win(details: posnerSessionDetails(g)));
+      boss = outcome.boss;
+      counted = outcome.counted;
     } else {
       await _ladder.fail(details: posnerSessionDetails(g));
     }
-    if (!mounted) return;
+    if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = PosnerPhase.done;
       _passed = passed;
+      _counted = counted;
       _boss = boss;
     });
   }
@@ -218,7 +219,10 @@ class _PosnerScreenState extends State<PosnerScreen> {
   Widget build(BuildContext context) {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final home = showPersonalGameHome(_phase == PosnerPhase.ready);
     return GameShell(
+      allowPause: !home,
+      startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
       title: L.t('posner'),
       hud: [
@@ -238,11 +242,29 @@ class _PosnerScreenState extends State<PosnerScreen> {
         phase: _phase,
         flash: _flash,
         passed: _passed,
+        counted: _counted,
+        ladder: _ladder,
+        setupLead: home ? AttentionHomeLead(
+          route: '/games/posner', state: widget.state, ladder: _ladder,
+          preview: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: PosnerBoxes(trial: posnerDemoTrials().first, cueShown: false, preview: true),
+          ),
+          onPick: (level) => setState(() {
+            _ladder.selectForSetup(level);
+            _reset();
+          }),
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
-        onAgain: () => setState(_reset),
-        nextLevel: _nextLevel,
+        onAgain: () {
+          setState(() {
+            _ladder.selectForSetup(g.level);
+            _reset();
+          });
+          _start();
+        },
         onContinue: () {
           setState(_reset);
           _start();
@@ -268,11 +290,13 @@ class PosnerBoxes extends StatelessWidget {
     required this.trial,
     this.cueShown = true,
     this.targetShown = true,
+    this.preview = false,
   });
 
   final PosnerTrial? trial;
   final bool cueShown;
   final bool targetShown;
+  final bool preview;
 
   Widget _box(BuildContext context, PosnerSide side) {
     final t = trial;
@@ -280,7 +304,7 @@ class PosnerBoxes extends StatelessWidget {
     final cueHere = cueShown && t?.cueDir == side;
     final targetHere = targetShown && t?.targetSide == side;
     return Container(
-      key: Key('posner-box-${side.name}'),
+      key: Key('${preview ? 'setup-' : ''}posner-box-${side.name}'),
       width: 96,
       height: 120,
       decoration: BoxDecoration(
@@ -294,7 +318,7 @@ class PosnerBoxes extends StatelessWidget {
       child: Center(
         child: targetHere
             ? Container(
-                key: Key('posner-target-${side.name}'),
+                key: Key('${preview ? 'setup-' : ''}posner-target-${side.name}'),
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
@@ -327,26 +351,29 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.passed,
+    required this.counted,
+    required this.ladder,
+    this.setupLead,
     required this.boss,
     required this.height,
     required this.onStart,
     required this.onAgain,
-    this.nextLevel,
-    this.onContinue,
+    required this.onContinue,
   });
 
   final PosnerGame game;
   final PosnerPhase phase;
   final PosnerOutcome? flash;
-  final bool passed;
+  final bool passed, counted;
+  final LevelLadder ladder;
+  final Widget? setupLead;
   final bool? boss;
   final double height;
   final VoidCallback onStart;
   final VoidCallback onAgain;
 
   /// Уровень, на который партия подняла лестницу; `null` — не подняла (проигрыш, зарядка, транзит).
-  final int? nextLevel;
-  final VoidCallback? onContinue;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -355,7 +382,9 @@ class _Field extends StatelessWidget {
         return SetupScroll(
           height: height,
           onStart: onStart,
+          shellOwnsStart: setupLead != null,
           children: [
+            ?setupLead,
             Text('${L.t('level')} ${game.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(L.t('posnerHint'), textAlign: TextAlign.center),
@@ -375,37 +404,38 @@ class _Field extends StatelessWidget {
         );
       case PosnerPhase.done:
         final effect = game.validityEffectMs;
-        return _Centered(
+        return SizedBox(
           height: height,
-          children: [
-            Text(
-              passed
-                  ? L.t('levelDone').replaceAll('{n}', '${game.level}')
-                  : L.t('sameLevelRetry'),
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text('${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal} · '
-                '${L.t('hud_errors')}: ${game.errors}'),
-            Text(game.meanRtMs == null
-                ? '${L.t('meanReaction')}: —'
-                : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}'),
-            // Прочерк честнее нуля: ноль означал бы «подсказка не помогает».
-            Text(effect == null
-                ? '${L.t('hud_cueGain')}: —'
-                : '${L.t('hud_cueGain')}: $effect ${L.t('msShort')}'),
-            BossOutcomeLine(boss),
-            const SizedBox(height: 16),
-            if (nextLevel != null)
-              FilledButton(
-                key: const Key('level-next'),
-                onPressed: onContinue,
-                child: Text(L.t('nextLevelBtn').replaceAll('{n}', '$nextLevel')),
-              )
-            else
-              FilledButton(onPressed: onAgain, child: Text(L.t('retry'))),
-          ],
+          child: attentionRoundResult(
+            ladder: ladder,
+            played: game.level,
+            passed: passed,
+            counted: counted,
+            nextLevelKey: const Key('level-next'),
+            retry: onAgain,
+            playOn: onContinue,
+            details: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${L.t('hud_correct')}: ${game.hits}/${game.trialsTotal} · '
+                    '${L.t('hud_errors')}: ${game.errors}',
+                  ),
+                  Text(
+                    game.meanRtMs == null
+                        ? '${L.t('meanReaction')}: —'
+                        : '${L.t('meanReaction')}: ${game.meanRtMs} ${L.t('msShort')}',
+                  ),
+                  // Прочерк честнее нуля: ноль означал бы «подсказка не помогает».
+                  Text(
+                    effect == null
+                        ? '${L.t('hud_cueGain')}: —'
+                        : '${L.t('hud_cueGain')}: $effect ${L.t('msShort')}',
+                  ),
+                  BossOutcomeLine(boss),
+                ],
+              ),
+          ),
         );
       case PosnerPhase.playing:
         final roles = GameColors.of(context);
@@ -438,34 +468,6 @@ class _Field extends StatelessWidget {
   }
 }
 
-class _Centered extends StatelessWidget {
-  const _Centered({required this.height, required this.children});
-  final double height;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      );
-}
-
-ButtonStyle _answerStyle(BuildContext context) {
-  final aurora = Theme.of(context).extension<UiTemplateTheme>()?.template == UiTemplate.aurora;
-  final roles = GameColors.of(context);
-  return FilledButton.styleFrom(
-    padding: EdgeInsets.zero,
-    backgroundColor: aurora ? roles.cell : null,
-    foregroundColor: aurora ? roles.onCell : null,
-    side: aurora ? BorderSide(color: roles.boardLine) : null,
-  );
-}
-
 /// Две кнопки ответа.
 ///
 /// ⚠️ RTL-пин: сторона ответа обязана совпадать со стороной мишени физически.
@@ -475,35 +477,13 @@ class _Answers extends StatelessWidget {
   final void Function(PosnerSide) onPick;
 
   @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.ltr,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Row(
-            children: [
-              for (final s in PosnerSide.values)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: TapLatency(
-                      where: 'Flutter/Posner',
-                      child: SizedBox(
-                        height: 56,
-                        child: FilledButton(
-                          key: Key('posner-answer-${s.name}'),
-                          onPressed: () => onPick(s),
-                          style: _answerStyle(context),
-                          child: Icon(
-                            s == PosnerSide.left ? Icons.arrow_back : Icons.arrow_forward,
-                            size: 32,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+  Widget build(BuildContext context) => ReactionAnswerBar(children: [
+    for (final side in PosnerSide.values)
+      ReactionAnswerButton.arrow(
+          controlKey: Key('posner-answer-${side.name}'),
+          onPressed: () => onPick(side),
+          latencySource: 'Flutter/Posner',
+          left: side == PosnerSide.left,
         ),
-      );
+  ]);
 }

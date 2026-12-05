@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:bishop/bishop.dart' as bishop;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
@@ -8,6 +9,7 @@ import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
@@ -17,6 +19,7 @@ import '../../shell/session_report.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../chess_common/board.dart';
+import '../chess_common/board_frame.dart';
 import '../scholars_mate/screen.dart'
     show scholarsPieces, scholarsSquareIndex, scholarsSquareName;
 import 'corpus.dart';
@@ -86,10 +89,13 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
   FindMoveCorpus? _corpus;
   String? _error;
   _Phase _phase = _Phase.config;
+  bool _settled = false;
+  bool _counted = false;
   FindMoveRun? _run;
   int _runLevel = 1;
   FindMoveResult? _last;
   int _starts = 0;
+  (int, String)? _setupPosition;
 
   // Игровые часы: стоят под паузой, разбором и в фоне (lib/shell/game_clock.dart).
   int _raw() => widget.clock?.call() ?? gameNow();
@@ -205,6 +211,8 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     };
     setState(() {
       _last = r;
+      _settled = false;
+      _counted = false;
       _phase = _Phase.done;
     });
     final args = (
@@ -214,8 +222,9 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
       mode: 'levels',
       difficulty: findMoveDifficulty(level),
     );
+    var counted = false;
     if (r.clean >= findMovePassClean) {
-      await _ladder.win(
+      counted = await _ladder.win(
         score: args.score,
         timeSeconds: args.timeSeconds,
         errors: args.errors,
@@ -244,7 +253,12 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
         details: details,
       );
     }
-    if (mounted) setState(() {});
+    if (mounted && _phase == _Phase.done && identical(_last, r)) {
+      setState(() {
+        _counted = counted;
+        _settled = true;
+      });
+    }
   }
 
   /// 🔴 РАЗБОР — ДО ПАРТИИ И ДАЖЕ ДО КОРПУСА: кнопка стоит сразу, а разбор сам
@@ -285,6 +299,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     final corpus = _corpus;
     if (corpus == null) {
       return GameShell(
+        profilePlaySurface: true,
         title: L.t('findMove'),
         onLesson: _openLesson,
         field: (context, h) => Center(
@@ -296,7 +311,11 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     }
     final run = _run;
     final playing = _phase == _Phase.playing && run != null;
+    final home = showPersonalGameHome(_phase == _Phase.config);
     return GameShell(
+      profilePlaySurface: true,
+      allowPause: !home,
+      startAction: home ? GameStartAction(key: const Key('fm-start'), onTap: _start) : null,
       title: L.t('findMove'),
       onLesson: _openLesson,
       hud: [
@@ -318,7 +337,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
         feedback: _answerFeedback,
         value: 'answer',
         child: switch (_phase) {
-          _Phase.config => _config(),
+          _Phase.config => _config(home),
           _Phase.playing => run == null ? const SizedBox.shrink() : _play(run, h),
           _Phase.done => _result(),
         },
@@ -335,7 +354,33 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     );
   }
 
-  Widget _config() {
+  Widget? _setupField(int level) {
+    var position = _setupPosition;
+    if (position == null || position.$1 != level) {
+      final puzzle = findMoveDeckFor(
+        _corpus!,
+        level,
+        seed: ChessSetupField.exampleSeed(level),
+      ).firstOrNull;
+      if (puzzle == null) return null;
+      // Capture the position as the player sees it, after the opponent move,
+      // but never draw the actual timed round or show the correct move.
+      position = _setupPosition = (level, findMovePosition(puzzle, 0).fen);
+    }
+    final fen = position.$2;
+    final white = fen.split(' ')[1] == 'w';
+    return ChessSetupField(
+      key: const Key('fm-setup-field'),
+      child: ChessBoardView(
+        pieces: scholarsPieces(fen, whiteBottom: white),
+        side: ChessSetupField.side,
+        keyPrefix: 'fm-setup',
+        whiteBottom: white,
+      ),
+    );
+  }
+
+  Widget _config(bool home) {
     final level = _ladder.level;
     final step = findMoveStep(level);
     final names = [for (final t in step.themes) L.t(findMoveThemeKeys[t])];
@@ -344,6 +389,13 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (home)
+            GameSetupLead.ranked(
+              slug: 'find-move', icon: Icons.gps_fixed, ladder: _ladder,
+              preview: _setupField(level),
+              previewHeight: ChessSetupField.height,
+              onPick: (level) => setState(() => _ladder.selectForSetup(level)),
+            ),
           Text(
             L.t('findMoveDesc'),
             style: Theme.of(context).textTheme.bodyMedium,
@@ -357,7 +409,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
           ),
           Text(names.join(' · '), key: const Key('fm-themes')),
           const SizedBox(height: 16),
-          FilledButton(
+          if (!home) FilledButton(
             key: const Key('fm-start'),
             onPressed: _start,
             style: FilledButton.styleFrom(
@@ -405,9 +457,9 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
         // превращения/подсказки и вердикта; и не шире поля.
         final side = min(
           box.maxWidth - 16,
-          fieldHeight - 150,
+          fieldHeight - 150 + ChessBoardFrame.labels,
         ).clamp(120.0, 520.0);
-        return Column(
+        return CenteredGameField.list(
           children: [
             Text(
               run.themeShown ? theme : L.t('findMoveSeek'),
@@ -437,7 +489,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
               side: side,
               keyPrefix: 'fm',
               // Вердикт называет ход записью («Rc8#») — без подписей полей его не найти глазами.
-              cornerCoords: true,
+              whiteBottom: white,
               onTapSquare: (i) => _move(
                 run,
                 () => run.tap(scholarsSquareName(i, whiteBottom: white)),
@@ -498,17 +550,22 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     final r = _last;
     if (r == null) return const SizedBox.shrink();
     final up = r.clean >= findMovePassClean && !GamePreset.isPreset;
-    return LevelResult(
+    return LevelResult.rankedRound(
       passed: up,
-      level: GamePreset.isPreset ? null : _runLevel,
+      playedLevel: _runLevel,
+      ladder: _ladder,
+      countedWin: _counted,
+      settled: _settled,
+      personal: up || r.solved <= findMoveFailAtMost,
+      reportTitle: L.t('done'),
       score: '${L.t('hud_correct')}: ${r.solved}/${r.total}',
       details: Text(
         L.f('findMoveClean', {'n': '${r.clean}'}),
         key: const Key('fm-clean'),
         textAlign: TextAlign.center,
       ),
-      onNext: _start,
-      onSettings: () => setState(() => _phase = _Phase.config),
+      next: _start,
+      settings: () => setState(() => _phase = _Phase.config),
     );
   }
 }
@@ -533,7 +590,7 @@ class FindMoveLessonBoard extends StatelessWidget {
       pieces: scholarsPieces(frame.fen, whiteBottom: white),
       side: side,
       keyPrefix: 'fml',
-      cornerCoords: true,
+      whiteBottom: white,
       selected: at(frame.from),
       targets: {?at(frame.to)},
     );
