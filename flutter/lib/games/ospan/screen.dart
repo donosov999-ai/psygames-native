@@ -8,7 +8,6 @@ import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_shell.dart';
-import '../../shell/game_preset.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
@@ -59,10 +58,6 @@ class _OspanScreenState extends State<OspanScreen> {
   bool _ready = false;
   late bool _showHome = showPersonalGameHome(true);
   bool _submitted = false;
-  bool _introShown = false;
-  int _introStep = -1;
-  bool _introWrong = false;
-  late final List<Equation> _introEquations = List.generate(6, (i) => makeEquation(0, false, createRng('ospan-intro-$i')));
   int _attempt = 0;
   _Phase _phase = _Phase.equation;
   final TextEditingController _input = TextEditingController();
@@ -102,79 +97,6 @@ class _OspanScreenState extends State<OspanScreen> {
       if (!_showHome) _reset();
       _ready = true;
     });
-  }
-
-  void _startFromHome() {
-    setState(() {
-      _showHome = false;
-      if (!_introShown && _ladder.level == 1 && !GamePreset.isWarmup && !GamePreset.isTransit && !GamePreset.autostart) {
-        _introStep = 0;
-        _introWrong = false;
-        _input.clear();
-      } else {
-        _reset();
-      }
-    });
-  }
-
-  bool get _introEquation => const [0, 3, 5, 8, 10, 12].contains(_introStep);
-  bool get _introLetter => const [1, 4, 6, 9, 11, 13].contains(_introStep);
-  Equation get _currentIntroEquation => _introEquations[const [0, 3, 5, 8, 10, 12].indexOf(_introStep)];
-  String get _introLetterValue => _pool[_introStep == 6 || _introStep == 11 ? 1 : _introStep == 13 ? 2 : 0];
-  String get _introExpected => _pool.take(_introStep == 2 ? 1 : _introStep == 7 ? 2 : 3).join();
-
-  void _answerIntroEquation(bool saidCorrect) {
-    if (!_introEquation) return;
-    setState(() {
-      if (saidCorrect == _currentIntroEquation.isCorrect) { _introWrong = false; _introStep++; }
-      else { _introWrong = true; }
-    });
-  }
-
-  void _advanceIntroLetter() {
-    if (!_introLetter) return;
-    setState(() { _introWrong = false; _introStep++; });
-  }
-
-  void _answerIntroRecall() {
-    if (_introStep != 2 && _introStep != 7 && _introStep != 14) return;
-    final answer = _input.text.toUpperCase().replaceAll(RegExp(r'[^А-ЯЁA-Z]'), '');
-    if (answer != _introExpected) { setState(() => _introWrong = true); return; }
-    setState(() {
-      _introWrong = false;
-      _input.clear();
-      if (_introStep == 14) { _introShown = true; _introStep = -1; _reset(); }
-      else { _introStep++; }
-    });
-  }
-
-  Widget _introScreen(BuildContext context) {
-    final prompt = _introEquation ? L.t('ospanDesc') : _introLetter ? L.t('ospanRememberLetter')
-        : L.f('ospanRecallPrompt', {'n': _introStep == 2 ? '1' : _introStep == 7 ? '2' : '3'});
-    final field = Column(mainAxisSize: MainAxisSize.min, children: [
-      if (_introEquation) _EquationText(_currentIntroEquation, textKey: const Key('ospan-intro-equation'))
-      else if (_introLetter) Text(_introLetterValue, key: const Key('ospan-intro-letter'), style: Theme.of(context).textTheme.displayLarge),
-      const SizedBox(height: 12),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(prompt, textAlign: TextAlign.center)),
-      if (_introWrong) Text(L.t('incorrect'), key: const Key('ospan-intro-wrong'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
-    ]);
-    final toolbar = _introEquation ? _EquationButtons(onAnswer: _answerIntroEquation)
-      : _introLetter ? Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity, height: 56,
-          child: FilledButton(key: const Key('ospan-intro-next'), onPressed: _advanceIntroLetter, child: Text(L.t('nextLabel')))))
-      : Padding(padding: const EdgeInsets.all(12), child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(key: const Key('ospan-intro-input'), controller: _input, textCapitalization: TextCapitalization.characters,
-            autocorrect: false, enableSuggestions: false, decoration: InputDecoration(labelText: L.t('ospanRecallTitle'))),
-          const SizedBox(height: 8),
-          FilledButton(key: const Key('ospan-intro-check'), onPressed: _answerIntroRecall, child: Text(L.t('check'))),
-        ]));
-    return GameShell(
-      title: _title, practice: true, levelMap: false,
-      hud: GameShell.auroraFrameOf(context) == null ? const [] : [
-        HudItem(label: L.t('sudokuPracticeOnly'), value: L.t('sudokuPracticeBadge'),
-          widthSample: L.t('sudokuPracticeBadge'), icon: Icons.school_outlined, priority: HudPriority.essential),
-      ],
-      field: (_, _) => Center(child: field), toolbar: toolbar,
-    );
   }
 
   /// Письменность как в вебе: у русского языка кириллица, иначе латиница.
@@ -306,7 +228,10 @@ class _OspanScreenState extends State<OspanScreen> {
       return GameShell(
         title: _title,
         allowPause: false,
-        startAction: GameStartAction(key: const Key('ospan-start'), onTap: _startFromHome),
+        startAction: GameStartAction(key: const Key('ospan-start'), onTap: () => setState(() {
+          _showHome = false;
+          _reset();
+        })),
         field: (context, h) => SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
@@ -322,7 +247,6 @@ class _OspanScreenState extends State<OspanScreen> {
         ),
       );
     }
-    if (_introStep >= 0) return _introScreen(context);
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(
