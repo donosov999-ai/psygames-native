@@ -664,6 +664,7 @@ class GoodsLevelSet {
 /// это сторожит проба `goods_shelf_test.dart`.
 const Map<String, String> shelfByProfile = {
   'kids': 'mint',
+  'preschool': 'mint',
   'vasilyeva': 'pink',
   'women': 'pink',
   'nzt48': 'walnut',

@@ -7,4 +7,4 @@ const anagramThumbStylesData = <String>['kids', 'neuro', 'light', 'execs', 'ches
 
 const anagramThumbFallbackStyleData = 'light';
 
-const anagramThumbProfileStyleData = <String, String>{'kids': 'kids', 'chess': 'chess', 'seniors': 'seniors', 'execs': 'execs', 'drivers': 'speed', 'vasilyeva': 'speed', 'students': 'speed', 'nzt48': 'neuro', 'odv999': 'neuro', 'polyglot': 'light', 'women': 'light', 'whatsnew': 'light', 'free': 'light'};
+const anagramThumbProfileStyleData = <String, String>{'preschool': 'kids', 'kids': 'kids', 'chess': 'chess', 'seniors': 'seniors', 'execs': 'execs', 'drivers': 'speed', 'vasilyeva': 'speed', 'students': 'speed', 'nzt48': 'neuro', 'odv999': 'neuro', 'polyglot': 'light', 'women': 'light', 'whatsnew': 'light', 'free': 'light'};
