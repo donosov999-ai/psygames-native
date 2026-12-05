@@ -17,6 +17,7 @@ import '../../shell/shared_state.dart';
 import 'board.dart';
 import 'level_bank.dart';
 import 'model.dart';
+import 'starter.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 
@@ -347,6 +348,9 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final collected = field.doneCount();
+    final showStarter = widget.skin != TubeSkin.nuts &&
+        _ladder.level == 1 && _ladder.best == 1 &&
+        !GamePreset.isWarmup && !GamePreset.isTransit;
 
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
@@ -398,22 +402,34 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
               ),
             ),
           ),
+          if (showStarter)
+            TextButton.icon(
+              key: const Key('tube-first-rounds'),
+              icon: const Icon(Icons.play_circle_outline),
+              label: Text(L.t('sudokuPracticeExample')),
+              onPressed: _won ? null : () => showDialog<void>(
+                context: context,
+                builder: (_) => TubeStarter(skin: widget.skin, palette: _palette),
+              ),
+            ),
           Expanded(
-            child: AnswerMark(
-              feedback: _answerFeedback,
-              value: 'board',
-              child: TubesField(
-                field: field,
-                fieldHeight: h - _captionH,
-                skin: widget.skin,
-                palette: _palette,
-                hidden: _hidden,
-                selected: _sel,
-                onTapTube: _tap,
-                onPourTo: (from, to) => setState(() {
-                  _sel = null;
-                  _pour(from, to);
-                }),
+            child: LayoutBuilder(
+              builder: (_, box) => AnswerMark(
+                feedback: _answerFeedback,
+                value: 'board',
+                child: TubesField(
+                  field: field,
+                  fieldHeight: box.maxHeight,
+                  skin: widget.skin,
+                  palette: _palette,
+                  hidden: _hidden,
+                  selected: _sel,
+                  onTapTube: _tap,
+                  onPourTo: (from, to) => setState(() {
+                    _sel = null;
+                    _pour(from, to);
+                  }),
+                ),
               ),
             ),
           ),

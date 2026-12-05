@@ -22,6 +22,7 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/settings_fit.dart';
+import 'support/span_gentle_test_helpers.dart';
 
 import 'support/real_fonts.dart';
 
@@ -74,11 +75,11 @@ void main() {
   });
 
   Future<void> boot(WidgetTester tester,
-      {int level = 2, bool voice = false, bool voiceFailure = false, bool ruleSeen = true, Map<String, String>? preset, Map<String, String> extra = const {}, double textScale = 1}) async {
+      {int level = 2, bool clean = false, bool voice = false, bool voiceFailure = false, bool ruleSeen = true, Map<String, String>? preset, Map<String, String> extra = const {}, double textScale = 1}) async {
     // Часы партии идут с поддельным временем пробы, а не с настоящими часами машины.
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
     SharedPreferences.setMockInitialValues({
-      'psygames_n_back_level_nzt48': '$level',
+      if (!clean) 'psygames_n_back_level_nzt48': '$level',
       if (ruleSeen) LevelRules.seenKey('n_back', 'dual'): '1',
       if (ruleSeen) LevelRules.seenKey('n_back', 'switch'): '1',
       ...extra,
@@ -118,6 +119,12 @@ void main() {
     SessionReport.sink = null;
   });
 
+  Future<void> startNormally(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('game-start')));
+    await tester.pump();
+    await completeNBackIntro(tester);
+  }
+
   int? litCell(WidgetTester tester) {
     final grids = find.byType(NbGrid).evaluate().toList();
     if (grids.isEmpty) return null;
@@ -133,7 +140,7 @@ void main() {
         addTearDown(tester.view.reset);
         await boot(tester, level: 40, preset: warmup ? {'wu': '1', 'progress': '1'} : null,
             extra: warmup ? {'psygames_n_back_warmup_level_nzt48': '3'} : {});
-        if (!warmup) { await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(); }
+        if (!warmup) { await startNormally(tester); await tester.pump(); }
         await tester.pump(const Duration(milliseconds: 650));
         for (var tick = 0; tick < 2000; tick++) {
           final button = find.byKey(const Key('nb-match'));
@@ -183,7 +190,7 @@ void main() {
     await boot(tester, level: 34);
     expect(tester.widget<NbGrid>(find.byType(NbGrid)).gridSize, 7);
     expect(find.byKey(const Key('setup-nb-cell-48')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump();
     expect(find.byKey(const Key('nb-cell-48')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -212,7 +219,7 @@ void main() {
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pump();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump(const Duration(milliseconds: 650));
     var current = tester.widget<NbGrid>(find.byType(NbGrid)).lit!;
     final seen = <int>[];
@@ -270,7 +277,7 @@ void main() {
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
-      await tester.tap(find.byKey(const Key('game-start')));
+      await startNormally(tester);
       await tester.pump(const Duration(milliseconds: 650));
       await tester.pump(const Duration(milliseconds: 750));
       for (var trial = 0; trial < 2; trial++) {
@@ -317,7 +324,7 @@ void main() {
         await boot(tester, level: 9, voice: true);
         final toggle = find.byKey(Key(mode == 'self' ? 'nb-self-paced' : 'nb-cross-practice'));
         await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
-        await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(const Duration(milliseconds: 650));
+        await startNormally(tester); await tester.pump(const Duration(milliseconds: 650));
         if (mode == 'self') {
           for (var i = 0; i < 2; i++) {
             await tester.pump(const Duration(milliseconds: 750));
@@ -352,7 +359,7 @@ void main() {
       await boot(tester, level: 9, voice: true, textScale: 1.3);
       final toggle = find.byKey(Key(mode == 'self' ? 'nb-self-paced' : 'nb-$mode-practice'));
       await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
-      await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(const Duration(milliseconds: 650));
+      await startNormally(tester); await tester.pump(const Duration(milliseconds: 650));
       expect(tester.takeException(), isNull, reason: mode);
       expect(find.byKey(mode == 'reverse' ? const Key('nb-reverse-badge') : const Key('nb-depth-rule')).hitTestable(), findsOneWidget, reason: mode);
       final dict = NbStrings.fromJson(stringData, 'ru');
@@ -405,7 +412,7 @@ void main() {
         await boot(tester, level: 2);
         final toggle = find.byKey(Key('nb-$mode-practice'));
         await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
-        await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(const Duration(milliseconds: 650));
+        await startNormally(tester); await tester.pump(const Duration(milliseconds: 650));
         if (mode == 'count') {
           for (var tick = 0; tick < 2000 && find.byKey(const Key('nb-count-submit')).evaluate().isEmpty; tick++) {
             await tester.pump(const Duration(milliseconds: 50));
@@ -452,7 +459,7 @@ void main() {
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
-      await tester.tap(find.byKey(const Key('game-start')));
+      await startNormally(tester);
       await tester.pump();
       for (var i = 0; i < 2; i++) {
         await tester.tap(find.byKey(const Key('nb-arithmetic-next')));
@@ -487,7 +494,7 @@ void main() {
     await boot(tester, level: 2);
     final toggle = find.byKey(const Key('nb-arithmetic-practice'));
     await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
-    await tester.tap(find.byKey(const Key('game-start'))); await tester.pump();
+    await startNormally(tester); await tester.pump();
     final values = <int>[];
     for (var i = 0; i < 20; i++) {
       final value = int.parse(tester.widget<Text>(find.byKey(const Key('nb-arithmetic-value'))).data!);
@@ -518,7 +525,7 @@ void main() {
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pump();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump();
     final seen = <int>[];
     for (var i = 0; i < 20; i++) {
@@ -547,7 +554,7 @@ void main() {
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pump();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump();
     final seen = <int>[];
     var dark = true;
@@ -586,7 +593,7 @@ void main() {
     expect(find.byType(DemoCard), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump();
     for (var tick = 0; tick < 2000 && find.byKey(const Key('nb-count-submit')).evaluate().isEmpty; tick++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -610,7 +617,7 @@ void main() {
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pump();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump();
     var dark = true;
     final seen = <int>[];
@@ -652,7 +659,7 @@ void main() {
     await tester.tap(toggle);
     await tester.pump();
     expect(find.byType(NbShape), findsOneWidget);
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump();
     var dark = true;
     final seen = <int>[];
@@ -689,7 +696,7 @@ void main() {
     expect(find.byType(NbShape), findsWidgets);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byTooltip(L.t('puzzleShowSolution')));
     await tester.pump();
@@ -719,7 +726,7 @@ void main() {
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
-      await tester.tap(find.byKey(const Key('game-start')));
+      await startNormally(tester);
       await tester.pump(const Duration(milliseconds: 650));
       final shape = find.byType(NbShape);
       expect(tester.widget<NbShape>(shape).value, inInclusiveRange(0, 8));
@@ -770,7 +777,7 @@ void main() {
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pump();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump();
     var dark = true;
     final positions = <int>[];
@@ -813,7 +820,7 @@ void main() {
     await tester.tap(find.byKey(const Key('nb-color-practice')));
     await tester.pump();
     expect(tester.widget<SwitchListTile>(find.byKey(const Key('nb-shape-practice'))).value, isFalse);
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byTooltip(L.t('puzzleShowSolution')));
     await tester.pump();
@@ -838,7 +845,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('nb-color-practice')));
       await tester.tap(find.byKey(const Key('nb-color-practice')));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('game-start')));
+      await startNormally(tester);
       await tester.pump(const Duration(milliseconds: 650));
       for (var tick = 0; tick < 1000; tick++) {
         final button = find.byKey(const Key('nb-color'));
@@ -889,7 +896,7 @@ void main() {
       await boot(tester, level: 9, voice: true);
       final toggle = find.byKey(const Key('nb-color-practice'));
       await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
-      await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(const Duration(milliseconds: 650));
+      await startNormally(tester); await tester.pump(const Duration(milliseconds: 650));
       for (final key in ['nb-position', 'nb-sound', 'nb-color']) {
         final button = find.byKey(Key(key));
         final text = find.descendant(of: button, matching: find.byType(Text));
@@ -921,7 +928,7 @@ void main() {
       await boot(tester, level: level, voice: true, textScale: 1.3);
       final toggle = find.byKey(const Key('nb-color-practice'));
       await tester.ensureVisible(toggle); await tester.tap(toggle); await tester.pump();
-      await tester.tap(find.byKey(const Key('game-start'))); await tester.pump(const Duration(milliseconds: 650));
+      await startNormally(tester); await tester.pump(const Duration(milliseconds: 650));
       final grid = tester.widget<NbGrid>(find.byType(NbGrid));
       expect(grid.gridSize, level == 40 ? 9 : 7); expect(grid.lit, isNotNull);
       expect(find.byKey(Key('nb-cell-${grid.lit}')).hitTestable(), findsOneWidget);
@@ -957,7 +964,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('nb-color-practice')));
     await tester.tap(find.byKey(const Key('nb-color-practice')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump(const Duration(milliseconds: 650));
     final grid = find.byType(NbGrid);
     expect(tester.widget<NbGrid>(grid).gridSize, 9);
@@ -992,7 +999,7 @@ void main() {
     final preview = tester.widget<NbGrid>(find.byType(NbGrid));
     expect(preview.multi, isTrue);
     expect(preview.lit, isNot(preview.secondLit));
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump();
     var dark = true;
     final first = <int>[];
@@ -1034,7 +1041,7 @@ void main() {
     expect(tester.widgetList<NbGrid>(find.byType(NbGrid)).where((g) => g.multi && g.secondLit != null), isNotEmpty);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byTooltip(L.t('puzzleShowSolution')));
     await tester.pump();
@@ -1058,7 +1065,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('nb-multi-practice')));
     await tester.tap(find.byKey(const Key('nb-multi-practice')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump(const Duration(milliseconds: 650));
     final grid = tester.widget<NbGrid>(find.byType(NbGrid));
     expect(grid.gridSize, 9);
@@ -1089,7 +1096,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('nb-cross-preview')), findsOneWidget);
     expect(fake.played, isEmpty);
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump();
     final seen = <String>[];
     final heard = <String>[];
@@ -1135,7 +1142,7 @@ void main() {
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pump();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump(const Duration(milliseconds: 650));
     await tester.pump();
     expect(find.byKey(const Key('nb-audio-unavailable')), findsOneWidget);
@@ -1198,7 +1205,7 @@ void main() {
     expect(find.byType(DemoCard), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const Key('nb-letter')), findsNothing, reason: 'current sound must not be shown');
     await tester.tap(find.byTooltip(L.t('puzzleShowSolution')));
@@ -1223,7 +1230,7 @@ void main() {
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pump();
-      await tester.tap(find.byKey(const Key('game-start')));
+      await startNormally(tester);
       await tester.pump(const Duration(milliseconds: 650));
       for (var tick = 0; tick < 1000; tick++) {
         final b = find.byKey(const Key('nb-cross-audio-answer'));
@@ -1270,7 +1277,7 @@ void main() {
     expect(fake.spoken, isEmpty);
     expect(sent, isEmpty);
     expect(find.byKey(const Key('nb-letter')), findsNothing);
-    await tester.tap(find.byKey(const Key('game-start')));
+    await startNormally(tester);
     await tester.pump();
     expect(preview, findsNothing);
     expect(letter, findsNothing);
@@ -1315,12 +1322,73 @@ void main() {
       .widget<Material>(find.descendant(of: find.byKey(key), matching: find.byType(Material)).first)
       .color;
 
+  testWidgets('first N-back intro is unscored and precedes an independent 1-back round', (tester) async {
+    await boot(tester, level: 1, clean: true);
+    await tester.tap(find.byKey(const Key('game-start'))); await tester.pump();
+    final intro = find.byKey(const Key('nb-intro-grid'));
+    expect(tester.widget<NbGrid>(intro).gridSize, 3);
+    expect(tester.widget<NbGrid>(intro).lit, 4);
+    expect(depthCaption(tester).toPlainText(), 'Шагов назад: 1');
+    expect(tester.widget<GameShell>(find.byType(GameShell)).practice, isTrue);
+    await tester.pump(const Duration(seconds: 20));
+    expect(find.byKey(const Key('nb-intro-action-0')), findsOneWidget);
+    expect(sent, isEmpty);
+    expect(state.get('psygames_n_back_level_nzt48'), isNull);
+    await tester.tap(find.byKey(const Key('nb-intro-action-0'))); await tester.pump();
+    expect(tester.widget<NbGrid>(intro).lit, 4, reason: 'a real 1-back match');
+    await tester.tap(find.byKey(const Key('nb-intro-action-1'))); await tester.pump();
+    expect(tester.widget<NbGrid>(intro).lit, 7, reason: 'a different position is not a match');
+    expect(sent, isEmpty);
+    await tester.tap(find.byKey(const Key('nb-intro-action-2'))); await tester.pump();
+    expect(find.byKey(const Key('nb-intro-practice-next')), findsOneWidget);
+    for (final length in [5, 20]) {
+      int? previous;
+      for (var i = 0; i < length; i++) {
+        final current = tester.widget<NbGrid>(intro).lit;
+        expect(depthCaption(tester).toPlainText(), 'Шагов назад: 1');
+        if (length == 5 && i == 1) {
+          await tester.tap(find.byKey(const Key('nb-intro-practice-no'))); await tester.pump();
+          expect(find.byKey(const Key('nb-intro-practice-wrong')), findsOneWidget);
+          expect(tester.widget<NbGrid>(intro).lit, current);
+        }
+        final key = i == 0 ? 'nb-intro-practice-next' : current == previous ? 'nb-intro-practice-match' : 'nb-intro-practice-no';
+        await tester.tap(find.byKey(Key(key))); await tester.pump();
+        expect(sent, isEmpty);
+        expect(state.get('psygames_n_back_level_nzt48'), isNull);
+        previous = current;
+      }
+    }
+    expect(find.byKey(const Key('nb-intro-grid')), findsNothing);
+    expect(tester.widget<GameShell>(find.byType(GameShell)).practice, isNull);
+    expect(sent, isEmpty);
+    final seen = await play(tester, n: 1);
+    expect(seen.length, 20);
+    expect(sent.length, 1, reason: 'only the independent round is reported');
+    expect((sent.single['details'] as Map)['n'], 1);
+  });
+
+  for (final trials in [15, 30]) {
+    testWidgets('intro uses the selected $trials trial length before timed play', (tester) async {
+      await boot(tester, level: 1, clean: true);
+      await tester.ensureVisible(find.text('$trials')); await tester.pump();
+      await tester.tap(find.text('$trials')); await tester.pump();
+      await tester.tap(find.byKey(const Key('game-start'))); await tester.pump();
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byKey(Key('nb-intro-action-$i'))); await tester.pump();
+      }
+      await completeNBackPractice(tester, trials: trials);
+      expect(find.byKey(const Key('nb-intro-grid')), findsNothing);
+      expect(sent, isEmpty);
+      expect(tester.widget<GameShell>(find.byType(GameShell)).practice, isNull);
+    });
+  }
+
   testWidgets('🔴 нажатие видно: попадание красит кнопку зелёным, ложная тревога — красным', (tester) async {
     // Нажатие сразу запирает кнопку (одно нажатие на пробу), а цвет «верно / мимо» был задан
     // только для открытой кнопки — запертая брала серый цвет темы, и ответ на нажатие не был
     // виден никогда (сверка веб → натив 02.10.2026).
     await boot(tester, level: 2);
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     await tester.pump();
     final seen = <int>[];
     final fills = <String, Color?>{};
@@ -1354,7 +1422,7 @@ void main() {
     await boot(tester, level: 2);
     expect(find.byWidgetPredicate((w) => w is Semantics && (w.properties.label ?? '').startsWith('${L.t('hud_best')}: ')),
         findsNothing, reason: 'рекорда ещё нет — плашки нет, как у веба');
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     await tester.pump();
     final seen = await play(tester, n: 2);
     final matches = [for (var i = 2; i < seen.length; i++) if (seen[i] == seen[i - 2]) i].length;
@@ -1365,7 +1433,7 @@ void main() {
 
   testWidgets('🔴 ложная тревога обнуляет серию: рекорд — лучший отрезок, а не сумма попаданий', (tester) async {
     await boot(tester, level: 2);
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     await tester.pump();
     final seen = <int>[];
     var hits = 0;
@@ -1409,7 +1477,7 @@ void main() {
 
   testWidgets('🔴 партия нажатиями: 2-back, все совпадения взяты — 100 %, уровень поднят', (tester) async {
     await boot(tester, level: 2);
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     await tester.pump();
     final seen = await play(tester, n: 2);
     expect(seen.length, nbDefaultTrials, reason: 'показано столько проб, сколько в партии');
@@ -1429,7 +1497,7 @@ void main() {
   testWidgets('🔴 время партии — секунды партии, а не отметка Unix (039822b3); вторая подряд не длиннее себя',
       (tester) async {
     await boot(tester, level: 1);
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     await tester.pump();
     await play(tester, n: 1);
     final first = sent.single['time_seconds'] as int;
@@ -1492,7 +1560,7 @@ void main() {
         preset: warmup ? {'wu': '1', 'progress': '1'} : null,
       );
       if (!warmup) {
-        await tester.tap(find.byKey(const Key('game-start')));
+        await startNormally(tester);
         await tester.pump();
       }
       final caption = depthCaption(tester);
@@ -1533,7 +1601,7 @@ void main() {
 
   testWidgets('🔴 ось 9 в партии: на 11-й пробе N в шапке сменился 6 → 5 и объявлено «Теперь 5-back»', (tester) async {
     await boot(tester, level: 27);
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     var sawSix = false;
     for (var i = 0; i < 400 && !hud(tester, 'N', '5'); i++) {
       if (hud(tester, 'N', '6')) sawSix = true;
@@ -1553,7 +1621,7 @@ void main() {
 
   testWidgets('L43 updates depth badge and switch announcement every trial', (tester) async {
     await boot(tester, level: 43);
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     await tester.pump(const Duration(milliseconds: 650));
     expect(depthCaption(tester).toPlainText(), 'Шагов назад: 6');
     for (var i = 0; i < 200 && !hud(tester, 'N', '5'); i++) {
@@ -1574,7 +1642,7 @@ void main() {
   testWidgets('🔴 двойной поток с голосом: кнопки «Позиция» и «Звук» на языке интерфейса, буква и звучит, и видна',
       (tester) async {
     await boot(tester, level: 9, voice: true);
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.byKey(const Key('nb-position')), findsOneWidget);
     expect(find.byKey(const Key('nb-sound')), findsOneWidget);
@@ -1603,7 +1671,7 @@ void main() {
     // Записи букв подбирались по длительности под окно пробы при скорости 1 (n-back.tsx); на 0,9
     // имя буквы тянулось на десятую дольше веба (сверка веб → натив 02.10.2026).
     await boot(tester, level: 9, voice: true);
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     for (var i = 0; i < 40 && fake.playRates.length < 3; i++) {
       await tester.pump(const Duration(milliseconds: 250));
     }
@@ -1614,7 +1682,7 @@ void main() {
 
   testWidgets('🔴 голоса нет — двойной уровень играется одним потоком (немой поток валил бы уровень)', (tester) async {
     await boot(tester, level: 9, voice: false);
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.byKey(const Key('nb-sound')), findsNothing);
     expect(find.byKey(const Key('nb-match')), findsOneWidget);
@@ -1625,7 +1693,7 @@ void main() {
   testWidgets('🔴 «Показать решение»: весь блок, совпадения — ровно те, что в ряду; партия не засчитана',
       (tester) async {
     await boot(tester, level: 2);
-    await tester.tap(find.text(L.t('start')));
+    await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
     await tester.pump(const Duration(seconds: 3));
     await tester.tap(find.byTooltip(L.t('puzzleShowSolution')));
     await tester.pump();
@@ -1693,7 +1761,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       // Двойной поток — с голосом, как у соседней пробы кнопок «Позиция» и «Звук».
       await boot(tester, level: 9, voice: true);
-      await tester.tap(find.text(L.t('start')));
+      await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
       await tester.pump();
       final hint = find.byWidgetPredicate(
           (w) => w is RichText && w.text.toPlainText().startsWith(L.t('nBackDualHint').split('{n}').first));
@@ -1717,7 +1785,7 @@ void main() {
         });
     await expectPlayFit(tester, () async {
       await boot(tester, level: 9, voice: true);
-      await tester.tap(find.text(L.t('start')));
+      await tester.tap(find.text(L.t('start'))); await tester.pump(); await completeNBackIntro(tester);
       for (var i = 0; i < 80 && !answering(); i++) {
         await tester.pump(const Duration(milliseconds: 250));
       }

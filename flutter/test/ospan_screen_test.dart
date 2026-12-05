@@ -5,7 +5,10 @@ import 'package:psygames_flutter/games/ospan/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
+import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/span_gentle_test_helpers.dart';
 
 /// КРУГ ИГРАЕТСЯ НАЖАТИЯМИ И ВВОДОМ. Равенство и букву проба читает С ЭКРАНА —
 /// как человек, а не из состояния игры.
@@ -40,6 +43,7 @@ void main() {
     expect(find.byKey(const Key('равенство')), findsNothing);
     await tester.tap(find.byKey(const Key('ospan-start')));
     await tester.pump();
+    await completeOspanIntro(tester);
   }
 
   String textOf(WidgetTester tester, String key) =>
@@ -73,6 +77,73 @@ void main() {
     }
     return seen;
   }
+
+  testWidgets('OSpan intro is self-paced, unscored and followed by a normal round', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    state = await SharedState.open();
+    final reports = <String>[];
+    SessionReport.sink = (body) async => reports.add(body);
+    addTearDown(() => SessionReport.sink = null);
+    await tester.pumpWidget(MaterialApp(home: OspanScreen(state: state, rnd: createRng('intro-proof'))));
+    await tester.pump(); await tester.pump();
+    final levelBefore = state.get('psygames_ospan_level_nzt48');
+    await tester.tap(find.byKey(const Key('ospan-start'))); await tester.pump();
+    expect(tester.widget<GameShell>(find.byType(GameShell)).practice, isTrue);
+    final eq = textOf(tester, 'ospan-intro-equation');
+    final terms = eq.split(' = '), operands = terms[0].split(' ');
+    final a = int.parse(operands[0]), b = int.parse(operands[2]);
+    final correct = (operands[1] == '+' ? a + b : a - b) == int.parse(terms[1]);
+    await tester.pump(const Duration(seconds: 20));
+    expect(textOf(tester, 'ospan-intro-equation'), eq);
+    await tester.tap(find.byKey(Key(correct ? 'неверно' : 'верно'))); await tester.pump();
+    expect(find.byKey(const Key('ospan-intro-wrong')), findsOneWidget);
+    expect(textOf(tester, 'ospan-intro-equation'), eq);
+    await tester.tap(find.byKey(Key(correct ? 'верно' : 'неверно'))); await tester.pump();
+    final first = textOf(tester, 'ospan-intro-letter');
+    await tester.pump(const Duration(seconds: 20));
+    expect(textOf(tester, 'ospan-intro-letter'), first, reason: 'no timer on the memory element');
+    await tester.tap(find.byKey(const Key('ospan-intro-next'))); await tester.pump();
+    await tester.enterText(find.byKey(const Key('ospan-intro-input')), 'Ё');
+    await tester.tap(find.byKey(const Key('ospan-intro-check'))); await tester.pump();
+    expect(find.byKey(const Key('ospan-intro-wrong')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('ospan-intro-input')), first);
+    await tester.tap(find.byKey(const Key('ospan-intro-check'))); await tester.pump();
+    var pair = '';
+    for (var i = 0; i < 2; i++) {
+      final parts = textOf(tester, 'ospan-intro-equation').split(' = ');
+      final operands = parts[0].split(' ');
+      final x = int.parse(operands[0]), y = int.parse(operands[2]);
+      final valid = (operands[1] == '+' ? x + y : x - y) == int.parse(parts[1]);
+      await tester.tap(find.byKey(Key(valid ? 'верно' : 'неверно'))); await tester.pump();
+      pair += textOf(tester, 'ospan-intro-letter');
+      await tester.tap(find.byKey(const Key('ospan-intro-next'))); await tester.pump();
+    }
+    await tester.enterText(find.byKey(const Key('ospan-intro-input')), pair);
+    await tester.tap(find.byKey(const Key('ospan-intro-check'))); await tester.pump();
+    var triple = '';
+    for (var i = 0; i < 3; i++) {
+      final parts = textOf(tester, 'ospan-intro-equation').split(' = ');
+      final operands = parts[0].split(' ');
+      final x = int.parse(operands[0]), y = int.parse(operands[2]);
+      final valid = (operands[1] == '+' ? x + y : x - y) == int.parse(parts[1]);
+      await tester.tap(find.byKey(Key(valid ? 'верно' : 'неверно'))); await tester.pump();
+      triple += textOf(tester, 'ospan-intro-letter');
+      await tester.tap(find.byKey(const Key('ospan-intro-next'))); await tester.pump();
+    }
+    await tester.enterText(find.byKey(const Key('ospan-intro-input')), triple);
+    await tester.tap(find.byKey(const Key('ospan-intro-check'))); await tester.pump();
+    expect(find.byKey(const Key('ospan-intro-equation')), findsNothing);
+    expect(find.byKey(const Key('равенство')), findsOneWidget);
+    expect(state.get('psygames_ospan_level_nzt48'), levelBefore);
+    expect(reports, isEmpty);
+    final seen = await playRound(tester, levelParams(1));
+    expect(seen.length, 3);
+    await tester.enterText(find.byKey(const Key('ввод')), seen.join());
+    await tester.tap(find.byKey(const Key('проверить')));
+    await tester.pumpAndSettle();
+    expect(reports, hasLength(1), reason: 'only the independent round is reported');
+    expect(find.textContaining(L.t('nextLabel')), findsOneWidget);
+  });
 
   testWidgets('🔴 круг играется нажатиями: равенство → буква, потом буквы по порядку', (tester) async {
     await open(tester);

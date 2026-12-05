@@ -23,6 +23,7 @@ import 'sets.dart';
 import 'solver.dart';
 import 'motion.dart';
 import 'feedback.dart';
+import 'first_triple.dart';
 
 /// «СОРТИРОВКА ТОВАРОВ» на общем каркасе — первый экран раздела на Flutter.
 ///
@@ -738,6 +739,9 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final progress = goalProgress(board.cells, level.goal);
+    // Keep the sample separate from the real round and from preset launches.
+    final showStarter = _playedLevel == 1 && _ladder.best == 1 &&
+        !GamePreset.isWarmup && !GamePreset.isTransit;
     return GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'goods_sort', level: _playedLevel, state: widget.state, calm: _moves == 0),
@@ -758,30 +762,56 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
           HudItem(label: L.t('goalLabel'), value: '${progress.done}/${progress.total}', icon: Icons.task_alt),
         HudItem(label: L.t('score'), value: '$_score', icon: Icons.star_outline),
       ],
-      field: (context, h) => AnswerMark(
-        feedback: _answerFeedback,
-        value: 'board',
-        child: GoodsField(
-          motion: _motion,
-          level: level,
-          board: board,
-          fieldHeight: h,
-          // Шкаф берёт стиль у ПРОФИЛЯ, как в вебе. Зашитая берёза показывала бы
-          // `nzt48` берёзу вместо ореха — и веб с приложением разошлись бы молча.
-          shelf: shelfForProfile(widget.state.activeProfile),
-          obstacles: _obstacles,
-          covered: _covered,
-          frozenRow: _frozenRow,
-          selection: _sel,
-          canDrop: _canDrop,
-          onPickItem: _pick,
-          onTapNiche: _tapNiche,
-          onDrop: (pick, to) => setState(() {
-            _sel = null;
-            _move(pick, to);
-          }),
-        ),
-      ),
+      field: (context, h) {
+        Widget field(double height) => AnswerMark(
+          feedback: _answerFeedback,
+          value: 'board',
+          child: GoodsField(
+            motion: _motion,
+            level: level,
+            board: board,
+            fieldHeight: height,
+            // Шкаф берёт стиль у ПРОФИЛЯ, как в вебе. Зашитая берёза показывала бы
+            // `nzt48` берёзу вместо ореха — и веб с приложением разошлись бы молча.
+            shelf: shelfForProfile(widget.state.activeProfile),
+            obstacles: _obstacles,
+            covered: _covered,
+            frozenRow: _frozenRow,
+            selection: _sel,
+            canDrop: _canDrop,
+            onPickItem: _pick,
+            onTapNiche: _tapNiche,
+            onDrop: (pick, to) => setState(() {
+              _sel = null;
+              _move(pick, to);
+            }),
+          ),
+        );
+        if (!showStarter) return field(h);
+        return Column(
+          children: [
+            TextButton.icon(
+              key: const Key('goods-first-triple'),
+              icon: const Icon(Icons.play_circle_outline),
+              label: Text(L.t('sudokuPracticeExample')),
+              onPressed: _won || _lost || _motion.busy
+                  ? null
+                  : () => showDialog<void>(
+                        context: context,
+                        builder: (_) => GoodsFirstTriple(
+                          firstLevel: level,
+                          shelf: shelfForProfile(widget.state.activeProfile),
+                        ),
+                      ),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, box) => field(box.maxHeight),
+              ),
+            ),
+          ],
+        );
+      },
       auxRow: AuxBar(children: [
         AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _undoable ? _undo : null),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
