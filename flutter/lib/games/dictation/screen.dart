@@ -112,6 +112,7 @@ class _DictationScreenState extends State<DictationScreen> {
   int _typos = 0;
   int _replays = 0;
   int _levelPlayed = 1;
+  int _practiceStage = 0;
   int _startMs = 0;
   bool _passed = false;
   bool _countedWin = false;
@@ -231,6 +232,36 @@ class _DictationScreenState extends State<DictationScreen> {
       _draftLanguage = true;
     });
     await _checkVoice();
+  }
+
+  Future<void> _startPractice(int stage) async {
+    if (!mounted || _target != 'en' || GamePreset.params.isNotEmpty || languageLearningPilot) return;
+    final voice = _voice;
+    if (voice == null || !voice.soundOn() || !await voice.hasSystemVoice('en')) {
+      if (mounted) {
+        setState(() {
+          _practiceStage = 0;
+          _phase = DictationPhase.config;
+          _block = voice?.soundOn() == false ? VoiceBlock.soundOff : VoiceBlock.noVoice;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    final fit = [...dictationPracticePhrases(stage)];
+    for (var i = fit.length - 1; i > 0; i--) {
+      final j = (_rng() * (i + 1)).floor();
+      final t = fit[i]; fit[i] = fit[j]; fit[j] = t;
+    }
+    setState(() {
+      _practiceStage = stage;
+      _params = dictationLevelParams(1);
+      _phrases = fit.take(_params.count).toList();
+      _idx = 0; _done = 0; _chars = 0; _typos = 0; _replays = 0;
+      _startMs = _now;
+      _phase = DictationPhase.playing;
+    });
+    await _present();
   }
 
   Future<void> _start() async {
@@ -358,7 +389,18 @@ class _DictationScreenState extends State<DictationScreen> {
     });
     // Пауза на сложных уровнях начинается только после услышанной фразы.
     _sound.present(
-      ListeningPrompt.speech(
+      _practiceStage > 0 ? ListeningPrompt(
+        autoDelay: const Duration(milliseconds: 450),
+        cancelPlayback: _voice?.cancel,
+        play: (current) async {
+          final voice = _voice;
+          if (voice == null || !voice.soundOn() || !current() ||
+              !await voice.hasSystemVoice('en') || !current()) {
+            return false;
+          }
+          return voice.backend.speakSystem(phrase.text, voiceBcp47['en']!, _params.rate);
+        },
+      ) : ListeningPrompt.speech(
         voice: _voice,
         text: phrase.text,
         lang: _target,
@@ -429,6 +471,16 @@ class _DictationScreenState extends State<DictationScreen> {
     _typos += typos;
     _done += 1;
     if (_idx + 1 >= _phrases.length) {
+      if (_practiceStage > 0) {
+        final stage = _practiceStage;
+        if (stage == 1) {
+          await _startPractice(2);
+        } else {
+          _practiceStage = 0;
+          await _start();
+        }
+        return;
+      }
       await _finish();
       return;
     }
@@ -576,7 +628,7 @@ class _DictationScreenState extends State<DictationScreen> {
               HudItem(
                 label: L.t('round'),
                 value:
-                    '${min(_idx + 1, _phrases.length)}/${min(_phrases.length, _params.count)} · ${L.t('label_level_short')}$_levelPlayed',
+                    '${min(_idx + 1, _phrases.length)}/${min(_phrases.length, _params.count)} · ${_practiceStage > 0 ? '${L.t('abName_practice_run')} $_practiceStage/2' : '${L.t('label_level_short')}$_levelPlayed'}',
                 icon: Icons.numbers,
               ),
               HudItem(
@@ -699,6 +751,12 @@ class _DictationScreenState extends State<DictationScreen> {
                   _noWords = false;
                 });
               },
+            ),
+          if (shellOwnsStart && _target == 'en' && GamePreset.params.isEmpty && !languageLearningPilot)
+            OutlinedButton(
+              key: const Key('dict-practice'),
+              onPressed: _canStart ? () => _startPractice(1) : null,
+              child: Text(L.t('abName_practice_run')),
             ),
           Text(L.t('dictation'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),

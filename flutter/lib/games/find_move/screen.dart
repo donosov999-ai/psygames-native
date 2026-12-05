@@ -141,6 +141,12 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     return widget.seed ?? wallMs % 100000 + _starts;
   }
 
+  bool _starter(int level) =>
+      level == 1 &&
+      !GamePreset.autostart &&
+      !GamePreset.isTransit &&
+      GamePreset.flag('chessStartPilot');
+
   void _start() {
     final corpus = _corpus;
     if (corpus == null) return;
@@ -148,10 +154,11 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     final deck = findMoveDeckFor(corpus, level, seed: _seed(level));
     _starts++;
     if (deck.isEmpty) return;
+    final runDeck = _starter(level) ? findMoveStarterDeck(corpus, deck) : deck;
     _pausedTotal = 0;
     _pausedSince = null;
     setState(() {
-      _run = FindMoveRun(level: level, deck: deck, now: _now);
+      _run = FindMoveRun(level: level, deck: runDeck, now: _now);
       _runLevel = level;
       _phase = _Phase.playing;
     });
@@ -267,15 +274,20 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     final corpus = _corpus ?? await FindMoveCorpus.load();
     if (!mounted) return;
     final level = _phase == _Phase.playing ? _runLevel : _ladder.level;
+    // В пилоте разбор показывает отдельную позицию, которой нет в партии.
+    // Обычный разбор своего подхода по-прежнему делает его учебным.
+    final starterExample = _phase == _Phase.config && _starter(level);
     final steps = findMoveLessonFromDeck(
-      findMoveDeckFor(
-        corpus,
-        level,
-        seed: widget.seed ?? level * 131 + _starts,
-      ),
+      starterExample
+          ? [findMoveStarterExample]
+          : findMoveDeckFor(
+              corpus,
+              level,
+              seed: widget.seed ?? level * 131 + _starts,
+            ),
     );
     if (steps.isEmpty) return;
-    LessonUsed.mark();
+    if (!starterExample) LessonUsed.mark();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LessonPlayerScreen(

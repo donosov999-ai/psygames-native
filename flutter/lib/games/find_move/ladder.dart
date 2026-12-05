@@ -51,6 +51,52 @@ class FindMoveStep {
   final int maxMoves;
 }
 
+/// №302: один ход ладьёй берёт незащищённого коня.
+const findMoveStarterExample = FindMovePuzzle(
+  id: 'gentle-start-example',
+  fen: '7k/8/4n3/8/8/8/8/K2R4 b - - 0 1',
+  opponent: 'e6d4',
+  line: ['d1d4'],
+  rating: 0,
+  theme: 0,
+  band: 0,
+);
+
+const findMoveStarterTrial = FindMovePuzzle(
+  id: 'gentle-start-trial',
+  fen: 'k7/8/3n4/8/8/8/8/4R2K b - - 0 1',
+  opponent: 'd6e4',
+  line: ['e1e4'],
+  rating: 0,
+  theme: 0,
+  band: 0,
+);
+
+const _findMoveStarterBridge = FindMovePuzzle(
+  id: 'gentle-start-bridge',
+  fen: '7k/1p4p1/4n3/8/8/8/1P4P1/K2R4 b - - 0 1',
+  opponent: 'e6d4',
+  line: ['d1d4'],
+  rating: 0,
+  theme: 0,
+  band: 0,
+);
+
+/// Стык — существующая одноходовая задача полосы 0 того же типа.
+List<FindMovePuzzle> findMoveStarterDeck(
+  FindMoveCorpus corpus,
+  List<FindMovePuzzle> deck,
+) {
+  final junction = corpus.puzzles.where((p) => p.id == 'IXYen').firstOrNull;
+  if (deck.length != findMoveDeck || junction == null) return deck;
+  final otherThemes = [
+    for (final theme in [1, 2])
+      ...deck.where((p) => p.theme == theme).take(1),
+  ];
+  if (otherThemes.length != 2) return deck;
+  return [findMoveStarterTrial, _findMoveStarterBridge, junction, ...otherThemes];
+}
+
 FindMoveStep findMoveStep(int level) {
   final l = level.clamp(1, findMoveLevels);
   final group = (l - 1) ~/ 6;

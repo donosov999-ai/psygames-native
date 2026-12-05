@@ -126,6 +126,12 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     return widget.seed ?? wallMs % 100000 + _starts;
   }
 
+  bool _starter(int level) =>
+      level == 1 &&
+      !GamePreset.autostart &&
+      !GamePreset.isTransit &&
+      GamePreset.flag('chessStartPilot');
+
   void _start() {
     final corpus = _corpus;
     if (corpus == null) return;
@@ -136,11 +142,20 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     if (_mode == KqMode.queens) {
       final deck = queensDeckFor(corpus, level, seed: seed);
       if (deck.isEmpty) return;
-      run = QueensRun(level: level, deck: deck, now: _now);
+      run = QueensRun(
+        level: level,
+        deck: _starter(level) ? queensStarterDeck(deck) : deck,
+        now: _now,
+      );
     } else {
       final deck = toursDeckFor(corpus, level, seed: seed);
       if (deck.isEmpty) return;
-      run = TourRun(level: level, deck: deck, now: _now);
+      run = TourRun(
+        level: level,
+        deck: _starter(level) ? tourStarterDeck(deck) : deck,
+        fixedSeconds: _starter(level) ? kqSeconds(KqMode.tour, free: 12) : null,
+        now: _now,
+      );
     }
     setState(() {
       _run = run;
@@ -242,14 +257,21 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     final corpus = _corpus ?? await KqCorpus.load();
     if (!mounted) return;
     final level = _phase == _Phase.playing ? _runLevel : _ladder.level;
-    final steps = kqLessonForLevel(
-      corpus,
-      _mode,
-      level,
-      seed: widget.seed ?? level * 131 + _starts,
-    );
+    // В пилоте разбор показывает отдельную позицию, которой нет в партии.
+    // Обычный разбор своего подхода по-прежнему делает его учебным.
+    final starterExample = _phase == _Phase.config && _starter(level);
+    final steps = starterExample
+        ? (_mode == KqMode.queens
+              ? queensLessonSteps(queensStarterExample)
+              : tourLessonSteps(tourStarterExample))
+        : kqLessonForLevel(
+            corpus,
+            _mode,
+            level,
+            seed: widget.seed ?? level * 131 + _starts,
+          );
     if (steps.isEmpty) return;
-    LessonUsed.mark();
+    if (!starterExample) LessonUsed.mark();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LessonPlayerScreen(

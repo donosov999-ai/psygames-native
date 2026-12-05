@@ -101,6 +101,12 @@ void main() {
       find.textContaining('${L.t('label_level_short')} 2'),
       findsOneWidget,
     );
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(solitaireStep(2).pieces, solitaireStep(1).pieces);
+    expect(solitaireStep(2).band, 1);
+    await solve(tester, solitaireDeckFor(corpus, 2, seed: 5).first.board);
+    expect(text(tester, 'sol-verdict'), '✓');
   });
 
   testWidgets('тупик: доска говорит «тупик», «Заново» возвращает расстановку', (
