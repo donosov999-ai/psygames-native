@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# psygames-local-gate · VER 2 · 05.12.2026 · Claude·MAC (psygames-claude-mac)
+# psygames-local-gate · VER 3 · 06.12.2026 · Claude·MAC (psygames-claude-mac)
 # Автор: Denis Onosov (ODV999) · ⚠️ Информация конфиденциальная
 #
 # ЛОКАЛЬНЫЙ ГЕЙТ ПЕРЕД PUSH — те же проверки, что в CI, но только по изменённому.
@@ -129,6 +129,22 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
       hits="$(grep -rlF "$b" flutter/test --include='*_test.dart' 2>/dev/null)"
       [ "$(printf '%s\n' "$hits" | grep -c .)" -le "$NAME_CAP" ] && printf '%s\n' "$hits" | sed 's#^flutter/##' >> "$FLIST"
     done < <(grep -E '^(flutter/(lib|assets)|frontend/src)/' "$CHANGED")
+    # Имя файла (screen.dart) почти всегда шире NAME_CAP и выбор не расширяет. Поэтому ещё:
+    # (а) пробы, импортирующие изменённую папку игры/модуля целиком (≤ IMPORT_CAP);
+    while read -r d; do
+      hits="$(grep -rlE "(lib|package:[a-z_]+)/${d#flutter/lib/}/" flutter/test --include='*_test.dart' 2>/dev/null)"
+      [ "$(printf '%s\n' "$hits" | grep -c .)" -le "$IMPORT_CAP" ] && printf '%s\n' "$hits" | sed 's#^flutter/##' >> "$FLIST"
+    done < <(grep -E '^flutter/lib/.+/' "$CHANGED" | sed 's#/[^/]*$##' | sort -u)
+    # (б) гейты-сканеры всего lib/ (канон каркаса, зашитый текст, долг) — при любой правке lib/.
+    #     Без них 05.12.2026 #549 прошёл локально и упал в CI на 4 таких гейтах.
+    if has '^flutter/lib/'; then
+      grep -rlE "Directory\(['\"](\.\./)?lib|listSync\(recursive" flutter/test --include='*_test.dart' \
+        | sed 's#^flutter/##' >> "$FLIST"
+    fi
+    # (в) переписи по всем играм (support/hub_routes.dart: разбор, итог, маршруты) — при правке игр.
+    if has '^flutter/lib/games/'; then
+      grep -rlE "support/hub_routes\.dart" flutter/test --include='*_test.dart' | sed 's#^flutter/##' >> "$FLIST"
+    fi
     sort -u "$FLIST" > "$FLIST.u"; N="$(wc -l < "$FLIST.u" | tr -d ' ')"
     if [ "$N" -gt 0 ]; then
       step "Flutter — затронутые пробы ($N)" flutter flutter test -j "$((CORES > 4 ? CORES - 3 : 2))" $(tr '\n' ' ' < "$FLIST.u")
