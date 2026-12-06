@@ -117,7 +117,7 @@ class _OspanScreenState extends State<OspanScreen> {
     if (mounted && choice == 'demo') {
       await openDemoLesson(context, title: _title, trials: _demoTrials());
     } else if (mounted && choice == 'practice') {
-      final begin = await showDialog<bool>(
+      final begin = await showPracticeDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (_) => _OspanIntro(pool: _pool),
@@ -551,7 +551,7 @@ class _OspanIntroState extends State<_OspanIntro> {
       ],
     };
     return AlertDialog(
-      title: Text(L.t('teachTitle')),
+      title: Text(L.t('abName_practice_run')),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ...body,

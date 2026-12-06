@@ -148,22 +148,12 @@ class _StroopScreenState extends State<StroopScreen> {
     }
     if (_introOpen) return;
     _introOpen = true;
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(L.t('teachButton')),
-        content: Text(L.t('abilityPracticeNote')),
-        actions: [
-          TextButton(key: const Key('stroop-demo-option'), onPressed: () => Navigator.pop(context, 'demo'), child: Text(L.t('teachTitle'))),
-          FilledButton(key: const Key('stroop-practice-option'), onPressed: () => Navigator.pop(context, 'practice'), child: Text(L.t('abName_practice_run'))),
-        ],
-      ),
-    );
+    final choice = await askDemoOrPractice(context, 'stroop');
     if (!mounted) { _introOpen = false; return; }
     if (choice == 'demo') {
       await openDemoLesson(context, title: L.t('stroop'), trials: _demoTrials());
     } else if (choice == 'practice') {
-      final completed = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _StroopIntro(palette: _game!.palette));
+      final completed = await showPracticeDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _StroopIntro(palette: _game!.palette));
       if (mounted && completed == true) _start();
     }
     _introOpen = false;
@@ -687,7 +677,7 @@ class _StroopIntroState extends State<_StroopIntro> {
     final word = palette[(step + 1) % palette.length];
     final conflict = step >= 3;
     return AlertDialog(
-      title: Text(L.t('teachTitle')),
+      title: Text(L.t('abName_practice_run')),
       content: SingleChildScrollView(
         child: Column(
         mainAxisSize: MainAxisSize.min,

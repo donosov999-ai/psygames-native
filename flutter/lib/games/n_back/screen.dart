@@ -257,7 +257,7 @@ class _NBackScreenState extends State<NBackScreen> {
     if (mounted && choice == 'demo') {
       await openDemoLesson(context, title: L.t('nBack'), trials: trials);
     } else if (mounted && choice == 'practice') {
-      final begin = await showDialog<bool>(
+      final begin = await showPracticeDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (_) => const _NBackIntro(),
@@ -929,7 +929,7 @@ class _NBackIntroState extends State<_NBackIntro> {
       );
     }
     return AlertDialog(
-      title: Text(L.t('teachTitle')),
+      title: Text(L.t('abName_practice_run')),
       content: SizedBox(
         width: 280,
         child: Column(mainAxisSize: MainAxisSize.min, children: [

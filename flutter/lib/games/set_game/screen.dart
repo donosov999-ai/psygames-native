@@ -286,7 +286,7 @@ class _SetGameScreenState extends State<SetGameScreen> {
     if (mounted && choice == 'demo') {
       await openDemoLesson(context, title: L.t('setGame'), trials: _demoTrials());
     } else if (mounted && choice == 'practice') {
-      final begin = await showDialog<bool>(
+      final begin = await showPracticeDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (_) => const _SetIntro(),
@@ -460,7 +460,7 @@ class _SetIntroState extends State<_SetIntro> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(_playing ? L.t('teachTitle') : L.t('setExampleTitle')),
+    title: Text(_playing ? L.t('abName_practice_run') : L.t('setExampleTitle')),
     content: SizedBox(
       width: 320,
       child: Column(

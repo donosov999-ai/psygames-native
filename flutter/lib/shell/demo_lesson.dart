@@ -3,6 +3,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'aurora_scope.dart';
 
 import 'l10n.dart';
 import 'lesson.dart';
@@ -251,7 +252,7 @@ Future<void> openDemoLesson(
 /// диалогом, вне лестницы и сохранений. Ключи кнопок: `<game>-demo-option` /
 /// `<game>-practice-option`. Ответ: 'demo', 'practice' или null (закрыли).
 Future<String?> askDemoOrPractice(BuildContext context, String game) =>
-    showDialog<String>(
+    showPracticeDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(L.t('teachButton')),
@@ -270,6 +271,22 @@ Future<String?> askDemoOrPractice(BuildContext context, String game) =>
         ],
       ),
     );
+
+/// Окно мягкого старта — в теме РАМКИ игры (как шапка и пауза), а не поля. Поле у части
+/// игр ещё классическое, и без этого окно над одинаковой рамкой выходило то белым, то
+/// сиреневым (кадры 06.12.2026: Шульте/SET против OSpan/N-back). Вне «Авроры» — тема поля.
+Future<T?> showPracticeDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+}) {
+  final frame = AuroraFrame.of(context);
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    builder: (c) => frame == null ? builder(c) : Theme(data: frame, child: Builder(builder: builder)),
+  );
+}
 
 /// Последний шаг пробного захода: «Закрыть» (false) · «Ещё раз» · «Начать» (true).
 List<Widget> practiceFinishActions(

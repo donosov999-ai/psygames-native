@@ -373,7 +373,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
     if (mounted && choice == 'demo') {
       await openDemoLesson(context, title: _title, trials: _demoTrials());
     } else if (mounted && choice == 'practice') {
-      final begin = await showDialog<bool>(
+      final begin = await showPracticeDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (_) => const _SchulteIntro(),
@@ -1280,7 +1280,7 @@ class _SchulteIntroState extends State<_SchulteIntro> {
   Widget build(BuildContext context) {
     final last = _step == 1;
     return AlertDialog(
-      title: Text(L.t('teachTitle')),
+      title: Text(L.t('abName_practice_run')),
       content: SizedBox(
         width: 300,
         child: Column(

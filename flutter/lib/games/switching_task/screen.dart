@@ -192,22 +192,12 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
     }
     if (_introOpen) return;
     _introOpen = true;
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(L.t('teachButton')),
-        content: Text(L.t('abilityPracticeNote')),
-        actions: [
-          TextButton(key: const Key('switching-demo-option'), onPressed: () => Navigator.pop(context, 'demo'), child: Text(L.t('teachTitle'))),
-          FilledButton(key: const Key('switching-practice-option'), onPressed: () => Navigator.pop(context, 'practice'), child: Text(L.t('abName_practice_run'))),
-        ],
-      ),
-    );
+    final choice = await askDemoOrPractice(context, 'switching');
     if (!mounted) { _introOpen = false; return; }
     if (choice == 'demo') {
       await openDemoLesson(context, title: L.t('switchingTask'), trials: _demoTrials());
     } else if (choice == 'practice') {
-      final completed = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _SwitchingIntro(mode: _mode));
+      final completed = await showPracticeDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _SwitchingIntro(mode: _mode));
       if (mounted && completed == true) _start();
     }
     _introOpen = false;
@@ -711,7 +701,7 @@ class _SwitchingIntroState extends State<_SwitchingIntro> {
     final meta = taskMeta(widget.mode, idx);
     final left = judgeLeft(widget.mode, idx, nums[step], letters[step]);
     return AlertDialog(
-      title: Text(L.t('teachTitle')),
+      title: Text(L.t('abName_practice_run')),
       content: SingleChildScrollView(
         child: Column(
         mainAxisSize: MainAxisSize.min,
