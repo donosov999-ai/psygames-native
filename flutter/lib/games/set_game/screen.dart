@@ -270,7 +270,31 @@ class _SetGameScreenState extends State<SetGameScreen> {
     ];
   }
 
-  void _openLesson() => openDemoLesson(context, title: L.t('setGame'), trials: _demoTrials());
+  bool _introOpen = false;
+
+  /// Мягкий старт: на первом уровне «Урок» с главной игры предлагает пробный заход —
+  /// пример тройки и стол из шести карт в диалоге, без лестницы и сохранений.
+  Future<void> _openLesson() async {
+    final canPractice = _phase == _Phase.setup && !GamePreset.isPreset && _ladder.level == 1;
+    if (!canPractice) {
+      await openDemoLesson(context, title: L.t('setGame'), trials: _demoTrials());
+      return;
+    }
+    if (_introOpen) return;
+    _introOpen = true;
+    final choice = await askDemoOrPractice(context, 'set');
+    if (mounted && choice == 'demo') {
+      await openDemoLesson(context, title: L.t('setGame'), trials: _demoTrials());
+    } else if (mounted && choice == 'practice') {
+      final begin = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const _SetIntro(),
+      );
+      if (mounted && begin == true) setState(_begin);
+    }
+    _introOpen = false;
+  }
 
   Widget _setup() {
     final level = _ladder.level;
@@ -392,6 +416,89 @@ class _SetGameScreenState extends State<SetGameScreen> {
         next: _nextLevel,
         settings: () => _restart(),
       );
+}
+
+/// Пробный заход: сначала тройка, где отличается только число фигур, затем
+/// стол из шести карт с одной тройкой. Лестница и сохранения не трогаются.
+class _SetIntro extends StatefulWidget {
+  const _SetIntro();
+  @override
+  State<_SetIntro> createState() => _SetIntroState();
+}
+
+class _SetIntroState extends State<_SetIntro> {
+  static const _example = [
+    SetCard(shape: 'circle', fill: 'solid', color: 'red', count: 1),
+    SetCard(shape: 'circle', fill: 'solid', color: 'red', count: 2),
+    SetCard(shape: 'circle', fill: 'solid', color: 'red', count: 3),
+  ];
+  static const _board = [
+    SetCard(shape: 'circle', fill: 'solid', color: 'red', count: 1),
+    SetCard(shape: 'square', fill: 'striped', color: 'green', count: 1),
+    SetCard(shape: 'circle', fill: 'solid', color: 'red', count: 2),
+    SetCard(shape: 'triangle', fill: 'open', color: 'purple', count: 2),
+    SetCard(shape: 'circle', fill: 'solid', color: 'red', count: 3),
+    SetCard(shape: 'square', fill: 'open', color: 'red', count: 3),
+  ];
+  bool _playing = false, _won = false, _wrong = false;
+  final _picked = <int>[];
+
+  void _tap(int index) {
+    if (_won) return;
+    setState(() {
+      _wrong = false;
+      if (_picked.remove(index)) return;
+      _picked.add(index);
+      if (_picked.length < 3) return;
+      _won = isSet(_board[_picked[0]], _board[_picked[1]], _board[_picked[2]]);
+      if (!_won) {
+        _picked.clear();
+        _wrong = true;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_playing ? L.t('teachTitle') : L.t('setExampleTitle')),
+    content: SizedBox(
+      width: 320,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(_playing ? L.t('setHint') : L.t('setGameDesc'), textAlign: TextAlign.center),
+          if (_wrong) Text(L.t('incorrect'), key: const Key('set-intro-wrong')),
+          if (_won) Text(L.t('done'), key: const Key('set-intro-done')),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: _playing ? 260 : 130,
+            child: _Table(
+              board: _playing ? _board : _example,
+              picked: _playing ? _picked : const [0, 1, 2],
+              right: _won || !_playing ? true : null,
+              height: _playing ? 260 : 130,
+              onTap: _playing ? _tap : null,
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: _won
+        ? practiceFinishActions(context, 'set', onRepeat: () => setState(() {
+            _playing = false;
+            _won = false;
+            _picked.clear();
+          }))
+        : _playing
+        ? null
+        : [
+            FilledButton(
+              key: const Key('set-intro-next'),
+              onPressed: () => setState(() => _playing = true),
+              child: Text(L.t('abName_practice_run')),
+            ),
+          ],
+  );
 }
 
 /// Стол: двенадцать карт в три колонки, размер — от высоты, которую дал каркас.

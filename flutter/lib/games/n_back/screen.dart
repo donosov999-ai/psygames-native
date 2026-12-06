@@ -237,6 +237,36 @@ class _NBackScreenState extends State<NBackScreen> {
     _startedAt = null;
   }
 
+  bool _introOpen = false;
+
+  /// Мягкий старт: на первом уровне обычного режима «Урок» предлагает пробный
+  /// заход — сетка 3×3, «1 шаг назад», в своём темпе, в диалоге. Партия по
+  /// «Начать» раздаётся как раньше: обучалка её не подменяет.
+  Future<void> _openLesson({required List<DemoTrial> trials}) async {
+    final plain = !(_shapePractice || _colorPractice || _multiPractice || _crossPractice ||
+        _reversePractice || _countPractice || _arithmeticPractice || _selfPaced);
+    final canPractice = plain && _phase == NbPhase.ready && !GamePreset.isPreset &&
+        _ladder.level == 1;
+    if (!canPractice) {
+      await openDemoLesson(context, title: L.t('nBack'), trials: trials);
+      return;
+    }
+    if (_introOpen) return;
+    _introOpen = true;
+    final choice = await askDemoOrPractice(context, 'nb');
+    if (mounted && choice == 'demo') {
+      await openDemoLesson(context, title: L.t('nBack'), trials: trials);
+    } else if (mounted && choice == 'practice') {
+      final begin = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const _NBackIntro(),
+      );
+      if (mounted && begin == true) _start();
+    }
+    _introOpen = false;
+  }
+
   void _start() {
     if (_phase != NbPhase.ready || _game == null) return;
     setState(() => _phase = NbPhase.playing);
@@ -462,7 +492,7 @@ class _NBackScreenState extends State<NBackScreen> {
       startAction: home ? GameStartAction(onTap: _start) : null,
       levelRule: _shapePractice || _colorPractice || _multiPractice || _crossPractice || _reversePractice || _countPractice || _arithmeticPractice || _selfPaced ? null : LevelRuleSpot(gameId: 'n_back', level: _ladder.level, state: widget.state, calm: calm),
       title: L.t('nBack'),
-      onLesson: () => openDemoLesson(context, title: L.t('nBack'), trials: _arithmeticPractice ? nBackArithmeticLessonTrials(_strings) : _countPractice ? nBackCountLessonTrials(_strings) : _shapePractice ? nBackShapeLessonTrials(_strings) : _colorPractice ? nBackColorLessonTrials(_strings) : _multiPractice ? nBackMultiLessonTrials(_strings) : _crossPractice ? nBackCrossLessonTrials(_strings) : _reversePractice ? nBackReverseLessonTrials(_strings) : nBackLessonTrials(gridSize: g.gridSize)),
+      onLesson: () => _openLesson(trials: _arithmeticPractice ? nBackArithmeticLessonTrials(_strings) : _countPractice ? nBackCountLessonTrials(_strings) : _shapePractice ? nBackShapeLessonTrials(_strings) : _colorPractice ? nBackColorLessonTrials(_strings) : _multiPractice ? nBackMultiLessonTrials(_strings) : _crossPractice ? nBackCrossLessonTrials(_strings) : _reversePractice ? nBackReverseLessonTrials(_strings) : nBackLessonTrials(gridSize: g.gridSize)),
       hud: [
         // Aurora renders its HUD directly, so include the shared practice label
         // with priority over optional counters on narrow screens.
@@ -858,6 +888,85 @@ class _ArithmeticReview extends StatelessWidget {
     ),
     FilledButton(onPressed: onAgain, child: Text(L.t('restart'))),
   ])));
+}
+
+/// Пробный заход «1 шаг назад»: клетки идут в своём темпе, на каждой (кроме
+/// первой) — «совпадение» или «нет». Ошибка не двигает шаг. Без лестницы и сохранений.
+class _NBackIntro extends StatefulWidget {
+  const _NBackIntro();
+  @override
+  State<_NBackIntro> createState() => _NBackIntroState();
+}
+
+class _NBackIntroState extends State<_NBackIntro> {
+  static const _cells = [4, 4, 7, 2, 2, 8, 1, 1];
+  int _i = 0;
+  bool _wrong = false;
+
+  bool get _finished => _i >= _cells.length;
+
+  void _answer(bool? match) {
+    if (_i > 0 && match != (_cells[_i] == _cells[_i - 1])) {
+      setState(() => _wrong = true);
+      return;
+    }
+    setState(() {
+      _wrong = false;
+      _i++;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_finished) {
+      return AlertDialog(
+        title: Text('${L.t('level')} 1'),
+        content: Text(L.f('nBackMatchWhenSame', {'match': L.t('match')})),
+        actions: practiceFinishActions(context, 'nb', onRepeat: () => setState(() {
+          _i = 0;
+          _wrong = false;
+        })),
+      );
+    }
+    return AlertDialog(
+      title: Text(L.t('teachTitle')),
+      content: SizedBox(
+        width: 280,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const _DepthRule(steps: 1),
+          NbGrid(key: const Key('nb-intro-grid'), side: 200, gridSize: 3, lit: _cells[_i]),
+          const SizedBox(height: 8),
+          Text(
+            _i == 0 ? L.t('rememberLast') : L.f('nBackMatchWhenSame', {'match': L.t('match')}),
+            key: const Key('nb-intro-instruction'),
+            textAlign: TextAlign.center,
+          ),
+          Text('${_i + 1}/${_cells.length}', key: const Key('nb-intro-step')),
+          if (_wrong) Text(L.t('incorrect'), key: const Key('nb-intro-wrong')),
+        ]),
+      ),
+      actions: _i == 0
+          ? [
+              FilledButton(
+                key: const Key('nb-intro-go'),
+                onPressed: () => _answer(null),
+                child: Text(L.t('eyeStereoNext')),
+              ),
+            ]
+          : [
+              FilledButton(
+                key: const Key('nb-intro-no'),
+                onPressed: () => _answer(false),
+                child: Text(L.t('no')),
+              ),
+              FilledButton(
+                key: const Key('nb-intro-match'),
+                onPressed: () => _answer(true),
+                child: Text(L.t('match')),
+              ),
+            ],
+    );
+  }
 }
 
 class _Playing extends StatelessWidget {
