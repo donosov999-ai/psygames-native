@@ -245,3 +245,50 @@ Future<void> openDemoLesson(
     ),
   ));
 }
+
+/// Мягкий старт (как у «Струпа» и «Переключения»): «Урок» на первом уровне спрашивает,
+/// что открыть — разбор по шагам или пробный заход. Пробный заход рисует сама игра
+/// диалогом, вне лестницы и сохранений. Ключи кнопок: `<game>-demo-option` /
+/// `<game>-practice-option`. Ответ: 'demo', 'practice' или null (закрыли).
+Future<String?> askDemoOrPractice(BuildContext context, String game) =>
+    showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(L.t('teachButton')),
+        content: Text(L.t('abilityPracticeNote')),
+        actions: [
+          TextButton(
+            key: Key('$game-demo-option'),
+            onPressed: () => Navigator.pop(context, 'demo'),
+            child: Text(L.t('teachTitle')),
+          ),
+          FilledButton(
+            key: Key('$game-practice-option'),
+            onPressed: () => Navigator.pop(context, 'practice'),
+            child: Text(L.t('abName_practice_run')),
+          ),
+        ],
+      ),
+    );
+
+/// Последний шаг пробного захода: «Закрыть» (false) · «Ещё раз» · «Начать» (true).
+List<Widget> practiceFinishActions(
+  BuildContext context,
+  String game, {
+  required VoidCallback onRepeat,
+}) => [
+  TextButton(
+    onPressed: () => Navigator.of(context).pop(false),
+    child: Text(L.t('close')),
+  ),
+  TextButton(
+    key: Key('$game-intro-repeat'),
+    onPressed: onRepeat,
+    child: Text(L.t('retry')),
+  ),
+  FilledButton(
+    key: Key('$game-intro-begin'),
+    onPressed: () => Navigator.of(context).pop(true),
+    child: Text(L.t('start')),
+  ),
+];

@@ -96,6 +96,9 @@ void main() {
     await open(tester);
     await tester.tap(find.byKey(const Key('game-lesson')));
     await tester.pumpAndSettle();
+    // Уровень 1: «Урок» сначала спрашивает — разбор или пробный заход (мягкий старт).
+    await tester.tap(find.byKey(const Key('schulte-demo-option')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('lesson-close')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('game-start')));
