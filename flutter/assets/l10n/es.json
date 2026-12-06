@@ -2445,6 +2445,8 @@
 "schulteTableDesc":"Encuentra los números del 1 al N",
 "score":"Puntuación",
 "scoreBestAvg":"Puntos — récord {best} · ⌀ {avg}",
+"screenFullscreen":"Pantalla completa",
+"screenStandard":"Pantalla normal",
 "scriptCyrillic":"Cirílico",
 "scriptDevanagari":"Devanagari",
 "scriptDigits":"Dígitos",

@@ -38,6 +38,7 @@ import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_pet.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_screen_mode.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/hub_mode_home.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
@@ -405,6 +406,9 @@ void main() {
     testWidgets('учебка (шапочка → урок): $route', (t) async {
       expect(buildable, isTrue, reason: '$route: нет нативного экрана');
       final state = await boot(t);
+      // Адрес игры не выставляем: с ним всплывает первое знакомство и закрывает шапку.
+      // Без адреса каркас берёт режим, объявленный игрой (полный экран у раннера).
+      GameScreenMode.debugReset();
       // Урок живёт в шапке ИГРЫ, поэтому открываем сразу поле (auto=1).
       GamePreset.set({
         ...uri.queryParameters,
@@ -418,6 +422,17 @@ void main() {
           home: AuroraGameScope(route: route, child: gameScreen(state, route)),
         ),
       );
+      // Полный экран (решение Дениса 06.12): шапки нет — урок живёт в меню паузы.
+      final fullscreenPause = find
+          .byKey(const Key('field-only-pause'))
+          .hitTestable();
+      if (find.byKey(const Key('game-lesson')).evaluate().isEmpty &&
+          fullscreenPause.evaluate().isNotEmpty) {
+        await t.tap(fullscreenPause.first);
+        for (var j = 0; j < 10; j++) {
+          await t.pump(const Duration(milliseconds: 60));
+        }
+      }
       final help = find.byKey(const Key('game-help-menu')).hitTestable();
       if (help.evaluate().isNotEmpty) {
         await t.tap(help.first);

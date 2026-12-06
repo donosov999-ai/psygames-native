@@ -3211,6 +3211,8 @@ const t: Record<string, string> = {
   "warmupStopKeep": "Weiter aufwärmen",
   "teachTitle": "Schritt-für-Schritt-Erklärung",
   "teachButton": "Erklärung",
+  "screenFullscreen": "Vollbild",
+  "screenStandard": "Normale Ansicht",
   "teachAnagramLook": "Sieh dir zuerst die Buchstaben an. Der seltenste ist hier „{piece}“: nur {n} von {total} Wörtern dieser Länge enthalten ihn. Fang damit an — ein seltener Buchstabe engt die Suche am stärksten ein.",
   "teachAnagramStart": "Setze den Anfang — „{piece}“. So beginnen {n} von {total} Wörtern dieser Länge: ein vertrauter Anfang wird schneller erkannt als ein ganzes Wort.",
   "teachAnagramMiddle": "Die Mitte kommt paarweise — „{piece}“. Ein Paar im Kopf zu behalten ist leichter, als Buchstabe für Buchstabe zu probieren.",

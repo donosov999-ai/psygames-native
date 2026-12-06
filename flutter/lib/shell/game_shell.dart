@@ -14,6 +14,7 @@ import 'game_about.dart';
 import 'game_hud.dart';
 import 'game_pet.dart';
 import 'game_rules.dart';
+import 'game_screen_mode.dart';
 import 'l10n.dart';
 import 'level_rules.dart';
 import 'package:flutter/material.dart';
@@ -261,12 +262,46 @@ class GameShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: GameScreenMode.changes,
+        builder: (context, _, _) => _build(context),
+      );
+
+  /// Игра этого экрана для [GameScreenMode]; `null` — адрес неизвестен (проба без оболочки).
+  static String? get _screenId => GameScreenMode.idOf(GameRules.currentRoute);
+
+  /// Режим переключается только во время самой игры: экран настроек, перерыв и шаг
+  /// зарядки всегда стандартные.
+  bool _canSwitchScreen(BuildContext context) =>
+      _screenId != null && startAction == null && !intermission && WarmupSkipScope.of(context) == null;
+
+  /// Полный экран сейчас: выбор человека для этой игры, иначе умолчание игры ([fieldOnly]).
+  bool _fullscreen(BuildContext context) =>
+      _canSwitchScreen(context) ? (GameScreenMode.choice(_screenId) ?? fieldOnly) : fieldOnly;
+
+  VoidCallback? _fullscreenToggle(BuildContext context) {
+    if (!_canSwitchScreen(context)) return null;
+    final id = _screenId!;
+    final full = _fullscreen(context);
+    return () => GameScreenMode.set(id, fullscreen: !full);
+  }
+
+  /*
+   * 🔴 ДВА РЕЖИМА ЭКРАНА У КАЖДОЙ ИГРЫ (решение Дениса 06.12.2026, [GameScreenMode]).
+   * Игра, объявившая «живу без шапки» ([fieldOnly]), в полном экране идёт прежним путём
+   * «только поле». Остальные в полном экране теряют шапку и показатели, но держат свои
+   * кнопки внизу: без них в судоку не поставить цифру. Урок и возврат — в паузе.
+   */
+  Widget _build(BuildContext context) {
     feedbackState = _feedbackState();
     final warmupSkip = WarmupSkipScope.of(context);
+    GameScreenMode.ensureLoaded().ignore();
+    final full = _fullscreen(context);
+    final fieldOnlyNow = fieldOnly && full;
+    final immersive = !fieldOnly && full;
     // «Об игре» в паузе берёт таблицу из ассета — загрузить заранее, к нажатию паузы она готова.
     GameAboutData.ensureLoaded().ignore();
-    if (fieldOnly && fieldOnlyPauseBottom) {
+    if (fieldOnlyNow && fieldOnlyPauseBottom) {
       // Поле до краёв экрана (раннер: дорога под строкой статуса и полоской «домой»), пауза — в
       // безопасной зоне. Отступы для своих надписей игра берёт из MediaQuery.paddingOf.
       final content = Stack(children: [
@@ -287,7 +322,7 @@ class GameShell extends StatelessWidget {
         )),
       );
     }
-    if (fieldOnly) {
+    if (fieldOnlyNow) {
       final content = SafeArea(
         child: Stack(children: [
           Positioned.fill(
@@ -325,9 +360,11 @@ class GameShell extends StatelessWidget {
           onLesson: intermission ? null : onLesson,
           onLevelMap: _levelMapEntry(context),
           onFeedback: intermission ? null : GameExit.feedback,
+          onFullscreen: _fullscreenToggle(context),
           levelRuleTitle: hasRule ? L.t(LevelRules.textKey(spot.gameId, ruleKey, 'title')) : null,
           onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
         ),
+        immersive: immersive,
       );
       final dark = frame.brightness == Brightness.dark;
       final profileColor = profilePlaySurface
@@ -346,7 +383,7 @@ class GameShell extends StatelessWidget {
     }
     final body = Column(
           children: [
-            _Header(
+            if (!immersive) _Header(
               title: title,
               // Кнопка в шапке есть ВСЕГДА: раздел уточняет, куда вести, но не
               // решает, можно ли уйти. См. `_leave`.
@@ -367,10 +404,11 @@ class GameShell extends StatelessWidget {
               // Отзыв из игры — значком в шапке, а не только пунктом паузы (задача e780e5b0):
               // нативная игра закрывает плавающую веб-кнопку, и 2.56.11 не давал написать вовсе.
               onFeedback: intermission ? null : GameExit.feedback,
+              onFullscreen: _fullscreenToggle(context),
               levelRuleTitle: hasRule ? L.t(LevelRules.textKey(spot.gameId, ruleKey, 'title')) : null,
               onLevelRule: hasRule ? () => showLevelRule(context, spot.gameId, ruleKey) : null,
             ),
-            _practiceHud(),
+            if (!immersive) _practiceHud(),
             _headerProgress(context),
             Expanded(
               // Ключ нужен пробам: по нему меряется, вписалась ли доска в поле.
@@ -409,11 +447,18 @@ class GameShell extends StatelessWidget {
     // 🔴 ОДИН ЖУК bugFX НА ЭКРАН (канон §bugFX, решение Дениса 04.11): в игре — кнопкой в шапке,
     // как в «Авроре»; плавающая здесь была второй (Classic — шаблон по умолчанию). Плавающая
     // остаётся только у экрана «только поле», где шапки нет.
+    // Полный экран у обычной игры: шапки нет — пауза плавает над полем справа сверху.
+    final classicBody = immersive
+        ? Stack(children: [
+            Positioned.fill(child: body),
+            Positioned(top: 8, right: 12, child: _fieldOnlyPause(context)),
+          ])
+        : body;
     return Scaffold(
       body: _withAnswerFeedback(DecoratedBox(
         decoration: fieldBackground ?? const BoxDecoration(),
         child: SafeArea(
-          child: spot == null ? body : LevelRuleWatcher(spot: spot, child: body),
+          child: spot == null ? classicBody : LevelRuleWatcher(spot: spot, child: classicBody),
         ),
       )),
     );
@@ -636,13 +681,13 @@ class GameShell extends StatelessWidget {
    * Рамка — в теме [frame], поле и клавиатура — в своей (классической, пока маршрут
    * не в [auroraReadyRoutes]), поэтому у поля и свой фон.
    */
-  Widget _auroraBody(BuildContext context, ThemeData frame, Widget header) {
+  Widget _auroraBody(BuildContext context, ThemeData frame, Widget header, {bool immersive = false}) {
     Widget chrome(Widget w) => Theme(data: frame, child: w);
     final transparent = auroraTransparentField || profilePlaySurface || fieldBackground != null;
     final skip = WarmupSkipScope.of(context);
-    return Column(children: [
-      chrome(header),
-      if (hud.isNotEmpty || hudTrailing != null)
+    final column = Column(children: [
+      if (!immersive) chrome(header),
+      if (!immersive && (hud.isNotEmpty || hudTrailing != null))
         chrome(GameHud(items: hud, aurora: true, trailing: hudTrailing)),
       chrome(_headerProgress(context)),
       Expanded(
@@ -666,6 +711,12 @@ class GameShell extends StatelessWidget {
         jewelPause: auroraJewelPause,
         start: startAction,
       )),
+    ]);
+    // Полный экран без своей паузы внизу: пауза плавает над полем — иначе из игры не выйти.
+    if (!immersive || allowPause) return column;
+    return Stack(children: [
+      Positioned.fill(child: column),
+      Positioned(top: 8, right: 12, child: _fieldOnlyPause(context)),
     ]);
   }
 
@@ -815,6 +866,24 @@ class GameShell extends StatelessWidget {
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: restart),
       ...pauseActions.where((a) => !(restart != null && ownedWarmup && _isRestart(a))),
       ..._levelActions(context, restart),
+      // Полный экран: шапки с шапочкой нет — урок и возврат к каркасу живут в паузе
+      // (решение Дениса 06.12.2026). Правила пауза показывает и так.
+      if (_fullscreen(context)) ...[
+        if (onLesson case final lesson? when !intermission)
+          PauseAction(
+            key: const Key('game-lesson'),
+            label: L.t('teachButton'),
+            icon: Icons.school_outlined,
+            onPressed: lesson,
+          ),
+        if (_fullscreenToggle(context) case final toStandard?)
+          PauseAction(
+            key: const Key('game-screen-standard'),
+            label: L.t('screenStandard'),
+            icon: Icons.fullscreen_exit_rounded,
+            onPressed: toStandard,
+          ),
+      ],
     ];
     Navigator.of(context).push(MaterialPageRoute<void>(
       // Пауза — страница ПОВЕРХ игры: пока она видна, часы и таймеры партии стоят
@@ -991,7 +1060,7 @@ class _PauseScreen extends StatelessWidget {
                         button(a.label, a.icon, () {
                           Navigator.of(context).pop();
                           a.onPressed();
-                        }),
+                        }, key: a.key),
                       // Шаг назад: туда, откуда пришли, — в развилку раздела.
                       button(L.t('pauseExitGame'), Icons.exit_to_app, () {
                         Navigator.of(context).pop();
@@ -1114,7 +1183,7 @@ extension on _PauseScreen {
                   ]),
                 )
             else
-              for (final a in group) row(a.label, a.icon, () => leaveWith(a.onPressed)),
+              for (final a in group) row(a.label, a.icon, () => leaveWith(a.onPressed), key: a.key),
         ];
 
     return Scaffold(
@@ -1422,8 +1491,11 @@ class _AuroraPauseRulesState extends State<_AuroraPauseRules> {
 }
 
 class PauseAction {
-  const PauseAction({required this.label, required this.icon, required this.onPressed, this.group});
+  const PauseAction({required this.label, required this.icon, required this.onPressed, this.group, this.key});
   final String label;
+
+  /// Ключ строки в паузе — для проб (например, `game-lesson` в полном экране).
+  final Key? key;
   final IconData icon;
   final VoidCallback onPressed;
 
@@ -1443,12 +1515,14 @@ class _Header extends StatelessWidget {
     this.onLevelRule,
     this.levelRuleTitle,
     this.onFeedback,
+    this.onFullscreen,
   });
   final String title;
   final VoidCallback? onBack;
   final VoidCallback? onRules;
   final VoidCallback? onLesson;
   final VoidCallback? onLevelMap;
+  final VoidCallback? onFullscreen;
   final VoidCallback? onPause;
   final VoidCallback? onLevelRule;
   final String? levelRuleTitle;
@@ -1505,6 +1579,13 @@ class _Header extends StatelessWidget {
                 onPressed: onLevelMap,
                 icon: const Icon(Icons.map_outlined),
                 tooltip: L.t('levelMap'),
+              ),
+            if (onFullscreen != null)
+              IconButton(
+                key: const Key('game-fullscreen'),
+                onPressed: onFullscreen,
+                icon: const Icon(Icons.fullscreen_rounded),
+                tooltip: L.t('screenFullscreen'),
               ),
             if (onFeedback != null)
               GameHeaderBug(onPressed: onFeedback!),
@@ -1641,8 +1722,10 @@ class _AuroraHeader extends StatelessWidget {
     this.onLevelRule,
     this.levelRuleTitle,
     this.onFeedback,
+    this.onFullscreen,
   });
   final String title;
+  final VoidCallback? onFullscreen;
   final VoidCallback onBack;
   final VoidCallback? onRules;
   final VoidCallback? onLesson;
@@ -1699,6 +1782,9 @@ class _AuroraHeader extends StatelessWidget {
             action(Icons.map_outlined, L.t('levelMap'), onLevelMap!,
                 key: const Key('game-level-map')),
         ],
+        if (onFullscreen != null)
+          action(Icons.fullscreen_rounded, L.t('screenFullscreen'), onFullscreen!,
+              key: const Key('game-fullscreen'), glyphSize: 30),
         if (onFeedback != null) GameHeaderBug(onPressed: onFeedback!),
       ]),
     );

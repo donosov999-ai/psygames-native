@@ -2445,6 +2445,8 @@
 "schulteTableDesc":"1부터 N까지 숫자를 찾아요",
 "score":"점수",
 "scoreBestAvg":"점수 — 최고 {best} · ⌀ {avg}",
+"screenFullscreen":"전체 화면",
+"screenStandard":"일반 화면",
 "scriptCyrillic":"키릴 문자",
 "scriptDevanagari":"데바나가리 문자",
 "scriptDigits":"숫자",

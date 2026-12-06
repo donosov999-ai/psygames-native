@@ -2445,6 +2445,8 @@
 "schulteTableDesc":"1からNまでの数字を探す",
 "score":"スコア",
 "scoreBestAvg":"スコア — ベスト{best} · ⌀ {avg}",
+"screenFullscreen":"全画面",
+"screenStandard":"通常画面",
 "scriptCyrillic":"キリル文字",
 "scriptDevanagari":"デーヴァナーガリー",
 "scriptDigits":"数字",

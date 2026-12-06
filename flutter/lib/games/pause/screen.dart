@@ -31,6 +31,7 @@ import 'package:practice_kit/practice_kit.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/app_haptics.dart';
 import '../../shell/app_theme.dart' show appShellTheme;
+import '../../shell/demo_lesson.dart';
 import '../../shell/audio_host.dart' show appSoundOn;
 import '../../shell/aux_action.dart';
 import '../../shell/aurora_scope.dart' show AuroraFrame;
@@ -1067,6 +1068,19 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     final shell = GameShell(
       title: _eyes ? L.t('eyeGym') : (_breath ? L.t('breathing') : L.t('pause')),
       onBack: _back,
+      // Шапочка у практики (стандарт трёх снимков, 06.12.2026): одна карточка «как это
+      // устроено». Практика без оценок — разбор партию не помечает.
+      onLesson: () => openDemoLesson(
+        context,
+        title: _eyes ? L.t('eyeGym') : (_breath ? L.t('breathing') : L.t('pause')),
+        markRound: false,
+        trials: [
+          DemoTrial(
+            text: '',
+            rule: L.t(_eyes ? 'eyeGymIntroDesc' : (_breath ? 'breathingIntroDesc' : 'pauseIntroDesc')),
+          ),
+        ],
+      ),
       // Карта уровней и «проще / сложнее» каркаса раздают уровень сюда: подход заново на выбранном.
       playLevel: _ladder == null ? null : _playLevel,
       hud: [

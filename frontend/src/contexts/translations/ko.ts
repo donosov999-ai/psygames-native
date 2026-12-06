@@ -3206,6 +3206,8 @@ const t: Record<string, string> = {
   "warmupStopKeep": "워밍업 계속하기",
   "teachTitle": "단계별 풀이",
   "teachButton": "풀이",
+  "screenFullscreen": "전체 화면",
+  "screenStandard": "일반 화면",
   "teachAnagramLook": "먼저 글자를 살펴보세요. 여기서 가장 드문 것은 \"{piece}\"입니다: 이 길이의 {total}개 단어 중 {n}개에만 있습니다. 여기서 시작하세요 — 드문 글자가 검색 범위를 가장 많이 좁힙니다.",
   "teachAnagramStart": "앞부분을 놓습니다 — \"{piece}\". 이 길이의 {total}개 단어 중 {n}개가 이렇게 시작합니다: 익숙한 시작은 단어 전체보다 빨리 알아봅니다.",
   "teachAnagramMiddle": "가운데는 두 글자씩 — \"{piece}\". 한 쌍을 기억하는 편이 한 글자씩 시도하는 것보다 쉽습니다.",

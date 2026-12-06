@@ -3206,6 +3206,8 @@ const t: Record<string, string> = {
   "warmupStopKeep": "Continuer l’échauffement",
   "teachTitle": "Explication pas à pas",
   "teachButton": "Explication",
+  "screenFullscreen": "Plein écran",
+  "screenStandard": "Écran normal",
   "teachAnagramLook": "Regarde d’abord les lettres. La plus rare ici est « {piece} » : seuls {n} des {total} mots de cette longueur la contiennent. Commence par elle : une lettre rare réduit la recherche plus que tout.",
   "teachAnagramStart": "Pose le début — « {piece} ». {n} des {total} mots de cette longueur commencent ainsi : un début connu se reconnaît plus vite qu’un mot entier.",
   "teachAnagramMiddle": "Ajoute le milieu deux lettres à la fois — « {piece} ». Garder une paire en tête est plus simple que d’essayer lettre par lettre.",

@@ -1322,6 +1322,8 @@ const translations: Translations = {
    */
   teachTitle: { ru: 'Разбор по шагам', en: 'Step-by-step walkthrough' },
   teachButton: { ru: 'Разбор', en: 'Walkthrough' },
+  screenFullscreen: { ru: 'Полный экран', en: 'Full screen' },
+  screenStandard: { ru: 'Обычный экран', en: 'Standard screen' },
   teachStepOf: { ru: 'Шаг {i} из {n}', en: 'Step {i} of {n}' },
   /*
    * 🎓 РАЗБОР ИГР НА РЕАКЦИЮ (24.09.2026). У них нет доски и нет пути к решению: там, где

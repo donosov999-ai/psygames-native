@@ -2445,6 +2445,8 @@
 "schulteTableDesc":"Finde die Zahlen von 1 bis N",
 "score":"Punkte",
 "scoreBestAvg":"Punkte — Rekord {best} · ⌀ {avg}",
+"screenFullscreen":"Vollbild",
+"screenStandard":"Normale Ansicht",
 "scriptCyrillic":"Kyrillisch",
 "scriptDevanagari":"Devanagari",
 "scriptDigits":"Ziffern",

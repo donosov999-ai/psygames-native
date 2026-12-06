@@ -3207,6 +3207,8 @@ const t: Record<string, string> = {
   "warmupStopKeep": "متابعة الإحماء",
   "teachTitle": "شرح خطوة بخطوة",
   "teachButton": "شرح",
+  "screenFullscreen": "ملء الشاشة",
+  "screenStandard": "الشاشة العادية",
   "teachAnagramLook": "انظر إلى الحروف أولًا. أندرها هنا «{piece}»: يوجد في {n} كلمة فقط من {total} بهذا الطول. ابدأ منه — الحرف النادر يضيّق البحث أكثر من غيره.",
   "teachAnagramStart": "ضَع البداية — «{piece}». هكذا تبدأ {n} كلمة من {total} بهذا الطول: البداية المألوفة تُعرَف أسرع من الكلمة كاملة.",
   "teachAnagramMiddle": "أضِف الوسط حرفين معًا — «{piece}». الإمساك بزوج في الذهن أسهل من تجربة حرف بحرف.",

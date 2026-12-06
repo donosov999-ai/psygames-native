@@ -2445,6 +2445,8 @@
 "schulteTableDesc":"Поиск чисел от 1 до N",
 "score":"Счёт",
 "scoreBestAvg":"Очки — рекорд {best} · ⌀ {avg}",
+"screenFullscreen":"Полный экран",
+"screenStandard":"Обычный экран",
 "scriptCyrillic":"Кириллица",
 "scriptDevanagari":"Деванагари",
 "scriptDigits":"Цифры",
