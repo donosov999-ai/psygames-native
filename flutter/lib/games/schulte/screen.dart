@@ -356,6 +356,33 @@ class _SchulteScreenState extends State<SchulteScreen> {
     );
   }
 
+  bool _introOpen = false;
+
+  /// Мягкий старт: на первом уровне «Урок» предлагает пробный заход — две
+  /// маленькие таблицы 3×3 и 4×4 в диалоге, без лестницы и сохранений.
+  Future<void> _openLesson() async {
+    final canPractice = _phase == _Phase.ready && !GamePreset.isPreset &&
+        _mode == _SchulteMode.levels && _ladder.level == 1;
+    if (!canPractice) {
+      await openDemoLesson(context, title: _title, trials: _demoTrials());
+      return;
+    }
+    if (_introOpen) return;
+    _introOpen = true;
+    final choice = await askDemoOrPractice(context, 'schulte');
+    if (mounted && choice == 'demo') {
+      await openDemoLesson(context, title: _title, trials: _demoTrials());
+    } else if (mounted && choice == 'practice') {
+      final begin = await showPracticeDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const _SchulteIntro(),
+      );
+      if (mounted && begin == true) _start();
+    }
+    _introOpen = false;
+  }
+
   void _start() {
     if (_phase != _Phase.ready) return;
     final g = _game!;
@@ -840,8 +867,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
               state: widget.state,
               calm: personalSetup,
             ),
-      onLesson: () =>
-          openDemoLesson(context, title: _title, trials: _demoTrials()),
+      onLesson: _openLesson,
       hudTrailing: showLiveHud
           ? AnswerFeedbackHudCue(feedback: _answerFeedback)
           : null,
@@ -1221,6 +1247,88 @@ class _Cell extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Пробный заход: таблица 3×3, затем 4×4, числа по порядку. Только своя
+/// модель на время диалога — лестница, отчёт и сохранения не трогаются.
+class _SchulteIntro extends StatefulWidget {
+  const _SchulteIntro();
+  @override
+  State<_SchulteIntro> createState() => _SchulteIntroState();
+}
+
+class _SchulteIntroState extends State<_SchulteIntro> {
+  int _step = 0;
+  late SchulteGame _game = _deal();
+
+  SchulteGame _deal() => SchulteGame(
+    level: 1,
+    alphabet: '',
+    override: LevelParams(
+      gridSize: 3 + _step,
+      contentMode: ContentMode.numbers,
+      direction: Direction.forward,
+      colorMode: false,
+      surpriseStart: false,
+      moving: false,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final last = _step == 1;
+    return AlertDialog(
+      title: Text(L.t('abName_practice_run')),
+      content: SizedBox(
+        width: 300,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(L.t('schulteRuleNumFwd'), textAlign: TextAlign.center),
+            Text(
+              L.f('schulteGridSize', {'n': '${_game.size}'}),
+              key: const Key('schulte-intro-size'),
+            ),
+            const SizedBox(height: 8),
+            if (_game.done)
+              Text(L.t('done'), key: const Key('schulte-intro-done'))
+            else
+              Text(
+                L.f('schulteFind', {'x': '${_game.target}'}),
+                key: const Key('schulte-intro-target'),
+              ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 260,
+              child: _SchulteBoard(
+                game: _game,
+                onTap: _game.done
+                    ? null
+                    : (cell) => setState(() => _game.press(cell)),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: !_game.done
+          ? null
+          : last
+          ? practiceFinishActions(context, 'schulte', onRepeat: () => setState(() {
+              _step = 0;
+              _game = _deal();
+            }))
+          : [
+              FilledButton(
+                key: const Key('schulte-intro-next'),
+                onPressed: () => setState(() {
+                  _step = 1;
+                  _game = _deal();
+                }),
+                child: Text(L.t('eyeStereoNext')),
+              ),
+            ],
     );
   }
 }

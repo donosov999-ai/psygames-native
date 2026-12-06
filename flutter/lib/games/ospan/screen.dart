@@ -7,6 +7,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/l10n.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/lesson.dart';
@@ -97,6 +98,38 @@ class _OspanScreenState extends State<OspanScreen> {
       if (!_showHome) _reset();
       _ready = true;
     });
+  }
+
+  bool _introOpen = false;
+
+  /// Мягкий старт: на первом уровне «Урок» с главной игры предлагает пробный заход —
+  /// три коротких захода на 1, 2 и 3 буквы в диалоге, без лестницы и сохранений.
+  /// Партия сама по-прежнему раздаётся сразу по «Начать»: обучалка её не подменяет.
+  Future<void> _openLesson() async {
+    final canPractice = _showHome && !GamePreset.isPreset && _ladder.level == 1;
+    if (!canPractice) {
+      await openDemoLesson(context, title: _title, trials: _demoTrials());
+      return;
+    }
+    if (_introOpen) return;
+    _introOpen = true;
+    final choice = await askDemoOrPractice(context, 'ospan');
+    if (mounted && choice == 'demo') {
+      await openDemoLesson(context, title: _title, trials: _demoTrials());
+    } else if (mounted && choice == 'practice') {
+      final begin = await showPracticeDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _OspanIntro(pool: _pool),
+      );
+      if (mounted && begin == true) {
+        setState(() {
+          _showHome = false;
+          _reset();
+        });
+      }
+    }
+    _introOpen = false;
   }
 
   /// Письменность как в вебе: у русского языка кириллица, иначе латиница.
@@ -232,6 +265,7 @@ class _OspanScreenState extends State<OspanScreen> {
           _showHome = false;
           _reset();
         })),
+        onLesson: _openLesson,
         field: (context, h) => SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
@@ -413,6 +447,140 @@ class _OspanScreenState extends State<OspanScreen> {
         // Итог со счётом и кнопками рисует общий [LevelResult] в поле.
         return const SizedBox.shrink();
     }
+  }
+}
+
+/// Пробный заход: заходы на 1, 2 и 3 буквы. В каждом — уравнение, буква, …,
+/// затем набрать буквы по порядку. Ошибка не двигает шаг, а подсказывает.
+class _OspanIntro extends StatefulWidget {
+  const _OspanIntro({required this.pool});
+  final List<String> pool;
+  @override
+  State<_OspanIntro> createState() => _OspanIntroState();
+}
+
+enum _IntroKind { equation, letter, recall }
+
+class _OspanIntroState extends State<_OspanIntro> {
+  final _input = TextEditingController();
+  late final List<(_IntroKind, int, int)> _steps = [
+    for (var round = 1; round <= 3; round++) ...[
+      for (var i = 0; i < round; i++) ...[
+        (_IntroKind.equation, round, i),
+        (_IntroKind.letter, round, i),
+      ],
+      (_IntroKind.recall, round, round),
+    ],
+  ];
+  int _step = 0;
+  bool _wrong = false;
+
+  bool get _finished => _step >= _steps.length;
+  String _letter(int round, int i) => widget.pool[(round * 3 + i * 5) % widget.pool.length];
+  Equation _equation(int round, int i) => makeEquation(0, false, createRng('ospan-intro-$round-$i'));
+
+  void _next() => setState(() {
+    _wrong = false;
+    _step++;
+  });
+
+  void _answer(bool saidCorrect) {
+    final (_, round, i) = _steps[_step];
+    if (saidCorrect == _equation(round, i).isCorrect) {
+      _next();
+    } else {
+      setState(() => _wrong = true);
+    }
+  }
+
+  void _check() {
+    final (_, round, _) = _steps[_step];
+    final typed = _input.text.toUpperCase().split('').where(widget.pool.contains).join();
+    final want = [for (var i = 0; i < round; i++) _letter(round, i)].join();
+    if (typed != want) {
+      setState(() => _wrong = true);
+      return;
+    }
+    _input.clear();
+    _next();
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_finished) {
+      return AlertDialog(
+        title: Text('${L.t('level')} 1'),
+        content: Text(L.t('ospanIntroDesc')),
+        actions: practiceFinishActions(context, 'ospan', onRepeat: () => setState(() {
+          _step = 0;
+          _wrong = false;
+        })),
+      );
+    }
+    final (kind, round, i) = _steps[_step];
+    final body = switch (kind) {
+      _IntroKind.equation => [
+        Text(L.t('ospanDesc'), textAlign: TextAlign.center),
+        _EquationText(_equation(round, i), textKey: const Key('ospan-intro-equation')),
+        _EquationButtons(onAnswer: _answer),
+      ],
+      _IntroKind.letter => [
+        Text(L.t('ospanRememberLetter'), textAlign: TextAlign.center),
+        Text(
+          _letter(round, i),
+          key: const Key('ospan-intro-letter'),
+          style: Theme.of(context).textTheme.displayLarge,
+        ),
+      ],
+      _IntroKind.recall => [
+        Text(L.f('ospanRecallPrompt', {'n': '$round'}), textAlign: TextAlign.center),
+        TextField(
+          key: const Key('ospan-intro-input'),
+          controller: _input,
+          textCapitalization: TextCapitalization.characters,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(labelText: L.t('ospanRecallTitle')),
+        ),
+      ],
+    };
+    return AlertDialog(
+      title: Text(L.t('abName_practice_run')),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ...body,
+          if (_wrong)
+            Text(
+              L.t('incorrect'),
+              key: const Key('ospan-intro-wrong'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ]),
+      ),
+      actions: switch (kind) {
+        _IntroKind.equation => null,
+        _IntroKind.letter => [
+          FilledButton(
+            key: const Key('ospan-intro-next'),
+            onPressed: _next,
+            child: Text(L.t('eyeStereoNext')),
+          ),
+        ],
+        _IntroKind.recall => [
+          FilledButton(
+            key: const Key('ospan-intro-check'),
+            onPressed: _check,
+            child: Text(L.t('check')),
+          ),
+        ],
+      },
+    );
   }
 }
 
