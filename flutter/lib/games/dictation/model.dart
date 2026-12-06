@@ -53,6 +53,14 @@ List<DictationPhrase> levelPhrases(List<DictationPhrase> all, int level) {
   return fit.length >= 3 ? fit : all;
 }
 
+/// Optional unscored English practice, separate from the saved level ladder.
+List<DictationPhrase> dictationPracticePhrases(int stage) {
+  final texts = stage == 1
+      ? const ['cat', 'dog', 'sun', 'book', 'milk', 'fish']
+      : const ['the cat', 'the dog', 'the sun', 'a book', 'a fish', 'the milk'];
+  return [for (final text in texts) DictationPhrase(text, text, text.runes.length)];
+}
+
 int dictationLevelCount(int level) => level <= 3 ? 4 : (level <= 6 ? 5 : 6);
 
 class DictationLevelParams {

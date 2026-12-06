@@ -58,6 +58,25 @@ const _pilot =
 /// это и есть клавиатура телефона; печать слова меряет ПРИПОМИНАНИЕ, а не
 /// слепой набор, поэтому запрет не переносится. Если решим иначе — вернуть
 /// проверку одной строкой.
+const _introWords = {
+  'book',
+  'water',
+  'bread',
+  'milk',
+  'apple',
+  'house',
+  'dog',
+  'cat',
+  'sun',
+  'door',
+  'hand',
+  'table',
+  'rain',
+  'tree',
+  'flower',
+  'school',
+};
+
 enum VocabDirection { recognize, recall, typing }
 
 enum VocabPhase { config, playing, result }
@@ -150,6 +169,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   SrsStats? _stats;
   Future<CardRef?>? _setupCard;
   bool _starting = false;
+  Map<String, int> _familiarDistractors = const {};
   bool _finishing = false;
   bool _hasNext = false;
   int? _completedLevel;
@@ -624,6 +644,79 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     return (cards: cards, pools: pools, switches: switches);
   }
 
+  bool get _canOfferGentleStart =>
+      _pilot &&
+      !_autostart &&
+      !GamePreset.isPreset &&
+      _direction == VocabDirection.recognize &&
+      _langsInPlay.every((lang) {
+        final progress = _learning.read(lang);
+        return progress.startGroup == null &&
+            progress.words.isEmpty &&
+            _learning.readDeck(_baseLang, lang) == null &&
+            _learning.course.bands.containsKey(lang);
+      });
+
+  Future<bool?> _offerGentleStart() async {
+    final langs = _langsInPlay;
+    final preview = await _buildSessionQueue();
+    if (!mounted || widget.state.activeProfile != _learning.profile) {
+      return null;
+    }
+    final planned = preview.cards.map((card) => card.id).toSet();
+    final rows = _vocab.where((row) {
+      final word = row['en'];
+      return _introWords.contains(word) &&
+          !planned.contains('v:$word') &&
+          [_baseLang, ...langs].every((lang) => (row[lang] ?? '').isNotEmpty);
+    });
+    final example = rows.firstOrNull;
+    if (example == null) return false;
+    final target = example[langs.first]!;
+    final trial = DemoTrial(
+      text: langs.map((lang) => example[lang]!).join(' / '),
+      answer: example[_baseLang]!,
+      playAudio: wordPronunciationLanguages.contains(langs.first)
+          ? (current) => _listenLesson(target, langs.first, current)
+          : null,
+      stopAudio: () async {
+        final voice = _voice;
+        if (voice != null) {
+          _voiceStop = _cancelVoice(voice, _voiceStop);
+          await _voiceStop;
+        }
+      },
+    );
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('vocab-gentle-intro'),
+        scrollable: true,
+        title: Text(L.t('pgStudyLevelBeginner')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(L.t('vocabSrsHint'), textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            DemoCard(trial: trial, side: 208),
+          ],
+        ),
+        actions: [
+          TextButton(
+            key: const Key('vocab-gentle-choose'),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(L.t('pgStudyChooseASetManually')),
+          ),
+          FilledButton(
+            key: const Key('vocab-gentle-play'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(L.t('start')),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _start() async {
     if (_starting || _phase == VocabPhase.playing) return;
     setState(() => _starting = true);
@@ -631,7 +724,15 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       _feedback.clear();
       _engines.clear();
       _learningRun = _pilot ? learningWorkoutId(_bilingual) : null;
-      if (_pilot &&
+      final gentle = _canOfferGentleStart ? await _offerGentleStart() : false;
+      if (!mounted || gentle == null) return;
+      if (gentle) {
+        for (final lang in _langsInPlay) {
+          if (widget.state.activeProfile != _learning.profile) return;
+          await _learning.setStart(lang, 0);
+          if (!mounted) return;
+        }
+      } else if (_pilot &&
           !await prepareLearning(
             context: context,
             store: _learning,
@@ -652,6 +753,15 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         return;
       }
       setState(() {
+        // Key by concept so a retry uses the same step. Leave the last
+        // question on the existing path even in a short bilingual queue.
+        _familiarDistractors = gentle
+            ? {
+                for (final (index, card) in q.cards.indexed)
+                  if (index < 3 && (index == 0 || index < q.cards.length - 1))
+                    card.id: 3 - index,
+              }
+            : const {};
         _pools = q.pools;
         _switches = q.switches;
         _queue = q.cards;
@@ -798,7 +908,34 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
             : p.base != card.base)
           _direction == VocabDirection.recognize ? p.base : p.target,
     ];
-    return _engineFor(_langOf(card)).buildOptions(right, words);
+    final engine = _engineFor(_langOf(card));
+    final familiarCount = _familiarDistractors[card.id];
+    if (familiarCount == null) return engine.buildOptions(right, words);
+
+    final familiar = {
+      for (final row in _vocab)
+        if (_introWords.contains(row['en'])) row[_baseLang],
+    };
+    final simple = words.where(familiar.contains).toSet()..remove(right);
+    if (familiarCount == 3 && simple.length >= 3) {
+      return engine.buildOptions(right, simple.toList());
+    }
+
+    final otherCount = 3 - familiarCount;
+    final other = words.where((word) => !familiar.contains(word)).toSet()
+      ..remove(right);
+    if (simple.length < familiarCount || other.length < otherCount) {
+      return engine.buildOptions(right, words);
+    }
+
+    Iterable<String> pick(Set<String> pool, int count) => engine
+        .buildOptions(right, pool.toList())
+        .where((word) => word != right)
+        .take(count);
+    return engine.buildOptions(right, [
+      ...pick(simple, familiarCount),
+      ...pick(other, otherCount),
+    ]);
   }
 
   void _countAnswer(CardRef card, {required bool correct, required int rt}) {

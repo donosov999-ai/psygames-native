@@ -1,3 +1,5 @@
+import 'package:psygames_flutter/shell/lesson_player.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -87,6 +89,54 @@ void main() {
 
   String text(WidgetTester tester, String key) =>
       tester.widget<Text>(find.byKey(Key(key))).data ?? '';
+
+  Future<void> showStarterLesson(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final lesson = tester.widget<LessonPlayerScreen>(find.byType(LessonPlayerScreen));
+    expect(lesson.steps, isNotEmpty);
+    await tester.tap(find.byKey(const Key('lesson-next')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('lesson-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('level-result-score')), findsNothing);
+  }
+
+  testWidgets('soft start pilot: lesson then independent full round', (tester) async {
+    GamePreset.set({'chessStartPilot': '1'});
+    addTearDown(GamePreset.clear);
+    await open(tester);
+    await showStarterLesson(tester);
+    await tester.tap(find.byKey(const Key('sm-start')));
+    await tester.pump();
+    expect(text(tester, 'sm-count'), endsWith('1/8'));
+    final deck = scholarsStarterDeck(buildDeck(corpus, 1, seed: 1));
+    expect(deck.first.fen, isNot(scholarsStarterExample.fen));
+    int pieces(ScholarsPuzzle p) => RegExp(r'[pnbrqkPNBRQK]').allMatches(p.fen.split(' ').first).length;
+    expect(deck.take(6).map(pieces), [3, 5, 9, 15, 21, 27]);
+    expect(deck.skip(6).map((p) => p.fen), buildDeck(corpus, 1, seed: 1).skip(6).map((p) => p.fen));
+    for (final seed in [1, 2, 3, 4, 5, 6, 7, 8]) {
+      final bridge = scholarsStarterDeck(buildDeck(corpus, 1, seed: seed));
+      for (final puzzle in bridge.take(6)) {
+        expect(check(puzzle, puzzle.solutions.single).mated, isTrue, reason: puzzle.fen);
+        expect(sideToMove(puzzle), sideToMove(bridge.last));
+      }
+    }
+    for (final puzzle in deck) {
+      await wait(tester, 900);
+      await play(tester, puzzle, puzzle.solutions.first);
+      expect(text(tester, 'sm-verdict'), contains('✓'));
+      await wait(tester, 600);
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(text(tester, 'sm-solved'), endsWith('8/8'));
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump(const Duration(milliseconds: 400));
+    final regular = buildDeck(corpus, 2, seed: 1).first;
+    await play(tester, regular, regular.solutions.first);
+    expect(text(tester, 'sm-verdict'), contains('✓'));
+  });
 
   testWidgets(
     'настройка → «Начать» → верный ход касаниями → следующая позиция',

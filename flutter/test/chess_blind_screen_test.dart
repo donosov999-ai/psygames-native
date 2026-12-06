@@ -53,7 +53,7 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
-      'psygames_chess_blind_level_nzt48': '$level',
+      if (level != 1) 'psygames_chess_blind_level_nzt48': '$level',
       if (best != null) 'psygames_chess_blind_best_nzt48': '$best',
     });
     final state = await SharedState.open();
@@ -239,13 +239,17 @@ void main() {
     },
   );
 
-  testWidgets('🔴 все ответы верные → ступень растёт в общей памяти', (
+  testWidgets('первая ступень: один ход вслепую, три ответа и переход на уровень 2', (
     tester,
   ) async {
-    const level = 3;
+    const level = 1;
     const seed = 12;
     final state = await open(tester, level: level, seed: seed);
-    final game = twin(level, seed);
+    final random = Random(seed);
+    final game = ChessBlindGame.start(level: level, corpus: corpus, random: random);
+    expect(game.start, hasLength(4));
+    expect(game.moves, hasLength(1));
+    expect(game.questions, hasLength(3));
     await start(tester);
     await wait(tester, untilQuiz(game.params, game.moves.length));
     for (final q in game.questions) {
@@ -270,6 +274,22 @@ void main() {
       '${level + 1}',
       reason: 'ступень не выросла',
     );
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump(const Duration(milliseconds: 400));
+    final regular = ChessBlindGame.start(level: 2, corpus: corpus, random: random);
+    expect(regular.start.length, inInclusiveRange(5, 7));
+    expect(regular.params.pieces, 6);
+    expect(regular.moves, hasLength(1));
+    expect(regular.questions, hasLength(3));
+    expect(regular.params.exposeSec, game.params.exposeSec);
+    await wait(tester, untilQuiz(regular.params, regular.moves.length));
+    for (final q in regular.questions) {
+      await tester.tap(find.byKey(Key('cb-opt-${q.type}${q.white ? 'w' : 'b'}')));
+      await tester.pump();
+      await wait(tester, revealPickRightMs + 100);
+    }
+    await wait(tester, 200);
+    expect(state.get('psygames_chess_blind_level_nzt48'), '3');
   });
 
   testWidgets('помощь на доске сохраняется только после старта', (tester) async {

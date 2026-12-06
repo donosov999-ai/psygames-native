@@ -1,3 +1,4 @@
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'dart:io';
 
 import 'package:bishop/bishop.dart';
@@ -87,6 +88,51 @@ void main() {
       await tester.pump();
     }
   }
+
+  Future<void> showStarterLesson(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('game-lesson')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final lesson = tester.widget<LessonPlayerScreen>(find.byType(LessonPlayerScreen));
+    expect(lesson.steps, isNotEmpty);
+    await tester.tap(find.byKey(const Key('lesson-next')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('lesson-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('level-result-score')), findsNothing);
+  }
+
+  testWidgets('soft start pilot: lesson then independent full round', (tester) async {
+    GamePreset.set({'chessStartPilot': '1'});
+    addTearDown(GamePreset.clear);
+    await open(tester);
+    await showStarterLesson(tester);
+    await tester.tap(find.byKey(const Key('fm-start')));
+    await tester.pump();
+    final deck = findMoveStarterDeck(corpus, findMoveDeckFor(corpus, 1, seed: 5));
+    int pieces(FindMovePuzzle p) => RegExp(r'[pnbrqkPNBRQK]').allMatches(p.fen.split(' ').first).length;
+    expect(deck.take(3).map(pieces), [4, 8, 16]);
+    expect(deck[2].id, 'IXYen');
+    expect(deck.take(3).map((p) => p.playerMoves), [1, 1, 1]);
+    for (final puzzle in deck) {
+      final white = findMovePosition(puzzle, 0).fen.split(' ')[1] == 'w';
+      for (var m = 0; m < puzzle.playerMoves; m++) {
+        await play(tester, puzzle.line[m * 2], white);
+      }
+      expect(text(tester, 'fm-verdict'), startsWith('✓'));
+      await wait(tester, 1000);
+    }
+    await wait(tester, 300);
+    expect(text(tester, 'level-result-score'), '${L.t('hud_correct')}: 5/5');
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pump(const Duration(milliseconds: 400));
+    final regular = findMoveDeckFor(corpus, 2, seed: 5).first;
+    final white = findMovePosition(regular, 0).fen.split(' ')[1] == 'w';
+    for (var m = 0; m < regular.playerMoves; m++) {
+      await play(tester, regular.line[m * 2], white);
+    }
+    expect(text(tester, 'fm-verdict'), startsWith('✓'));
+  });
 
   testWidgets(
     'первая ступень: приёмы названы, пять задач решены касаниями — ступень выше',
