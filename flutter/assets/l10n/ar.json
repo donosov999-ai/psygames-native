@@ -2445,6 +2445,8 @@
 "schulteTableDesc":"أوجد الأرقام من 1 إلى N",
 "score":"النقاط",
 "scoreBestAvg":"النقاط — الأفضل {best} · ⌀ {avg}",
+"screenFullscreen":"ملء الشاشة",
+"screenStandard":"الشاشة العادية",
 "scriptCyrillic":"سيريلي",
 "scriptDevanagari":"ديفاناغاري",
 "scriptDigits":"أرقام",

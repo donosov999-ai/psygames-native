@@ -3211,6 +3211,8 @@ const t: Record<string, string> = {
   "warmupStopKeep": "继续热身",
   "teachTitle": "分步讲解",
   "teachButton": "讲解",
+  "screenFullscreen": "全屏",
+  "screenStandard": "标准屏幕",
   "teachAnagramLook": "先看字母。这里最少见的是\"{piece}\"：这个长度的 {total} 个词里只有 {n} 个含它。从它入手——稀有字母比任何字母都更能缩小范围。",
   "teachAnagramStart": "先放开头——\"{piece}\"。这个长度的 {total} 个词里有 {n} 个这样开头：熟悉的词头比整个词更快被认出。",
   "teachAnagramMiddle": "中间两个两个地加——\"{piece}\"。记住一对比一个一个试更省力。",

@@ -70,11 +70,27 @@ void main() {
     expect(find.byKey(const Key('lesson-text')), findsOneWidget);
   });
 
-  testWidgets('🔴 у НЕрешаемой игры кнопки нет — объяснять нечего и нечем', (tester) async {
+  testWidgets('🔴 у НЕрешаемой игры урок — карточка правила, без ходов, партия засчитывается', (tester) async {
     // «Сапёр»: решателя нет по устройству игры, ответ прячется от игрока намеренно.
+    // Стандарт трёх снимков (решение Дениса 06.12.2026): шапочка ведёт в урок у КАЖДОЙ
+    // игры. Здесь урок — правило игры одной карточкой; решения он не раскрывает,
+    // поэтому партию разобранной не помечает. Прежняя проба требовала «кнопки нет».
     await boot(tester, 'Mines');
     expect(find.byKey(const Key('board')), findsOneWidget, reason: 'игра не открылась');
-    expect(find.byKey(const Key('game-lesson')), findsNothing);
+    expect(find.byKey(const Key('game-lesson')), findsOneWidget, reason: 'шапочка обязана вести в урок');
+
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('game-lesson')));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        if (find.byKey(const Key('lesson-text')).evaluate().isNotEmpty) break;
+      }
+    });
+    await tester.pump();
+    expect(find.text(L.t(PuzzleModes.all['Mines']!.rulesKey!)), findsWidgets,
+        reason: 'в уроке — правило игры');
+    expect(LessonUsed.inRound, isFalse, reason: 'ходов не показали — партия честная');
   });
 
   test('🔴 партия с разбором в уровень не засчитывается', () async {

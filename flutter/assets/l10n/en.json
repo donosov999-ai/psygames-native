@@ -2445,6 +2445,8 @@
 "schulteTableDesc":"Find numbers from 1 to N",
 "score":"Score",
 "scoreBestAvg":"Score — best {best} · avg {avg}",
+"screenFullscreen":"Full screen",
+"screenStandard":"Standard screen",
 "scriptCyrillic":"Cyrillic",
 "scriptDevanagari":"Devanagari",
 "scriptDigits":"Digits",

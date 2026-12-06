@@ -224,6 +224,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   /// Шаги разбора ЭТОЙ раздачи. Пусто — разбора нет, и кнопки тоже.
   List<LessonStep> _lessonSteps = const [];
 
+  /// Урок раскрывает ходы решения (иначе это только карточка правила).
+  bool _lessonRevealsMoves = false;
+
   /*
    * 🔴 РАЗБОР БЕРЁТСЯ У РЕШАТЕЛЯ ДВИЖКА И НИЧЕГО НЕ ЗНАЕТ ПРО ИГРУ.
    *
@@ -239,7 +242,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (engine == null) return;
     final steps = _lessonSteps;
     if (steps.isEmpty) return;
-    LessonUsed.mark();
+    if (_lessonRevealsMoves) LessonUsed.mark();
     final base = engine.draw();
     final surface = _surfaceColours(context);
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -334,9 +337,17 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     // «в учителе непонятно ничего, что за игра»). Решатель движка про игру не знает ничего и
     // показывал ходы без единого слова о правилах. Первый шаг — сама справка, доска ещё пустая.
     final help = _mode.helpKey;
-    final steps = moves.isEmpty || help == null
-        ? moves
-        : [LessonStep(text: L.t(help), payload: const <String>[]), ...moves];
+    // 🔴 РЕЖИМ БЕЗ РЕШАТЕЛЯ ТОЖЕ ОТКРЫВАЕТ УРОК (стандарт трёх снимков, 06.12.2026). У Pegs,
+    // Sokoban, Cube, Same Game и Mines автор решателя не дал (`can_solve=false`), и шапочка
+    // вела только в «Правила». Теперь урок — карточка с правилом игры, без ходов: решения
+    // она не раскрывает, поэтому партию как разобранную не помечает.
+    final rules = _mode.rulesKey;
+    final steps = moves.isEmpty
+        ? (rules == null ? const <LessonStep>[] : [LessonStep(text: L.t(rules), payload: const <String>[])])
+        : help == null
+            ? moves
+            : [LessonStep(text: L.t(help), payload: const <String>[]), ...moves];
+    _lessonRevealsMoves = moves.isNotEmpty;
     if (mounted && revision == _dealRevision) {
       setState(() {
         _lessonSteps = steps;

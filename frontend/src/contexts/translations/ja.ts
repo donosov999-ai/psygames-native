@@ -3205,6 +3205,8 @@ const t: Record<string, string> = {
   "warmupStopKeep": "ウォームアップを続ける",
   "teachTitle": "ステップごとの解説",
   "teachButton": "解説",
+  "screenFullscreen": "全画面",
+  "screenStandard": "通常画面",
   "teachAnagramLook": "まず文字を見ます。ここで最も珍しいのは「{piece}」：この長さの{total}語のうち{n}語にしかありません。ここから始めましょう — 珍しい文字ほど候補を絞ります。",
   "teachAnagramStart": "語頭を置きます — 「{piece}」。この長さの{total}語のうち{n}語がこう始まります：見慣れた語頭は単語全体より速く気づけます。",
   "teachAnagramMiddle": "中ほどは二文字ずつ — 「{piece}」。二文字まとめて覚えるほうが一文字ずつ試すより楽です。",
