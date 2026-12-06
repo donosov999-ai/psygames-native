@@ -93,11 +93,27 @@ jobs:
       # ⚠️ Канон берётся ПО МЕТКЕ КОММИТА, а не с ветки: движок обновляется
       # своей жизнью, и «свежий master» означал бы, что наши эталоны разъезжаются
       # молча, без единой нашей правки.
+      # 🔴 КОПИЯ КАНОНА В КЕШЕ CI, А НЕ С git.tartarus.org НА КАЖДЫЙ ПРОГОН.
+      # 05–06.12.2026 сервер трижды за ночь отдал 522, и «Пробы и анализатор» краснели
+      # без единой нашей ошибки. Кеш по метке: метка та же — исходники те же.
+      # Нет в кеше — клон с пятью попытками и паузой.
+      - name: Метка канона Тэтхэма
+        id: tatham
+        run: echo TATHAM_SHA=428913c6a58b60802fe5d734d9a44c34159f4e0f >> "$GITHUB_OUTPUT"
+      - name: Кеш канона Тэтхэма
+        uses: actions/cache@v4
+        with:
+          path: ~/puzzles
+          key: tatham-src-${{ steps.tatham.outputs.TATHAM_SHA }}
       - name: Канон Тэтхэма (по метке) и сборка движка
         run: |
           set -eu
           TATHAM_SHA=428913c6a58b60802fe5d734d9a44c34159f4e0f
-          git clone --quiet https://git.tartarus.org/simon/puzzles.git "$HOME/puzzles"
+          for try in 1 2 3 4 5; do
+            [ -d "$HOME/puzzles/.git" ] && break
+            git clone --quiet https://git.tartarus.org/simon/puzzles.git "$HOME/puzzles" && break
+            rm -rf "$HOME/puzzles"; echo "tartarus недоступен, попытка $try"; sleep $((try * 30))
+          done
           git -C "$HOME/puzzles" checkout --quiet "$TATHAM_SHA"
           echo "канон: $(git -C "$HOME/puzzles" rev-parse --short HEAD) · $(git -C "$HOME/puzzles" log -1 --format=%ad --date=short)"
           PUZZLES_SRC="$HOME/puzzles" tool/build_tatham.sh
@@ -188,11 +204,23 @@ jobs:
       #
       # Канон берётся ТОЙ ЖЕ меткой, что в пробах (сторож tatham_pin_matches_test):
       # разойдутся — соберём сборку на другом движке, чем проверяли.
+      - name: Метка канона Тэтхэма
+        id: tatham
+        run: echo TATHAM_SHA=428913c6a58b60802fe5d734d9a44c34159f4e0f >> "$GITHUB_OUTPUT"
+      - name: Кеш канона Тэтхэма
+        uses: actions/cache@v4
+        with:
+          path: ~/puzzles
+          key: tatham-src-${{ steps.tatham.outputs.TATHAM_SHA }}
       - name: Канон Тэтхэма и движок под Android
         run: |
           set -eu
           TATHAM_SHA=428913c6a58b60802fe5d734d9a44c34159f4e0f
-          [ -d "$HOME/puzzles" ] || git clone --quiet https://git.tartarus.org/simon/puzzles.git "$HOME/puzzles"
+          for try in 1 2 3 4 5; do
+            [ -d "$HOME/puzzles/.git" ] && break
+            git clone --quiet https://git.tartarus.org/simon/puzzles.git "$HOME/puzzles" && break
+            rm -rf "$HOME/puzzles"; echo "tartarus недоступен, попытка $try"; sleep $((try * 30))
+          done
           git -C "$HOME/puzzles" checkout --quiet "$TATHAM_SHA"
           echo "NDK: ${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-не задан}}"
           ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_ROOT}" tool/build_tatham_android.sh
