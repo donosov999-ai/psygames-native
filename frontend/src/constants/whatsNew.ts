@@ -16,6 +16,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.18',
+    date: '2026-12-06',
+    en: [
+      'Play any game full screen: tap the icon in the header, return to the standard view from the pause menu; each game remembers your choice',
+      'Every game now has a lesson under the cap icon',
+      'Sorting, word review, Stroop, Switching, Schulte, SET, OSpan and N-back start gently: level 1 offers a walkthrough or a practice run',
+      'Schulte speed mode adds stars and replay; English dictation gets an optional warm-up',
+    ],
+    ru: [
+      'Любую игру можно развернуть на весь экран: значок в шапке, обычный вид — из паузы; каждая игра помнит выбор',
+      'У каждой игры появился урок под значком шапочки',
+      'Мягкий старт в сортировках, повторении слов, «Струпе», «Переключении», Шульте, SET, OSpan и N-back: на 1-м уровне — разбор или пробный заход',
+      'В режиме скорости Шульте — звёзды и повтор; в английском диктанте — разминка по желанию',
+    ],
+  },
+  {
     version: '2.74.17',
     date: '2026-12-04',
     en: [
