@@ -195,7 +195,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('неверный ответ проверяется сам: ошибка обнуляет серию и уменьшает очки', (tester) async {
+  testWidgets('неверный ответ сам НЕ засчитывается: «Проверить» — ошибка обнуляет серию и уменьшает очки', (tester) async {
     final rnd = createRng('ошибка');
     await open(tester, seed: 'ошибка');
     await tester.tap(find.byKey(const Key('начать')));
@@ -214,9 +214,37 @@ void main() {
     final last = p.answer.abs() % 10;
     final wrong = p.answer + (p.answer < 0 ? -1 : 1) * (last == 9 ? -1 : 1);
     await type(tester, wrong, settle: false);
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsNothing,
+        reason: 'неверный ответ нужной длины сам не засчитывается');
+    expect(taskOnScreen(tester), p.display, reason: 'задача та же — можно поправить');
+    await tester.tap(find.byKey(const Key('check')));
+    await tester.pump();
     expect(find.byKey(const Key('answer-feedback-center-bad')), findsOneWidget);
     expect(find.text('${scoreAfterThree - sprintPenalty}'), findsOneWidget, reason: 'штраф пять очков');
     expect(find.text('1'), findsWidgets, reason: 'ошибка засчитана');
+  });
+
+  testWidgets('🔴 опечатку можно стереть: неверный ответ стёрт, верный засчитан, ошибок 0', (tester) async {
+    final rnd = createRng('опечатка');
+    await open(tester, seed: 'опечатка');
+    await tester.tap(find.byKey(const Key('начать')));
+    await tester.pump();
+    final p = generateSprintProblem(1, rnd);
+    final last = p.answer.abs() % 10;
+    final wrong = p.answer + (p.answer < 0 ? -1 : 1) * (last == 9 ? -1 : 1);
+    await type(tester, wrong, settle: false);
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsNothing);
+    expect(taskOnScreen(tester), p.display);
+    for (var i = 0; i < wrong.abs().toString().length + (wrong < 0 ? 1 : 0); i += 1) {
+      await tester.tap(find.byKey(const Key('клавиша⌫')));
+      await tester.pump();
+    }
+    await type(tester, p.answer, settle: false);
+    expect(find.byKey(const Key('answer-feedback-center-bad')), findsNothing);
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(taskOnScreen(tester), isNot(p.display), reason: 'верный ответ засчитан сам — новая задача');
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('двузначный ответ не проверяется после первой цифры', (tester) async {
@@ -258,7 +286,7 @@ void main() {
       await tester.tap(find.byKey(const Key('начать')));
       await tester.pump();
 
-      final input = tester.getRect(find.byKey(const Key('набрано')));
+      final input = tester.getRect(find.byKey(const Key('строка-ответа')));
       final keypad = tester.getRect(find.byKey(const Key('клавиатура')));
       expect(keypad.left, closeTo(input.left, 0.1));
       expect(keypad.right, closeTo(input.right, 0.1));
@@ -275,7 +303,14 @@ void main() {
       expect(rects[1].top, closeTo(rects[0].top, 0.5), reason: '$screen: вторая клавиша в том же ряду');
       expect(rects[2].top, closeTo(rects[0].top, 0.5), reason: '$screen: третья клавиша в том же ряду');
       expect(rects[3].top > rects[0].top, isTrue, reason: '$screen: четвёртая клавиша ушла на второй ряд');
-      expect(find.byKey(const Key('проверить')), findsNothing);
+      // «Проверить» справа от поля ответа (решение Дениса 06.12.2026): не мельче пальца, в строке ответа.
+      final check = tester.getRect(find.byKey(const Key('check')));
+      final typed = tester.getRect(find.byKey(const Key('набрано')));
+      expect(check.width >= fingerSize && check.height >= fingerSize, isTrue,
+          reason: '$screen: «Проверить» мельче пальца: ${check.size}');
+      expect(check.left > typed.right && check.right <= input.right + 0.1, isTrue,
+          reason: '$screen: «Проверить» справа от поля, в строке ответа');
+      expect(check.center.dy, closeTo(typed.center.dy, 0.5), reason: '$screen: «Проверить» на одной линии с полем');
       expect(tester.takeException(), isNull);
     }
   });

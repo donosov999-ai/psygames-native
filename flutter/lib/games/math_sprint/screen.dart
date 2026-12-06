@@ -177,9 +177,9 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
         _typed = '$_typed$key';
       }
     });
-    if (_typed.replaceFirst('-', '').length == _problem!.answer.abs().toString().length) {
-      unawaited(_submit());
-    }
+    // Сам засчитывается только ВЕРНЫЙ ответ (решение Дениса 06.12.2026). Неверный
+    // остаётся в поле: опечатку можно стереть, а свой ответ отправить «Проверить».
+    if (int.tryParse(_typed) == _problem!.answer) unawaited(_submit());
   }
 
   Future<void> _submit() async {
@@ -370,7 +370,14 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
           : AnswerMark(
               feedback: _feedback,
               value: 'answer',
-              child: _Field(problem: _problem!, typed: _typed, height: h),
+              child: _Field(
+                problem: _problem!,
+                typed: _typed,
+                height: h,
+                onCheck: _phase == _Phase.playing && _typed.replaceFirst('-', '').isNotEmpty
+                    ? () => unawaited(_submit())
+                    : null,
+              ),
             ),
       auxRow: AuxBar(children: [
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
@@ -400,11 +407,15 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
 
 /// Поле: задача и то, что игрок уже набрал.
 class _Field extends StatelessWidget {
-  const _Field({required this.problem, required this.typed, required this.height});
+  const _Field({required this.problem, required this.typed, required this.height, this.onCheck});
 
   final SprintProblem problem;
   final String typed;
   final double height;
+
+  /// «Проверить» набранный ответ. Сам засчитывается только верный, поэтому неверный
+  /// отправляет игрок — этой кнопкой справа от поля (решение Дениса 06.12.2026).
+  final VoidCallback? onCheck;
 
   @override
   Widget build(BuildContext context) {
@@ -423,24 +434,44 @@ class _Field extends StatelessWidget {
             ),
           ),
           SizedBox(height: math.min(20.0, height * 0.06)),
-          Container(
-            key: const Key('набрано'),
-            width: double.infinity,
-            height: 56,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              border: Border.all(color: scheme.outlineVariant),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              typed.isEmpty ? '—' : typed.replaceAll('-', '−'),
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w700,
-                color: typed.isEmpty ? scheme.outline : scheme.onSurface,
+          Row(
+            key: const Key('строка-ответа'),
+            children: [
+              Expanded(
+                child: Container(
+                  key: const Key('набрано'),
+                  width: double.infinity,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    border: Border.all(color: scheme.outlineVariant),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    typed.isEmpty ? '—' : typed.replaceAll('-', '−'),
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w700,
+                      color: typed.isEmpty ? scheme.outline : scheme.onSurface,
+                    ),
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              SizedBox.square(
+                dimension: 56,
+                child: IconButton.filled(
+                  key: const Key('check'),
+                  tooltip: L.t('check'),
+                  onPressed: onCheck,
+                  icon: const Icon(Icons.check, size: 28),
+                  style: IconButton.styleFrom(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
