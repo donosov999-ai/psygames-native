@@ -7,6 +7,16 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.18",
+   "date": "2026-12-06",
+   "items": [
+    "Play any game full screen: tap the icon in the header, return to the standard view from the pause menu; each game remembers your choice",
+    "Every game now has a lesson under the cap icon",
+    "Sorting, word review, Stroop, Switching, Schulte, SET, OSpan and N-back start gently: level 1 offers a walkthrough or a practice run",
+    "Schulte speed mode adds stars and replay; English dictation gets an optional warm-up"
+   ]
+  },
+  {
    "version": "v2.74.17",
    "date": "2026-12-04",
    "items": [
