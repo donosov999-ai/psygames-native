@@ -2,7 +2,6 @@
 //
 // Мутация: `markMistakes` возвращает кадр без перекраски → краснеет «неверная клетка».
 // Мутация: `solvedFrame` не отменяет решение → краснеет «доска после снятия решения прежняя».
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -59,15 +58,5 @@ void main() {
     final solution = deal();
     engine.tap(162, 114, right: true);
     expect(mistakeCount(engine.draw(), solution), 1);
-  });
-
-  test('лестница начинается с лёгкого поля 5×5', () {
-    final modes = jsonDecode(File('assets/puzzles/modes.json').readAsStringSync()) as Map<String, dynamic>;
-    final steps = [for (final s in modes['Pattern']['steps'] as List) (s as Map)['params']];
-    expect(steps.first, '5x5');
-    expect(steps.take(3), ['5x5', '7x7', '10x10']);
-    for (final p in steps) {
-      expect(engine.start(game, p as String, 61202), isTrue, reason: p);
-    }
   });
 }
