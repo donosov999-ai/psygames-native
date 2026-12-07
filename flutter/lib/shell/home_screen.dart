@@ -29,6 +29,7 @@ import 'stats_model.dart' show cssUpper;
 import 'training_history.dart' show Wall, deviceWall;
 import 'walking_pet.dart' show PetFrames, PetSpec;
 import 'coach_bridge.dart' show PsyGamesCoach;
+import 'today_screen.dart';
 import 'web_theme.dart';
 import 'weekly_rhythm.dart';
 
@@ -414,6 +415,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       if (aurora) ..._auroraList(context, m, top!)
                       else ...[
                         ..._welcome(m),
+                        _today(),
                         ?_coachTasks(),
                         for (final b in _feedBlocks(m)) _block(context, b),
                         WeeklyRhythmCard(state: widget.state),
@@ -479,7 +481,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<Widget> _auroraList(BuildContext context, _M m, AuroraHomeTop top) {
     const order = ['search', 'resume', '#stats', 'goal', 'today', 'reco', 'practices', 'ladder', 'chest', 'allForks'];
     final blocks = _feedBlocks(m);
-    final out = <Widget>[...top.modeAndUpdate(context), ?_auroraHero(m), ..._welcome(m), ?_coachTasks()];
+    final out = <Widget>[...top.modeAndUpdate(context), ?_auroraHero(m), _today(), ..._welcome(m), ?_coachTasks()];
     final used = <int>{};
     for (final k in order) {
       if (k == '#stats') {
@@ -504,6 +506,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ];
 
   /// «Задания от преподавателя» (кабинет, флаг PSY_COACH): только у ученика с заданиями, иначе пусто.
+  /// Ссылка на экран «Сегодня» (чек-лист тренажёров 07.12.2026: отдельный экран, с Главной — ссылка).
+  Widget _today() => TodayHomeCard(state: widget.state, onOpen: widget.onOpen);
+
   Widget? _coachTasks() => PsyGamesCoach.instance?.studentCard(onOpen: widget.onOpen);
 
   Widget? _auroraHero(_M m) {

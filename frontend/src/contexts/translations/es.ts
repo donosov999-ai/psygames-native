@@ -3968,5 +3968,13 @@ const t: Record<string, string> = {
   "assessUnit_angle_response_slope": "ms por grado de giro",
   "assessUnit_word_count": "palabras por minuto",
   "assessUnit_adj_avg_pumps": "bombeos por globo",
+  "todayPlanTitle": "Hoy",
+  "todayPlanProgress": "Hecho {n} de {total}",
+  "todayPlanTomorrow": "Mañana",
+  "todayPlanDone": "hecho",
+  "todayPlanSummary": "Resumen del día",
+  "todayPlanFirst": "{game}: {v} puntos — primer resultado",
+  "todayPlanDelta": "{game}: {a} → {b} puntos",
+  "todayPlanCard": "Hoy: {n} de {total} tareas",
 };
 export default t;

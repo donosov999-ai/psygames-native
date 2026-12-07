@@ -3972,5 +3972,13 @@ const t: Record<string, string> = {
   "assessUnit_angle_response_slope": "ms प्रति डिग्री घुमाव",
   "assessUnit_word_count": "शब्द प्रति मिनट",
   "assessUnit_adj_avg_pumps": "पंप प्रति गुब्बारा",
+  "todayPlanTitle": "आज",
+  "todayPlanProgress": "{total} में से {n} पूरे",
+  "todayPlanTomorrow": "कल",
+  "todayPlanDone": "पूरा",
+  "todayPlanSummary": "दिन का सार",
+  "todayPlanFirst": "{game}: {v} अंक — पहला परिणाम",
+  "todayPlanDelta": "{game}: {a} → {b} अंक",
+  "todayPlanCard": "आज: {total} में से {n} काम",
 };
 export default t;

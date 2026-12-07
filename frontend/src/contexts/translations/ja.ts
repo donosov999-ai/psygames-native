@@ -3963,5 +3963,13 @@ const t: Record<string, string> = {
   "assessUnit_angle_response_slope": "ms/回転1度",
   "assessUnit_word_count": "語/分",
   "assessUnit_adj_avg_pumps": "回/風船",
+  "todayPlanTitle": "今日",
+  "todayPlanProgress": "完了 {n}/{total}",
+  "todayPlanTomorrow": "明日",
+  "todayPlanDone": "完了",
+  "todayPlanSummary": "今日のまとめ",
+  "todayPlanFirst": "{game}：{v} 点 — 初回の結果",
+  "todayPlanDelta": "{game}：{a} → {b} 点",
+  "todayPlanCard": "今日：{n}/{total} タスク",
 };
 export default t;
