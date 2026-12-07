@@ -220,6 +220,8 @@ DomainChange _change(DomainScore b, DomainScore a) {
 String formatMetric(String metric, double v) => switch (metric) {
   'hit_rate' || 'rt_variability' => '${(v * 100).round()}',
   'd_prime' => v.toStringAsFixed(2),
+  // Наклон «мс на градус» живёт в единицах: 6,5 и 7,5 целыми дали бы «7 → 7 · хуже» (кадр 07.12.2026).
+  'angle_response_slope' => v.toStringAsFixed(1),
   _ => '${v.round()}',
 };
 

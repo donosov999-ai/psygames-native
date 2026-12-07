@@ -65,6 +65,7 @@ void main() {
     expect((ch['processing_speed']!.before, ch['processing_speed']!.after, ch['processing_speed']!.shift), (58.0, null, Shift.none));
     expect(formatMetric('hit_rate', 0.6), '60');
     expect(formatMetric('d_prime', 1.9), '1.90');
+    expect(formatMetric('angle_response_slope', 6.5), '6.5');
   });
 
   test('партии не из батареи в заходы не попадают', () {

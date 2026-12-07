@@ -3965,13 +3965,13 @@ const t: Record<string, string> = {
   "assessUnit_angle_response_slope": "ملّي ثانية لكل درجة دوران",
   "assessUnit_word_count": "كلمة في الدقيقة",
   "assessUnit_adj_avg_pumps": "نفخة لكل بالون",
-  "todayPlanTitle": "اليوم",
+  "todayPlanTitle": "خطة اليوم",
   "todayPlanProgress": "أُنجز {n} من {total}",
   "todayPlanTomorrow": "غدًا",
   "todayPlanDone": "تم",
   "todayPlanSummary": "ملخص اليوم",
   "todayPlanFirst": "{game}: {v} نقطة — أول نتيجة",
   "todayPlanDelta": "{game}: {a} → {b} نقطة",
-  "todayPlanCard": "اليوم: {n} من {total} مهام",
+  "todayPlanCard": "خطة اليوم: {n} من {total}",
 };
 export default t;

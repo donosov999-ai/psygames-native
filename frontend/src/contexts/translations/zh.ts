@@ -3969,13 +3969,13 @@ const t: Record<string, string> = {
   "assessUnit_angle_response_slope": "毫秒/度旋转",
   "assessUnit_word_count": "个词/分钟",
   "assessUnit_adj_avg_pumps": "次充气/气球",
-  "todayPlanTitle": "今天",
+  "todayPlanTitle": "今日计划",
   "todayPlanProgress": "已完成 {n}/{total}",
   "todayPlanTomorrow": "明天",
   "todayPlanDone": "已完成",
   "todayPlanSummary": "今日小结",
   "todayPlanFirst": "{game}：{v} 分 — 首次成绩",
   "todayPlanDelta": "{game}：{a} → {b} 分",
-  "todayPlanCard": "今天：{n}/{total} 项任务",
+  "todayPlanCard": "今日计划：{n}/{total}",
 };
 export default t;

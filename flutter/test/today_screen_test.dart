@@ -60,7 +60,7 @@ void main() {
   });
 
   testWidgets('экран: задача открывает игру, после трёх партий — итог; карточка Главной ведёт на /today', (tester) async {
-    L.useForTest('ru', const {'todayPlanSummary': 'Итог дня', 'todayPlanCard': 'Сегодня: {n} из {total} задач'});
+    L.useForTest('ru', const {'todayPlanSummary': 'Итог дня', 'todayPlanCard': 'План на сегодня: {n} из {total}'});
     final now = DateTime(2026, 12, 7, 15);
     final games = todayGames(dayIndex(now));
     SharedPreferences.setMockInitialValues({
@@ -86,7 +86,7 @@ void main() {
     }
 
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: TodayHomeCard(state: state, onOpen: opened.add, now: () => now))));
-    expect(find.text('Сегодня: 3 из 3 задач'), findsOneWidget);
+    expect(find.text('План на сегодня: 3 из 3'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-today-card')));
     expect(opened.last, TodayScreen.route);
   });

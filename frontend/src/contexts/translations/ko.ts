@@ -3964,13 +3964,13 @@ const t: Record<string, string> = {
   "assessUnit_angle_response_slope": "ms/회전 1도",
   "assessUnit_word_count": "단어/분",
   "assessUnit_adj_avg_pumps": "회/풍선",
-  "todayPlanTitle": "오늘",
+  "todayPlanTitle": "오늘의 계획",
   "todayPlanProgress": "완료 {n}/{total}",
   "todayPlanTomorrow": "내일",
   "todayPlanDone": "완료",
   "todayPlanSummary": "오늘의 요약",
   "todayPlanFirst": "{game}: {v}점 — 첫 결과",
   "todayPlanDelta": "{game}: {a} → {b}점",
-  "todayPlanCard": "오늘: {n}/{total} 과제",
+  "todayPlanCard": "오늘의 계획: {n}/{total}",
 };
 export default t;
