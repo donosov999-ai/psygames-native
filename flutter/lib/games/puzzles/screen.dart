@@ -30,6 +30,7 @@ import 'engine.dart';
 import 'frame.dart';
 import 'recovery.dart';
 import 'lesson.dart';
+import 'mistakes.dart';
 import 'ladder.dart';
 import 'step_title.dart';
 import 'sprite_atlas.dart';
@@ -97,6 +98,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   /// Заполняется в [_boot] после открытия игры — до этого числа ступеней не знает
   /// никто, потому что у 28 режимов оно живёт внутри движка (см. [resolveSteps]).
   List<PuzzleStep> _steps = const [];
+
+  /// Клетки решения нынешней раздачи — для подсветки ошибки сразу (`mistakes.dart`).
+  /// Пусто — режим без мгновенной ошибки или решить не вышло.
+  Map<String, int> _solution = const {};
 
   PuzzleFrame _frame = const PuzzleFrame([], []);
   Map<PuzzlePiece, ui.Image> _sprites = const {};
@@ -304,6 +309,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     }
     final ok = engine.start(_gameIndex, step.params, widget.seed ?? DateTime.now().millisecondsSinceEpoch % 100000);
     if (ok) _attemptTime.restart();
+    _solution = ok && instantMistakeModes.contains(_mode.engineName)
+        ? patternCells(solvedFrame(engine) ?? const [])
+        : const {};
     // Новая доска — незаконченный жест прошлой не держит ввод: иначе следующее нажатие
     // отбрасывалось бы (`_press` ждёт `_pointer == null`).
     _pointer = null;
@@ -365,7 +373,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   void _refresh() {
     final engine = _engine;
     if (engine == null) return;
-    final frame = PuzzleFrame.parse(engine.draw());
+    final frame = PuzzleFrame.parse(markMistakes(engine.draw(), _solution));
     final status = engine.status;
     final finished = status != 0 && !_resultRecorded && !_solverUsed;
     setState(() {
