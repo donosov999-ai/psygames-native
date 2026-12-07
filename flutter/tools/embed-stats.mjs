@@ -46,6 +46,11 @@ const out = {
   minForTrend: constant('analytics.ts', 'MIN_FOR_TREND'),
   halfWindowMs: constant('analytics.ts', 'HALF_WINDOW_MS'),
   legacyGameTypes: constant('api.ts', 'LEGACY_GAME_TYPE_MAP'),
+  // Батарея оценки (`services/assessment.ts`): домены с нормами и настройки шагов из файла состава —
+  // по ним Dart узнаёт партию шага (`sessionFitsStep`) и считает домены сам.
+  assessmentDomains: constant('assessment.ts', 'DOMAINS'),
+  assessmentSteps: JSON.parse(readFileSync(join(SERVICES, '..', 'constants', 'defaultPlaylists.json'), 'utf8'))
+    .зарядки.запас.оценка.map((s) => ({ game_id: s.game_id, difficulty: s.difficulty ?? null, mode: s.mode ?? null })),
 };
 writeFileSync(join(HERE, '..', 'assets', 'stats_rules.json'), `${JSON.stringify(out, null, 1)}\n`, 'utf8');
 console.log(`правил «Прогресса»: ${Object.keys(out).length} → assets/stats_rules.json`);

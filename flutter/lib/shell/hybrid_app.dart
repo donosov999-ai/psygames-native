@@ -1987,7 +1987,7 @@ class _HybridAppState extends State<HybridApp> {
             StatsScreen(onTab: _selectTab, state: widget.state),
             // Календарь серии (cd77367d) и итог оценки (455d71b1) — страницы, не вкладки.
             StreakCalendarScreen(state: widget.state),
-            const AssessmentResultScreen(),
+            AssessmentResultScreen(state: widget.state),
             // Знакомство (a8aa91e0): подбор и обучение — страница, полосы нет (noBar веба).
             OnboardingScreen(origin: widget.server.origin, state: widget.state),
             // Источники, коллекция, достижения, лиги (78165c68, 8111eea4, 56660caa, ac902ebf) — страницы по модели.

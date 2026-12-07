@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'assessment_model.dart';
 import 'ion_icon.dart';
+import 'l10n.dart';
 import 'screen_ui.dart';
+import 'sessions.dart';
+import 'shared_state.dart';
+import 'training_history.dart' show StatsRules;
 import 'web_theme.dart';
 
 /// ИТОГ ОЦЕНКИ `/assessment-result` НА FLUTTER — ПЕРЕНОС `frontend/app/assessment-result.tsx`
@@ -11,18 +16,58 @@ import 'web_theme.dart';
 /// оболочкой), сюда приходит модель: тексты, цвета уровней и ГЕОМЕТРИЯ радара числами
 /// (`radarGeometry` веба — та же, что рисует его SVG). Здесь только рисунок; «Сохранить профиль» и
 /// «На главную» — действия веба `apply` и `home`.
-class AssessmentResultScreen extends StatelessWidget {
-  const AssessmentResultScreen({super.key});
+///
+/// 🟢 ДОМЕНЫ И ПОВТОРНЫЙ ЗАМЕР СЧИТАЕТ DART (`assessment_model.dart`), когда в журнале партий есть заход
+/// батареи: пропущенный тест показан «не пройден», а не «средне», и второй заход сравнивается с первым
+/// в родных единицах игры. Без партий (старое хранилище, пробы) — список доменов веба, как раньше.
+class AssessmentResultScreen extends StatefulWidget {
+  const AssessmentResultScreen({super.key, this.state, this.rules});
 
   static const route = '/assessment-result';
 
-  void _act(String a) => ScreenUi.act(route, a);
+  final SharedState? state;
+
+  /// Правила для проб; в приложении грузятся из `assets/stats_rules.json`.
+  final ({AssessmentRules assessment, Map<String, String> legacy})? rules;
+
+  @override
+  State<AssessmentResultScreen> createState() => _AssessmentResultScreenState();
+}
+
+class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
+  ({AssessmentRules assessment, Map<String, String> legacy})? _rules;
+
+  @override
+  void initState() {
+    super.initState();
+    _rules = widget.rules;
+    if (_rules == null && widget.state != null) {
+      Future.wait([AssessmentRules.load(), StatsRules.load()]).then((r) {
+        if (!mounted) return;
+        setState(() => _rules = (assessment: r[0] as AssessmentRules, legacy: (r[1] as StatsRules).legacyGameTypes));
+      }, onError: (_) {});
+    }
+  }
+
+  void _act(String a) => ScreenUi.act(AssessmentResultScreen.route, a);
+
+  List<AssessmentRun> _runs() {
+    final st = widget.state, r = _rules;
+    if (st == null || r == null) return const [];
+    return assessmentRuns(readSessions(st, r.legacy), r.assessment);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final st = widget.state;
+    return st == null ? _build(context) : ListenableBuilder(listenable: st, builder: (context, _) => _build(context));
+  }
+
+  Widget _build(BuildContext context) {
     final web = WebTheme.of(context);
+    final runs = _runs();
     return ValueListenableBuilder<Map<String, Object?>?>(
-      valueListenable: ScreenUi.model(route),
+      valueListenable: ScreenUi.model(AssessmentResultScreen.route),
       builder: (context, m, _) {
         if (m == null || m['loading'] != null) {
           return Material(
@@ -87,7 +132,18 @@ class AssessmentResultScreen extends StatelessWidget {
                       Center(child: _Radar(g: _map(m['radar']))),
                       gap(),
                       _title(context, _s(m['domainsTitle'])),
-                      for (final (i, d) in _list(m['domains']).indexed) ...[if (i > 0) const SizedBox(height: 8), _domain(context, d)],
+                      if (runs.isEmpty)
+                        for (final (i, d) in _list(m['domains']).indexed) ...[if (i > 0) const SizedBox(height: 8), _domain(context, d)]
+                      else
+                        for (final (i, d) in runs.last.scores.indexed) ...[if (i > 0) const SizedBox(height: 8), _domain(context, _scoreRow(d))],
+                      if (runs.length >= 2) ...[
+                        gap(),
+                        _title(context, L.t('assessRepeatTitle')),
+                        for (final (i, c) in compareRuns(runs[runs.length - 2], runs.last).indexed) ...[
+                          if (i > 0) const SizedBox(height: 8),
+                          _domain(context, _changeRow(c), prefix: 'assessment-retest'),
+                        ],
+                      ],
                       if (ai.isNotEmpty) ...[
                         gap(),
                         Container(
@@ -176,11 +232,52 @@ class AssessmentResultScreen extends StatelessWidget {
     ),
   );
 
-  Widget _domain(BuildContext context, Map<String, Object?> d) {
+  /// Строка домена из расчёта Dart — в той же форме, что модель веба (`label`, `meta`, `color`, `badge`).
+  Map<String, Object?> _scoreRow(DomainScore d) {
+    final loc = L.locale;
+    if (d.raw == null) {
+      return {'id': d.domain.id, 'label': d.domain.label(loc), 'meta': L.t('assessNotTaken'), 'color': _grey, 'badge': L.t('assessMissingBadge')};
+    }
+    final z = d.z!;
+    return {
+      'id': d.domain.id,
+      'label': d.domain.label(loc),
+      'meta': '${_value(d.domain.metric, d.raw!)} · z = ${z >= 0 ? '+' : ''}${z.toStringAsFixed(1)}',
+      'color': switch (d.level) { DomainLevel.weak => '#f43f5e', DomainLevel.strong => '#22c55e', _ => '#fbbf24' },
+      'badge': switch (d.level) { DomainLevel.weak => L.t('domainWeak'), DomainLevel.strong => L.t('domainStrong'), _ => L.t('domainAvg') },
+    };
+  }
+
+  Map<String, Object?> _changeRow(DomainChange c) {
+    final m = c.domain.metric;
+    String side(double? v) => v == null ? '—' : formatMetric(m, v);
+    final unit = unitKey(m);
+    return {
+      'id': c.domain.id,
+      'label': c.domain.label(L.locale),
+      'meta': '${side(c.before)} → ${side(c.after)}${unit.isEmpty ? '' : ' ${L.t(unit)}'}',
+      'color': switch (c.shift) { Shift.better => '#22c55e', Shift.worse => '#f43f5e', Shift.same => '#fbbf24', Shift.none => _grey },
+      'badge': switch (c.shift) {
+        Shift.better => L.t('assessShiftBetter'),
+        Shift.worse => L.t('assessShiftWorse'),
+        Shift.same => L.t('assessShiftSame'),
+        Shift.none => L.t('assessShiftNone'),
+      },
+    };
+  }
+
+  static const _grey = '#94a3b8';
+
+  String _value(String metric, double v) {
+    final unit = unitKey(metric);
+    return '${formatMetric(metric, v)}${unit.isEmpty ? '' : ' ${L.t(unit)}'}';
+  }
+
+  Widget _domain(BuildContext context, Map<String, Object?> d, {String prefix = 'assessment-domain'}) {
     final web = WebTheme.of(context);
     final color = cssColor(d['color']);
     return Container(
-      key: ValueKey('assessment-domain-${d['id']}'),
+      key: ValueKey('$prefix-${d['id']}'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: web.surface, borderRadius: BorderRadius.circular(10)),
       child: Row(
