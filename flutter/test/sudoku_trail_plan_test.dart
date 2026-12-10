@@ -79,6 +79,79 @@ void main() {
   });
 
   test(
+    'upgrading keeps the older profile on its current original board',
+    () async {
+      final legacy = await SudokuLevels.load();
+      final oldBoardOrder = [
+        for (var level = 1; level <= legacy.lastLevel; level++)
+          SudokuTrailStep.fromJson({
+            ...?legacy.transitRow(level),
+            'kind': 'board',
+            'sourceLevel': level,
+          }),
+      ];
+      const current = 157;
+      final order = plan.orderForProfile(
+        previousOrder: oldBoardOrder,
+        reached: current,
+      );
+      expect(order.take(current), oldBoardOrder.take(current));
+      expect(order[current - 1].identity, (
+        SudokuTrailPlan.sudoku,
+        SudokuTrailTrack.regular,
+        current,
+      ));
+      final visited = order.take(current).map((step) => step.identity).toSet();
+      expect(
+        order.skip(current).map((step) => step.identity),
+        plan.steps
+            .map((step) => step.identity)
+            .where((id) => !visited.contains(id)),
+      );
+      expect(order.map((step) => step.identity).toSet().length, order.length);
+    },
+  );
+
+  test('new levels inserted into a published tail do not move the profile off its current task', () {
+    const mosaic = '/games/puzzles?mode=Mosaic';
+    final next = plan.extend({
+      ...plan.accountedThrough,
+      mosaic: plan.accountedThrough[mosaic]! + 1,
+    });
+    const reached = 500;
+    final order = next.orderForProfile(
+      previousOrder: plan.steps,
+      reached: reached,
+    );
+    expect(order.take(reached), plan.steps.take(reached));
+    expect(
+      order
+          .skip(reached)
+          .where(
+            (step) => step.identity == (mosaic, SudokuTrailTrack.regular, 13),
+          ),
+      hasLength(1),
+    );
+    expect(
+      next
+          .orderForProfile(
+            previousOrder: plan.steps,
+            reached: plan.steps.length + 1,
+          )
+          .last
+          .identity,
+      (mosaic, SudokuTrailTrack.regular, 13),
+    );
+    expect(
+      () => next.orderForProfile(
+        previousOrder: plan.steps,
+        reached: plan.steps.length + 2,
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test(
     'positions 1–90 are fixed and later boards keep their own identifiers',
     () {
       expect(plan.accountedThrough, hasLength(21));

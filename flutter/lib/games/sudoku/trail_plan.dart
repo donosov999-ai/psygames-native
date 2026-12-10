@@ -18,6 +18,38 @@ class SudokuTrailPlan {
   final Map<String, int> accountedThrough;
   final List<SudokuTrailStep> steps;
 
+  /// Keep the profile's completed and current positions from the last map it
+  /// played (or the legacy map for the first upgrade). Only future steps may
+  /// move. Reaching the slot after the prior finale means that map is complete.
+  List<SudokuTrailStep> orderForProfile({
+    required List<SudokuTrailStep> previousOrder,
+    required int reached,
+  }) {
+    if (previousOrder.length < fixedThrough ||
+        reached < 1 ||
+        reached > previousOrder.length + 1) {
+      throw const FormatException('Invalid previous Sudoku trail progress');
+    }
+    for (var i = 0; i < fixedThrough; i++) {
+      if (previousOrder[i].identity != steps[i].identity) {
+        throw const FormatException(
+          'Previous Sudoku trail prefix does not match',
+        );
+      }
+    }
+    final preserve = reached.clamp(fixedThrough, previousOrder.length);
+    final pinned = previousOrder.take(preserve).toList();
+    final used = pinned.map((step) => step.identity).toSet();
+    if (used.length != pinned.length) {
+      throw const FormatException('Duplicate previous Sudoku trail identity');
+    }
+    return List.unmodifiable([
+      ...pinned,
+      for (final step in steps)
+        if (used.add(step.identity)) step,
+    ]);
+  }
+
   factory SudokuTrailPlan.decode(String contents) {
     final json = jsonDecode(contents) as Map<String, dynamic>;
     if (json['version'] != 1) {
@@ -38,7 +70,7 @@ class SudokuTrailPlan {
       if (end == null ||
           step.level < 1 ||
           (step.track == SudokuTrailTrack.regular && step.level > end) ||
-          !keys.add((step.route, step.track, step.level))) {
+          !keys.add(step.identity)) {
         throw FormatException(
           'Invalid or duplicate trail step: ${step.toJson()}',
         );
@@ -139,6 +171,8 @@ class SudokuTrailStep {
   final int level;
   final SudokuTrailTrack track;
   final Map<String, Object> boss;
+
+  (String, SudokuTrailTrack, int) get identity => (route, track, level);
 
   factory SudokuTrailStep.fromJson(Map<String, Object?> row) {
     final boss = Map<String, Object>.unmodifiable({
