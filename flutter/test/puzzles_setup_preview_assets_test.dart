@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/puzzles/setup_examples.dart';
 // flutter test --dart-define=PSYGAMES_REBUILD_PUZZLE_EXAMPLES=true
 //   test/puzzles_setup_preview_assets_test.dart
 const _rebuild = bool.fromEnvironment('PSYGAMES_REBUILD_PUZZLE_EXAMPLES');
+const _rebuildMode = String.fromEnvironment('PSYGAMES_REBUILD_PUZZLE_MODE');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,7 +34,7 @@ void main() {
       expect(index, greaterThanOrEqualTo(0), reason: entry.key);
       final ladder = resolveSteps(mode, engine, index);
       final path = PuzzleSetupExamples.asset(entry.key);
-      if (_rebuild) {
+      if (_rebuild && (_rebuildMode.isEmpty || _rebuildMode == entry.key)) {
         final boards = <String, List<Object>>{};
         List<List<int>>? palette;
         var seed = 0x134e3400 + index * 64;
