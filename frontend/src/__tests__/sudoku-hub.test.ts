@@ -320,7 +320,7 @@ describe('экран развилки: меню, а не партия', () => {
     }
   });
 
-  it('с развилки только уходят — девять переходов и кнопка назад', () => {
+  it('с развилки уходят только в девять своих игр, шестнадцать режимов Тэтхэма или назад', () => {
     expect([...SCREEN.matchAll(/router\.push\(/g)].length).toBeGreaterThanOrEqual(1);
     expect(SCREEN).toContain('goBackOrHome()');
     // 27.08.2026 (70b58bbe): к трём доскам добавились карточки режимов классической
@@ -337,8 +337,16 @@ describe('экран развилки: меню, а не партия', () => {
     // разложен по развилкам, где режимы стоят в файле состава. В «Судоку» легли восемь сеток Тэтхэма
     // (Чёт-нечет, Solo, Towers, Unequal, Keen, Singles, Filling, Undead) — их человек видел здесь и раньше,
     // теперь заводской список совпадает с файлом. Свои карточки развилки — по-прежнему девять.
-    const тэтхэм = SUDOKU_CARDS.filter((c) => c.route.startsWith('/games/puzzles?mode='));
-    expect(тэтхэм.length).toBe(8);
+    // Восемь перенесённых из «Счёта» добавились к восьми прежним. Проверяем
+    // сами адреса, чтобы пропажа режима или дубль не спрятались за общим числом.
+    const тэтхэм = SUDOKU_CARDS
+      .map((c) => c.route)
+      .filter((route) => route.startsWith('/games/puzzles?mode='))
+      .sort();
+    expect(тэтхэм).toEqual([
+      'Unruly', 'Singles', 'Undead', 'Keen', 'Solo', 'Towers', 'Unequal', 'Filling',
+      'Tents', 'Rectangles', 'Palisade', 'Mosaic', 'Pattern', 'Range', 'Light%20Up', 'Magnets',
+    ].map((mode) => `/games/puzzles?mode=${mode}`).sort());
     expect(SUDOKU_CARDS.length - тэтхэм.length).toBe(9);
     expect(SUDOKU_CARDS.map((c) => c.route)).toContain('/games/cats');
     expect(SUDOKU_CARDS.map((c) => c.route)).toEqual(expect.arrayContaining(['/games/sudoku?mode=killer', '/games/sudoku?mode=free', '/games/sudoku?mode=junior']));
