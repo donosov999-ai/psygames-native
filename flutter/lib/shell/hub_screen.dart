@@ -388,10 +388,62 @@ class _HubScreenState extends State<HubScreen> {
           ),
         for (final c in cards) c.route: c,
       };
-      return [for (final r in list.cast<String>()) ?byRoute[r]];
+      final movedOwners = bundle['movedOwners'] as Map<String, dynamic>?;
+      return [
+        for (final r in list.cast<String>())
+          if (movedOwners?[r] == null || movedOwners?[r] == widget.hubRoute)
+            ?byRoute[r],
+      ];
     } catch (_) {
       return cards;
     }
+  }
+
+  String? _layoutRoute(dynamic entry) {
+    if (entry is String) return entry;
+    if (entry is Map) {
+      final route = entry['маршрут'] ?? entry['route'];
+      if (route is String) return route;
+    }
+    return null;
+  }
+
+  List<dynamic>? _savedCardsFor(
+    Map<String, dynamic> config,
+    Map<String, dynamic> movedOwners,
+  ) {
+    final profiles = config['профили'] as Map<String, dynamic>?;
+    final savedProfile =
+        profiles?[widget.state.activeProfile] as Map<String, dynamic>?;
+    final layout = <String, dynamic>{
+      ...?config['хабы'] as Map<String, dynamic>?,
+      ...?savedProfile?['хабы'] as Map<String, dynamic>?,
+    };
+    final items = layout[widget.hubRoute];
+    if (items is! List) return null;
+    final result = <dynamic>[];
+    final seen = <String>{};
+    for (final item in items) {
+      final route = _layoutRoute(item);
+      final owner = movedOwners[route];
+      if (route != null && (owner == null || owner == widget.hubRoute)) {
+        if (seen.add(route)) result.add(item);
+      }
+    }
+    // Older playlists can still keep the card under the former hub.
+    for (final entry in layout.entries) {
+      final from = entry.value;
+      if (entry.key == widget.hubRoute || from is! List) continue;
+      for (final item in from) {
+        final route = _layoutRoute(item);
+        if (route != null &&
+            movedOwners[route] == widget.hubRoute &&
+            seen.add(route)) {
+          result.add(item);
+        }
+      }
+    }
+    return result;
   }
 
   List<HubCard> _cardsFor(Map<String, dynamic> bundle) {
@@ -407,15 +459,10 @@ class _HubScreenState extends State<HubScreen> {
     if (saved != null && saved.isNotEmpty) {
       try {
         final o = jsonDecode(saved) as Map<String, dynamic>;
-        final byProfile =
-            (o['профили']
-                as Map<String, dynamic>?)?[widget.state.activeProfile];
-        items =
-            ((byProfile as Map<String, dynamic>?)?['хабы']
-                    as Map<String, dynamic>?)?[widget.hubRoute]
-                as List?;
-        items ??=
-            (o['хабы'] as Map<String, dynamic>?)?[widget.hubRoute] as List?;
+        items = _savedCardsFor(
+          o,
+          bundle['movedOwners'] as Map<String, dynamic>? ?? const {},
+        );
       } catch (_) {
         // Испорченный состав — не повод показать пустую развилку: идём дальше.
       }
@@ -474,7 +521,7 @@ class _HubScreenState extends State<HubScreen> {
       // теми же, что в веб-файле. Забытый значок не имеет права оставлять на
       // экране пустое место, поэтому у него есть общий запасной.
       final m = e.cast<String, dynamic>();
-      final route = m['маршрут'] ?? m['route'];
+      final route = _layoutRoute(m);
       final nameKey = m['имя'] ?? m['nameKey'];
       if (route is! String || nameKey is! String || !seen.add(route)) continue;
       out.add(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:psygames_flutter/games/counting_hub/screen.dart';
 import 'package:psygames_flutter/games/math_sprint/screen.dart';
 import 'package:psygames_flutter/games/number_run/readout.dart';
 import 'package:psygames_flutter/games/number_run/screen.dart';
+import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap, HubModeResume;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -33,7 +35,9 @@ void main() {
     state = await SharedState.open();
   });
 
-  Future<Future<HubCardTap?> Function({String? resumeMode})> mount(WidgetTester t) async {
+  Future<Future<HubCardTap?> Function({String? resumeMode})> mount(
+    WidgetTester t, {String? hubRoute}
+  ) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -41,7 +45,9 @@ void main() {
     await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
     return ({String? resumeMode}) => nav.currentState!.push<HubCardTap>(
       MaterialPageRoute(builder: (_) {
-        final hub = CountingHubScreen(state: state);
+        final hub = hubRoute == null
+            ? CountingHubScreen(state: state)
+            : HybridApp.native[hubRoute]!(state);
         return resumeMode == null
             ? hub
             : HubModeResume(route: resumeMode, child: hub);
@@ -61,12 +67,12 @@ void main() {
   }
 
   testWidgets(
-    '11 cards; all 14 mode choices launch, plus five standalone games',
+    '7 cards; all 7 mode choices launch, plus four standalone games',
     (t) async {
       final launch = await mount(t);
       final before = state.snapshot();
-      expect(countingModeGroups, hasLength(6));
-      expect(countingModeGroups.expand((g) => g.routes).toSet(), hasLength(14));
+      expect(countingModeGroups, hasLength(3));
+      expect(countingModeGroups.expand((g) => g.routes).toSet(), hasLength(7));
       for (final group in countingModeGroups) {
         for (final route in group.routes) {
           var chosen = launch();
@@ -78,23 +84,25 @@ void main() {
                   w.key is ValueKey<String> &&
                   (w.key as ValueKey<String>).value.startsWith('hub-card-'),
             ),
-            findsNWidgets(11),
+            findsNWidgets(7),
           );
           for (final other in [
             '/games/counter',
             '/games/number-run',
-            '/games/puzzles?mode=Light%20Up',
             '/games/math-slider',
             '/games/pattern',
             '/games/quick-count',
             '/games/puzzles?mode=Mines',
-            '/games/puzzles?mode=Range',
             '/games/puzzles?mode=Guess',
           ]) {
             expect(find.byKey(Key('hub-card-$other')), findsOneWidget);
           }
           for (final nested in [
             '/games/math-sprint',
+            '/games/puzzles?mode=Mosaic',
+            '/games/puzzles?mode=Rectangles',
+            '/games/puzzles?mode=Range',
+            '/games/puzzles?mode=Light%20Up',
             '/games/puzzles?mode=Tents',
             '/games/puzzles?mode=Magnets',
             '/games/puzzles?mode=Pattern',
@@ -370,36 +378,49 @@ void main() {
     }
   });
 
-  testWidgets('a search finds the nested game and reads its own level', (
+  testWidgets('Sudoku launches the eight old game routes and retains progress with a legacy playlist', (
     t,
   ) async {
-    final launch = await mount(t);
-    final chosen = launch();
+    const sudoku = '/games/sudoku-hub';
+    final modes = [
+      'Tents', 'Rectangles', 'Palisade', 'Mosaic', 'Pattern', 'Range', 'Light Up', 'Magnets',
+    ];
+    final routes = modes.map((mode) => '/games/puzzles?mode=${Uri.encodeComponent(mode)}').toList();
+    await state.set('psygames_playlists_override', jsonEncode({
+      'хабы': {'/games/counting-hub': routes, sudoku: ['/games/sudoku']},
+    }));
+
+    final openCounting = await mount(t);
+    unawaited(openCounting());
     await load(t);
-    await t.enterText(
-      find.byKey(const Key('hub-search')),
-      'Японский кроссворд',
-    );
+    for (final route in routes) {
+      expect(find.byKey(Key('hub-card-$route')), findsNothing);
+    }
+    t.state<NavigatorState>(find.byType(Navigator)).pop();
     await t.pumpAndSettle();
-    final group = find.byKey(const Key('hub-card-/games/puzzles?mode=Mosaic'));
-    expect(group, findsOneWidget);
-    await t.tap(group);
-    await t.pumpAndSettle();
-    final pattern = find.byKey(
-      const Key('hub-mode-/games/puzzles?mode=Pattern'),
-    );
-    final mosaic = find.byKey(const Key('hub-mode-/games/puzzles?mode=Mosaic'));
-    expect(t.widget<ListTile>(pattern).selected, isTrue);
-    expect(
-      find.descendant(of: pattern, matching: find.text('ур. 5')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: mosaic, matching: find.text('ур. 3')),
-      findsOneWidget,
-    );
-    await t.tap(find.byKey(const Key('hub-mode-play')));
-    await t.pumpAndSettle();
-    expect((await chosen)?.route, '/games/puzzles?mode=Pattern');
+
+    final openSudoku = await mount(t, hubRoute: sudoku);
+    for (final (i, route) in routes.indexed) {
+      final picked = openSudoku();
+      await load(t);
+      final card = find.byKey(Key('hub-card-$route'));
+      expect(card, findsOneWidget, reason: route);
+      if (modes[i] == 'Pattern' || modes[i] == 'Mosaic') {
+        final storedLevel = modes[i] == 'Pattern' ? 5 : 3;
+        expect(find.descendant(of: card, matching: find.text('ур. $storedLevel')), findsOneWidget);
+      }
+      await t.ensureVisible(card);
+      await t.pumpAndSettle();
+      await t.tap(card);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('hub-mode-home-start')));
+      await t.pumpAndSettle();
+      expect((await picked)?.route, route);
+      final direct = HybridApp.native[HybridApp.routeOf(route)]!(state) as PuzzlesScreen;
+      expect(direct.mode, modes[i]);
+    }
+    expect(state.get('psygames_puzzles_mosaic_level_nzt48'), '3');
+    expect(state.get('psygames_puzzles_pattern_level_nzt48'), '5');
+    expect(state.get('psygames_puzzles_palisade_stars_nzt48'), '{"1":3}');
   });
 }

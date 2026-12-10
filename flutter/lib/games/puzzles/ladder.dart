@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart' show LevelStore;
+import 'counting_levels.dart';
 import 'engine.dart';
 
 /// ЛЕСТНИЦЫ СЕМИ СЕТОК ТЭТХЭМА — те же пять ступеней, что у веб-версии.
@@ -278,7 +279,15 @@ List<PuzzleStep> resolveSteps(PuzzleMode mode, TathamEngine engine, int gameInde
   if (mode.steps.isNotEmpty) return mode.steps;
   final presets = engine.presetsOf(gameIndex);
   if (presets.isNotEmpty) {
-    return presets.map((p) => PuzzleStep(p.name, p.params)).toList();
+    final original = presets.map((p) => PuzzleStep(p.name, p.params)).toList();
+    final added = countingLevelExtensions[mode.engineName];
+    if (added == null) return original;
+    final size = RegExp(r'^\d+x\d+').stringMatch(added.params)!.replaceAll('x', '×');
+    return [
+      ...original,
+      for (final seed in added.seeds)
+        PuzzleStep(size, added.params, [StepPart(text: size)], seed),
+    ];
   }
   // Последний рубеж: пустые параметры — «как решит сам движок». Ни один из 42
   // режимов сюда сегодня не попадает, но пустой экран игроку показывать нельзя,

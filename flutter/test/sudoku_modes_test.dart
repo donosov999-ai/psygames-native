@@ -4,6 +4,7 @@ import 'package:psygames_flutter/games/sudoku/mode_board.dart';
 import 'package:psygames_flutter/games/sudoku/modes.dart';
 import 'package:psygames_flutter/games/sudoku/rules.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -129,6 +130,18 @@ void main() {
         reason: 'основная лестница в режиме не двигается');
     expect(progress.key, 'psygames_sudoku_towers_step_nzt48',
         reason: 'ключ ступени — тот же, что пишет веб-половина');
+  });
+
+  testWidgets('an intro guest stage opens its requested small board without changing personal progress', (tester) async {
+    final progress = SideProgress(state, SideMode.killer);
+    await state.set(progress.key, '9');
+    final before = state.snapshot();
+    GamePreset.set({'ladderGame': 'sudoku', 'lvl': '3', 'sudokuTrailIntro': '1'});
+    addTearDown(GamePreset.clear);
+    await boot(tester, SideMode.killer);
+    expect(find.byKey(const Key('cell_5_5')), findsOneWidget);
+    expect(find.byKey(const Key('cell_6_6')), findsNothing);
+    expect(state.snapshot(), before);
   });
 
   testWidgets('🔴 неравенства: доска 9×9 и знаки между клетками', (tester) async {

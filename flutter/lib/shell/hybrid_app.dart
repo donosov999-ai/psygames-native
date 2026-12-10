@@ -295,7 +295,8 @@ class HybridApp extends StatefulWidget {
         '/games/stroop': (s) => StroopScreen(state: s),
         '/games/flanker': (s) => FlankerScreen(state: s),
         '/games/simon': (s) => SimonScreen(state: s),
-        '/games/sudoku': (s) => SudokuScreen(state: s, showLevelSetup: true),
+        '/games/sudoku': (s) =>
+            SudokuScreen(state: s, showLevelSetup: true, useAuthoredTrail: true),
         // Режимы той же доски: адрес отличается только хвостом, экран — тот же.
         '/games/sudoku?mode=classic': (s) => SoftEntryRoute(
           state: s,
@@ -304,7 +305,7 @@ class HybridApp extends StatefulWidget {
             state: s, mode: SideMode.classic, showLevelSetup: true,
             onRegularLevels: completed,
           ),
-          regular: (_) => SudokuScreen(state: s),
+          regular: (_) => SudokuScreen(state: s, useAuthoredTrail: true),
         ),
         '/games/sudoku?mode=towers': (s) => SoftEntryRoute(
           state: s,

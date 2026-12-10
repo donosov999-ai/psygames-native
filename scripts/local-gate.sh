@@ -118,6 +118,9 @@ fi
 if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' && command -v flutter >/dev/null; then
   GEN='node tools/embed-hubs.mjs >/dev/null && node tools/embed-puzzle-modes.mjs >/dev/null && node tools/embed-puzzle-routes.mjs >/dev/null && node tools/audit-result-frames.mjs --check >/dev/null && node tools/embed-sources.mjs >/dev/null && node tools/embed-whats-new.mjs >/dev/null && node --test tools/embed-whats-new.test.mjs >/dev/null && node tools/embed-progression.mjs >/dev/null && node tools/embed-collection.mjs >/dev/null && node tools/embed-achievements.mjs >/dev/null && node tools/embed-stats.mjs >/dev/null && node tools/embed-l10n.mjs >/dev/null && node tools/embed-look.mjs >/dev/null && git diff --exit-code --stat -- assets/hubs.json assets/puzzles/modes.json assets/l10n assets/look.json assets/sources.json assets/whats_new.json assets/progression.json assets/collection.json assets/achievements.json assets/stats_rules.json lib/shell/puzzle_routes.g.dart'
   step "Flutter: сгенерированное совпадает" flutter bash -c "$GEN"
+  if has '^(flutter/(assets/(levels/sudoku-(ladder|modes|trail)\.json|puzzles/modes\.json)|lib/games/(cats/(expert_boards|upper_level_seeds)|puzzles/(counting_levels|ladder)|sudoku/(modes|trail_plan))\.dart|test/sudoku_trail_plan_test\.dart|tool/sync_sudoku_trail\.sh)|frontend/src/games/tatham-bridge/sections/)'; then
+    step "Судоку: дописать новые уровни в карту" flutter bash tool/sync_sudoku_trail.sh --write
+  fi
   step "Flutter: анализатор"                flutter flutter analyze
   if [ $FULL -eq 1 ]; then
     step "Flutter — ВСЕ пробы"               flutter flutter test -j "$((CORES > 4 ? CORES - 3 : 2))"

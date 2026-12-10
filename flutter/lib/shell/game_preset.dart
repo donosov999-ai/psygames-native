@@ -59,6 +59,10 @@ class GamePreset {
   /// партией; от шага зарядки у неё одно общее — собственная лестница игры стоит.
   static bool get isTransit => (_params['ladderGame'] ?? '').isNotEmpty;
 
+  /// A trail introduction uses the guest game's size ladder without moving
+  /// that player's personal tutorial or regular progress.
+  static bool get sudokuTrailIntro => isTransit && flag('sudokuTrailIntro');
+
   /// Вечерний шаг: без гонки. Экран с обратным отсчётом обязан его убрать
   /// (отчёт «нельзя таймер» от 18.08.2026).
   static bool get isCalm => _params['calm'] == '1';

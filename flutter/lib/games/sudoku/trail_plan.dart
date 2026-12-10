@@ -1,0 +1,220 @@
+import 'dart:convert';
+
+/// Positions 1–90 are the fixed tutorial and progression. Later positions can
+/// be reordered without changing the source board or guest level identifiers.
+class SudokuTrailPlan {
+  SudokuTrailPlan._(
+    Map<String, int> accountedThrough,
+    List<SudokuTrailStep> steps,
+  ) : accountedThrough = Map.unmodifiable(accountedThrough),
+      steps = List.unmodifiable(steps);
+
+  static const sudoku = '/games/sudoku';
+  static const asset = 'assets/levels/sudoku-trail.json';
+  static const fixedThrough = 90;
+
+  /// Last authored level already considered for each source, including those
+  /// intentionally left in a standalone game when the trail was first created.
+  final Map<String, int> accountedThrough;
+  final List<SudokuTrailStep> steps;
+
+  /// Keep the profile's completed and current positions from the last map it
+  /// played (or the legacy map for the first upgrade). Only future steps may
+  /// move. Reaching the slot after the prior finale means that map is complete.
+  List<SudokuTrailStep> orderForProfile({
+    required List<SudokuTrailStep> previousOrder,
+    required int reached,
+  }) {
+    if (previousOrder.length < fixedThrough ||
+        reached < 1 ||
+        reached > previousOrder.length + 1) {
+      throw const FormatException('Invalid previous Sudoku trail progress');
+    }
+    for (var i = 0; i < fixedThrough; i++) {
+      if (previousOrder[i].identity != steps[i].identity) {
+        throw const FormatException(
+          'Previous Sudoku trail prefix does not match',
+        );
+      }
+    }
+    final preserve = reached.clamp(fixedThrough, previousOrder.length);
+    final pinned = previousOrder.take(preserve).toList();
+    final used = pinned.map((step) => step.identity).toSet();
+    if (used.length != pinned.length) {
+      throw const FormatException('Duplicate previous Sudoku trail identity');
+    }
+    return List.unmodifiable([
+      ...pinned,
+      for (final step in steps)
+        if (used.add(step.identity)) step,
+    ]);
+  }
+
+  factory SudokuTrailPlan.decode(String contents) {
+    final json = jsonDecode(contents) as Map<String, dynamic>;
+    if (json['version'] != 1) {
+      throw const FormatException('Unknown Sudoku trail version');
+    }
+    final accounted = (json['accountsThrough'] as Map).cast<String, int>();
+    final steps = [
+      for (final row in json['steps'] as List)
+        SudokuTrailStep.fromJson((row as Map).cast<String, Object?>()),
+    ];
+    final keys = <(String, SudokuTrailTrack, int)>{};
+    if (steps.length < fixedThrough) {
+      throw const FormatException('The first 90 Sudoku positions are required');
+    }
+    var ownBoards = 0;
+    for (final (index, step) in steps.indexed) {
+      final end = accounted[step.route];
+      if (end == null ||
+          step.level < 1 ||
+          (step.track == SudokuTrailTrack.regular && step.level > end) ||
+          !keys.add(step.identity)) {
+        throw FormatException(
+          'Invalid or duplicate trail step: ${step.toJson()}',
+        );
+      }
+      if (index < fixedThrough &&
+          (step.route != sudoku || step.level != index + 1)) {
+        throw const FormatException(
+          'Positions 1–90 must keep their original Sudoku boards',
+        );
+      }
+      if (step.route == sudoku) ownBoards++;
+    }
+    if (ownBoards != accounted[sudoku] || accounted.values.any((n) => n < 1)) {
+      throw const FormatException('Invalid Sudoku trail inventory');
+    }
+    return SudokuTrailPlan._(accounted, steps);
+  }
+
+  /// The order of sources defines a round. An exhausted source is skipped.
+  /// Updating twice with the same inventory does not add any more positions.
+  SudokuTrailPlan extend(Map<String, int> available) {
+    final missing = [
+      for (final entry in accountedThrough.entries)
+        if ((available[entry.key] ?? 0) < entry.value)
+          '${entry.key}: ${available[entry.key] ?? 0}/${entry.value}',
+    ];
+    if (missing.isNotEmpty) {
+      throw StateError(
+        'Sudoku trail would lose source levels: ${missing.join(', ')}',
+      );
+    }
+
+    final next = Map<String, int>.of(accountedThrough);
+    final added = <SudokuTrailStep>[];
+    while (true) {
+      final start = added.length;
+      for (final route in accountedThrough.keys) {
+        final level = next[route]! + 1;
+        if (level > available[route]!) continue;
+        next[route] = level;
+        added.add(SudokuTrailStep(route, level));
+      }
+      if (added.length == start) break;
+    }
+    return added.isEmpty
+        ? this
+        : SudokuTrailPlan._(next, _weaveIntoTail(added));
+  }
+
+  List<SudokuTrailStep> _weaveIntoTail(List<SudokuTrailStep> added) {
+    const blockSize = 4;
+    final route = steps.last.route;
+    var start = steps.length;
+    while (start > fixedThrough &&
+        steps[start - 1].route == route &&
+        steps[start - 1].track == SudokuTrailTrack.regular) {
+      start--;
+    }
+    final others = added.where((step) => step.route != route).toList();
+    if (steps.length - start <= blockSize || others.isEmpty) {
+      return [...steps, ...added];
+    }
+    final tail = [
+      ...steps.skip(start),
+      ...added.where((step) => step.route == route),
+    ];
+    final ordered = steps.take(start).toList();
+    var next = 0;
+    for (var offset = 0; offset < tail.length; offset += blockSize) {
+      ordered.addAll(tail.skip(offset).take(blockSize));
+      if (next < others.length) ordered.add(others[next++]);
+    }
+    return [...ordered, ...others.skip(next)];
+  }
+
+  String encode() {
+    final header = const JsonEncoder.withIndent('  ')
+        .convert({'version': 1, 'accountsThrough': accountedThrough});
+    // One line per position keeps adjacent additions easy to review.
+    final rows = steps
+        .map((step) => '    ${jsonEncode(step.toJson())}')
+        .join(',\n');
+    return '${header.substring(0, header.length - 2)},\n  "steps": [\n$rows\n  ]\n}\n';
+  }
+}
+
+enum SudokuTrailTrack { regular, intro, counting }
+
+class SudokuTrailStep {
+  const SudokuTrailStep(
+    this.route,
+    this.level, [
+    this.track = SudokuTrailTrack.regular,
+    this.boss = const {},
+  ]);
+
+  final String route;
+  final int level;
+  final SudokuTrailTrack track;
+  final Map<String, Object> boss;
+
+  (String, SudokuTrailTrack, int) get identity => (route, track, level);
+
+  factory SudokuTrailStep.fromJson(Map<String, Object?> row) {
+    final boss = Map<String, Object>.unmodifiable({
+      for (final key in const [
+        'boss',
+        'bossGame',
+        'bossLevel',
+        'bossBlocks',
+        'bossWhy',
+      ])
+        if (row[key] case final Object value) key: value,
+    });
+    switch (row) {
+      case {'kind': 'board', 'sourceLevel': final int level}:
+        return SudokuTrailStep(
+          SudokuTrailPlan.sudoku,
+          level,
+          SudokuTrailTrack.regular,
+          boss,
+        );
+      case {
+            'kind': 'game',
+            'game': final String route,
+            'gameLevel': final int level,
+          }
+          when route.startsWith('/games/') && route != SudokuTrailPlan.sudoku:
+        final track = SudokuTrailTrack.values.byName(
+          row['track'] as String? ?? 'regular',
+        );
+        return SudokuTrailStep(route, level, track, boss);
+      default:
+        throw FormatException('Unknown Sudoku trail step: $row');
+    }
+  }
+
+  Map<String, Object> toJson() => route == SudokuTrailPlan.sudoku
+      ? {'kind': 'board', 'sourceLevel': level, ...boss}
+      : {
+          'kind': 'game',
+          'game': route,
+          'gameLevel': level,
+          if (track != SudokuTrailTrack.regular) 'track': track.name,
+          ...boss,
+        };
+}

@@ -55,6 +55,11 @@ function evalAfter(text, marker) {
 
 const table = evalAfter(src, 'export const HUB_CONTENTS');
 const out = { hubs: {}, meta: {}, source: 'frontend/src/constants/hubContents.ts' };
+out.movedOwners = JSON.parse(readFileSync(join(dirname(SRC), 'movedPuzzleHubs.json'), 'utf8'));
+for (const [game, owner] of Object.entries(out.movedOwners)) {
+  const hubs = Object.entries(table).filter(([, cards]) => cards.some((card) => card.route === game));
+  if (hubs.length !== 1 || hubs[0][0] !== owner) throw new Error(`Некорректный хаб для ${game}`);
+}
 let cards = 0;
 let missing = 0;
 for (const [route, list] of Object.entries(table)) {

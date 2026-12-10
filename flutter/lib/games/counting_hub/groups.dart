@@ -57,19 +57,6 @@ const countingModeGroups = [
     '/games/math-slider', // 02
     '/games/math-sprint', // 04
   ], nativeHomes: true),
-  HubModeGroup('countingGroupShade', [
-    '/games/puzzles?mode=Mosaic', // 08
-    '/games/puzzles?mode=Pattern', // 09 (Nonogram)
-  ]),
-  HubModeGroup('countingGroupPartition', [
-    '/games/puzzles?mode=Rectangles', // 14
-    '/games/puzzles?mode=Palisade', // 15
-  ]),
-  HubModeGroup('countingBlockPlacement', [
-    '/games/puzzles?mode=Light%20Up', // 11
-    '/games/puzzles?mode=Tents', // 12
-    '/games/puzzles?mode=Magnets', // 13
-  ]),
 ];
 
 final countingSections = [

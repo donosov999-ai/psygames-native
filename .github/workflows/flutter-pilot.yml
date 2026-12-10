@@ -148,12 +148,17 @@ jobs:
             exit 1
           fi
 
+      - name: Штатные уровни и тропа Судоку совпадают
+        run: bash tool/sync_sudoku_trail.sh --check
+
       - name: Анализатор — чисто
         run: flutter analyze
       - name: Пробы — все зелёные
         run: flutter test --reporter expanded
       - name: Мягкий старт Тэтхэма — реальные победы и переход в обычные уровни
         run: flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/tatham_soft_entry_completion_test.dart
+      - name: Восемь игр Судоку — реальные победы и сохранения после переноса
+        run: flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/sudoku_counting_wave1_test.dart
       # Практики — общий пакет с «Умным будильником» (packages/practice_kit): ядро,
       # каталог, вибрация с нативной частью. Его пробы — здесь же: починка пакета
       # уходит в оба приложения, и проверяться должна до слияния, а не после.

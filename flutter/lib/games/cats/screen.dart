@@ -52,7 +52,7 @@ class CatsScreen extends StatefulWidget {
 }
 
 class _CatsScreenState extends State<CatsScreen> {
-  late bool _usingSizeLadder = widget.sizeLadder;
+  late bool _usingSizeLadder = widget.sizeLadder || GamePreset.sudokuTrailIntro;
   bool _switchingTrack = false;
 
   bool get _introFinished =>

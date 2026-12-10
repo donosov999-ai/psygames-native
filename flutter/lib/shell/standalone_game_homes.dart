@@ -5,7 +5,6 @@ import 'puzzle_routes.g.dart';
 abstract final class StandaloneGameHomes {
   static const counting = {
     '/games/puzzles?mode=Mines',
-    '/games/puzzles?mode=Range',
     '/games/puzzles?mode=Guess',
   };
 
@@ -44,6 +43,14 @@ abstract final class StandaloneGameHomes {
     '/games/puzzles?mode=Towers',
     '/games/puzzles?mode=Unequal',
     '/games/puzzles?mode=Filling',
+    '/games/puzzles?mode=Tents',
+    '/games/puzzles?mode=Rectangles',
+    '/games/puzzles?mode=Palisade',
+    '/games/puzzles?mode=Mosaic',
+    '/games/puzzles?mode=Pattern',
+    '/games/puzzles?mode=Range',
+    '/games/puzzles?mode=Light%20Up',
+    '/games/puzzles?mode=Magnets',
   };
 
   static const sorting = {

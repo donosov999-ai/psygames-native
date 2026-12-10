@@ -271,6 +271,15 @@ class SideModes {
 
   int boardsFor(SideMode mode, int step) => _boards[sideModeName(mode)]?[step]?.length ?? 0;
 
+  /// A missing board breaks the authored ladder; stages past it are not playable.
+  int authoredSteps(SideMode mode) {
+    var last = 0;
+    while (boardsFor(mode, last + 1) > 0) {
+      last++;
+    }
+    return last;
+  }
+
   /// Доска ступени ПО НОМЕРУ — пробы обязаны проверить каждую, а не ту, что выпала.
   SideBoard? boardAt(SideMode mode, int step, int index) {
     final pool = _boards[sideModeName(mode)]?[step];
@@ -280,7 +289,9 @@ class SideModes {
 
   /// Доска ступени. Одно зерно — одна и та же доска.
   SideBoard? boardFor(SideMode mode, int step, {int seed = 0}) {
-    final pool = _boards[sideModeName(mode)]?[step.clamp(1, sideStepsOf(mode))];
+    final last = authoredSteps(mode);
+    if (last == 0) return null;
+    final pool = _boards[sideModeName(mode)]?[step.clamp(1, last)];
     if (pool == null || pool.isEmpty) return null;
     final rnd = Random(seed == 0 ? DateTime.now().microsecondsSinceEpoch : seed);
     return pool[rnd.nextInt(pool.length)];
@@ -289,19 +300,20 @@ class SideModes {
 
 /// Счётчик ступени режима — ТОТ ЖЕ ключ, что пишет веб-половина.
 class SideProgress {
-  SideProgress(this.state, this.mode, {String? profile, this.sizeGrowth = false})
+  SideProgress(this.state, this.mode, {String? profile, this.sizeGrowth = false, this.regularSteps})
       : _profile = profile;   // ignore: prefer_initializing_formals — поле приватное, параметр именованный
 
   final SharedState state;
   final SideMode mode;
   final String? _profile;
   final bool sizeGrowth;
+  final int? regularSteps;
 
   String get profile => _profile ?? state.activeProfile;
 
   String get gameId => sizeGrowth ? sudokuGrowthId(mode) : 'sudoku_${sideModeName(mode)}';
   String get key => '${SharedState.prefix}${gameId}_step_$profile';
-  int get last => sizeGrowth ? sudokuGrowthSteps : sideStepsOf(mode);
+  int get last => sizeGrowth ? sudokuGrowthSteps : regularSteps ?? sideStepsOf(mode);
 
   int get step {
     final raw = state.get(key);

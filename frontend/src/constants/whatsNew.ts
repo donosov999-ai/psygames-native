@@ -16,6 +16,20 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.20',
+    date: '2026-12-10',
+    en: [
+      'Find eight puzzle games in Sudoku, including Nonograms, Magnets, Tents and Mosaic.',
+      'Each of the eight puzzles has two introductory steps and 12 regular levels.',
+      'The Sudoku trail starts with 534 challenges. The first 90 keep their order, and saved progress is preserved.',
+    ],
+    ru: [
+      'В хаб «Судоку» переехали восемь головоломок, в том числе Японский кроссворд, Магниты, Палатки и Мозаика.',
+      'У каждой из восьми игр — две вводные ступени и 12 обычных уровней.',
+      'В тропе Судоку — 534 задания. Первые 90 остаются на месте, сохранённый прогресс не меняется.',
+    ],
+  },
+  {
     version: '2.74.19',
     date: '2026-12-10',
     en: [

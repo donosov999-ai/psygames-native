@@ -22,6 +22,7 @@ import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 
 import 'roads.dart';
 import 'rules.dart';
+import 'trail_plan.dart';
 
 /// Ступень лестницы: что за доска выдаётся на этом уровне.
 class SudokuLevel {
@@ -107,13 +108,15 @@ class SudokuBoard {
 /// Лестница судоку и доски к ней.
 class SudokuLevels {
   SudokuLevels._(this._ladder, this._ratingRows, this._bank, this._variantBoards, this._transit,
-      [this._roadBoards = const {}]);
+      [this._roadBoards = const {}, this._trailBoardLevels, this._trailLength]);
 
   final Map<int, SudokuLevel> _ladder;
   final List<({int upTo, double rating})> _ratingRows;
   final Map<int, List<String>> _bank;                 // полоса (рейтинг×10) → задачи
   final Map<int, List<Map<String, Object?>>> _variantBoards;   // уровень → доски
   final Map<int, Map<String, Object?>> _transit;               // уровень → строка перехода
+  final Map<int, int>? _trailBoardLevels;
+  final int? _trailLength;
 
   /// Доски дорог «полегче» / «пожёстче» (`sudoku-road-boards.json`): дорога → уровень → доски.
   /// Нет файла или ступени — дорога играет доски обычной дороги (жизни и подсказки у неё
@@ -200,7 +203,55 @@ class SudokuLevels {
   }
 
   /// Доски дорог для проб: сколько лежит на ступени у дороги.
-  int roadBoardsFor(int level, SudokuRoad road) => _roadBoards[road]?[level]?.length ?? 0;
+  int roadBoardsFor(int level, SudokuRoad road) =>
+      _roadBoards[road]?[sourceLevelAt(level)]?.length ?? 0;
+
+  bool get hasTrailOrder => _trailBoardLevels != null;
+  int? sourceLevelAt(int position) =>
+      hasTrailOrder ? _trailBoardLevels![position] : position;
+  bool hasBoardAt(int position) => _ladder.containsKey(sourceLevelAt(position));
+
+  List<SudokuTrailStep> legacyOrder() {
+    if (hasTrailOrder) throw StateError('Expected the original Sudoku map');
+    return [
+      for (var position = 1; position <= lastStep; position++)
+        SudokuTrailStep.fromJson(
+          hasBoardAt(position)
+              ? {
+                  ...?_transit[position],
+                  'kind': 'board',
+                  'sourceLevel': position,
+                }
+              : {
+                  ...?_transit[position],
+                  'gameLevel': _transit[position]?['gameLevel'] ??
+                      _transit[position]?['blockStep'] ?? 1,
+                },
+        ),
+    ];
+  }
+
+  /// The display level remains the position used by the shared ladder and
+  /// snapshots. Board data, grading, lives and hints come from its stable source.
+  SudokuLevels withTrailOrder(List<SudokuTrailStep> order) {
+    if (hasTrailOrder || order.isEmpty) throw StateError('Invalid trail base');
+    final sources = <int, int>{};
+    final transitions = <int, Map<String, Object?>>{};
+    for (final (i, step) in order.indexed) {
+      final position = i + 1;
+      transitions[position] = step.toJson();
+      if (step.route == SudokuTrailPlan.sudoku) {
+        if (!_ladder.containsKey(step.level)) {
+          throw FormatException('No Sudoku board at source level ${step.level}');
+        }
+        sources[position] = step.level;
+      }
+    }
+    return SudokuLevels._(
+      _ladder, _ratingRows, _bank, _variantBoards, transitions, _roadBoards,
+      Map.unmodifiable(sources), order.length,
+    );
+  }
 
   /// Ширина полосы банка — 0,1; ключом берём целое, чтобы не сравнивать дробные.
   static int _bandKey(double rating) => (rating * 10).round();
@@ -231,7 +282,7 @@ class SudokuLevels {
   /// Тэтхэма) лежали в файле переходов и не открывались — потолок лестницы был [lastLevel], и победа
   /// на 180-й оставляла человека на 180-й. Ступень выше досок играется в своей игре
   /// (экран: `_gameStepAt`), поэтому потолок — последняя такая строка.
-  int get lastStep => [
+  int get lastStep => _trailLength ?? [
         lastLevel,
         for (final e in _transit.entries)
           if (e.value['kind'] == 'game') e.key,
@@ -242,7 +293,7 @@ class SudokuLevels {
   static const fallbackLast = 999;
 
   SudokuLevel config(int level) =>
-      _ladder[level.clamp(1, lastLevel)] ?? _ladder[1]!;
+      _ladder[sourceLevelAt(level)?.clamp(1, lastLevel)] ?? _ladder[1]!;
 
   /// Полоса банка для уровня. `shift` — дорога: −1 «полегче», +1 «пожёстче».
   ///
@@ -253,7 +304,8 @@ class SudokuLevels {
     final own = config(level).rating;
     if (own != null) return _neighbourBand(own, shift);
     var i = 0;
-    while (i < _ratingRows.length - 1 && level > _ratingRows[i].upTo) {
+    final source = sourceLevelAt(level) ?? level;
+    while (i < _ratingRows.length - 1 && source > _ratingRows[i].upTo) {
       i++;
     }
     final j = (i + shift).clamp(0, _ratingRows.length - 1);
@@ -262,15 +314,19 @@ class SudokuLevels {
 
   /// Сколько досок лежит на уровне: у банковских — размер полосы, у вариантных — выгрузка.
   int boardsFor(int level) {
+    final source = sourceLevelAt(level);
+    if (source == null) return 0;
     final cfg = config(level);
     if (cfg.fromBank) return _bank[_bandKey(bankRating(level))]?.length ?? 0;
-    return _variantBoards[level]?.length ?? 0;
+    return _variantBoards[source]?.length ?? 0;
   }
 
   /// Доска уровня ПО НОМЕРУ в данных — для проб: они обязаны проверить КАЖДУЮ доску,
   /// а не ту, что выпала по зерну. Мутация 23.09 это и показала: испорченную доску
   /// проба по одному зерну на уровень не заметила.
   SudokuBoard? boardAt(int level, int index) {
+    final source = sourceLevelAt(level);
+    if (source == null) return null;
     final cfg = config(level);
     if (cfg.fromBank) {
       final rating = bankRating(level);
@@ -284,7 +340,7 @@ class SudokuLevels {
         puzzle: puzzle, solution: solution, geometry: const BoardGeometry(), rating: rating,
       );
     }
-    final pool = _variantBoards[level];
+    final pool = _variantBoards[source];
     if (pool == null || index < 0 || index >= pool.length) return null;
     return _fromRow(level, pool[index]);
   }
@@ -292,6 +348,8 @@ class SudokuLevels {
   /// Доска уровня. `seed` задаёт выбор из полосы: одно и то же зерно — одна и та же доска.
   /// [road] — дорога: на банке сдвиг полосы, на вариантной ступени — доски своей дороги.
   SudokuBoard? boardFor(int level, {int seed = 0, int shift = 0, SudokuRoad road = defaultSudokuRoad}) {
+    final source = sourceLevelAt(level);
+    if (source == null) return null;
     final cfg = config(level);
     if (road != defaultSudokuRoad && shift == 0) shift = sudokuRoadShift(road);
     final rnd = Random(seed == 0 ? DateTime.now().microsecondsSinceEpoch : seed);
@@ -309,8 +367,8 @@ class SudokuLevels {
       );
     }
 
-    final own = road == defaultSudokuRoad ? null : _roadBoards[road]?[level];
-    final pool = (own != null && own.isNotEmpty) ? own : _variantBoards[level];
+    final own = road == defaultSudokuRoad ? null : _roadBoards[road]?[source];
+    final pool = (own != null && own.isNotEmpty) ? own : _variantBoards[source];
     if (pool == null || pool.isEmpty) return null;
     return _fromRow(level, pool[rnd.nextInt(pool.length)]);
   }
