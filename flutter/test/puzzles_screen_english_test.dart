@@ -73,7 +73,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     L.useForTest('en', dict('en'));
     await boot(tester, 'Solo');
-    expect(find.bySemanticsLabel(RegExp(r'Step: 1/5')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp(r'Step: 1/12')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp(r'Board: ')), findsWidgets);
     final russian = shownTexts(tester).where((s) => cyrillic.hasMatch(s) && !stepTitles.contains(s)).toList();
     expect(russian, isEmpty, reason: 'на английском экране осталась кириллица');
@@ -90,7 +90,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     L.useForTest('ru', dict('ru'));
     await boot(tester, 'Solo');
-    expect(find.bySemanticsLabel(RegExp(r'Ступень: 1/5')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp(r'Ступень: 1/12')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp(r'Доска: ')), findsWidgets);
     semantics.dispose();
   });

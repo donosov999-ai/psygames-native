@@ -153,7 +153,7 @@ class ModeBoard extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border(
-                top: _side(roles, r % board.br == 0),
+                top: _side(roles, r == 0 || (board.br > 1 && r % board.br == 0)),
                 left: _side(roles, c % board.bc == 0),
                 bottom: _side(roles, r == board.n - 1),
                 right: _side(roles, c == board.n - 1),

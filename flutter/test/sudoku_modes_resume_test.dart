@@ -62,6 +62,13 @@ void main() {
   }
 
   int valueAt(WidgetTester tester, int r, int c) {
+    final boards = find.byType(SudokuBoardView);
+    if (boards.evaluate().length == 1) {
+      final board = tester.widget<SudokuBoardView>(boards);
+      // Animal cells render images rather than numeric Text. Read the same
+      // value the board passes to its rendered cell.
+      if (board.symbols?.isDigits == false) return board.grid[r][c];
+    }
     for (final e in find.descendant(of: find.byKey(Key('cell_${r}_$c')), matching: find.byType(Text)).evaluate()) {
       final t = e.widget as Text;
       final v = int.tryParse(t.data ?? '');

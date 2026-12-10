@@ -97,9 +97,9 @@ void main() {
     expect(find.byKey(const Key('next')), findsOneWidget, reason: 'доска сошлась');
   }
 
-  test('🔴 доски «Киллера» и «Свободно» лежат данными: 6 ступеней × 6 досок, суммы сходятся с решением', () async {
+  test('🔴 доски «Киллера» и «Свободно» лежат данными: 12 ступеней × 6 досок, суммы сходятся с решением', () async {
     final modes = await SideModes.load();
-    for (var step = 1; step <= 6; step++) {
+    for (var step = 1; step <= sideSteps; step++) {
       expect(modes.boardsFor(SideMode.killer, step), 6, reason: 'киллер, ступень $step');
       expect(modes.boardsFor(SideMode.free, step), 6, reason: 'свободно, пресет $step');
       for (var i = 0; i < 6; i++) {

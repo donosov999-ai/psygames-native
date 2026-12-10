@@ -53,6 +53,7 @@
  *                                                                       остальные из файла
  *   node flutter/tools/export-sudoku-boards.cjs --no-boards --no-modes — лестница, банк, эталоны
  *                                                                       правил (секунды)
+ *   --extend-modes --no-boards --no-roads --no-rules дописывает только новые ступени режимов.
  *   флаги: --per-level=12 --per-step=6 --per-road=6 --seed=1 --modes=towers,unequal,killer,free --no-roads --no-rules --dry
  *          (собрать и проверить, ничего не записывая)
  * После выгрузки: cd flutter && flutter test test/sudoku_levels_test.dart
@@ -70,7 +71,7 @@ const ts = require(path.join(root, 'frontend/node_modules/typescript'));
 const meow9 = require('./meow9-ladder.cjs');
 
 // ── Флаги ───────────────────────────────────────────────────────────────────────────
-const KNOWN = new Set(['levels', 'per-level', 'per-step', 'per-road', 'seed', 'modes', 'dry', 'no-boards', 'no-roads', 'no-modes', 'no-rules']);
+const KNOWN = new Set(['levels', 'per-level', 'per-step', 'per-road', 'seed', 'modes', 'dry', 'no-boards', 'no-roads', 'no-modes', 'no-rules', 'extend-modes']);
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z-]+)(?:=(.*))?$/.exec(a);
@@ -175,7 +176,7 @@ for (let lv = 1; lv <= LAST; lv++) {
     ...(c.bankRating !== undefined ? { rating: c.bankRating } : {}),
   });
 }
-write('sudoku-ladder.json', {
+if (!args['extend-modes']) write('sudoku-ladder.json', {
   выгружено: STAMP,
   источник: 'frontend/src/services/sudoku-core.ts levelConfig + sudoku-bank RATING_LADDER',
   ladder,
@@ -306,12 +307,12 @@ function defectModifiers(P, S, cages, kind, tier) {
 }
 
 /** Собрать доску, пока не пройдёт проверку; на ступени без повторов. */
-function buildChecked(label, taken, make) {
+function buildChecked(label, taken, make, maxAttempts = ATTEMPTS) {
   const why = [];
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const started = Date.now();
-    const { gen, tier, N, BR, BC, variant } = make(attempt);
-    let d = tier === null ? 'мера не закрыла доску при сборке' : null;
+    const { gen, tier, N, BR, BC, variant, rejected } = make(attempt);
+    let d = rejected ?? (tier === null ? 'мера не закрыла доску при сборке' : null);
     if (!d) d = defect(gen, N, BR, BC, variant, tier);
     const key = toStr(gen.puzzle);
     if (!d && taken.has(key)) d = 'повтор доски на ступени';
@@ -320,7 +321,7 @@ function buildChecked(label, taken, make) {
     console.error(`  ↻ ${label}, попытка ${attempt + 1}: ${d}`);
     why.push(d);
   }
-  throw Error(`${label}: ни одна из ${ATTEMPTS} попыток не прошла проверку — ${why.join(' · ')}`);
+  throw Error(`${label}: ни одна из ${maxAttempts} попыток не прошла проверку — ${why.join(' · ')}`);
 }
 
 const histogram = (xs) => {
@@ -514,28 +515,41 @@ if (!args['no-modes']) {
    * режимов переключателя; нативный экран перехватил /games/sudoku, и до них в приложении
    * стало не дойти. Доски — тем же путём, что веб-экран (app/games/sudoku.tsx, startGame):
    *   · killer — классическая единственная доска generatePuzzle(killerBlanksForStep(ступень))
-   *     и суммы generateCages поверх неё; 6 ступеней KILLER_LADDER;
+   *     и суммы поверх неё на 1–6. На 7–12 суммы учитываются при выкалывании.
    *   · free — классика generatePuzzle(blanksFor(размер, сложность)); «ступень» здесь —
-   *     пресет выбора: 1–3 → 6×6 лёгкая/средняя/сложная, 4–6 → 9×9.
+   *     пресет выбора: 1–3 → 6×6 лёгкая/средняя/сложная, 4–6 → 9×9, 7–9 → 4×4, 10–12 → 8×8.
    */
-  const FREE_PRESETS = [[6, 'easy'], [6, 'medium'], [6, 'hard'], [9, 'easy'], [9, 'medium'], [9, 'hard']];
+  const FREE_PRESETS = [
+    [6, 'easy'], [6, 'medium'], [6, 'hard'],
+    [9, 'easy'], [9, 'medium'], [9, 'hard'],
+    [4, 'easy'], [4, 'medium'], [4, 'hard'],
+    [8, 'easy'], [8, 'medium'], [8, 'hard'],
+  ];
+  const freeBlanks = { 4: { easy: 6, medium: 8, hard: 10 }, 8: { easy: 24, medium: 32, hard: 40 } };
+  const existing = mode => args['extend-modes'] ? [...(old?.modes?.[mode] ?? [])] : [];
+  const firstMissing = rows => Math.max(0, ...rows.map(row => row.step)) + 1;
   for (const mode of ['killer', 'free'].filter((m) => wanted.includes(m))) {
-    const rows = [];
+    const rows = existing(mode);
     const t0 = Date.now();
     const steps = mode === 'killer' ? core.killerStepCount() : FREE_PRESETS.length;
-    for (let step = 1; step <= steps; step++) {
+    for (let step = firstMissing(rows); step <= steps; step++) {
       const [size, difficulty] = mode === 'killer' ? [9, null] : FREE_PRESETS[step - 1];
-      const { N, BR, BC } = core.dimsForSize(size);
-      const blanks = mode === 'killer' ? core.killerBlanksForStep(step) : core.blanksFor(size, difficulty);
+      const { N, BR, BC } = size === 4 ? { N: 4, BR: 2, BC: 2 }
+        : size === 8 ? { N: 8, BR: 2, BC: 4 } : core.dimsForSize(size);
+      const blanks = mode === 'killer' ? core.killerBlanksForStep(step)
+        : freeBlanks[size]?.[difficulty] ?? core.blanksFor(size, difficulty);
       const taken = new Set();
       for (let i = 0; i < PER_STEP; i++) {
         const r = buildChecked(`${mode} ступень ${step}, доска ${i + 1}`, taken, (attempt) => {
           rngState = seedFor(BASE_SEED, mode, step, i, attempt);
-          const g = core.generatePuzzle(blanks, N, BR, BC, 'none');
+          const advancedKiller = mode === 'killer' && step > 6;
+          const variant = advancedKiller ? 'killer' : 'none';
+          const g = core.generatePuzzle(blanks, N, BR, BC, variant);
           const gen = { puzzle: g.puzzle, solution: g.solution };
-          if (mode === 'killer') gen.cages = core.generateCages(g.solution, N);
-          const m = grade.gradePuzzle(g.puzzle, { N, BR, BC, variant: 'none', cages: gen.cages });
-          return { gen, tier: m.solved ? m.tier : null, N, BR, BC, variant: 'none' };
+          if (mode === 'killer') gen.cages = g.cages ?? core.generateCages(g.solution, N);
+          const m = grade.gradePuzzle(g.puzzle, { N, BR, BC, variant, cages: gen.cages });
+          const exact = !advancedKiller || g.puzzle.flat().filter(v => v === 0).length === blanks;
+          return { gen, tier: m.solved && exact ? m.tier : null, N, BR, BC, variant };
         });
         rows.push({ step, blanks, ...(mode === 'free' ? { size, difficulty } : {}),
           puzzle: toStr(r.gen.puzzle), solution: toStr(r.gen.solution), tier: r.tier,
@@ -550,19 +564,25 @@ if (!args['no-modes']) {
   for (const mode of wanted.filter((m) => m !== 'killer' && m !== 'free')) {
     if (mode !== 'towers' && mode !== 'unequal') throw Error(`--modes: нет режима «${mode}»`);
     const { N, BR, BC } = core.dimsForSize(mode === 'towers' ? 6 : 9);
-    const rows = [];
+    const rows = existing(mode);
     const t0 = Date.now();
-    for (let step = 1; step <= sideModes.sideStepCount(mode); step++) {
+    for (let step = firstMissing(rows); step <= sideModes.sideStepCount(mode); step++) {
       const cfg = sideModes.sideStepCfg(mode, step);
-      const taken = new Set();
+      const taken = new Set(rows.map(row => row.puzzle));
+      // На верхних ступенях неравенств одинаковый класс приёма:
+      // отбираем по минимальной суммарной цене подтверждённого вывода.
+      const minCost = mode === 'unequal' && step >= 9 ? [98, 106, 114, 130][step - 9] : null;
       for (let i = 0; i < PER_STEP; i++) {
         const r = buildChecked(`${mode} ступень ${step}, доска ${i + 1}`, taken, (attempt) => {
           rngState = seedFor(BASE_SEED, mode, step, i, attempt);
           const b = sideModes.sideBoardForStep(mode, step);
           // signsNeeded=false — доска закрывается без знаков, режим теряет смысл: в брак.
           const gen = { puzzle: b.puzzle, solution: b.solution, towers: b.towers, unequal: b.unequal };
-          return { gen, tier: b.signsNeeded ? b.tier : null, N, BR, BC, variant: mode };
-        });
+          const cost = minCost == null ? null
+            : grade.gradePuzzle(b.puzzle, { N, BR, BC, variant: mode, unequal: b.unequal }).cost;
+          const rejected = minCost != null && cost < minCost ? `цена вывода ${cost} ниже ${minCost}` : null;
+          return { gen, tier: b.signsNeeded ? b.tier : null, N, BR, BC, variant: mode, rejected };
+        }, minCost == null ? ATTEMPTS : 48);
         rows.push({ step, blanks: cfg.blanks, band: { min: cfg.band.min, max: cfg.band.max },
           puzzle: toStr(r.gen.puzzle), solution: toStr(r.gen.solution), tier: r.tier,
           towers: r.gen.towers ?? null, unequal: r.gen.unequal ?? null, signsNeeded: true });

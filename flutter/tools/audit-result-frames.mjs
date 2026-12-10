@@ -43,8 +43,19 @@ for (const file of dartFiles('lib/games')) {
   for (const [, name] of body.matchAll(/^class ([A-Z]\w+) extends\b/gm)) classes.set(name, file);
 }
 
-const calls = source => [...source.matchAll(/^\s*'(\/[^']+)':\s*\([^\n]*?\)\s*=>\s*(?:const\s+)?(\w+)\(/gm)]
-  .map(([, route, type]) => [route, type]);
+const calls = source => {
+  const matches = [...source.matchAll(/^\s*'(\/[^']+)':\s*\([^\n]*?\)\s*=>\s*(?:const\s+)?(\w+)\(/gm)];
+  return matches.map((match, index) => {
+    const [, route, type] = match;
+    if (type !== 'SoftEntryRoute') return [route, type];
+    // The route switches between two children. Audit the actual result screen
+    // only when both builders demonstrably return the same game widget.
+    const body = source.slice(match.index + match[0].length, matches[index + 1]?.index);
+    const intro = body.match(/^\s*intro:\s*\([^)]*\)\s*=>\s*(?:const\s+)?(\w+)\(/m)?.[1];
+    const regular = body.match(/^\s*regular:\s*\([^)]*\)\s*=>\s*(?:const\s+)?(\w+)\(/m)?.[1];
+    return [route, intro && intro === regular ? intro : type];
+  });
+};
 const hybrid = read('lib/shell/hybrid_app.dart').split(' get native =>')[1];
 const registrations = new Map([...calls(hybrid), ...calls(read('lib/shell/puzzle_routes.g.dart'))]);
 const standardCall = /\bLevelResult\.(?:adapt|rankedRound|recordedWin|presentSavedBoardWin)\s*\(/;

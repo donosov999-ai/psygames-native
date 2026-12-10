@@ -28,6 +28,7 @@ import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
+import '../../shell/soft_entry.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
@@ -40,16 +41,39 @@ import 'lesson.dart';
 import 'rules.dart';
 
 class CatsScreen extends StatefulWidget {
-  const CatsScreen({super.key, required this.state, this.showLevelSetup = false});
+  const CatsScreen({super.key, required this.state, this.showLevelSetup = false, this.sizeLadder = false});
 
   final SharedState state;
   final bool showLevelSetup;
+  final bool sizeLadder;
 
   @override
   State<CatsScreen> createState() => _CatsScreenState();
 }
 
 class _CatsScreenState extends State<CatsScreen> {
+  late bool _usingSizeLadder = widget.sizeLadder;
+  bool _switchingTrack = false;
+
+  bool get _introFinished =>
+      _usingSizeLadder && _won && _settled && _counted &&
+      _endLevel == catsSizeLadderLength;
+
+  Future<void> _openRegularLevels() async {
+    if (_switchingTrack || !_introFinished) return;
+    _switchingTrack = true;
+    try {
+      await widget.state.set(regularAfterIntroKey(widget.state, 'cats'), '1');
+      if (!mounted) return;
+      useRegularLevelPreset();
+      LevelLadder.newScreen();
+      _usingSizeLadder = false;
+      await _boot();
+    } finally {
+      _switchingTrack = false;
+    }
+  }
+
   static const lives = 3;
   /// Подсказок на партию — от ступени ([catsHintMax]); берётся при раздаче, чтобы победа,
   /// поднявшая ступень, не перерисовала счётчик под уже сыгранной доской.
@@ -79,7 +103,7 @@ class _CatsScreenState extends State<CatsScreen> {
   bool _counted = false;
   bool get _home => widget.showLevelSetup && showPersonalGameHome(_ready && !_started);
   Future<CatsDeal?>? _setupDeal;
-  (int, int)? _setupKey;
+  (int, int, bool)? _setupKey;
 
   /// 🔴 СТУПЕНЬ СЫГРАННОЙ ПАРТИИ — ДЛЯ ШАПКИ, ПОКА НА ЭКРАНЕ ИТОГ. [LevelLadder.win] поднимает
   /// ступень сразу, и до 21.10 над решённой доской с «Далее» шапка уже показывала следующую
@@ -102,7 +126,13 @@ class _CatsScreenState extends State<CatsScreen> {
   }
 
   Future<void> _boot() async {
-    _ladder = LevelLadder(gameId: 'cats', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(
+      gameId: _usingSizeLadder ? catsSizeLadderId : 'cats',
+      store: SharedLevelStore(widget.state),
+      maxLevel: _usingSizeLadder ? catsSizeLadderLength : 999,
+      sessionType: 'cats',
+      sessionMode: _usingSizeLadder ? 'sizes' : null,
+    );
     await _ladder.load();
     if (!mounted) return;
     setState(() => _ready = true);
@@ -115,15 +145,17 @@ class _CatsScreenState extends State<CatsScreen> {
 
   /// Ключ счётчика попыток — тот же приём, что в судоку: номер попытки входит в
   /// зерно, поэтому после проигрыша приходит ДРУГАЯ доска, а не та же самая.
-  String get _tryKey => '${SharedState.prefix}cats_try_${widget.state.activeProfile}';
+  String get _tryKey =>
+      '${SharedState.prefix}${_usingSizeLadder ? catsSizeLadderId : 'cats'}_try_${widget.state.activeProfile}';
 
   int get _attempt => int.tryParse(widget.state.get(_tryKey) ?? '') ?? 0;
 
-  static CatsDeal? _buildDeal((int, int) key) =>
-      dealCatsLevel(key.$1, 'cats|L${key.$1}|A${key.$2}', boardVariant: key.$2);
+  static CatsDeal? _buildDeal((int, int, bool) key) => key.$3
+      ? dealCatsSizeLevel(key.$1, key.$2)
+      : dealCatsLevel(key.$1, 'cats|L${key.$1}|A${key.$2}', boardVariant: key.$2);
 
   void _prepareSetup() {
-    final key = (_ladder.level, _attempt);
+    final key = (_ladder.level, _attempt, _usingSizeLadder);
     if (key == _setupKey) return;
     _setupKey = key;
     _setupDeal = compute(_buildDeal, key);
@@ -131,7 +163,7 @@ class _CatsScreenState extends State<CatsScreen> {
 
   void _deal({CatsDeal? prepared}) {
     final level = _ladder.level;
-    final deal = prepared ?? _buildDeal((level, _attempt));
+    final deal = prepared ?? _buildDeal((level, _attempt, _usingSizeLadder));
     setState(() {
       _started = true;
       _settled = false;
@@ -143,7 +175,7 @@ class _CatsScreenState extends State<CatsScreen> {
       _errors = 0;
       _hintsUsed = 0;
       _hintExplanation = null;
-      _hintMax = catsHintMax(catsLevel(level));
+      _hintMax = _usingSizeLadder ? (level <= 2 ? 3 : level <= 4 ? 2 : 1) : catsHintMax(catsLevel(level));
       _won = false;
       _lost = false;
     });
@@ -421,7 +453,8 @@ class _CatsScreenState extends State<CatsScreen> {
                 settled: _settled,
                 score: '${L.t('label_found')}: ${_cats.length}/$n · ${L.t('errors')}: $_errors',
                 details: CatsBoardView(board: board, marks: _marks, height: height * 0.45, onTap: (_, _) {}),
-                next: _deal,
+                next: _introFinished ? _openRegularLevels : _deal,
+                nextLabel: _introFinished ? L.t('sudokuRegularLevels') : null,
                 settings: widget.showLevelSetup
                     ? () => setState(() {
                         _started = false;

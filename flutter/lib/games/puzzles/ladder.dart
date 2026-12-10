@@ -20,9 +20,13 @@ import 'engine.dart';
 /// классов нет вовсе — его лестница растёт только размером поля.
 
 class PuzzleStep {
-  const PuzzleStep(this.title, this.params, [this.parts = const []]);
+  const PuzzleStep(this.title, this.params, [this.parts = const [], this.seed]);
   final String title;
   final String params;
+  final int? seed;
+  /// Fixed boards with the same geometry still have independent adaptive history.
+  String get templateKey => previewKey;
+  String get previewKey => seed == null ? params : '$params#$seed';
 
   /// Имя по частям для языков кроме русского (`games/puzzles/step_title.dart`).
   final List<StepPart> parts;
@@ -233,6 +237,7 @@ class PuzzleModes {
                     (s as Map<String, dynamic>)['title'] as String,
                     s['params'] as String,
                     [for (final p in (s['parts'] as List?) ?? const []) StepPart.fromJson(p as Map<String, dynamic>)],
+                    s['seed'] as int?,
                   ))
               .toList(),
           owner: m['owner'] as String?,

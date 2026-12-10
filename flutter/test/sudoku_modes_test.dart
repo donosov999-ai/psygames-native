@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/sudoku/mode_board.dart';
 import 'package:psygames_flutter/games/sudoku/modes.dart';
 import 'package:psygames_flutter/games/sudoku/rules.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
@@ -9,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 🔴 «НЕБОСКРЁБЫ» И «НЕРАВЕНСТВА» — НАТИВНО, ИНАЧЕ РАЗВИЛКА ТЯНЕТ В ВЕБ.
 ///
 /// Это не отдельные игры, а режимы той же доски: в вебе `/games/sudoku?mode=towers`,
-/// своя мини-лестница на восемь ступеней и свой счётчик. Пока нативный экран их не
+/// своя мини-лестница на двенадцать ступеней и свой счётчик. Пока нативный экран их не
 /// умел, две карточки из пяти открывали веб-половину — ровно то, от чего уходим.
 ///
 /// Здесь проверяется то, что видит человек: доска своего размера, подсказки по краям
@@ -105,7 +106,7 @@ void main() {
     expect(find.byKey(const Key('cell_6_6')), findsNothing, reason: 'седьмой строки нет');
     expect(find.byKey(const Key('digit6')), findsOneWidget, reason: 'шесть цифр, а не девять');
     expect(find.byKey(const Key('digit7')), findsNothing);
-    expect(find.text('1/8'), findsOneWidget, reason: 'мини-лестница на восемь ступеней');
+    expect(find.text('1/12'), findsOneWidget, reason: 'мини-лестница на двенадцать ступеней');
     // Подсказки по краям — в клетках того же шага, как у Тэтхэма (отзыв f61a4f5c).
     expect(find.byKey(const Key('clue_0_1')), findsOneWidget);
     expect(find.byKey(const Key('clue_7_6')), findsOneWidget, reason: 'нижний край кольца');
@@ -134,13 +135,57 @@ void main() {
     await boot(tester, SideMode.unequal);
     expect(find.byKey(const Key('cell_8_8')), findsOneWidget, reason: 'доска 9×9');
     expect(find.byKey(const Key('digit9')), findsOneWidget);
-    expect(find.text('1/8'), findsOneWidget);
+    expect(find.text('1/12'), findsOneWidget);
     // Знак — это символ между клетками; на доске первой ступени их десятки.
     final signs = find.textContaining(RegExp(r'[‹›⌃⌄]'));
     expect(signs, findsWidgets, reason: 'доска без знаков — обычная судоку');
   });
 
-  test('счётчик ступени не перепрыгивает восьмую', () {
+  for (final mode in [SideMode.towers, SideMode.unequal, SideMode.killer]) {
+    testWidgets('${mode.name}: победа на 11-й открывает 12-ю с тремя жизнями', (tester) async {
+      final progress = SideProgress(state, mode);
+      await state.set(progress.key, '11');
+      await boot(tester, mode);
+      ({int step, int n, List<List<int>> puzzle, List<List<int>> solution}) currentBoard() {
+        if (mode == SideMode.killer) {
+          final board = tester.widget<SudokuBoardView>(find.byType(SudokuBoardView)).board;
+          return (step: board.level, n: board.n, puzzle: board.puzzle, solution: board.solution);
+        }
+        final board = tester.widget<ModeBoard>(find.byType(ModeBoard)).board;
+        return (step: board.step, n: board.n, puzzle: board.puzzle, solution: board.solution);
+      }
+
+      final board = currentBoard();
+      expect(board.step, 11);
+      expect(find.text('0/3'), findsOneWidget);
+      for (var r = 0; r < board.n; r++) {
+        for (var c = 0; c < board.n; c++) {
+          if (board.puzzle[r][c] != 0) continue;
+          await tester.tap(find.byKey(Key('cell_${r}_$c')));
+          await tester.pump();
+          await tester.tap(find.byKey(Key('digit${board.solution[r][c]}')));
+          await tester.pump();
+        }
+      }
+      expect(progress.step, 12);
+      await tester.tap(find.byKey(const Key('next')));
+      await tester.pump();
+      expect(currentBoard().step, 12);
+      expect(find.text('0/3'), findsOneWidget);
+    });
+  }
+
+  testWidgets('Свободно: 12-й пресет играет на 8×8 с блоками 2×4', (tester) async {
+    await state.set(SideProgress(state, SideMode.free).key, '12');
+    await boot(tester, SideMode.free);
+    final board = tester.widget<SudokuBoardView>(find.byType(SudokuBoardView)).board;
+    expect((board.level, board.n, board.br, board.bc), (12, 8, 2, 4));
+    expect(find.byKey(const Key('digit8')), findsOneWidget);
+    expect(find.byKey(const Key('digit9')), findsNothing);
+    expect(find.text('0/3'), findsOneWidget);
+  });
+
+  test('счётчик ступени не перепрыгивает двенадцатую', () {
     final p = SideProgress(state, SideMode.unequal);
     for (var i = 0; i < 20; i++) {
       p.win();

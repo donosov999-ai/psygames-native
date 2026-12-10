@@ -100,7 +100,12 @@ for (const f of readdirSync(SECTIONS).sort()) {
   const table = evalAfter(src, 'export const РЕЖИМЫ_РАЗДЕЛА');
   if (!table) continue;
   for (const [engineName, m] of Object.entries(table)) {
-    const steps = (m['лестница'] ?? []).map((s) => ({ title: s['имя'], params: s['параметры'], parts: stepParts(s['имя']) }));
+    const steps = (m['лестница'] ?? []).map((s) => ({
+      title: s['имя'],
+      params: s['параметры'],
+      parts: stepParts(s['имя']),
+      ...(s['зерно'] == null ? {} : { seed: s['зерно'] }),
+    }));
     if (steps.length) withLadder++;
     modes[engineName] = {
       engineName,

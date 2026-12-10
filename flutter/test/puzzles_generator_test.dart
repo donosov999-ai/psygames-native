@@ -62,9 +62,9 @@ void main() {
       }
       final steps = resolveSteps(e.value, engine, index);
       e.value.steps.isNotEmpty ? own++ : fromEngine++;
-      final pool = ladderPool(gameId: e.value.levelKey, stepKeys: [for (final s in steps) s.params]);
+      final pool = ladderPool(gameId: e.value.levelKey, stepKeys: [for (final s in steps) s.templateKey]);
       if (pool.length != steps.length) problems.add('${e.key}: шаблонов ${pool.length}, ступеней ${steps.length}');
-      if (pool.map((t) => t.id).toSet().length != pool.length) problems.add('${e.key}: две ступени с одними параметрами');
+      if (pool.map((t) => t.id).toSet().length != pool.length) problems.add('${e.key}: две ступени с одинаковой доской');
       for (var i = 1; i < pool.length; i++) {
         if (!(pool[i].rating > pool[i - 1].rating)) problems.add('${e.key}: рейтинг ступени ${i + 1} не выше $i');
       }

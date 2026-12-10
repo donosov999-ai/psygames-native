@@ -13,7 +13,7 @@ import 'package:psygames_flutter/games/anagrams/mode_thumbs.g.dart';
 import 'package:psygames_flutter/games/anagrams/ring_board.dart';
 import 'package:psygames_flutter/games/anagrams/word_lang.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
-import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap;
+import 'package:psygames_flutter/shell/hub_screen.dart' show HubCardTap, HubScreen;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/restart_scope.dart';
@@ -167,12 +167,25 @@ void main() {
     expect(anagramModeThumb(AnagramMode.cross, 'chess'), 'assets/anagram_modes/cross__chess.webp');
   });
 
-  test('🔴 каждый нативный ключ с хвостом достижим: развилка, набор, каталог или переключатель экрана', () {
+  test('🔴 каждый нативный ключ с хвостом достижим: развилка, набор, каталог или переключатель экрана', () async {
     final assets = [
       for (final f in ['assets/hubs.json', 'assets/game_suites.json', 'assets/catalog.json']) File(f).readAsStringSync(),
     ].join('\n');
     // Лист «Режим» несёт и «Вперемешку» набора «Собери сумму» (`SuiteModeAction(extra: sumMixedMode)`).
     final switches = {for (final m in AnagramMode.values) anagramModeRoute(m), sumMixedRoute};
+    // The Sudoku mini-hubs add their starter routes to existing catalogue
+    // cards at runtime. Count an extra only when its parent is in the assets.
+    final state = await stateOf('nzt48');
+    final sudokuHub = HybridApp.native['/games/sudoku-hub']!(state) as HubScreen;
+    bool listedInAssets(String route) =>
+        {route, route.replaceAll(' ', '%20'), route.replaceAll('%20', ' ')}
+            .any((v) => assets.contains(jsonEncode(v)) || assets.contains(v));
+    final reachableHubExtras = {
+      for (final group in sudokuHub.modeGroups)
+        if (group.routes.any(listedInAssets))
+          for (final extra in group.extras)
+            if (group.routes.contains(extra.route)) extra.route,
+    };
     // Входы зарядки (`warmupEntries.ts`): серия блоков шлёт `/games/schulte?auto=1&series=1`, и разбор
     // адреса (`HybridApp.routeOf`) ведёт её на ключ `?series=1` — по подмножеству хвоста, так и сверяем.
     final warmup = File('../frontend/src/services/warmupEntries.ts').readAsStringSync();
@@ -188,9 +201,12 @@ void main() {
 
     final unreachable = <String>[];
     for (final key in HybridApp.native.keys.where((k) => k.contains('?'))) {
-      final variants = {key, key.replaceAll(' ', '%20'), key.replaceAll('%20', ' ')};
-      final listed = variants.any((v) => assets.contains(jsonEncode(v)) || assets.contains(v));
-      if (!listed && !switches.contains(key) && !fromWarmup(key)) unreachable.add(key);
+      if (!listedInAssets(key) &&
+          !reachableHubExtras.contains(key) &&
+          !switches.contains(key) &&
+          !fromWarmup(key)) {
+        unreachable.add(key);
+      }
     }
     expect(unreachable, isEmpty, reason: 'нативный экран есть, а дойти до него неоткуда');
   });

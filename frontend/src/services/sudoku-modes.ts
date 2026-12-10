@@ -80,6 +80,10 @@ export const TOWERS_LADDER: readonly SideStep[] = [
   { blanks: 19, band: { min: 4, max: 4 } },
   { blanks: 20, band: { min: 4, max: 4 } },
   { blanks: 22, band: { min: 4, max: 4 } },
+  { blanks: 23, band: { min: 4, max: 4 } },
+  { blanks: 24, band: { min: 4, max: 4 } },
+  { blanks: 25, band: { min: 4, max: 4 } },
+  { blanks: 26, band: { min: 4, max: 4 } },
 ];
 
 /**
@@ -99,7 +103,17 @@ export const UNEQUAL_LADDER: readonly SideStep[] = [
   { blanks: 58, band: { min: 4, max: 4 } },
   { blanks: 58, band: { min: 4, max: 4 } },
   { blanks: 58, band: { min: 4, max: 4 } },
+  { blanks: 59, band: { min: 4, max: 4 } },
+  { blanks: 60, band: { min: 4, max: 4 } },
+  { blanks: 61, band: { min: 4, max: 4 } },
+  { blanks: 62, band: { min: 4, max: 4 } },
 ];
+
+/** 9–12 reuse the sparse marker phase; progression comes from extra blanks
+ * and minimum deduction cost in the authored board export. */
+export function sideUnequalMarkerLevel(step: number): number {
+  return Math.min(step, 8);
+}
 
 export function sideLadder(mode: SideMode): readonly SideStep[] {
   return mode === 'towers' ? TOWERS_LADDER : UNEQUAL_LADDER;
@@ -177,7 +191,7 @@ export function sideModeBuilder(mode: SideMode, step: number): {
     steps: 4,
     step: () => {
       // logic: false — мини-лестница режима собирается прежним путём (не логическим лестницы).
-      const r = generateLogical(step, cfg.blanks, N, BR, BC, 'unequal', { budgetMs: 1500, tier: cfg.band, logic: false });
+      const r = generateLogical(sideUnequalMarkerLevel(step), cfg.blanks, N, BR, BC, 'unequal', { budgetMs: 1500, tier: cfg.band, logic: false });
       const gen = r.gen as GeneratedPuzzle & { unequal?: UnequalMap };
       const tier = r.grade.solved ? r.grade.tier : null;
       // «Знаки нужны» = без знаков классические техники доску НЕ закрывают.

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../games/puzzles/size_ladder.dart';
+import '../games/sudoku/modes.dart';
 import 'aurora_glass.dart';
 import 'catalog.dart';
 import 'catalog_options.dart';
@@ -19,6 +21,7 @@ import 'profiles.dart';
 import 'profile_order.dart';
 import 'playing_affinity.dart';
 import 'shared_state.dart';
+import 'soft_entry.dart';
 import 'standalone_game_homes.dart';
 import 'suite_switch.dart';
 import 'web_theme.dart';
@@ -585,7 +588,19 @@ class _HubScreenState extends State<HubScreen> {
       final id = c.levelKey ?? StandaloneGameHomes.levelKey(c.route);
       // Reading a hub must not claim LevelLadder.current or clear a game's
       // lesson marker: those belong to the actual attempt, not its card.
-      _levels[c.route] = (await progress.readInt('$id.level') ?? 1).clamp(
+      final uri = Uri.parse(c.route);
+      final side = uri.path == '/games/sudoku'
+          ? sideModeFrom(uri.queryParameters['mode']) : null;
+      final puzzle = StandaloneGameHomes.puzzleMode(c.route);
+      final progressKey = switch (side) {
+        SideMode.classic || SideMode.animals => '${sudokuGrowthId(side!)}.step',
+        SideMode.towers || SideMode.unequal || SideMode.killer => prefersSudokuGrowth(widget.state, side!)
+            ? '${sudokuGrowthId(side)}.step' : 'sudoku_${side.name}.step',
+        _ when prefersPuzzleSizeLadder(widget.state, puzzle, id)
+            => '${puzzleSizeLevelKey(id)}.level',
+        _ => '$id.level',
+      };
+      _levels[c.route] = (await progress.readInt(progressKey) ?? 1).clamp(
         1,
         999,
       );
@@ -721,8 +736,17 @@ class _HubScreenState extends State<HubScreen> {
     return null;
   }
 
-  bool _inCatalogProfile(HubCard card) =>
-      _catalogProfile?.includes(card.route, _entry(card)?.id) ?? true;
+  bool _inCatalogProfile(HubCard card) {
+    final profile = _catalogProfile;
+    if (profile == null || profile.includes(card.route, _entry(card)?.id)) return true;
+    final original = switch (card.route) {
+      '/games/sudoku?mode=classic' => '/games/sudoku',
+      '/games/sudoku?mode=junior-size' => '/games/sudoku?mode=junior',
+      '/games/cats?mode=sizes' => '/games/cats',
+      _ => null,
+    };
+    return original != null && profile.includes(original, _entry(_groupRepresentatives[card.route] ?? card)?.id);
+  }
 
   List<HubCard> _orderedModes(List<HubCard> modes) {
     final catalog = _catalog;
@@ -800,10 +824,23 @@ class _HubScreenState extends State<HubScreen> {
           if (_nativeModeRoutes.contains(mode.route)) mode.route,
       };
       final q = _query.trim().toLowerCase();
+      final intro = switch (c.route) {
+        '/games/sudoku' => ('/games/sudoku?mode=classic', 'sudoku'),
+        '/games/sudoku?mode=junior' => ('/games/sudoku?mode=junior-size', 'sudoku_junior'),
+        '/games/cats' => ('/games/cats?mode=sizes', 'cats'),
+        _ => null,
+      };
+      final profile = widget.state.activeProfile;
+      final fresh = intro != null &&
+          widget.state.get(regularAfterIntroKey(widget.state, intro.$2)) != '1' &&
+          widget.state.get('${SharedState.prefix}${intro.$2}_level_$profile') == null &&
+          widget.state.get('${SharedState.prefix}resume_${intro.$2}_$profile') == null;
+      final defaultRoute = fresh && group.any((mode) => mode.route == intro.$1)
+          ? intro.$1 : c.route;
       final matched =
           (group.any((mode) => mode.route == initialModeRoute) ? initialModeRoute : null) ??
           (q.isEmpty
-              ? (group.any((mode) => mode.route == c.route) ? c.route : group.first.route)
+              ? (group.any((mode) => mode.route == defaultRoute) ? defaultRoute : group.first.route)
               : group
                     .firstWhere(
                       (mode) => mode.name.toLowerCase().contains(q),

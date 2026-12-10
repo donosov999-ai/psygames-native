@@ -16,6 +16,26 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.19',
+    date: '2026-12-10',
+    en: [
+      'Start on smaller boards in 15 Sudoku hub games and modes, then move to the regular levels.',
+      'Sudoku levels 81–180 now allow a second mistake. Twelve shorter tracks have more levels, and Diagonal Killer no longer shows redundant sums.',
+      'Open the redesigned Shop from Progress.',
+      'Meowdoku has 200 new puzzles across levels 51–150.',
+      'Open Today’s Plan from Home and compare repeat assessment results.',
+      'More games use the shared settings screen; nonograms show whether each move is correct.',
+    ],
+    ru: [
+      'В 15 играх и режимах хаба «Судоку» можно начать с маленького поля и постепенно выйти на обычные уровни.',
+      'На уровнях 81–180 Судоку теперь две жизни. Расширены 12 коротких лестниц, убраны лишние суммы в диагональном «Киллере».',
+      'Обновлённый магазин открывается из вкладки «Прогресс».',
+      'В Мяудоку — 200 новых досок на уровнях 51–150.',
+      'С Главной открывается «План на сегодня», а повторные замеры можно сравнивать.',
+      'Больше игр получили единый экран настроек; в японском кроссворде сразу видно, верен ли ход.',
+    ],
+  },
+  {
     version: '2.74.18',
     date: '2026-12-06',
     en: [
