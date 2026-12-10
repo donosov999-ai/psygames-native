@@ -34,6 +34,7 @@ import type React from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 import { visibleSuiteCards } from './gameSuites';
 import { ALL_PROFILES_ALL_GAMES } from './accessPolicy';
+import movedPuzzleHubs from './movedPuzzleHubs.json';
 import { rankedGames, putFirst } from './profileOrder';
 
 import { NATIVE_ONLY_ROUTES } from '@/src/constants/nativeOnlyGames';
@@ -258,6 +259,14 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
     { route: '/games/puzzles?mode=Towers', icon: 'business', nameKey: 'puzzlesTowers', descKey: 'puzzlesTowersDesc' },
     { route: '/games/puzzles?mode=Unequal', icon: 'swap-vertical', nameKey: 'puzzlesUnequal', descKey: 'puzzlesUnequalDesc' },
     { route: '/games/puzzles?mode=Filling', icon: 'color-fill', nameKey: 'puzzlesFilling', descKey: 'puzzlesFillingDesc' },
+    { route: '/games/puzzles?mode=Tents', icon: 'triangle', nameKey: 'puzzlesTents', descKey: 'puzzlesTentsDesc' },
+    { route: '/games/puzzles?mode=Rectangles', icon: 'square-outline', nameKey: 'puzzlesRectangles', descKey: 'puzzlesRectanglesDesc' },
+    { route: '/games/puzzles?mode=Palisade', icon: 'browsers', nameKey: 'puzzlesPalisade', descKey: 'puzzlesPalisadeDesc' },
+    { route: '/games/puzzles?mode=Mosaic', icon: 'grid-outline', nameKey: 'puzzlesMosaic', descKey: 'puzzlesMosaicDesc' },
+    { route: '/games/puzzles?mode=Pattern', icon: 'grid', nameKey: 'puzzlesPattern', descKey: 'puzzlesPatternDesc' },
+    { route: '/games/puzzles?mode=Range', icon: 'eye', nameKey: 'puzzlesRange', descKey: 'puzzlesRangeDesc' },
+    { route: '/games/puzzles?mode=Light%20Up', icon: 'bulb', nameKey: 'puzzlesLightUp', descKey: 'puzzlesLightUpDesc' },
+    { route: '/games/puzzles?mode=Magnets', icon: 'magnet', nameKey: 'puzzlesMagnets', descKey: 'puzzlesMagnetsDesc' },
   ],
 
 
@@ -374,14 +383,6 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
     { route: '/games/pattern', icon: 'trending-up', nameKey: 'pattern', descKey: 'patternDesc' },
     { route: '/games/quick-count', icon: 'eye', nameKey: 'quickCount', descKey: 'quickCountDesc' },
     { route: '/games/puzzles?mode=Mines', icon: 'warning', nameKey: 'puzzlesMines', descKey: 'puzzlesMinesDesc' },
-    { route: '/games/puzzles?mode=Mosaic', icon: 'grid-outline', nameKey: 'puzzlesMosaic', descKey: 'puzzlesMosaicDesc' },
-    { route: '/games/puzzles?mode=Pattern', icon: 'grid', nameKey: 'puzzlesPattern', descKey: 'puzzlesPatternDesc' },
-    { route: '/games/puzzles?mode=Range', icon: 'eye', nameKey: 'puzzlesRange', descKey: 'puzzlesRangeDesc' },
-    { route: '/games/puzzles?mode=Light%20Up', icon: 'bulb', nameKey: 'puzzlesLightUp', descKey: 'puzzlesLightUpDesc' },
-    { route: '/games/puzzles?mode=Tents', icon: 'triangle', nameKey: 'puzzlesTents', descKey: 'puzzlesTentsDesc' },
-    { route: '/games/puzzles?mode=Magnets', icon: 'magnet', nameKey: 'puzzlesMagnets', descKey: 'puzzlesMagnetsDesc' },
-    { route: '/games/puzzles?mode=Rectangles', icon: 'square-outline', nameKey: 'puzzlesRectangles', descKey: 'puzzlesRectanglesDesc' },
-    { route: '/games/puzzles?mode=Palisade', icon: 'browsers', nameKey: 'puzzlesPalisade', descKey: 'puzzlesPalisadeDesc' },
     { route: '/games/puzzles?mode=Guess', icon: 'color-palette', nameKey: 'puzzlesGuess', descKey: 'puzzlesGuessDesc' },
   ],
 
@@ -459,7 +460,7 @@ let manuallyRankedHubs: ReadonlySet<string> = new Set();
 export function установитьХабыИзФайла(
   x: Record<string, ЭлементХаба[]> | null, profile = '', custom: ReadonlySet<string> = new Set(),
 ): void {
-  переопределениеХабов = x;
+  переопределениеХабов = relocateSavedCards(x);
   priorityProfile = profile;
   manuallyRankedHubs = custom;
 }
@@ -485,6 +486,30 @@ export type ЭлементХаба = string | {
   имя: string;
   описание?: string;
 };
+
+const movedOwners: Readonly<Record<string, string>> = movedPuzzleHubs;
+
+/** Saved playlists can still name a card under its former hub. Keep its
+ * inclusion and descriptor, but never display it in both hubs. */
+function relocateSavedCards(
+  hubs: Record<string, ЭлементХаба[]> | null,
+): Record<string, ЭлементХаба[]> | null {
+  if (!hubs) return null;
+  const routeOf = (entry: ЭлементХаба) => typeof entry === 'string' ? entry : entry.маршрут;
+  const normalized = Object.fromEntries(Object.entries(hubs).map(([hub, items]) => [
+    hub, items.filter((entry) => !movedOwners[routeOf(entry)] || movedOwners[routeOf(entry)] === hub),
+  ]));
+  for (const [hub, items] of Object.entries(hubs)) {
+    for (const entry of items) {
+      const route = routeOf(entry);
+      const owner = movedOwners[route];
+      // With no saved destination layout, retain its factory layout.
+      if (!owner || owner === hub || !normalized[owner]) continue;
+      if (!normalized[owner].some((item) => routeOf(item) === route)) normalized[owner].push(entry);
+    }
+  }
+  return normalized;
+}
 
 /** Заводской состав хаба — нужен редактору и разбору файла, чтобы сверять маршруты. */
 export function заводскиеКарточкиХаба(hubRoute: string): HubSubGame[] {
@@ -563,7 +588,11 @@ export function visibleHubCards(
         const out: HubSubGame[] = [];
         const seen = new Set<string>();
         const addCards = (cards: readonly HubSubGame[]) => {
-          for (const card of cards) if (seen.add(card.route)) out.push(card);
+          for (const card of cards) {
+            if (seen.has(card.route)) continue;
+            seen.add(card.route);
+            out.push(card);
+          }
         };
         const addItems = (items: readonly ЭлементХаба[]) => {
           addCards(items.map(разобрать).filter((c): c is HubSubGame => Boolean(c)));

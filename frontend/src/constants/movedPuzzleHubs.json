@@ -1,0 +1,10 @@
+{
+  "/games/puzzles?mode=Tents": "/games/sudoku-hub",
+  "/games/puzzles?mode=Rectangles": "/games/sudoku-hub",
+  "/games/puzzles?mode=Palisade": "/games/sudoku-hub",
+  "/games/puzzles?mode=Mosaic": "/games/sudoku-hub",
+  "/games/puzzles?mode=Pattern": "/games/sudoku-hub",
+  "/games/puzzles?mode=Range": "/games/sudoku-hub",
+  "/games/puzzles?mode=Light%20Up": "/games/sudoku-hub",
+  "/games/puzzles?mode=Magnets": "/games/sudoku-hub"
+}
