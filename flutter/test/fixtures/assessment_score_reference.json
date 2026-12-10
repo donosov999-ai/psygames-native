@@ -1,0 +1,233 @@
+{
+ "sessions": [
+  {
+   "game_type": "digit_span",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "maxSpan": 7
+   },
+   "difficulty": "medium",
+   "mode": "backward"
+  },
+  {
+   "game_type": "corsi",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "span": 6
+   },
+   "difficulty": "medium",
+   "mode": "forward"
+  },
+  {
+   "game_type": "n_back",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "d_prime": 1.9
+   },
+   "difficulty": "medium",
+   "mode": "2-back"
+  },
+  {
+   "game_type": "posner",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "validity_effect_ms": 35
+   }
+  },
+  {
+   "game_type": "cpt",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "rt_variability": 0.31
+   },
+   "mode": "2min"
+  },
+  {
+   "game_type": "sdmt",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "rate_per_min": 58
+   },
+   "difficulty": "medium",
+   "mode": "60s"
+  },
+  {
+   "game_type": "flanker",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "flanker_effect_ms": 120
+   }
+  },
+  {
+   "game_type": "switching_task",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "switch_cost_ms": 90
+   }
+  },
+  {
+   "game_type": "pattern",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "hit_rate": 0.6
+   }
+  },
+  {
+   "game_type": "mental_rotation",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "angle_response_slope": 6.5
+   }
+  },
+  {
+   "game_type": "phonemic_fluency",
+   "score": 0,
+   "errors": 0,
+   "time_seconds": 60,
+   "session_tag": "assessment",
+   "warmup_id": "run-1",
+   "timestamp": "2026-12-01T10:00:00.000Z",
+   "details": {
+    "word_count": 21
+   },
+   "difficulty": "medium",
+   "mode": "60s"
+  }
+ ],
+ "scores": [
+  {
+   "domain": "wm_verbal",
+   "raw_value": 6.5,
+   "z_score": 0,
+   "percentile": 50,
+   "level": "avg"
+  },
+  {
+   "domain": "wm_spatial",
+   "raw_value": 6,
+   "z_score": 0.42,
+   "percentile": 66,
+   "level": "avg"
+  },
+  {
+   "domain": "wm_load",
+   "raw_value": 1.9,
+   "z_score": 0.5,
+   "percentile": 69,
+   "level": "avg"
+  },
+  {
+   "domain": "attention_orient",
+   "raw_value": 35,
+   "z_score": 0.5,
+   "percentile": 69,
+   "level": "avg"
+  },
+  {
+   "domain": "attention_sustained",
+   "raw_value": 0.31,
+   "z_score": -1.37,
+   "percentile": 8,
+   "level": "weak"
+  },
+  {
+   "domain": "processing_speed",
+   "raw_value": 58,
+   "z_score": 0.53,
+   "percentile": 70,
+   "level": "avg"
+  },
+  {
+   "domain": "inhibition",
+   "raw_value": 120,
+   "z_score": -1.67,
+   "percentile": 5,
+   "level": "weak"
+  },
+  {
+   "domain": "flexibility",
+   "raw_value": 90,
+   "z_score": 0.75,
+   "percentile": 77,
+   "level": "avg"
+  },
+  {
+   "domain": "reasoning",
+   "raw_value": 0.6,
+   "z_score": -1,
+   "percentile": 16,
+   "level": "weak"
+  },
+  {
+   "domain": "spatial",
+   "raw_value": 6.5,
+   "z_score": 0.38,
+   "percentile": 65,
+   "level": "avg"
+  },
+  {
+   "domain": "verbal_fluency",
+   "raw_value": 21,
+   "z_score": 1.4,
+   "percentile": 92,
+   "level": "strong"
+  },
+  {
+   "domain": "risk",
+   "raw_value": 16,
+   "z_score": 0,
+   "percentile": 50,
+   "level": "avg"
+  }
+ ]
+}

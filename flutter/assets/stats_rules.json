@@ -215,5 +215,189 @@
  "legacyGameTypes": {
   "word_mnemonics": "mnemonics",
   "number_mnemonics": "mnemonics"
- }
+ },
+ "assessmentDomains": [
+  {
+   "id": "wm_verbal",
+   "label_ru": "Вербальная WM",
+   "label_en": "Verbal WM",
+   "game_id": "digit_span",
+   "metric": "maxSpan",
+   "norm_mean": 6.5,
+   "norm_std": 1.5,
+   "higher_is_better": true
+  },
+  {
+   "id": "wm_spatial",
+   "label_ru": "Пространственная WM",
+   "label_en": "Spatial WM",
+   "game_id": "corsi",
+   "metric": "span",
+   "norm_mean": 5.5,
+   "norm_std": 1.2,
+   "higher_is_better": true
+  },
+  {
+   "id": "wm_load",
+   "label_ru": "WM под нагрузкой",
+   "label_en": "WM under load",
+   "game_id": "n_back",
+   "metric": "d_prime",
+   "norm_mean": 1.5,
+   "norm_std": 0.8,
+   "higher_is_better": true
+  },
+  {
+   "id": "attention_orient",
+   "label_ru": "Внимание-orienting",
+   "label_en": "Orienting",
+   "game_id": "posner",
+   "metric": "validity_effect_ms",
+   "norm_mean": 50,
+   "norm_std": 30,
+   "higher_is_better": false
+  },
+  {
+   "id": "attention_sustained",
+   "label_ru": "Устойчивое внимание",
+   "label_en": "Sustained",
+   "game_id": "cpt",
+   "metric": "rt_variability",
+   "norm_mean": 0.2,
+   "norm_std": 0.08,
+   "higher_is_better": false
+  },
+  {
+   "id": "processing_speed",
+   "label_ru": "Скорость обработки",
+   "label_en": "Speed",
+   "game_id": "sdmt",
+   "metric": "rate_per_min",
+   "norm_mean": 50,
+   "norm_std": 15,
+   "higher_is_better": true
+  },
+  {
+   "id": "inhibition",
+   "label_ru": "Тормозный контроль",
+   "label_en": "Inhibition",
+   "game_id": "flanker",
+   "metric": "flanker_effect_ms",
+   "norm_mean": 70,
+   "norm_std": 30,
+   "higher_is_better": false
+  },
+  {
+   "id": "flexibility",
+   "label_ru": "Гибкость",
+   "label_en": "Flexibility",
+   "game_id": "switching_task",
+   "metric": "switch_cost_ms",
+   "norm_mean": 150,
+   "norm_std": 80,
+   "higher_is_better": false
+  },
+  {
+   "id": "reasoning",
+   "label_ru": "Мышление",
+   "label_en": "Reasoning",
+   "game_id": "pattern",
+   "metric": "hit_rate",
+   "norm_mean": 0.8,
+   "norm_std": 0.2,
+   "higher_is_better": true
+  },
+  {
+   "id": "spatial",
+   "label_ru": "Пространств. ротация",
+   "label_en": "Spatial rotation",
+   "game_id": "mental_rotation",
+   "metric": "angle_response_slope",
+   "norm_mean": 8,
+   "norm_std": 4,
+   "higher_is_better": false
+  },
+  {
+   "id": "verbal_fluency",
+   "label_ru": "Беглость речи",
+   "label_en": "Verbal fluency",
+   "game_id": "phonemic_fluency",
+   "metric": "word_count",
+   "norm_mean": 14,
+   "norm_std": 5,
+   "higher_is_better": true
+  },
+  {
+   "id": "risk",
+   "label_ru": "Риск/решения",
+   "label_en": "Risk/decisions",
+   "game_id": "bart",
+   "metric": "adj_avg_pumps",
+   "norm_mean": 16,
+   "norm_std": 5,
+   "higher_is_better": true
+  }
+ ],
+ "assessmentSteps": [
+  {
+   "game_id": "digit_span",
+   "difficulty": "medium",
+   "mode": "forward"
+  },
+  {
+   "game_id": "corsi",
+   "difficulty": "medium",
+   "mode": "forward"
+  },
+  {
+   "game_id": "n_back",
+   "difficulty": "medium",
+   "mode": "2-back"
+  },
+  {
+   "game_id": "posner",
+   "difficulty": null,
+   "mode": null
+  },
+  {
+   "game_id": "cpt",
+   "difficulty": null,
+   "mode": "2min"
+  },
+  {
+   "game_id": "sdmt",
+   "difficulty": "medium",
+   "mode": "60s"
+  },
+  {
+   "game_id": "flanker",
+   "difficulty": null,
+   "mode": null
+  },
+  {
+   "game_id": "switching_task",
+   "difficulty": null,
+   "mode": null
+  },
+  {
+   "game_id": "pattern",
+   "difficulty": null,
+   "mode": null
+  },
+  {
+   "game_id": "mental_rotation",
+   "difficulty": null,
+   "mode": null
+  },
+  {
+   "game_id": "phonemic_fluency",
+   "difficulty": "medium",
+   "mode": "60s"
+  },
+  {
+   "game_id": "bart",
+   "difficulty": "medium",
+   "mode": "10b"
+  }
+ ]
 }

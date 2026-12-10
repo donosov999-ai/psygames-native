@@ -113,6 +113,7 @@ import 'stats_screen.dart';
 import 'cloud_pilot.dart';
 import 'streak_calendar_screen.dart';
 import 'assessment_result_screen.dart';
+import 'today_screen.dart';
 import 'onboarding_screen.dart';
 import 'friends_model.dart' show enterFriends;
 import 'friends_screen.dart';
@@ -217,6 +218,9 @@ class HybridApp extends StatefulWidget {
         // оболочки рядом с ней (`NativeTabs.native`, задача 5136754e). См. `_onPagePath`.
         // Настройки на Flutter (задача eae0879c) — пишут те же ключи, что веб; главная открывает их по `/settings`.
         '/settings': (s) => SettingsScreen(state: s),
+        // «Сегодня» (чек-лист тренажёров 07.12.2026): считает сам, модели страницы не ждёт. Здесь — для
+        // адреса и проб; в приложении экран строит `_openNative` с переходом в игры (`_openFromCatalog`).
+        TodayScreen.route: (s) => TodayScreen(state: s, onOpen: (_) {}),
       };
 
   /*
@@ -229,7 +233,8 @@ class HybridApp extends StatefulWidget {
    * (`_selectTab`) и работала: страница уходит на адрес, присылает `op:'route'`, перехват кладёт
    * экран и страница шлёт модель. Настройки модели страницы не ждут — их кладём сразу.
    */
-  static bool opensThroughPage(String route) => shell.containsKey(route) && route != '/settings';
+  static bool opensThroughPage(String route) =>
+      shell.containsKey(route) && route != '/settings' && route != TodayScreen.route;
 
   /// Игра перенесена → строится нативно. Ключ — путь маршрута веб-сборки.
   static Map<String, Widget Function(SharedState)> get native => {
@@ -1639,6 +1644,8 @@ class _HybridAppState extends State<HybridApp> {
         ? (SharedState s) => SettingsScreen(state: s, cloudPilot: widget.cloudPilot,
             originTab: settingsOriginTab, origin: widget.server.origin,
             onFeedback: () => unawaited(_openFeedback('/settings')))
+        : route == TodayScreen.route
+            ? (SharedState s) => TodayScreen(state: s, onOpen: (r) => unawaited(_openFromCatalog(r)))
         : game != null
             ? (SharedState s) => AuroraGameScope(
                   route: route,
@@ -1987,7 +1994,7 @@ class _HybridAppState extends State<HybridApp> {
             StatsScreen(onTab: _selectTab, state: widget.state),
             // Календарь серии (cd77367d) и итог оценки (455d71b1) — страницы, не вкладки.
             StreakCalendarScreen(state: widget.state),
-            const AssessmentResultScreen(),
+            AssessmentResultScreen(state: widget.state),
             // Знакомство (a8aa91e0): подбор и обучение — страница, полосы нет (noBar веба).
             OnboardingScreen(origin: widget.server.origin, state: widget.state),
             // Источники, коллекция, достижения, лиги (78165c68, 8111eea4, 56660caa, ac902ebf) — страницы по модели.
