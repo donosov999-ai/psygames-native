@@ -27,9 +27,9 @@ import {
 } from '@/src/services/cosmetics';
 import { getPetAccessory, setPetAccessory } from '@/src/services/pet';
 import { avatarImage } from '@/src/constants/avatars';
-import { sndToken, sndTap, sndWrong, sndCorrect, getSoundPack, setSoundPack as applySoundPack } from '@/src/services/feedback';
+import { sndToken, sndTap, sndWrong, sndCorrect, getSoundPack, setSoundPack as applySoundPack, refreshNativeSoundPack } from '@/src/services/feedback';
 import { a11yDecor } from '@/src/services/a11y';
-import { assetUri, postScreenModel, registerScreenActions } from '@/src/services/hostScreens';
+import { assetUri, hostDrawsScreen, postScreenModel, registerScreenActions } from '@/src/services/hostScreens';
 
 /**
  * ЧТО ПОКАЗЫВАЮТ ДВЕ КНОПКИ КАРТОЧКИ СПОСОБНОСТИ — одним решением на обе.
@@ -135,6 +135,8 @@ function ShopScreenBody() {
   const { colors, refreshCosmeticAccent } = useTheme();
   const { t, language } = useLanguage();   // language — только для RTL-зеркала стрелки «назад»
   const { profile } = useProfile();
+  const nativeShop = hostDrawsScreen('/shop') &&
+    (window as unknown as { __psyNativeShopActions?: boolean }).__psyNativeShopActions === true;
 
   const [balance, setBalance] = useState(0);
   const [unlocked, setUnlocked] = useState<string[]>([]);
@@ -173,7 +175,7 @@ function ShopScreenBody() {
     setWager(await peekWager(pid));
   }, [profile?.id]);
 
-  useFocusEffect(useCallback(() => { reload(); }, [reload]));
+  useFocusEffect(useCallback(() => { if (!nativeShop) reload(); }, [nativeShop, reload]));
 
   const buy = (c: Cosmetic) => once(async () => {
     const pid = profile?.id;
@@ -391,28 +393,44 @@ function ShopScreenBody() {
   useEffect(() => { postScreenModel('/shop', JSON.parse(shopKey)); }, [shopKey]);
   const shopActs = useRef({ buy, buyAb, useShield, placeWagerNow, toggleSound, togglePetAcc, toggleEquip });
   useEffect(() => { shopActs.current = { buy, buyAb, useShield, placeWagerNow, toggleSound, togglePetAcc, toggleEquip }; });
-  useEffect(() => registerScreenActions('/shop', {
-    back: () => goBackOrHome(),
-    cat: (id: string | null) => {
-      if (id === null || SHOP_CATS.some(([c]) => c === id)) setCat(id);
-    },
-    buyAbility: (id: string) => {
-      const a = ABILITIES.find((x) => x.id === id);
-      if (a) shopActs.current.buyAb(a);
-    },
-    useShield: () => { shopActs.current.useShield(); },
-    wager: () => { shopActs.current.placeWagerNow(); },
-    buy: (id: string) => {
-      const c = COSMETICS.find((x) => x.id === id);
-      if (c) shopActs.current.buy(c);
-    },
-    toggle: (id: string) => {
-      const c = COSMETICS.find((x) => x.id === id);
-      if (!c) return;
-      const a = shopActs.current;
-      if (c.type === 'sound') a.toggleSound(c); else if (c.type === 'pet') a.togglePetAcc(c); else a.toggleEquip(c);
-    },
-  }), []);
+  useEffect(() => {
+    if (!nativeShop) return;
+    return registerScreenActions('/shop', {
+      back: () => goBackOrHome(),
+      refreshNativeLook: () => {
+        refreshCosmeticAccent();
+        void refreshNativeSoundPack().catch(() => {});
+      },
+    });
+  }, [nativeShop, refreshCosmeticAccent]);
+  // The host-side app must never have a second writer under its native shop.
+  useEffect(() => {
+    if (nativeShop) return;
+    return registerScreenActions('/shop', {
+      back: () => goBackOrHome(),
+      cat: (id: string | null) => {
+        if (id === null || SHOP_CATS.some(([c]) => c === id)) setCat(id);
+      },
+      buyAbility: (id: string) => {
+        const a = ABILITIES.find((x) => x.id === id);
+        if (a) shopActs.current.buyAb(a);
+      },
+      useShield: () => { shopActs.current.useShield(); },
+      wager: () => { shopActs.current.placeWagerNow(); },
+      buy: (id: string) => {
+        const c = COSMETICS.find((x) => x.id === id);
+        if (c) shopActs.current.buy(c);
+      },
+      toggle: (id: string) => {
+        const c = COSMETICS.find((x) => x.id === id);
+        if (!c) return;
+        const a = shopActs.current;
+        if (c.type === 'sound') a.toggleSound(c); else if (c.type === 'pet') a.togglePetAcc(c); else a.toggleEquip(c);
+      },
+    });
+  }, [nativeShop]);
+
+  if (nativeShop) return null;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>

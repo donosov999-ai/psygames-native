@@ -83,6 +83,7 @@ Map<String, Object?> shopModelFrom(
   required String language,
   required ShopWager wager,
   String? cat,
+  bool showCatalogDetails = false,
 }) {
   final pid = activeProfileOf(profiles, state).id;
   final balance = _num(_map(_parse(state.get('psygames_tokens_v1')))[pid] ?? 0);
@@ -115,6 +116,10 @@ Map<String, Object?> shopModelFrom(
       'icon': a['icon'],
       'name': L.t(a['nameKey']! as String),
       'desc': L.t(a['descKey']! as String),
+      if (showCatalogDetails) ...{
+        'cost': jsNumStr(cost),
+        'stock': L.t('abilityInWallet').replaceFirst('{n}', jsNumStr(have)),
+      },
       'price': '${jsNumStr(cost)} ⭐ · ${L.t('abilityInWallet').replaceFirst('{n}', jsNumStr(have))}',
       'buy': {
         'label': buy == 'full'
@@ -180,6 +185,7 @@ Map<String, Object?> shopModelFrom(
       'id': c['id'],
       'name': profileName is String ? profileName : L.t(c['nameKey']! as String),
       'desc': L.t(c['descKey']! as String),
+      if (showCatalogDetails) 'cost': jsNumStr(cost),
       'price': owned ? L.t('ownedBadge') : '${jsNumStr(cost)} ⭐',
       'owned': owned,
       'on': on,
@@ -212,7 +218,7 @@ Map<String, Object?> shopModelFrom(
         : null,
     'sections': [
       for (final s in d.sections)
-        if (cat == null || cat == s['type'])
+        if (cat == null || cat == s['type'] || (cat == 'appearance' && s['type'] != 'pet'))
           {
             'type': s['type'],
             'title': L.t(s['titleKey']! as String),

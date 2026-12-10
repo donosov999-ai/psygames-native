@@ -125,6 +125,11 @@ export async function setSoundPack(wave: string | null) {
   _soundPack = wave || null;
   try { await AsyncStorage.setItem(SOUNDPACK_KEY, wave || ''); } catch {}
 }
+/** A Flutter purchase already persisted the setting. Update only the audio cache. */
+export async function refreshNativeSoundPack() {
+  await loadPrefs();
+  _soundPack = (await AsyncStorage.getItem(SOUNDPACK_KEY)) || null;
+}
 
 function getAudioCtx(): any {
   if (typeof window === 'undefined') return null;

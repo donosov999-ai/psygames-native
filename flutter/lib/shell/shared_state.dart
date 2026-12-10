@@ -245,6 +245,15 @@ class SharedState extends ChangeNotifier {
 
   var proto = window.Storage.prototype;
   var setItem = proto.setItem, removeItem = proto.removeItem;
+  // Native shop storage is authoritative. Mirror committed keys without
+  // echoing old values back through a delayed PsyBridge message.
+  window.__psyMirrorNativeValues = function (values) {
+    Object.keys(values).forEach(function (k) {
+      if (!mine(k)) return;
+      if (values[k] === null) removeItem.call(window.localStorage, k);
+      else setItem.call(window.localStorage, k, values[k]);
+    });
+  };
   proto.setItem = function (k, v) {
     setItem.call(this, k, v);
     if (this === window.localStorage && mine(k)) send({ op: 'set', key: String(k), value: String(v) });
