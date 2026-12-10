@@ -130,9 +130,10 @@ void main() {
 
   test('new levels inserted into a published tail do not move the profile off its current task', () {
     const mosaic = '/games/puzzles?mode=Mosaic';
+    final newLevel = plan.accountedThrough[mosaic]! + 1;
     final next = plan.extend({
       ...plan.accountedThrough,
-      mosaic: plan.accountedThrough[mosaic]! + 1,
+      mosaic: newLevel,
     });
     const reached = 500;
     final order = next.orderForProfile(
@@ -144,7 +145,7 @@ void main() {
       order
           .skip(reached)
           .where(
-            (step) => step.identity == (mosaic, SudokuTrailTrack.regular, 13),
+            (step) => step.identity == (mosaic, SudokuTrailTrack.regular, newLevel),
           ),
       hasLength(1),
     );
@@ -156,7 +157,7 @@ void main() {
           )
           .last
           .identity,
-      (mosaic, SudokuTrailTrack.regular, 13),
+      (mosaic, SudokuTrailTrack.regular, newLevel),
     );
     expect(
       () => next.orderForProfile(

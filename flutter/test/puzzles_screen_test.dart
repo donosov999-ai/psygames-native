@@ -272,7 +272,7 @@ void main() {
       theme: applyUiTemplate(classicShellTheme(Brightness.dark), UiTemplate.aurora),
       home: WarmupStepFrame(info: info, onSkip: () => fail('retry must not skip'), child: game),
     ));
-    final level = '${L.t('puzzleHudLevel')}: 1/4';
+    final level = '${L.t('puzzleHudLevel')}: 1/12';
     final board = '${L.t('puzzleHudBoard')}: 5×5, области по 5 клеток';
     expect(find.bySemanticsLabel(level), findsOneWidget);
     expect(find.bySemanticsLabel(board), findsOneWidget);

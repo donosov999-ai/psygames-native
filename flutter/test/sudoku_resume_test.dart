@@ -119,7 +119,9 @@ void main() {
 
   testWidgets('the trail hands off its first guest and credits the host ladder', (tester) async {
     final plan = SudokuTrailPlan.decode(File(SudokuTrailPlan.asset).readAsStringSync());
-    const position = 93;
+    final position = 1 + plan.steps.indexWhere((step) =>
+        step.route == '/games/cats' && step.track == SudokuTrailTrack.intro);
+    expect(position, greaterThan(SudokuTrailPlan.fixedThrough));
     final source = plan.steps[position - 1];
     expect(source.route, '/games/cats');
     final previous = LevelTransition.resolve;

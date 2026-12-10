@@ -521,7 +521,7 @@ class _HubScreenState extends State<HubScreen> {
       // теми же, что в веб-файле. Забытый значок не имеет права оставлять на
       // экране пустое место, поэтому у него есть общий запасной.
       final m = e.cast<String, dynamic>();
-      final route = m['маршрут'] ?? m['route'];
+      final route = _layoutRoute(m);
       final nameKey = m['имя'] ?? m['nameKey'];
       if (route is! String || nameKey is! String || !seen.add(route)) continue;
       out.add(

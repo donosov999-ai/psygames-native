@@ -578,7 +578,7 @@ describe('способности: нативная судоку', () => {
 
   it('все входы приложения в судоку и «Самурай» — нативные', () => {
     const hybrid = dart('shell/hybrid_app.dart');
-    expect(/'\/games\/sudoku': \(s\) => SudokuScreen\(/.test(hybrid)).toBe(true);
+    expect(/'\/games\/sudoku': \(s\) =>\s*SudokuScreen\(/.test(hybrid)).toBe(true);
     expect(/'\/games\/sudoku-samurai': \(s\) => SamuraiScreen\(/.test(hybrid)).toBe(true);
   });
 
