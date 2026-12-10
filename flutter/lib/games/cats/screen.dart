@@ -277,9 +277,15 @@ class _CatsScreenState extends State<CatsScreen> {
     setState(() {
       _hintExplanation = [
         if (rejected != null)
-          L.t(proof.rejectedAfterSplit ? 'catsHintBranch' : 'catsHintContradiction')
-              .replaceAll('{row}', '${rejected ~/ board.n + 1}')
-              .replaceAll('{col}', '${rejected % board.n + 1}')
+          proof.rejectedAfterSplit
+              ? L.f('catsHintBranch', {
+                  'row': '${rejected ~/ board.n + 1}',
+                  'col': '${rejected % board.n + 1}',
+                })
+              : L.f('catsHintContradiction', {
+                  'row': '${rejected ~/ board.n + 1}',
+                  'col': '${rejected % board.n + 1}',
+                })
         else if (proof.deductions.contains(CatsStep.touch))
           L.t('catsHintTouch')
         else if (proof.deductions.isNotEmpty)
