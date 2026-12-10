@@ -7,6 +7,7 @@ import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/setup_examples.dart';
+import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
 
 // Rebuild with the canonical host bridge built by tool/build_tatham.sh:
 // flutter test --dart-define=PSYGAMES_REBUILD_PUZZLE_EXAMPLES=true
@@ -32,7 +33,10 @@ void main() {
       final mode = entry.value;
       final index = engine.indexOf(mode.engineName);
       expect(index, greaterThanOrEqualTo(0), reason: entry.key);
-      final ladder = resolveSteps(mode, engine, index);
+      final ladder = [
+        ...resolveSteps(mode, engine, index),
+        ...puzzleSizeLadder(mode.engineName),
+      ];
       final path = PuzzleSetupExamples.asset(entry.key);
       if (_rebuild && (_rebuildMode.isEmpty || _rebuildMode == entry.key)) {
         final boards = <String, List<Object>>{};
