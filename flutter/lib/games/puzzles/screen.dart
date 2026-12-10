@@ -30,6 +30,7 @@ import 'engine.dart';
 import 'frame.dart';
 import 'recovery.dart';
 import 'lesson.dart';
+import 'mistakes.dart';
 import 'ladder.dart';
 import 'step_title.dart';
 import 'sprite_atlas.dart';
@@ -97,6 +98,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   /// Заполняется в [_boot] после открытия игры — до этого числа ступеней не знает
   /// никто, потому что у 28 режимов оно живёт внутри движка (см. [resolveSteps]).
   List<PuzzleStep> _steps = const [];
+
+  /// Клетки решения нынешней раздачи — для подсветки ошибки сразу (`mistakes.dart`).
+  /// Пусто — режим без мгновенной ошибки или решить не вышло.
+  Map<String, int> _solution = const {};
 
   PuzzleFrame _frame = const PuzzleFrame([], []);
   Map<PuzzlePiece, ui.Image> _sprites = const {};
@@ -304,6 +309,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     }
     final ok = engine.start(_gameIndex, step.params, widget.seed ?? DateTime.now().millisecondsSinceEpoch % 100000);
     if (ok) _attemptTime.restart();
+    _solution = ok && instantMistakeModes.contains(_mode.engineName)
+        ? patternCells(solvedFrame(engine) ?? const [])
+        : const {};
     // Новая доска — незаконченный жест прошлой не держит ввод: иначе следующее нажатие
     // отбрасывалось бы (`_press` ждёт `_pointer == null`).
     _pointer = null;
@@ -365,7 +373,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   void _refresh() {
     final engine = _engine;
     if (engine == null) return;
-    final frame = PuzzleFrame.parse(engine.draw());
+    final frame = PuzzleFrame.parse(markMistakes(engine.draw(), _solution));
     final status = engine.status;
     final finished = status != 0 && !_resultRecorded && !_solverUsed;
     setState(() {
@@ -587,10 +595,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     _pointer = null;
     final p = at == null ? _last : _at(at, widgetSize);
     if (p == null) return;
+    final wrongBefore = _wrongCells(_gestureFrame.split('\n'));
     engine.pointer(p.x, p.y, _button + 2);
     final accepted = engine.statePos != _gesturePos || engine.status != 0 || engine.draw().join('\n') != _gestureFrame;
     _refresh();
-    _showAnswer(accepted);
+    _showAnswer(_moveRight(accepted, wrongBefore));
   }
 
   void _answerAction(void Function(TathamEngine engine) action) {
@@ -598,10 +607,22 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (engine == null || _won || _lost) return;
     final before = engine.statePos;
     final frame = engine.draw().join('\n');
+    final wrongBefore = _wrongCells(frame.split('\n'));
     action(engine);
     final accepted = engine.statePos != before || engine.status != 0 || engine.draw().join('\n') != frame;
     _refresh();
-    _showAnswer(accepted);
+    _showAnswer(_moveRight(accepted, wrongBefore));
+  }
+
+  /// Сколько клеток сейчас неверны — только у режимов с мгновенной ошибкой (`mistakes.dart`).
+  int _wrongCells(List<String> ops) => _solution.isEmpty ? 0 : mistakeCount(ops, _solution);
+
+  /// Отклик на ход — стандартный шаг каркаса: галочка за верный, крестик за неверный.
+  /// 🔴 Решение Дениса 07.12.2026: у японского кроссворда ход, ПРИНЯТЫЙ движком, ещё не
+  /// верный — неверная клетка тоже принимается. Верно = принят и новых ошибок не прибавилось.
+  bool _moveRight(bool accepted, int wrongBefore) {
+    if (!accepted || _solution.isEmpty) return accepted;
+    return _wrongCells(_engine!.draw()) <= wrongBefore;
   }
 
   void _digit(int v) {
