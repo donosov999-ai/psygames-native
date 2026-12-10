@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'chrome_art.dart';
 import 'feedback_fab.dart' show FabRules;
+import 'game_colors.dart';
 import 'info_screens.dart' show ModelPage, circleBack;
 import 'ion_icon.dart';
 import 'l10n.dart';
@@ -227,7 +228,12 @@ class _ShopScreenState extends State<ShopScreen> {
     builder: (context, m) {
       final web = WebTheme.of(context);
       final catalog = _catalog;
-      final primary = cssColor(m['primary'], Theme.of(context).colorScheme.primary);
+      final theme = Theme.of(context);
+      final primary = cssColor(m['primary'], theme.colorScheme.primary);
+      final chrome = ChromePalette.of(theme.brightness == Brightness.dark);
+      final roles = GameColors.of(context);
+      Color abilityTile(Color accent) =>
+          Color.alphaBlend(accent.withValues(alpha: .18), web.surface);
       String url(String u) => u.startsWith('http') ? u : '${widget.origin}$u';
 
       Widget btn(String key, {required String label, String? cost, required bool enabled, required Color fill, Color? border, Color text = Colors.white, VoidCallback? onTap}) =>
@@ -248,10 +254,10 @@ class _ShopScreenState extends State<ShopScreen> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: catalog && cost != null
-                        ? (enabled ? const Color(0xFFFFD677) : web.background)
+                        ? (enabled ? chrome.goldSoft : web.background)
                         : fill,
                     border: catalog && cost != null
-                        ? Border.all(color: enabled ? const Color(0xFFEBA940) : web.border)
+                        ? Border.all(color: enabled ? chrome.gold : web.border)
                         : border == null ? null : Border.all(color: border, width: 1.5),
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -259,10 +265,10 @@ class _ShopScreenState extends State<ShopScreen> {
                       ? Text(label, textAlign: TextAlign.center, style: TextStyle(color: text, fontWeight: FontWeight.w800, fontSize: 13))
                       : Column(mainAxisSize: MainAxisSize.min, children: [
                           Text(cost, textAlign: TextAlign.center,
-                              style: TextStyle(color: enabled ? const Color(0xFF2A1B00) : web.text, fontWeight: FontWeight.w800, fontSize: 13)),
+                              style: TextStyle(color: enabled ? chrome.onPrimary : web.text, fontWeight: FontWeight.w800, fontSize: 13)),
                           const SizedBox(height: 3),
                           Text(label, textAlign: TextAlign.center,
-                              style: TextStyle(color: enabled ? const Color(0xFF3D2B0C) : web.textSecondary, fontWeight: FontWeight.w700, fontSize: 12)),
+                              style: TextStyle(color: enabled ? chrome.onPrimary : web.textSecondary, fontWeight: FontWeight.w700, fontSize: 12)),
                         ]),
                 ),
               ),
@@ -396,10 +402,10 @@ class _ShopScreenState extends State<ShopScreen> {
           final buy = _map(a['buy']);
           final use = a['use'] is Map ? _map(a['use']) : null;
           final short = switch (a['id']) {
-            'sudoku_hint' => (L.t('shopHintShort'), L.t('shopHintCopy'), const Color(0xFFFEF0CE)),
-            'practice_run' => (_s(a['name']), L.t('shopPracticeCopy'), const Color(0xFFDCEBFD)),
-            'second_life' => (L.t('shopLifeShort'), L.t('shopLifeCopy'), const Color(0xFFFCE6EB)),
-            'streak_shield' => (_s(a['name']), L.t('shopShieldCopy'), const Color(0xFFE7ECFE)),
+            'sudoku_hint' => (L.t('shopHintShort'), L.t('shopHintCopy'), abilityTile(roles.hint)),
+            'practice_run' => (_s(a['name']), L.t('shopPracticeCopy'), abilityTile(roles.link)),
+            'second_life' => (L.t('shopLifeShort'), L.t('shopLifeCopy'), abilityTile(roles.wrong)),
+            'streak_shield' => (_s(a['name']), L.t('shopShieldCopy'), abilityTile(roles.highlight)),
             _ => (_s(a['name']), _s(a['desc']), web.background),
           };
           children.add(row(
@@ -557,7 +563,7 @@ class _ShopScreenState extends State<ShopScreen> {
                                 ? BoxDecoration(image: ChromeArt.actionOn(context, compact: true))
                                 : BoxDecoration(color: web.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: web.border)),
                             child: Text(label, textAlign: TextAlign.center, style: TextStyle(
-                              color: id == chosen ? const Color(0xFF201500) : web.text, fontWeight: FontWeight.w800, fontSize: 13)),
+                              color: id == chosen ? chrome.onPrimary : web.text, fontWeight: FontWeight.w800, fontSize: 13)),
                           ),
                         ),
                       )),
