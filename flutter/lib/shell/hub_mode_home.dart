@@ -17,7 +17,8 @@ import 'aurora_glass.dart';
 import 'chrome_art.dart';
 import 'direction_pad.dart';
 import 'game_pet.dart';
-import 'game_shell.dart' show GameExit, GameHeaderBug;
+import 'game_shell.dart'
+    show GameExit, GameHeaderBug, GameShell, GameStartAction;
 import 'hub_mode_picker.dart';
 import 'hub_setup_fields.dart';
 import 'l10n.dart';
@@ -421,6 +422,52 @@ class _HubModeHomeState extends State<HubModeHome> {
               ),
             ),
           );
+    final fields = <Widget>[
+        _preview(context),
+        if (_mode.levelKey != null && !_spatialFree) _levelTrail(),
+        if (_mode.description.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(_mode.description),
+        ],
+        if (_hasGoodsSet) ...[
+          const SizedBox(height: 18),
+          _goodsOptions(),
+        ],
+        if (_hasKidsInput) ...[
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final drag in [true, false])
+                ChoiceChip(
+                  key: ValueKey(
+                    drag ? 'hub-kids-drag' : 'hub-kids-tap',
+                  ),
+                  label: Text(
+                    drag ? L.t('dropModeDrag') : L.t('dropModeTap'),
+                  ),
+                  selected:
+                      (_kidsDrag ?? kidsDragMode(widget.state)) ==
+                      drag,
+                  onSelected: (_) => setState(() => _kidsDrag = drag),
+                ),
+            ],
+          ),
+        ],
+        if (_hasSpatialFree) ...[
+          const SizedBox(height: 12),
+          SwitchListTile(
+            key: const Key('hub-mode-spatial-free'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(L.t('spatialFreePlay')),
+            value: _spatialFree,
+            onChanged: (value) =>
+                setState(() => _spatialFree = value),
+          ),
+        ],
+        if (_mode.levelKey != null && !_spatialFree)
+          _selectedLevelRules(),
+    ];
     final content = Column(
       children: [
         if (aurora)
@@ -445,52 +492,7 @@ class _HubModeHomeState extends State<HubModeHome> {
               constraints: const BoxConstraints(maxWidth: 560),
               child: ListView(
                 padding: const EdgeInsets.all(16),
-                children: [
-                  _preview(context),
-                  if (_mode.levelKey != null && !_spatialFree) _levelTrail(),
-                  if (_mode.description.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(_mode.description),
-                  ],
-                  if (_hasGoodsSet) ...[
-                    const SizedBox(height: 18),
-                    _goodsOptions(),
-                  ],
-                  if (_hasKidsInput) ...[
-                    const SizedBox(height: 18),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final drag in [true, false])
-                          ChoiceChip(
-                            key: ValueKey(
-                              drag ? 'hub-kids-drag' : 'hub-kids-tap',
-                            ),
-                            label: Text(
-                              drag ? L.t('dropModeDrag') : L.t('dropModeTap'),
-                            ),
-                            selected:
-                                (_kidsDrag ?? kidsDragMode(widget.state)) ==
-                                drag,
-                            onSelected: (_) => setState(() => _kidsDrag = drag),
-                          ),
-                      ],
-                    ),
-                  ],
-                  if (_hasSpatialFree) ...[
-                    const SizedBox(height: 12),
-                    SwitchListTile(
-                      key: const Key('hub-mode-spatial-free'),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(L.t('spatialFreePlay')),
-                      value: _spatialFree,
-                      onChanged: (value) =>
-                          setState(() => _spatialFree = value),
-                    ),
-                  ],
-                  if (_mode.levelKey != null && !_spatialFree)
-                    _selectedLevelRules(),
-                ],
+                children: fields,
               ),
             ),
           ),
@@ -525,6 +527,37 @@ class _HubModeHomeState extends State<HubModeHome> {
         ),
       ],
     );
+    if (aurora) {
+      // «Аврора»: тот же каркас, что у дома N-back и CountingModeSetup —
+      // шапка игры и нижняя панель с круглой «Начать». Своей рамки не рисуем.
+      return KeyedSubtree(
+        key: const Key('hub-mode-home'),
+        child: GameShell(
+          title: _mode.name,
+          allowPause: false,
+          onBack: () => Navigator.of(context).pop(),
+          onRules: rules?.onPressed,
+          startAction: GameStartAction(
+            key: const Key('hub-mode-home-start'),
+            onTap: _starting ? null : _start,
+          ),
+          // Переключатели (ListTile) рисуют отклик на ближайшем Material:
+          // без прозрачной подложки поле оболочки его закрывает.
+          field: (context, height) => Material(
+            type: MaterialType.transparency,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  children: fields,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       key: const Key('hub-mode-home'),
       appBar: aurora
