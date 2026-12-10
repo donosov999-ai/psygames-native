@@ -11,6 +11,7 @@ import '../games/math_sprint/preferences.dart';
 import '../games/puzzles/engine.dart';
 import '../games/puzzles/ladder.dart';
 import '../games/puzzles/setup_preview.dart';
+import '../games/puzzles/size_ladder.dart';
 import '../games/puzzles/step_title.dart';
 import '../games/traffic_jam/screen.dart' show loadTrafficJamBank;
 import 'aurora_glass.dart';
@@ -43,6 +44,8 @@ class HubModeHome extends StatefulWidget {
     SharedState state,
   ) => {
     'auto': '1',
+    if (prefersPuzzleSizeLadder(state, StandaloneGameHomes.puzzleMode(mode.route), mode.levelKey))
+      'puzzleSizeLadder': '1',
     if (mode.route == '/games/math-sprint')
       'duration': '${savedSprintDuration(state, fallback: sprintSeconds)}',
   };
@@ -54,7 +57,11 @@ class HubModeHome extends StatefulWidget {
 class _HubModeHomeState extends State<HubModeHome> {
   HubModeOption get _mode => widget.mode;
   late final SharedLevelStore _store = SharedLevelStore(widget.state);
-  late final _progress = _load();
+  late var _progress = _load();
+  late final _sizeSteps = puzzleSizeLadder(StandaloneGameHomes.puzzleMode(_mode.route));
+  late bool _sizeLadder = prefersPuzzleSizeLadder(
+    widget.state, StandaloneGameHomes.puzzleMode(_mode.route), _mode.levelKey,
+  );
   int? _selectedLevel;
   bool _starting = false;
   bool _spatialFree = false;
@@ -99,8 +106,10 @@ class _HubModeHomeState extends State<HubModeHome> {
     })?
   >
   _load() async {
-    final key = _mode.levelKey;
-    if (key == null) return null;
+    final levelKey = _mode.levelKey;
+    if (levelKey == null) return null;
+    final sizeLadder = _sizeLadder;
+    final key = sizeLadder ? puzzleSizeLevelKey(levelKey) : levelKey;
     var current = await _store.readInt('$key.level') ?? 1;
     var best = math.max(
       1,
@@ -136,7 +145,7 @@ class _HubModeHomeState extends State<HubModeHome> {
           }
           // Preview the same progress that launch will migrate; do not write
           // anything merely because the player opened and closed this page.
-          if (mode.legacyLevelKey case final legacy?) {
+          if (mode.legacyLevelKey case final legacy? when !sizeLadder) {
             current = math.max(
               current,
               await _store.readInt('$legacy.level') ?? 1,
@@ -147,7 +156,9 @@ class _HubModeHomeState extends State<HubModeHome> {
             );
             last = best;
           }
-          if (mode.steps.isNotEmpty) {
+          if (sizeLadder) {
+            steps = _sizeSteps;
+          } else if (mode.steps.isNotEmpty) {
             steps = mode.steps;
           } else {
             final engine = TathamEngine.openPlatform();
@@ -191,6 +202,12 @@ class _HubModeHomeState extends State<HubModeHome> {
           drag ? 'drag' : 'tap',
         );
       }
+      if (_sizeSteps.isNotEmpty && _mode.levelKey != null) {
+        await widget.state.set(
+          puzzleSizeChoiceKey(widget.state, _mode.levelKey!),
+          _sizeLadder ? '1' : '0',
+        );
+      }
       if (_goodsSet case final set?) {
         await widget.state.set(goodsSetKey(widget.state), set);
       }
@@ -204,6 +221,7 @@ class _HubModeHomeState extends State<HubModeHome> {
       params: {
         'auto': '1',
         if (_spatialFree) 'spatialFree': '1',
+        if (_sizeLadder) 'puzzleSizeLadder': '1',
         if (!_spatialFree && _selectedLevel != null)
           'menuReplayLevel': '$_selectedLevel',
       },
@@ -375,6 +393,9 @@ class _HubModeHomeState extends State<HubModeHome> {
                     key: const Key('hub-mode-selected-puzzle-board'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
+                if (_sizeLadder && puzzleStep != null &&
+                    puzzleUsesJigsaw(StandaloneGameHomes.puzzleMode(_mode.route) ?? '', puzzleStep.params))
+                  Text(L.t('sudokuGrowthIrregularRegions'), key: const Key('hub-mode-size-geometry')),
                 if (rule != null && hasRule) ...[
                   Text(
                     L.t(LevelRules.textKey(key, rule, 'title')),
@@ -424,6 +445,23 @@ class _HubModeHomeState extends State<HubModeHome> {
           );
     final fields = <Widget>[
         _preview(context),
+        if (_sizeSteps.isNotEmpty)
+          SetupChoice<bool>(
+            label: L.t('gridSize'),
+            options: [
+              (true, '${_sizeSteps.first.title} → ${_sizeSteps.last.title}', 'hub-puzzle-size-growth'),
+              (false, L.t('levelMap'), 'hub-puzzle-size-original'),
+            ],
+            value: _sizeLadder,
+            onPick: (value) {
+              if (_starting || value == _sizeLadder) return;
+              setState(() {
+                _sizeLadder = value;
+                _selectedLevel = null;
+                _progress = _load();
+              });
+            },
+          ),
         if (_mode.levelKey != null && !_spatialFree) _levelTrail(),
         if (_mode.description.isNotEmpty) ...[
           const SizedBox(height: 12),

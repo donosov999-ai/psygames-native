@@ -82,6 +82,28 @@ class CatsDeal {
   final bool inWindow;
 }
 
+/// Independent introductory ladder with one size per step.
+const catsSizeLadderId = 'cats_sizes';
+const catsSizeLadderLength = 6;
+const _sizeSeeds = [
+  [3, 8, 23, 31], // 4×4, cost 15–18.
+  [1, 5, 14, 20], // 5×5, cost 21–26.
+  [4, 5, 13, 17], // 6×6, cost 32–36.
+  [6, 13, 18, 104], // 7×7, cost 40–45.
+  [23, 100, 149, 267], // 8×8, cost 53–56.
+  [64, 71, 134, 196], // 9×9, cost 59–65.
+];
+
+CatsDeal? dealCatsSizeLevel(int level, int variant) {
+  final index = (level - 1).clamp(0, _sizeSeeds.length - 1);
+  final size = index + 4;
+  final seeds = _sizeSeeds[index];
+  final puzzle = generateCats(size, 'cats-size-v1-$size-${seeds[variant % seeds.length]}', balance: 1);
+  if (puzzle == null) return null;
+  final grade = gradeCatsWithProof(puzzle.board);
+  return CatsDeal(puzzle: puzzle, grade: grade, inWindow: grade.solved);
+}
+
 /// Карта уровня [level]: растим по зерну, пока мера не попадёт в окно ступени.
 ///
 /// ⚠️ Зависать нельзя: не больше [attempts] карт, дальше отдаётся ближайшая к окну из

@@ -22,6 +22,7 @@ import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/puzzle_solution_preview.dart';
 import '../../shell/session_report.dart';
+import '../../shell/soft_entry.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/lesson.dart';
@@ -32,6 +33,7 @@ import 'recovery.dart';
 import 'lesson.dart';
 import 'mistakes.dart';
 import 'ladder.dart';
+import 'size_ladder.dart';
 import 'step_title.dart';
 import 'sprite_atlas.dart';
 import 'undead_glyph.dart';
@@ -89,6 +91,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   /// Пусто значит «ещё грузится», и это честное состояние, а не сбой.
   PuzzleMode? _modeOrNull;
   PuzzleMode get _mode => _modeOrNull!;
+  late String _progressKey;
+  bool _usingSizeLadder = false;
+  bool _switchingTrack = false;
   late LevelLadder _ladder;
   late final _feedback = AnswerFeedback(widget.state);
   TathamEngine? _engine;
@@ -180,21 +185,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       // ⚠️ ПОРЯДОК ВАЖЕН: ступени известны только после открытия игры, а потолок
       // лестницы обязан быть настоящим. Прежде лестница строилась ДО движка и у
       // 28 режимов получала выдуманный потолок 999 — уровень рос в пустоту.
-      _steps = resolveSteps(_mode, engine, index);
-      _genPool = ladderPool(gameId: _mode.levelKey, stepKeys: [for (final s in _steps) s.params]);
-      _shadow = GeneratorShadow(GeneratorStore(widget.state, gameId: _mode.levelKey));
-      final levelStore = SharedLevelStore(widget.state);
-      await migrateLegacyLevel(_mode, levelStore);
-      _ladder = LevelLadder(
-        gameId: _mode.levelKey,
-        store: levelStore,
-        maxLevel: _steps.length,
-        // Партию веб пишет типом `puzzles` с режимом рядом (puzzles.tsx) — так же и здесь,
-        // иначе в статистике её нет нигде. Уровень — по-прежнему у каждого режима свой.
-        sessionType: 'puzzles',
-        sessionMode: _mode.engineName,
-      );
-      await _ladder.load();
+      final sized = GamePreset.flag('puzzleSizeLadder') &&
+          !GamePreset.isWarmup && !GamePreset.isTransit
+          ? puzzleSizeLadder(_mode.engineName) : const <PuzzleStep>[];
+      await _loadLadder(engine, index, sized: sized);
       if (!mounted) return;
       PuzzlesScreen.debugEngine = engine;
       setState(() {
@@ -207,6 +201,44 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       // ⚠️ Библиотеки может не быть (сборка под платформу — отдельная задача).
       // Тогда экран честно говорит об этом, а не показывает вечную загрузку.
       if (mounted) setState(() => _failure = L.f('puzzleErrEngineLoad', {'error': '$e'}));
+    }
+  }
+
+  Future<void> _loadLadder(TathamEngine engine, int index, {
+    List<PuzzleStep> sized = const [],
+  }) async {
+    _usingSizeLadder = sized.isNotEmpty;
+    _steps = sized.isEmpty ? resolveSteps(_mode, engine, index) : sized;
+    _progressKey = sized.isEmpty ? _mode.levelKey : puzzleSizeLevelKey(_mode.levelKey);
+    _genPool = ladderPool(gameId: _progressKey, stepKeys: [for (final s in _steps) s.params]);
+    _shadow = GeneratorShadow(GeneratorStore(widget.state, gameId: _progressKey));
+    final levelStore = SharedLevelStore(widget.state);
+    if (sized.isEmpty) await migrateLegacyLevel(_mode, levelStore);
+    _ladder = LevelLadder(
+      gameId: _progressKey,
+      store: levelStore,
+      maxLevel: _steps.length,
+      // Партию веб пишет типом `puzzles` с режимом рядом (puzzles.tsx) — так же и здесь,
+      // иначе в статистике её нет нигде. Уровень — по-прежнему у каждого режима свой.
+      sessionType: 'puzzles',
+      sessionMode: _mode.engineName,
+    );
+    await _ladder.load();
+  }
+
+  Future<void> _openRegularLevels() async {
+    final engine = _engine;
+    if (engine == null || _switchingTrack) return;
+    _switchingTrack = true;
+    try {
+      await widget.state.set(puzzleSizeChoiceKey(widget.state, _mode.levelKey), '0');
+      if (!mounted) return;
+      useRegularLevelPreset();
+      LevelLadder.newScreen();
+      await _loadLadder(engine, _gameIndex);
+      if (mounted) _deal();
+    } finally {
+      _switchingTrack = false;
     }
   }
 
@@ -302,7 +334,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     _reviewAfterLoss = false;
     _dealLevel = _ladder.level;
     _given = at < _genPool.length ? _genPool[at] : null;
-    _eventId = '${_mode.levelKey}-${DateTime.now().microsecondsSinceEpoch}';
+    _eventId = '$_progressKey-${DateTime.now().microsecondsSinceEpoch}';
     // Шаг зарядки — не личная лестница человека: рейтинг на нём не учим (как и уровень).
     if (_given != null && !GamePreset.isPreset) {
       _shadow?.recordDeal(level: _dealLevel, given: _given!, pool: _genPool, mode: Leniency.normal);
@@ -781,7 +813,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
         if (_engine == null || _frame.ops.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
-        return LayoutBuilder(
+        final board = LayoutBuilder(
           builder: (context, c) {
             /*
              * 🔴 КОРОБКА ПО ФОРМЕ ДОСКИ, А НЕ КВАДРАТ (решение Дениса 25.09.2026).
@@ -897,6 +929,18 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
             );
           },
         );
+        if (!_usingSizeLadder || !puzzleUsesJigsaw(_mode.engineName, step.params)) return board;
+        return Column(children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Text(L.t('sudokuGrowthIrregularRegions'),
+              key: const Key('puzzle-size-geometry'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          Expanded(child: board),
+        ]);
       },
       auxRow: AuxBar(children: [
         AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _won ? null : _undo),
@@ -988,14 +1032,16 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     }
     if (_countedWin == null) return const SizedBox.shrink();
     final advanced = _ladder.lastUnlock?.from == _dealLevel;
+    final introComplete = _usingSizeLadder && _dealLevel == _steps.length;
     return LevelResult.adapt(LevelOutcomeAdapter(
       layout: GameOutcomeLayout.inline,
       passed: true,
       playedLevel: _dealLevel,
       advanceLadder: _ladder,
       nextKey: const Key('next'),
-      playNext: _deal,
-      nextLabel: advanced ? L.t('puzzleNextLevel') : null,
+      playNext: introComplete ? _openRegularLevels : _deal,
+      nextLabel: introComplete ? L.t('sudokuRegularLevels')
+          : advanced ? L.t('puzzleNextLevel') : null,
       auto: advanced,
     ));
   }

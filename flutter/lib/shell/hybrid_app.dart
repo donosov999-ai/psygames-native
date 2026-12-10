@@ -1,3 +1,4 @@
+import 'soft_entry.dart';
 import 'app_look.dart';
 import 'aurora_scope.dart';
 import 'aurora_readability.dart';
@@ -70,7 +71,7 @@ import '../games/mental_rotation/screen.dart';
 import '../games/navigator/screen.dart';
 import '../games/trail_making/screen.dart';
 import '../games/samurai/screen.dart';
-import '../games/spatial_hub/screen.dart';
+import '../games/spatial_hub/screen.dart' hide HubCard;
 import '../games/spatial_lab/screen.dart';
 import '../games/spatial_span/screen.dart';
 import '../games/sudoku/modes.dart';
@@ -296,17 +297,68 @@ class HybridApp extends StatefulWidget {
         '/games/simon': (s) => SimonScreen(state: s),
         '/games/sudoku': (s) => SudokuScreen(state: s, showLevelSetup: true),
         // Режимы той же доски: адрес отличается только хвостом, экран — тот же.
-        '/games/sudoku?mode=towers': (s) => SudokuScreen(state: s, mode: SideMode.towers, showLevelSetup: true),
-        '/games/sudoku?mode=unequal': (s) => SudokuScreen(state: s, mode: SideMode.unequal, showLevelSetup: true),
+        '/games/sudoku?mode=classic': (s) => SoftEntryRoute(
+          state: s,
+          game: 'sudoku',
+          intro: (completed) => SudokuScreen(
+            state: s, mode: SideMode.classic, showLevelSetup: true,
+            onRegularLevels: completed,
+          ),
+          regular: (_) => SudokuScreen(state: s),
+        ),
+        '/games/sudoku?mode=towers': (s) => SoftEntryRoute(
+          state: s,
+          game: 'sudoku_towers',
+          intro: (completed) => SudokuScreen(
+            state: s, mode: SideMode.towers, showLevelSetup: true,
+            onRegularLevels: completed,
+          ),
+          regular: (_) => SudokuScreen(state: s, mode: SideMode.towers),
+        ),
+        '/games/sudoku?mode=unequal': (s) => SoftEntryRoute(
+          state: s,
+          game: 'sudoku_unequal',
+          intro: (completed) => SudokuScreen(
+            state: s, mode: SideMode.unequal, showLevelSetup: true,
+            onRegularLevels: completed,
+          ),
+          regular: (_) => SudokuScreen(state: s, mode: SideMode.unequal),
+        ),
         // «Судоку для малышей» (4×4, звери) — только нативно: доски строит junior.dart.
+        '/games/sudoku?mode=junior-size': (s) => SoftEntryRoute(
+          state: s,
+          game: 'sudoku_junior',
+          intro: (completed) => SudokuScreen(
+            state: s, mode: SideMode.animals, showLevelSetup: true,
+            onRegularLevels: completed,
+          ),
+          regular: (_) => SudokuScreen(state: s, junior: true),
+        ),
         '/games/sudoku?mode=junior': (s) => SudokuScreen(state: s, junior: true, showLevelSetup: true),
         // «Киллер» и «Свободно» — режимы переключателя веб-экрана, потерянные при переносе
         // (задача 55b97845): карточки развилки ведут сюда.
-        '/games/sudoku?mode=killer': (s) => SudokuScreen(state: s, mode: SideMode.killer, showLevelSetup: true),
-        '/games/sudoku?mode=free': (s) => SudokuScreen(state: s, mode: SideMode.free, showLevelSetup: true),
+        '/games/sudoku?mode=killer': (s) => SoftEntryRoute(
+          state: s,
+          game: 'sudoku_killer',
+          intro: (completed) => SudokuScreen(
+            state: s, mode: SideMode.killer, showLevelSetup: true,
+            onRegularLevels: completed,
+          ),
+          regular: (_) => SudokuScreen(state: s, mode: SideMode.killer),
+        ),
+        '/games/sudoku?mode=free': (s) => SoftEntryRoute(
+          state: s,
+          game: 'sudoku_free',
+          intro: (completed) => SudokuScreen(
+            state: s, mode: SideMode.free, showLevelSetup: true,
+            onRegularLevels: completed,
+          ),
+          regular: (_) => SudokuScreen(state: s, mode: SideMode.free),
+        ),
         // «Кошки» (Queens / Star Battle) — первая игра, рождённая сразу нативной:
         // веб-страницы у неё нет вовсе, поэтому перехват не «отнимает» веб-версию,
         // а является единственным входом. Карточку в развилку кладёт координатор.
+        '/games/cats?mode=sizes': (s) => CatsScreen(state: s, showLevelSetup: true, sizeLadder: true),
         '/games/cats': (s) => CatsScreen(state: s, showLevelSetup: true),
         // Развилки раздела — на ОБЩЕМ экране каркаса: карточки уже лежат в
         // `assets/hubs.json`, вторая копия начала бы отставать молча.
@@ -317,6 +369,53 @@ class HybridApp extends StatefulWidget {
               gradient: const [Color(0xFF3B2F7A), Color(0xFF5B4D9E)],
               isNative: native.containsKey,
               standaloneHomes: StandaloneGameHomes.sudoku,
+              modeHomes: true,
+              modeGroups: const [
+                HubModeGroup('sudoku', [
+                  '/games/sudoku', '/games/sudoku?mode=classic', '/games/puzzles?mode=Solo',
+                ], extras: [
+                  HubCard(
+                    route: '/games/sudoku?mode=classic',
+                    icon: 'apps',
+                    nameKey: 'sudokuRoadEasy',
+                    descKey: 'sudokuDesc',
+                    type: null,
+                    levelKey: 'sudoku_classic_growth',
+                  ),
+                ], nativeHomeRoutes: {'/games/sudoku', '/games/sudoku?mode=classic'}),
+                HubModeGroup('sudokuJuniorTitle', [
+                  '/games/sudoku?mode=junior', '/games/sudoku?mode=junior-size',
+                ], extras: [
+                  HubCard(
+                    route: '/games/sudoku?mode=junior-size',
+                    icon: 'apps',
+                    nameKey: 'sudokuRoadEasy',
+                    descKey: 'sudokuDesc',
+                    type: null,
+                    levelKey: 'sudoku_animals_growth',
+                  ),
+                ], nativeHomes: true),
+                HubModeGroup('catsTitle', [
+                  '/games/cats', '/games/cats?mode=sizes',
+                ], extras: [
+                  HubCard(
+                    route: '/games/cats?mode=sizes',
+                    icon: 'apps',
+                    nameKey: 'sudokuRoadEasy',
+                    descKey: 'catsDesc',
+                    type: null,
+                    levelKey: 'cats_sizes',
+                  ),
+                ], nativeHomes: true),
+                HubModeGroup('sudokuTowersTitle', [
+                  '/games/sudoku?mode=towers',
+                  '/games/puzzles?mode=Towers',
+                ], nativeHomeRoutes: {'/games/sudoku?mode=towers'}),
+                HubModeGroup('sudokuUnequalTitle', [
+                  '/games/sudoku?mode=unequal',
+                  '/games/puzzles?mode=Unequal',
+                ], nativeHomeRoutes: {'/games/sudoku?mode=unequal'}),
+              ],
             ),
         '/games/sudoku-samurai': (s) => SamuraiScreen(state: s, showLevelSetup: true),
         '/games/sudoku-fractal': (s) => FractalScreen(state: s, showLevelSetup: true),

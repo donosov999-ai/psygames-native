@@ -129,6 +129,157 @@ void main() {
     });
   }
 
+  testWidgets('Towers growth wins advance 4×4 through 9×9 and resume after reopening', (t) async {
+    final effects = LevelResult.effects;
+    final autoAdvance = LevelResult.autoAdvance;
+    LevelResult.effects = true;
+    LevelResult.autoAdvance = true;
+    addTearDown(() {
+      LevelResult.effects = effects;
+      LevelResult.autoAdvance = autoAdvance;
+    });
+    final state = await SharedState.open();
+    const url = '/games/sudoku?mode=towers';
+    const growthStep = 'psygames_sudoku_towers_growth_step_$profile';
+    const growthStars = 'psygames_sudoku_towers_growth_stars_$profile';
+    const growthSave = 'psygames_resume_sudoku_towers_growth_$profile';
+    await open(t, state, url, find.byKey(homeKey));
+    await waitFor(t, find.byKey(const Key('setup-towers-growth')));
+    expect(t.widget<ChoiceChip>(find.byKey(const Key('setup-towers-growth'))).selected, isTrue);
+    await tap(t, homeKey);
+    await waitFor(t, find.byKey(const Key('cell_0_0')));
+
+    final field = find.byType(ModeBoard);
+    for (var size = 4; size <= 9; size++) {
+      final board = t.widget<ModeBoard>(field).board;
+      expect((board.n, board.step), (size, size - 3));
+      for (var r = 0; r < size; r++) {
+        for (var c = 0; c < size; c++) {
+          if (board.puzzle[r][c] != 0) continue;
+          await tap(t, Key('cell_${r}_$c'));
+          await tap(t, Key('digit${board.solution[r][c]}'));
+        }
+      }
+      final next = find.byKey(const Key('next'));
+      await waitFor(t, size == 4 ? find.byType(LevelResult) : next);
+      expect(state.get(growthStep), '${size == 9 ? 6 : size - 2}');
+      final scores = jsonDecode(state.get(growthStars)!) as Map;
+      expect(scores['${size - 3}'], 3);
+      expect(state.get(step), isNull);
+      expect(state.get(resume), isNull);
+      if (size == 4) {
+        final nextBoard = find.byKey(const Key('cell_4_4'));
+        for (var i = 0; i < 80 && nextBoard.evaluate().isEmpty; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        expect(nextBoard, findsOneWidget, reason: 'victory automatically deals 5×5');
+        LevelResult.effects = false;
+        LevelResult.autoAdvance = false;
+      } else if (size == 5) {
+        await open(t, state, url, find.byKey(homeKey));
+        expect(t.widget<ModeBoard>(field).board.n, 6);
+        await tap(t, homeKey);
+      } else if (size < 9) {
+        await tap(t, const Key('next'));
+      }
+      if (size < 9) {
+        final nextCell = find.byKey(Key('cell_${size}_$size'));
+        await waitFor(t, nextCell);
+        expect(state.get(growthSave), isNotNull);
+      }
+    }
+    expect(t.widget<LevelResult>(find.byType(LevelResult)).recordedJourney, isNull);
+  });
+
+  for (final (mode, alias, selectMode) in [
+    ('classic', 'classic', false),
+    ('unequal', 'unequal', true),
+    ('killer', 'killer', true),
+    ('free', 'free', true),
+    ('animals', 'junior-size', false),
+  ]) {
+    testWidgets('$mode size ladder loads and saves each board shape 4–9', (t) async {
+      final state = await SharedState.open();
+      const profile = 'nzt48';
+      final progressKey = 'psygames_sudoku_${mode}_growth_step_$profile';
+      final slot = ResumeStore(state, 'sudoku_${mode}_growth', sudokuResumeVersion);
+      final url = '/games/sudoku?mode=$alias';
+      for (var size = 4; size <= 9; size++) {
+        await t.runAsync(() => state.set(progressKey, '${size - 3}'));
+        await open(t, state, url, find.byKey(homeKey));
+        if (selectMode) await tap(t, Key('setup-$mode-growth'));
+        await tap(t, homeKey);
+        await waitFor(t, find.byKey(const Key('cell_0_0')));
+        final raw = slot.peek()!;
+        final saved = sudokuFromSnapshot(raw, mode: mode)!;
+        expect(saved.n, size);
+        expect(saved.level, size - 3);
+        if (mode == 'unequal') {
+          expect(saved.boardGeometry.unequal, isNotNull);
+        } else if (mode == 'killer') {
+          expect(saved.boardGeometry.cages, isNotNull);
+        } else if (size == 5 || size == 7) {
+          expect(saved.variant, 'jigsaw');
+          expect(saved.boardGeometry.regions, isNotNull);
+        }
+        expect(find.byKey(Key('digit$size')), findsOneWidget);
+        expect(find.byKey(Key('digit${size + 1}')), findsNothing);
+      }
+    });
+  }
+
+  testWidgets('Towers practice sizes 4–9 launch and restore independently', (t) async {
+    final state = await SharedState.open();
+    const url = '/games/sudoku?mode=towers';
+    await state.set(step, '3');
+    final saves = <int, Map<String, Object?>>{};
+    Finder field() => find.byType(ModeBoard);
+
+    for (var size = 4; size <= 9; size++) {
+      await open(t, state, url, find.byKey(homeKey));
+      await tap(t, Key('setup-towers-size-$size'));
+      expect(t.widget<ModeBoard>(field()).board.n, size);
+      await tap(t, homeKey);
+      await waitFor(t, find.byKey(const Key('cell_0_0')));
+      final board = t.widget<ModeBoard>(field()).board;
+      expect(board.n, size);
+      expect(find.byKey(Key('digit$size')), findsOneWidget);
+      expect(find.byKey(Key('digit${size + 1}')), findsNothing);
+      final blanks = [
+        for (var r = 0; r < size; r++)
+          for (var c = 0; c < size; c++)
+            if (board.puzzle[r][c] == 0) (r, c),
+      ];
+      final (r, c) = blanks.first;
+      final (mr, mc) = blanks[1];
+      await tap(t, Key('cell_${r}_$c'));
+      await tap(t, Key('digit${board.solution[r][c]}'));
+      await tap(t, const Key('pencil'));
+      await tap(t, Key('cell_${mr}_$mc'));
+      await tap(t, const Key('digit1'));
+      final snapshotStore = ResumeStore(state, 'sudoku_towers_size_$size', sudokuResumeVersion);
+      final snapshot = snapshotStore.peek()!;
+      saves[size] = snapshot;
+      final saved = sudokuFromSnapshot(snapshot, mode: 'towers')!;
+      expect(saved.grid[r][c], board.solution[r][c]);
+      expect(saved.marks[mr][mc], isNot(0));
+      expect(state.get(step), '3');
+      expect(state.get(resume), isNull);
+    }
+
+    for (final size in [4, 5, 9]) {
+      await open(t, state, url, find.byKey(homeKey));
+      await tap(t, Key('setup-towers-size-$size'));
+      expect(find.byKey(const Key('sudoku-resume-preview')), findsOneWidget);
+      await tap(t, homeKey);
+      await waitFor(t, find.byKey(const Key('cell_0_0')));
+      final restored = t.widget<ModeBoard>(field());
+      expect(restored.board.n, size);
+      expect(restored.grid, saves[size]!['grid']);
+      expect(restored.marks, saves[size]!['marks']);
+    }
+  });
+
   testWidgets('classic setup displays the saved board without changing the save',
       (t) async {
     final state = await SharedState.open();
@@ -255,6 +406,7 @@ void main() {
       addTearDown(() => LevelResult.effects = false);
       final state = await SharedState.open();
       await open(t, state, '/games/sudoku?mode=towers', find.byKey(homeKey));
+      await tap(t, const Key('setup-towers-ladder'));
       await tap(t, homeKey);
       final board = find.byType(ModeBoard);
       await waitFor(t, board);

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/soft_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const coveredRoutes = <String>{
@@ -183,7 +184,10 @@ void main() {
         unresolved.add('$route: нет native factory');
         continue;
       }
-      final type = factory(state).runtimeType.toString();
+      final entry = factory(state);
+      // The introductory route hands feedback to the actual game widget.
+      final screen = entry is SoftEntryRoute ? entry.intro(() {}) : entry;
+      final type = screen.runtimeType.toString();
       File? declaration;
       for (final f in sources) {
         if (RegExp('class\\s+$type\\b').hasMatch(source(f))) {
