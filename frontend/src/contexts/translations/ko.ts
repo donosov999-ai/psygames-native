@@ -1,6 +1,16 @@
 // AUTO-GENERATED translation overlay (ko). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать. Нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  "shopHintShort": "스도쿠 힌트",
+  "shopHintCopy": "한 칸을 공개합니다.",
+  "shopPracticeCopy": "결과를 저장하지 않고 연습합니다.",
+  "shopLifeShort": "추가 생명",
+  "shopLifeCopy": "표적과 스도쿠에서 사용합니다.",
+  "shopShieldCopy": "하루를 놓쳐도 연속 기록을 보호합니다.",
+  "shopAppearance": "꾸미기",
+  "shopBalance": "잔액",
+  "shopPricePoints": "{n}점",
+  "shopSaveIssue": "작업을 저장하지 못했습니다. 다시 시도하기 전에 잔액을 확인하세요.",
   semanticBasketMode: "바구니",
   semanticSingleMode: "한 단어씩",
   semanticBasketHelp: "단어를 알맞은 바구니로 끌어 놓거나 단어를 누른 다음 바구니를 누르세요. 첫 시도 정답률이 80% 이상이면 통과합니다.",

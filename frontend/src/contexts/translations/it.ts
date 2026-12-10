@@ -1,6 +1,16 @@
 // AUTO-GENERATED translation overlay (it). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать.
 const t: Record<string, string> = {
+  "shopHintShort": "Aiuto per il sudoku",
+  "shopHintCopy": "Rivela una casella.",
+  "shopPracticeCopy": "Allenati senza salvare il risultato.",
+  "shopLifeShort": "Vita extra",
+  "shopLifeCopy": "Per Bersagli e Sudoku.",
+  "shopShieldCopy": "Protegge la serie dopo un giorno saltato.",
+  "shopAppearance": "Aspetto",
+  "shopBalance": "Saldo",
+  "shopPricePoints": "{n} punti",
+  "shopSaveIssue": "Impossibile salvare l’azione. Controlla il saldo prima di riprovare.",
   semanticBasketMode: "Cesti",
   semanticSingleMode: "Una parola alla volta",
   semanticBasketHelp: "Trascina le parole nel cesto giusto, oppure tocca una parola e poi un cesto. Supera la prova con almeno l’80% di primi tentativi corretti.",

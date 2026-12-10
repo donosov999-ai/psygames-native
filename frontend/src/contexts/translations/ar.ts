@@ -1,6 +1,16 @@
 // AUTO-GENERATED translation overlay (ar). Источник: транскреация с EN-базы (856 ключей).
 // ⚠️ НЕ ПОДКЛЮЧЁН в LANGUAGES — ждёт RTL-захода (I18nManager). Не править руками.
 const t: Record<string, string> = {
+  "shopHintShort": "تلميح سودوكو",
+  "shopHintCopy": "يكشف خلية واحدة.",
+  "shopPracticeCopy": "تدرّب دون حفظ النتيجة.",
+  "shopLifeShort": "حياة إضافية",
+  "shopLifeCopy": "للأهداف والسودوكو.",
+  "shopShieldCopy": "يحمي سلسلتك بعد تفويت يوم.",
+  "shopAppearance": "المظهر",
+  "shopBalance": "الرصيد",
+  "shopPricePoints": "{n} نقطة",
+  "shopSaveIssue": "تعذّر حفظ الإجراء. تحقّق من رصيدك قبل المحاولة مرة أخرى.",
   semanticBasketMode: "السلال",
   semanticSingleMode: "كلمة واحدة في كل مرة",
   semanticBasketHelp: "اسحب الكلمات إلى السلة المناسبة، أو اضغط على كلمة ثم على سلة. يلزم أن تكون 80% على الأقل من المحاولات الأولى صحيحة للاجتياز.",

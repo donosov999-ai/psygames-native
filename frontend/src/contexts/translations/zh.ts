@@ -2,6 +2,16 @@
 // 493 ключей, переведены с английской базы. Не править руками — регенерировать воркфлоу.
 // Вычитка: Claude 12.06.2026 (skillAttention/skillFocus swap, 序列记忆, 主访问码). При регенерации воркфлоу — НЕ затирать, мерджить через git diff.
 const t: Record<string, string> = {
+  "shopHintShort": "数独提示",
+  "shopHintCopy": "揭示一个格子。",
+  "shopPracticeCopy": "练习结果不会保存。",
+  "shopLifeShort": "额外生命",
+  "shopLifeCopy": "适用于打靶和数独。",
+  "shopShieldCopy": "漏玩一天时保护连续纪录。",
+  "shopAppearance": "外观",
+  "shopBalance": "余额",
+  "shopPricePoints": "{n} 积分",
+  "shopSaveIssue": "操作未能保存。重试前请检查余额。",
   semanticBasketMode: "分类篮",
   semanticSingleMode: "逐个单词",
   semanticBasketHelp: "将单词拖入对应的篮子，或先点单词再点篮子。首次作答正确率达到80%即可通过。",
