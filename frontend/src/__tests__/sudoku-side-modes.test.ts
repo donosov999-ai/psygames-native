@@ -13,16 +13,16 @@
  *   · вторая ось (глубина у башен, доля знаков у неравенств) растёт НЕ строго,
  *     но и не падает — рост внутри плато 4..4 держится на ней.
  */
-import { TOWERS_LADDER, UNEQUAL_LADDER, sideBoardForStep, sideStepCount } from '@/src/services/sudoku-modes';
+import { TOWERS_LADDER, UNEQUAL_LADDER, sideBoardForStep, sideStepCount, sideUnequalMarkerLevel } from '@/src/services/sudoku-modes';
 import { markerDensity } from '@/src/services/sudoku-grade';
 
 /** Потолок из распечатки замера 27.08.2026 — КОПИЯ, а не импорт (см. sudoku-tier-reachable). */
 const MEASURED_SIDE_CEILING = 4;
 
 describe('мини-лестницы режимов судоку', () => {
-  it('есть что проверять — по 8 ступеней в обеих', () => {
-    expect(sideStepCount('towers')).toBe(8);
-    expect(sideStepCount('unequal')).toBe(8);
+  it('есть что проверять — по 12 ступеней в обеих', () => {
+    expect(sideStepCount('towers')).toBe(12);
+    expect(sideStepCount('unequal')).toBe(12);
   });
 
   it('🔴 полосы не требуют больше замеренного потолка', () => {
@@ -53,7 +53,7 @@ describe('мини-лестницы режимов судоку', () => {
      * со знаками), внутри плато 4..4 доля ПАДАЕТ (дефицит знаков усложняет при
      * той же ступени — как прореживание сэндвича). Сторожим обе фазы.
      */
-    const dens = Array.from({ length: UNEQUAL_LADDER.length }, (_, i) => markerDensity(i + 1, 'unequal'));
+    const dens = UNEQUAL_LADDER.map((_, i) => markerDensity(sideUnequalMarkerLevel(i + 1), 'unequal'));
     const chainFrom = UNEQUAL_LADDER.findIndex((s) => s.band.min >= 4);
     expect(chainFrom).toBeGreaterThan(0);                       // входные ступени есть
     expect(Math.max(...dens)).toBe(dens[chainFrom]);            // вход в цепочки — максимум знаков

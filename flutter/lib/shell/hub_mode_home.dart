@@ -258,7 +258,7 @@ class _HubModeHomeState extends State<HubModeHome> {
           key: ValueKey(puzzle),
           mode: puzzle,
           engineName: mode.engineName,
-          params: progress.steps[level - 1].params,
+          params: progress.steps[level - 1].previewKey,
           art: art,
           fallback: fallback,
         );

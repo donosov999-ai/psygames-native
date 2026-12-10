@@ -75,10 +75,14 @@ void main() {
     });
 
     test('жизни и подсказки на дороге — как roadLevelConfig веба', () {
-      expect(web, contains("const lives = road === 'easy' ? cfg.lives + 1 : Math.max(1, cfg.lives - 1);"));
+      expect(web, contains("level >= SUDOKU_TWO_LIFE_START"));
       expect(web, contains("const hintMax = road === 'easy' ? cfg.hintMax + 1 : Math.max(0, cfg.hintMax - 1);"));
-      expect([sudokuRoadLives(3, SudokuRoad.easy), sudokuRoadLives(3, SudokuRoad.normal), sudokuRoadLives(3, SudokuRoad.hard)], [4, 3, 2]);
-      expect(sudokuRoadLives(1, SudokuRoad.hard), 1, reason: 'не ниже одной ошибки');
+      expect([sudokuRoadLives(3, SudokuRoad.easy, level: 50), sudokuRoadLives(3, SudokuRoad.normal, level: 50), sudokuRoadLives(3, SudokuRoad.hard, level: 50)], [4, 3, 2]);
+      expect(sudokuRoadLives(1, SudokuRoad.hard, level: 50), 1, reason: 'не ниже одной ошибки');
+      for (final road in SudokuRoad.values) {
+        expect(sudokuRoadLives(2, road, level: 81), 2);
+        expect(sudokuRoadLives(2, road, level: 180), 2);
+      }
       expect([sudokuRoadHintMax(2, SudokuRoad.easy), sudokuRoadHintMax(0, SudokuRoad.hard)], [3, 0]);
     });
   });

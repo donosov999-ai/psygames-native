@@ -73,11 +73,16 @@ int sudokuRoadShift(SudokuRoad road) => switch (road) {
 
 /// Цена ошибки на дороге — как `roadLevelConfig` веба: «полегче» прощает на одну больше,
 /// «пожёстче» на одну меньше, но не ниже одной.
-int sudokuRoadLives(int lives, SudokuRoad road) => switch (road) {
-      SudokuRoad.easy => lives + 1,
-      SudokuRoad.normal => lives,
-      SudokuRoad.hard => max(1, lives - 1),
-    };
+const sudokuTwoLifeStart = 81;
+
+int sudokuRoadLives(int lives, SudokuRoad road, {required int level}) {
+  if (level >= sudokuTwoLifeStart) return lives;
+  return switch (road) {
+    SudokuRoad.easy => lives + 1,
+    SudokuRoad.normal => lives,
+    SudokuRoad.hard => max(1, lives - 1),
+  };
+}
 
 /// Подсказки на дороге — так же, ноль допустим.
 int sudokuRoadHintMax(int hintMax, SudokuRoad road) => switch (road) {

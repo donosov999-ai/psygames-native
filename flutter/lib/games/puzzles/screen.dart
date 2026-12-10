@@ -210,7 +210,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     _usingSizeLadder = sized.isNotEmpty;
     _steps = sized.isEmpty ? resolveSteps(_mode, engine, index) : sized;
     _progressKey = sized.isEmpty ? _mode.levelKey : puzzleSizeLevelKey(_mode.levelKey);
-    _genPool = ladderPool(gameId: _progressKey, stepKeys: [for (final s in _steps) s.params]);
+    _genPool = ladderPool(gameId: _progressKey, stepKeys: [for (final s in _steps) s.templateKey]);
     _shadow = GeneratorShadow(GeneratorStore(widget.state, gameId: _progressKey));
     final levelStore = SharedLevelStore(widget.state);
     if (sized.isEmpty) await migrateLegacyLevel(_mode, levelStore);
@@ -339,7 +339,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (_given != null && !GamePreset.isPreset) {
       _shadow?.recordDeal(level: _dealLevel, given: _given!, pool: _genPool, mode: Leniency.normal);
     }
-    final ok = engine.start(_gameIndex, step.params, widget.seed ?? DateTime.now().millisecondsSinceEpoch % 100000);
+    final ok = engine.start(_gameIndex, step.params, widget.seed ?? step.seed ?? DateTime.now().millisecondsSinceEpoch % 100000);
     if (ok) _attemptTime.restart();
     _solution = ok && instantMistakeModes.contains(_mode.engineName)
         ? patternCells(solvedFrame(engine) ?? const [])

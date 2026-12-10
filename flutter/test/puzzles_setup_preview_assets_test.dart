@@ -38,15 +38,15 @@ void main() {
         List<List<int>>? palette;
         var seed = 0x134e3400 + index * 64;
         for (final step in ladder) {
-          if (boards.containsKey(step.params)) continue;
-          expect(engine.start(index, step.params, ++seed), isTrue);
+          if (boards.containsKey(step.previewKey)) continue;
+          expect(engine.start(index, step.params, step.seed ?? ++seed), isTrue);
           expect(engine.status, 0, reason: '${entry.key}: ${step.params}');
           final lines = engine.draw();
           expect(PuzzleFrame.parse(lines).unknown, isEmpty);
           final p = engine.colours;
           if (palette != null) expect(p, palette, reason: entry.key);
           palette = p;
-          boards[step.params] = [
+          boards[step.previewKey] = [
             engine.size.w,
             engine.size.h,
             lines.join('\n'),
@@ -64,8 +64,8 @@ void main() {
       final examples = PuzzleSetupExamples.decode(bytes);
       expect(examples.palette, isNotEmpty, reason: entry.key);
       for (final step in ladder) {
-        final board = examples.forParams(step.params);
-        final label = '${entry.key}: ${step.params}';
+        final board = examples.forParams(step.previewKey);
+        final label = '${entry.key}: ${step.previewKey}';
         expect(board, isNotNull, reason: label);
         expect(board!.frame.ops, isNotEmpty, reason: label);
         expect(board.frame.unknown, isEmpty, reason: label);

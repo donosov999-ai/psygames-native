@@ -7,6 +7,8 @@ import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/games/puzzles/setup_examples.dart';
+import 'package:flutter/services.dart';
 import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
 import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -120,12 +122,13 @@ Future<void> _open(
   WidgetTester t,
   SharedState state,
   String mode,
-  String path,
-) async {
+  String path, {
+  bool sized = true,
+}) async {
   await t.pumpWidget(const SizedBox());
   await t.pump();
   LevelLadder.newScreen();
-  GamePreset.set({'auto': '1', 'puzzleSizeLadder': '1'});
+  GamePreset.set({'auto': '1', if (sized) 'puzzleSizeLadder': '1'});
   await t.runAsync(() async {
     await t.pumpWidget(
       MaterialApp(
@@ -133,7 +136,7 @@ Future<void> _open(
           state: state,
           mode: mode,
           libraryPath: path,
-          seed: _seed,
+          seed: sized ? _seed : null,
         ),
       ),
     );
@@ -224,6 +227,74 @@ void main() {
     LevelResult.effects = true;
     LevelResult.autoAdvance = true;
   });
+
+  for (final mode in _modes) {
+    testWidgets(
+      '$mode: regular level 11 unlocks a playable level 12',
+      skip: !enabled,
+      (t) async {
+        t.view.physicalSize = const Size(430, 932);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        final config = PuzzleModes.all[mode]!;
+        expect(config.steps, hasLength(12));
+        final examples = await t.runAsync(
+          () => PuzzleSetupExamples.load(mode, rootBundle),
+        );
+        final index = oracle.indexOf(mode);
+        for (final step in config.steps) {
+          expect(
+            examples!.forParams(step.previewKey),
+            isNotNull,
+            reason: step.previewKey,
+          );
+        }
+        final step = config.steps[10];
+        expect(oracle.start(index, step.params, step.seed!), isTrue);
+        if (mode == 'Undead') oracle.key('a'.codeUnitAt(0));
+        final before = PuzzleFrame.parse(oracle.draw());
+        expect(oracle.solve(), isTrue);
+        final moves = _moves(
+          mode,
+          step.params,
+          before,
+          PuzzleFrame.parse(oracle.draw()),
+        );
+        expect(moves, isNotEmpty);
+        expect(oracle.start(index, step.params, step.seed!), isTrue);
+        var winningIndex = -1;
+        for (final (i, move) in moves.indexed) {
+          _enter(oracle, move);
+          if (oracle.status == 1) {
+            winningIndex = i;
+            break;
+          }
+        }
+        expect(winningIndex, isNonNegative);
+        final key = 'psygames_${config.levelKey}_level_$_profile';
+        SharedPreferences.setMockInitialValues({
+          'psygames_active_profile': _profile,
+          key: '11',
+        });
+        final state = await SharedState.open();
+        await _open(t, state, mode, library.path, sized: false);
+        final live = PuzzlesScreen.debugEngine!;
+        for (final move in moves.take(winningIndex)) {
+          _enter(live, move);
+        }
+        expect(live.status, 0);
+        await _play(t, mode, [moves[winningIndex]]);
+        expect(live.status, 1);
+        final next = find.byKey(const Key('next'));
+        await _waitFor(t, () => next.evaluate().isNotEmpty);
+        expect(state.get(key), '12');
+        await t.tap(next);
+        await _waitFor(t, () => live.status == 0);
+        await t.pump();
+        expect(find.text('12/12'), findsOneWidget);
+      },
+    );
+  }
 
   for (final mode in _modes) {
     testWidgets(

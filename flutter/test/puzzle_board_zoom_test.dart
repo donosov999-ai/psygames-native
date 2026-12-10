@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 🔴 МАСШТАБ ДОСКИ ГОЛОВОЛОМОК (задача a504c68b, решение Дениса 08.10.2026: «Б, на Flutter»).
 ///
-/// 📍 Замер 17.09.2026 на окне 390 pt: «Заполнение областей» 15×11 — клетка 22 pt, палец ≈ 44.
+/// На узком окне 9×9 «Заполнения областей» даёт мелкую клетку; на 390 pt 9×7 обходится без зума.
 /// Пробы держат три обещания, каждое — нажатиями на настоящем экране с движком автора:
 ///   · на мелком поле под доской есть «Крупнее», на крупном — нет;
 ///   · щипок двумя пальцами увеличивает доску и НЕ делает хода;
@@ -73,8 +73,8 @@ void main() {
   group('экран', () {
     late SharedState state;
 
-    Future<void> boot(WidgetTester tester, int level) async {
-      tester.view.physicalSize = const Size(390, 844);
+    Future<void> boot(WidgetTester tester, int level, {double width = 280}) async {
+      tester.view.physicalSize = Size(width, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({'psygames_puzzles_filling_level_nzt48': '$level'});
@@ -102,15 +102,15 @@ void main() {
     double scaleOf(WidgetTester tester) =>
         tester.widget<Transform>(find.byKey(const Key('board-zoom'))).transform.getMaxScaleOnAxis();
 
-    testWidgets('🔴 15×11 на 390 pt: «Крупнее» под полем; 9×7 — кнопки нет', (tester) async {
-      await boot(tester, 4);
-      expect(find.byKey(const Key('puzzle-zoom')), findsOneWidget, reason: 'клетка 15×11 ≈ 25 pt — мельче пальца');
-      await boot(tester, 1);
+    testWidgets('🔴 9×9 на узком экране: «Крупнее» под полем; 9×7 на 390 pt — кнопки нет', (tester) async {
+      await boot(tester, 12);
+      expect(find.byKey(const Key('puzzle-zoom')), findsOneWidget);
+      await boot(tester, 1, width: 390);
       expect(find.byKey(const Key('puzzle-zoom')), findsNothing, reason: 'клетка 9×7 ≈ 42 pt — увеличивать незачем');
     });
 
     testWidgets('🔴 щипок двумя пальцами увеличивает доску и хода не делает', (tester) async {
-      await boot(tester, 4);
+      await boot(tester, 12);
       final engine = PuzzlesScreen.debugEngine!;
       final pos = engine.statePos;
       final c = tester.getCenter(find.byKey(const Key('board')));
@@ -130,7 +130,7 @@ void main() {
     });
 
     testWidgets('🔴 на увеличенной доске цифра встаёт в клетку под пальцем', (tester) async {
-      await boot(tester, 4);
+      await boot(tester, 12);
       await tester.tap(find.byKey(const Key('puzzle-zoom')));
       await tester.pump();
       expect(scaleOf(tester), 2);
@@ -139,7 +139,7 @@ void main() {
       final box = tester.getRect(find.byKey(const Key('board')));
       final k = box.width / eng.w < box.height / eng.h ? box.width / eng.w : box.height / eng.h;
       final ox = (box.width - eng.w * k) / 2, oy = (box.height - eng.h * k) / 2;
-      final cell = eng.w / 15;
+      final cell = eng.w / 9;
       Set<String> texts() => {
             for (final t in painterOf(tester).frame.ops.whereType<OpText>()) '${t.x},${t.y},${t.text}',
           };

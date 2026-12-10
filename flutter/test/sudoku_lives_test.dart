@@ -62,16 +62,18 @@ void main() {
     }
   }
 
-  testWidgets('🔴 комбо-пояс (ступень 81, лимит 1): первая ошибка кончает партию, записка с числом', (tester) async {
+  testWidgets('🔴 комбо-пояс (ступень 81, лимит 2): первая ошибка прощается, вторая завершает партию', (tester) async {
     final reports = await boot(tester, 81);
-    expect(find.text('0/1'), findsOneWidget, reason: 'в шапке — лимит ступени, а не прежние 3');
+    expect(find.text('0/2'), findsOneWidget);
     await makeErrors(tester, 9, 1);
-    expect(find.byKey(const Key('next')), findsOneWidget, reason: 'одна ошибка — партия окончена');
-    expect(find.text('Ещё раз'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
+    expect(find.byKey(const Key('next')), findsNothing);
+    await makeErrors(tester, 9, 1);
+    expect(find.byKey(const Key('next')), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const Key('lost-note'))).data,
-        L.t('outOfLivesHint').replaceAll('{n}', '1'));
-    expect(find.textContaining('Ошибок: 1 из 1'), findsOneWidget);
-    expect(reports.where((r) => (r['details'] as Map)['lives'] == 1), isNotEmpty, reason: 'отчёт провала несёт лимит');
+        L.t('outOfLivesHint').replaceAll('{n}', '2'));
+    expect(find.textContaining('Ошибок: 2 из 2'), findsOneWidget);
+    expect(reports.where((r) => (r['details'] as Map)['lives'] == 2), isNotEmpty);
   });
 
   testWidgets('🔴 знакомство (ступень 1, лимит 5): четыре ошибки прощаются, пятая — нет', (tester) async {

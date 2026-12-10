@@ -129,7 +129,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   int get errorLimit {
     if (widget.mode != null || _pilot) return 3;
     final lives = _levels?.config(_ladder.level).lives ?? 3;
-    return _onRoad ? sudokuRoadLives(lives, _road) : lives;
+    return _onRoad ? sudokuRoadLives(lives, _road, level: _ladder.level) : lives;
   }
 
   /// Дорога лестницы («полегче / обычная / пожёстче», roads.dart). Выбирается в паузе
@@ -2838,6 +2838,11 @@ class SudokuBoardView extends StatelessWidget {
           if (cages == null) return null;
           final id = cages.cageOf[r][col];
           if (id < 0 || id >= cages.anchor.length || cages.anchor[id] != r * n + col) return null;
+          if (board.variant == 'killerdiag' && id < cages.cells.length) {
+            final cells = cages.cells[id];
+            // Проверяем исходные цифры, чтобы ход игрока не скрывал сумму.
+            if (cells.isNotEmpty && cells.every((p) => board.puzzle[p[0]][p[1]] != 0)) return null;
+          }
           return cages.sum[id];
         }
 

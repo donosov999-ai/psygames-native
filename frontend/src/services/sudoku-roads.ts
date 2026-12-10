@@ -55,7 +55,7 @@
  * число пустых и лимит подсказок идут довеском — они всё ещё работают на 1–8, в
  * sandwich и на запасном пути генератора.
  */
-import { LevelCfg, levelConfig } from '@/src/services/sudoku-core';
+import { LevelCfg, SUDOKU_TWO_LIFE_START, levelConfig } from '@/src/services/sudoku-core';
 import { targetTier } from '@/src/services/sudoku-grade';
 
 /**
@@ -178,7 +178,9 @@ export function roadLevelConfig(level: number, road: SudokuRoad): LevelCfg {
   const hintMax = road === 'easy' ? cfg.hintMax + 1 : Math.max(0, cfg.hintMax - 1);
   // Цена ошибки сдвигается так же, как подсказка: «полегче» прощает на одну больше,
   // «пожёстче» — на одну меньше, но не ниже одной (ноль ошибок = партия без права хода).
-  const lives = road === 'easy' ? cfg.lives + 1 : Math.max(1, cfg.lives - 1);
+  const lives = level >= SUDOKU_TWO_LIFE_START
+    ? cfg.lives
+    : road === 'easy' ? cfg.lives + 1 : Math.max(1, cfg.lives - 1);
   return { ...cfg, blanks, hintMax, lives };
 }
 

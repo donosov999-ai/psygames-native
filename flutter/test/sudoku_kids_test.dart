@@ -67,12 +67,13 @@ void main() {
     return out;
   }
 
-  test('🔴 дорожка: девять ступеней плана v3, каждая доска — единственное решение своим перебором', () {
+  test('🔴 дорожка: двенадцать ступеней, каждая доска — единственное решение своим перебором', () {
     final kids = data();
     expect([for (final s in kids.steps) '${s.track}:${s.n}:${s.givens}'], [
       'animals4:4:10', 'animals4:4:8', 'animals4:4:6',
       'meow4:4:7', 'meow4:4:6', 'meow4:4:5',
       'animals6:6:20', 'animals6:6:16', 'animals6:6:13',
+      'animals6:6:12', 'animals6:6:11', 'animals6:6:10',
     ], reason: 'ступени и подсказки — решение развилки лестницы (LEVELS_PLAN.md)');
     var checked = 0;
     for (var i = 0; i < kids.steps.length; i++) {
@@ -97,7 +98,7 @@ void main() {
         checked++;
       }
     }
-    expect(checked, 108);
+    expect(checked, 144);
   });
 
   test('правило друзей: мышь сбоку, сверху или снизу — да; только наискосок — нет', () {
@@ -162,12 +163,27 @@ void main() {
     return im.evaluate().isEmpty ? null : ((tester.widget<Image>(im.first)).image as AssetImage).assetName;
   }
 
+  testWidgets('11-я детская ступень открывает 12-ю', (tester) async {
+    final state = await open(tester, step: 11);
+    final grid = readGrid(tester, 6);
+    final solution = solutions(grid, 2, 3).single;
+    for (var r = 0; r < 6; r++) {
+      for (var c = 0; c < 6; c++) {
+        if (grid[r][c] == 0) await put(tester, r, c, solution[r][c]);
+      }
+    }
+    expect(state.get('psygames_sudoku_junior_level_${state.activeProfile}'), '12');
+    await tester.tap(find.byKey(const Key('next')));
+    await tester.pump();
+    expect(find.text('12/12'), findsOneWidget);
+  });
+
   testWidgets('🔴 ступень 1, звери 4×4: партия нажатиями двигает свою ступень, лестница не тронута', (tester) async {
     final reports = <Map<String, dynamic>>[];
     final state = await open(tester, reports: reports);
     expect(find.byKey(const Key('cell_3_3')), findsOneWidget, reason: 'поле 4×4');
     expect(find.byKey(const Key('cell_4_4')), findsNothing);
-    expect(find.text('1/9'), findsOneWidget, reason: 'своя мини-лестница: девять ступеней дорожки');
+    expect(find.text('1/12'), findsOneWidget, reason: 'своя мини-лестница: двенадцать ступеней дорожки');
     for (var v = 1; v <= 4; v++) {
       expect(keyImage(tester, v), animalImage(animalPicks[4]![v - 1]), reason: 'клавиша $v — зверь (по умолчанию у малышей)');
     }
@@ -191,7 +207,7 @@ void main() {
   testWidgets('🔴 «Мяу» (ступень 4): кот и мышь, доска с котом без мыши НЕ засчитывается', (tester) async {
     final reports = <Map<String, dynamic>>[];
     final state = await open(tester, step: 4, reports: reports);
-    expect(find.text('4/9'), findsOneWidget);
+    expect(find.text('4/12'), findsOneWidget);
     expect(find.text(L.t('sdkRule_friends')), findsOneWidget, reason: 'правило названо в полосе счётчиков');
     expect(keyImage(tester, friendsCat), animalImage(0), reason: 'клавиша 1 — кот');
     expect(keyImage(tester, friendsMouse), isNull, reason: 'картинки мыши пока нет');
@@ -229,7 +245,7 @@ void main() {
 
   testWidgets('🔴 ступень 7: поле 6×6 со зверями', (tester) async {
     await open(tester, step: 7);
-    expect(find.text('7/9'), findsOneWidget);
+    expect(find.text('7/12'), findsOneWidget);
     expect(find.byKey(const Key('cell_5_5')), findsOneWidget, reason: 'поле 6×6');
     expect(find.byKey(const Key('cell_6_6')), findsNothing);
     for (var v = 1; v <= 6; v++) {

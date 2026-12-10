@@ -50,7 +50,8 @@ void main() {
     for (var lv = 1; lv <= levels.lastLevel; lv++) {
       final cfg = levels.config(lv);
       if (cfg.fromBank) continue;
-      for (var i = 0; i < 2 && i < levels.boardsFor(lv); i++) {
+      final limit = cfg.variant == 'killerdiag' ? levels.boardsFor(lv) : 2;
+      for (var i = 0; i < limit && i < levels.boardsFor(lv); i++) {
         final b = levels.boardAt(lv, i)!;
         final g = b.geometry;
         await pumpBoard(tester, b);
@@ -103,6 +104,10 @@ void main() {
             if (id >= cages.anchor.length || cages.anchor[id] < 0 || cages.cells[id].isEmpty) continue;
             final a = cages.anchor[id];
             final t = find.byKey(Key('cage-sum-${a ~/ b.n}_${a % b.n}'));
+            if (b.variant == 'killerdiag' && cages.cells[id].every((p) => b.puzzle[p[0]][p[1]] != 0)) {
+              expect(t, findsNothing, reason: '$at: группа $id полностью задана');
+              continue;
+            }
             expect(t, findsOneWidget, reason: '$at: сумма группы $id не написана');
             expect(tester.widget<Text>(t).data, '${cages.sum[id]}');
             checked['cage'] = (checked['cage'] ?? 0) + 1;

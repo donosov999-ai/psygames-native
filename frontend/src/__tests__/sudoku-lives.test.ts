@@ -38,8 +38,8 @@ describe('цена ошибки по ступеням', () => {
   it('дорога сдвигает лимит как подсказку: полегче +1, пожёстче −1, но не ниже одной', () => {
     for (let lv = 1; lv <= LAST; lv++) {
       const base = levelConfig(lv).lives;
-      expect(roadLevelConfig(lv, 'easy').lives).toBe(base + 1);
-      expect(roadLevelConfig(lv, 'hard').lives).toBe(Math.max(1, base - 1));
+      expect(roadLevelConfig(lv, 'easy').lives).toBe(lv >= 81 ? 2 : base + 1);
+      expect(roadLevelConfig(lv, 'hard').lives).toBe(lv >= 81 ? 2 : Math.max(1, base - 1));
       expect(roadLevelConfig(lv, 'normal').lives).toBe(base);
     }
   });

@@ -13,7 +13,7 @@
 /** Чем рисовать клавишу вместо знака: имя рисунка из `РИСУНКИ_КЛАВИШ` (tatham-bridge/MonsterGlyph). */
 export type РисунокКлавиши = 'undead';
 
-export interface ШагЛестницы { имя: string; параметры: string }
+export interface ШагЛестницы { имя: string; параметры: string; зерно?: number }
 
 export interface НастройкаРежима {
   /** Ключ словаря с названием игры. Описание выводится как `<ключ>Desc`. */
