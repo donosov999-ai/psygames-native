@@ -1,6 +1,22 @@
 {
  "entries": [
   {
+   "version": "2.74.19",
+   "date": "2026-12-10",
+   "en": [
+    "Open the redesigned Shop from Progress.",
+    "Meowdoku has 200 new puzzles across levels 51–150.",
+    "Open Today’s Plan from Home and compare repeat assessment results.",
+    "More games use the shared settings screen; nonograms show whether each move is correct."
+   ],
+   "ru": [
+    "Обновлённый магазин открывается из вкладки «Прогресс».",
+    "В Мяудоку — 200 новых досок на уровнях 51–150.",
+    "С Главной открывается «План на сегодня», а повторные замеры можно сравнивать.",
+    "Больше игр получили единый экран настроек; в японском кроссворде сразу видно, верен ли ход."
+   ]
+  },
+  {
    "version": "2.74.18",
    "date": "2026-12-06",
    "en": [

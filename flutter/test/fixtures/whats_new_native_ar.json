@@ -7,6 +7,16 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.19",
+   "date": "2026-12-10",
+   "items": [
+    "Open the redesigned Shop from Progress.",
+    "Meowdoku has 200 new puzzles across levels 51–150.",
+    "Open Today’s Plan from Home and compare repeat assessment results.",
+    "More games use the shared settings screen; nonograms show whether each move is correct."
+   ]
+  },
+  {
    "version": "v2.74.18",
    "date": "2026-12-06",
    "items": [
