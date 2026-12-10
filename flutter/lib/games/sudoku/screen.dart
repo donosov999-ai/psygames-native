@@ -46,6 +46,7 @@ import 'resume.dart';
 import 'roads.dart';
 import 'rules.dart';
 import 'symbols.dart';
+import 'trail_profile.dart';
 import 'variant_decor.dart';
 
 /// СУДОКУ на общем каркасе — первый экран раздела в переезде на Flutter.
@@ -96,7 +97,9 @@ const _ladderBossText = <String, (String, String)>{
 };
 
 class SudokuScreen extends StatefulWidget {
-  const SudokuScreen({super.key, required this.state, this.mode, this.junior = false, this.showLevelSetup = false, this.onRegularLevels});
+  const SudokuScreen({super.key, required this.state, this.mode, this.junior = false, this.showLevelSetup = false, this.onRegularLevels,
+    this.useAuthoredTrail = const bool.fromEnvironment('PSYGAMES_SUDOKU_AUTO_TRAIL'),
+  });
 
   final SharedState state;
 
@@ -113,6 +116,7 @@ class SudokuScreen extends StatefulWidget {
   /// Manual catalogue and hub entries show the home; quick starts bypass it.
   final bool showLevelSetup;
   final VoidCallback? onRegularLevels;
+  final bool useAuthoredTrail;
 
   @override
   State<SudokuScreen> createState() => _SudokuScreenState();
@@ -142,6 +146,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
   late LevelLadder _ladder;
   late final _feedback = AnswerFeedback(widget.state);
   SudokuLevels? _levels;
+  SudokuLevels? _legacyLevels;
+  SudokuTrailProfile? _trailProfile;
   SudokuBoard? _board;
   bool _startedFromSetup = false;
   bool _startingFromSetup = false;
@@ -497,6 +503,23 @@ class _SudokuScreenState extends State<SudokuScreen> {
   List<LevelSector>? _sectors(int last, SudokuLevels? levels) {
     if (levels == null) return null;
     final out = <LevelSector>[];
+    if (levels.hasTrailOrder) {
+      String? previous;
+      for (var n = 1; n <= levels.lastStep; n++) {
+        final guest = _gameStepAt(levels, n);
+        final group = guest == null ? levels.config(n).variant : guest.game;
+        final name = guest == null
+            ? variantTitle(group)
+            : L.t(_gameTitleKey(guest.game));
+        if (out.isNotEmpty && group == previous) {
+          out[out.length - 1] = LevelSector(from: out.last.from, to: n, name: out.last.name);
+        } else {
+          out.add(LevelSector(from: n, to: n, name: name));
+        }
+        previous = group;
+      }
+      return out;
+    }
     for (var n = 1; n <= levels.lastLevel; n++) {
       final v = levels.config(n).variant;
       if (out.isNotEmpty && levels.config(out.last.from).variant == v) {
@@ -513,7 +536,21 @@ class _SudokuScreenState extends State<SudokuScreen> {
   }
 
   Future<void> _boot() async {
-    final levels = await SudokuLevels.load();
+    final original = await SudokuLevels.load();
+    SudokuTrailProfile? trail;
+    if (widget.useAuthoredTrail && !_ownedLaunch && widget.mode == null && !widget.junior) {
+      try {
+        trail = await openSudokuTrail(widget.state, original);
+        if (trail != null && !_showSetup && !await trail.remember(widget.state)) {
+          trail = null;
+        }
+      } catch (error) {
+        // A malformed order must not overwrite the previous map or progress.
+        debugPrint('Sudoku trail not opened: $error');
+        trail = null;
+      }
+    }
+    final levels = trail?.levels ?? original;
     _ladder = _ladderUpTo(levels.lastStep, levels);
     await _ladder.load();
     await WordokuWords.load();
@@ -524,15 +561,17 @@ class _SudokuScreenState extends State<SudokuScreen> {
     if (!mounted) return;
     setState(() {
       _levels = levels;
+      _legacyLevels = original;
+      _trailProfile = trail;
       final savedSkin = widget.state.get(_skinKey);
       _choice = widget.junior && savedSkin == null
           ? const SkinChoice(SudokuSkin.animals)
           : SkinChoice.parse(savedSkin);
-      _pool = buildPool(levels);
+      _pool = buildPool(original);
       final store = GeneratorStore(widget.state);
       _genStore = store;
       _shadow = GeneratorShadow(store);
-      _levelsOfTemplate = levelsByTemplate(levels);
+      _levelsOfTemplate = levelsByTemplate(original);
       // Флаг действует только на лестницу: у «Небоскрёбов» и «Неравенств» своя.
       _pilot = widget.mode == null && !widget.junior && store.enabled;
       if (_pilot) _pilotWins = store.load().adaptiveWins;
@@ -556,9 +595,14 @@ class _SudokuScreenState extends State<SudokuScreen> {
                       recordedChoice == 'growth' ||
                       savedGrowth.peek() != null ||
                       _growthProgress!.step > 1);
-          if (!_ownedLaunch && chooseGrowth) {
+          if (GamePreset.sudokuTrailIntro || (!_ownedLaunch && chooseGrowth)) {
             _sideSizeChoice = _growthChoice;
           }
+        }
+        if (GamePreset.isTransit) {
+          final currentSide = _side!;
+          _sideAttemptStep = GamePreset.num('lvl', currentSide.step)
+              .clamp(1, currentSide.last);
         }
       }
       if (kids != null) {
@@ -1028,7 +1072,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// ⚠️ ЗАВИСАТЬ НЕЛЬЗЯ (§8.5): нет шаблона или доски — берётся доска текущей ступени
   /// лестницы, проверенная; перебор досок ограничен восемью попытками.
   void _dealPilot({bool repeat = false}) {
-    final levels = _levels, store = _genStore;
+    final levels = _legacyLevels, store = _genStore;
     if (levels == null || store == null) return;
     final s = store.load();
     var t = repeat ? lastTemplate(s, _pool) : null;
@@ -1039,9 +1083,10 @@ class _SudokuScreenState extends State<SudokuScreen> {
         ? null
         : boardForTemplate(levels, _levelsOfTemplate, t, seed, avoid: repeat ? _board : null);
     var board = dealt?.board;
-    var source = dealt?.level ?? _ladder.level;
+    final currentSource = _levels?.sourceLevelAt(_ladder.level) ?? levels.lastLevel;
+    var source = dealt?.level ?? currentSource;
     if (board == null) {
-      source = _ladder.level;
+      source = currentSource;
       board = levels.boardFor(source, seed: seed);
       t = templateForLevel(levels, source);
     }
@@ -1166,11 +1211,12 @@ class _SudokuScreenState extends State<SudokuScreen> {
   }
 
   void _togglePilot() {
-    final store = _genStore, levels = _levels;
+    final store = _genStore, levels = _legacyLevels;
     if (store == null || levels == null || widget.mode != null) return;
     final on = !_pilot;
     if (on && !store.pilotStarted) {
-      store.save(startFromLadder(levels, math.min(_ladder.level, levels.lastLevel)));
+      final source = _levels?.sourceLevelAt(_ladder.level) ?? levels.lastLevel;
+      store.save(startFromLadder(levels, math.min(source, levels.lastLevel)));
       store.markPilotStarted();
     }
     store.setEnabled(on);
@@ -1508,7 +1554,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final levels = _levels;
     if (levels == null) return 0;
     final level = widget.mode != null ? (_side?.step ?? 1) : (_pilot ? _pilotLevel : _ladder.level);
-    final hints = levels.config(level).hintMax;
+    final hints = (_pilot ? _legacyLevels ?? levels : levels).config(level).hintMax;
     return _onRoad ? sudokuRoadHintMax(hints, _road) : hints;
   }
 
@@ -1775,7 +1821,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// Ступень выше досок, у которой в файле переходов строка-игра. Ниже досок строка-игра
   /// не действует: доска своей ступени главнее (план сдвигается, когда правила приходят раньше).
   static LadderTransit? _gameStepAt(SudokuLevels levels, int level) =>
-      level > levels.lastLevel ? LadderTransit.levelOf(levels.transitRow(level)) : null;
+      (levels.hasTrailOrder || level > levels.lastLevel)
+          ? LadderTransit.levelOf(levels.transitRow(level)) : null;
 
   /// 🔴 СТУПЕНЬ В ДРУГОЙ ИГРЕ (задача a72d652a). Хозяин — сама лестница «Судоку»: победа там
   /// даёт ей +1 (`LevelTransition.play`), провал оставляет на ступени. Босс после ступени — тот
@@ -1793,8 +1840,17 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// Название игры ступени — ключ словаря по адресу: «Кошки» и режимы головоломок Тэтхэма.
   static String _gameTitleKey(String game) {
     if (game.startsWith('/games/cats')) return 'catsTitle';
-    final mode = Uri.tryParse(game)?.queryParameters['mode'];
-    return mode == null ? 'sdkNextStage' : 'puzzles$mode';
+    final uri = Uri.tryParse(game);
+    final mode = uri?.queryParameters['mode'];
+    if (uri?.path == '/games/sudoku') {
+      return switch (mode) {
+        'towers' => 'sudokuTowersTitle',
+        'unequal' => 'sudokuUnequalTitle',
+        'killer' => 'sudokuModeKiller',
+        _ => 'sdkNextStage',
+      };
+    }
+    return mode == null ? 'sdkNextStage' : 'puzzles${mode.replaceAll(' ', '')}';
   }
 
   Widget _gameStepCard(LadderTransit step) => Center(
@@ -1984,7 +2040,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final board = widget.mode != null ? null : sudokuDistinctBoard<SudokuBoard>(
       draw: (i) => widget.junior
           ? _kids?.board(_junior!.step, seed + i)
-          : _levels?.boardFor(_pilot ? _pilotLevel : _ladder.level,
+          : (_pilot ? _legacyLevels : _levels)?.boardFor(_pilot ? _pilotLevel : _ladder.level,
               seed: seed + i, road: _pilot ? defaultSudokuRoad : _road),
       identity: (b) => sudokuAnswerId(b.puzzle, b.solution),
       reject: (id) => id == activeId,
@@ -2124,7 +2180,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
 
   Widget? _setupField(SudokuLevels levels, SudokuRoad road, int level, int initial) {
     final mode = widget.mode;
-    if (_onRoad && level > levels.lastLevel) {
+    if (_onRoad && !levels.hasBoardAt(level)) {
       final transit = _gameStepAt(levels, level);
       if (transit == null) return null;
       return Padding(
@@ -2173,7 +2229,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         );
       } else {
         final source = _pilot ? _ladder.level : level;
-        if (!widget.junior && source > levels.lastLevel) return null;
+        if (!widget.junior && !levels.hasBoardAt(source)) return null;
         board = _setupExamples.putIfAbsent(
           (source, road),
           () => widget.junior
@@ -2230,6 +2286,13 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final road = _setupRoad ?? _road;
     final picked = _setupPick;
     setState(() => _startingFromSetup = true);
+    final trail = _trailProfile;
+    if (trail != null && !await trail.remember(widget.state)) {
+      if (!mounted) return;
+      setState(() => _startingFromSetup = false);
+      await _boot();
+      return;
+    }
     if (_onRoad && road != _road) {
       await widget.state.set(sudokuRoadKey(widget.state.activeProfile), road.name);
       if (!mounted) return;
@@ -2309,7 +2372,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       SideMode.classic || SideMode.animals || null => L.t('sudokuDesc'),
     };
     final canUseSymbols = widget.junior ||
-        (_onRoad && selected <= levels.lastLevel && skinApplies(levels.config(selected).variant));
+        (_onRoad && levels.hasBoardAt(selected) && skinApplies(levels.config(selected).variant));
     final choices = <(String, String, String)>[
       ('digits', L.t('digitsPlain'), 'setup-symbol-digits'),
       if (canUseSymbols) ('letters', L.t('sudokuSkinLetters'), 'setup-symbol-letters'),

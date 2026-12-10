@@ -3,11 +3,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/cats/ladder.dart';
+import 'package:psygames_flutter/games/cats/screen.dart';
 import 'package:psygames_flutter/games/sudoku/levels.dart';
 import 'package:psygames_flutter/games/sudoku/resume.dart';
 import 'package:psygames_flutter/games/sudoku/roads.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/games/sudoku/symbols.dart';
+import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
+import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,24 +33,27 @@ void main() {
     await WordokuWords.load();
   });
 
-  Future<void> boot(WidgetTester tester, Map<String, Object> prefs) async {
+  Future<void> boot(WidgetTester tester, Map<String, Object> prefs, {bool useTrail = false}) async {
     SharedPreferences.setMockInitialValues({'language': 'ru', ...prefs});
     await tester.runAsync(() async {
       state = await SharedState.open();
-      await tester.pumpWidget(MaterialApp(home: SudokuScreen(state: state)));
+      await tester.pumpWidget(MaterialApp(home: SudokuScreen(state: state, useAuthoredTrail: useTrail)));
       for (var i = 0; i < 80; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 20));
-        if (find.byKey(const Key('cell_0_0')).evaluate().isNotEmpty) break;
+        if (find.byKey(const Key('cell_0_0')).evaluate().isNotEmpty ||
+            find.byKey(const Key('ladderstep-card')).evaluate().isNotEmpty) {
+          break;
+        }
       }
     });
     await tester.pump();
   }
 
   /// Вход в ту же общую память (настройки уже лежат в `state`).
-  Future<void> reboot(WidgetTester tester) async {
+  Future<void> reboot(WidgetTester tester, {bool useTrail = false}) async {
     await tester.runAsync(() async {
-      await tester.pumpWidget(MaterialApp(home: SudokuScreen(state: state)));
+      await tester.pumpWidget(MaterialApp(home: SudokuScreen(state: state, useAuthoredTrail: useTrail)));
       for (var i = 0; i < 80; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -82,6 +90,64 @@ void main() {
   }
 
   Map<String, Object?> stored() => ((jsonDecode(state.get(key)!) as Map)['state'] as Map).cast<String, Object?>();
+
+  testWidgets('the new trail resumes the old board and pencil mark at level 157', (tester) async {
+    const levelKey = 'psygames_sudoku_level_nzt48';
+    const starsKey = 'psygames_sudoku_stars_nzt48';
+    await boot(tester, {levelKey: '157', starsKey: '{"156":2}'});
+    // Animal clues render as symbols, not as digit Text widgets.
+    final grid = sudokuFromSnapshot(stored())!.grid;
+    final r = grid.indexWhere((row) => row.contains(0));
+    final c = grid[r].indexOf(0);
+    await tap(tester, find.byKey(Key('cell_${r}_$c')));
+    await tap(tester, find.byKey(const Key('pencil')));
+    await tap(tester, find.byKey(const Key('digit3')));
+    await leave(tester);
+    final existing = sudokuFromSnapshot(stored())!;
+    expect(existing.marks[r][c], isNot(0));
+    await reboot(tester, useTrail: true);
+    expect(find.byKey(Key('marks_${r}_$c')), findsOneWidget);
+    expect(state.get(sudokuTrailOrderKey('nzt48')), isNotNull);
+    expect(state.get(levelKey), '157');
+    expect(state.get(starsKey), '{"156":2}');
+    await leave(tester);
+    final resumed = sudokuFromSnapshot(stored())!;
+    expect(resumed.puzzle, existing.puzzle);
+    expect(resumed.grid, existing.grid);
+    expect(resumed.marks, existing.marks);
+  });
+
+  testWidgets('the trail hands off its first guest and credits the host ladder', (tester) async {
+    final plan = SudokuTrailPlan.decode(File(SudokuTrailPlan.asset).readAsStringSync());
+    const position = 93;
+    final source = plan.steps[position - 1];
+    expect(source.route, '/games/cats');
+    final previous = LevelTransition.resolve;
+    addTearDown(() => LevelTransition.resolve = previous);
+    LevelTransition.resolve = (route) => route == source.route
+        ? (state) => CatsScreen(state: state)
+        : null;
+    final order = jsonEncode(plan.steps.map((step) => step.toJson()).toList());
+    await boot(tester, {
+      sudokuTrailOrderKey('nzt48'): order,
+      'psygames_sudoku_level_nzt48': '$position',
+      'psygames_cats_level_nzt48': '5',
+    }, useTrail: true);
+    expect(find.byKey(const Key('ladderstep-card')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ladderstep-go')));
+    await tester.pumpAndSettle();
+    final board = dealCatsSizeLevel(source.level, 0)!.puzzle.board;
+    expect(find.byType(CatsScreen), findsOneWidget);
+    expect(find.byKey(Key('cell_${board.n}_0')), findsNothing);
+    for (var row = 0; row < board.n; row++) {
+      await tester.longPress(find.byKey(Key('cell_${row}_${board.solution[row]}')));
+      await tester.pump();
+    }
+    await tester.pump(LevelTransition.closeDelay);
+    await tester.pumpAndSettle();
+    expect(state.get('psygames_sudoku_level_nzt48'), '${position + 1}');
+    expect(state.get('psygames_cats_level_nzt48'), '5');
+  });
 
   testWidgets('🔴 цифра и пометка → уход → вход: обе на месте, отмена работает; снимок v4 лестницы', (tester) async {
     await boot(tester, {'psygames_sudoku_level_nzt48': '5'});

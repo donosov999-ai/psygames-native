@@ -78,6 +78,22 @@ void main() {
     plan = SudokuTrailPlan.decode(contents);
   });
 
+  test('intro and counting rows choose different guest ladders', () {
+    final intro = plan.steps.firstWhere(
+      (step) => step.track == SudokuTrailTrack.intro,
+    );
+    final counting = plan.steps.firstWhere(
+      (step) => step.track == SudokuTrailTrack.counting,
+    );
+    expect(LadderTransit.levelOf(intro.toJson())!.sudokuTrailIntro, isTrue);
+    expect(LadderTransit.levelOf(intro.toJson())!.sudokuCountingTrail, isFalse);
+    expect(LadderTransit.levelOf(counting.toJson())!.sudokuTrailIntro, isFalse);
+    expect(
+      LadderTransit.levelOf(counting.toJson())!.sudokuCountingTrail,
+      isTrue,
+    );
+  });
+
   test(
     'upgrading keeps the older profile on its current original board',
     () async {

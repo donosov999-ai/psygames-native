@@ -44,6 +44,7 @@ class LadderTransit {
     this.boss = false,
     this.blocks = true,
     this.sudokuCountingTrail = false,
+    this.sudokuTrailIntro = false,
   });
 
   /// Адрес чужой игры, как его пишет лестница: `/games/cats`, `/games/puzzles?mode=Towers`.
@@ -63,6 +64,7 @@ class LadderTransit {
 
   /// Game levels index the curated Sudoku Counting block on this journey.
   final bool sudokuCountingTrail;
+  final bool sudokuTrailIntro;
 
   /// Ступень-игра из данных лестницы (`ladder-80-204.json`, раздел sudoku-levels):
   /// `{"kind": "game", "game": "/games/puzzles?mode=Towers", "blockStep": 2}`.
@@ -78,6 +80,7 @@ class LadderTransit {
       game: game,
       gameLevel: _level(row['gameLevel']) ?? _level(row['blockStep']) ?? 1,
       sudokuCountingTrail: row['sudokuCountingTrail'] == true || row['track'] == 'counting',
+      sudokuTrailIntro: row['track'] == 'intro',
     );
   }
 
@@ -143,6 +146,7 @@ class LevelTransition {
       'auto': '1',
       if (step.gameLevel != null) 'lvl': '${step.gameLevel}',
       if (step.sudokuCountingTrail) 'sudokuCountingTrail': '1',
+      if (step.sudokuTrailIntro) 'sudokuTrailIntro': '1',
       'ladderGame': host.gameId,
       'ladderLevel': '${host.level}',
     });
