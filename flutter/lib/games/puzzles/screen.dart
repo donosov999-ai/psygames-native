@@ -188,7 +188,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       final sized = GamePreset.flag('puzzleSizeLadder') &&
           !GamePreset.isWarmup && !GamePreset.isTransit
           ? puzzleSizeLadder(_mode.engineName) : const <PuzzleStep>[];
-      await _loadLadder(engine, index, sized: sized);
+      final countingTrail = GamePreset.isTransit && GamePreset.flag('sudokuCountingTrail')
+          ? sudokuCountingTrailSteps(_mode.engineName)
+          : const <PuzzleStep>[];
+      await _loadLadder(engine, index, sized: sized, countingTrail: countingTrail);
       if (!mounted) return;
       PuzzlesScreen.debugEngine = engine;
       setState(() {
@@ -206,12 +209,19 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 
   Future<void> _loadLadder(TathamEngine engine, int index, {
     List<PuzzleStep> sized = const [],
+    List<PuzzleStep> countingTrail = const [],
   }) async {
     _usingSizeLadder = sized.isNotEmpty;
-    _steps = sized.isEmpty ? resolveSteps(_mode, engine, index) : sized;
+    _steps = countingTrail.isNotEmpty
+        ? countingTrail
+        : _usingSizeLadder ? sized : resolveSteps(_mode, engine, index);
     _progressKey = sized.isEmpty ? _mode.levelKey : puzzleSizeLevelKey(_mode.levelKey);
-    _genPool = ladderPool(gameId: _progressKey, stepKeys: [for (final s in _steps) s.templateKey]);
-    _shadow = GeneratorShadow(GeneratorStore(widget.state, gameId: _progressKey));
+    _genPool = countingTrail.isEmpty
+        ? ladderPool(gameId: _progressKey, stepKeys: [for (final s in _steps) s.templateKey])
+        : const [];
+    _shadow = countingTrail.isEmpty
+        ? GeneratorShadow(GeneratorStore(widget.state, gameId: _progressKey))
+        : null;
     final levelStore = SharedLevelStore(widget.state);
     if (sized.isEmpty) await migrateLegacyLevel(_mode, levelStore);
     _ladder = LevelLadder(

@@ -538,8 +538,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
       if (_pilot) _pilotWins = store.load().adaptiveWins;
       _sideModes = modes;
       if (widget.mode case final mode?) {
-        _sideProgress = SideProgress(widget.state, mode);
-        if (modes!.sizesFor(mode).length == sudokuGrowthSteps) {
+        final regularSteps = modes!.authoredSteps(mode);
+        _sideProgress = SideProgress(widget.state, mode, regularSteps: regularSteps == 0 ? null : regularSteps);
+        if (modes.sizesFor(mode).length == sudokuGrowthSteps) {
           _growthProgress = SideProgress(widget.state, mode, sizeGrowth: true);
           final profile = widget.state.activeProfile;
           final recordedChoice = widget.state.get(sudokuSizeTrackKey(mode, profile));

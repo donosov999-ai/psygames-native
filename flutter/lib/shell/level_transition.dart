@@ -38,7 +38,13 @@ import 'shared_state.dart';
 
 /// Ступень лестницы, которая играется в чужой игре.
 class LadderTransit {
-  const LadderTransit({required this.game, this.gameLevel, this.boss = false, this.blocks = true});
+  const LadderTransit({
+    required this.game,
+    this.gameLevel,
+    this.boss = false,
+    this.blocks = true,
+    this.sudokuCountingTrail = false,
+  });
 
   /// Адрес чужой игры, как его пишет лестница: `/games/cats`, `/games/puzzles?mode=Towers`.
   final String game;
@@ -55,6 +61,9 @@ class LadderTransit {
   /// проигрыша нет вовсе — партия кончается победой или уходом, — поэтому уход тоже +1.
   final bool blocks;
 
+  /// Game levels index the curated Sudoku Counting block on this journey.
+  final bool sudokuCountingTrail;
+
   /// Ступень-игра из данных лестницы (`ladder-80-204.json`, раздел sudoku-levels):
   /// `{"kind": "game", "game": "/games/puzzles?mode=Towers", "blockStep": 2}`.
   ///
@@ -65,7 +74,11 @@ class LadderTransit {
     if (row is! Map || row['kind'] != 'game') return null;
     final game = row['game'];
     if (game is! String || !game.startsWith('/')) return null;
-    return LadderTransit(game: game, gameLevel: _level(row['gameLevel']) ?? _level(row['blockStep']) ?? 1);
+    return LadderTransit(
+      game: game,
+      gameLevel: _level(row['gameLevel']) ?? _level(row['blockStep']) ?? 1,
+      sudokuCountingTrail: row['sudokuCountingTrail'] == true || row['track'] == 'counting',
+    );
   }
 
   /// Босс той же строки: `{"boss": true, "bossGame": "/games/sudoku-samurai", "bossBlocks": false}`.
@@ -129,6 +142,7 @@ class LevelTransition {
       if (q >= 0) ...Uri.splitQueryString(step.game.substring(q + 1)),
       'auto': '1',
       if (step.gameLevel != null) 'lvl': '${step.gameLevel}',
+      if (step.sudokuCountingTrail) 'sudokuCountingTrail': '1',
       'ladderGame': host.gameId,
       'ladderLevel': '${host.level}',
     });
