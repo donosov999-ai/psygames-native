@@ -18,14 +18,15 @@
 /// перекрытий: следующая ступень либо требует приёма сильнее, либо при том же приёме
 /// дороже — это сторожит проба.
 ///
-/// ⚠️ ГРАНИЦА, ПОДПИСАННАЯ ЗАМЕРОМ, А НЕ ПОТОЛОК. Последние ступени — перебор с растущей
-/// ценой; перебор дороже 65 встречается у 0,1–0,8 % карт (замер 2000 карт на полях 6–8,
-/// максимум 92). Следующая ось — число переборов за партию (`uses[CatsStep.trial] ≥ 2`) и
-/// поля 11×11+; до замера не обещаем.
+/// Для уровней 21–150 отобраны доски, которые решатель доказывает без
+/// сохранённой разгадки. Последние уровни требуют разбора развилок.
 library;
 
+import 'expert_boards.dart';
 import 'generator.dart';
 import 'grade.dart';
+import 'rules.dart';
+import 'upper_level_seeds.dart';
 
 /// Ступень: поле, рост областей и окно меры.
 typedef CatsLevelCfg = ({int n, double balance, int tier, int minCost, int maxCost});
@@ -88,7 +89,46 @@ class CatsDeal {
 /// промах (0,983^400) ≈ 0,1 %, в среднем ≈ 60 карт; карта с мерой стоит 1–2 мс на 6–8
 /// клетках и до 13 мс на 10×10, где окна частые. Одна и та же строка [seed] — одна и та же
 /// карта: проба и экран зовут эту функцию одинаково.
-CatsDeal? dealCatsLevel(int level, String seed, {int attempts = 400}) {
+CatsDeal? dealCatsLevel(
+  int level,
+  String seed, {
+  int attempts = 400,
+  int boardVariant = 0,
+}) {
+  final upperIndex = level - catsUpperFirstLevel;
+  if (upperIndex >= 0 && upperIndex < catsUpperSeeds.length) {
+    final (cost, candidates) = catsUpperSeeds[upperIndex];
+    for (var i = 0; i < candidates.length; i++) {
+      final (size, sample) = candidates[(boardVariant + i) % candidates.length];
+      final puzzle = generateCats(size, 'cats50-v1-$size-$sample', balance: 1);
+      if (puzzle == null) continue;
+      final grade = gradeCatsWithProof(puzzle.board);
+      if (grade.solved && grade.tier == 5 && grade.cost == cost) {
+        return CatsDeal(puzzle: puzzle, grade: grade, inWindow: true);
+      }
+    }
+  }
+  if (level >= catsExpertFirstLevel) {
+    final levelIndex = level - catsExpertFirstLevel;
+    final variants = catsExpertBoards[levelIndex.clamp(0, catsExpertBoards.length - 1)];
+    final encoded = variants[boardVariant % variants.length];
+    final (layout, answer) = encoded;
+    final n = answer.length;
+    final board = CatsBoard(
+      n: n,
+      regions: [
+        for (var r = 0; r < n; r++)
+          [for (var c = 0; c < n; c++) int.parse(layout[r * n + c])],
+      ],
+      solution: [for (final digit in answer.split('')) int.parse(digit)],
+    );
+    final grade = gradeCatsWithProof(board);
+    return CatsDeal(
+      puzzle: CatsPuzzle(board: board, attempts: 0),
+      grade: grade,
+      inWindow: grade.solved,
+    );
+  }
   final cfg = catsLevel(level);
   CatsDeal? best;
   var bestGap = _open;

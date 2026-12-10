@@ -3972,6 +3972,11 @@ const translations: Translations = {
   catsWhyRow: { ru: 'В этой строке осталось одно место', en: 'Only one square left in this row' },
   catsWhyColumn: { ru: 'В этом столбце осталось одно место', en: 'Only one square left in this column' },
   catsWhyTrial: { ru: 'Вынужденного хода нет — дальше перебор', en: 'No forced move — search from here' },
+  catsHintBranch: { ru: "Если поставить кота в клетку ({row}, {col}), каждый ход в развилке приводит к тупику.", en: "Putting a cat at ({row}, {col}) leads to a dead end in every branch." },
+  catsHintContradiction: { ru: "Если поставить кота в клетку ({row}, {col}), одна из групп останется без места.", en: "Putting a cat at ({row}, {col}) would leave a group with nowhere to place its cat." },
+  catsHintTouch: { ru: "Кошка в одной из исключённых клеток оставила бы другую группу без места.", en: "A cat in an eliminated square would leave another group without a place." },
+  catsHintLock: { ru: "Распределение кандидатов между группами исключает лишние клетки.", en: "Matching candidate groups rules out the other squares." },
+  catsHintNoProof: { ru: "Подсказка пока не нашла доказанный ход.", en: "The hint could not prove a move from here." },
   // Пилот генератора уровней судоку (§10 шаг 3): пункт меню паузы и кнопка после проигрыша.
   sudokuPilotOn: { ru: 'Уровни от генератора (пилот)', en: 'Generated levels (pilot)' },
   sudokuPilotOff: { ru: 'Вернуться к лестнице уровней', en: 'Back to the level ladder' },

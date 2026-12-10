@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/cats/expert_boards.dart';
 import 'package:psygames_flutter/games/cats/grade.dart';
 import 'package:psygames_flutter/games/cats/ladder.dart';
 import 'package:psygames_flutter/games/cats/rules.dart';
+import 'package:psygames_flutter/games/cats/upper_level_seeds.dart';
 
 /// 🔴 ЛЕСТНИЦА «КОШЕК»: СТУПЕНЬ ЗАСЛУЖИВАЕТ СВОЁ ИМЯ (задача a7987915).
 ///
@@ -9,6 +11,82 @@ import 'package:psygames_flutter/games/cats/rules.dart';
 /// верит флагу `inWindow`: иначе испорченная мера и испорченный отбор согласились бы друг
 /// с другом. Образец формы — `frontend/src/__tests__/sudoku-tier-is-a-measure.test.ts`.
 void main() {
+  test('levels 21–50 strictly increase measured cost and rotate unique boards', () {
+    expect(catsUpperFirstLevel + catsUpperSeeds.length - 1, 50);
+    var previousCost = 64;
+    final boards = <String>{};
+    for (final (index, (cost, variants)) in catsUpperSeeds.indexed) {
+      final level = catsUpperFirstLevel + index;
+      expect(cost, greaterThan(previousCost), reason: 'level $level');
+      expect(variants.length, greaterThanOrEqualTo(2));
+      for (var variant = 0; variant < variants.length; variant++) {
+        final deal = dealCatsLevel(level, 'probe', boardVariant: variant)!;
+        final board = deal.puzzle.board;
+        final measured = gradeCatsWithProof(CatsBoard(
+          n: board.n, regions: board.regions, solution: const [],
+        ));
+        expect(measured.solved, isTrue);
+        expect(measured.cost, cost, reason: 'level $level, board $variant');
+        expect(measured.tier, 5);
+        expect(countCatSolutions(board.regions, board.n), 1);
+        final regionSizes = List<int>.filled(board.n, 0);
+        for (final region in board.regions.expand((row) => row)) {
+          regionSizes[region]++;
+        }
+        expect(regionSizes, everyElement(greaterThan(1)));
+        expect(boards.add(board.regions.map((row) => row.join(',')).join('|')), isTrue);
+      }
+      previousCost = cost;
+    }
+  });
+
+  test('levels 51–150 increase cost across both variants and require deeper proofs', () {
+    expect(catsExpertFirstLevel + catsExpertBoards.length - 1, 150);
+    final oldEnd = dealCatsLevel(50, 'probe')!.grade;
+    var previousCost = oldEnd.cost;
+    var previousTier = oldEnd.tier;
+    final layouts = <String>{};
+    final techniques = <CatsStep>{};
+
+    for (final (index, variants) in catsExpertBoards.indexed) {
+      final level = catsExpertFirstLevel + index;
+      expect(variants, hasLength(2));
+      var highestCost = previousCost;
+      int? tier;
+      for (var variant = 0; variant < variants.length; variant++) {
+        final deal = dealCatsLevel(level, 'probe', boardVariant: variant)!;
+        final board = deal.puzzle.board;
+        final grade = gradeCatsWithProof(CatsBoard(
+          n: board.n, regions: board.regions, solution: const [],
+        ));
+        expect(grade.solved, isTrue, reason: 'level $level, board $variant');
+        expect(grade.cost, greaterThan(previousCost), reason: 'level $level');
+        expect(grade.tier, greaterThanOrEqualTo(previousTier), reason: 'level $level');
+        expect(grade.tier, tier ??= grade.tier);
+        if (grade.cost > highestCost) highestCost = grade.cost;
+        for (final entry in grade.uses.entries) {
+          if (entry.value > 0) techniques.add(entry.key);
+        }
+        expect(catsSolved(board, board.solutionCells), isTrue);
+        expect(countCatSolutions(board.regions, board.n), 1);
+        final regionSizes = List<int>.filled(board.n, 0);
+        for (final region in board.regions.expand((row) => row)) {
+          regionSizes[region]++;
+        }
+        expect(regionSizes, everyElement(greaterThan(1)));
+        for (var region = 0; region < board.n; region++) {
+          expect(regionConnected(board.regions, board.n, region), isTrue);
+        }
+        expect(layouts.add(board.regions.map((row) => row.join()).join('|')), isTrue);
+      }
+      previousTier = tier!;
+      previousCost = highestCost;
+    }
+    expect(techniques, containsAll([CatsStep.chain, CatsStep.nestedChain]));
+    expect(previousTier, CatsStep.nestedChain.index + 1);
+    expect(dealCatsLevel(151, 'probe')!.grade.cost, dealCatsLevel(150, 'probe')!.grade.cost);
+  });
+
   test('🔴 окна идут вверх без перекрытий: приём сильнее или при том же — дороже', () {
     expect(catsLevelCount, greaterThanOrEqualTo(10));
     for (var k = 2; k <= catsLevelCount; k++) {

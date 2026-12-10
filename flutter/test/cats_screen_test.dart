@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/cats/cat_token.dart';
 import 'package:psygames_flutter/games/cats/ladder.dart';
 import 'package:psygames_flutter/games/cats/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -155,6 +156,22 @@ void main() {
         reason: 'ступень записана в общую память');
   });
 
+  for (final level in [49, 50, 149, 150]) {
+    testWidgets('победа на уровне $level открывает ${level + 1}', (tester) async {
+      const key = '${SharedState.prefix}cats_level_nzt48';
+      SharedPreferences.setMockInitialValues({key: '$level'});
+      await tester.runAsync(() async => state = await SharedState.open());
+      await boot(tester);
+      final board = dealCatsLevel(level, 'cats|L$level|A0')!.puzzle.board;
+      for (var r = 0; r < board.n; r++) {
+        await reveal(tester, r, board.solution[r]);
+      }
+      expect(find.byKey(const Key('level-result-next')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(state.get(key), '${level + 1}');
+    });
+  }
+
   testWidgets('🔴 три ошибки кончают партию, и следующая доска ДРУГАЯ', (tester) async {
     await boot(tester);
     var made = 0;
@@ -188,16 +205,17 @@ void main() {
 
     await tester.tap(find.byTooltip(L.t('btn_hint')));
     await tester.pump();
-    final cats = find.byWidgetPredicate(
-        (w) => w is Text && w.key != null && w.key.toString().contains('cat_'));
+    final cats = find.byType(CatToken);
     expect(cats, findsOneWidget, reason: 'подсказка поставила одну кошку');
+    final explanation = tester.widget<Text>(find.byKey(const Key('cats-how-press-line')));
+    expect(explanation.data, contains('осталось одно место'));
     expect(find.bySemanticsLabel(RegExp('${RegExp.escape(L.t('label_lives'))}: 3')),
         findsOneWidget, reason: 'подсказка — не ошибка, жизни целы');
     semantics.dispose();
   });
 
   testWidgets('🔴 подсказок — сколько даёт ступень: на первой три, на верхней одна (отзыв ceaadcc0)', (tester) async {
-    Finder cats() => find.byWidgetPredicate((w) => w is Text && w.key != null && w.key.toString().contains('cat_'));
+    Finder cats() => find.byType(CatToken);
     Future<void> hint(WidgetTester tester) async {
       await tester.tap(find.byTooltip(L.t('btn_hint')), warnIfMissed: false);
       await tester.pump();
@@ -264,7 +282,7 @@ void main() {
       expect(find.byKey(Key('cross_0_$c')), findsOneWidget, reason: 'клетка 0,$c без ✕ после протяжки');
     }
     expect(find.byKey(const Key('miss_0_0')), findsNothing);
-    expect(find.textContaining('🐱'), findsNothing, reason: 'протяжка вскрыла кошку');
+    expect(find.byType(CatToken), findsNothing, reason: 'протяжка вскрыла кошку');
   });
 
   testWidgets('🔴 протяжка ЕДЕТ МЕДЛЕННО (секунда на три клетки) — долгое нажатие не срабатывает, жизнь цела', (tester) async {
@@ -273,7 +291,7 @@ void main() {
     expect(crosses(tester), 3);
     expect(find.byKey(const Key('miss_1_0')), findsNothing);
     expect(find.byKey(const Key('miss_1_1')), findsNothing);
-    expect(find.textContaining('🐱'), findsNothing, reason: 'медленная протяжка вскрыла клетку долгим нажатием');
+    expect(find.byType(CatToken), findsNothing, reason: 'медленная протяжка вскрыла клетку долгим нажатием');
   });
 
   testWidgets('возврат на предыдущую клетку снимает последний ✕ протяжки', (tester) async {
