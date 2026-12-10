@@ -7,6 +7,15 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.20",
+   "date": "2026-12-10",
+   "items": [
+    "Find eight puzzle games in Sudoku, including Nonograms, Magnets, Tents and Mosaic.",
+    "Each of the eight puzzles has two introductory steps and 12 regular levels.",
+    "The Sudoku trail starts with 534 challenges. The first 90 keep their order, and saved progress is preserved."
+   ]
+  },
+  {
    "version": "v2.74.19",
    "date": "2026-12-10",
    "items": [
