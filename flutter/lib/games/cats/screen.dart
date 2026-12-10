@@ -33,6 +33,7 @@ import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/swipe_select.dart';
 import '../../shell/game_colors.dart';
+import 'cat_token.dart';
 import 'grade.dart';
 import 'ladder.dart';
 import 'lesson.dart';
@@ -53,6 +54,7 @@ class _CatsScreenState extends State<CatsScreen> {
   /// Подсказок на партию — от ступени ([catsHintMax]); берётся при раздаче, чтобы победа,
   /// поднявшая ступень, не перерисовала счётчик под уже сыгранной доской.
   int _hintMax = 3;
+  String? _hintExplanation;
 
   late LevelLadder _ladder;
   CatsBoard? _board;
@@ -118,7 +120,7 @@ class _CatsScreenState extends State<CatsScreen> {
   int get _attempt => int.tryParse(widget.state.get(_tryKey) ?? '') ?? 0;
 
   static CatsDeal? _buildDeal((int, int) key) =>
-      dealCatsLevel(key.$1, 'cats|L${key.$1}|A${key.$2}');
+      dealCatsLevel(key.$1, 'cats|L${key.$1}|A${key.$2}', boardVariant: key.$2);
 
   void _prepareSetup() {
     final key = (_ladder.level, _attempt);
@@ -140,6 +142,7 @@ class _CatsScreenState extends State<CatsScreen> {
       _history.clear();
       _errors = 0;
       _hintsUsed = 0;
+      _hintExplanation = null;
       _hintMax = catsHintMax(catsLevel(level));
       _won = false;
       _lost = false;
@@ -257,15 +260,33 @@ class _CatsScreenState extends State<CatsScreen> {
     });
   }
 
-  /// Подсказка ставит одну кошку из разгадки. В историю не пишется — как в судоку:
-  /// отменить подсказку значит вернуть клетку, не вернув потраченную подсказку.
   void _hint() {
     final board = _board;
     if (board == null || _won || _lost || _hintsUsed >= _hintMax) return;
-    final left = board.solutionCells.difference(_cats);
-    if (left.isEmpty) return;
+    final proof = explainNextCat(board, _cats);
+    if (proof == null) {
+      setState(() => _hintExplanation = L.t('catsHintNoProof'));
+      return;
+    }
+    final reason = proof.unit < board.n
+        ? L.t('catsWhyRow')
+        : proof.unit < board.n * 2
+        ? L.t('catsWhyColumn')
+        : L.t('catsWhyRegion');
+    final rejected = proof.rejected;
     setState(() {
-      _marks[left.first] = CatMark.cat;
+      _hintExplanation = [
+        if (rejected != null)
+          L.t(proof.rejectedAfterSplit ? 'catsHintBranch' : 'catsHintContradiction')
+              .replaceAll('{row}', '${rejected ~/ board.n + 1}')
+              .replaceAll('{col}', '${rejected % board.n + 1}')
+        else if (proof.deductions.contains(CatsStep.touch))
+          L.t('catsHintTouch')
+        else if (proof.deductions.isNotEmpty)
+          L.t('catsHintLock'),
+        '$reason.',
+      ].join(' ');
+      _marks[proof.cell] = CatMark.cat;
       _hintsUsed += 1;
       _checkWin();
     });
@@ -443,7 +464,7 @@ class _CatsScreenState extends State<CatsScreen> {
           : Padding(
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
               child: Text(
-                L.t('catsHowPress'),
+                _hintExplanation ?? L.t('catsHowPress'),
                 key: const Key('cats-how-press-line'),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
@@ -582,7 +603,7 @@ class CatsBoardView extends StatelessWidget {
                                 size: cell,
                                 row: r,
                                 col: col,
-                                color: _regionColors[board.regionAt(r, col) % _regionColors.length],
+                                region: board.regionAt(r, col),
                                 mark: marks[r * n + col] ?? CatMark.empty,
                                 scheme: scheme,
                                 onTap: onTap,
@@ -607,7 +628,7 @@ class _Cell extends StatelessWidget {
     required this.size,
     required this.row,
     required this.col,
-    required this.color,
+    required this.region,
     required this.mark,
     required this.scheme,
     required this.onTap,
@@ -617,7 +638,7 @@ class _Cell extends StatelessWidget {
   final double size;
   final int row;
   final int col;
-  final Color color;
+  final int region;
   final CatMark mark;
   final ColorScheme scheme;
   final void Function(int r, int c)? onTap;
@@ -633,7 +654,7 @@ class _Cell extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(1),
         child: Material(
-          color: color.withValues(alpha: 0.75),
+          color: _regionColors[region % _regionColors.length].withValues(alpha: 0.75),
           borderRadius: BorderRadius.circular(4),
           child: InkWell(
             key: Key('${tap == null ? 'setup-' : ''}cell_${row}_$col'),
@@ -646,8 +667,9 @@ class _Cell extends StatelessWidget {
                     key: Key('cross_${row}_$col'),
                     size: size * 0.45,
                     color: scheme.onSurface.withValues(alpha: 0.55)),
-                CatMark.cat => Text('🐱',
-                    key: Key('cat_${row}_$col'), style: TextStyle(fontSize: size * 0.55)),
+                CatMark.cat => CatToken(
+                    key: Key('cat_${row}_$col'),
+                    size: size * 0.86, region: region),
                 // Промах вскрытия: кошки здесь нет — красный ✕, видный издалека.
                 CatMark.miss => Icon(Icons.close,
                     key: Key('miss_${row}_$col'), size: size * 0.6, color: const Color(0xFFDC2626)),
