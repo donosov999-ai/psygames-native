@@ -5,6 +5,16 @@
 //   Аббревиатуры тестов (Stroop/SDMT/WCST/N-back/BART/SET/Cloze...) оставлены латиницей — международные термины.
 //   ⚠️ Стилистику деванагари подтвердить носителем. При регенерации воркфлоу — НЕ затирать, мерджить через git diff.
 const t: Record<string, string> = {
+  "shopHintShort": "सुडोकू संकेत",
+  "shopHintCopy": "एक खाना खोलता है।",
+  "shopPracticeCopy": "नतीजा सहेजे बिना अभ्यास करें।",
+  "shopLifeShort": "अतिरिक्त जीवन",
+  "shopLifeCopy": "निशाना और सुडोकू के लिए।",
+  "shopShieldCopy": "एक दिन छूटने पर क्रम बचाता है।",
+  "shopAppearance": "दिखावट",
+  "shopBalance": "शेष",
+  "shopPricePoints": "{n} अंक",
+  "shopSaveIssue": "कार्रवाई सहेजी नहीं जा सकी। दोबारा कोशिश करने से पहले शेष देखें।",
   semanticBasketMode: "टोकरियाँ",
   semanticSingleMode: "एक बार में एक शब्द",
   semanticBasketHelp: "शब्द को सही टोकरी में खींचें, या पहले शब्द और फिर टोकरी पर टैप करें। पास होने के लिए कम से कम 80% पहले प्रयास सही होने चाहिए।",

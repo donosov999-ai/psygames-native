@@ -227,6 +227,9 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                   ),
                 ),
+              _ProgressShopEntry(
+                onTap: () => (TabChromeHost.open ?? widget.onTab)('/shop'),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                 child: Row(
@@ -781,6 +784,53 @@ class _Summary extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+
+}
+
+class _ProgressShopEntry extends StatelessWidget {
+  const _ProgressShopEntry({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final web = WebTheme.of(context);
+    final shape = BorderRadius.circular(16);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      child: Material(
+        color: web.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: shape,
+          side: BorderSide(color: web.border),
+        ),
+        child: InkWell(
+          key: const ValueKey('progress-shop-entry'),
+          borderRadius: shape,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+            child: Row(children: [
+              const Image(
+                image: AssetImage('assets/aurora_game_chrome/home_icons_approved/shop.png'),
+                width: 34,
+                height: 34,
+                excludeFromSemantics: true,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(
+                L.t('shop'),
+                style: TextStyle(color: web.text, fontSize: 16, fontWeight: FontWeight.w800),
+              )),
+              Icon(
+                Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right,
+                color: web.text,
+              ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

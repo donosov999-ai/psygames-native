@@ -1056,6 +1056,20 @@ class _HybridAppState extends State<HybridApp> {
     await _c.runJavaScript('window.__psyPush ? window.__psyPush($target) : location.assign($full);');
   }
 
+  Future<void> _syncShopWrites(List<String> keys) async {
+    if (!mounted) return;
+    AppLook.refresh(widget.state);
+    final values = jsonEncode({for (final key in keys) key: widget.state.get(key)});
+    try {
+      await _c.runJavaScript(
+        'window.__psyMirrorNativeValues && window.__psyMirrorNativeValues($values);',
+      );
+      await ScreenUi.act(ShopScreen.route, 'refreshNativeLook');
+    } catch (error) {
+      debugPrint('[Shop] Web mirror will catch up at bootstrap: ${error.runtimeType}');
+    }
+  }
+
   /// Сообщение от веб-половины. Кроме записи в общую память здесь одно особое
   /// действие: смена ЯЗЫКА должна доехать до нативных экранов сразу.
   ///
@@ -1461,7 +1475,8 @@ class _HybridAppState extends State<HybridApp> {
         // На этих вкладках гуляет питомец оболочки — веб своего прячет (`WalkingPet.tsx`).
         'window.__psyNativeTabRoutes=${jsonEncode(NativeTabs.native.toList())};'
         // Эти экраны рисуем по модели — веб-экран под нами отдаёт её (`hostScreens.ts`).
-        'window.__psyHostScreens=${jsonEncode(ScreenUi.routes.toList())};';
+        'window.__psyHostScreens=${jsonEncode(ScreenUi.routes.toList())};'
+        'window.__psyNativeShopActions=${!HybridApp.webOnly};';
   }
 
   Future<void> _loadStepInfo(ValueNotifier<WarmupStepInfo?> into, WarmupOwner? owner) async {
@@ -2004,8 +2019,12 @@ class _HybridAppState extends State<HybridApp> {
             LeaguesScreen(state: widget.state),
             // «Друзья» (7bb8035b) — живут на Dart (вариант Б): свой вызов Supabase, логика и модель.
             FriendsScreen(state: widget.state),
-            // «Магазин» (9424da3a) — модель на Dart (вариант Б); покупки — действия веба.
-            ShopScreen(origin: widget.server.origin, state: widget.state),
+            ShopScreen(
+              origin: widget.server.origin,
+              state: widget.state,
+              active: _nativeTab == ShopScreen.route,
+              syncWrites: _syncShopWrites,
+            ),
             // «Что нового»: полный архив и модель на Dart; legacy WEB fixtures — только без state.
             WhatsNewScreen(state: widget.state),
             // «Питомец» (d1e147b0) — вкладка по модели веба; кадры — тем же PetFrames, что у гуляки.

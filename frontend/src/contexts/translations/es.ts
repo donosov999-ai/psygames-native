@@ -2,6 +2,16 @@
 // 493 ключей, переведены с английской базы. Не править руками — регенерировать воркфлоу.
 // zh/hi — машинное качество, нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  "shopHintShort": "Pista de sudoku",
+  "shopHintCopy": "Revela una casilla.",
+  "shopPracticeCopy": "Practica sin guardar el resultado.",
+  "shopLifeShort": "Vida extra",
+  "shopLifeCopy": "Para Dianas y Sudoku.",
+  "shopShieldCopy": "Protege tu racha si faltas un día.",
+  "shopAppearance": "Apariencia",
+  "shopBalance": "Saldo",
+  "shopPricePoints": "{n} puntos",
+  "shopSaveIssue": "No se pudo guardar la acción. Revisa tu saldo antes de volver a intentarlo.",
   semanticBasketMode: "Cestas",
   semanticSingleMode: "Una palabra a la vez",
   semanticBasketHelp: "Arrastra las palabras a la cesta correcta, o toca una palabra y después una cesta. Supera la ronda con al menos un 80% de primeros intentos correctos.",

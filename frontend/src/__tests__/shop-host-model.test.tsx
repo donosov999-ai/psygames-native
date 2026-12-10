@@ -65,6 +65,7 @@ afterEach(() => {
   const g = globalThis as any;
   delete g.PsyBridge;
   delete g.__psyHostScreens;
+  delete g.__psyNativeShopActions;
   delete g.__psyScreenUi;
   jest.clearAllMocks();
 });
@@ -118,6 +119,12 @@ function образец(name: string, m: object) {
 
 const items = (m: any) => m.sections.flatMap((s: any) => s.items);
 const акцент = () => COSMETICS.find((c: any) => c.type === 'accent');
+
+test('native shop keeps history and cache refresh but exposes no web purchase actions', async () => {
+  (globalThis as any).__psyNativeShopActions = true;
+  await смонтировать();
+  expect(Object.keys((globalThis as any).__psyScreenUi[ROUTE]).sort()).toEqual(['back', 'refreshNativeLook']);
+});
 
 beforeEach(async () => {
   await AsyncStorage.clear();

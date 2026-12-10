@@ -1,6 +1,16 @@
 // AUTO-GENERATED translation overlay (ja). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать. Нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  "shopHintShort": "数独のヒント",
+  "shopHintCopy": "1マスを表示します。",
+  "shopPracticeCopy": "結果を保存せずに練習できます。",
+  "shopLifeShort": "追加ライフ",
+  "shopLifeCopy": "ターゲットと数独で使えます。",
+  "shopShieldCopy": "1日休んでも連続記録を守ります。",
+  "shopAppearance": "外観",
+  "shopBalance": "残高",
+  "shopPricePoints": "{n} ポイント",
+  "shopSaveIssue": "操作を保存できませんでした。もう一度試す前に残高を確認してください。",
   semanticBasketMode: "かご",
   semanticSingleMode: "1単語ずつ",
   semanticBasketHelp: "単語を正しいかごにドラッグするか、単語をタップしてからかごをタップします。最初の回答の正答率が80%以上でクリアです。",
