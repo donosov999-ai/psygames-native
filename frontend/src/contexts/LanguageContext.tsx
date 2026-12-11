@@ -144,6 +144,7 @@ const translations: Translations = {
   pgStudyBackToStartingSets: { ru: "К выбору набора", en: "Back to starting sets" },
   settingsTrainingProfile: { ru: "Режим тренировки", en: "Training profile" },
   settingsSoundHaptics: { ru: "Звук и вибрация", en: "Sound & haptics" },
+  settingsArcadeAnnouncer: { ru: "Голос диктора", en: "Announcer voice" },
   settingsLanguageAccess: { ru: "Язык и доступность", en: "Language & accessibility" },
   settingsCloudBackups: { ru: "Облако и резервные копии", en: "Cloud & backups" },
   settingsHelpAbout: { ru: "Помощь и о приложении", en: "Help & about" },

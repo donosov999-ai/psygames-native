@@ -156,6 +156,7 @@ flutter:
     - assets/aurora_game_chrome/home_icons_approved/
     - assets/aurora_game_chrome/home_nav_extraction_trial/
     - assets/game_sfx_pilot/
+    - assets/arcade_announcer/en/
     - assets/animation_pilot/
     - assets/levels/
     - assets/mahjong_faces/

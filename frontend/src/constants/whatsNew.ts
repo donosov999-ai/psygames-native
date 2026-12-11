@@ -16,6 +16,18 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.22',
+    date: '2026-12-11',
+    en: [
+      'An English arcade announcer calls out retries, wins and selected workout milestones.',
+      'Turn the announcer off separately in Settings → Sound & haptics.',
+    ],
+    ru: [
+      'Английский аркадный диктор озвучивает повторы, победы и отдельные события зарядки.',
+      'Диктора можно отдельно выключить в настройках «Звук и вибрация».',
+    ],
+  },
+  {
     version: '2.74.21',
     date: '2026-12-11',
     en: [

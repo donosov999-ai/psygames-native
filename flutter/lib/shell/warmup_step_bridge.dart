@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'arcade_announcer.dart';
 import 'game_clock.dart';
+import 'game_preset.dart';
 import 'l10n.dart';
 import 'warmup_owner.dart';
 import 'warmup_progress.dart';
@@ -415,6 +417,27 @@ enum _StepIssue { replacement, skip }
 
 class _WarmupStepFrameState extends State<WarmupStepFrame> {
   bool _asking = false;
+  bool _announcedStart = false;
+
+  void _announceStart(WarmupStepInfo? info) {
+    if (_announcedStart || info == null || info.total < 2 ||
+        info.owner == null || info.evening ||
+        (info.idx != 0 && info.idx != info.total - 1)) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _announcedStart ||
+          !identical(widget.info.value, info) || GamePreset.isCalm ||
+          GamePreset.isQuiet || ModalRoute.of(context)?.isCurrent != true ||
+          widget.continuation?.accepted == true) {
+        return;
+      }
+      _announcedStart = true;
+      ArcadeAnnouncerHost.of(context)?.play(
+        info.idx == 0 ? ArcadeCue.roundOne : ArcadeCue.finalRound,
+      );
+    });
+  }
 
   Future<void> _askSkip() async {
     if (_asking || widget.continuation?.accepted == true) return;
@@ -511,9 +534,16 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
         ),
       ),
     );
-    return chrome == null ? body : AppStatusBarStyle(
-      brightness: chrome.brightness,
-      child: body,
+    return ValueListenableBuilder<WarmupStepInfo?>(
+      valueListenable: widget.info,
+      child: chrome == null ? body : AppStatusBarStyle(
+        brightness: chrome.brightness,
+        child: body,
+      ),
+      builder: (_, info, child) {
+        _announceStart(info);
+        return child!;
+      },
     );
   }
 }

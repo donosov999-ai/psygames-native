@@ -12,6 +12,7 @@ import 'shell/app_look.dart';
 import 'shell/asset_server.dart';
 import 'shell/feedback_screen.dart';
 import 'shell/app_theme.dart';
+import 'shell/arcade_announcer.dart';
 import 'shell/game_clock.dart';
 import 'shell/game_rules.dart';
 import 'shell/l10n.dart';
@@ -143,7 +144,10 @@ class PsyGamesPilotApp extends StatelessWidget {
         darkTheme: appShellTheme(state, brightness: Brightness.dark),
         // Кадр всего приложения — для снимка в отзыв с нативного экрана (`feedback_screen.dart`).
         builder: (context, child) => AppStatusBarStyle(
-          child: RepaintBoundary(key: FeedbackHost.shotKey, child: child),
+          child: ArcadeAnnouncerHost(
+            state: state,
+            child: RepaintBoundary(key: FeedbackHost.shotKey, child: child),
+          ),
         ),
         home: HybridApp(state: state, server: server, cloudPilot: cloud?.pilot),
       ),

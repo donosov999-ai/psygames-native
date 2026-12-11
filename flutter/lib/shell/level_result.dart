@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'aurora_scope.dart';
+import 'arcade_announcer.dart';
 import 'chrome_art.dart';
 import 'game_clock.dart';
 import 'game_colors.dart';
@@ -29,6 +30,7 @@ import 'game_shell.dart';
 import 'l10n.dart';
 import 'level_ladder.dart';
 import 'level_map.dart';
+import 'lesson.dart';
 import 'reward_effects.dart';
 import 'ui_kit/aurora_button.dart';
 import 'ui_kit/game_result.dart';
@@ -448,6 +450,8 @@ class _LevelResultState extends State<LevelResult>
   bool _mapOpen = false;
   bool _resultRouteCurrent = true;
   bool _ownedWarmupFrame = false;
+  bool _announcedWin = false;
+  bool _winCueScheduled = false;
   late final VoidCallback _stopListeningToHold;
   final _victoryPortal = OverlayPortalController()..show();
   LevelLadder? get _advanceLadder =>
@@ -485,6 +489,35 @@ class _LevelResultState extends State<LevelResult>
   }
 
   bool get _pendingWin => widget.passed && !_winReady(widget);
+
+  bool get _canAnnounce =>
+      widget.report == null && !_ownedWarmupFrame &&
+      !GamePreset.isWarmup && !GamePreset.isTransit && !LessonUsed.inRound;
+
+  void _scheduleWinCue() {
+    if (_announcedWin || _winCueScheduled || !widget.passed ||
+        !widget.celebrate || _pendingWin || !_canAnnounce) {
+      return;
+    }
+    _winCueScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _winCueScheduled = false;
+      if (!mounted || _gone || _pendingWin || !widget.passed ||
+          !widget.celebrate || !_canAnnounce) {
+        return;
+      }
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isCurrent) return;
+      _announcedWin = true;
+      final saved = _advanceLadder?.lastSavedWin;
+      ArcadeAnnouncerHost.of(context)?.win(
+        route,
+        widget.level,
+        perfect: widget.level != null && saved?.level == widget.level &&
+            saved?.errors == 0,
+      );
+    });
+  }
 
   bool _allowsAuto(LevelResult result) =>
       result.onNext != null &&
@@ -525,6 +558,9 @@ class _LevelResultState extends State<LevelResult>
   @override
   void didUpdateWidget(covariant LevelResult oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.level != oldWidget.level || widget.passed != oldWidget.passed) {
+      _announcedWin = false;
+    }
     if (oldWidget.report?.action?.onTap == null &&
         widget.report?.action?.onTap != null) {
       _gone = false;
@@ -537,6 +573,7 @@ class _LevelResultState extends State<LevelResult>
       _countdown.reset();
     }
     _resumeCountdown();
+    _scheduleWinCue();
   }
 
   @override
@@ -544,6 +581,7 @@ class _LevelResultState extends State<LevelResult>
     super.didChangeDependencies();
     final current = ModalRoute.isCurrentOf(context) ?? true;
     final owned = WarmupSkipScope.continuationOf(context) != null;
+    if (current && !owned) _scheduleWinCue();
     if (_resultRouteCurrent == current && _ownedWarmupFrame == owned) return;
     _resultRouteCurrent = current;
     _ownedWarmupFrame = owned;
@@ -561,6 +599,7 @@ class _LevelResultState extends State<LevelResult>
       return;
     }
     _resumeCountdown();
+    _scheduleWinCue();
     setState(() {});
   }
 
@@ -584,9 +623,16 @@ class _LevelResultState extends State<LevelResult>
   /// Один уход с итога: автопереход, тап и кнопка не срабатывают дважды.
   void _go(VoidCallback? action) {
     if (_gone || _mapOpen || action == null || !mounted) return;
-    if (ModalRoute.of(context)?.isCurrent == false) return;
+    final route = ModalRoute.of(context);
+    if (route?.isCurrent == false) return;
     _gone = true;
     _countdown.stop();
+    if (route != null && _canAnnounce && !widget.passed &&
+        identical(action, widget.onNext)) {
+      ArcadeAnnouncerHost.of(context)?.retry(route, widget.level ?? _advanceLadder?.level);
+    } else if (route != null && !identical(action, widget.onNext)) {
+      ArcadeAnnouncerHost.of(context)?.abandon(route);
+    }
     final ladder = _advanceLadder;
     final unlock = _unlock;
     final journey = widget.recordedJourney;

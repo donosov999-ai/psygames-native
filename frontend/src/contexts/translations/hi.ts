@@ -20,6 +20,7 @@ const t: Record<string, string> = {
   semanticBasketHelp: "शब्द को सही टोकरी में खींचें, या पहले शब्द और फिर टोकरी पर टैप करें। पास होने के लिए कम से कम 80% पहले प्रयास सही होने चाहिए।",
   settingsTrainingProfile: "अभ्यास मोड",
   settingsSoundHaptics: "ध्वनि और कंपन",
+  settingsArcadeAnnouncer: "उद्घोषक की आवाज़",
   settingsLanguageAccess: "भाषा और सुलभता",
   settingsCloudBackups: "क्लाउड और बैकअप",
   settingsHelpAbout: "सहायता और ऐप की जानकारी",

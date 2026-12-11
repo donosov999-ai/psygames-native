@@ -2569,6 +2569,7 @@
 "setGameIntroDesc":"SET になる3枚のカードをタップします。各カードには4つの属性があります：色、形、塗り、個数。3枚組を見つけてください — どの属性も、3枚すべて同じか、3枚すべて違うかのどちらかになる組み合わせです。視覚的な論理をきたえます。",
 "setHint":"SETになる3枚を選んでください",
 "settings":"設定",
+"settingsArcadeAnnouncer":"アナウンサー音声",
 "settingsCloudBackups":"クラウドとバックアップ",
 "settingsCustomize":"パレットを調整",
 "settingsDataSupport":"データとサポート",

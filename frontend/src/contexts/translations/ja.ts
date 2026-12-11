@@ -16,6 +16,7 @@ const t: Record<string, string> = {
   semanticBasketHelp: "単語を正しいかごにドラッグするか、単語をタップしてからかごをタップします。最初の回答の正答率が80%以上でクリアです。",
   settingsTrainingProfile: "トレーニングモード",
   settingsSoundHaptics: "サウンドと振動",
+  settingsArcadeAnnouncer: "アナウンサー音声",
   settingsLanguageAccess: "言語とアクセシビリティ",
   settingsCloudBackups: "クラウドとバックアップ",
   settingsHelpAbout: "ヘルプとアプリ情報",

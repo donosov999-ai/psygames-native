@@ -2569,6 +2569,7 @@
 "setGameIntroDesc":"Tap the three cards that form a SET. Each card has 4 attributes: color, shape, shading, count. Find a triple where every attribute is either identical across all three or all different. Trains visual logic.",
 "setHint":"Pick three cards that form a SET",
 "settings":"Settings",
+"settingsArcadeAnnouncer":"Announcer voice",
 "settingsCloudBackups":"Cloud & backups",
 "settingsCustomize":"Customize palette",
 "settingsDataSupport":"Data & support",

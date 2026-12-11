@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'design_template.dart';
+import 'arcade_announcer.dart';
 import 'section_header_surface.dart';
 import 'tab_chrome.dart';
 import 'chrome_art.dart';
@@ -1047,6 +1048,21 @@ class WarmupCompleteScreen extends StatefulWidget {
 class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
   bool _breakdownOpen = false;
 
+  void _announceResult(Map<String, Object?> model) {
+    final cue = model['announcer'];
+    if (model['completed'] != true || cue is! Map || cue['run'] is! int) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false ||
+          !identical(WarmupUi.complete.value, model)) {
+        return;
+      }
+      ArcadeAnnouncerHost.of(context)?.workoutResult(
+        cue['run'] as int,
+        record: cue['record'] == true,
+      );
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1600,6 +1616,7 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
         valueListenable: WarmupUi.complete,
         builder: (context, m, _) {
           if (m == null) return const _Waiting();
+          _announceResult(m);
           final scheme = Theme.of(context).colorScheme;
           return PopScope(
             canPop: false,

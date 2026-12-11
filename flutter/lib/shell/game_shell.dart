@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'answer_feedback.dart';
+import 'arcade_announcer.dart';
 import 'aurora_glass.dart';
 import 'aux_action.dart';
 import 'aurora_scope.dart';
@@ -1975,7 +1976,16 @@ class _GameStartTile extends StatelessWidget {
     final palette = ChromePalette.of(theme.brightness == Brightness.dark);
     final metrics = ChromeMetrics.of(context);
     final label = action.label ?? L.t('start');
-    final enabled = action.onTap != null;
+    final start = action.onTap;
+    final enabled = start != null;
+    void started() {
+      final route = ModalRoute.of(context);
+      if (route != null && route.isCurrent && !GamePreset.isWarmup &&
+          !GamePreset.isTransit && !LessonUsed.inRound) {
+        ArcadeAnnouncerHost.of(context)?.start(route);
+      }
+      start?.call();
+    }
     final foreground = aurora ? palette.text : theme.colorScheme.onSurface;
     return Semantics(
       key: action.key,
@@ -1983,11 +1993,11 @@ class _GameStartTile extends StatelessWidget {
       enabled: enabled,
       label: label,
       excludeSemantics: true,
-      onTap: action.onTap,
+      onTap: enabled ? started : null,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          onTap: action.onTap,
+          onTap: enabled ? started : null,
           borderRadius: BorderRadius.circular(12),
           child: LayoutBuilder(builder: (context, box) {
             final size = aurora && box.maxWidth.isFinite

@@ -2569,6 +2569,7 @@
 "setGameIntroDesc":"点击组成 SET 的三张牌。每张牌有 4 种属性：颜色、形状、填充、数量。找出一个三元组，使每种属性在三张牌中要么完全相同，要么全部不同。训练视觉逻辑。",
 "setHint":"挑选三张牌组成一个 SET",
 "settings":"设置",
+"settingsArcadeAnnouncer":"播报员语音",
 "settingsCloudBackups":"云端与备份",
 "settingsCustomize":"自定义配色",
 "settingsDataSupport":"数据与支持",

@@ -2569,6 +2569,7 @@
 "setGameIntroDesc":"Tippe die drei Karten an, die ein SET bilden. Jede Karte hat 4 Merkmale: Farbe, Form, Füllung, Anzahl. Finde ein Tripel, bei dem jedes Merkmal über alle drei entweder identisch oder durchweg verschieden ist. Trainiert visuelle Logik.",
 "setHint":"Wähle drei Karten, die ein SET bilden",
 "settings":"Einstellungen",
+"settingsArcadeAnnouncer":"Ansagerstimme",
 "settingsCloudBackups":"Cloud und Sicherungen",
 "settingsCustomize":"Palette anpassen",
 "settingsDataSupport":"Daten und Support",
