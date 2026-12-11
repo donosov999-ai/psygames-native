@@ -16,6 +16,7 @@ const t: Record<string, string> = {
   semanticBasketHelp: "اسحب الكلمات إلى السلة المناسبة، أو اضغط على كلمة ثم على سلة. يلزم أن تكون 80% على الأقل من المحاولات الأولى صحيحة للاجتياز.",
   settingsTrainingProfile: "نمط التدريب",
   settingsSoundHaptics: "الصوت والاهتزاز",
+  settingsArcadeAnnouncer: "صوت المعلّق",
   settingsLanguageAccess: "اللغة وإمكانية الوصول",
   settingsCloudBackups: "السحابة والنسخ الاحتياطي",
   settingsHelpAbout: "المساعدة وحول التطبيق",

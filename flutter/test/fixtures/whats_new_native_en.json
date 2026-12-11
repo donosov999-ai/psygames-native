@@ -7,6 +7,14 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.22",
+   "date": "2026-12-11",
+   "items": [
+    "An English arcade announcer calls out retries, wins and selected workout milestones.",
+    "Turn the announcer off separately in Settings → Sound & haptics."
+   ]
+  },
+  {
    "version": "v2.74.21",
    "date": "2026-12-11",
    "items": [

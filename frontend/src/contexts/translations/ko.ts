@@ -16,6 +16,7 @@ const t: Record<string, string> = {
   semanticBasketHelp: "단어를 알맞은 바구니로 끌어 놓거나 단어를 누른 다음 바구니를 누르세요. 첫 시도 정답률이 80% 이상이면 통과합니다.",
   settingsTrainingProfile: "훈련 모드",
   settingsSoundHaptics: "소리 및 진동",
+  settingsArcadeAnnouncer: "아나운서 음성",
   settingsLanguageAccess: "언어 및 접근성",
   settingsCloudBackups: "클라우드 및 백업",
   settingsHelpAbout: "도움말 및 앱 정보",

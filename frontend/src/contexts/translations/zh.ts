@@ -17,6 +17,7 @@ const t: Record<string, string> = {
   semanticBasketHelp: "将单词拖入对应的篮子，或先点单词再点篮子。首次作答正确率达到80%即可通过。",
   settingsTrainingProfile: "训练模式",
   settingsSoundHaptics: "声音与触感",
+  settingsArcadeAnnouncer: "播报员语音",
   settingsLanguageAccess: "语言与无障碍",
   settingsCloudBackups: "云端与备份",
   settingsHelpAbout: "帮助与关于",

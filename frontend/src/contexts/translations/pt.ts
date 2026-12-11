@@ -17,6 +17,7 @@ const t: Record<string, string> = {
   semanticBasketHelp: "Arraste as palavras para o cesto certo, ou toque em uma palavra e depois em um cesto. Passe com pelo menos 80% de acertos na primeira tentativa.",
   settingsTrainingProfile: "Perfil de treino",
   settingsSoundHaptics: "Som e vibração",
+  settingsArcadeAnnouncer: "Voz do narrador",
   settingsLanguageAccess: "Idioma e acessibilidade",
   settingsCloudBackups: "Nuvem e backups",
   settingsHelpAbout: "Ajuda e informações",

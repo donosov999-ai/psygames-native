@@ -16,6 +16,7 @@ const t: Record<string, string> = {
   semanticBasketHelp: "Glisse les mots dans le bon panier, ou touche un mot puis un panier. Réussis avec au moins 80% de bonnes réponses au premier essai.",
   settingsTrainingProfile: "Profil d’entraînement",
   settingsSoundHaptics: "Son et vibrations",
+  settingsArcadeAnnouncer: "Voix du commentateur",
   settingsLanguageAccess: "Langue et accessibilité",
   settingsCloudBackups: "Cloud et sauvegardes",
   settingsHelpAbout: "Aide et informations",

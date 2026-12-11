@@ -17,6 +17,7 @@ const t: Record<string, string> = {
   semanticBasketHelp: "Ziehe Wörter in den passenden Korb oder tippe auf ein Wort und dann auf einen Korb. Zum Bestehen müssen mindestens 80% der ersten Versuche richtig sein.",
   settingsTrainingProfile: "Trainingsprofil",
   settingsSoundHaptics: "Ton und Haptik",
+  settingsArcadeAnnouncer: "Ansagerstimme",
   settingsLanguageAccess: "Sprache und Barrierefreiheit",
   settingsCloudBackups: "Cloud und Sicherungen",
   settingsHelpAbout: "Hilfe und Infos",
