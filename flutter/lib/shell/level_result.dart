@@ -30,7 +30,9 @@ import 'l10n.dart';
 import 'level_ladder.dart';
 import 'level_map.dart';
 import 'reward_effects.dart';
+import 'ui_kit/aurora_button.dart';
 import 'ui_kit/game_result.dart';
+import 'ui_kit/outcome_plate.dart';
 import 'warmup_owner.dart';
 import 'warmup_step_bridge.dart';
 
@@ -153,10 +155,12 @@ class LevelResult extends StatefulWidget {
     this.nextLabel,
     this.level,
     this.score,
+    this.metric,
     this.details,
     this.onSettings,
     this.auto = true,
   }) : report = null,
+       keepReviewControls = false,
        onLeave = null,
        titleKey = null,
        nextKey = null,
@@ -180,6 +184,7 @@ class LevelResult extends StatefulWidget {
     this.nextLabel,
     this.level,
     this.score,
+    this.metric,
     this.details,
     this.onSettings,
     this.onLeave,
@@ -189,6 +194,7 @@ class LevelResult extends StatefulWidget {
     this.settingsKey,
     this.settingsLabel,
     this.report,
+    this.keepReviewControls = false,
     this.waitForWin = false,
     this.requireCertifiedAdvance = false,
     this.advanceLadder,
@@ -206,6 +212,7 @@ class LevelResult extends StatefulWidget {
           passed: a.passed,
           level: a.playedLevel,
           score: a.score,
+          metric: a.metric,
           details: a.details,
           onNext: a.playNext,
           nextUnavailable: a.unavailable,
@@ -217,6 +224,7 @@ class LevelResult extends StatefulWidget {
           settingsKey: a.settingsKey,
           settingsLabel: a.settingsLabel,
           auto: a.auto && a.passed,
+          keepReviewControls: a.keepReviewControls,
           waitForWin: a.waitForWin,
           requireCertifiedAdvance:
               a.recordedJourney != null || a.earnedStars != null ||
@@ -232,11 +240,13 @@ class LevelResult extends StatefulWidget {
           key: key,
           passed: false,
           score: a.score,
+          metric: a.metric,
           details: a.details,
           report: a,
           titleKey: a.titleKey,
           auto: false,
           layout: a.layout,
+          keepReviewControls: a.keepReviewControls,
         ),
       };
 
@@ -264,6 +274,7 @@ class LevelResult extends StatefulWidget {
             )
           : ReportOutcomeAdapter(
               title: L.t('done'),
+              goalMet: owned ? true : null,
               score: score,
               details: details,
               action: owned
@@ -291,9 +302,11 @@ class LevelResult extends StatefulWidget {
     bool settled = true,
     bool personal = true,
     bool celebrate = true,
+    bool keepReviewControls = false,
     GameOutcomeLayout layout = GameOutcomeLayout.screen,
     String? reportTitle,
     String? score,
+    OutcomeMetric? metric,
     Widget? details,
     Key? titleKey,
     Key? nextKey,
@@ -312,8 +325,10 @@ class LevelResult extends StatefulWidget {
           playedLevel: playedLevel,
           advanceLadder: ladder,
           celebrate: celebrate,
+          keepReviewControls: keepReviewControls,
           playNext: next,
           score: score,
+          metric: metric,
           details: details,
           titleKey: titleKey,
           nextKey: nextKey,
@@ -329,8 +344,11 @@ class LevelResult extends StatefulWidget {
     return LevelResult.adapt(
       ReportOutcomeAdapter(
         title: reportTitle ?? (passed || !settled ? L.t('done') : L.t('sameLevelRetry')),
+        goalMet: settled ? passed : null,
         layout: layout,
+        keepReviewControls: keepReviewControls,
         score: score,
+        metric: metric,
         details: details,
         titleKey: titleKey,
         action: settled ? GameResultAction(
@@ -375,6 +393,7 @@ class LevelResult extends StatefulWidget {
 
   /// Счёт партии строкой, как его пишет игра («Верно: 9 / 10 · Ошибок: 1»).
   final String? score;
+  final OutcomeMetric? metric;
 
   /// Своё у игры под счётом: разбор ответов, рекорд, подсказка. Не кнопки «Дальше» — их рисует каркас.
   final Widget? details;
@@ -395,6 +414,7 @@ class LevelResult extends StatefulWidget {
 
   /// Игра может отключить автопереход (например, итог серии, где «дальше» уводит из игры).
   final bool auto;
+  final bool keepReviewControls;
 
   /// Задержка автоперехода после победы и после провала.
   static const winDelay = Duration(milliseconds: 1500);
@@ -427,6 +447,7 @@ class _LevelResultState extends State<LevelResult>
   bool _manualAfterMap = false;
   bool _mapOpen = false;
   bool _resultRouteCurrent = true;
+  bool _ownedWarmupFrame = false;
   late final VoidCallback _stopListeningToHold;
   final _victoryPortal = OverlayPortalController()..show();
   LevelLadder? get _advanceLadder =>
@@ -442,6 +463,7 @@ class _LevelResultState extends State<LevelResult>
       !_pendingWin &&
       widget.level != null &&
       widget.onNext != null &&
+      !_ownedWarmupFrame &&
       !GamePreset.isWarmup &&
       !GamePreset.isTransit;
 
@@ -469,6 +491,7 @@ class _LevelResultState extends State<LevelResult>
       _winReady(result) &&
       result.auto &&
       LevelResult.autoAdvance &&
+      !_ownedWarmupFrame &&
       !GamePreset.isWarmup &&
       (!result.requireCertifiedAdvance || !GamePreset.isTransit) &&
       (!result.requireCertifiedAdvance ||
@@ -477,10 +500,10 @@ class _LevelResultState extends State<LevelResult>
   bool get _auto =>
       !_manualAfterMap &&
       ((_inlinePlay && _unlock != null) || _allowsAuto(widget));
-  bool get _warmup =>
-      GamePreset.isWarmup &&
+  bool get _warmup => _ownedWarmupFrame ||
+      (GamePreset.isWarmup &&
       WarmupOwner.fromQuery(GamePreset.params) != null &&
-      WarmupSkipScope.of(context) != null;
+      WarmupSkipScope.of(context) != null);
 
   @override
   void initState() {
@@ -520,8 +543,10 @@ class _LevelResultState extends State<LevelResult>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final current = ModalRoute.isCurrentOf(context) ?? true;
-    if (_resultRouteCurrent == current) return;
+    final owned = WarmupSkipScope.continuationOf(context) != null;
+    if (_resultRouteCurrent == current && _ownedWarmupFrame == owned) return;
     _resultRouteCurrent = current;
+    _ownedWarmupFrame = owned;
     if (current && !_gone && _unlock != null && _countdown.isCompleted) {
       _countdown.reset();
     }
@@ -693,6 +718,16 @@ class _LevelResultState extends State<LevelResult>
     return n == null ? L.t('done') : L.t('levelDone').replaceAll('{n}', '$n');
   }
 
+  bool? get _warmupGoal => widget.report == null
+      ? (_pendingWin ? null : widget.passed)
+      : widget.report!.goalMet;
+
+  String get _warmupTitle => switch (_warmupGoal) {
+    true => L.t('outcomeGoalMet'),
+    false => L.t('outcomeGoalMissed'),
+    null => L.t('outcomeStepCompleted'),
+  };
+
   String get _primaryLabel =>
       _pendingWin ? L.t('exitConfirmStay') : widget.nextLabel ??
       (widget.passed
@@ -849,7 +884,15 @@ class _LevelResultState extends State<LevelResult>
 
   @override
   Widget build(BuildContext context) {
-    if (widget.layout == GameOutcomeLayout.inline) {
+    if (_warmup) {
+      return KeyedSubtree(
+        key: const Key('level-result'),
+        child: Center(child: _warmupResult(context)),
+      );
+    }
+    final defeated = widget.report?.goalMet == false ||
+        (widget.report == null && !widget.passed);
+    if (_inlinePlay) {
       final unlock = _unlock;
       if (widget.report?.hideWhenCovered == true) {
         return Visibility(
@@ -866,6 +909,15 @@ class _LevelResultState extends State<LevelResult>
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(20),
           child: _inline(context),
+        );
+      }
+      if (defeated) {
+        return OverlayPortal(
+          controller: _victoryPortal,
+          overlayChildBuilder: _centeredDefeat,
+          // OverlayPortal attaches accessibility to this anchor. A zero-sized
+          // anchor drops it from the Android tree, even when the card is visible.
+          child: const SizedBox(width: double.infinity, height: 1),
         );
       }
       if (unlock == null) return _inline(context);
@@ -889,21 +941,107 @@ class _LevelResultState extends State<LevelResult>
       onTap: _warmup || widget.onNext == null || !_winReady(widget)
           ? null
           : () => _go(widget.onNext),
-      child: body,
+      child: defeated ? Center(child: body) : body,
+    );
+  }
+
+  Widget _centeredDefeat(BuildContext context) => Positioned.fill(
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: widget.keepReviewControls,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: () {},
+              child: const ColoredBox(color: ChromePilot.resultScrim),
+            ),
+          ),
+        ),
+        SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 350),
+                child: Theme(
+                  data: AuroraFrame.of(context) ?? Theme.of(context),
+                  child: Builder(builder: (cardContext) => SingleChildScrollView(
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      explicitChildNodes: true,
+                      child: _inline(cardContext, centered: true),
+                    ),
+                  )),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _warmupResult(BuildContext context) {
+    final step = WarmupSkipScope.stepInfoOf(context);
+    final continuation = WarmupSkipScope.continuationOf(context);
+    Widget render(WarmupStepInfo? current, VoidCallback? advance) {
+      final ready = current != null && current.total > 0;
+      return GameResultPanel(
+        key: const Key('warmup-shared-outcome'),
+        won: _warmupGoal == true,
+        title: _warmupTitle,
+        titleKey: widget.titleKey ?? const Key('level-result-title'),
+        kicker: ready ? L.f('outcomeStepNumber', {
+          'n': '${current.idx + 1}', 'total': '${current.total}',
+        }) : null,
+        showHero: widget.report?.awardStars != null,
+        hero: widget.report?.awardStars == null
+            ? null
+            : _starsRow(GameColors.of(context).reward),
+        subtitle: widget.metric == null ? widget.score : null,
+        metric: widget.metric,
+        stats: [
+          ...?widget.report?.stats,
+          if (continuation?.walletCredit case final credit? when credit > 0)
+            GameResultStat(
+              icon: Icons.shopping_bag_outlined,
+              label: L.t('outcomeWallet'),
+              value: '+$credit',
+            ),
+        ],
+        board: widget.details,
+        primary: continuation == null ? null : GameResultAction(
+          key: const Key('warmup-result-continue'),
+          label: continuation.finalStep || (ready && current.idx + 1 >= current.total)
+              ? L.t('outcomeToSummary')
+              : L.t('nextLabel'),
+          icon: Icons.arrow_forward_rounded,
+          onTap: advance,
+        ),
+        // The shell header and bottom pause/skip controls are unchanged.
+        pair: continuation == null ? [_exitAction(context)] : const [],
+      );
+    }
+    Widget fromStep(WarmupStepInfo? current) => continuation == null
+        ? render(current, null)
+        : ValueListenableBuilder<VoidCallback?>(
+            valueListenable: continuation,
+            builder: (_, advance, _) => render(current, advance),
+          );
+    if (step == null) return fromStep(null);
+    return ValueListenableBuilder<WarmupStepInfo?>(
+      valueListenable: step,
+      builder: (_, current, _) => fromStep(current),
     );
   }
 
   Widget _inlineVictory(int earnedStars) {
     final roles = GameColors.of(context);
     final still = reducedRewardMotion(context);
-    final surface = roles.correct.computeLuminance();
-    final preferred = roles.onStrong.computeLuminance();
-    final contrast = preferred > surface
-        ? (preferred + .05) / (surface + .05)
-        : (surface + .05) / (preferred + .05);
-    final ink = contrast >= 4.5
-        ? roles.onStrong
-        : (surface >= .179 ? Colors.black : Colors.white);
+    final ink = Theme.of(context).colorScheme.onSurface;
     return Positioned.fill(
       child: IgnorePointer(
         child: Center(
@@ -935,16 +1073,14 @@ class _LevelResultState extends State<LevelResult>
                     ),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 290),
-                    child: Material(
+                    child: OutcomePlate(
                       key: const Key('level-victory-banner'),
-                      color: roles.correct,
-                      borderRadius: BorderRadius.circular(26),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
+                      success: true,
+                      padding: const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 14,
-                        ),
-                        child: Column(
+                      ),
+                      child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
@@ -973,13 +1109,12 @@ class _LevelResultState extends State<LevelResult>
                             LevelAwardStars(
                               key: const Key('level-victory-earned-stars'),
                               earned: earnedStars,
-                              color: ink,
+                              color: roles.reward,
                               size: 22,
                               spacing: 0,
                             ),
                           ],
                         ),
-                      ),
                     ),
                   ),
                 ],
@@ -993,9 +1128,13 @@ class _LevelResultState extends State<LevelResult>
 
   /// Solved boards and undoable games keep their field; presentation and
   /// primary navigation still go through the same adapter and countdown.
-  Widget _inline(BuildContext context) => Padding(
-    key: const Key('game-outcome-inline'),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+  Widget _inline(BuildContext context, {bool centered = false}) => OutcomePlate(
+    key: Key(centered ? 'game-outcome-centered-defeat' : 'game-outcome-inline'),
+    success: widget.passed && !_pendingWin,
+    padding: centered
+        ? const EdgeInsets.all(20)
+        : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    profileGlass: centered && ChromeArt.aurora(context),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1008,7 +1147,7 @@ class _LevelResultState extends State<LevelResult>
             widget.level != null)
           _badge(42, GameColors.of(context).reward, GameColors.of(context).muted),
         if (_unlock == null || _manualAfterMap)
-          if (!widget.passed && widget.report == null)
+          if (!centered && !widget.passed && widget.report == null)
             Row(
               children: [
                 _badge(
@@ -1021,7 +1160,8 @@ class _LevelResultState extends State<LevelResult>
               ],
             )
           else
-            _inlineTitle(context),
+            _inlineTitle(context, emphasized: centered),
+        if (centered) const SizedBox(height: 10),
         if (_unlock == null || _manualAfterMap)
           if (widget.score case final score?)
             Text(
@@ -1031,11 +1171,22 @@ class _LevelResultState extends State<LevelResult>
             ),
         if (widget.passed && (_unlock == null || _manualAfterMap))
           _starsRow(GameColors.of(context).reward),
-        if (!widget.passed && widget.report == null) ?_encouragement(context),
+        if (widget.metric case final metric?)
+          OutcomeFigure(metric: metric, success: widget.passed),
+        if (!widget.passed && widget.report == null && widget.details == null)
+          ?_encouragement(context),
         ?widget.details,
         if (widget.nextUnavailable case final unavailable?)
           LevelResultNotice(unavailable: unavailable),
-        Wrap(
+        if (centered) ...[
+          const SizedBox(height: 16),
+          if (_primaryAction() case final action?)
+            _centeredResultAction(context, action, primary: true),
+          const SizedBox(height: 8),
+          for (final action in widget.report?.moreActions ?? <GameResultAction>[])
+            _centeredResultAction(context, action),
+          _centeredResultAction(context, _exitAction(context)),
+        ] else Wrap(
           alignment: WrapAlignment.center,
           spacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -1064,20 +1215,44 @@ class _LevelResultState extends State<LevelResult>
     ),
   );
 
-  Widget _inlineTitle(BuildContext context) => Text(
-    _title,
+  Widget _centeredResultAction(
+    BuildContext context,
+    GameResultAction action, {
+    bool primary = false,
+  }) => SizedBox(
+      width: double.infinity,
+      child: AuroraButton(
+        key: action.key,
+        icon: action.icon,
+        label: action.label,
+        onTap: action.onTap,
+        primary: primary,
+        wrapLabel: true,
+        profileGlass: ChromeArt.aurora(context),
+      ),
+    );
+
+  Widget _inlineTitle(BuildContext context, {bool emphasized = false}) => Text(
+    !widget.passed && widget.report == null && widget.level != null
+        ? L.t('outcomeLevelMissed')
+        : _title,
     key: widget.titleKey ?? const Key('level-result-title'),
     textAlign: TextAlign.center,
-    style: Theme.of(context).textTheme.titleSmall,
+    style: emphasized
+        ? Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)
+        : Theme.of(context).textTheme.titleSmall,
   );
 
   Widget _aurora(BuildContext context) {
     final roles = GameColors.aurora(Theme.of(context).brightness);
     return GameResultPanel(
       won: (widget.passed && !_pendingWin) || widget.report?.awardStars != null,
+      profileGlass: widget.report?.goalMet == false ||
+          (widget.report == null && !widget.passed),
       title: _title,
       titleKey: widget.titleKey,
       subtitle: widget.score,
+      metric: widget.metric,
       stats: widget.report?.stats ?? const [],
       hero: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1152,6 +1327,10 @@ class _LevelResultState extends State<LevelResult>
       ? FilledButton.icon(
           key: action.key,
           onPressed: action.onTap,
+          style: FilledButton.styleFrom(
+            backgroundColor: AuroraButton.action,
+            foregroundColor: AuroraButton.onAction,
+          ),
           icon: Icon(action.icon),
           label: Text(action.label),
         )
@@ -1169,7 +1348,9 @@ class _LevelResultState extends State<LevelResult>
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        child: Column(
+        child: OutcomePlate(
+          success: widget.passed && !_pendingWin,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1190,6 +1371,8 @@ class _LevelResultState extends State<LevelResult>
                 textAlign: TextAlign.center,
               ),
             ],
+            if (widget.metric case final metric?)
+              OutcomeFigure(metric: metric, success: widget.passed),
             ?_encouragement(context),
             _trail(),
             if (widget.report case final report? when report.stats.isNotEmpty)
@@ -1235,6 +1418,7 @@ class _LevelResultState extends State<LevelResult>
               ],
             ),
           ],
+          ),
         ),
       ),
     );

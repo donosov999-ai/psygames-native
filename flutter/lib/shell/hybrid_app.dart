@@ -778,6 +778,7 @@ class _HybridAppState extends State<HybridApp> {
   final Set<Route<dynamic>> _pagesClosedByWeb = {};
   Route<dynamic>? _openedPage;
   WarmupOwner? _openedWarmupOwner;
+  WarmupResultGate? _openedWarmupContinuation;
 
   /// Какой нативный экран сейчас открыт поверх страницы.
   ///
@@ -1617,6 +1618,12 @@ class _HybridAppState extends State<HybridApp> {
       mounted && page != null && page.isActive && identical(_openedPage, page) &&
       owner != null && _openedWarmupOwner == owner;
 
+  Future<void> _waitWarmupResult(bool evening, Object? credit, {bool last = false}) {
+    final duration = Duration(milliseconds: evening ? 3500 : 2000);
+    return _openedWarmupContinuation?.wait(duration, credit: credit is int ? credit : null, last: last)
+        ?? Future<void>.delayed(duration);
+  }
+
   Object? _decodeHostResult(Object? raw) {
     for (var i = 0; i < 2 && raw is String; i++) { raw = jsonDecode(raw); }
     return raw;
@@ -1678,7 +1685,7 @@ class _HybridAppState extends State<HybridApp> {
         owner == _stepDoneOwner) { return; }
     _stepDoneOwner = owner;
     // Игра успевает показать свой итог — как у веб-зарядки (2 с, вечером 3,5).
-    await Future<void>.delayed(Duration(milliseconds: done.evening ? 3500 : 2000));
+    await _waitWarmupResult(done.evening, done.walletCredit);
     if (!mounted || !_ownsWarmupPage(page, owner)) return;
     if (next == null || m['viaWeb'] == true) {
       // iOS may suspend background WebView timers. Make the bridge visible
@@ -1736,7 +1743,7 @@ class _HybridAppState extends State<HybridApp> {
     if (from is! int || from != owner?.stepIdx || !_ownsWarmupPage(page, owner) || owner == _stepDoneOwner) return;
     _stepDoneOwner = owner;
     // Игра успевает показать свой итог — как между шагами (2 с, вечером 3,5).
-    await Future<void>.delayed(Duration(milliseconds: m['evening'] == true ? 3500 : 2000));
+    await _waitWarmupResult(m['evening'] == true, m['walletCredit'], last: true);
     if (!_ownsWarmupPage(page, owner)) return;
     _closeNativeBecausePageMoved();
     await _c.runJavaScript('window.__psyWarmupHost && window.__psyWarmupHost.advance($from,${jsonEncode(owner!.toJson())});');
@@ -1799,6 +1806,7 @@ class _HybridAppState extends State<HybridApp> {
     final launchOwner = _openedWarmupOwner;
     final step = GamePreset.isWarmup ? ValueNotifier<WarmupStepInfo?>(stepInfo ??
         (launchOwner == null ? null : WarmupStepInfo(idx: launchOwner.stepIdx, total: 0, title: '', owner: launchOwner))) : null;
+    final continuation = step == null ? null : WarmupResultGate();
     // Снимок ключей, которые веб читает при запуске: после нативных настроек сравним.
     final watchedBefore = _watchedSnapshot();
     if (step != null && stepInfo == null) unawaited(_loadStepInfo(step, _openedWarmupOwner));
@@ -1841,6 +1849,7 @@ class _HybridAppState extends State<HybridApp> {
                     : RestartScope(builder: (_) => build(widget.state))
             : WarmupStepFrame(
                 info: step,
+                continuation: continuation,
                 chromeTheme: route == '/games/breathing' &&
                         (query['dim'] == '1' || query['dim'] == 'true')
                     ? appShellTheme(
@@ -1857,7 +1866,11 @@ class _HybridAppState extends State<HybridApp> {
               ),
       );
     _openedPage = page;
+    _openedWarmupContinuation = continuation;
     final result = await Navigator.of(context).push(page);
+    if (continuation != null) {
+      unawaited(page.completed.then((_) => continuation.dispose()));
+    }
     // Хозяин шага зарядки на момент закрытия (после «Заново» он новый) — ниже он завершает зарядку.
     final stepOwnerAtClose = step != null && identical(_openedPage, page) ? _openedWarmupOwner : null;
     // ⚠️ Отметку снимаем, ТОЛЬКО если она всё ещё наша: когда страница ушла вперёд,
@@ -1875,6 +1888,7 @@ class _HybridAppState extends State<HybridApp> {
       _openedPage = null;
       _openedRoute = null;
       _openedWarmupOwner = null;
+      _openedWarmupContinuation = null;
       GamePreset.clear();
     }
     _unmarkNativeOver(over);

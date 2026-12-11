@@ -7,9 +7,10 @@ import {
   resolveSlotPlaylist, prepareWarmup, quietWarmups, stepToParams, pickWarmupReplacement,
   getCurrentWeekday, todayDateKey,
   saveWarmupHistory, WarmupHistoryEntry, Длительность,
-  партияЗаШаг,
+  партияЗаШаг, серияБезСчёта,
 } from '@/src/services/warmup';
 import { setSessionListener, setSessionAcceptance, setSessionSaveFailed, GameSession } from '@/src/services/api';
+import { roundCreditOf } from '@/src/services/roundReceipt';
 import { localSpatialHost, spatialWarmupPlaylist } from '@/src/games/spatial-core/warmup';
 import { isGameAllowed } from '@/src/constants/profiles';
 import { useProfile } from '@/src/contexts/ProfileContext';
@@ -28,6 +29,7 @@ export interface StepResult {
   time_seconds: number;
   errors: number;
   details?: Record<string, any>;
+  walletCredit?: number;
   /**
    * Настройки сыгранной партии — уровень и режим, как их записала игра.
    * 🔴 Без них оценка не узнавала свою партию: `sessionFitsStep` требует того, что шаг
@@ -574,7 +576,10 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
       if (hostRendersNatively(step.game_route) && !isHostSession(s)) return;
 
       recordedSessionsRef.current.add(s.id);
-      install({ ...cur, results: [...cur.results, { ...stepResultOf(step.game_id, s), шаг: expected.step_idx }] });
+      const walletCredit = серияБезСчёта(cur.meta) ? undefined : roundCreditOf(s);
+      install({ ...cur, results: [...cur.results, {
+        ...stepResultOf(step.game_id, s), шаг: expected.step_idx, walletCredit,
+      }] });
 
       // Ачивки чекаются в saveSession (runAchievementsCheck) — единая точка для
       // ЛЮБОГО завершённого раунда, с настоящим warmup-стриком (раньше тут был 0).
@@ -597,7 +602,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
       if (next && hostRendersNatively(step.game_route)) {
         // Второй замок: один шаг — одно «готов». Повтор того же шага — не переход.
         const msg = stepDoneMessage(cur.meta, idxAtSave,
-          { score: s.score, time_seconds: s.time_seconds, errors: s.errors },
+          { score: s.score, time_seconds: s.time_seconds, errors: s.errors, walletCredit },
           expected, playedWarmupSteps(cur.meta.steps.length, stateRef.current.results));
         if (msg && postToHost({ ...msg, viaWeb: timeUp || !hostLeadsBetween(step, next) })) return;
       }
@@ -607,7 +612,7 @@ export function WarmupProvider({ children }: { children: React.ReactNode }) {
        * Оболочка подождёт сама, снимет игру и позовёт `advance` (`services/hostWarmup.ts`).
        */
       if (hostLeadsFinish(step, cur.meta.steps[idxAtSave + 1])) {
-        if (postToHost(lastStepMessage(cur.meta, idxAtSave, expected))) return;
+        if (postToHost({ ...lastStepMessage(cur.meta, idxAtSave, expected), walletCredit })) return;
       }
       advanceTimerRef.current = setTimeout(() => {
         advanceTimerRef.current = null;

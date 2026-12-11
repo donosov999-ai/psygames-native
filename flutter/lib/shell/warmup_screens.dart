@@ -1081,10 +1081,7 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
     final heroColors = done
         ? const [Color(0xFFFBBF24), Color(0xFFF59E0B)]
         : const [Color(0xFF94A3B8), Color(0xFF64748B)];
-    // «Аврора»: плашка темы, значок — цветом награды; текст — цветом текста темы.
-    final onHero = tone.aurora
-        ? tone.text
-        : (done ? Colors.black : Colors.white);
+    final onHero = tone.aurora ? tone.text : (done ? Colors.black : Colors.white);
     final out = <Widget>[
       Container(
         key: const Key('warmup-complete-hero'),
@@ -1230,7 +1227,17 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
                   ],
                 ),
               ),
-              Icon(Icons.check_circle, color: tone.green),
+              if (r['goalMet'] == true)
+                Tooltip(
+                  message: L.t('outcomeGoalMet'),
+                  child: Icon(Icons.check_circle, color: tone.green),
+                )
+              else
+                Tooltip(
+                  message: r['goalMet'] == false
+                      ? L.t('outcomeGoalMissed') : L.t('outcomeStepCompleted'),
+                  child: Icon(Icons.radio_button_unchecked, color: scheme.onSurfaceVariant),
+                ),
             ],
           ),
         ),
@@ -1350,7 +1357,7 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
                       ),
                     ),
                     Text(
-                      _s(s['label']),
+                      done ? L.t('outcomeWorkoutCredited') : _s(s['label']),
                       style: TextStyle(
                         fontSize: 12,
                         color: tone.aurora
@@ -1472,6 +1479,12 @@ class _WarmupCompleteScreenState extends State<WarmupCompleteScreen> {
                 color: tone.amber,
               ),
             ),
+            if (t['walletCredit'] case final int credit when credit > 0)
+              Text(
+                "${L.t('outcomeWallet')}: +$credit",
+                key: const Key('warmup-complete-wallet'),
+                style: TextStyle(color: tone.amber, fontWeight: FontWeight.w700),
+              ),
             if (t['compare'] is String)
               Text(
                 _s(t['compare']),

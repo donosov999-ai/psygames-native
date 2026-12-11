@@ -1246,7 +1246,7 @@ export function mergeHistory(
   return [...current, entry];
 }
 
-async function readHistoryRaw(): Promise<WarmupHistoryEntry[] | null> {
+export async function readHistoryRaw(): Promise<WarmupHistoryEntry[] | null> {
   try {
     const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
     const raw = await AsyncStorage.getItem(WARMUP_HISTORY_KEY);

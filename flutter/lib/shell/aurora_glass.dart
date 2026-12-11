@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'crystal_palette.dart';
 import 'game_colors.dart';
 
 /*
@@ -50,6 +51,71 @@ class AuroraGlass {
           const BoxShadow(color: ChromePilot.shadow, blurRadius: 10, offset: Offset(0, 4)),
         ] : null,
       );
+
+  /// Defeat uses the game's glass instead of the fixed tab-panel artwork.
+  /// An equipped profile stone also colours the glass, rim and highlight.
+  static BoxDecoration resultPanel(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final base = chrome(dark);
+    final palette = CrystalPalette.of(context);
+    if (palette == null) return base;
+    final edge = palette.chromeTone(lightness: dark ? .62 : .42, strength: 1.4);
+    return base.copyWith(
+      image: DecorationImage(
+        image: base.image!.image,
+        fit: base.image!.fit,
+        opacity: .36,
+        colorFilter: palette.chromeSurface(),
+      ),
+      gradient: _resultGloss(palette, dark ? [.22, .16, .24] : [.98, .88, .95]),
+      border: Border.all(color: edge, width: 1.35),
+      boxShadow: [
+        BoxShadow(color: edge.withValues(alpha: .28), blurRadius: 14),
+        const BoxShadow(color: ChromePilot.shadow, blurRadius: 10, offset: Offset(0, 4)),
+      ],
+    );
+  }
+
+  static LinearGradient _resultGloss(CrystalPalette palette, List<double> tones) =>
+      LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          for (final tone in tones)
+            palette.chromeTone(lightness: tone, strength: 1.5),
+        ],
+      );
+
+  static BoxDecoration resultAction(BuildContext context, {required bool primary}) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final base = ChromePalette.of(dark);
+    final profile = CrystalPalette.of(context);
+    final edge = profile?.chromeTone(
+      lightness: primary || !dark ? .44 : .66,
+      strength: 1.4,
+    ) ?? (primary ? base.gold : base.goldSoft);
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(14),
+      gradient: profile != null
+          ? _resultGloss(profile, primary
+              ? [.95, .79, .68]
+              : dark ? [.27, .15, .22] : [.99, .95, .91])
+          : LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: primary
+                  ? [ChromePalette.light.glassTop, base.primaryTop, base.primaryBottom]
+                  : dark
+                      ? [base.glassTop, base.glass, base.background]
+                      : ChromePilot.ringLight,
+            ),
+      border: Border.all(color: edge, width: primary ? 1.4 : 1),
+      boxShadow: primary
+          ? [BoxShadow(color: edge.withValues(alpha: .35),
+              blurRadius: 8, offset: const Offset(0, 2))]
+          : null,
+    );
+  }
 
   /// Панель (пауза, меню): стекло с переливом, на крупных тёмных — текстура `dark_panel`, кромка, ореол.
   static BoxDecoration panel(bool dark, {double radius = 18, bool glow = true, bool textured = true}) => BoxDecoration(

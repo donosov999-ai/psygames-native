@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'level_ladder.dart';
 import 'ui_kit/game_result.dart';
+import 'ui_kit/outcome_plate.dart';
 
 export 'ui_kit/game_result.dart' show GameResultAction, GameResultStat;
+export 'ui_kit/outcome_plate.dart' show OutcomeMetric;
 
 enum GameOutcomeLayout { screen, inline }
 
@@ -12,17 +14,23 @@ enum GameOutcomeLayout { screen, inline }
 sealed class GameOutcomeAdapter {
   const GameOutcomeAdapter({
     this.score,
+    this.metric,
     this.details,
     this.titleKey,
     this.layout = GameOutcomeLayout.screen,
+    this.keepReviewControls = false,
   });
 
   final String? score;
+  final OutcomeMetric? metric;
 
   /// Only game-specific content: metrics, replay or a series breakdown.
   final Widget? details;
   final Key? titleKey;
   final GameOutcomeLayout layout;
+
+  /// Keep existing review controls (e.g. undo) reachable after defeat.
+  final bool keepReviewControls;
 }
 
 typedef LevelResultUnavailable = ({String message, String? detail});
@@ -69,9 +77,11 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
     this.earnedStars,
     this.starsKey,
     super.score,
+    super.metric,
     super.details,
     super.titleKey,
     super.layout,
+    super.keepReviewControls,
   }) : assert((playNext == null) != (unavailable == null));
 
   final bool passed;
@@ -113,10 +123,13 @@ final class ReportOutcomeAdapter extends GameOutcomeAdapter {
     this.awardStars,
     this.starsKey,
     this.stats = const [],
+    this.goalMet,
     super.score,
+    super.metric,
     super.details,
     super.titleKey,
     super.layout,
+    super.keepReviewControls,
   });
 
   final String title;
@@ -130,4 +143,7 @@ final class ReportOutcomeAdapter extends GameOutcomeAdapter {
   final int? awardStars;
   final Key? starsKey;
   final List<GameResultStat> stats;
+
+  /// null is a completed exercise with no declared pass criterion.
+  final bool? goalMet;
 }

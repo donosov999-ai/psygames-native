@@ -23,6 +23,7 @@ import { parseWarmupOwner, sameWarmupOwner, webLaunchOwner } from '@/src/service
  * делает этот путь проверяемым исполнением.
  */
 import { recordRound } from '@/src/services/earn';
+import { rememberRoundCredit } from '@/src/services/roundReceipt';
 import { tickCleanRun } from '@/src/services/cleanRun';
 
 const STORAGE_KEY = 'psygames_sessions';
@@ -684,7 +685,7 @@ export const saveSession = async (session: GameSession): Promise<GameSession> =>
       const d = (stored.details ?? {}) as Record<string, unknown>;
       const lesson = d.lesson === true || d.solver_used === true;
       if (!lesson) await tickCleanRun(pid, clean);
-      await recordRound({
+      const earned = await recordRound({
         profileId: pid,
         game: stored.game_type,
         score: stored.score,
@@ -692,6 +693,7 @@ export const saveSession = async (session: GameSession): Promise<GameSession> =>
         warmupStep: (globalThis as any).__psygames_warmup_active === true,
         lesson,
       });
+      rememberRoundCredit(stored, earned.total);
     }
   } catch { /* начисление некритично — партия уже записана */ }
   // Вызов дня: стрик коммитится за завершённый раунд игры вызова (pending пишет

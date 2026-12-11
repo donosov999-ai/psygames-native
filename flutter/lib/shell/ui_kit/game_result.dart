@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../design_template.dart';
 import '../game_colors.dart';
 import 'aurora_button.dart';
+import 'outcome_plate.dart';
 
 /// Действие экрана итога: подпись, значок, нажатие. Ключ — для проб и отчёта.
 class GameResultAction {
@@ -65,14 +66,19 @@ class GameResultPanel extends StatelessWidget {
     this.titleKey,
     this.subtitle,
     this.hero,
+    this.showHero = true,
+    this.metric,
+    this.kicker,
     this.stats = const [],
     this.board,
     this.pair = const [],
     this.extra = const [],
+    this.profileGlass = false,
   });
 
   /// Исход партии.
   final bool won;
+  final bool profileGlass;
   final String title;
   final Key? titleKey;
 
@@ -81,6 +87,9 @@ class GameResultPanel extends StatelessWidget {
 
   /// Картинка сверху (питомец). Нет — значок исхода.
   final Widget? hero;
+  final bool showHero;
+  final OutcomeMetric? metric;
+  final String? kicker;
 
   final List<GameResultStat> stats;
 
@@ -116,6 +125,8 @@ class GameResultPanel extends StatelessWidget {
       primary: primary,
       compact: compact,
       trailing: a.trailing,
+      profileGlass: profileGlass,
+      wrapLabel: profileGlass,
     );
 
     return ColoredBox(
@@ -124,77 +135,95 @@ class GameResultPanel extends StatelessWidget {
         child: SingleChildScrollView(
           key: const Key('game-result'),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: SizedBox(
-                  height: 180,
-                  child:
-                      hero ??
-                      Icon(
-                        won
-                            ? Icons.emoji_events_rounded
-                            : Icons.replay_circle_filled_rounded,
-                        key: Key(
-                          won
-                              ? 'game-result-hero-won'
-                              : 'game-result-hero-lost',
-                        ),
-                        size: 150,
-                        color: won ? roles.reward : roles.muted,
-                      ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                key: titleKey ?? const Key('game-result-title'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  height: 1.15,
-                  color: text,
-                ),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 4),
+          child: OutcomePlate(
+            success: won,
+            profileGlass: profileGlass,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (kicker != null)
+                  Text(
+                    kicker!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: secondary),
+                  ),
+                if (showHero)
+                  Center(
+                    child: SizedBox(
+                      height: hero == null ? 112 : null,
+                      child:
+                          hero ??
+                          Icon(
+                            won
+                                ? Icons.emoji_events_rounded
+                                : Icons.replay_circle_filled_rounded,
+                            key: Key(
+                              won
+                                  ? 'game-result-hero-won'
+                                  : 'game-result-hero-lost',
+                            ),
+                            size: 94,
+                            color: won ? roles.reward : roles.muted,
+                          ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
                 Text(
-                  subtitle!,
-                  key: const Key('game-result-subtitle'),
+                  title,
+                  key: titleKey ?? const Key('game-result-title'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 16,
-                    color: won ? roles.selected : secondary,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    color: text,
                   ),
                 ),
-              ],
-              if (stats.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                _StatsCard(stats: stats, dark: dark, reward: roles.reward),
-              ],
-              if (board != null) ...[
-                const SizedBox(height: 14),
-                Center(child: board!),
-              ],
-              if (primary case final action?) ...[
-                const SizedBox(height: 16),
-                button(action, primary: true),
-              ],
-              if (pair.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    for (final (i, a) in pair.take(2).indexed) ...[
-                      if (i > 0) const SizedBox(width: 10),
-                      Expanded(child: button(a, compact: pair.length > 1)),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle!,
+                    key: const Key('game-result-subtitle'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: won ? roles.selected : secondary,
+                    ),
+                  ),
+                ],
+                if (metric case final value?) ...[
+                  const SizedBox(height: 12),
+                  OutcomeFigure(metric: value, success: won),
+                ],
+                if (stats.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  _StatsCard(stats: stats, dark: dark, reward: roles.reward),
+                ],
+                if (board != null) ...[
+                  const SizedBox(height: 14),
+                  Center(child: board!),
+                ],
+                if (primary case final action?) ...[
+                  const SizedBox(height: 16),
+                  button(action, primary: true),
+                ],
+                if (pair.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      for (final (i, a) in pair.take(2).indexed) ...[
+                        if (i > 0) const SizedBox(width: 10),
+                        Expanded(child: button(a, compact: pair.length > 1)),
+                      ],
                     ],
-                  ],
-                ),
+                  ),
+                ],
+                for (final a in extra) ...[
+                  const SizedBox(height: 10),
+                  button(a),
+                ],
               ],
-              for (final a in extra) ...[const SizedBox(height: 10), button(a)],
-            ],
+            ),
           ),
         ),
       ),

@@ -340,8 +340,8 @@ class LevelLadder {
         difficulty: difficulty ?? _stepLabel('diff') ?? '${replay ? before : _level}',
         details: _withLesson(
           _training
-              ? {...?details, 'warmup_progress': true, 'level': before}
-              : details,
+              ? {...?details, 'warmup_progress': true, 'level': before, 'outcome_goal_met': true}
+              : _sessionLaunch?.isWarmup == true ? {...?details, 'outcome_goal_met': true} : details,
           lesson,
         ),
       );
@@ -430,8 +430,8 @@ class LevelLadder {
           difficulty: difficulty ?? _stepLabel('diff') ?? '$before',
           details: _withLesson(
             _training
-                ? {...?details, 'warmup_progress': true, 'level': before}
-                : details,
+                ? {...?details, 'warmup_progress': true, 'level': before, 'outcome_goal_met': false}
+                : _sessionLaunch?.isWarmup == true ? {...?details, 'outcome_goal_met': false} : details,
             lesson,
           ),
         );

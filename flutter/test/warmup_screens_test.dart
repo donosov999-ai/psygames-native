@@ -247,8 +247,8 @@ void main() {
           'hero': {'emoji': '🎉', 'title': 'warmupDoneTitle', 'sub': 'пн · Утро · 1:35', 'personalBest': 'personalBest'},
           'resultsTitle': 'resultsTitle',
           'rows': [
-            {'name': 'Объём цифр', 'color': '#22c55e', 'score': '+7', 'negative': false, 'time': '31.2с', 'errors': 1},
-            {'name': 'Шульте', 'color': '#0ea5e9', 'score': '+12', 'negative': false, 'time': '40.5с', 'errors': null},
+            {'name': 'Объём цифр', 'color': '#22c55e', 'score': '+7', 'negative': false, 'time': '31.2с', 'errors': 1, 'goalMet': false},
+            {'name': 'Шульте', 'color': '#0ea5e9', 'score': '+12', 'negative': false, 'time': '40.5с', 'errors': null, 'goalMet': true},
           ],
           'skipped': null,
           'breakdown': {
@@ -259,7 +259,7 @@ void main() {
             ],
             'hints': ['Подтяните память'],
           },
-          'total': {'label': 'totalScoreLabel', 'value': '19', 'compare': 'Лучший: 100', 'combo': null},
+          'total': {'label': 'totalScoreLabel', 'value': '19', 'compare': 'Лучший: 100', 'combo': null, 'walletCredit': 14},
           'streak': {'value': '3 дня подряд', 'label': 'dontBreakStreak'},
           'verdict': {'title': 'brainTodayTitle', 'msg': 'Сегодня лучше обычного', 'tone': 'up'},
           'reminder': {'kind': 'ask', 'title': 'Напомнить завтра?', 'body': 'body', 'enable': 'Включить', 'later': 'Не сейчас'},
@@ -274,6 +274,9 @@ void main() {
       expect(find.text('warmupDoneTitle'), findsOneWidget);
       expect(find.text('Объём цифр'), findsOneWidget);
       expect(find.byIcon(Icons.close), findsOneWidget, reason: 'ошибки — значком, не знаком «✗»');
+      expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byKey(const Key('warmup-complete-wallet')), findsOneWidget);
       final total = find.byKey(const Key('warmup-complete-total'));
       expect(total, findsOneWidget);
       expect(tester.getTopLeft(total).dy,
@@ -291,6 +294,25 @@ void main() {
       expect(find.byKey(const Key('warmup-complete-actions')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('итог сохраняет кристальную шапку: ${brightness.name}', (tester) async {
+        WarmupUi.complete.value = complete();
+        await tester.pumpWidget(MaterialApp(
+          theme: applyUiTemplate(classicShellTheme(brightness), UiTemplate.aurora),
+          home: const WarmupCompleteScreen(),
+        ));
+        await tester.pump();
+        final hero = tester.widget<Container>(
+          find.byKey(const Key('warmup-complete-hero')),
+        );
+        final art = (hero.decoration! as BoxDecoration).image;
+        expect(art, isNotNull);
+        expect(art!.image.toString(), contains('-panel-selected.png'));
+        expect(find.byKey(const Key('warmup-complete-wallet')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('узкий итог с большим шрифтом: обе подписи целиком и обе кнопки доступны', (tester) async {
       WarmupUi.complete.value = complete();

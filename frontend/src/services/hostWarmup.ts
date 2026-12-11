@@ -151,7 +151,7 @@ export interface WarmupStepDone {
   /** Шаг через один — для «Пропустить»: что откроется вместо следующего. */
   afterNext: { url: string; title: string } | null;
   /** Что сыграно — как на карточке веб-моста: очки и время. */
-  played: { score: number; time_seconds: number; errors: number };
+  played: { score: number; time_seconds: number; errors: number; walletCredit?: number };
   owner?: WarmupOwner;
   playedSteps?: number[];
 }
@@ -159,7 +159,7 @@ export interface WarmupStepDone {
 export function stepDoneMessage(
   meta: PlaylistMeta,
   fromIdx: number,
-  played: { score?: number; time_seconds?: number; errors?: number } = {},
+  played: { score?: number; time_seconds?: number; errors?: number; walletCredit?: number } = {},
   owner?: WarmupOwner,
   playedSteps?: number[],
 ): WarmupStepDone | null {
@@ -174,7 +174,10 @@ export function stepDoneMessage(
     evening: meta.slot === 'evening' || meta.slot === 'night',
     next: { url: stepUrl(next, meta.slot, meta.track), title: stepTitle(next, lang) },
     afterNext: after ? { url: stepUrl(after, meta.slot, meta.track), title: stepTitle(after, lang) } : null,
-    played: { score: played.score ?? 0, time_seconds: played.time_seconds ?? 0, errors: played.errors ?? 0 },
+    played: {
+      score: played.score ?? 0, time_seconds: played.time_seconds ?? 0, errors: played.errors ?? 0,
+      ...(played.walletCredit !== undefined ? { walletCredit: played.walletCredit } : {}),
+    },
     ...(owner ? { owner } : {}),
     ...(playedSteps !== undefined ? { playedSteps } : {}),
   };

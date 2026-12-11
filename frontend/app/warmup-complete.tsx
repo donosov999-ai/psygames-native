@@ -16,7 +16,7 @@ import { разборПоНавыкам, type Разбор } from '@/src/service
 import { saveWeakSkill } from '@/src/services/weakSkill';
 import { getSessions } from '@/src/services/api';
 import {
-  loadWarmupHistory, computeStreak, brainTodayVerdict, WarmupHistoryEntry,
+  loadWarmupHistory, readHistoryRaw, computeStreak, brainTodayVerdict, WarmupHistoryEntry,
   PlaylistMeta, играПартии, повторСерии, очкиСоЗнаком, серияЗасчитана, серияБезСчёта,
 } from '@/src/services/warmup';
 import { имяШага } from '@/src/services/stepName';
@@ -44,13 +44,21 @@ const ON_GOLD_SOFT = onGradientTextMuted(ON_GOLD);
 const ON_STOPPED = onGradientText(GRADIENT_STOPPED[0], GRADIENT_STOPPED[1]);
 const ON_STOPPED_SOFT = onGradientTextMuted(ON_STOPPED);
 
+function previousComparableBest(history: WarmupHistoryEntry[] | null, meta: PlaylistMeta): number | null {
+  if (!history) return null;
+  const scores = history
+    .filter(h => h.duration_min === meta.duration_min && h.track === meta.track && h.completed)
+    .map(h => h.total_score);
+  return scores.length ? Math.max(...scores) : null;
+}
+
 export default function WarmupComplete() {
   const router = useRouter();
   const { colors } = useTheme();
   const { t, language } = useLanguage();
   const warmup = useWarmup();
   const { profile } = useProfile();
-  const [history, setHistory] = useState<WarmupHistoryEntry[]>([]);
+  const [priorHistory, setPriorHistory] = useState<WarmupHistoryEntry[] | null>(null);
   const [streak, setStreak] = useState(0);
   const [verdict, setVerdict] = useState<{ delta_pct: number; message: string } | null>(null);
   const [persisted, setPersisted] = useState(false);
@@ -149,6 +157,8 @@ export default function WarmupComplete() {
   useEffect(() => {
     (async () => {
       if (!persisted) {
+        // Compare against history before this run adds its own score.
+        setPriorHistory(await readHistoryRaw());
         await warmup.stopWarmup(completed);
         setPersisted(true);
         // Комбо-множитель ×1.5: 3 чистые игры подряд в сессии → бонус токенов сверху
@@ -158,7 +168,6 @@ export default function WarmupComplete() {
         if (c.bonus > 0 && profile?.id) addTokens(profile.id, c.bonus).catch(() => {});
       }
       const h = await loadWarmupHistory();
-      setHistory(h);
       // «Не спится»: ни стрика, ни «Мозга сегодня», ни похода к ИИ — напоминание ниже остаётся.
       const streakVal = безСчёта ? 0 : computeStreak(h);
       setStreak(streakVal);
@@ -222,10 +231,10 @@ export default function WarmupComplete() {
    */
   const uiModel = (() => {
     if (!meta) return { empty: true, emptyText: t('sessionNotFound'), home: t('goHome') };
-    const best = Math.max(0, ...history
-      .filter((h) => h.duration_min === meta.duration_min && h.track === meta.track && h.completed)
-      .map((h) => h.total_score));
-    const pb = !безСчёта && totalScore > 0 && totalScore >= best;
+    const best = previousComparableBest(priorHistory, meta);
+    const pb = !безСчёта && best !== null && totalScore > best;
+    const walletCredit = results.length && results.every(r => r.walletCredit !== undefined)
+      ? results.reduce((sum, r) => sum + (r.walletCredit ?? 0), 0) : 0;
     const поНомеру = results.length > 0 && results.every((r) => r.шаг !== undefined);
     const сыграны = new Set(results.map((r) => r.шаг));
     const doneIds = results.map((r) => r.game_type);
@@ -255,6 +264,7 @@ export default function WarmupComplete() {
           time: `${r.time_seconds.toFixed(1)}${t('secShort')}`,
           // Числом, не «✗N»: знак во Flutter рисуется пустым квадратом, значок ставит оболочка.
           errors: !безСчёта && r.errors > 0 ? r.errors : null,
+          goalMet: безСчёта ? null : r.details?.outcome_goal_met ?? null,
         };
       }),
       skipped: missed.length > 0 ? `${t('skippedNamed')}: ${missed.join(', ')}` : null,
@@ -276,7 +286,8 @@ export default function WarmupComplete() {
       total: безСчёта ? null : {
         label: t('totalScoreLabel'),
         value: String(totalScore),
-        compare: best > 0 ? (pb ? t('bestInCategory') : t('bestScoreN').replace('{n}', String(best))) : null,
+        compare: best !== null && best > 0 && !pb ? t('bestScoreN').replace('{n}', String(best)) : null,
+        walletCredit: walletCredit > 0 ? walletCredit : null,
         combo: combo && combo.bonus > 0
           ? t('comboLine').replace('{n}', String(combo.streakLen)).replace('{b}', String(combo.bonus))
           : null,
@@ -324,13 +335,8 @@ export default function WarmupComplete() {
   }
 
   // Best ever for this duration/track
-  const sameKindBest = Math.max(
-    0,
-    ...history
-      .filter((h) => h.duration_min === meta.duration_min && h.track === meta.track && h.completed)
-      .map((h) => h.total_score)
-  );
-  const isPersonalBest = !безСчёта && totalScore > 0 && totalScore >= sameKindBest;
+  const sameKindBest = previousComparableBest(priorHistory, meta);
+  const isPersonalBest = completed && !безСчёта && sameKindBest !== null && totalScore > sameKindBest;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -375,9 +381,9 @@ export default function WarmupComplete() {
         <View style={[styles.totalCard, { backgroundColor: colors.surface }]}>
           <Text style={[styles.totalLabel, { color: colors.textSecondary }]}>{t('totalScoreLabel')}</Text>
           <Text style={[styles.totalValue, { color: '#fbbf24' }]}>{totalScore}</Text>
-          {sameKindBest > 0 && (
+          {sameKindBest !== null && sameKindBest > 0 && !isPersonalBest && (
             <Text style={[styles.totalCompare, { color: colors.textSecondary }]}>
-              {isPersonalBest ? t('bestInCategory') : t('bestScoreN').replace('{n}', String(sameKindBest))}
+              {t('bestScoreN').replace('{n}', String(sameKindBest))}
             </Text>
           )}
           {combo && combo.bonus > 0 && (

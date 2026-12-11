@@ -442,6 +442,11 @@ class ChromePalette {
 class ChromePilot {
   ChromePilot._();
 
+  static const resultScrim = Color(0x330B1724);
+  static const resultDaySurface = Color(0xFFFFFBF3);
+  static const resultDayReward = Color(0xFF995300);
+  static const resultNightReward = Color(0xFFFFCF74);
+
   /// Already approved jewel/tab/effect shades, centralized unchanged (01.11).
   /// Decorative roles only: never a stimulus, score or game-result signal.
   static const jewelStar = Color(0xFFFFC85B);

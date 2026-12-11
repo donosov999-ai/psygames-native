@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../aurora_glass.dart';
 import '../design_template.dart';
 import '../game_colors.dart';
 
@@ -17,6 +18,7 @@ class AuroraButton extends StatelessWidget {
     this.compact = false,
     this.trailing = false,
     this.wrapLabel = false,
+    this.profileGlass = false,
   });
 
   final String label;
@@ -35,6 +37,9 @@ class AuroraButton extends StatelessWidget {
   /// A caller with a responsive layout can allow long labels to grow the button.
   final bool wrapLabel;
 
+  /// Shared result buttons only; standard Aurora actions keep their own style.
+  final bool profileGlass;
+
   static const regularLabelStyle = TextStyle(
     fontSize: 17,
     fontWeight: FontWeight.w700,
@@ -46,12 +51,22 @@ class AuroraButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final fg = primary ? onAction : auroraToken('text', dark: dark)!;
+    final fg = primary
+        ? (profileGlass ? ChromePalette.of(dark).onPrimary : onAction)
+        : auroraToken('text', dark: dark)!;
+    final radius = BorderRadius.circular(14);
+    final finish = profileGlass
+        ? AuroraGlass.resultAction(context, primary: primary)
+        : null;
     final button = Material(
-      color: primary ? action : auroraToken('surface', dark: dark),
+      color: profileGlass
+          ? Colors.transparent
+          : primary
+          ? action
+          : auroraToken('surface', dark: dark),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: primary
+        borderRadius: radius,
+        side: primary || profileGlass
             ? BorderSide.none
             : BorderSide(color: auroraToken('border', dark: dark)!),
       ),
@@ -95,11 +110,14 @@ class AuroraButton extends StatelessWidget {
         ),
       ),
     );
+    final painted = finish == null
+        ? button
+        : DecoratedBox(decoration: finish, child: button);
     return wrapLabel
         ? ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52),
-            child: button,
+            child: painted,
           )
-        : SizedBox(height: 52, child: button);
+        : SizedBox(height: 52, child: painted);
   }
 }
