@@ -593,6 +593,7 @@ void main() {
         'span': 8,
         'errors': 0,
         'target_lang': 'de',
+        'outcome_goal_met': true,
       });
       expect(
         hud(tester, L.t('level'), '12'),

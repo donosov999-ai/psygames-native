@@ -18,6 +18,7 @@ sealed class GameOutcomeAdapter {
     this.details,
     this.titleKey,
     this.layout = GameOutcomeLayout.screen,
+    this.keepReviewControls = false,
   });
 
   final String? score;
@@ -27,6 +28,9 @@ sealed class GameOutcomeAdapter {
   final Widget? details;
   final Key? titleKey;
   final GameOutcomeLayout layout;
+
+  /// Keep existing review controls (e.g. undo) reachable after defeat.
+  final bool keepReviewControls;
 }
 
 typedef LevelResultUnavailable = ({String message, String? detail});
@@ -66,7 +70,6 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
     this.settingsKey,
     this.settingsLabel,
     this.auto = true,
-    this.keepReviewControls = false,
     this.celebrate = true,
     this.waitForWin = false,
     this.advanceLadder,
@@ -78,6 +81,7 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
     super.details,
     super.titleKey,
     super.layout,
+    super.keepReviewControls,
   }) : assert((playNext == null) != (unavailable == null));
 
   final bool passed;
@@ -91,8 +95,6 @@ final class LevelOutcomeAdapter extends GameOutcomeAdapter {
   final Key? settingsKey;
   final String? settingsLabel;
   final bool auto;
-  /// Keep existing review controls (e.g. undo) reachable after defeat.
-  final bool keepReviewControls;
   final bool celebrate;
 
   /// A provisional victory may render before the ladder confirms its write.
@@ -127,6 +129,7 @@ final class ReportOutcomeAdapter extends GameOutcomeAdapter {
     super.details,
     super.titleKey,
     super.layout,
+    super.keepReviewControls,
   });
 
   final String title;

@@ -246,6 +246,7 @@ class LevelResult extends StatefulWidget {
           titleKey: a.titleKey,
           auto: false,
           layout: a.layout,
+          keepReviewControls: a.keepReviewControls,
         ),
       };
 
@@ -301,6 +302,7 @@ class LevelResult extends StatefulWidget {
     bool settled = true,
     bool personal = true,
     bool celebrate = true,
+    bool keepReviewControls = false,
     GameOutcomeLayout layout = GameOutcomeLayout.screen,
     String? reportTitle,
     String? score,
@@ -323,6 +325,7 @@ class LevelResult extends StatefulWidget {
           playedLevel: playedLevel,
           advanceLadder: ladder,
           celebrate: celebrate,
+          keepReviewControls: keepReviewControls,
           playNext: next,
           score: score,
           metric: metric,
@@ -343,6 +346,7 @@ class LevelResult extends StatefulWidget {
         title: reportTitle ?? (passed || !settled ? L.t('done') : L.t('sameLevelRetry')),
         goalMet: settled ? passed : null,
         layout: layout,
+        keepReviewControls: keepReviewControls,
         score: score,
         metric: metric,
         details: details,

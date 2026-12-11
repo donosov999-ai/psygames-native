@@ -580,6 +580,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       playedLevel: _playedLevel,
       ladder: _ladder,
       celebrate: widget.feedback?.rewards ?? true,
+      keepReviewControls: _undoable,
       score: score,
       next: _won ? _continue : _restart,
       nextLabel: _won
