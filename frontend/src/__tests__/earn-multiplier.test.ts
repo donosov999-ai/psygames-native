@@ -27,6 +27,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { saveSession } from '@/src/services/api';
+import { roundCreditOf } from '@/src/services/roundReceipt';
 import { getTokens, TOKEN_DELTA_CAP } from '@/src/services/tokens';
 import * as cleanRun from '@/src/services/cleanRun';
 import {
@@ -364,8 +365,12 @@ describe('партия доиграна', () => {
     const pid = who();
     (globalThis as any).__psygames_active_profile_id = pid;
     (globalThis as any).__psygames_warmup_active = true;
-    await saveSession({ game_type: 'mahjong', score: 200, time_seconds: 30, errors: 0 });
+    const saved = await saveSession({ game_type: 'mahjong', score: 200, time_seconds: 30, errors: 0 });
     (globalThis as any).__psygames_warmup_active = false;
+    expect(await getTokens(pid)).toBe(10);
+    expect(roundCreditOf(saved)).toBe(10);
+    expect(roundCreditOf({ ...saved })).toBeUndefined();
+    expect(roundCreditOf(await saveSession({ ...saved }))).toBeUndefined();
     expect(await getTokens(pid)).toBe(10);
   });
 

@@ -23,6 +23,45 @@ import 'warmup_progress.dart';
 /// что у веб-моста, на всех языках словаря.
 enum WarmupBridgeChoice { go, skip, stop }
 
+/// One accepted result on one mounted route. A tap releases the same wait
+/// as the timer; neither has its own transition or session write.
+class WarmupResultGate extends ValueNotifier<VoidCallback?> {
+  WarmupResultGate() : super(null);
+
+  bool _disposed = false;
+  Completer<void>? _pending;
+  Timer? _timer;
+  int? walletCredit;
+  bool finalStep = false;
+
+  bool get accepted => _pending != null;
+
+  Future<void> wait(Duration duration, {int? credit, bool last = false}) {
+    if (_disposed) return Future.value();
+    if (_pending case final existing?) return existing.future;
+    final event = _pending = Completer<void>();
+    walletCredit = credit;
+    finalStep = last;
+    void release() {
+      if (_disposed || event.isCompleted) return;
+      _timer?.cancel();
+      value = null;
+      event.complete();
+    }
+    _timer = Timer(duration, release);
+    value = release;
+    return event.future;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    if (_pending case final event? when !event.isCompleted) event.complete();
+    super.dispose();
+  }
+}
+
 /// Сообщение веба `warmupStepDone`.
 class WarmupStepDone {
   const WarmupStepDone({
@@ -34,6 +73,7 @@ class WarmupStepDone {
     this.afterNextTitle,
     this.score = 0,
     this.seconds = 0,
+    this.walletCredit,
     this.owner,
     this.progress,
   });
@@ -51,6 +91,7 @@ class WarmupStepDone {
   /// Что сыграно — как на карточке веб-моста.
   final num score;
   final num seconds;
+  final int? walletCredit;
   final WarmupOwner? owner;
   final WarmupProgress? progress;
 
@@ -78,6 +119,7 @@ class WarmupStepDone {
       afterNextTitle: after is Map ? '${after['title'] ?? ''}' : null,
       score: played is Map && played['score'] is num ? played['score'] as num : 0,
       seconds: played is Map && played['time_seconds'] is num ? played['time_seconds'] as num : 0,
+      walletCredit: played is Map && played['walletCredit'] is int ? played['walletCredit'] as int : null,
     );
   }
 }
@@ -297,10 +339,13 @@ class WarmupStepInfo {
 /// этой рамкой сама; `GameShell` ставит действие рядом с паузой. Пропуск ведёт
 /// туда же, куда веб-⏭ (`skipCurrent`).
 class WarmupSkipScope extends InheritedWidget {
-  const WarmupSkipScope({super.key, required this.onSkip, this.stepInfo, required super.child});
+  const WarmupSkipScope({
+    super.key, required this.onSkip, this.stepInfo, this.continuation, required super.child,
+  });
 
   final VoidCallback onSkip;
   final ValueListenable<WarmupStepInfo?>? stepInfo;
+  final WarmupResultGate? continuation;
 
   static VoidCallback? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WarmupSkipScope>()?.onSkip;
@@ -308,9 +353,13 @@ class WarmupSkipScope extends InheritedWidget {
   static ValueListenable<WarmupStepInfo?>? stepInfoOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WarmupSkipScope>()?.stepInfo;
 
+  static WarmupResultGate? continuationOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WarmupSkipScope>()?.continuation;
+
   @override
   bool updateShouldNotify(WarmupSkipScope oldWidget) =>
-      oldWidget.onSkip != onSkip || oldWidget.stepInfo != stepInfo;
+      oldWidget.onSkip != onSkip || oldWidget.stepInfo != stepInfo ||
+      oldWidget.continuation != continuation;
 }
 
 /// Keep an exercise's own decorative progress until a real workout route is
@@ -341,12 +390,13 @@ class LocalExerciseProgress extends StatelessWidget {
 class WarmupStepFrame extends StatefulWidget {
   const WarmupStepFrame({
     super.key, required this.info, required this.onSkip, required this.child,
-    this.validateSkip, this.onReplace, this.chromeTheme,
+    this.validateSkip, this.onReplace, this.chromeTheme, this.continuation,
   });
 
   /// Optional theme for this step's shared header and actions. The game and
   /// the rest of the app retain their own themes.
   final ThemeData? chromeTheme;
+  final WarmupResultGate? continuation;
 
   /// Metadata is delivered asynchronously; the shell reserves its own slot.
   final ValueListenable<WarmupStepInfo?> info;
@@ -367,7 +417,7 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
   bool _asking = false;
 
   Future<void> _askSkip() async {
-    if (_asking) return;
+    if (_asking || widget.continuation?.accepted == true) return;
     _asking = true;
     final i = widget.info.value;
     final pause = holdGame();
@@ -425,7 +475,10 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
             return theme == null ? dialog : Theme(data: theme, child: dialog);
           },
         );
-        if (!mounted || choice == null || !(widget.validateSkip?.call(i) ?? true)) return;
+        if (!mounted || choice == null || widget.continuation?.accepted == true ||
+            !(widget.validateSkip?.call(i) ?? true)) {
+          return;
+        }
         if (choice == _StepAction.skip) {
           if (await widget.onSkip()) return;
           issue = _StepIssue.skip;
@@ -453,6 +506,7 @@ class _WarmupStepFrameState extends State<WarmupStepFrame> {
         child: WarmupSkipScope(
           onSkip: _askSkip,
           stepInfo: widget.info,
+          continuation: widget.continuation,
           child: widget.child,
         ),
       ),

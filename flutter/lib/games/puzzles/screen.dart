@@ -1011,6 +1011,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
             playedLevel: _dealLevel,
             advanceLadder: _ladder,
             layout: GameOutcomeLayout.inline,
+            keepReviewControls: true,
             score: summary,
             nextKey: const Key('puzzle-retry'),
             playNext: _deal,

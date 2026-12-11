@@ -36,11 +36,16 @@ export async function getTokens(profileId: string): Promise<number> {
 
 export async function addTokens(profileId: string, delta: number): Promise<number> {
   if (!profileId || !delta) return getTokens(profileId);
+  return addTokensConfirmed(profileId, delta).catch(() => getTokens(profileId));
+}
+
+/** For the earning receipt: reject when the wallet write did not commit. */
+export function addTokensConfirmed(profileId: string, delta: number): Promise<number> {
   return editWallet((wallet) => {
     const next = Math.max(0, (wallet[profileId] ?? 0) + Math.round(delta));
     wallet[profileId] = next;
     return { changed: true, value: next };
-  }).catch(() => getTokens(profileId));
+  });
 }
 
 // Сколько токенов даёт сессия: счёт (победа) добавляет, ошибки штрафуют — но НИКОГДА

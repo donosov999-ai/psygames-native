@@ -1,6 +1,20 @@
 {
  "entries": [
   {
+   "version": "2.74.21",
+   "date": "2026-12-11",
+   "en": [
+    "The level defeat screen follows your profile colours, with distinct Retry and Exit buttons.",
+    "Workout results show the game score and earned shop points separately.",
+    "Continue to the next workout exercise directly from the result screen."
+   ],
+   "ru": [
+    "Экран поражения оформлен в цветах профиля. Кнопки «Ещё раз» и «Выйти» легко отличить.",
+    "В итогах зарядки игровой счёт и начисленные очки магазина показаны отдельно.",
+    "После упражнения в зарядке можно перейти к следующему шагу сразу с экрана результата."
+   ]
+  },
+  {
    "version": "2.74.20",
    "date": "2026-12-10",
    "en": [

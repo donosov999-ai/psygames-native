@@ -7,6 +7,15 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.21",
+   "date": "2026-12-11",
+   "items": [
+    "The level defeat screen follows your profile colours, with distinct Retry and Exit buttons.",
+    "Workout results show the game score and earned shop points separately.",
+    "Continue to the next workout exercise directly from the result screen."
+   ]
+  },
+  {
    "version": "v2.74.20",
    "date": "2026-12-10",
    "items": [

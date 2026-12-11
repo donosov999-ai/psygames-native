@@ -271,6 +271,9 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       score: GamePreset.isWarmup || GamePreset.isTransit || (_won && !_countedWin)
           ? '${L.t('hud_correct')}: $_correct/$sprintCorrectToPass · ${L.t('score')}: $_score'
           : score,
+      metric: GamePreset.isWarmup
+          ? OutcomeMetric.correctAnswers(_correct, sprintCorrectToPass)
+          : null,
       details: BossOutcomeLine(_boss),
       next: _again,
       settings: () => setState(_reset),
