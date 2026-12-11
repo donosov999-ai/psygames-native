@@ -11,10 +11,11 @@ import '../synapse/synapse_feed.dart';
 
 /// Identity of one saved personal victory, distinct even on the same board.
 final class SavedLevelWin {
-  const SavedLevelWin({required this.level, required this.stars});
+  const SavedLevelWin({required this.level, required this.stars, this.errors});
 
   final int level;
   final int stars;
+  final int? errors;
 }
 
 /// Лестница уровней игры — перенос хука usePersistentLevel из React-версии.
@@ -360,7 +361,7 @@ class LevelLadder {
         return false;
       }
       if (stillHere()) {
-        final saved = SavedLevelWin(level: before, stars: earned.clamp(1, 3));
+        final saved = SavedLevelWin(level: before, stars: earned.clamp(1, 3), errors: errors);
         _lastSavedWin = saved;
         if (unlocked != null) {
           _lastUnlock = (from: before, to: unlocked, stars: saved.stars);

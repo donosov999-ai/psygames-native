@@ -14,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../games/languages/lang_names.dart';
 import 'app_look.dart';
+import 'arcade_announcer.dart';
 import 'design_template.dart';
 import 'cloud_pilot.dart';
 import 'cloud_settings_screen.dart';
@@ -167,6 +168,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // Чтение — с теми же умолчаниями, что у веба.
   bool get _sound => _s.get(SettingsScreen.sound) != 'false';
+  bool get _announcer => arcadeAnnouncerEnabled(_s);
   bool get _haptic => _s.get(SettingsScreen.haptic) != 'false';
   bool get _music => _s.get(SettingsScreen.music) == 'true';
   bool get _colorblind => _s.get(SettingsScreen.colorblind) == 'true';
@@ -821,6 +823,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ])),
               toggle('music', _music ? Icons.music_note : Icons.music_note_outlined, L.t('music'), _music,
                   (v) => _put(SettingsScreen.music, '$v')),
+              toggle('arcade-announcer', Icons.record_voice_over_outlined,
+                  L.t('settingsArcadeAnnouncer'), _announcer,
+                  (v) => _put(arcadeAnnouncerKey, '$v')),
               toggle('haptic', Icons.vibration, L.t('label_vibration'), _haptic, (v) => _put(SettingsScreen.haptic, '$v')),
               toggle('colorblind', Icons.visibility_outlined, L.t('colorblindMode'), _colorblind,
                   (v) => _put(SettingsScreen.colorblind, '$v'),

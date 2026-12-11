@@ -2569,6 +2569,7 @@
 "setGameIntroDesc":"Tocca le tre carte che formano un SET. Ogni carta ha 4 attributi: colore, forma, riempimento, quantità. Trova una terna in cui ogni attributo è identico su tutte e tre le carte oppure diverso su tutte e tre. Allena la logica visiva.",
 "setHint":"Scegli tre carte che formano un SET",
 "settings":"Impostazioni",
+"settingsArcadeAnnouncer":"Voce dell’annunciatore",
 "settingsCloudBackups":"Cloud e backup",
 "settingsCustomize":"Personalizza la tavolozza",
 "settingsDataSupport":"Dati e assistenza",

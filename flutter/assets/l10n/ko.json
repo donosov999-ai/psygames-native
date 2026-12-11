@@ -2569,6 +2569,7 @@
 "setGameIntroDesc":"SET을 이루는 카드 세 장을 누르세요. 각 카드에는 색, 모양, 음영, 개수 4가지 속성이 있어요. 세 카드에서 각 속성이 모두 같거나 모두 다른 트리플을 찾으세요. 시각 논리를 훈련해요.",
 "setHint":"SET을 이루는 카드 세 장을 고르세요",
 "settings":"설정",
+"settingsArcadeAnnouncer":"아나운서 음성",
 "settingsCloudBackups":"클라우드 및 백업",
 "settingsCustomize":"팔레트 조정",
 "settingsDataSupport":"데이터 및 지원",

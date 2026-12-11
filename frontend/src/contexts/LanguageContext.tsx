@@ -144,6 +144,12 @@ const translations: Translations = {
   pgStudyBackToStartingSets: { ru: "К выбору набора", en: "Back to starting sets" },
   settingsTrainingProfile: { ru: "Режим тренировки", en: "Training profile" },
   settingsSoundHaptics: { ru: "Звук и вибрация", en: "Sound & haptics" },
+  settingsArcadeAnnouncer: {
+    ru: "Голос диктора", en: "Announcer voice", es: "Voz del locutor",
+    de: "Ansagerstimme", zh: "播报员语音", hi: "उद्घोषक की आवाज़",
+    pt: "Voz do narrador", fr: "Voix du commentateur", it: "Voce dell’annunciatore",
+    ja: "アナウンサー音声", ko: "아나운서 음성", ar: "صوت المعلّق",
+  },
   settingsLanguageAccess: { ru: "Язык и доступность", en: "Language & accessibility" },
   settingsCloudBackups: { ru: "Облако и резервные копии", en: "Cloud & backups" },
   settingsHelpAbout: { ru: "Помощь и о приложении", en: "Help & about" },

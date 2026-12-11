@@ -945,6 +945,14 @@ extension _SettingsRedesign on _SettingsScreenState {
       ),
       _settingSwitch(
         context,
+        'arcade-announcer',
+        Icons.record_voice_over_outlined,
+        L.t('settingsArcadeAnnouncer'),
+        _announcer,
+        (v) => _put(arcadeAnnouncerKey, '$v'),
+      ),
+      _settingSwitch(
+        context,
         'haptic',
         Icons.vibration,
         L.t('label_vibration'),

@@ -246,6 +246,9 @@ export default function WarmupComplete() {
     return {
       empty: false,
       completed,
+      announcer: completed && !безСчёта && meta.slot !== 'evening' && meta.slot !== 'night'
+        ? { run: snap.startTime, record: pb }
+        : null,
       hero: {
         emoji: completed ? '🎉' : '⏸',
         title: completed ? t('warmupDoneTitle') : t('warmupStoppedTitle'),

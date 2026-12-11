@@ -2569,6 +2569,7 @@
 "setGameIntroDesc":"Toque nas três cartas que formam um SET. Cada carta tem 4 atributos: cor, forma, preenchimento, quantidade. Encontre um trio em que cada atributo seja idêntico nas três cartas ou todo diferente. Treina a lógica visual.",
 "setHint":"Escolha três cartas que formem um SET",
 "settings":"Ajustes",
+"settingsArcadeAnnouncer":"Voz do narrador",
 "settingsCloudBackups":"Nuvem e backups",
 "settingsCustomize":"Personalizar paleta",
 "settingsDataSupport":"Dados e suporte",

@@ -2569,6 +2569,7 @@
 "setGameIntroDesc":"Touche les trois cartes qui forment un SET. Chaque carte a 4 attributs : couleur, forme, remplissage, nombre. Trouve un triplet où chaque attribut est soit identique sur les trois cartes, soit différent partout. Entraîne la logique visuelle.",
 "setHint":"Choisis trois cartes formant un SET",
 "settings":"Réglages",
+"settingsArcadeAnnouncer":"Voix du commentateur",
 "settingsCloudBackups":"Cloud et sauvegardes",
 "settingsCustomize":"Personnaliser la palette",
 "settingsDataSupport":"Données et assistance",
