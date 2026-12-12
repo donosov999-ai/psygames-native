@@ -61,6 +61,8 @@ EmoTrial makeTrial(Map<Valence, List<String>> words, double Function() rnd) {
 }
 
 /// Что задаёт уровень: объём, окно ответа и темп подачи.
+const int emoRegularMaxLevel = 15;
+
 class EmoLevel {
   const EmoLevel({
     required this.trials,
@@ -81,7 +83,7 @@ class EmoLevel {
   final int isiJitterMs;
 
   static EmoLevel of(int level) {
-    final l = level;
+    final l = min(emoRegularMaxLevel, level);
     return EmoLevel(
       trials: l <= 5 ? 18 : (l <= 10 ? 24 : 30),
       answerWindowMs: max(1400, 3500 - (l - 1) * 150),

@@ -37,6 +37,8 @@ const double flankerGapMin = 4;
 double flankerRowWidthPx(double gapPx) => 4 * 36 + 56 + 4 * gapPx;
 
 /// Что задаёт уровень: объём, окно ответа и разнос. Доли — константы, не ручки.
+const int flankerRegularMaxLevel = 15;
+
 class FlankerLevel {
   const FlankerLevel({
     required this.trials,
@@ -59,7 +61,7 @@ class FlankerLevel {
   final double gapPx;
 
   static FlankerLevel of(int level) {
-    final l = max(1, min(15, level));
+    final l = max(1, min(flankerRegularMaxLevel, level));
     final trials = l <= 5 ? 20 : (l <= 10 ? 26 : 32);
     final windowMs = l <= 5
         ? 3000 - (l - 1) * 200

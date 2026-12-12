@@ -30,6 +30,8 @@ const String simonRedHex = '#ef4444';
 SimonSide correctSide(SimonColor c) => c == SimonColor.blue ? SimonSide.left : SimonSide.right;
 
 /// Что задаёт уровень: объём, окно ответа и темп подачи.
+const int simonRegularMaxLevel = 16;
+
 class SimonLevel {
   const SimonLevel({
     required this.trials,
@@ -51,7 +53,7 @@ class SimonLevel {
   final int preJitterMs;
 
   static SimonLevel of(int level) {
-    final l = level;
+    final l = min(simonRegularMaxLevel, level);
     final trials = l <= 5 ? 16 : (l <= 10 ? 20 : 24);
     return SimonLevel(
       trials: trials,

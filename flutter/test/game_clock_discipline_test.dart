@@ -76,7 +76,6 @@ const _baseline = <String, int>{
   'stop_signal/screen.dart': 4,
   'story_recall/screen.dart': 2,
   'stroop/model.dart': 1,
-  'stroop/screen.dart': 1,
   'stroop_emotional/model.dart': 1,
   'stroop_emotional/screen.dart': 3,
   'sudoku/levels.dart': 1,
