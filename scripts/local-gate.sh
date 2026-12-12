@@ -125,6 +125,9 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
   if has '^flutter/(lib/games/picture_pairs/|tool/sync_picture_pairs_progression\.dart)'; then
     step "Flutter: карта Парных картинок" flutter dart tool/sync_picture_pairs_progression.dart --check
   fi
+  if has '^flutter/(lib/games/(span_hub|corsi|memory_matrix|n_back|picture_pairs|quick_count|spatial_span|targets)/|assets/levels/span-trail\.json|tool/sync_span_trail\.dart)'; then
+    step "Flutter: карта Объёма памяти" flutter dart tool/sync_span_trail.dart --check
+  fi
   if has '^flutter/(lib/(games|shell)/|assets/levels/[^/]+-(trail|ladder-transit)\.json|test/(trail_shell_outcomes|level_transition[^/]*|sudoku_resume|arcade_announcer|level_result|shared_outcome_policy|victory_style)_test\.dart|tool/check_trail_gamification\.sh)'; then
     step "Flutter: общие итоги и переходы троп" flutter bash tool/check_trail_gamification.sh
   fi

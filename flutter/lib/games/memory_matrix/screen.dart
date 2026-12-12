@@ -19,6 +19,7 @@ import '../../shell/preset_cap.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/suite_switch.dart';
+import '../span_hub/trail_seed.dart';
 import 'model.dart';
 
 /// «Матрица памяти» на общем каркасе — перенос `app/games/memory-matrix.tsx` ЦЕЛИКОМ.
@@ -98,7 +99,7 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   @override
   void initState() {
     super.initState();
-    _rng = widget.rng ?? Random().nextDouble;
+    _rng = widget.rng ?? Random(spanTrailSeed()).nextDouble;
     _ladder = LevelLadder(gameId: 'memory_matrix', store: SharedLevelStore(widget.state));
     _bestStreak = int.tryParse(widget.state.get(mmBestStreakKey) ?? '') ?? 0;
     _boot();
@@ -125,7 +126,9 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    if (GamePreset.isPreset) _mode = GamePreset.str('mode', 'static') == 'sequential' ? 'sequential' : 'static';
+    if (GamePreset.isPreset || (GamePreset.isTransit && GamePreset.flag('spanTrail'))) {
+      _mode = GamePreset.str('mode', 'static') == 'sequential' ? 'sequential' : 'static';
+    }
     setState(() {
       _loaded = true;
       _reset();
@@ -235,7 +238,7 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
       unawaited(_answerFeedback.show('board', null, right: false));
     } else {
       unawaited(_answerFeedback.show('board', 'board'));
-      if (g.streak > _bestStreak) {
+      if (!GamePreset.flag('spanTrail') && g.streak > _bestStreak) {
         // Рекорд празднуем, когда он побит, а не в конце партии (веб: bumpBestStreak).
         if (_bestStreak > 0) _beatBest = true;
         _bestStreak = g.streak;

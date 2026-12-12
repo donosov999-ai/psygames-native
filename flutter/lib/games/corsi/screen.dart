@@ -24,6 +24,7 @@ import '../../shell/shared_state.dart';
 import '../../shell/suite_switch.dart';
 import '../counting_common/mode_setup.dart';
 import '../quick_count/screen.dart' show quickCountSetupPreview, quickCountSetupSummary;
+import '../span_hub/trail_seed.dart';
 import 'model.dart';
 
 /// «Кубики Корси» на общем каркасе.
@@ -111,7 +112,10 @@ class _CorsiScreenState extends State<CorsiScreen> {
   @override
   void initState() {
     super.initState();
-    if (!_specialLaunch && widget.state.get(_layoutStoreKey) != 'classic') {
+    if (GamePreset.isTransit && GamePreset.flag('spanTrail')) {
+      _layout = CorsiLayout.values.asNameMap()[GamePreset.str('layout')] ??
+          CorsiLayout.classic;
+    } else if (!_specialLaunch && widget.state.get(_layoutStoreKey) != 'classic') {
       _layout = CorsiLayout.grid;
     }
     _ladder = _ladders[_layout] = _makeLadder(_layout);
@@ -175,7 +179,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
               reverse: GamePreset.str('mode', 'forward') == 'backward',
             ),
           )
-        : CorsiGame(level: _ladder.level);
+        : CorsiGame(level: _ladder.level, rnd: Random(spanTrailSeed()));
     _phase = Phase.ready;
     _feedback = Feedback.none;
     _lit = null;
@@ -247,7 +251,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
     if (won) {
       // Рекорд — по ходу, как веб `bumpPersonalBest`: «дошёл дальше, чем когда-либо» видно сразу.
       // Пробный заход в рекорд не идёт (веб: `roundCounts` = … && !practiceRef): партия не записывается никуда.
-      if (!_practice.now && g.span > (_bestSpan ?? 0)) {
+      if (!_practice.now && !GamePreset.flag('spanTrail') && g.span > (_bestSpan ?? 0)) {
         _bestSpan = g.span;
         widget.state.set(_bestKey, '${g.span}');
       }

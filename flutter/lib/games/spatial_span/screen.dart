@@ -18,6 +18,7 @@ import '../../shell/level_rules.dart';
 import '../../shell/practice_run.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../span_hub/trail_seed.dart';
 import 'model.dart';
 
 /// «ПРОСТРАНСТВЕННЫЙ РЯД» — экран на общем каркасе.
@@ -83,7 +84,7 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
     if (!mounted) return;
     setState(() {
       _ready = true;
-      _game = SpatialSpanGame(level: _ladder.level, random: widget.random);
+      _game = SpatialSpanGame(level: _ladder.level, random: widget.random ?? math.Random(spanTrailSeed()));
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (spatial-span.tsx:263;
     // отчёт Дениса 01.10.2026: «каждое упражнение надо вручную»). Один раз, после загрузки уровня.
@@ -100,7 +101,7 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
       _settled = false;
       _counted = false;
       LessonUsed.reset();
-      _game = SpatialSpanGame(level: _ladder.level, random: widget.random);
+      _game = SpatialSpanGame(level: _ladder.level, random: widget.random ?? math.Random(spanTrailSeed()));
       _phase = Phase.ready;
       _lit = -1;
       _lastAnswer = null;

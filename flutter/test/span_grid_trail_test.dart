@@ -1,0 +1,534 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/corsi/screen.dart';
+import 'package:psygames_flutter/games/memory_matrix/model.dart';
+import 'package:psygames_flutter/games/memory_matrix/screen.dart';
+import 'package:psygames_flutter/games/picture_pairs/model.dart';
+import 'package:psygames_flutter/games/picture_pairs/screen.dart';
+import 'package:psygames_flutter/games/quick_count/model.dart' as quick;
+import 'package:psygames_flutter/games/quick_count/screen.dart';
+import 'package:psygames_flutter/shell/resume_store.dart';
+import 'package:psygames_flutter/games/span_hub/trail_map.g.dart';
+import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
+import 'package:psygames_flutter/games/span_hub/trail_sources.dart';
+import 'package:psygames_flutter/games/targets/model.dart';
+import 'package:psygames_flutter/games/targets/screen.dart';
+import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/answer_feedback.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _VoiceSpy implements ArcadeVoicePlayer {
+  final cues = <ArcadeCue>[];
+
+  @override
+  Future<void> play(
+    ArcadeCue cue,
+    double volume,
+    bool Function() current,
+  ) async {
+    if (current()) cues.add(cue);
+  }
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
+void main() {
+  setUpAll(() async => L.load('ru'));
+
+  test(
+    'the published map opens each selected task once and appends new tasks',
+    () {
+      final catalog = spanTrailSources();
+      var sameGame = 0;
+      String? lastGame;
+      for (final step in spanTrailSteps) {
+        final game = Uri.parse(step.route).path;
+        sameGame = game == lastGame ? sameGame + 1 : 1;
+        expect(sameGame, lessThanOrEqualTo(3), reason: step.id);
+        lastGame = game;
+      }
+      expect(spanTrailSteps.map((step) => step.id), spanTrailMap);
+      expect(spanTrailMap.skip(110), ['targets/field/1', 'targets/joker/1']);
+      expect(spanTrailMap.take(6), [
+        'matrix/static/1',
+        'matrix/static/2',
+        'matrix/static/3',
+        'corsi/grid/1',
+        'corsi/grid/2',
+        'corsi/grid/3',
+      ]);
+      expect(planSpanTrail(catalog, published: spanTrailMap), spanTrailMap);
+      final matrix = catalog['matrix/static']!;
+      matrix.add(
+        const SpanTrailStep(
+          'matrix/static/19',
+          '/games/memory-matrix?spanTrail=1',
+          19,
+          'memoryMatrix',
+          'label_mode_static',
+        ),
+      );
+      final updated = planSpanTrail(catalog, published: spanTrailMap);
+      expect(updated, [...spanTrailMap, 'matrix/static/19']);
+      expect(planSpanTrail(catalog, published: updated), updated);
+      matrix.removeAt(0);
+      expect(
+        () => planSpanTrail(catalog, published: updated),
+        throwsStateError,
+      );
+    },
+  );
+
+  testWidgets('a real Matrix win from the hub advances only the trail', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_memory_matrix_level_nzt48': '21',
+    });
+    final state = await SharedState.open();
+    final previousResolver = LevelTransition.resolve;
+    final previousDelay = LevelTransition.closeDelay;
+    final previousClock = gameWallMs;
+    addTearDown(() {
+      GamePreset.clear();
+      LevelTransition.resolve = previousResolver;
+      LevelTransition.closeDelay = previousDelay;
+      gameWallMs = previousClock;
+    });
+    LevelTransition.closeDelay = const Duration(milliseconds: 10);
+    LevelTransition.resolve = (route) {
+      expect(Uri.parse(route).path, '/games/memory-matrix');
+      return (state) => MemoryMatrixScreen(state: state);
+    };
+    gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
+    await tester.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('span-trail-start')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(GamePreset.str('spanTrailTask'), 'matrix/static/1');
+    expect(GamePreset.num('lvl', 0), 1);
+
+    Set<int> lit() => {
+      for (final cell in tester.widgetList<MatrixCellView>(
+        find.byType(MatrixCellView),
+      ))
+        if (cell.keyPrefix == 'mm-cell-' && cell.state == MmCellState.lit)
+          cell.index,
+    };
+    String? caption() =>
+        tester.widget<Text>(find.byKey(const Key('mm-caption'))).data;
+    Future<void> waitFor(bool Function() condition) async {
+      for (var t = 0; t < 160 && !condition(); t++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(condition(), isTrue);
+    }
+
+    for (var round = 1; round <= mmTotalRounds; round++) {
+      await waitFor(() => lit().isNotEmpty);
+      final shown = lit();
+      await waitFor(() => caption() == L.t('matrixRecall'));
+      for (final cell in shown) {
+        await tester.tap(find.byKey(Key('mm-cell-$cell')));
+        await tester.pump();
+      }
+      await tester.pump(const Duration(milliseconds: mmFeedbackMs + 20));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(SpanTrailScreen), findsOneWidget);
+    expect(state.get('psygames_span_grid_trail_level_nzt48'), '2');
+    expect(state.get('psygames_memory_matrix_level_nzt48'), '21');
+    expect(state.get(mmBestStreakKey), isNull);
+  });
+
+  testWidgets('Picture Pairs resumes collected groups inside the hub trail', (
+    tester,
+  ) async {
+    final index = spanTrailMap.indexOf('picture-pairs/pictures/2/1');
+    SharedPreferences.setMockInitialValues({
+      'psygames_span_grid_trail_level_nzt48': '${index + 1}',
+    });
+    final state = await SharedState.open();
+    final step = spanTrailSteps[index];
+    final game = PairsGame.common(step.level, Random(12));
+    final symbol = game.cards.first.symbol;
+    for (final card in game.cards.where((card) => card.symbol == symbol)) {
+      card.matched = true;
+    }
+    game.moves = 1;
+    final resume = ResumeStore(
+      state,
+      'span_grid_picture-pairs_pictures_2_1',
+      pairsResumeVersion,
+    );
+    await resume.save(pairsSnapshot(game, free: false, score: 0, elapsed: 2));
+    final previous = LevelTransition.resolve;
+    addTearDown(() {
+      GamePreset.clear();
+      LevelTransition.resolve = previous;
+    });
+    LevelTransition.resolve = (route) {
+      expect(Uri.parse(route).path, '/games/picture-pairs');
+      return (state) => PicturePairsScreen(
+        state: state,
+        theme: PairsTheme(
+          sprites: List.filled(12, 'assets/pairs/brain/0.webp'),
+          back: Colors.blue,
+          icon: Icons.circle,
+        ),
+      );
+    };
+    await tester.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('span-trail-start')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(GamePreset.str('spanTrailTask'), step.id);
+    final cards = tester
+        .widgetList<PairCardView>(find.byType(PairCardView))
+        .toList();
+    expect(
+      cards.map((card) => card.card.symbol),
+      game.cards.map((card) => card.symbol),
+    );
+    expect(cards.where((card) => card.faceUp), hasLength(2));
+    Navigator.of(tester.element(find.byType(PicturePairsScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(state.get('psygames_span_grid_trail_level_nzt48'), '${index + 1}');
+    expect(resume.peek()?['moves'], 1);
+  });
+
+  testWidgets('Quick Count opens its grid and only the hub earns the result', (
+    t,
+  ) async {
+    const level = 'psygames_span_grid_trail_level_nzt48';
+    const personal = 'psygames_quick_count_level_nzt48';
+    final position = spanTrailMap.indexOf('quick-count/grid/1') + 1;
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': 'nzt48',
+      level: '$position',
+      personal: '21',
+    });
+    final state = await SharedState.open();
+    final previous = LevelTransition.resolve;
+    final oldDelay = LevelTransition.closeDelay;
+    addTearDown(() {
+      GamePreset.clear();
+      LevelTransition.resolve = previous;
+      LevelTransition.closeDelay = oldDelay;
+    });
+    LevelTransition.closeDelay = const Duration(milliseconds: 900);
+    LevelTransition.resolve = (route) {
+      expect(Uri.parse(route).path, '/games/quick-count');
+      return (state) => QuickCountScreen(state: state);
+    };
+    final settings = quick.levelParams(1);
+    await t.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('span-trail-start')));
+    await t.pump();
+    for (
+      var i = 0;
+      i < 10 && find.byKey(const Key('точка0')).evaluate().isEmpty;
+      i++
+    ) {
+      await t.pump(const Duration(milliseconds: 30));
+    }
+    expect(GamePreset.num('lvl', 0), 1);
+    expect(find.byKey(const Key('quick-count-cell-8')), findsOneWidget);
+    expect(find.byKey(const Key('quick-count-cell-9')), findsNothing);
+    final dots = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('точка'),
+    );
+    for (var round = 0; round < quick.trialsPerRound; round++) {
+      final count = dots.evaluate().length;
+      expect(count, inInclusiveRange(settings.minN, settings.maxN));
+      await t.pump(Duration(milliseconds: settings.exposureMs + 10));
+      if (settings.holdMs > 0) {
+        await t.pump(Duration(milliseconds: settings.holdMs + 10));
+      }
+      await t.tap(find.byKey(Key('ответ$count')));
+      await t.pump();
+      await t.pump(AnswerFeedback.hold);
+      await t.pump();
+    }
+    final result = t.widget<LevelResult>(find.byType(LevelResult).first);
+    expect(result.report?.goalMet, isTrue);
+    await t.pump(const Duration(milliseconds: 950));
+    await t.pumpAndSettle();
+    expect(state.get(level), '${position + 1}');
+    expect(state.get(personal), '21');
+    expect(state.get('psygames_quick_count_stars_nzt48'), isNull);
+  });
+
+  for (final layout in CorsiLayout.values) {
+    testWidgets('trail opens the scheduled Corsi layout: ${layout.name}', (
+      tester,
+    ) async {
+      final index = spanTrailMap.indexOf('corsi/${layout.name}/1');
+      SharedPreferences.setMockInitialValues({
+        'psygames_span_grid_trail_level_nzt48': '${index + 1}',
+        'psygames_corsi_layout_nzt48': layout == CorsiLayout.grid
+            ? 'classic'
+            : 'grid',
+      });
+      final state = await SharedState.open();
+      final previous = LevelTransition.resolve;
+      addTearDown(() {
+        GamePreset.clear();
+        LevelTransition.resolve = previous;
+      });
+      LevelTransition.resolve = (_) =>
+          (state) => CorsiScreen(state: state);
+      await tester.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('span-trail-start')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(
+        tester.widget<CorsiBoardView>(find.byType(CorsiBoardView)).layout,
+        layout,
+      );
+      Navigator.of(tester.element(find.byType(CorsiScreen))).pop();
+      await tester.pumpAndSettle();
+    });
+  }
+
+  testWidgets('Targets field and joker use the shared win, loss and replay', (
+    t,
+  ) async {
+    const level = 'psygames_span_grid_trail_level_nzt48';
+    const stars = 'psygames_span_grid_trail_stars_nzt48';
+    const mine = 'psygames_targets_level_nzt48';
+    const mineStars = 'psygames_targets_stars_nzt48';
+    const map = Key('level-advance-trail');
+    final position = spanTrailMap.indexOf('targets/field/1') + 1;
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': 'nzt48',
+      'psygames_arcade_announcer_enabled': 'true',
+      'psygames_sound_enabled': 'true',
+      level: '$position',
+      mine: '9',
+      mineStars: '{"7":3}',
+    });
+    final state = await SharedState.open();
+    final voice = _VoiceSpy();
+    List<ArcadeCue> outcomes() => voice.cues
+        .where(
+          (cue) => cue == ArcadeCue.playerWins || cue == ArcadeCue.roundLost,
+        )
+        .toList();
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final previous = LevelTransition.resolve;
+    final closeDelay = LevelTransition.closeDelay;
+    final effects = LevelResult.effects;
+    addTearDown(() {
+      GamePreset.clear();
+      LevelTransition.resolve = previous;
+      LevelTransition.closeDelay = closeDelay;
+      LevelResult.effects = effects;
+    });
+    LevelResult.effects = true;
+    LevelTransition.closeDelay = const Duration(milliseconds: 900);
+    LevelTransition.resolve = (route) {
+      expect(Uri.parse(route).path, '/games/targets');
+      return (state) => TargetsScreen(
+        state: state,
+        clock: () => t.binding.clock.now().millisecondsSinceEpoch,
+      );
+    };
+    await t.pumpWidget(
+      ArcadeAnnouncerHost(
+        state: state,
+        player: voice,
+        child: MaterialApp(home: SpanTrailScreen(state: state)),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    List<TargetsShape> shapes() =>
+        t.widgetList<TargetsShape>(find.byType(TargetsShape)).toList();
+    Future<List<String>> start(String mode) async {
+      await t.tap(find.byKey(const Key('span-trail-start')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 510));
+      expect(GamePreset.str('mode'), mode);
+      expect(GamePreset.num('lvl', 0), 1);
+      expect(shapes(), hasLength(3));
+      return shapes().map((shape) => shape.color).toList();
+    }
+
+    Future<void> play({required bool joker, required bool correct}) async {
+      String? last;
+      for (var i = 0; i < roundsPerLevel; i++) {
+        final active = shapes();
+        final circle = active.singleWhere((s) => s.round).color;
+        final squares = active.where((s) => !s.round).map((s) => s.color);
+        final colors = [circle, ...squares];
+        final isTarget = joker
+            ? squares.contains(last)
+            : colors.toSet().length != colors.length;
+        last = circle;
+        if (isTarget == correct) {
+          await t.tap(find.byKey(const Key('targets-press')));
+          await t.pump();
+        } else {
+          await t.pump(Duration(milliseconds: TargetsLevel.of(1).delayMs));
+        }
+        await t.pump(const Duration(milliseconds: targetsFeedbackMs));
+        if (find.byType(LevelResult).evaluate().isNotEmpty) break;
+        await t.pump(const Duration(milliseconds: targetsGapMs));
+      }
+      final result = t.widget<LevelResult>(find.byType(LevelResult).first);
+      expect(result.report?.goalMet, correct);
+    }
+
+    final opening = await start('field');
+    await play(joker: false, correct: false);
+    expect(outcomes(), isEmpty);
+    await t.pump(const Duration(milliseconds: 940));
+    await t.pumpAndSettle();
+    expect(state.get(level), '$position');
+    expect(state.get(stars), isNull);
+    expect(find.byKey(map), findsNothing);
+    expect(outcomes(), [ArcadeCue.roundLost]);
+
+    expect(await start('field'), opening);
+    await play(joker: false, correct: true);
+    expect(outcomes(), [ArcadeCue.roundLost]);
+    for (var i = 0; i < 30 && find.byKey(map).evaluate().isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    expect(find.byKey(map), findsOneWidget);
+    expect(outcomes(), [ArcadeCue.roundLost, ArcadeCue.playerWins]);
+    for (var i = 0; i < 150 && find.byKey(map).evaluate().isNotEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    expect(
+      find.byKey(map),
+      findsNothing,
+      reason: 'arrival returns to the hub trail',
+    );
+    await t.pumpAndSettle();
+    expect(state.get(level), '${position + 1}');
+    expect(state.get(stars), contains('"$position":3'));
+
+    await start('joker');
+    await play(joker: true, correct: true);
+    await t.pump(const Duration(milliseconds: 940));
+    await t.pumpAndSettle();
+    expect(state.get(level), '${position + 2}');
+    expect(state.get(stars), contains('"${position + 1}":3'));
+    expect(
+      find.byKey(map),
+      findsNothing,
+      reason: 'last stage must never unlock a phantom level',
+    );
+    expect(outcomes(), [
+      ArcadeCue.roundLost,
+      ArcadeCue.playerWins,
+      ArcadeCue.playerWins,
+    ]);
+    expect(state.get(mine), '9');
+    expect(state.get(mineStars), '{"7":3}');
+  });
+
+  testWidgets(
+    'Joker resumes the exact stimulus, previous circle and remaining time',
+    (t) async {
+      const level = 'psygames_span_grid_trail_level_nzt48';
+      const resumeId = 'span_grid_targets_joker_1';
+      final position = spanTrailMap.indexOf('targets/joker/1') + 1;
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': 'nzt48',
+        level: '$position',
+      });
+      final state = await SharedState.open();
+      final saved = ResumeStore(state, resumeId, 1);
+      final previous = LevelTransition.resolve;
+      addTearDown(() {
+        GamePreset.clear();
+        LevelTransition.resolve = previous;
+      });
+      LevelTransition.resolve = (_) =>
+          (state) => TargetsScreen(
+            state: state,
+            clock: () => t.binding.clock.now().millisecondsSinceEpoch,
+          );
+      final start = find.byKey(const Key('span-trail-start'));
+      const prevKey = Key('targets-prev-circle');
+      List<String> shapes() => t
+          .widgetList<TargetsShape>(find.byType(TargetsShape))
+          .map((shape) => shape.color)
+          .toList();
+      Color? previousCircle() =>
+          (t.widget<Container>(find.byKey(prevKey)).decoration as BoxDecoration)
+              .color;
+
+      await t.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+      await t.pumpAndSettle();
+      await t.tap(start);
+      await t.pump();
+      for (var i = 0; i < 20 && shapes().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      expect(shapes(), hasLength(3));
+      await t.pump(Duration(milliseconds: TargetsLevel.of(1).delayMs));
+      for (var i = 0; i < 15 && find.byKey(prevKey).evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 30));
+      }
+      expect(find.byKey(prevKey), findsOneWidget);
+      await t.pump(const Duration(milliseconds: 400));
+      final active = shapes();
+      final previousColor = previousCircle();
+      Navigator.of(t.element(find.byType(TargetsScreen))).pop();
+      await t.pumpAndSettle();
+
+      final snapshot = saved.peek()!;
+      expect(snapshot['responses'], [
+        null,
+      ], reason: 'the first hold is already accepted');
+      final elapsed = snapshot['stimulusMs'] as int;
+      expect(elapsed, inInclusiveRange(400, 900));
+      expect(
+        state.get(level),
+        '$position',
+        reason: 'leaving does not complete the task',
+      );
+      await t.pump(const Duration(seconds: 9));
+      await t.tap(start);
+      await t.pump();
+      for (var i = 0; i < 20 && find.byKey(prevKey).evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      expect(shapes(), active);
+      expect(previousCircle(), previousColor);
+      expect(saved.peek()?['responses'], [null]);
+      // At the original deadline, the resumed stimulus ends; time off route
+      // neither consumes the response window nor grants a fresh full one.
+      await t.pump(
+        Duration(milliseconds: TargetsLevel.of(1).delayMs - elapsed + 40),
+      );
+      expect((saved.peek()?['responses'] as List), hasLength(2));
+      expect(state.get(level), '$position');
+    },
+  );
+}

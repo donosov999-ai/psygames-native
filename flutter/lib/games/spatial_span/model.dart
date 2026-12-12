@@ -13,6 +13,9 @@ library;
 
 import 'dart:math' as math;
 
+/// Standard levels selected for the shared memory trail.
+const spatialSpanTrailLevels = [1, 2, 3, 4, 6, 11, 12, 13, 14];
+
 /// Верх объёма и скорости: выше него прежние оси не двигаются, растёт только задержка.
 ///
 /// ⚠️ Замер 11.09.2026: без третьей оси прогон `levelParams` на L1…L60 давал 46 пар одинаковых

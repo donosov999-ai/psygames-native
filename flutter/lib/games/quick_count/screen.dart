@@ -22,6 +22,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../counting_common/mode_setup.dart';
+import '../span_hub/trail_seed.dart';
 import 'model.dart';
 
 /// «Быстрый счёт» на общем каркасе: точки вспыхивают, надо назвать сколько.
@@ -89,7 +90,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
   @override
   void initState() {
     super.initState();
-    _rnd = widget.rnd ?? math.Random();
+    _rnd = widget.rnd ?? math.Random(spanTrailSeed());
     // Потолка нет (правило Дениса 06.09): выше 41-го — две вспышки, см. model.dart.
     _ladder = LevelLadder(gameId: 'quick_count', store: SharedLevelStore(widget.state), maxLevel: 999);
     _boot();

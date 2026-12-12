@@ -111,8 +111,16 @@ class PairsTheme {
 
 class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBindingObserver {
   late LevelLadder _ladder;
-  // The maps share the profile level and stars, but not the saved deck rules.
-  late final ResumeStore _resume = ResumeStore(widget.state, pairsProgressionResumeId, pairsResumeVersion);
+  // A trail snapshot is keyed by task identity, never by its mutable position.
+  late final bool _trailAttempt = GamePreset.isTransit &&
+      GamePreset.flag('spanTrail') && GamePreset.str('spanTrailTask').isNotEmpty;
+  late final ResumeStore _resume = ResumeStore(
+    widget.state,
+    _trailAttempt
+        ? 'span_grid_${GamePreset.str('spanTrailTask').replaceAll('/', '_')}'
+        : pairsProgressionResumeId,
+    pairsResumeVersion,
+  );
   late final ResumeStore _legacyResume = ResumeStore(widget.state, pairsGameId, pairsResumeVersion);
   bool _savedLegacy = false;
   bool _playingLegacy = false;
@@ -188,6 +196,9 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
 
   late final SessionLaunch _sessionLaunch;
   late final bool _personal = showPersonalGameHome(true);
+  bool get _keepsResume => _personal || _trailAttempt;
+  bool get _usesAuthoredBoards =>
+      _personal || (GamePreset.isTransit && GamePreset.flag('spanTrail'));
 
   @override
   void initState() {
@@ -236,7 +247,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     final kidsStep = int.tryParse(widget.state.get(_kidsKey) ?? '') ?? 0;
     _kidsStep = kidsStep.clamp(0, pairsKidsSteps.length - 1);
     // Шаг зарядки старую партию не поднимает: он сам начинает свежий раунд (как в вебе).
-    final saved = _personal ? _resume.peek() : null;
+    final saved = _keepsResume ? _resume.peek() : null;
     if (!mounted) return;
     final current = pairsRestore(saved, rnd: _rnd, common: true);
     final old = _personal && current == null
@@ -341,7 +352,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                     deck: pairsKidsDeck(pairsKidsSteps[_kidsPlayedStep], _rnd),
                     rnd: _rnd,
                   )
-                : _personal
+                : _usesAuthoredBoards
                     ? PairsGame.common(_ladder.level, _rnd)
                     : PairsGame(level: _ladder.level, rnd: _rnd);
     _kidsStars = null;
@@ -395,7 +406,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   /// Партия изменилась — отложенная запись перезаводится. На игровых часах: на паузе
   /// запись ждёт, а уход в фон и снос экрана дописывают партию сразу.
   void _changed() {
-    if (!_personal) return;
+    if (!_keepsResume) return;
     _saveTimer?.cancel();
     _saveTimer = gameTimeout(pairsResumeDebounce, _flush);
   }
@@ -407,14 +418,14 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     _saveTimer = null;
     final g = _game;
     // Дуэль и «Малыши» — нативные режимы, у веб-снимка (PairsResume) для них нет формы.
-    if (!_personal || g == null || _phase != Phase.play || _duelMode || _kidsMode) return;
+    if (!_keepsResume || g == null || _phase != Phase.play || _duelMode || _kidsMode) return;
     if (g.moves == 0 && g.matchedGroups == 0 && g.errors == 0) return;
     // Счёт цепочки уровней копит веб; нативная партия считает уровень сама — 0.
     unawaited(_playingResume.save(pairsSnapshot(g, free: _free, score: 0, elapsed: _elapsed)));
   }
 
   void _clearPersonalResume() {
-    if (_personal && !_kidsMode && !_duelMode) unawaited(_playingResume.clear());
+    if (_keepsResume && !_kidsMode && !_duelMode) unawaited(_playingResume.clear());
   }
 
   void _startClock() {

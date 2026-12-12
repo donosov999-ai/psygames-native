@@ -59,9 +59,11 @@ Map<String, String> _declaredTargets() {
 void main() {
   for (final f in _files) {
     final name = f.uri.pathSegments.last;
-    final host = name.startsWith('sudoku-')
-        ? 'sudoku'
-        : name.replaceAll('.json', '').replaceAll('-', '_');
+    final host = switch (name) {
+      'span-trail.json' => 'span_hub',
+      final name when name.startsWith('sudoku-') => 'sudoku',
+      _ => name.replaceAll('.json', '').replaceAll('-', '_'),
+    };
     test('$name uses the shared transition controller', () {
       final directory = Directory('lib/games/$host');
       expect(directory.existsSync(), isTrue, reason: 'Unregistered trail host: $host');

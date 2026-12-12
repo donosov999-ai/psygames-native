@@ -1,5 +1,8 @@
 import 'dart:math';
 
+/// Standard levels selected for the shared memory trail.
+const corsiTrailLevels = [1, 2, 3, 4, 6, 7, 9, 10, 12];
+
 /// «Кубики Корси» — классический тест зрительно-пространственного объёма.
 ///
 /// Правила перенесены из `frontend/app/games/corsi.tsx` и сверены с эталонами,

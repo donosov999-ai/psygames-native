@@ -1,4 +1,4 @@
-/// «Мишени» — десятый экран раздела «Конфликт внимания» на Flutter.
+/// «Мишени» в разделе «Объём памяти».
 ///
 /// 🔴 ЛЕСТНИЦА ЗДЕСЬ ИДЁТ ВНУТРИ ПАРТИИ. Каждые десять раундов уровень растёт
 /// прямо по ходу игры, и достигнутое сохраняется сразу (`pick`), а не в конце:
@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/preset_cap.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/demo_lesson.dart';
@@ -27,10 +28,12 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/resume_store.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/reaction_answer.dart';
 import '../../shell/tap_latency.dart' show measureStimulusFrame;
+import '../span_hub/trail_seed.dart';
 import 'model.dart';
 
 enum TargetsPhase { ready, playing, settling, checkpoint, done }
@@ -65,29 +68,41 @@ class TargetsScreen extends StatefulWidget {
   State<TargetsScreen> createState() => _TargetsScreenState();
 }
 
-class _TargetsScreenState extends State<TargetsScreen> {
+class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserver {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
   TargetsGame? _game;
   TargetsPhase _phase = TargetsPhase.ready;
   TargetsOutcome? _flash;
-  Timer? _timer;
+  GameTimer? _timer;
   String? _prevCircle;
   int _startedAt = 0;
   int _completedLevel = 0;
   int _levelErrorsAtStart = 0;
   int? _checkpointStartedAt;
   bool _counted = false;
+  bool _trailLeaving = false;
+  late final int? _trailSeed = spanTrailSeed();
+  late final _profile = widget.state.activeProfile;
+  late final ResumeStore? _trailResume = _trailSeed == null ? null : ResumeStore(
+    widget.state,
+    'span_grid_${GamePreset.str('spanTrailTask').replaceAll('/', '_')}',
+    1,
+  );
+  final _trailResponses = <int?>[];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ladder = LevelLadder(gameId: 'targets', store: SharedLevelStore(widget.state), maxLevel: targetsMaxLevel);
     _boot();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _flushTrail();
     _timer?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
@@ -98,10 +113,73 @@ class _TargetsScreenState extends State<TargetsScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (targetsAutostart || GamePreset.autostart) _start();
+    if (targetsAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
   }
 
-  int _now() => widget.clock?.call() ?? DateTime.now().millisecondsSinceEpoch;
+  int _now() => widget.clock?.call() ?? gameNow();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _flushTrail();
+  }
+
+  void _flushTrail() {
+    final store = _trailResume;
+    final game = _game;
+    if (_trailLeaving || store == null || game == null || _phase != TargetsPhase.playing ||
+        widget.state.activeProfile != _profile || game.over ||
+        _trailResponses.length >= roundsPerLevel) {
+      return;
+    }
+    unawaited(store.save({
+      'responses': [..._trailResponses],
+      'elapsedMs': max(0, _now() - _startedAt),
+      if (game.live) 'stimulusMs': game.stimulusElapsedMs,
+      'lesson': LessonUsed.inRound,
+    }).onError((Object _, StackTrace _) {}));
+  }
+
+  void _leaveTrail() {
+    if (_trailResume == null || _trailLeaving) return;
+    _flushTrail();
+    _trailLeaving = true;
+    // Navigator disposes the screen after its exit animation, not at pop.
+    // The disappearing board must not spend any more of the player's time.
+    _timer?.cancel();
+  }
+
+  bool _restoreTrail() {
+    final saved = _trailResume?.peek();
+    final g = _game!;
+    if (saved == null) return false;
+    try {
+      final responses = (saved['responses'] as List).cast<int?>().toList();
+      final elapsed = saved['elapsedMs'] as int;
+      final active = saved['stimulusMs'] as int?;
+      if (elapsed < 0 || (active != null && (active < 0 || active > g.params.delayMs))) {
+        throw const FormatException('Invalid Targets trail clock');
+      }
+      g.restoreTrailResponses(responses);
+      _trailResponses.addAll(responses);
+      if (saved['lesson'] == true) LessonUsed.mark();
+      _startedAt = _now() - elapsed;
+      setState(() => _phase = TargetsPhase.playing);
+      if (active == null) {
+        _timer = gameTimeout(const Duration(milliseconds: targetsGapMs), _round);
+      } else {
+        _showRound(elapsedMs: active);
+      }
+      return true;
+    } on FormatException {
+      setState(_reset);
+      return false;
+    } on TypeError {
+      setState(_reset);
+      return false;
+    }
+  }
 
   /// Режим из адреса — как веб (`str('mode', 'field')`); неизвестное имя — режим экрана; потом —
   /// выбор на настройке.
@@ -125,7 +203,15 @@ class _TargetsScreenState extends State<TargetsScreen> {
 
   void _reset() {
     _timer?.cancel();
-    _game = TargetsGame(startLevel: _startLevel(), mode: _mode, rnd: widget.rnd, nowMs: widget.clock);
+    final seed = _trailSeed;
+    _game = TargetsGame(
+      startLevel: _startLevel(),
+      mode: _mode,
+      singleLevel: seed != null,
+      rnd: seed == null ? widget.rnd : Random(seed),
+      nowMs: _now,
+    );
+    _trailResponses.clear();
     _phase = TargetsPhase.ready;
     _flash = null;
     _prevCircle = null;
@@ -140,41 +226,50 @@ class _TargetsScreenState extends State<TargetsScreen> {
       _phase = TargetsPhase.playing;
       _flash = null;
     });
-    _timer = Timer(const Duration(milliseconds: targetsFirstGapMs), _round);
+    _timer = gameTimeout(const Duration(milliseconds: targetsFirstGapMs), _round);
   }
 
-  void _round() {
+  void _round() => _showRound();
+
+  void _showRound({int elapsedMs = 0}) {
     if (!mounted || _phase != TargetsPhase.playing) return;
     final g = _game!;
     // Цвет круга ПРОШЛОГО раунда показывается в «Джокере» — он и есть то, что
     // надо удержать. Снимаем его ДО нового раунда, иначе подсказка показывала бы
     // текущий круг, и удерживать стало бы нечего.
     _prevCircle = g.current?.circle;
-    if (!g.nextRound()) {
+    if (!g.nextRound(elapsedMs: elapsedMs)) {
       _finish();
       return;
     }
     setState(() {});
     // Замер: отметка показа уже поставлена в nextRound(), меряем до кадра.
     measureStimulusFrame('Flutter/Targets');
-    _timer = Timer(Duration(milliseconds: g.params.delayMs), () {
+    _timer = gameTimeout(Duration(milliseconds: g.params.delayMs - elapsedMs), () {
       if (!mounted || _phase != TargetsPhase.playing) return;
       _after(g.timeout());
     });
+    _flushTrail();
   }
 
   void _tap() {
     if (_phase != TargetsPhase.playing) return;
-    _after(_game!.tap());
+    final game = _game!;
+    final elapsed = game.stimulusElapsedMs;
+    _after(game.tap(elapsedMs: _trailSeed == null ? null : elapsed), responseMs: elapsed);
   }
 
-  void _after(TargetsOutcome? outcome) {
+  void _after(TargetsOutcome? outcome, {int? responseMs}) {
     if (outcome == null) return;
     _timer?.cancel();
     final g = _game!;
     if (g.over) {
       _finish();
       return;
+    }
+    if (_trailSeed != null) {
+      _trailResponses.add(responseMs);
+      _flushTrail();
     }
     // Верное торможение отклика не получает: человек ничего не делал, и зелёная
     // галочка за бездействие обесценила бы её на попаданиях.
@@ -191,7 +286,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
     final right = outcome == TargetsOutcome.hit;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     setState(() => _flash = outcome);
-    _timer = Timer(const Duration(milliseconds: targetsFeedbackMs), () {
+    _timer = gameTimeout(const Duration(milliseconds: targetsFeedbackMs), () {
       if (!mounted) return;
       _flash = null;
       unawaited(_completeRound());
@@ -241,7 +336,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
       _checkpointStartedAt = null;
     }
     setState(() => _phase = TargetsPhase.playing);
-    _timer = Timer(const Duration(milliseconds: targetsGapMs), _round);
+    _timer = gameTimeout(const Duration(milliseconds: targetsGapMs), _round);
   }
 
   Future<void> _finish() async {
@@ -249,8 +344,11 @@ class _TargetsScreenState extends State<TargetsScreen> {
     if (_phase == TargetsPhase.settling || _phase == TargetsPhase.done) return;
     _timer?.cancel();
     setState(() => _phase = TargetsPhase.settling);
+    if (_trailResume case final store? when widget.state.activeProfile == _profile) {
+      await store.clear().onError((Object _, StackTrace _) {});
+    }
     final seconds = ((_now() - _startedAt) / 1000).round();
-    // Прошёл — значит дошёл до верха лестницы, а не «кончились жизни».
+    // В своём режиме это финиш всей сессии, в тропе — одной заданной ступени.
     var counted = false;
     if (g.lives > 0) {
       counted = await _ladder.win(
@@ -326,7 +424,11 @@ class _TargetsScreenState extends State<TargetsScreen> {
       });
       _start();
     }
-    return GameShell(
+    return PopScope<void>(
+      onPopInvokedWithResult: (popped, _) {
+        if (popped) _leaveTrail();
+      },
+      child: GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('targets'),
@@ -364,6 +466,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
       ),
         ),
       toolbar: _phase == TargetsPhase.playing ? _TargetButton(onTap: _tap) : null,
+      ),
     );
   }
 }

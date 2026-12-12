@@ -23,6 +23,7 @@ import '../../shell/preset_cap.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/voice.dart';
+import '../span_hub/trail_seed.dart';
 import 'model.dart';
 
 /// N-BACK на общем каркасе — перенос `app/games/n-back.tsx`.
@@ -112,7 +113,7 @@ class _NBackScreenState extends State<NBackScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
 
   late LevelLadder _ladder;
-  late final NbRng _rng = widget.rng ?? Random().nextDouble;
+  late final NbRng _rng = widget.rng ?? Random(spanTrailSeed()).nextDouble;
   VoiceLayer? _voice;
   bool _canSpeak = false;
   NbStrings _strings = NbStrings.empty;
@@ -372,7 +373,7 @@ class _NBackScreenState extends State<NBackScreen> {
       return;
     }
     _streak += 1;
-    if (_streak > (_bestStreak ?? 0)) {
+    if (!GamePreset.flag('spanTrail') && _streak > (_bestStreak ?? 0)) {
       _bestStreak = _streak;
       unawaited(widget.state.set(nbBestStreakKey, '$_streak'));
     }

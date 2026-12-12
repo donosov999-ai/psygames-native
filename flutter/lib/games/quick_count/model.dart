@@ -18,6 +18,9 @@ library;
 
 import 'dart:math' as math;
 
+/// Standard levels selected for the shared memory trail.
+const quickCountTrailLevels = [1, 2, 3, 6, 11, 16, 21, 26, 31];
+
 /// Больше двадцати точек на экране телефона не различить — потолок задачи.
 const int maxDots = 20;
 

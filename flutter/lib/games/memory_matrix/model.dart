@@ -1,5 +1,9 @@
 import 'dart:math';
 
+/// Standard levels selected for the shared memory trail.
+const matrixPictureTrailLevels = [1, 2, 3, 4, 6, 11, 12, 16, 18, 21];
+const matrixOrderTrailLevels = [1, 2, 3, 4, 6, 9, 11, 15, 16];
+
 /// «Матрица памяти» — правила, перенесённые из `frontend/app/games/memory-matrix.tsx` и
 /// сверенные с эталоном живого TS (`test/fixtures/mm-reference.json`; экспортёр в репо:
 /// `frontend/src/games/memory-matrix/tools/record-flutter-reference.gen.ts`). Считать перенос
