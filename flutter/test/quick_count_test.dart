@@ -27,6 +27,18 @@ void main() {
     expect(trialsPerRound, ref['trialsPerRound']);
   });
 
+  test('board sizes grow from 3×3 to 9×9 and fit every possible flash', () {
+    for (final (first, last, side) in [
+      (1, 5, 3), (6, 10, 4), (11, 15, 5), (16, 20, 6),
+      (21, 25, 7), (26, 30, 8), (31, 999, 9),
+    ]) {
+      for (var level = first; level <= last; level++) {
+        expect(quickCountGridSide(level), side, reason: 'L$level');
+        expect(levelParams(level).maxN, lessThanOrEqualTo(side * side), reason: 'L$level');
+      }
+    }
+  });
+
   // 🔴 ПОКАЗ ТОЧЕК — СВОЁ ПРАВИЛО, НЕ ВЕБ-ЭТАЛОН (задача 62888e28, 13.11.2026). Эталон снят с веба, где
   // показ был `max(300, 900 − 40·L)`: 700 мс на L5 при 5–8 точках — игрок не успевал (5 ошибок из 7).
   // Сверка с эталоном остаётся для точек и задержки; скорость меряется ниже своими свойствами.

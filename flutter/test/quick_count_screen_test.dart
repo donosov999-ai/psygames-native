@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:psygames_flutter/games/quick_count/model.dart';
 import 'package:psygames_flutter/games/quick_count/screen.dart';
 import 'package:psygames_flutter/shell/answer_feedback.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
@@ -89,6 +91,59 @@ void main() {
     expect(find.byKey(const Key('поле')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Corsi auto-start gives the full flash after the entrance', (tester) async {
+    useFakeGameClock(tester);
+    GamePreset.set({'auto': '1', 'awaitQuickCountEntrance': '1'});
+    addTearDown(GamePreset.clear);
+    SharedPreferences.setMockInitialValues({});
+    final profile = await SharedState.open();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey: navigator, home: const Scaffold()));
+    unawaited(navigator.currentState!.push<void>(PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 600),
+      pageBuilder: (_, _, _) => QuickCountScreen(state: profile),
+    )));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(dotsOnScreen(tester), 0);
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(dotsOnScreen(tester), greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(dotsOnScreen(tester), greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(dotsOnScreen(tester), 0);
+  });
+
+  for (final (level, side) in [(1, 3), (16, 6), (31, 9)]) {
+    testWidgets('L$level shows a $side×$side preview and keeps the grid when dots disappear', (tester) async {
+      await open(tester, level: level, screen: const Size(312, 568));
+      final cells = find.byWidgetPredicate(
+        (widget) => widget.key is ValueKey<String> &&
+            (widget.key as ValueKey<String>).value.startsWith('quick-count-cell-'),
+      );
+      final cellFinders = [
+        for (var i = 0; i < side * side; i++) find.byKey(ValueKey('quick-count-cell-$i')),
+      ];
+      expect(cells, findsNWidgets(side * side));
+      await tester.tap(find.byKey(const Key('начать')));
+      await tester.pump();
+      expect(cells, findsNWidgets(side * side));
+      final before = cellFinders.map(tester.getRect).toList();
+      final dots = dotsOnScreen(tester);
+      final params = levelParams(level);
+      expect(dots, inInclusiveRange(params.minN, params.maxN));
+      final positions = <Offset>{
+        for (var i = 0; i < dots; i++) tester.getCenter(find.byKey(Key('точка$i'))),
+      };
+      expect(positions, hasLength(dots));
+      expect(positions.every((p) => before.any((cell) => (cell.center - p).distance < .01)), isTrue);
+      await tester.pump(Duration(milliseconds: params.exposureMs + 10));
+      expect(dotsOnScreen(tester), 0);
+      expect(cellFinders.map(tester.getRect), orderedEquals(before));
+      expect(find.byKey(Key('ответ$dots')), findsOneWidget);
+    });
+  }
 
   /// Проходит одну пробу: смотрит, сколько точек, ждёт показ и задержку, отвечает.
   Future<int> playTrial(WidgetTester tester, LevelParams p, {bool correct = true}) async {
@@ -214,22 +269,22 @@ void main() {
       final field = tester.getRect(find.byKey(const Key('поле')));
       final n = dotsOnScreen(tester);
       expect(n >= p.minN, isTrue);
-      final centers = <Offset>[];
+      final dots = <Rect>[];
       for (var i = 0; i < n; i += 1) {
         final dot = tester.getRect(find.byKey(Key('точка$i')));
         expect(dot.left >= field.left - 0.01 && dot.right <= field.right + 0.01, isTrue,
             reason: '$screen точка $i вылезла вбок: $dot против $field');
         expect(dot.top >= field.top - 0.01 && dot.bottom <= field.bottom + 0.01, isTrue,
             reason: '$screen точка $i вылезла по высоте: $dot против $field');
-        centers.add(dot.center);
+        dots.add(dot);
       }
-      var tooClose = 0;
-      for (var i = 0; i < centers.length; i += 1) {
-        for (var j = i + 1; j < centers.length; j += 1) {
-          if ((centers[i] - centers[j]).distance < 16 * 2.4) tooClose += 1;
+      for (var i = 0; i < dots.length; i += 1) {
+        for (var j = i + 1; j < dots.length; j += 1) {
+          final edgeGap = (dots[i].center - dots[j].center).distance -
+              (dots[i].width + dots[j].width) / 2;
+          expect(edgeGap, greaterThan(3), reason: '$screen: точки $i и $j различимы');
         }
       }
-      expect(tooClose, 0, reason: '$screen: слипшихся пар $tooClose — поле должно быть достаточным');
 
       await tester.pump(Duration(milliseconds: p.exposureMs + p.holdMs + 20));
       final row = tester.getRect(find.byKey(const Key('ряд-ответов')));

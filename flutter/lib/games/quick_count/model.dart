@@ -34,6 +34,16 @@ const int trialsPerRound = 12;
 /// Уровень взят при точности не ниже 80 % за двенадцать проб.
 const double passAccuracyPercent = 80;
 
+/// First level for each board size. Keep the table in sync with the web game.
+const _gridStages = [(1, 3), (6, 4), (11, 5), (16, 6), (21, 7), (26, 8), (31, 9)];
+
+int quickCountGridSide(int level) {
+  for (final (firstLevel, side) in _gridStages.reversed) {
+    if (level >= firstLevel) return side;
+  }
+  return _gridStages.first.$2;
+}
+
 class LevelParams {
   const LevelParams({required this.minN, required this.maxN, required this.exposureMs, required this.holdMs});
   final int minN, maxN, exposureMs, holdMs;

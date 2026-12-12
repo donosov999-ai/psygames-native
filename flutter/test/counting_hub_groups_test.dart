@@ -67,7 +67,7 @@ void main() {
   }
 
   testWidgets(
-    '7 cards; all 7 mode choices launch, plus four standalone games',
+    '6 cards; all 7 mode choices launch, plus three standalone games',
     (t) async {
       final launch = await mount(t);
       final before = state.snapshot();
@@ -84,20 +84,20 @@ void main() {
                   w.key is ValueKey<String> &&
                   (w.key as ValueKey<String>).value.startsWith('hub-card-'),
             ),
-            findsNWidgets(7),
+            findsNWidgets(6),
           );
           for (final other in [
             '/games/counter',
             '/games/number-run',
             '/games/math-slider',
             '/games/pattern',
-            '/games/quick-count',
             '/games/puzzles?mode=Mines',
             '/games/puzzles?mode=Guess',
           ]) {
             expect(find.byKey(Key('hub-card-$other')), findsOneWidget);
           }
           for (final nested in [
+            '/games/quick-count',
             '/games/math-sprint',
             '/games/puzzles?mode=Mosaic',
             '/games/puzzles?mode=Rectangles',
@@ -322,7 +322,6 @@ void main() {
     final nav = t.state<NavigatorState>(find.byType(Navigator));
     for (final (route, startKey) in [
       ('/games/pattern', 'game-start'),
-      ('/games/quick-count', 'начать'),
     ]) {
       HubCardTap? choice;
       unawaited(launch().then((value) => choice = value));

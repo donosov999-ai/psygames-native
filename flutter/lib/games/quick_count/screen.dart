@@ -12,6 +12,7 @@ import '../../shell/l10n.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/hub_screen.dart' show HubCardTap;
 import '../../shell/lesson.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/level_ladder.dart';
@@ -28,8 +29,7 @@ import 'model.dart';
 /// 🔴 ДВА ПРАВИЛА ВЁРСТКИ ПЕРЕНЕСЕНЫ КАК ПРАВИЛА, А НЕ НАРИСОВАНЫ ЗАНОВО:
 /// · ряд ответов считает столбцы от САМОГО УЗКОГО экрана (`answerGrid`) —
 ///   иначе полоса прыгает между телефонами (замер веба: 133 против 193);
-/// · точки раскидываются с отступом от края и зазором между собой
-///   (`scatterDots`) — от них зависит, читается ли картинка как отдельные точки.
+/// · стимулы размещаются в разных клетках постоянной сетки.
 ///
 /// Поле берёт высоту у каркаса числом, поэтому низ под ряд ответов резервировать
 /// вручную не нужно: ряд живёт в липком низу, а полю достаётся ровно остаток.
@@ -48,8 +48,6 @@ class QuickCountScreen extends StatefulWidget {
 enum _Phase { ready, flash, gap, hold, answer, result }
 
 class _QuickCountScreenState extends State<QuickCountScreen> {
-  static const double dotR = 16;
-
   late LevelLadder _ladder;
 
   /// Отклик на ответ — общий каркаса (задача 5d4d04bb): ✓/✗ 600 мс, вибрация, звук.
@@ -86,6 +84,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
   /// Таймеры пробы — на часах партии: пауза каркаса и разбор их останавливают, вспышка
   /// не тает под меню (shell/game_clock.dart).
   GameTimer? _timer;
+  VoidCallback? _cancelEntranceWait;
 
   @override
   void initState() {
@@ -98,6 +97,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
 
   @override
   void dispose() {
+    _cancelEntranceWait?.call();
     unawaited(_feedback.dispose());
     _timer?.cancel();
     super.dispose();
@@ -111,7 +111,28 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
       _ready = true;
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (!showPersonalGameHome(true)) _begin();
+    if (!showPersonalGameHome(true)) _startOnEntry();
+  }
+
+  void _startOnEntry() {
+    if (GamePreset.flag('awaitQuickCountEntrance')) {
+      final animation = ModalRoute.of(context)?.animation;
+      // On advanced levels the flash is as short as the page entrance itself.
+      // Starting under the slide would consume the player's viewing time.
+      if (animation != null && !animation.isCompleted) {
+        void entered(AnimationStatus status) {
+          if (status != AnimationStatus.completed) return;
+          _cancelEntranceWait?.call();
+          _cancelEntranceWait = null;
+          if (mounted) _begin();
+        }
+
+        _cancelEntranceWait = () => animation.removeStatusListener(entered);
+        animation.addStatusListener(entered);
+        return;
+      }
+    }
+    _begin();
   }
 
   void _reset() {
@@ -132,6 +153,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
 
   void _begin() {
     if (_phase != _Phase.ready || isGameHeld()) return;
+    _levelPlayed = _ladder.level;
     _ladder.startIndependentAttempt();
     _startTrial();
   }
@@ -312,6 +334,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_cancelEntranceWait != null) return const Scaffold();
     if (_phase == _Phase.ready) {
       final level = _ladder.level;
       return CountingModeSetup(
@@ -319,21 +342,16 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
         slug: 'quick-count',
         icon: Icons.bubble_chart_outlined,
         ladder: _ladder,
-        preview: _Field(
-          key: ValueKey('quick-count-preview-$level'),
-          phase: _Phase.flash,
-          n: (_params.minN + _params.maxN) ~/ 2,
-          lure: false,
-          lureSpread: 0,
-          trial: level,
-          flashNo: 0,
-          height: 146,
-          dotR: 10,
-          preview: true,
-        ),
-        summary: '${L.t('hud_trials')}: $trialsPerRound',
+        preview: quickCountSetupPreview(level),
+        summary: quickCountSetupSummary(level),
         rules: L.t('qcIntro'),
         settings: [
+          TextButton.icon(
+            key: const Key('quick-count-back-to-corsi'),
+            onPressed: () => Navigator.of(context).pop(const HubCardTap('/games/corsi', replace: true)),
+            icon: const Icon(Icons.grid_on),
+            label: Text(L.t('corsi')),
+          ),
           if (_decoys)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -378,6 +396,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
               ),
             )
           : _Field(
+        columns: quickCountGridSide(_levelPlayed),
         phase: _phase,
         n: _flashCounts.isEmpty ? _n : _flashCounts[_flashNo],
         lure: _lureShown,
@@ -385,8 +404,6 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
         trial: _trial,
         flashNo: _flashNo,
         height: h,
-        dotR: dotR,
-        rnd: widget.rnd,
       ),
       toolbar: _toolbar(context),
       pauseActions: [
@@ -439,7 +456,9 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
                   ),
               ],
             ),
-          ),
+          )
+        else
+          SizedBox(height: grid.rows * grid.size + (grid.rows - 1) * btnGap),
         if (_picked != null && _phase != _Phase.result && _phase != _Phase.answer)
           Text(L.f('qcWas', {'n': '$_n'}), key: const Key('было'), style: text.bodySmall),
       ]),
@@ -447,11 +466,32 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
   }
 }
 
-/// Поле с точками. Точки раскидываются ТЕМ ЖЕ правилом, что в вебе, и считаются
-/// от размера поля, а не от окна: высоту поле получает числом от каркаса.
+String quickCountSetupSummary(int level) {
+  final side = quickCountGridSide(level);
+  return '$side×$side · ${L.t('hud_trials')}: $trialsPerRound';
+}
+
+Widget quickCountSetupPreview(int level) {
+  final params = levelParams(level);
+  return _Field(
+    key: ValueKey('quick-count-preview-$level'),
+    columns: quickCountGridSide(level),
+    phase: _Phase.flash,
+    n: (params.minN + params.maxN) ~/ 2,
+    lure: false,
+    lureSpread: 0,
+    trial: level,
+    flashNo: 0,
+    height: 146,
+    preview: true,
+  );
+}
+
+/// Empty cells stay visible throughout the trial. Only the flash shows dots.
 class _Field extends StatelessWidget {
   const _Field({
     super.key,
+    required this.columns,
     required this.phase,
     required this.n,
     required this.lure,
@@ -459,12 +499,11 @@ class _Field extends StatelessWidget {
     required this.trial,
     required this.flashNo,
     required this.height,
-    required this.dotR,
-    this.rnd,
     this.preview = false,
   });
 
   final _Phase phase;
+  final int columns;
 
   /// Сколько точек в ТЕКУЩЕЙ вспышке; номер пробы и вспышки в серии.
   final int n, trial, flashNo;
@@ -475,46 +514,64 @@ class _Field extends StatelessWidget {
 
   /// Цвет приманок на 42-м — оранжевый, дальше он сходится к своему (до пола различимости).
   static const Color lureFar = Color(0xFFF97316);
-  final double height, dotR;
-  final math.Random? rnd;
+  final double height;
   final bool preview;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return LayoutBuilder(builder: (context, c) {
-      final w = c.maxWidth - 16;
-      final fieldH = math.max(0.0, height - 16);
-      if (phase == _Phase.gap) return const SizedBox.expand();
-      if (phase != _Phase.flash) {
-        return Center(
-          child: Icon(
-            phase == _Phase.hold ? Icons.hourglass_empty : Icons.visibility_outlined,
-            size: 48,
-            color: scheme.outlineVariant,
-          ),
-        );
-      }
-      // Раздача точек повторяема внутри пробы: зерно — номер пробы, поэтому
-      // перерисовка не перекладывает точки под пальцем.
-      final dots = scatterDots(n, w, fieldH, dotR, rnd ?? math.Random(trial * 7919 + flashNo * 613 + n + (lure ? 104729 : 0)));
+      final side = math.max(0.0, math.min(320.0, math.min(c.maxWidth, height) - 16));
+      final gap = math.min(3.0, side / columns / 8);
+      final cell = (side - gap * (columns - 1)) / columns;
+      final indices = List.generate(columns * columns, (i) => i)
+        ..shuffle(math.Random(trial * 7919 + flashNo * 613 + n + (lure ? 104729 : 0)));
+      final dots = phase == _Phase.flash
+          ? {for (var i = 0; i < n; i++) indices[i]: i}
+          : const <int, int>{};
       final color = lure ? Color.lerp(scheme.primary, lureFar, lureSpread)! : scheme.primary;
       return Center(
         child: SizedBox(
-          key: preview ? const Key('quick-count-preview-dots') : const Key('поле'),
-          width: w,
-          height: fieldH,
+          key: preview
+              ? const Key('quick-count-preview-dots')
+              : phase == _Phase.flash
+                  ? const Key('поле')
+                  : const Key('quick-count-empty-grid'),
+          width: side,
+          height: side,
           child: Stack(children: [
-            for (var i = 0; i < dots.length; i += 1)
+            for (var i = 0; i < columns * columns; i++)
               Positioned(
-                key: preview ? Key('quick-count-preview-dot-$i')
-                    : lure ? Key('чужая$i') : Key('точка$i'),
-                left: dots[i].x - dotR,
-                top: dots[i].y - dotR,
-                child: Container(
-                  width: dotR * 2,
-                  height: dotR * 2,
-                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                key: ValueKey('quick-count-cell-$i'),
+                left: (i % columns) * (cell + gap),
+                top: (i ~/ columns) * (cell + gap),
+                child: SizedBox.square(
+                  dimension: cell,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      border: Border.all(color: scheme.outlineVariant),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Center(
+                      child: dots.containsKey(i) ? Container(
+                        key: preview ? Key('quick-count-preview-dot-${dots[i]}')
+                            : lure ? Key('чужая${dots[i]}') : Key('точка${dots[i]}'),
+                        width: cell * .62,
+                        height: cell * .62,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                        ),
+                      ) : null,
+                    ),
+                  ),
+                ),
+              ),
+            if (phase == _Phase.hold)
+              Positioned.fill(
+                child: Center(
+                  child: Icon(Icons.hourglass_empty, size: 36, color: scheme.outline),
                 ),
               ),
           ]),

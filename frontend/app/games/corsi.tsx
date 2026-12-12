@@ -379,6 +379,15 @@ export default function CorsiGame() {
         <Text style={styles.configDesc}>{t('corsiDesc')}</Text>
       </LinearGradient>
       <GameAbout descriptionKey="corsiIntroDesc" benefits={CORSI_BENEFITS} accent={GRADIENT[0]} />
+      {!autostart && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={[styles.optionCard, { backgroundColor: colors.surface }]}
+          onPress={() => router.replace('/games/quick-count')}
+        >
+          <Text style={[styles.optionLabel, { color: colors.text }]}>{t('quickCount')}</Text>
+        </TouchableOpacity>
+      )}
       <LevelProgressMap bestLevel={lvl.best} gameId="corsi" currentLevel={lvl.level} onPickLevel={lvl.pick} colors={colors} language={language} />
       {/* ПРОБНЫЙ ЗАХОД — расходуемая способность (`src/services/abilities.ts`).
           ⚠️ Остаток показывается ВСЕГДА, включая ноль: до траты человек обязан видеть,

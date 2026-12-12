@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { goBackOrHome } from '@/src/utils/nav';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -52,7 +53,6 @@ type GamePhase = 'intro' | 'config' | 'flash' | 'hold' | 'answer' | 'boss' | 'cl
 const BOSS_EVERY = 3;
 const TRIALS_PER_ROUND = 12;
 
-interface Dot { x: number; y: number }
 
 // Уровень: диапазон количества точек растёт, время показа падает. Дно 300мс —
 // ниже человек физически не успевает даже мельком зафиксировать взглядом.
@@ -95,6 +95,17 @@ const MAX_DOTS = 20;
  * 4, 5, 6, 7, 8, 9, 10), а не «дальше расти некуда».
  */
 const ОБЪЁМ_И_СКОРОСТЬ_КОНЧАЮТСЯ = 31;
+
+// First level for each board size. Keep this table in sync with Flutter.
+const GRID_STAGES = [[1, 3], [6, 4], [11, 5], [16, 6], [21, 7], [26, 8], [31, 9]] as const;
+
+export function quickCountGridSide(level: number): number {
+  for (let i = GRID_STAGES.length - 1; i >= 0; i--) {
+    const [firstLevel, side] = GRID_STAGES[i];
+    if (level >= firstLevel) return side;
+  }
+  return GRID_STAGES[0][1];
+}
 
 export function levelParams(level: number): { minN: number; maxN: number; exposureMs: number; holdMs: number } {
   const spread = 2 + Math.floor(level / 5);
@@ -203,31 +214,8 @@ export function бросокОкна(): number {
   return Math.floor(Math.random() * ANSWER_MAX);
 }
 
-/**
- * Раскидать N точек без наложения (rejection sampling, лимит попыток — не зависать).
- *
- * ⚠️ ЭКСПОРТ НУЖЕН ПРОБАМ И ПЕРЕНОСУ: это правило РАСКЛАДКИ, а не украшение —
- * отступ `r+8` от края и зазор `r*2.4` между точками задают, читается ли картинка
- * как отдельные точки. Раскладка переносится на Flutter вместе с правилами, и
- * сверяться ей надо с этой функцией, а не с переписанной заново.
- */
-export function scatterDots(n: number, w: number, h: number, r: number): Dot[] {
-  const dots: Dot[] = [];
-  const pad = r + 8;
-  for (let i = 0; i < n; i++) {
-    let placed = false;
-    for (let attempt = 0; attempt < 60 && !placed; attempt++) {
-      const x = pad + Math.random() * Math.max(1, w - pad * 2);
-      const y = pad + Math.random() * Math.max(1, h - pad * 2);
-      const ok = dots.every((d) => Math.hypot(d.x - x, d.y - y) >= r * 2.4);
-      if (ok) { dots.push({ x, y }); placed = true; }
-    }
-    if (!placed) dots.push({ x: pad + Math.random() * Math.max(1, w - pad * 2), y: pad + Math.random() * Math.max(1, h - pad * 2) });
-  }
-  return dots;
-}
-
 export default function QuickCountGame() {
+  const router = useRouter();
   const { colors } = useTheme();
   const { t, language } = useLanguage();
   const [windowShift, setWindowShift] = useState(0);
@@ -247,7 +235,7 @@ export default function QuickCountGame() {
   const [clearedPassed, setClearedPassed] = useState(true);
   const [trial, setTrial] = useState(0);
   const [actualN, setActualN] = useState(0);
-  const [dots, setDots] = useState<Dot[]>([]);
+  const [litCells, setLitCells] = useState<number[]>([]);
   const [correct, setCorrect] = useState(0);
   const [wrong, setWrong] = useState(0);
   const [startTime, setStartTime] = useState(0);
@@ -256,10 +244,6 @@ export default function QuickCountGame() {
   const trialRef = useRef(0);
   const correctRef = useRef(0);
   const wrongRef = useRef(0);
-
-  const fieldW = Math.min(width - 48, 380);
-  const fieldH = Math.min(height * 0.4, 320);
-  const dotR = 16;
 
   useEffect(() => {
     return () => { if (flashTimerRef.current) clearTimeout(flashTimerRef.current); };
@@ -280,7 +264,13 @@ export default function QuickCountGame() {
     setActualN(n);
     // Где верный ответ встанет в окне — решается ОДИН раз на пробу, вместе с n.
     setWindowShift(бросокОкна());
-    setDots(scatterDots(n, fieldW, fieldH, dotR));
+    const columns = quickCountGridSide(levelRef.current);
+    const positions = Array.from({ length: columns * columns }, (_, i) => i);
+    for (let i = 0; i < n; i++) {
+      const selected = i + Math.floor(Math.random() * (positions.length - i));
+      [positions[i], positions[selected]] = [positions[selected], positions[i]];
+    }
+    setLitCells(positions.slice(0, n));
     setPhase('flash');
     // Точки гаснут, ответы ещё не пришли: с нулевой паузой шаг проскакивается и
     // партия идёт ровно как раньше — уровни 1..31 остаются нетронутыми.
@@ -334,6 +324,33 @@ export default function QuickCountGame() {
     }
   };
 
+  const renderGrid = (columns: number, activeCells: readonly number[]) => {
+    const side = Math.max(0, Math.min(width - 48, height * 0.4, 320));
+    const gap = Math.min(3, side / columns / 8);
+    const cell = (side - gap * (columns - 1)) / columns;
+    const dotSize = cell * 0.62;
+    return (
+      <View style={{ width: side, height: side, gap, alignSelf: 'center' }}>
+        {Array.from({ length: columns }, (_, row) => (
+          <View key={row} style={{ flexDirection: 'row', gap }}>
+            {Array.from({ length: columns }, (_, col) => (
+              <View key={col} style={{
+                width: cell, height: cell, backgroundColor: colors.surface, borderColor: colors.border,
+                borderWidth: 1, borderRadius: 5, alignItems: 'center', justifyContent: 'center',
+              }}>
+                {activeCells.includes(row * columns + col) && (
+                  <View style={{ width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: GRADIENT[0] }} />
+                )}
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+    );
+  };
+
+  const previewColumns = quickCountGridSide(lvl.level);
+
   const renderConfig = () => (
     <>
     <ScrollView style={styles.configScroll} contentContainerStyle={styles.configContainer} showsVerticalScrollIndicator={false}>
@@ -342,7 +359,18 @@ export default function QuickCountGame() {
         <Text style={styles.configTitle}>{t('quickCount')}</Text>
         <Text style={styles.configDesc}>{t('quickCountDesc')}</Text>
       </LinearGradient>
+      <Text style={{ color: colors.text, textAlign: 'center' }}>{previewColumns}×{previewColumns}</Text>
+      {renderGrid(previewColumns, [])}
       <GameAbout descriptionKey="quickCountIntroDesc" benefits={QUICKCOUNT_BENEFITS} accent={GRADIENT[0]} />
+      {!autostart && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={{ padding: 12, alignSelf: 'center' }}
+          onPress={() => router.replace('/games/corsi')}
+        >
+          <Text style={{ color: colors.text }}>{t('corsi')}</Text>
+        </TouchableOpacity>
+      )}
       <LevelProgressMap bestLevel={lvl.best} gameId="quick_count" currentLevel={lvl.level} maxLevel={QUICK_COUNT_LEVELS} onPickLevel={lvl.pick} colors={colors} language={language} />
     </ScrollView>
     {/* Полоса прибита книзу: «Начать» видно без прокрутки до конца (отчёт 02.09.2026: «не мотать экран вниз, чтобы запустить»). */}
@@ -405,29 +433,12 @@ export default function QuickCountGame() {
           ) : undefined
         }
       >
-        {phase === 'hold' ? (
-          /* Удержание: поле пусто, кнопок нет, подсказка общая («Запомните») —
-             ключ `memorize` уже переведён на все двенадцать языков, свой заводить
-             незачем. */
-          <View style={styles.fieldCol}>
-            <Text style={[styles.hintText, { color: colors.textSecondary }]}>{t('memorize')}</Text>
-            <View style={[styles.field, { width: fieldW, height: fieldH, backgroundColor: colors.surface }]} />
-          </View>
-        ) : phase === 'flash' ? (
-          <View style={styles.fieldCol}>
-            <Text style={[styles.hintText, { color: colors.textSecondary }]}>{t('quickCountLookHint')}</Text>
-            <View style={[styles.field, { width: fieldW, height: fieldH, backgroundColor: colors.surface }]}>
-              {dots.map((d, i) => (
-                <View key={i} style={[styles.dot, { left: d.x - dotR, top: d.y - dotR, width: dotR * 2, height: dotR * 2, borderRadius: dotR, backgroundColor: GRADIENT[0] }]} />
-              ))}
-            </View>
-          </View>
-        ) : (
-          <View style={styles.fieldCol}>
-            <Text style={[styles.hintText, { color: colors.textSecondary }]}>{t('quickCountAnswerHint')}</Text>
-            <View style={[styles.field, { width: fieldW, height: fieldH * 0.4, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]} />
-          </View>
-        )}
+        <View style={styles.fieldCol}>
+          <Text style={[styles.hintText, { color: colors.textSecondary }]}>
+            {t(phase === 'flash' ? 'quickCountLookHint' : phase === 'hold' ? 'memorize' : 'quickCountAnswerHint')}
+          </Text>
+          {renderGrid(quickCountGridSide(levelRef.current), phase === 'flash' ? litCells : [])}
+        </View>
       </GameShell>
     );
   }
@@ -483,8 +494,6 @@ const styles = StyleSheet.create({
   fieldCol: { alignItems: 'center', gap: 16 },
   statText: { fontSize: 16, fontWeight: '700' },
   hintText: { fontSize: 13, textAlign: 'center' },
-  field: { borderRadius: 16, position: 'relative', overflow: 'hidden' },
-  dot: { position: 'absolute' },
   /**
    * 🔴 ВЫСОТА ЗАДАНА, А НЕ «СКОЛЬКО ПОЛУЧИТСЯ». Раньше её определял перенос
    * кнопок: на 390 их вставало по четыре в ряд и полоса была 133, на 360 — по
