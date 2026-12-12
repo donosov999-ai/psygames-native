@@ -235,7 +235,11 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
     if (g == null || w == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (w.isEmpty) return Scaffold(body: Center(child: Text(L.t('error'))));
+    if (w.isEmpty) {
+      return Scaffold(
+        body: Center(child: Text(L.t('pgStudyCouldNotLoadTheItems'))),
+      );
+    }
     final home = showPersonalGameHome(_phase == EmoPhase.ready);
     final shell = GameShell(
       allowPause: !home,
