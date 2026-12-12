@@ -17,6 +17,7 @@ import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 
 void main() {
@@ -30,12 +31,17 @@ void main() {
     LevelTransition.resolve = (_) => null;
   });
   testWidgets(
-    'clean profile opens trail and wins a real Stroop round without changing its personal ladder',
+    'clean profile completes untimed practice then wins a graded Stroop round',
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'psygames_sound_enabled': 'false',
       });
       final state = await SharedState.open();
+      final reports = <Map>[];
+      final oldSink = SessionReport.sink;
+      SessionReport.sink = (report) async =>
+          reports.add(jsonDecode(report) as Map);
+      addTearDown(() => SessionReport.sink = oldSink);
       await L.load('ru');
       final count = AttentionPlan.decode(
         await rootBundle.loadString(AttentionPlan.asset),
@@ -64,25 +70,118 @@ void main() {
       await tester.pumpAndSettle();
       expect(GamePreset.isTransit, isTrue);
       expect(GamePreset.num('lvl', 0), 1);
-      for (var i = 0; i < 20; i++) {
-        final stimulus = tester.widget<Text>(
-          find.byKey(const Key('stroop-stimulus')),
+      final step = find.byKey(const Key('stroop-intro-step'));
+      expect(step, findsOneWidget);
+      expect(find.byKey(const Key('stroop-stimulus')), findsNothing);
+      await tester.pump(const Duration(seconds: 9));
+      expect(find.text('1/6'), findsOneWidget);
+      await tester.tap(
+        find.byKey(Key('stroop-intro-${stroopColorsDefault[1].name}')),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('stroop-intro-error')), findsOneWidget);
+      expect(find.text('1/6'), findsOneWidget);
+      for (var i = 0; i < 6; i++) {
+        expect(
+          find.byKey(const Key('stroop-intro-color')),
+          i < 3 ? findsOneWidget : findsNothing,
         );
-        final color = stimulus.style!.color!.toARGB32() & 0xFFFFFF;
-        final ink = stroopColorsDefault.firstWhere(
-          (c) => int.parse(c.hex.substring(1), radix: 16) == color,
+        expect(
+          find.byKey(const Key('stroop-intro-stimulus')),
+          i < 3 ? findsNothing : findsOneWidget,
         );
-        clock += 300;
-        await tester.tap(find.byKey(Key('stroop-answer-${ink.name}')));
+        final ink = stroopColorsDefault[i % stroopColorsDefault.length];
+        await tester.tap(find.byKey(Key('stroop-intro-${ink.name}')));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: stroopFeedbackMs + 30));
       }
+      expect(reports, isEmpty);
+      expect(
+        state.get('psygames_attention_trail_level_nzt48'),
+        anyOf(isNull, '1'),
+      );
+      expect(state.get('psygames_attention_trail_stars_nzt48'), isNull);
+      expect(state.get('psygames_stroop_level_nzt48'), isNull);
+      await tester.tap(find.byKey(const Key('stroop-intro-begin')));
       await tester.pumpAndSettle();
+      Future<void> win(int level) async {
+        expect(GamePreset.num('lvl', 0), level);
+        for (var i = 0; i < StroopLevel.of(level).trials; i++) {
+          final stimulus = tester.widget<Text>(
+            find.byKey(const Key('stroop-stimulus')),
+          );
+          final color = stimulus.style!.color!.toARGB32() & 0xFFFFFF;
+          final ink = stroopColorsDefault.firstWhere(
+            (c) => int.parse(c.hex.substring(1), radix: 16) == color,
+          );
+          clock += 300;
+          await tester.tap(find.byKey(Key('stroop-answer-${ink.name}')));
+          await tester.pump();
+          await tester.pump(
+            const Duration(milliseconds: stroopFeedbackMs + 30),
+          );
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await win(1);
       expect(find.text('2 / $count'), findsOneWidget);
       expect(state.get('psygames_attention_trail_level_nzt48'), '2');
       expect(state.get('psygames_stroop_level_nzt48'), isNull);
+      expect(reports, hasLength(1));
+      expect(reports.single['game_type'], 'stroop');
+      await tester.tap(find.text(L.t('start')).last);
+      await tester.pumpAndSettle();
+      expect(step, findsNothing);
+      await win(2);
+      expect(find.text('3 / $count'), findsOneWidget);
+      expect(state.get('psygames_attention_trail_level_nzt48'), '3');
+      expect(reports, hasLength(2));
     },
   );
+
+  testWidgets('closing practice leaves the trail untouched; skip is explicit', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'psygames_sound_enabled': 'false'});
+    final state = await SharedState.open();
+    await L.load('ru');
+    final plan = AttentionPlan.decode(
+      File(AttentionPlan.asset).readAsStringSync(),
+    );
+    LevelTransition.resolve = (route) =>
+        route == '/games/stroop' ? (state) => StroopScreen(state: state) : null;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AttentionTrailScreen(state: state, plan: plan),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final step = find.byKey(const Key('stroop-intro-step'));
+    Future<void> offer() async {
+      await tester.tap(find.text(L.t('start')).last);
+      await tester.pumpAndSettle();
+      expect(step, findsOneWidget);
+    }
+
+    await offer();
+    await tester.tap(find.byKey(const Key('stroop-intro-close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(StroopScreen), findsNothing);
+    expect(
+      state.get('psygames_attention_trail_level_nzt48'),
+      anyOf(isNull, '1'),
+    );
+    expect(state.get('psygames_attention_trail_stars_nzt48'), isNull);
+    expect(state.get('psygames_attention_trail_intro_v1_nzt48'), isNull);
+    await offer();
+    await tester.tap(find.byKey(const Key('stroop-intro-skip')));
+    await tester.pumpAndSettle();
+    expect(step, findsNothing);
+    expect(find.byKey(const Key('stroop-stimulus')), findsOneWidget);
+    expect(GamePreset.num('lvl', 0), 1);
+    expect(state.get('psygames_attention_trail_intro_v1_nzt48'), '1');
+    expect(state.get('psygames_attention_trail_stars_nzt48'), isNull);
+  });
 
   testWidgets(
     'a reopened Stroop task restores the stimulus and its original deadline',

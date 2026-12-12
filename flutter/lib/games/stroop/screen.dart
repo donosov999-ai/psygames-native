@@ -124,8 +124,39 @@ class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
     if (stroopAutostart || GamePreset.autostart) {
-      if (!_restoreTrail()) _start();
+      if (_restoreTrail() || await _offerTrailPractice()) return;
+      if (mounted) _start();
     }
+  }
+
+  /// New trail players get untimed practice before the same graded level 1.
+  /// Personal games, returning players and already suspended rounds are not
+  /// redirected. Closing the practice releases the guest without a result.
+  Future<bool> _offerTrailPractice() async {
+    if (_trail == null || _ladder.level != 1 || _mode != 'ink') return false;
+    final state = widget.state;
+    final profile = state.activeProfile;
+    final key = '${SharedState.prefix}attention_trail_intro_v1_$profile';
+    if (state.get(key) == '1') return false;
+    final personal = SharedLevelStore(state, profile: profile);
+    final level = await personal.readInt('stroop.level') ?? 1;
+    final best = await personal.readInt('stroop.best') ?? 1;
+    if (!mounted || state.activeProfile != profile) return true;
+    if (level > 1 || best > 1) return false;
+
+    final begin = await showPracticeDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _StroopIntro(palette: _game!.palette, allowSkip: true),
+    );
+    if (!mounted || state.activeProfile != profile) return true;
+    if (begin != true) {
+      Navigator.of(context).pop();
+      return true;
+    }
+    await state.set(key, '1');
+    if (mounted && state.activeProfile == profile) _start();
+    return true;
   }
 
   int _now() => widget.clock?.call() ?? gameNow();
@@ -733,8 +764,9 @@ class _Answers extends StatelessWidget {
 
 /// Учебные ответы не вызывают модель партии, лестницу или сохранение.
 class _StroopIntro extends StatefulWidget {
-  const _StroopIntro({required this.palette});
+  const _StroopIntro({required this.palette, this.allowSkip = false});
   final List<StroopColor> palette;
+  final bool allowSkip;
   @override
   State<_StroopIntro> createState() => _StroopIntroState();
 }
@@ -820,9 +852,16 @@ class _StroopIntroState extends State<_StroopIntro> {
       ),
       actions: [
         TextButton(
+          key: const Key('stroop-intro-close'),
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(L.t('close')),
         ),
+        if (widget.allowSkip)
+          TextButton(
+            key: const Key('stroop-intro-skip'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(L.t('skip')),
+          ),
       ],
     );
   }
