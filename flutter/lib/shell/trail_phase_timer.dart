@@ -29,6 +29,8 @@ class TrailPhaseTimer<P extends Enum> with WidgetsBindingObserver {
 
   bool get tracking => _checkpoint != null;
   bool get _inPlay => !_leaving && active();
+  /// Carry a fixed deadline across a cue without granting late frames extra time.
+  int get latenessMs => max(0, gameNow() - _due);
   bool accepts(P phase) =>
       _inPlay && !isGameHeld() && _phase == phase && gameNow() <= _due;
   Map<String, Object?>? read() => _checkpoint?.read();
