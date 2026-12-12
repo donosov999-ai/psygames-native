@@ -1,5 +1,8 @@
 import 'dart:math';
 
+import 'board_catalog.dart';
+import 'progression_map.g.dart';
+
 /// «Парные картинки» — найти одинаковые карты по памяти.
 ///
 /// Правила перенесены из `frontend/app/games/picture-pairs.tsx` и сверены с
@@ -49,24 +52,38 @@ enum PairsFaces {
 
 const pairsCommonLevelCount = 45;
 
-/// One block introduces a card family or group size on two groups, then adds
-/// one group per level. Preview time per card stays fixed throughout the block.
 class PairsCommonStep {
-  PairsCommonStep.of(int level) : _index = max(0, level - 1);
+  PairsCommonStep.of(int level)
+      : _index = max(0, level - 1);
 
   final int _index;
-  bool get advanced => _index >= pairsCommonLevelCount;
-  int get _advancedIndex => _index - pairsCommonLevelCount;
-  int get groupSize => advanced ? 4 : 2 + _index ~/ 15;
-  PairsFaces get faces => _sequence[
-        (advanced ? _advancedIndex ~/ 3 : _index ~/ 3) % _sequence.length
-      ];
-  int get groups => 2 + _index % 3;
+  bool get advanced => _index >= pairsProgressionMap.length;
+  int get _advancedIndex => _index - pairsProgressionMap.length;
+  String get key => keyAt(_index + 1, pairsProgressionMap);
 
-  static const _sequence = [
-    PairsFaces.pictures, PairsFaces.numbers, PairsFaces.icons,
-    PairsFaces.letters, PairsFaces.dots,
-  ];
+  static String keyAt(int level, List<String> map) =>
+      level <= map.length ? map[level - 1] : 'practice/${level - map.length}';
+
+  int get groupSize => advanced ? 4 : int.parse(key.split('/')[1]);
+  PairsFaces get faces => PairsFaces.values.byName(advanced
+      ? _sequence[_advancedIndex ~/ 3 % _sequence.length]
+      : key.split('/').first);
+  int get groups => _symbols.length;
+
+  static final _sequence = pairsBoardSources.keys.toList(growable: false);
+
+  /// Positions are derived from the current map. Practice has its own identity.
+  static int? levelForKey(String key, {List<String> map = pairsProgressionMap}) {
+    final index = map.indexOf(key);
+    if (index >= 0) return index + 1;
+    if (!key.startsWith('practice/')) return null;
+    final number = int.tryParse(key.substring('practice/'.length));
+    return number == null || number < 1 ? null : map.length + number;
+  }
+
+  List<int> get _symbols => advanced
+      ? pairsBoardSources[faces.name]![_advancedIndex % 3 + 1]!
+      : pairsBoards[key]!;
 
   LevelCfg get config => LevelCfg(
         pairs: groups,
@@ -76,20 +93,10 @@ class PairsCommonStep {
         swapsPerMiss: advanced ? 0.25 + (_advancedIndex ~/ 15) * 0.25 : 0,
       );
 
-  List<int> deck(Random random) {
-    // Keep the first symbols easy to distinguish. Returning to a family with a
-    // larger group reuses the same symbols so the player can focus on the rule.
-    final symbols = switch (faces) {
-      PairsFaces.numbers => const [2, 7, 4, 8],
-      PairsFaces.letters => const [0, 5, 6, 8],
-      PairsFaces.dots => const [0, 6, 3, 5],
-      _ => const [0, 1, 2, 3],
-    };
-    return [
-      for (final symbol in symbols.take(groups))
-        for (var copy = 0; copy < groupSize; copy++) symbol,
-    ]..shuffle(random);
-  }
+  List<int> deck(Random random) => [
+        for (final symbol in _symbols)
+          for (var copy = 0; copy < groupSize; copy++) symbol,
+      ]..shuffle(random);
 }
 
 /// Что задаёт уровень.
@@ -371,7 +378,7 @@ enum TapResult {
 /// Партия на одном уровне: колода, открытые карты, ходы и ошибки.
 class PairsGame {
   /// [cfg] — правила свободной партии ([pairsFreeCfg]); без него правила берутся из уровня.
-  PairsGame({required this.level, LevelCfg? cfg, List<int>? deck, Random? rnd, this.faces = PairsFaces.pictures})
+  PairsGame({required this.level, LevelCfg? cfg, List<int>? deck, Random? rnd, this.boardKey, this.faces = PairsFaces.pictures})
       : cfg = cfg ?? LevelCfg.of(level),
         _rnd = rnd ?? Random() {
     final symbols = deck ?? _buildDeck();
@@ -380,15 +387,20 @@ class PairsGame {
     _seen = List<bool>.filled(cards.length, false);
   }
 
-  factory PairsGame.common(int level, Random random) {
+  factory PairsGame.common(int level, Random random, {bool sample = false}) {
     final step = PairsCommonStep.of(level);
-    return PairsGame(level: level, cfg: step.config, deck: step.deck(random),
-        faces: step.faces, rnd: random);
+    // Authored boards have a stable initial layout. The preview is a separate
+    // example, and the post-map practice deals keep their random layouts.
+    final seed = step.key.codeUnits.fold(7, (hash, unit) => (hash * 31 + unit) & 0x7fffffff);
+    final deal = step.advanced || sample ? random : Random(seed);
+    return PairsGame(level: level, cfg: step.config, deck: step.deck(deal),
+        faces: step.faces, boardKey: step.key, rnd: random);
   }
 
   final int level;
   final LevelCfg cfg;
   final PairsFaces faces;
+  final String? boardKey;
   final Random _rnd;
   late final List<PairCard> cards;
 
@@ -545,6 +557,7 @@ Map<String, Object?> pairsSnapshot(PairsGame g, {required bool free, required in
       'level': g.level,
       'pairsCount': g.groups,
       'groupSize': g.cfg.groupSize,
+      'boardKey': ?g.boardKey,
       if (g.faces != PairsFaces.pictures) 'faces': g.faces.name,
       'cards': [
         for (var i = 0; i < g.cards.length; i++)
@@ -563,10 +576,15 @@ Map<String, Object?> pairsSnapshot(PairsGame g, {required bool free, required in
 ({PairsGame game, bool free, int score, double elapsed})? pairsRestore(Map<String, Object?>? s, {Random? rnd, bool common = false}) {
   if (s == null) return null;
   final cards = s['cards'];
-  final level = s['level'];
+  final storedLevel = s['level'];
   final groupSize = s['groupSize'];
-  if (cards is! List || cards.isEmpty || level is! int || groupSize is! int || groupSize < 2 || groupSize > 4) return null;
+  if (cards is! List || cards.isEmpty || storedLevel is! int || groupSize is! int || groupSize < 2 || groupSize > 4) return null;
   final free = s['mode'] == 'single';
+  final storedKey = s['boardKey'];
+  final level = common && !free && storedKey is String
+      ? PairsCommonStep.levelForKey(storedKey)
+      : storedLevel;
+  if (level == null) return null;
   if (common && level < 1) return null;
   final step = common && !free ? PairsCommonStep.of(level) : null;
   final faces = step?.faces ?? (free
@@ -585,7 +603,7 @@ Map<String, Object?> pairsSnapshot(PairsGame g, {required bool free, required in
   if (step != null && groups != step.groups) return null;
   final cfg = step?.config ??
       (free ? pairsFreeCfg(pairs: groups, photo: false, previewMs: 0, groupSize: groupSize) : null);
-  final game = PairsGame(level: level, cfg: cfg, deck: symbols, rnd: rnd, faces: faces);
+  final game = PairsGame(level: level, cfg: cfg, deck: symbols, rnd: rnd, faces: faces, boardKey: step?.key);
   if (game.cfg.groupSize != groupSize) return null;
   // Каждой картинки ровно по группе, и собранная группа собрана целиком.
   final bySymbol = <int, List<int>>{};

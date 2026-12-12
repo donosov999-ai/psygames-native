@@ -151,6 +151,8 @@ jobs:
       - name: Штатные уровни и тропа Судоку совпадают
         run: bash tool/sync_sudoku_trail.sh --check
 
+      - name: Check Picture Pairs progression map
+        run: dart tool/sync_picture_pairs_progression.dart --check
       - name: Анализатор — чисто
         run: flutter analyze
       - name: Пробы — все зелёные

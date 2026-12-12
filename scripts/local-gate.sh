@@ -122,6 +122,9 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
     step "Судоку: дописать новые уровни в карту" flutter bash tool/sync_sudoku_trail.sh --write
   fi
   step "Flutter: анализатор"                flutter flutter analyze
+  if has '^flutter/(lib/games/picture_pairs/|tool/sync_picture_pairs_progression\.dart)'; then
+    step "Flutter: карта Парных картинок" flutter dart tool/sync_picture_pairs_progression.dart --check
+  fi
   if [ $FULL -eq 1 ]; then
     step "Flutter — ВСЕ пробы"               flutter flutter test -j "$((CORES > 4 ? CORES - 3 : 2))"
   else
