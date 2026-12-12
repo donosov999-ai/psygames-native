@@ -21,6 +21,16 @@ void main() {
     final modeSetup = File('lib/games/counting_common/mode_setup.dart').readAsStringSync();
     expect(modeSetup, contains('required this.ladder'));
     expect(modeSetup, matches(RegExp(r'GameSetupLead\.ranked\([\s\S]*?ladder: ladder,')));
+    // The SRS course is embedded in an existing game, not a second personal
+    // ladder. Its per-language stable-key progress owns the course map;
+    // the SRS host retains the personal LevelLadder.
+    final srs = File('lib/games/vocab_srs/screen.dart').readAsStringSync();
+    expect(srs, contains('LanguageTrailScreen('));
+    expect(srs, contains('LevelLadder('));
+    final languageCourse = File('lib/games/languages/trail/screen.dart').readAsStringSync();
+    expect(languageCourse, contains('LanguageTrailProgress'));
+    expect(languageCourse, contains('LevelResult.adapt('));
+    expect(languageCourse, contains('RecordedLevelJourney'));
     final missing = <String>[];
     for (final dir in Directory('lib/games').listSync().whereType<Directory>()) {
       final name = dir.path.replaceAll(r'\', '/').split('/').last;
@@ -32,6 +42,8 @@ void main() {
               // Исключаем только этот экран, не весь раздел «Языки».
               f.path.replaceAll(Platform.pathSeparator, '/') !=
                   'lib/games/languages/learning_progress.dart' &&
+              f.path.replaceAll(Platform.pathSeparator, '/') !=
+                  'lib/games/languages/trail/screen.dart' &&
               f.path.replaceAll(Platform.pathSeparator, '/') !=
                   'lib/games/counting_common/mode_setup.dart')
             f.readAsStringSync(),
