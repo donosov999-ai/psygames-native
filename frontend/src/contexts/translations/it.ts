@@ -1,6 +1,12 @@
 // AUTO-GENERATED translation overlay (it). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать.
 const t: Record<string, string> = {
+  "languageTrailLoadError": "Impossibile aprire il percorso.",
+  "languageTrailMarket": "Mercato",
+  "languageTrailResume": "Continua",
+  "languageTrailSaveError": "Impossibile salvare i progressi. Riprova.",
+  "languageTrailSortHint": "Scegli la categoria della parola.",
+  "languageTrailTranslation": "Indizio: traduzione",
   levelMapSectorCleared: "Settore completato",
   levelMapSectorNext: "Prossimo: {name}",
   sudokuTrailMeowdoku: "Miaodoku",
