@@ -362,10 +362,10 @@ export default function QuickCountGame() {
       <Text style={{ color: colors.text, textAlign: 'center' }}>{previewColumns}×{previewColumns}</Text>
       {renderGrid(previewColumns, [])}
       <GameAbout descriptionKey="quickCountIntroDesc" benefits={QUICKCOUNT_BENEFITS} accent={GRADIENT[0]} />
-      {!autostart && (
+      {autostart ? null : (
         <TouchableOpacity
           accessibilityRole="button"
-          style={{ padding: 12, alignSelf: 'center' }}
+          style={{ minWidth: 44, minHeight: 44, padding: 12, alignSelf: 'center', justifyContent: 'center' }}
           onPress={() => router.replace('/games/corsi')}
         >
           <Text style={{ color: colors.text }}>{t('corsi')}</Text>

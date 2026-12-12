@@ -379,7 +379,7 @@ export default function CorsiGame() {
         <Text style={styles.configDesc}>{t('corsiDesc')}</Text>
       </LinearGradient>
       <GameAbout descriptionKey="corsiIntroDesc" benefits={CORSI_BENEFITS} accent={GRADIENT[0]} />
-      {!autostart && (
+      {autostart ? null : (
         <TouchableOpacity
           accessibilityRole="button"
           style={[styles.optionCard, { backgroundColor: colors.surface }]}
