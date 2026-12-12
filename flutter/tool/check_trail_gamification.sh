@@ -8,6 +8,7 @@ flutter test --reporter expanded \
   test/attention_trail_risk_test.dart \
   test/attention_switching_resume_test.dart \
   test/attention_iowa_resume_test.dart \
+  test/attention_prl_resume_test.dart \
   test/level_transition_targets_test.dart \
   test/level_transition_test.dart \
   test/sudoku_resume_test.dart \
