@@ -70,6 +70,8 @@ String stroopLabelColor(String hex) {
 ///
 /// Ось доли конфликтных заморожена (см. шапку), поэтому трудность растят четыре
 /// другие: объём проб, окно ответа, смена правила внутри партии и помехи вокруг слова.
+const int stroopRegularMaxLevel = 15;
+
 class StroopLevel {
   const StroopLevel({
     required this.trials,
@@ -91,7 +93,7 @@ class StroopLevel {
   final int decoys;
 
   static StroopLevel of(int level) {
-    final l = max(1, min(15, level));
+    final l = max(1, min(stroopRegularMaxLevel, level));
     final trials = l <= 5 ? 20 : (l <= 10 ? 24 : min(34, 24 + (l - 10) * 2));
     final windowMs = max(1200, 3500 - (l - 1) * 165);
     // TS округляет долю до трёх знаков (toFixed(3)) — переносим вместе с округлением,
@@ -176,6 +178,20 @@ enum StroopOutcome { hit, wrong, miss }
 ///
 /// ⚠️ Часы передаются снаружи (`nowMs`), а не берутся из DateTime: проба обязана
 /// уметь проиграть партию на поддельных часах, а замер отклика — на настоящих.
+typedef StroopTimedTrial = ({StroopTrial stimulus, String rule});
+
+List<StroopTimedTrial> stroopTrailSchedule(int level, String mode, int seed) {
+  final settings = StroopLevel.of(level);
+  final rnd = Random(seed);
+  return [
+    for (var i = 0; i < settings.trials; i++)
+      (
+        stimulus: makeTrial(level, stroopColorsDefault, rnd.nextDouble),
+        rule: ruleForTrial(mode, settings.switchRate, rnd.nextDouble),
+      ),
+  ];
+}
+
 class StroopGame {
   StroopGame({
     required this.level,
@@ -184,6 +200,7 @@ class StroopGame {
     Random? rnd,
     int Function()? nowMs,
     int? trialsOverride,
+    this.schedule,
   })  : params = StroopLevel.of(level),
         trialsTotal = trialsOverride ?? StroopLevel.of(level).trials,
         palette = palette ?? stroopColorsDefault,
@@ -198,6 +215,7 @@ class StroopGame {
 
   /// Проб в партии: у шага зарядки — из шага (`num('trials', p.trials)` веба), иначе — уровня.
   final int trialsTotal;
+  final List<StroopTimedTrial>? schedule;
   final List<StroopColor> palette;
   final Random _rnd;
   final int Function() _now;
@@ -219,16 +237,19 @@ class StroopGame {
   double _next() => _rnd.nextDouble();
 
   bool get finished => round >= trialsTotal && _answered;
+  bool get awaitingResponse => !_answered;
+  int get stimulusElapsedMs => (_now() - _trialStart).clamp(0, params.windowMs);
 
   /// Следующая проба. Возвращает false, когда партия кончилась.
-  bool nextTrial() {
+  bool nextTrial({int elapsedMs = 0}) {
     if (round >= trialsTotal) return false;
+    final planned = schedule?[round];
     round += 1;
-    trial = makeTrial(level, palette, _next);
-    trialRule = ruleForTrial(mode, params.switchRate, _next);
+    trial = planned?.stimulus ?? makeTrial(level, palette, _next);
+    trialRule = planned?.rule ?? ruleForTrial(mode, params.switchRate, _next);
     if (trialRule != mode) switchedTrials += 1;
     _answered = false;
-    _trialStart = _now();
+    _trialStart = _now() - elapsedMs.clamp(0, params.windowMs);
     return true;
   }
 
@@ -239,11 +260,11 @@ class StroopGame {
   }
 
   /// Ответ человека. Время реакции считается от показа стимула.
-  StroopOutcome answer(StroopColor chosen) {
+  StroopOutcome answer(StroopColor chosen, {int? elapsedMs}) {
     final t = trial;
     if (t == null || _answered) return StroopOutcome.miss;
     _answered = true;
-    final rt = _now() - _trialStart;
+    final rt = elapsedMs ?? _now() - _trialStart;
     if (chosen.name == correctName) {
       hits += 1;
       if (trialRule == mode) {

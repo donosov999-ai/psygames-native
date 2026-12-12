@@ -248,9 +248,16 @@ RuleCatchStats ruleCatchStats(List<int> catches) {
 
 enum WcstOutcome { hit, miss }
 
+/// Exact cards and hidden rule draws for an interrupted graded trail attempt.
+typedef WcstDeal = ({
+  SortRule initialRule,
+  List<WcstCard> cards,
+  List<int> switches,
+});
+
 /// Партия.
 class WcstGame {
-  WcstGame({required this.level, this.classic = false, Random? rnd})
+  WcstGame({required this.level, this.classic = false, Random? rnd, this.deal})
       : params = WcstLevel.of(level),
         _rnd = rnd ?? Random();
 
@@ -261,6 +268,8 @@ class WcstGame {
   final bool classic;
   final WcstLevel params;
   final Random _rnd;
+  final WcstDeal? deal;
+  final List<int> choices = [];
 
   int get trialsTotal => params.trials;
   int get ruleStreak => classic ? wcstClassicStreak : params.ruleChangeStreak;
@@ -300,7 +309,8 @@ class WcstGame {
     categories = 0;
     shiftsTotal = 0;
     catches.clear();
-    rule = SortRule.values[(_next() * 3).floor()];
+    choices.clear();
+    rule = deal?.initialRule ?? SortRule.values[(_next() * 3).floor()];
     _lastRule = null;
     _justChanged = false;
     _sinceShift = 0;
@@ -312,7 +322,7 @@ class WcstGame {
   bool nextTrial() {
     if (round >= trialsTotal) return false;
     round += 1;
-    target = makeTarget(discShare, _next);
+    target = deal?.cards[round - 1] ?? makeTarget(discShare, _next);
     _answered = false;
     return true;
   }
@@ -322,6 +332,7 @@ class WcstGame {
     final t = target;
     if (t == null || _answered) return null;
     _answered = true;
+    choices.add(refIdx);
     final ok = matchByRule(t, wcstRefCards[refIdx], rule);
     // ⚠️ Ход после смены правила считается НЕЗАВИСИМО от исхода: мы ищем, за
     // сколько ходов человек поймал новое правило, а не сколько раз угадал.
@@ -351,7 +362,7 @@ class WcstGame {
     if (streak < ruleStreak) return false;
     final opts = SortRule.values.where((r) => r != rule).toList();
     _lastRule = rule;
-    rule = opts[(_next() * opts.length).floor()];
+    rule = opts[deal?.switches[shiftsTotal] ?? (_next() * opts.length).floor()];
     _justChanged = true;
     _sinceShift = 0;
     shiftsTotal += 1;

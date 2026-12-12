@@ -137,6 +137,7 @@ class BartGame {
     Difficulty? classicDifficulty,
     int? balloonsOverride,
     Random? rnd,
+    this.burstSchedule,
   })  : params = classicDifficulty == null
             ? BartLevel.of(level)
             : BartLevel(
@@ -153,6 +154,7 @@ class BartGame {
   final bool useLevels;
   final BartLevel params;
   final Random _rnd;
+  final List<int>? burstSchedule;
 
   int bank = 0;
   int round = 0;
@@ -192,8 +194,13 @@ class BartGame {
   /// ⚠️ Точка взрыва равномерна в [1, предел]: при этом выгоднее всего качать до
   /// ПОЛОВИНЫ предела (EV(k) = k·(N−k)/N), и норма батареи посчитана именно так.
   void newBalloon() {
-    final cap = burstCapForBalloon(params.maxBurst, params.burstSpread, _next);
-    burstAt = 1 + (_next() * cap).floor();
+    final schedule = burstSchedule;
+    if (schedule == null) {
+      final cap = burstCapForBalloon(params.maxBurst, params.burstSpread, _next);
+      burstAt = 1 + (_next() * cap).floor();
+    } else {
+      burstAt = schedule[round];
+    }
     pumps = 0;
     popped = false;
     cashed = false;

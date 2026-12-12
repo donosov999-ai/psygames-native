@@ -15,10 +15,12 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
@@ -26,7 +28,10 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 
 import '../../shell/tap_latency.dart';
+import '../../shell/trail_checkpoint.dart';
+import '../../shell/trail_phase_timer.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 enum InhibitionPhase { ready, playing, done }
 
@@ -70,8 +75,8 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
   InhibitionGame? _game;
   InhibitionPhase _phase = InhibitionPhase.ready;
   InhibitionOutcome? _flash;
-  Timer? _timer;
-  Timer? _stopTimer;
+  late final TrailPhaseTimer<InhibitionStage> _timer;
+  bool _finishing = false;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -82,13 +87,19 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
     super.initState();
     _mode = inhibitionModeFor(widget.mode);
     _ladder = LevelLadder(gameId: 'inhibition', store: SharedLevelStore(widget.state), maxLevel: inhibitionMaxLevel);
+    _timer = TrailPhaseTimer(
+      TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      active: () => mounted && _phase == InhibitionPhase.playing && !_finishing,
+      capture: (phase, remaining) =>
+          snapshotInhibition(_game!, phase, remaining, usedLesson: LessonUsed.inRound),
+      advance: _advanceStage,
+    );
     _boot();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _stopTimer?.cancel();
+    _timer.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -98,7 +109,26 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (inhibitionAutostart || GamePreset.autostart) _start();
+    if (inhibitionAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  bool _restoreTrail() {
+    final raw = _timer.read();
+    if (raw == null) return false;
+    final saved = restoreInhibition(
+      raw, _ladder.level, _mode, inhibitionFeedbackMs, widget.clock ?? gameNow,
+    );
+    if (saved == null) return false;
+    if (saved.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = saved.game;
+      _phase = InhibitionPhase.playing;
+      _flash = saved.flash;
+    });
+    _timer.arm(saved.stage, saved.remainingMs);
+    return true;
   }
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
@@ -113,9 +143,18 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
   }
 
   void _reset() {
-    _timer?.cancel();
-    _stopTimer?.cancel();
-    _game = InhibitionGame(level: _ladder.level, mode: _mode, rnd: widget.rnd, nowMs: widget.clock);
+    _timer.reset();
+    _finishing = false;
+    final level = _ladder.level;
+    _game = InhibitionGame(
+      level: level,
+      mode: _mode,
+      rnd: widget.rnd,
+      nowMs: widget.clock ?? gameNow,
+      schedule: _timer.tracking
+          ? inhibitionSchedule(InhibitionLevel.of(level), _mode, widget.rnd ?? Random())
+          : null,
+    );
     _phase = InhibitionPhase.ready;
     _flash = null;
     _passed = false;
@@ -133,49 +172,54 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
 
   void _nextTrial() {
     final g = _game!;
-    _timer?.cancel();
-    _stopTimer?.cancel();
     if (!g.nextTrial()) {
-      _finish();
+      unawaited(_finish());
       return;
     }
-    setState(() {});
+    setState(() => _flash = null);
     if (g.kind == TrialKind.gng) {
       // Стимул уже на экране: отсчёт пошёл в nextTrial().
       measureStimulusFrame('Flutter/Inhibition');
-      _timer = Timer(Duration(milliseconds: g.params.goWindowMs), () {
-        if (!mounted || _phase != InhibitionPhase.playing) return;
-        _after(g.timeout());
-      });
+      _timer.arm(InhibitionStage.response, g.params.goWindowMs);
       return;
     }
-    // Стоп-сигнальная: пауза → «жми» → (если надо) «стоп» → конец окна.
-    _timer = Timer(Duration(milliseconds: g.fixationMs()), () {
-      if (!mounted || _phase != InhibitionPhase.playing) return;
-      setState(g.showSsGo);
-      measureStimulusFrame('Flutter/Inhibition');
-      if (g.isStopTrial) {
-        _stopTimer = Timer(Duration(milliseconds: g.params.ssdMs), () {
-          if (!mounted || _phase != InhibitionPhase.playing) return;
-          setState(g.showSsStop);
-        });
-      }
-      _timer = Timer(Duration(milliseconds: g.params.goWindowMs), () {
-        if (!mounted || _phase != InhibitionPhase.playing) return;
+    _timer.arm(InhibitionStage.fixation, g.fixationMs());
+  }
+
+  void _advanceStage(InhibitionStage stage) {
+    final g = _game!;
+    switch (stage) {
+      case InhibitionStage.fixation:
+        setState(g.showSsGo);
+        measureStimulusFrame('Flutter/Inhibition');
+        if (g.isStopTrial) {
+          _timer.arm(InhibitionStage.beforeStop, g.params.ssdMs);
+        } else {
+          _timer.arm(InhibitionStage.response, g.params.goWindowMs);
+        }
+      case InhibitionStage.beforeStop:
+        setState(g.showSsStop);
+        _timer.arm(
+          InhibitionStage.response,
+          max(0, g.params.goWindowMs - g.params.ssdMs - _timer.latenessMs),
+        );
+      case InhibitionStage.response:
         _after(g.timeout());
-      });
-    });
+      case InhibitionStage.feedback:
+        _nextTrial();
+    }
   }
 
   void _press() {
-    if (_phase != InhibitionPhase.playing) return;
+    if (!_timer.accepts(InhibitionStage.beforeStop) &&
+        !_timer.accepts(InhibitionStage.response)) {
+      return;
+    }
     _after(_game!.press());
   }
 
   void _after(InhibitionOutcome? outcome) {
     if (outcome == null) return;
-    _timer?.cancel();
-    _stopTimer?.cancel();
     final right = outcome == InhibitionOutcome.hit || outcome == InhibitionOutcome.correctReject;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     final g = _game!;
@@ -188,20 +232,27 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
     // Пауза между пробами: у Go/No-Go со случайной добавкой, как в веб-версии —
     // ровная пауза учила бы жать по счёту.
     final gap = g.kind == TrialKind.gng ? g.gngGapMs() : inhibitionFeedbackMs;
-    _timer = Timer(Duration(milliseconds: gap), () {
-      if (!mounted) return;
-      setState(() => _flash = null);
-      _nextTrial();
-    });
+    _timer.arm(InhibitionStage.feedback, gap);
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
-    _timer?.cancel();
-    _stopTimer?.cancel();
+    _timer.reset();
     final passed = g.accuracy >= inhibitionPassAccuracy;
     final seconds = g.elapsedSeconds.round();
     final errors = g.falseAlarms + g.misses;
+    final details = _timer.tracking ? {
+      'level': g.level,
+      ...g.params.condition,
+      'submode': g.mode.name,
+      'inhibition_commission': g.inhibitionCommission,
+      'misses': g.misses,
+      'correctRej': g.correctRejections,
+      'avgRT': g.meanRtMs ?? 0,
+      'ssd_ms': g.params.ssdMs,
+    } : null;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     // Повторной сдачи партии нажатием нет: `press()` после закрытой пробы возвращает null.
     bool? boss;
@@ -210,12 +261,13 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
       final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo,
           color: const Color(0xFF11998E),
-          win: () => _ladder.win(score: g.score, timeSeconds: seconds, errors: errors, mode: _mode.name));
+          win: () => _ladder.win(score: g.score, timeSeconds: seconds, errors: errors, mode: _mode.name, details: details));
       boss = outcome.boss;
       counted = outcome.counted;
     } else {
-      await _ladder.fail(score: g.score, timeSeconds: seconds, errors: errors, mode: _mode.name);
+      await _ladder.fail(score: g.score, timeSeconds: seconds, errors: errors, mode: _mode.name, details: details);
     }
+    await _timer.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = InhibitionPhase.done;
@@ -272,7 +324,7 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == InhibitionPhase.ready);
-    return GameShell(
+    return _timer.withDepartureSave(GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('inhibition'),
@@ -333,7 +385,7 @@ class _InhibitionScreenState extends State<InhibitionScreen> {
       ),
         ),
       toolbar: _phase == InhibitionPhase.playing ? _GoButton(onTap: _press) : null,
-    );
+    ));
   }
 }
 

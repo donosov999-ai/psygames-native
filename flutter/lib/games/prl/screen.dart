@@ -19,17 +19,21 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/delayed_trial_flow.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/lesson.dart';
 import '../../shell/session_report.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/tap_latency.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 enum PrlPhase { ready, playing, done }
 
@@ -62,7 +66,8 @@ class _PrlScreenState extends State<PrlScreen> {
   PrlGame? _game;
   PrlPhase _phase = PrlPhase.ready;
   bool _counted = false;
-  Timer? _timer;
+  late final DelayedTrialFlow _feedbackFlow;
+  bool _finishing = false;
 
   late final SessionLaunch _sessionLaunch;
 
@@ -71,12 +76,21 @@ class _PrlScreenState extends State<PrlScreen> {
     super.initState();
     _sessionLaunch = SessionLaunch.capture();
     _ladder = LevelLadder(gameId: 'prl', store: SharedLevelStore(widget.state), maxLevel: prlMaxLevel);
+    _feedbackFlow = DelayedTrialFlow(
+      _classic ? null : TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      active: () => mounted && _phase == PrlPhase.playing && !_finishing,
+      visibleMs: prlFeedbackMs,
+      reveal: _reveal,
+      close: _closeTrial,
+      capture: (phase, remaining) =>
+          snapshotPrl(_game!, phase, remaining, usedLesson: LessonUsed.inRound),
+    );
     _boot();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _feedbackFlow.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -86,16 +100,36 @@ class _PrlScreenState extends State<PrlScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (prlAutostart || GamePreset.autostart) _start();
+    if (prlAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  bool _restoreTrail() {
+    final raw = _feedbackFlow.read();
+    if (raw == null) return false;
+    final saved = restorePrl(raw, _ladder.level, prlFeedbackMs);
+    if (saved == null) return false;
+    if (saved.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = saved.game;
+      _phase = PrlPhase.playing;
+    });
+    _feedbackFlow.resume(saved.phase, saved.remaining);
+    return true;
   }
 
   void _reset() {
-    _timer?.cancel();
+    _feedbackFlow.reset();
+    _finishing = false;
+    final seed = _feedbackFlow.seed;
+    final level = _ladder.level;
     _game = PrlGame(
-      level: _ladder.level,
+      level: level,
       classic: _classic,
       preset: _classic ? (prlClassicPresets[_diff] ?? prlClassicPresets['medium']) : null,
       rnd: widget.rnd,
+      schedule: seed == null ? null : prlSchedule(PrlLevel.of(level), seed),
     );
     _phase = PrlPhase.ready;
     _counted = false;
@@ -104,24 +138,28 @@ class _PrlScreenState extends State<PrlScreen> {
   void _start() {
     _game!.begin();
     setState(() => _phase = PrlPhase.playing);
+    _feedbackFlow.persist();
   }
 
   void _choose(Choice c) {
-    if (_phase != PrlPhase.playing) return;
+    if (!_feedbackFlow.accepts) return;
     final g = _game!;
     if (g.choose(c) == null) return;
     setState(() {});
-    _timer = Timer(Duration(milliseconds: g.params.feedbackDelayMs), () {
-      if (!mounted) return;
-      setState(g.revealPending);
-      final right = g.pending?.rewarded == true;
-      unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
-      _timer = Timer(const Duration(milliseconds: prlFeedbackMs), () {
-        if (!mounted) return;
-        setState(g.closeTrial);
-        if (g.finished) _finish();
-      });
-    });
+    _feedbackFlow.waitForPayout(g.params.feedbackDelayMs);
+  }
+
+  void _reveal() {
+    final g = _game!;
+    setState(g.revealPending);
+    final right = g.pending?.rewarded == true;
+    unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+  }
+
+  void _closeTrial() {
+    final g = _game!;
+    setState(g.closeTrial);
+    if (g.finished) unawaited(_finish());
   }
 
   /// Шаг зарядки — классика (веб: `const classic = isPreset || runMode === 'classic'`):
@@ -157,8 +195,9 @@ class _PrlScreenState extends State<PrlScreen> {
   String get _diff => GamePreset.isPreset ? GamePreset.str('diff', _diffChoice) : _diffChoice;
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
-    _timer?.cancel();
     var counted = false;
     // ⚠️ В классике лестницы нет вовсе: партия не двигает уровень ни в какую
     // сторону, потому что там нет и уровня. Шаг зарядки — тоже классика, но его партия
@@ -184,6 +223,7 @@ class _PrlScreenState extends State<PrlScreen> {
         score: g.bank < 0 ? 0 : g.bank, errors: g.metrics.totalErrors,
       );
     }
+    await _feedbackFlow.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _counted = counted;
@@ -210,7 +250,7 @@ class _PrlScreenState extends State<PrlScreen> {
       });
       _start();
     }
-    return GameShell(
+    final shell = GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('prl'),
@@ -257,6 +297,7 @@ class _PrlScreenState extends State<PrlScreen> {
         ),
       toolbar: _phase == PrlPhase.playing ? _Choices(onPick: _choose) : null,
     );
+    return _feedbackFlow.withDepartureSave(shell);
   }
 }
 

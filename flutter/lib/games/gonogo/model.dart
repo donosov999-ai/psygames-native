@@ -66,6 +66,8 @@ class GoNoGoLevel {
 /// Исход пробы для экрана: попадание, ложная тревога, пропуск, верное удержание.
 enum GoNoGoOutcome { hit, falseAlarm, miss, correctRejection }
 
+typedef GoNoGoDraw = ({GoNoGoStim stimulus, int gapMs});
+
 /// Партия: раздаёт пробы, держит окно ответа и считает ЧЕТЫРЕ исхода.
 ///
 /// 🔴 ЧЕТЫРЕ, А НЕ ДВА. «Верно/неверно» здесь недостаточно: пропуск цели (miss) и
@@ -74,7 +76,13 @@ enum GoNoGoOutcome { hit, falseAlarm, miss, correctRejection }
 ///
 /// ⚠️ Часы передаются снаружи (`nowMs`): проба играет партию на поддельных часах.
 class GoNoGoGame {
-  GoNoGoGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride})
+  GoNoGoGame({
+    required this.level,
+    Random? rnd,
+    int Function()? nowMs,
+    int? trialsOverride,
+    this.schedule,
+  })
       : params = GoNoGoLevel.of(level),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -85,6 +93,10 @@ class GoNoGoGame {
   final int trialsTotal;
   final Random _rnd;
   final int Function() _now;
+  final List<GoNoGoDraw>? schedule;
+
+  final List<int?> closedTaps = [];
+  int? pendingTapMs;
 
   int round = 0;
   int hits = 0;
@@ -105,25 +117,27 @@ class GoNoGoGame {
 
   bool get finished => round >= trialsTotal && _answered;
 
-  void begin() => _startedAt = _now();
+  void begin({int elapsedMs = 0}) => _startedAt = _now() - elapsedMs;
 
   /// Следующая проба. Очередь случайных: стимул — при показе, пауза — при закрытии
   /// пробы, как в веб-версии (там `Math.random()` для паузы вызывается в конце окна).
-  bool nextTrial() {
+  bool nextTrial({int elapsedMs = 0}) {
     if (round >= trialsTotal) return false;
     round += 1;
-    stimulus = pickStim(_next);
+    stimulus = schedule?[round - 1].stimulus ?? pickStim(_next);
     _answered = false;
-    _stimAt = _now();
+    pendingTapMs = null;
+    _stimAt = _now() - elapsedMs;
     return true;
   }
 
   /// Нажатие человека.
-  GoNoGoOutcome? respond() {
+  GoNoGoOutcome? respond({int? elapsedMs}) {
     final s = stimulus;
     if (s == null || _answered) return null;
     _answered = true;
-    final rt = _now() - _stimAt;
+    final rt = elapsedMs ?? _now() - _stimAt;
+    pendingTapMs = rt;
     if (s == GoNoGoStim.go) {
       hits += 1;
       rts.add(rt);
@@ -150,7 +164,10 @@ class GoNoGoGame {
       }
     }
     stimulus = null;
-    itiMs = params.itiMinMs + (_next() * params.itiJitterMs).floor();
+    closedTaps.add(pendingTapMs);
+    pendingTapMs = null;
+    itiMs = schedule?[round - 1].gapMs ??
+        params.itiMinMs + (_next() * params.itiJitterMs).floor();
     return outcome;
   }
 
@@ -169,5 +186,6 @@ class GoNoGoGame {
   /// ⚠️ Пропуск очков не отнимает, и это не упущение: партия и так теряет его +10.
   int get score => hits * 10 - falseAlarms * 10;
 
-  double get elapsedSeconds => (_now() - _startedAt) / 1000.0;
+  int get elapsedMs => max(0, _now() - _startedAt);
+  double get elapsedSeconds => elapsedMs / 1000.0;
 }

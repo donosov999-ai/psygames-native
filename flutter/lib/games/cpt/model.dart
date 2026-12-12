@@ -196,6 +196,8 @@ class CptStim {
   final bool isTarget;
 }
 
+typedef CptDraw = ({CptStim stimulus, int isiMs});
+
 CptStim makeTrial(int level, String prev, double Function() rnd) {
   final p = CptLevel.of(level);
   var letter = pickNextLetter(p.mode, p.target, p.confusableRatio, prev, rnd);
@@ -393,7 +395,13 @@ const double cptMaxCommissionRate = 0.3;
 
 /// Партия.
 class CptGame {
-  CptGame({required this.level, Random? rnd, int Function()? nowMs, int? durationOverrideSec})
+  CptGame({
+    required this.level,
+    Random? rnd,
+    int Function()? nowMs,
+    int? durationOverrideSec,
+    this.schedule,
+  })
       : params = CptLevel.of(level),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -404,6 +412,7 @@ class CptGame {
   final int durationSec;
   final Random _rnd;
   final int Function() _now;
+  final List<CptDraw>? schedule;
 
   final List<CptTrial> trials = [];
   CptTrial? current;
@@ -414,15 +423,16 @@ class CptGame {
 
   double _next() => _rnd.nextDouble();
 
-  void begin() {
+  void begin({int elapsedMs = 0}) {
     trials.clear();
     current = null;
     _prevLetter = '';
     _responded = true;
-    _startedAt = _now();
+    _startedAt = _now() - elapsedMs;
   }
 
-  double get elapsedSec => (_now() - _startedAt) / 1000.0;
+  int get elapsedMs => max(0, _now() - _startedAt);
+  double get elapsedSec => elapsedMs / 1000.0;
 
   /// Время партии вышло.
   bool get timeUp => elapsedSec >= durationSec;
@@ -430,14 +440,15 @@ class CptGame {
   /// Пауза до следующей буквы: ISI уровня с дрожанием ±15 %.
   ///
   /// ⚠️ Дрожание обязательно: при ровном ISI человек начинает жать по счёту.
-  int nextIsiMs() => (params.isiMs * (0.85 + _next() * 0.3)).round();
+  int nextIsiMs() => schedule?[trials.length].isiMs ??
+      (params.isiMs * (0.85 + _next() * 0.3)).round();
 
   /// Окно ответа на пробу — один полный ISI уровня от показа буквы.
   int get trialWindowMs => params.isiMs;
 
   /// Показать следующую букву.
-  CptStim showNext() {
-    final s = makeTrial(level, _prevLetter, _next);
+  CptStim showNext({int elapsedMs = 0}) {
+    final s = schedule?[trials.length].stimulus ?? makeTrial(level, _prevLetter, _next);
     _prevLetter = s.letter;
     final t = CptTrial(
       letter: s.letter,
@@ -448,17 +459,17 @@ class CptGame {
     );
     current = t;
     _responded = false;
-    _stimAt = _now();
+    _stimAt = _now() - elapsedMs;
     return s;
   }
 
   /// Нажатие. true — засчитано (первое в пробе).
-  bool tap() {
+  bool tap({int? elapsedMs}) {
     final t = current;
     if (t == null || _responded) return false;
     _responded = true;
     t.responded = true;
-    t.rt = _now() - _stimAt;
+    t.rt = elapsedMs ?? _now() - _stimAt;
     return true;
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/demo_lesson.dart';
@@ -12,11 +13,15 @@ import '../../shell/l10n.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
+import '../../shell/lesson.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 
 import '../../shell/tap_latency.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
+import 'trail_replay.dart';
+import '../attention_trail/screen.dart';
 
 /// «Струп: цвет и слово» — первая проба раздела «Конфликт внимания» на Flutter.
 ///
@@ -72,13 +77,17 @@ class StroopScreen extends StatefulWidget {
   State<StroopScreen> createState() => _StroopScreenState();
 }
 
-class _StroopScreenState extends State<StroopScreen> {
+class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver {
   late LevelLadder _ladder;
   late final _feedback = AnswerFeedback(widget.state);
   StroopGame? _game;
   StroopPhase _phase = StroopPhase.ready;
   StroopOutcome? _flash;
-  Timer? _window;
+  GameTimer? _window;
+  TrailCheckpoint? _trail;
+  final _answers = <TimedTrailAnswer>[];
+  bool _leaving = false;
+  bool _finishing = false;
   bool _introOpen = false;
   bool _passed = false;
   bool _counted = false;
@@ -90,6 +99,8 @@ class _StroopScreenState extends State<StroopScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _trail = TrailCheckpoint.current(widget.state, host: 'attention_trail');
     _mode = stroopModeFor(widget.mode);
     _ladder = LevelLadder(
       gameId: 'stroop',
@@ -100,6 +111,8 @@ class _StroopScreenState extends State<StroopScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _sealDeparture();
     _window?.cancel();
     unawaited(_feedback.dispose());
     super.dispose();
@@ -110,7 +123,83 @@ class _StroopScreenState extends State<StroopScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (stroopAutostart || GamePreset.autostart) _start();
+    if (stroopAutostart || GamePreset.autostart) {
+      if (_restoreTrail() || await _offerTrailPractice()) return;
+      if (mounted) _start();
+    }
+  }
+
+  /// New trail players get untimed practice before the same graded level 1.
+  /// Personal games, returning players and already suspended rounds are not
+  /// redirected. Closing the practice releases the guest without a result.
+  Future<bool> _offerTrailPractice() async {
+    if (_trail == null || _ladder.level != 1 || _mode != 'ink') return false;
+    final state = widget.state;
+    final profile = state.activeProfile;
+    final key = '${SharedState.prefix}attention_trail_intro_v1_$profile';
+    if (state.get(key) == '1') return false;
+    final personal = SharedLevelStore(state, profile: profile);
+    final level = await personal.readInt('stroop.level') ?? 1;
+    final best = await personal.readInt('stroop.best') ?? 1;
+    if (!mounted || state.activeProfile != profile) return true;
+    if (level > 1 || best > 1) return false;
+
+    final begin = await showPracticeDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _StroopIntro(palette: _game!.palette, allowSkip: true),
+    );
+    if (!mounted || state.activeProfile != profile) return true;
+    if (begin != true) {
+      Navigator.of(context).pop();
+      return true;
+    }
+    await state.set(key, '1');
+    if (mounted && state.activeProfile == profile) _start();
+    return true;
+  }
+
+  int _now() => widget.clock?.call() ?? gameNow();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _flushTrail();
+  }
+
+  void _flushTrail() {
+    final trail = _trail;
+    final game = _game;
+    if (trail == null || game == null || _leaving || _finishing ||
+        _phase != StroopPhase.playing || game.finished) {
+      return;
+    }
+    unawaited(trail.save(StroopTrailReplay.snapshot(
+      game, _answers, usedLesson: LessonUsed.inRound,
+    )).onError((Object _, StackTrace _) {}));
+  }
+
+  void _sealDeparture() {
+    if (_leaving) return;
+    _flushTrail();
+    _leaving = true;
+    _window?.cancel();
+  }
+
+  bool _restoreTrail() {
+    final saved = _trail?.read();
+    if (saved == null) return false;
+    final attempt = StroopTrailReplay.restore(
+      saved, level: _ladder.level, mode: _mode, now: _now,
+    );
+    if (attempt == null) return false;
+    if (attempt.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = attempt.game;
+      _answers.addAll(attempt.answers);
+      _phase = StroopPhase.playing;
+    });
+    _nextTrial(elapsedMs: attempt.activeMs ?? 0);
+    return true;
   }
 
   void _reset() {
@@ -119,11 +208,14 @@ class _StroopScreenState extends State<StroopScreen> {
     _game = StroopGame(
       level: _ladder.level,
       mode: _mode,
-      nowMs: widget.clock,
+      nowMs: _now,
+      schedule: _trail == null ? null : stroopTrailSchedule(_ladder.level, _mode, _trail!.seed),
       trialsOverride: GamePreset.isPreset
           ? GamePreset.num('trials', StroopLevel.of(_ladder.level).trials)
           : null,
     );
+    _answers.clear();
+    _finishing = false;
     _phase = StroopPhase.ready;
     _flash = null;
     _passed = false;
@@ -186,47 +278,59 @@ class _StroopScreenState extends State<StroopScreen> {
     ];
   }
 
-  void _nextTrial() {
+  void _nextTrial({int elapsedMs = 0}) {
     final g = _game!;
     _window?.cancel();
-    if (!g.nextTrial()) {
+    if (_leaving) return;
+    if (!g.nextTrial(elapsedMs: elapsedMs)) {
       _finish();
       return;
     }
     setState(() {});
     // Замер: отметка показа уже поставлена в nextTrial(), меряем до кадра.
     measureStimulusFrame('Flutter/Stroop');
-    _window = Timer(Duration(milliseconds: g.params.windowMs), () {
+    _window = gameTimeout(Duration(milliseconds: g.params.windowMs - elapsedMs), () {
       if (!mounted || _phase != StroopPhase.playing) return;
       _after(g.timeout());
     });
+    _flushTrail();
   }
 
   void _answer(StroopColor c) {
     // `finished` — партия уже сдана в `_finish`, а фаза ещё «игра»: пока лестница пишет
     // победу и открывается бой, нажатие прошло бы в пустую пробу, и её «мимо» сдало бы
     // партию второй раз — второй подъём уровня.
-    if (_phase != StroopPhase.playing || _game!.finished || _feedback.busy) {
+    if (_leaving || _phase != StroopPhase.playing || _game!.finished ||
+        !_game!.awaitingResponse || _feedback.busy) {
       return;
     }
-    _after(_game!.answer(c), c);
+    final elapsed = _game!.stimulusElapsedMs;
+    _after(_game!.answer(c, elapsedMs: _trail == null ? null : elapsed), c, elapsed);
   }
 
   /// Общий хвост ответа и просрочки: отклик, пауза на него и следующая проба.
-  Future<void> _after(StroopOutcome outcome, [StroopColor? picked]) async {
+  Future<void> _after(StroopOutcome outcome, [StroopColor? picked, int? elapsed]) async {
     final game = _game!;
     final correct = game.palette.firstWhere((c) => c.name == game.correctName);
     _window?.cancel();
+    if (_trail != null) {
+      _answers.add((choice: picked?.name, elapsedMs: elapsed ?? game.params.windowMs));
+      _flushTrail();
+    }
     setState(() => _flash = outcome);
     await _feedback.show(picked, correct, right: outcome == StroopOutcome.hit);
-    if (!mounted || !identical(game, _game)) return;
+    if (!mounted || _leaving || !identical(game, _game)) return;
     setState(() => _flash = null);
     _nextTrial();
   }
 
   Future<void> _finish() async {
+    if (_finishing || _leaving) return;
+    _finishing = true;
     final g = _game!;
     _window?.cancel();
+    await _trail?.clear().onError((Object _, StackTrace _) {});
+    if (!mounted || _leaving) return;
     final passed = g.accuracy >= stroopPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
@@ -259,7 +363,11 @@ class _StroopScreenState extends State<StroopScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final home = showPersonalGameHome(_phase == StroopPhase.ready);
-    return GameShell(
+    return PopScope<void>(
+      onPopInvokedWithResult: (popped, _) {
+        if (popped) _sealDeparture();
+      },
+      child: GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
@@ -303,7 +411,7 @@ class _StroopScreenState extends State<StroopScreen> {
         passed: _passed,
         counted: _counted,
         ladder: _ladder,
-        setupLead: home ? AttentionHomeLead(
+        setupLead: home ? Column(children: [AttentionHomeLead(
           route: '/games/stroop', state: widget.state, ladder: _ladder,
           preview: FittedBox(
             fit: BoxFit.scaleDown,
@@ -313,7 +421,12 @@ class _StroopScreenState extends State<StroopScreen> {
             _ladder.selectForSetup(level);
             _reset();
           }),
-        ) : null,
+        ), TextButton(
+          key: const Key('attention-trail-entry'),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => AttentionTrailScreen(state: widget.state))),
+          child: Text('${L.t('attentionConflict')} · ${L.t('levelMap')}'),
+        )]) : null,
         boss: _boss,
         height: h,
         onStart: _start,
@@ -333,6 +446,7 @@ class _StroopScreenState extends State<StroopScreen> {
       toolbar: _phase == StroopPhase.playing
           ? _Answers(game: g, feedback: _feedback, onPick: _answer)
           : null,
+      ),
     );
   }
 }
@@ -650,8 +764,9 @@ class _Answers extends StatelessWidget {
 
 /// Учебные ответы не вызывают модель партии, лестницу или сохранение.
 class _StroopIntro extends StatefulWidget {
-  const _StroopIntro({required this.palette});
+  const _StroopIntro({required this.palette, this.allowSkip = false});
   final List<StroopColor> palette;
+  final bool allowSkip;
   @override
   State<_StroopIntro> createState() => _StroopIntroState();
 }
@@ -737,9 +852,16 @@ class _StroopIntroState extends State<_StroopIntro> {
       ),
       actions: [
         TextButton(
+          key: const Key('stroop-intro-close'),
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(L.t('close')),
         ),
+        if (widget.allowSkip)
+          TextButton(
+            key: const Key('stroop-intro-skip'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(L.t('skip')),
+          ),
       ],
     );
   }

@@ -1,0 +1,1345 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 1
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 2
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 3
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 4
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 5
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 6
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 7
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 8
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 9
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/wcst",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 10
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 11
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 12
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/stroop",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/stroop-emotional",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/choice-rt",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/flanker",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/ant",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/cpt",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/switching-task",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/go-no-go",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/stop-signal",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/inhibition?mode=mixed",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/posner",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/prl",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/iowa",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/bart",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 13
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 14
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 15
+    },
+    {
+      "route": "/games/simon",
+      "track": "regular",
+      "level": 16
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 16
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 17
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 18
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 19
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 20
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 21
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 22
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 23
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 24
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 25
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 26
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 27
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 28
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 29
+    },
+    {
+      "route": "/games/roll-and-bank",
+      "track": "regular",
+      "level": 30
+    }
+  ]
+}

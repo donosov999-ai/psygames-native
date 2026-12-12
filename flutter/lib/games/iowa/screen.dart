@@ -17,16 +17,20 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/lesson.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 enum IowaPhase { ready, playing, done }
 
@@ -49,16 +53,22 @@ class IowaScreen extends StatefulWidget {
   State<IowaScreen> createState() => _IowaScreenState();
 }
 
-class _IowaScreenState extends State<IowaScreen> {
+class _IowaScreenState extends State<IowaScreen> with WidgetsBindingObserver {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _runs;
   IowaGame? _game;
   IowaPhase _phase = IowaPhase.ready;
-  Timer? _timer;
+  GameTimer? _timer;
+  TrailCheckpoint? _trail;
+  int? _due;
+  bool _leaving = false;
+  bool _finishing = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _trail = TrailCheckpoint.current(widget.state, host: 'attention_trail');
     // ⚠️ У этой игры «уровень» — это число ПРОЙДЕННЫХ ПАРТИЙ: провала нет, и
     // лестница двигается фактом завершения. Имя ключа то же, что у веб-версии.
     _runs = LevelLadder(gameId: 'iowa', store: SharedLevelStore(widget.state), maxLevel: iowaMaxLevel);
@@ -67,7 +77,8 @@ class _IowaScreenState extends State<IowaScreen> {
 
   @override
   void dispose() {
-    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _depart();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -77,11 +88,37 @@ class _IowaScreenState extends State<IowaScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (iowaAutostart || GamePreset.autostart) _start();
+    if (iowaAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  bool _restoreTrail() {
+    final raw = _trail?.read();
+    if (raw == null) return false;
+    final restored = IowaGame(level: _runs.level, trials: widget.trials);
+    final replay = IowaReplay.restore(raw, restored, iowaFeedbackMs);
+    if (replay == null) return false;
+    if (replay.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = restored;
+      _phase = IowaPhase.playing;
+    });
+    switch (replay.phase) {
+      case IowaFeedbackPhase.ready:
+        _flushTrail();
+      case IowaFeedbackPhase.waiting:
+        _arm(replay.remainingMs, _reveal);
+      case IowaFeedbackPhase.shown:
+        _arm(replay.remainingMs, _closeFeedback);
+    }
+    return true;
   }
 
   void _reset() {
     _timer?.cancel();
+    _due = null;
+    _finishing = false;
     _game = IowaGame(level: _runs.level, trials: widget.trials);
     _phase = IowaPhase.ready;
   }
@@ -89,31 +126,87 @@ class _IowaScreenState extends State<IowaScreen> {
   void _start() {
     _game!.begin();
     setState(() => _phase = IowaPhase.playing);
+    _flushTrail();
   }
 
-  void _pick(Deck d) {
-    if (_phase != IowaPhase.playing) return;
-    final g = _game!;
-    if (g.pick(d) == null) return;
-    setState(() {});
-    _timer = Timer(Duration(milliseconds: g.params.feedbackDelayMs), () {
-      if (!mounted) return;
-      setState(g.revealPending);
-      final right = (g.pending?.net ?? 0) >= 0;
-      unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
-      _timer = Timer(const Duration(milliseconds: iowaFeedbackMs), () {
-        if (!mounted) return;
-        setState(g.closeTrial);
-        if (g.finished) _finish();
-      });
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _flushTrail();
+  }
+
+  void _flushTrail() {
+    final trail = _trail;
+    final game = _game;
+    if (trail == null || game == null || _phase != IowaPhase.playing ||
+        game.finished || _leaving || _finishing) {
+      return;
+    }
+    final phase = !game.locked ? IowaFeedbackPhase.ready :
+        game.revealed ? IowaFeedbackPhase.shown : IowaFeedbackPhase.waiting;
+    final cap = switch (phase) {
+      IowaFeedbackPhase.ready => 0,
+      IowaFeedbackPhase.waiting => game.params.feedbackDelayMs,
+      IowaFeedbackPhase.shown => iowaFeedbackMs,
+    };
+    final replay = IowaReplay(
+      phase: phase,
+      remainingMs: ((_due ?? gameNow()) - gameNow()).clamp(0, cap),
+      usedLesson: LessonUsed.inRound,
+    );
+    unawaited(trail.save(replay.encode(game)).onError((Object _, StackTrace _) {}));
+  }
+
+  void _depart() {
+    if (_leaving) return;
+    _flushTrail();
+    _leaving = true;
+    _timer?.cancel();
+  }
+
+  void _arm(int ms, VoidCallback run) {
+    _timer?.cancel();
+    _due = gameNow() + ms;
+    _flushTrail();
+    _timer = gameTimeout(Duration(milliseconds: ms), () {
+      if (mounted && !_leaving && _phase == IowaPhase.playing) run();
     });
   }
 
+  void _pick(Deck d) {
+    if (_phase != IowaPhase.playing || _leaving || _finishing || isGameHeld()) return;
+    final g = _game!;
+    if (g.pick(d) == null) return;
+    setState(() {});
+    _arm(g.params.feedbackDelayMs, _reveal);
+  }
+
+  void _reveal() {
+    final g = _game!;
+    setState(g.revealPending);
+    final right = (g.pending?.net ?? 0) >= 0;
+    unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    _arm(iowaFeedbackMs, _closeFeedback);
+  }
+
+  void _closeFeedback() {
+    final g = _game!;
+    _due = null;
+    setState(g.closeTrial);
+    if (g.finished) {
+      unawaited(_finish());
+    } else {
+      _flushTrail();
+    }
+  }
+
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
     _timer?.cancel();
     // Прохождение засчитано фактом завершения: провалить тест нельзя.
     await _runs.win(score: g.bank < 0 ? 0 : g.bank, errors: g.result.disadvantageous);
+    await _trail?.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() => _phase = IowaPhase.done);
   }
@@ -131,7 +224,7 @@ class _IowaScreenState extends State<IowaScreen> {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == IowaPhase.ready);
-    return GameShell(
+    final shell = GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('iowa'),
@@ -167,6 +260,12 @@ class _IowaScreenState extends State<IowaScreen> {
       ),
         ),
       toolbar: _phase == IowaPhase.playing ? _Decks(onPick: _pick) : null,
+    );
+    return _trail == null ? shell : PopScope<void>(
+      onPopInvokedWithResult: (popped, _) {
+        if (popped) _depart();
+      },
+      child: shell,
     );
   }
 }

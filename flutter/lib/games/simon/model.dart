@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../../shell/phased_trail_attempt.dart';
+
 /// «Цвет против позиции» (проба Саймона) — третья игра раздела «Конфликт
 /// внимания» на Flutter.
 ///
@@ -30,6 +32,8 @@ const String simonRedHex = '#ef4444';
 SimonSide correctSide(SimonColor c) => c == SimonColor.blue ? SimonSide.left : SimonSide.right;
 
 /// Что задаёт уровень: объём, окно ответа и темп подачи.
+const int simonRegularMaxLevel = 16;
+
 class SimonLevel {
   const SimonLevel({
     required this.trials,
@@ -51,7 +55,7 @@ class SimonLevel {
   final int preJitterMs;
 
   static SimonLevel of(int level) {
-    final l = level;
+    final l = min(simonRegularMaxLevel, level);
     final trials = l <= 5 ? 16 : (l <= 10 ? 20 : 24);
     return SimonLevel(
       trials: trials,
@@ -105,7 +109,7 @@ enum SimonOutcome { hit, wrong, miss }
 /// и отсчёт с рождения пробы увеличил бы каждое время на случайную величину.
 /// Разностью `simonEffectMs` это не ловится — она сдвиг сокращает.
 class SimonGame {
-  SimonGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride})
+  SimonGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride, this.schedule})
       : params = SimonLevel.of(level),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -114,6 +118,7 @@ class SimonGame {
   final int level;
   final SimonLevel params;
   final int trialsTotal;
+  final List<TrailPrompt<SimonTrial>>? schedule;
   final Random _rnd;
   final int Function() _now;
 
@@ -138,29 +143,39 @@ class SimonGame {
   bool get finished => round >= trialsTotal && _answered;
   bool get stimulusShown => _shown;
 
-  void begin() => _startedAt = _now();
+  void begin({int elapsedMs = 0}) => _startedAt = _now() - elapsedMs;
+
+  int get elapsedMs => max(0, _now() - _startedAt);
+  int get responseMs => max(0, _now() - _stimAt);
+
+  static TrailPrompt<SimonTrial> draw(SimonLevel params, double Function() next) {
+    final trial = makeTrial(next);
+    final delay = params.preMinMs + (next() * params.preJitterMs).floor();
+    return (trial: trial, delayMs: delay);
+  }
 
   /// Следующая проба. Очередь случайных: цвет → конфликтность → пауза.
   bool nextTrial() {
     if (round >= trialsTotal) return false;
+    final prompt = schedule?[round] ?? draw(params, _next);
     round += 1;
-    trial = makeTrial(_next);
-    preDelayMs = params.preMinMs + (_next() * params.preJitterMs).floor();
+    trial = prompt.trial;
+    preDelayMs = prompt.delayMs;
     _answered = false;
     _shown = false;
     return true;
   }
 
-  void showStimulus() {
+  void showStimulus({int elapsedMs = 0}) {
     _shown = true;
-    _stimAt = _now();
+    _stimAt = _now() - elapsedMs;
   }
 
-  SimonOutcome answer(SimonSide chosen) {
+  SimonOutcome answer(SimonSide chosen, {int? elapsedMs}) {
     final t = trial;
     if (t == null || _answered || !_shown) return SimonOutcome.miss;
     _answered = true;
-    final rt = _now() - _stimAt;
+    final rt = elapsedMs ?? responseMs;
     if (chosen == correctSide(t.color)) {
       hits += 1;
       rts[t.kind]!.add(rt);

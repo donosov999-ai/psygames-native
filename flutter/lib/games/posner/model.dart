@@ -93,11 +93,20 @@ List<PosnerTrial> posnerDemoTrials() => const [
 
 enum PosnerOutcome { hit, wrong, miss }
 
+typedef PosnerDraw = ({PosnerTrial trial, int cueDelayMs, int soaMs});
+typedef PosnerTap = ({PosnerSide side, int rtMs});
+
 /// Партия: подсказка → пауза SOA → мишень → окно ответа.
 ///
 /// ⚠️ Часы передаются снаружи (`nowMs`): проба играет партию на поддельных часах.
 class PosnerGame {
-  PosnerGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride})
+  PosnerGame({
+    required this.level,
+    Random? rnd,
+    int Function()? nowMs,
+    int? trialsOverride,
+    this.schedule,
+  })
       : params = PosnerLevel.of(level),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -108,6 +117,8 @@ class PosnerGame {
   final int trialsTotal;
   final Random _rnd;
   final int Function() _now;
+  final List<PosnerDraw>? schedule;
+  final List<PosnerTap?> taps = [];
 
   int round = 0;
   int hits = 0;
@@ -139,16 +150,18 @@ class PosnerGame {
   bool get cueShown => _cueShown;
   bool get targetShown => _targetShown;
 
-  void begin() => _startedAt = _now();
+  void begin({int elapsedMs = 0}) => _startedAt = _now() - elapsedMs;
 
   /// Следующая проба. Очередь случайных: вид подсказки → сторона мишени →
   /// пауза до подсказки → пауза SOA.
   bool nextTrial() {
     if (round >= trialsTotal) return false;
     round += 1;
-    trial = makeTrial(_next);
-    cueDelayMs = 600 + (_next() * 400).floor();
-    soaMs = params.soaMinMs + (_next() * (params.soaMaxMs - params.soaMinMs)).floor();
+    final draw = schedule?[round - 1];
+    trial = draw?.trial ?? makeTrial(_next);
+    cueDelayMs = draw?.cueDelayMs ?? 600 + (_next() * 400).floor();
+    soaMs = draw?.soaMs ??
+        params.soaMinMs + (_next() * (params.soaMaxMs - params.soaMinMs)).floor();
     _answered = false;
     _cueShown = false;
     _targetShown = false;
@@ -160,20 +173,21 @@ class PosnerGame {
   void hideCue() => _cueShown = false;
 
   /// Мишень на экране — отсюда идёт отсчёт времени реакции.
-  void showTarget() {
+  void showTarget({int elapsedMs = 0}) {
     _targetShown = true;
-    _targetAt = _now();
+    _targetAt = _now() - elapsedMs;
   }
 
   /// Ответ человека: в какой стороне мишень.
   ///
   /// 🔴 Время реакции копится ТОЛЬКО с верных ответов и раздельно по видам
   /// подсказки: из этих двух половин и складывается выигрыш от подсказки.
-  PosnerOutcome answer(PosnerSide side) {
+  PosnerOutcome answer(PosnerSide side, {int? elapsedMs}) {
     final t = trial;
     if (t == null || _answered || !_targetShown) return PosnerOutcome.miss;
     _answered = true;
-    final rt = _now() - _targetAt;
+    final rt = elapsedMs ?? _now() - _targetAt;
+    taps.add((side: side, rtMs: rt));
     if (side == t.targetSide) {
       hits += 1;
       rts[t.validity]!.add(rt);
@@ -187,6 +201,7 @@ class PosnerGame {
   PosnerOutcome timeout() {
     if (_answered) return PosnerOutcome.miss;
     _answered = true;
+    taps.add(null);
     errors += 1;
     return PosnerOutcome.miss;
   }
@@ -217,5 +232,6 @@ class PosnerGame {
     return max(0, (hits * 80 - errors * 60 - mean * 0.05).round());
   }
 
-  double get elapsedSeconds => (_now() - _startedAt) / 1000.0;
+  int get elapsedMs => max(0, _now() - _startedAt);
+  double get elapsedSeconds => elapsedMs / 1000.0;
 }
