@@ -16,6 +16,20 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.24',
+    date: '2026-12-13',
+    en: [
+      'Explore shared level maps in Interference, Spatial Skills and Memory Span.',
+      'Corsi Blocks starts in Grid mode. Classic is still available, and Quick Count has grids up to 9×9.',
+      'Targets levels 16–30 grow to 9×9. Match both the colour and the number.',
+    ],
+    ru: [
+      'В «Конфликте внимания», «Пространстве» и «Объёме памяти» появились общие карты уровней.',
+      'Корси по умолчанию открывается в режиме «Сетка». Классика доступна по выбору, а «Быстрый счёт» — на полях до 9×9.',
+      'В «Мишенях» уровни 16–30 расширены до 9×9. Найдите совпадения и по цвету, и по числу.',
+    ],
+  },
+  {
     version: '2.74.23',
     date: '2026-12-12',
     en: [
