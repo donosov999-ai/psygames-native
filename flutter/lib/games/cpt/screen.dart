@@ -23,6 +23,7 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_time_strip.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
@@ -31,7 +32,10 @@ import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/reaction_answer.dart';
 import '../../shell/tap_latency.dart' show measureStimulusFrame;
+import '../../shell/trail_checkpoint.dart';
+import '../../shell/trail_phase_timer.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 /// Поля партии для «Оценки» — как веб (`cpt.tsx`, saveSession details). Домен
 /// «Устойчивое внимание» читает `rt_variability` — CV-RT (норма 0,20±0,08), три знака,
@@ -97,30 +101,44 @@ class _CptScreenState extends State<CptScreen> {
   bool _flashRight = false;
   bool? _boss; // итог боя на вехе; null — боя не было
   bool _counted = false;
-  GameTimer? _isiTimer;
-  GameTimer? _offTimer;
-  GameTimer? _windowTimer;
-  Timer? _flashTimer;
+  late final TrailPhaseTimer<CptStage> _timer;
+  GameTimer? _flashTimer;
+  int? _flashDue;
+  bool _finishing = false;
+  static const _flashDurationMs = 220;
 
   @override
   void initState() {
     super.initState();
     _ladder = LevelLadder(gameId: 'cpt', store: SharedLevelStore(widget.state), maxLevel: cptMaxLevel);
+    _timer = TrailPhaseTimer(
+      TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      active: () => mounted && _phase == CptPhase.playing && !_finishing,
+      capture: (phase, remaining) => snapshotCpt(
+        _game!,
+        phase,
+        remaining,
+        usedLesson: LessonUsed.inRound,
+        flashRight: _flashRight ? true : (_flashWrong ? false : null),
+        flashMs: _flashDue == null ? 0 : max(0, _flashDue! - gameNow()),
+      ),
+      advance: _advanceStage,
+    );
     _boot();
   }
 
   @override
   void dispose() {
-    _cancelAll();
+    _timer.dispose();
+    _flashTimer?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
 
   void _cancelAll() {
-    _isiTimer?.cancel();
-    _offTimer?.cancel();
-    _windowTimer?.cancel();
+    _timer.reset();
     _flashTimer?.cancel();
+    _flashDue = null;
   }
 
   Future<void> _boot() async {
@@ -128,20 +146,44 @@ class _CptScreenState extends State<CptScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (cptAutostart || GamePreset.autostart) _start();
+    if (cptAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  bool _restoreTrail() {
+    final raw = _timer.read();
+    if (raw == null) return false;
+    final saved = restoreCpt(
+      raw, _ladder.level, _game!.durationSec, _flashDurationMs, widget.clock ?? gameNow,
+    );
+    if (saved == null) return false;
+    if (saved.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = saved.game;
+      _phase = CptPhase.playing;
+      _letterVisible = saved.stage == CptStage.visible;
+    });
+    final right = saved.flashRight;
+    if (right != null && saved.flashMs > 0) _showFlash(right, saved.flashMs);
+    _timer.arm(saved.stage, saved.remainingMs);
+    return true;
   }
 
   void _reset() {
     _cancelAll();
+    _finishing = false;
+    final level = _ladder.level;
+    final normalDuration = CptLevel.of(level).durationSec;
+    final duration = widget.durationSec ??
+        (GamePreset.isPreset ? cptPresetDurationSec(GamePreset.str('mode'), normalDuration) : normalDuration);
     _game = CptGame(
-      level: _ladder.level,
+      level: level,
       rnd: widget.rnd,
       nowMs: widget.clock ?? gameNow,
       // Шаг «Оценки» и зарядки задаёт длительность режимом ('2min'), как в вебе.
-      durationOverrideSec: widget.durationSec ??
-          (GamePreset.isPreset
-              ? cptPresetDurationSec(GamePreset.str('mode'), CptLevel.of(_ladder.level).durationSec)
-              : null),
+      durationOverrideSec: duration,
+      schedule: _timer.tracking ? cptSchedule(level, duration, widget.rnd ?? Random()) : null,
     );
     _phase = CptPhase.ready;
     _counted = false;
@@ -164,61 +206,72 @@ class _CptScreenState extends State<CptScreen> {
     final g = _game!;
     if (!mounted || _phase != CptPhase.playing) return;
     if (g.timeUp) {
-      _finish();
+      unawaited(_finish());
       return;
     }
-    _isiTimer = gameTimeout(Duration(milliseconds: g.nextIsiMs()), () {
-      if (!mounted || _phase != CptPhase.playing) return;
-      setState(() {
-        g.showNext();
-        _letterVisible = true;
-      });
-      // Замер: отметка показа уже поставлена в showNext(), меряем до кадра.
-      measureStimulusFrame('Flutter/CPT');
-      // Буква гаснет раньше, чем закрывается окно ответа.
-      _offTimer = gameTimeout(const Duration(milliseconds: cptStimDurationMs), () {
-        if (!mounted) return;
+    _timer.arm(CptStage.gap, g.nextIsiMs());
+  }
+
+  void _advanceStage(CptStage stage) {
+    final g = _game!;
+    switch (stage) {
+      case CptStage.gap:
+        setState(() {
+          g.showNext();
+          _letterVisible = true;
+        });
+        measureStimulusFrame('Flutter/CPT');
+        _timer.arm(CptStage.visible, cptStimDurationMs);
+      case CptStage.visible:
         setState(() => _letterVisible = false);
-      });
-      _windowTimer = gameTimeout(Duration(milliseconds: g.trialWindowMs), () {
-        if (!mounted || _phase != CptPhase.playing) return;
-        final t = g.current;
-        // Пропуск цели — единственное, что отмечается откликом: верное
-        // бездействие на не-цели молчит, иначе экран мигал бы всю партию.
-        if (t != null && !t.responded && t.isTarget) _flash(false);
+        _timer.arm(
+          CptStage.response,
+          max(0, g.trialWindowMs - cptStimDurationMs - _timer.latenessMs),
+        );
+      case CptStage.response:
+        final trial = g.current;
+        if (trial != null && !trial.responded && trial.isTarget) _flash(false);
         setState(g.closeTrial);
         _schedule();
-      });
-    });
+    }
   }
 
   void _tap() {
-    if (_phase != CptPhase.playing || isGameHeld()) return;
+    if (!_timer.accepts(CptStage.visible) && !_timer.accepts(CptStage.response)) return;
     final g = _game!;
     final t = g.current;
     if (t == null) return;
     if (!g.tap()) return;
     _flash(t.isTarget);
-    setState(() {});
+    _timer.persist();
   }
 
   void _flash(bool right) {
-    _flashTimer?.cancel();
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    _showFlash(right, _flashDurationMs);
+  }
+
+  void _showFlash(bool right, int remainingMs) {
+    _flashTimer?.cancel();
+    _flashDue = gameNow() + remainingMs;
     setState(() {
       _flashRight = right;
       _flashWrong = !right;
     });
-    _flashTimer = Timer(const Duration(milliseconds: 220), () {
+    _flashTimer = gameTimeout(Duration(milliseconds: remainingMs), () {
       if (!mounted) return;
+      _flashDue = null;
       setState(() {
         _flashRight = false;
         _flashWrong = false;
       });
+      _timer.persist();
     });
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
     _cancelAll();
     // Охраны от нажатия, пока пишется победа, здесь НЕ нужно, в отличие от соседей: `_finish`
@@ -240,6 +293,7 @@ class _CptScreenState extends State<CptScreen> {
     } else if (verdict == false) {
       await _ladder.fail(score: g.score, timeSeconds: g.elapsedSec.round(), errors: errors, details: cptSessionDetails(g));
     }
+    await _timer.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = CptPhase.done;
@@ -283,7 +337,7 @@ class _CptScreenState extends State<CptScreen> {
       });
       _start();
     }
-    return GameShell(
+    return _timer.withDepartureSave(GameShell(
       allowPause: !home,
       timeProgress: _phase == CptPhase.playing
           ? GameTimeProgress(
@@ -335,7 +389,7 @@ class _CptScreenState extends State<CptScreen> {
       ),
         ),
       toolbar: _phase == CptPhase.playing ? _TapButton(onTap: _tap) : null,
-    );
+    ));
   }
 }
 

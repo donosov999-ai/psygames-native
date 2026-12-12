@@ -16,6 +16,7 @@ flutter test --reporter expanded \
   test/attention_inhibition_resume_test.dart \
   test/attention_posner_resume_test.dart \
   test/attention_ant_resume_test.dart \
+  test/attention_cpt_resume_test.dart \
   test/level_transition_targets_test.dart \
   test/level_transition_test.dart \
   test/sudoku_resume_test.dart \
