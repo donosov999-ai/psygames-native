@@ -29,6 +29,8 @@ enum StopOutcome {
   failedStop,
 }
 
+typedef StopSignalDraw = ({bool isStop, int fixationMs});
+
 class StopSignalGame {
   StopSignalGame({
     required this.level,
@@ -36,7 +38,9 @@ class StopSignalGame {
     Random? rnd,
     int Function()? nowMs,
     int? trialsOverride,
+    this.schedule,
   })  : params = StopSignalLevel.of(level),
+        initialSsd = startSsd ?? ssdStartMs,
         ssdMs = startSsd ?? ssdStartMs,
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -47,6 +51,8 @@ class StopSignalGame {
   final int trialsTotal;
   final Random _rnd;
   final int Function() _now;
+  final List<StopSignalDraw>? schedule;
+  final int initialSsd;
 
   /// Текущая ступень лестницы. Переживает партию.
   int ssdMs;
@@ -83,14 +89,16 @@ class StopSignalGame {
   bool get goShown => _goShown;
   bool get stopShown => _stopShown;
 
-  void begin() => _startedAt = _now();
+  void begin({int elapsedMs = 0}) => _startedAt = _now() - elapsedMs;
 
   /// Следующая проба. Очередь случайных: вид пробы → пауза фиксации.
   bool nextTrial() {
     if (round >= trialsTotal) return false;
     round += 1;
-    isStopTrial = _next() < params.stopProbability;
-    fixationMs = params.fixMinMs + (_next() * params.fixJitterMs).floor();
+    final draw = schedule?[round - 1];
+    isStopTrial = draw?.isStop ?? _next() < params.stopProbability;
+    fixationMs = draw?.fixationMs ??
+        params.fixMinMs + (_next() * params.fixJitterMs).floor();
     trialSsd = ssdMs;
     _answered = false;
     _goShown = false;
@@ -99,9 +107,9 @@ class StopSignalGame {
   }
 
   /// Показан GO — отсюда идёт отсчёт времени реакции.
-  void showGo() {
+  void showGo({int elapsedMs = 0}) {
     _goShown = true;
-    _goAt = _now();
+    _goAt = _now() - elapsedMs;
   }
 
   /// В стоп-пробе через `trialSsd` после GO появляется знак «стоп».
@@ -110,10 +118,10 @@ class StopSignalGame {
   }
 
   /// Нажатие человека.
-  StopOutcome? press() {
+  StopOutcome? press({int? elapsedMs}) {
     if (_answered || !_goShown) return null;
     _answered = true;
-    final rt = _now() - _goAt;
+    final rt = elapsedMs ?? _now() - _goAt;
     if (isStopTrial) {
       // ⚠️ Сорвался — даже если нажал ДО появления знака: методика требует
       // считать это ответом в стоп-пробе и вести лестницу вниз.
@@ -177,5 +185,6 @@ class StopSignalGame {
   /// Очки — формулой веб-версии: попадание 50, удержание 100, ошибка −60.
   int get score => max(0, hits * 50 + inhibited * 100 - (misses + failedStops) * 60);
 
-  double get elapsedSeconds => (_now() - _startedAt) / 1000.0;
+  int get elapsedMs => max(0, _now() - _startedAt);
+  double get elapsedSeconds => elapsedMs / 1000.0;
 }

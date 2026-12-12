@@ -22,6 +22,7 @@ enum TrailMode {
 
 /// Ступеней лестницы: дальше 15-й параметры стоят (пар число-буква не больше 11).
 const trailLevels = 15;
+const trailNumbersLevels = 7;
 
 /// Проход: уложился в лимит времени ступени и не больше стольких ошибок.
 const trailMaxPassErrors = 2;
@@ -58,7 +59,7 @@ class TrailLevel {
 ///   1–7  — A: только числа, узлов 6 → 12, бюджет на узел 2,6 с → 1,7 с;
 ///   8–15 — B: чередование 1→А→2→Б…, пары 4 → 11 (узлов 8 → 22), бюджет 3,3 с → 2,25 с.
 TrailLevel trailLevelParams(int level) {
-  if (level <= 7) {
+  if (level <= trailNumbersLevels) {
     final count = 5 + level;
     final perNode = 2.6 - (level - 1) * 0.15;
     return TrailLevel(TrailMode.a, count, count, jsRound(count * perNode).toInt());

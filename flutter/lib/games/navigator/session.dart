@@ -288,6 +288,70 @@ NavigatorSession disposeNavigatorSession(NavigatorSession session) => session._w
       result: null,
     );
 
+Map<String, Object?>? navigatorCheckpoint(NavigatorSession session, num now) {
+  final started = session.startedAt;
+  final active = session.pausedFrom ?? session.phase;
+  if (started == null || !active.isActive) return null;
+  return {
+    'round': session.round.id,
+    'phase': active.name,
+    'paused': session.phase == NavigatorPhase.paused,
+    'elapsed': math.max(0, (session.pauseStartedAt ?? now) - started - session.pausedMs),
+    'delay': session.delayIndex,
+    'route': session.routeIndex,
+    'extra': session.extraSteps,
+    'turn': session.turnIndex,
+    'turnHits': session.turnHits,
+  };
+}
+
+NavigatorSession? restoreNavigatorCheckpoint(
+  NavigatorSession initial,
+  Map<String, Object?>? body,
+  num now,
+) {
+  if (body == null || body['round'] != initial.round.id) return null;
+  final phase = NavigatorPhase.values.where((p) => p.name == body['phase']).firstOrNull;
+  final elapsed = body['elapsed'];
+  final delay = body['delay'];
+  final route = body['route'];
+  final extra = body['extra'];
+  final turn = body['turn'];
+  final hits = body['turnHits'];
+  final paused = body['paused'];
+  final round = initial.round;
+  if (phase == null || !phase.isActive || paused is! bool ||
+      elapsed is! num || !elapsed.isFinite || elapsed < 0 ||
+      delay is! int || delay < 0 || delay > round.delaySteps ||
+      route is! int || route < 0 || route >= round.routeSteps ||
+      extra is! int || extra < 0 ||
+      turn is! int || turn < 0 || turn >= round.routeSteps ||
+      hits is! int || hits < 0 || hits > turn) {
+    return null;
+  }
+  if ((phase == NavigatorPhase.study && delay != 0) ||
+      (phase == NavigatorPhase.delay && delay >= round.delaySteps) ||
+      (phase == NavigatorPhase.recall && delay != round.delaySteps) ||
+      (phase != NavigatorPhase.recall && (route != 0 || extra != 0 || turn != 0)) ||
+      (round.mode != NavigatorMode.routeRecall && (route != 0 || extra != 0)) ||
+      (round.mode != NavigatorMode.turnSequence && turn != 0)) {
+    return null;
+  }
+  return initial._with(
+    phase: paused ? NavigatorPhase.paused : phase,
+    pausedFrom: paused ? phase : null,
+    startedAt: now - elapsed,
+    pauseStartedAt: paused ? now : null,
+    delayIndex: delay,
+    routeIndex: route,
+    routeHits: route,
+    currentCell: round.route[route],
+    extraSteps: extra,
+    turnIndex: turn,
+    turnHits: hits,
+  );
+}
+
 /// Снимок сессии строкой — тот же JSON, что у веба, поле в поле и в том же порядке.
 String navigatorSessionFingerprint(NavigatorSession session) => jsonEncode({
       'roundId': session.round.id,

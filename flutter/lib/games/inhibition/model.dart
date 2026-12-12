@@ -118,6 +118,10 @@ TrialKind pickTrialKind(SubMode mode, int roundIndex) {
 GngStim pickGngStimulus(double Function() rnd) =>
     rnd() < inhibitionNogoProb ? GngStim.nogo : GngStim.go;
 
+/// Exactly one stimulus kind is present. For Go/No-Go, delayMs is the next
+/// gap; for a stop-signal trial it is the fixation delay before GO.
+typedef InhibitionDraw = ({GngStim? gng, bool? stop, int delayMs});
+
 /// Партия.
 class InhibitionGame {
   InhibitionGame({
@@ -126,6 +130,7 @@ class InhibitionGame {
     Random? rnd,
     int Function()? nowMs,
     int? trialsOverride,
+    this.schedule,
   })  : params = InhibitionLevel.of(level),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -137,6 +142,7 @@ class InhibitionGame {
   final int trialsTotal;
   final Random _rnd;
   final int Function() _now;
+  final List<InhibitionDraw>? schedule;
 
   int round = 0;
   int hits = 0;
@@ -144,6 +150,7 @@ class InhibitionGame {
   int falseAlarms = 0;
   int correctRejections = 0;
   final List<int> rts = [];
+  final List<int?> taps = [];
 
   TrialKind? kind;
   GngStim? gngStim;
@@ -158,26 +165,28 @@ class InhibitionGame {
   bool get finished => round >= trialsTotal && _responded;
   bool get isStopTrial => _isStopTrial;
 
-  void begin() => _startedAt = _now();
+  void begin({int elapsedMs = 0}) => _startedAt = _now() - elapsedMs;
 
   /// Новая проба. false — партия кончилась.
   ///
   /// Стимул Go/No-Go показывается сразу; стоп-сигнальная проба сперва держит
   /// паузу (`fixationMs`), и только потом зажигает «жми».
-  bool nextTrial() {
+  bool nextTrial({int stimulusElapsedMs = 0}) {
     if (round >= trialsTotal) return false;
     kind = pickTrialKind(mode, round);
     round += 1;
     _responded = false;
     ssSignal = SsSignal.idle;
     gngStim = null;
+    final draw = schedule?[round - 1];
     if (kind == TrialKind.gng) {
-      gngStim = pickGngStimulus(_next);
-      _stimAt = _now();
+      gngStim = draw?.gng ?? pickGngStimulus(_next);
+      _isStopTrial = false;
+      _stimAt = _now() - stimulusElapsedMs;
     } else {
       // Мишень пробы решается ДО паузы, как в веб-версии: иначе розыгрыш
       // пришёлся бы на момент показа и сдвинул очередь случайных.
-      _isStopTrial = _next() < params.stopProb;
+      _isStopTrial = draw?.stop ?? _next() < params.stopProb;
     }
     return true;
   }
@@ -186,12 +195,12 @@ class InhibitionGame {
   ///
   /// ⚠️ Разброс обязателен: при ровной паузе человек начинает жать по счёту, а
   /// не по сигналу, и проба перестаёт мерить реакцию.
-  int fixationMs() => 600 + (_next() * 400).floor();
+  int fixationMs() => schedule?[round - 1].delayMs ?? 600 + (_next() * 400).floor();
 
   /// Стоп-сигнальная проба зажгла «жми».
-  void showSsGo() {
+  void showSsGo({int stimulusElapsedMs = 0}) {
     ssSignal = SsSignal.go;
-    _stimAt = _now();
+    _stimAt = _now() - stimulusElapsedMs;
   }
 
   /// Пришёл стоп-сигнал. Если человек уже ответил, сигнал не зажигается —
@@ -202,12 +211,13 @@ class InhibitionGame {
   }
 
   /// Нажатие.
-  InhibitionOutcome? press() {
+  InhibitionOutcome? press({int? elapsedMs}) {
     if (_responded) return null;
     if (kind == TrialKind.gng) {
       if (gngStim == null) return null;
       _responded = true;
-      final rt = _now() - _stimAt;
+      final rt = elapsedMs ?? _now() - _stimAt;
+      taps.add(rt);
       if (gngStim == GngStim.go) {
         hits += 1;
         rts.add(rt);
@@ -219,7 +229,8 @@ class InhibitionGame {
     // Стоп-сигнальная: жать можно только когда «жми» или «стоп» уже на экране.
     if (ssSignal != SsSignal.go && ssSignal != SsSignal.stop) return null;
     _responded = true;
-    final rt = _now() - _stimAt;
+    final rt = elapsedMs ?? _now() - _stimAt;
+    taps.add(rt);
     if (_isStopTrial) {
       falseAlarms += 1;
       return InhibitionOutcome.falseAlarm;
@@ -233,6 +244,7 @@ class InhibitionGame {
   InhibitionOutcome? timeout() {
     if (_responded) return null;
     _responded = true;
+    taps.add(null);
     ssSignal = SsSignal.feedback;
     final stopLike = kind == TrialKind.gng ? gngStim == GngStim.nogo : _isStopTrial;
     if (stopLike) {
@@ -259,7 +271,7 @@ class InhibitionGame {
   /// ⚠️ Берётся из ТОГО ЖЕ розыгрыша, что и стимулы: своя `Random()` сделала бы
   /// партию неповторимой по времени, даже если стимулы повторимы, и пробы
   /// экрана снова начали бы плавать.
-  int gngGapMs() => 500 + (_next() * 300).floor();
+  int gngGapMs() => schedule?[round - 1].delayMs ?? 500 + (_next() * 300).floor();
 
   int get total => hits + misses + falseAlarms + correctRejections;
 
@@ -280,7 +292,8 @@ class InhibitionGame {
   /// Очки формулой веб-версии.
   int get score => hits * 10 + correctRejections * 5 - falseAlarms * 12 - misses * 5;
 
-  double get elapsedSeconds => (_now() - _startedAt) / 1000.0;
+  int get elapsedMs => max(0, _now() - _startedAt);
+  double get elapsedSeconds => elapsedMs / 1000.0;
 }
 
 /// Порог прохода уровня — 80 % верных, как в веб-версии.

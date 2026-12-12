@@ -13,7 +13,7 @@ import 'techniques.dart';
 /// он уже внутри движка, и один и тот же код даёт разбор всем тридцати семи.
 ///
 /// КАК УСТРОЕНО: снимаем кадр ДО, просим движок решить, снимаем кадр ПОСЛЕ,
-/// возвращаем доску обратно отменой. Разность кадров — это и есть «что появилось
+/// восстанавливаем доску и историю. Разность кадров — это и есть «что появилось
 /// на доске», то есть шаги решения. Правил игры мы при этом не знаем и не узнаём.
 ///
 /// ⚠️ ЧЕГО ЭТОТ ГЕНЕРАТОР НЕ ДЕЛАЕТ, И ВРАТЬ ОБ ЭТОМ НЕЛЬЗЯ. Он показывает, ЧТО
@@ -56,6 +56,7 @@ class TathamLesson extends LessonSource {
     if (!canSolve) return const [];
     final before = _engine.draw();
     final at = _engine.statePos;
+    final snapshot = _engine.saveGame();
     // Решаем С ПЕЧАТЬЮ решателя: из неё приходит имя приёма (задача 23773004). Движок
     // без печати или старая библиотека дают пустой список — разбор остаётся, как был.
     final working = _engine.solveExplain();
@@ -64,11 +65,7 @@ class TathamLesson extends LessonSource {
     final after = _engine.draw();
     // Доску возвращаем игроку ровно такой, какой взяли: разбор показывает решение,
     // а не решает за человека. Без этого «Разбор» превратился бы в «Сдаться».
-    var guard = 0;
-    while (_engine.statePos != at && guard++ < 64) {
-      if (!_engine.undo()) break;
-    }
-    if (_engine.statePos != at) return const [];
+    if (!_engine.restoreAfterPreview(at, snapshot)) return const [];
     _solutionAvailable = true;
     final grid = gridOf(after);
     return nameSteps(_stepsFromDiff(before, after), techniqueByCell(working),

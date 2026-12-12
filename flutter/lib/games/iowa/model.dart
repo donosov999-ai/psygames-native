@@ -177,12 +177,20 @@ class IowaGame {
   /// обратной связи, и задержка не нагружала бы ничего.
   IowaPick? pick(Deck d) {
     if (_locked || finished) return null;
-    _locked = true;
     final cnt = counters[d]!;
-    final win = deckWin[d]!;
-    final loss = deckLossPattern[d]![cnt % 10];
-    counters[d] = cnt + 1;
-    final p = IowaPick(deck: d, win: win, loss: loss);
+    return replayPick(IowaPick(
+      deck: d,
+      win: deckWin[d]!,
+      loss: deckLossPattern[d]![cnt % 10],
+    ));
+  }
+
+  /// History keeps the actual payout as well as the chosen card. Restoring
+  /// must not consult a newer pacing or payout table for an already drawn card.
+  IowaPick? replayPick(IowaPick p) {
+    if (_locked || finished) return null;
+    _locked = true;
+    counters.update(p.deck, (count) => count + 1);
     picks.add(p);
     pending = p;
     revealed = false;

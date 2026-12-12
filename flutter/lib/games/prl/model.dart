@@ -208,12 +208,15 @@ PrlMetrics calcMetrics(List<PrlTrial> trials) {
 }
 
 /// Партия.
+typedef PrlDraw = ({double reward, int threshold});
+
 class PrlGame {
   PrlGame({
     required this.level,
     this.classic = false,
     PrlPreset? preset,
     Random? rnd,
+    this.schedule,
   })  : params = preset == null
             ? PrlLevel.of(level)
             : PrlLevel(
@@ -232,6 +235,7 @@ class PrlGame {
   final bool classic;
   final PrlLevel params;
   final Random _rnd;
+  final List<PrlDraw>? schedule;
 
   final List<PrlTrial> trials = [];
   int bank = 0;
@@ -273,7 +277,7 @@ class PrlGame {
     if (_locked || finished) return null;
     _locked = true;
     final isCorrect = c == good;
-    final r = _next();
+    final r = schedule?[trials.length].reward ?? _next();
     // Исход вероятностный в ОБЕ стороны: верный выбор иногда наказывается,
     // неверный иногда награждается. Иначе разворот читался бы с первой ошибки.
     final rewarded = isCorrect ? r < params.rewardProb : r >= params.rewardProb;
@@ -312,7 +316,9 @@ class PrlGame {
   /// при ровном пороге человек считал бы верные и знал момент смены.
   /// true — правило развернулось.
   bool closeTrial() {
-    final threshold = params.revMin + (_next() * (params.revMax - params.revMin + 1)).floor();
+    final selected = pending;
+    final threshold = (selected == null ? null : schedule?[selected.index].threshold) ??
+        params.revMin + (_next() * (params.revMax - params.revMin + 1)).floor();
     var reversed = false;
     if (_consecutiveCorrect >= threshold) {
       good = good == Choice.a ? Choice.b : Choice.a;

@@ -39,8 +39,12 @@ Map<String, String> _declaredTargets() {
     'go-no-go': 'gonogo',
   };
   for (final file in _files) {
-    final doc = jsonDecode(file.readAsStringSync()) as Map;
-    final steps = doc['steps'] ?? doc['stages'];
+    final doc = jsonDecode(file.readAsStringSync());
+    final steps = switch (doc) {
+      final List rows => rows,
+      final Map root => root['steps'] ?? root['stages'],
+      _ => null,
+    };
     if (steps is! List || steps.isEmpty) {
       throw StateError('${file.path}: expected a non-empty steps list');
     }
@@ -65,7 +69,8 @@ void main() {
     final host = switch (name) {
       'span-trail.json' => 'span_hub',
       'language-trail.json' => 'languages/trail',
-      final name when name.startsWith('sudoku-') => 'sudoku',
+      'spatial-trail.json' => 'spatial_hub',
+      _ when name.startsWith('sudoku-') => 'sudoku',
       _ => name.replaceAll('.json', '').replaceAll('-', '_'),
     };
     test('$name uses the shared transition controller', () {

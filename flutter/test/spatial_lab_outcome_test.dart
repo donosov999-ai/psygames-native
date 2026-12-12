@@ -8,6 +8,9 @@ import 'package:psygames_flutter/games/spatial_lab/board.dart';
 import 'package:psygames_flutter/games/spatial_lab/deal.dart';
 import 'package:psygames_flutter/games/spatial_lab/screen.dart';
 import 'package:psygames_flutter/games/spatial_lab/twiddle.dart' show BankEntry;
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aurora_scope.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -336,6 +339,63 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('Aurora trail restart lives in pause and resets only this attempt', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await state.set(_levelKey, '8');
+    GamePreset.set({
+      'mode': 'twiddle',
+      'seed': '$_seed',
+      'level': '1',
+      'ladderGame': 'spatial_rotation_trail',
+      'ladderLevel': '24',
+      'spatialTask': 'spatial-lab/twiddle/1',
+    });
+    await tester.pumpWidget(MaterialApp(
+      theme: applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora),
+      home: AuroraGameScope(
+        route: '/games/spatial-lab',
+        child: SpatialLabScreen(state: state, banks: _banks),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('состояние')), findsOneWidget);
+    final bar = find.byKey(const Key('game-bar-aurora'));
+    expect(bar, findsOneWidget);
+    expect(find.descendant(of: bar, matching: find.text(L.t('restart'))), findsNothing);
+
+    final first = _solution(1).first;
+    final move = Command.block(
+      row: first.row,
+      col: first.col,
+      amount: first.amount > 0 ? -1 : 1,
+    );
+    await _play(tester, move, 3);
+    final entry = state.snapshot().entries.singleWhere(
+      (entry) => entry.key.startsWith('psygames_resume_spatial_guest_'),
+    );
+    final snapshot = (jsonDecode(entry.value) as Map)['state'] as Map;
+    expect((snapshot['history'] as Map)['past'], hasLength(1));
+
+    await tester.tap(find.byKey(const Key('game-pause')));
+    await tester.pumpAndSettle();
+    final restart = find.byKey(const Key('pause-restart'));
+    expect(restart, findsOneWidget);
+    await tester.tap(restart);
+    await tester.pumpAndSettle();
+    expect(restart, findsNothing);
+    expect(state.get(entry.key), isNull);
+    expect(state.get(_levelKey), '8');
+    expect(outcomes, isEmpty);
+    expect(reports, isEmpty);
+    // The restart replays the same published board; identical input produces
+    // the same history rather than a new random deal.
+    await _play(tester, move, 3);
+    final again = (jsonDecode(state.get(entry.key)!) as Map)['state'] as Map;
+    expect(again['history'], snapshot['history']);
+  });
 
   testWidgets('replay can earn stars but cannot advance personal progress', (tester) async {
     await state.set(_levelKey, '3');

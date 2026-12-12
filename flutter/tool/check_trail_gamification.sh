@@ -5,11 +5,30 @@ flutter test --reporter expanded \
   test/game_clock_discipline_test.dart \
   test/trail_shell_outcomes_test.dart \
   test/span_grid_trail_test.dart \
+  test/attention_trail_screen_test.dart \
+  test/attention_phased_restore_test.dart \
+  test/attention_trail_risk_test.dart \
+  test/attention_switching_resume_test.dart \
+  test/attention_iowa_resume_test.dart \
+  test/attention_prl_resume_test.dart \
+  test/attention_bart_resume_test.dart \
+  test/attention_wcst_resume_test.dart \
+  test/attention_gonogo_resume_test.dart \
+  test/attention_stop_signal_resume_test.dart \
+  test/attention_inhibition_resume_test.dart \
+  test/attention_posner_resume_test.dart \
+  test/attention_ant_resume_test.dart \
+  test/attention_cpt_resume_test.dart \
   test/level_transition_targets_test.dart \
   test/level_transition_test.dart \
   test/sudoku_resume_test.dart \
+  test/spatial_rotation_trail_test.dart \
+  test/spatial_tatham_trail_test.dart \
+  test/spatial_hub_trail_screen_test.dart \
   test/language_trail_test.dart \
   test/arcade_announcer_test.dart \
   test/level_result_test.dart \
   test/shared_outcome_policy_test.dart \
-  test/victory_style_test.dart
+  test/victory_style_test.dart \
+  test/design/restart_only_in_pause_test.dart \
+  test/spatial_lab_outcome_test.dart

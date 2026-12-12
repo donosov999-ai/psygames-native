@@ -32,6 +32,8 @@ library;
 
 import 'dart:math';
 
+import '../../shell/phased_trail_attempt.dart';
+import '../../shell/phased_trail_flow.dart';
 import '../stroop/model.dart' show makeDecoys, decoysMax;
 
 
@@ -44,6 +46,9 @@ const double switchProb = 0.5;
 
 /// Потолок лестницы.
 const int switchingMaxLevel = 15;
+
+/// Time to read the next rule before the stimulus and response clock start.
+const int switchingPreDelayMs = 500;
 
 const List<String> _digits = ['2', '3', '4', '5', '6', '7', '8', '9'];
 const List<String> _letters = ['A', 'E', 'I', 'U', 'B', 'D', 'F', 'G', 'K', 'M', 'N', 'P', 'R', 'S', 'T'];
@@ -213,22 +218,26 @@ int switchCostMs(List<int> switchRts, List<int> repeatRts) {
 enum SwitchOutcome { hit, wrong, miss }
 
 /// Партия.
-class SwitchingGame {
+class SwitchingGame implements PhasedTrailGuest<SwitchTrial> {
   SwitchingGame({
     required this.level,
     this.mode = StimMode.mix,
     Random? rnd,
     int Function()? nowMs,
     int? trialsOverride,
+    this.schedule,
   })  : params = SwitchLevel.of(level),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
         trialsTotal = trialsOverride ?? SwitchLevel.of(level).trials;
 
+  @override
   final int level;
   final StimMode mode;
   final SwitchLevel params;
   final int trialsTotal;
+  @override
+  final List<TrailPrompt<SwitchTrial>>? schedule;
   final Random _rnd;
   final int Function() _now;
 
@@ -249,15 +258,26 @@ class SwitchingGame {
 
   double _next() => _rnd.nextDouble();
 
+  @override
   bool get finished => round >= trialsTotal && _answered;
   bool get stimulusShown => _shown;
 
-  void begin() => _startedAt = _now();
+  void begin({int elapsedMs = 0}) => _startedAt = _now() - elapsedMs;
 
+  @override
+  int get elapsedMs => max(0, _now() - _startedAt);
+  @override
+  int get responseMs => max(0, _now() - _stimAt);
+  @override
+  int get fixationMs => switchingPreDelayMs;
+  @override
+  int get responseWindowMs => params.windowMs;
+
+  @override
   bool nextTrial() {
     if (round >= trialsTotal) return false;
+    final t = schedule?[round].trial ?? makeTrial(mode, level, _lastTask, _next);
     round += 1;
-    final t = makeTrial(mode, level, _lastTask, _next);
     _lastTask = t.taskIdx;
     trial = t;
     _answered = false;
@@ -265,17 +285,18 @@ class SwitchingGame {
     return true;
   }
 
-  void showStimulus() {
+  @override
+  void showStimulus({int elapsedMs = 0}) {
     _shown = true;
-    _stimAt = _now();
+    _stimAt = _now() - elapsedMs;
   }
 
   /// Ответ человека: левая кнопка или правая.
-  SwitchOutcome answer(bool left) {
+  SwitchOutcome answer(bool left, {int? elapsedMs}) {
     final t = trial;
     if (t == null || _answered || !_shown) return SwitchOutcome.miss;
     _answered = true;
-    final rt = _now() - _stimAt;
+    final rt = elapsedMs ?? responseMs;
     if (left == t.correctLeft) {
       hits += 1;
       rts.add(rt);

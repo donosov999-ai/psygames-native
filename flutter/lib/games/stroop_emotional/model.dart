@@ -1,5 +1,8 @@
 import 'dart:math';
 
+import '../../shell/phased_trail_attempt.dart';
+import '../../shell/phased_trail_flow.dart';
+
 /// «Эмоциональный Струп» — восьмая игра раздела «Конфликт внимания» на Flutter.
 ///
 /// Правила перенесены из `frontend/app/games/stroop-emotional.tsx`; эталон выгружен
@@ -61,6 +64,8 @@ EmoTrial makeTrial(Map<Valence, List<String>> words, double Function() rnd) {
 }
 
 /// Что задаёт уровень: объём, окно ответа и темп подачи.
+const int emoRegularMaxLevel = 15;
+
 class EmoLevel {
   const EmoLevel({
     required this.trials,
@@ -81,7 +86,7 @@ class EmoLevel {
   final int isiJitterMs;
 
   static EmoLevel of(int level) {
-    final l = level;
+    final l = min(emoRegularMaxLevel, level);
     return EmoLevel(
       trials: l <= 5 ? 18 : (l <= 10 ? 24 : 30),
       answerWindowMs: max(1400, 3500 - (l - 1) * 150),
@@ -94,18 +99,20 @@ class EmoLevel {
 enum EmoOutcome { hit, wrong, miss }
 
 /// Партия: раздаёт пробы, держит окно ответа и копит время реакции по валентностям.
-class EmoStroopGame {
+class EmoStroopGame implements PhasedTrailGuest<EmoTrial> {
   EmoStroopGame({
     required this.level,
     required this.words,
     Random? rnd,
     int Function()? nowMs,
     int? trialsOverride,
+    this.schedule,
   })  : params = EmoLevel.of(level),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
         trialsTotal = trialsOverride ?? EmoLevel.of(level).trials;
 
+  @override
   final int level;
 
   /// Наборы слов по валентностям — приходят снаружи (из ассета), а не зашиты в
@@ -113,6 +120,8 @@ class EmoStroopGame {
   final Map<Valence, List<String>> words;
   final EmoLevel params;
   final int trialsTotal;
+  @override
+  final List<TrailPrompt<EmoTrial>>? schedule;
   final Random _rnd;
   final int Function() _now;
 
@@ -137,33 +146,53 @@ class EmoStroopGame {
 
   double _next() => _rnd.nextDouble();
 
+  @override
   bool get finished => round >= trialsTotal && _answered;
   bool get stimulusShown => _shown;
 
-  void begin() => _startedAt = _now();
+  void begin({int elapsedMs = 0}) => _startedAt = _now() - elapsedMs;
+
+  @override
+  int get elapsedMs => max(0, _now() - _startedAt);
+  @override
+  int get responseMs => max(0, _now() - _stimAt);
+  @override
+  int get fixationMs => isiMs;
+  @override
+  int get responseWindowMs => params.answerWindowMs;
+
+  static TrailPrompt<EmoTrial> draw(
+    EmoLevel params, Map<Valence, List<String>> words, double Function() next,
+  ) {
+    final trial = makeTrial(words, next);
+    return (trial: trial, delayMs: params.isiBaseMs + (next() * params.isiJitterMs).floor());
+  }
 
   /// Следующая проба. После розыгрышей самой пробы берётся пауза.
+  @override
   bool nextTrial() {
     if (round >= trialsTotal) return false;
+    final prompt = schedule?[round] ?? draw(params, words, _next);
     round += 1;
-    trial = makeTrial(words, _next);
-    isiMs = params.isiBaseMs + (_next() * params.isiJitterMs).floor();
+    trial = prompt.trial;
+    isiMs = prompt.delayMs;
     _answered = false;
     _shown = false;
     return true;
   }
 
-  void showStimulus() {
+  @override
+  void showStimulus({int elapsedMs = 0}) {
     _shown = true;
-    _stimAt = _now();
+    _stimAt = _now() - elapsedMs;
   }
 
   /// Ответ: человек называет ЦВЕТ ЧЕРНИЛ, а не слово.
-  EmoOutcome answer(String color) {
+  EmoOutcome answer(String color, {int? elapsedMs}) {
     final t = trial;
     if (t == null || _answered || !_shown) return EmoOutcome.miss;
     _answered = true;
-    final rt = _now() - _stimAt;
+    final rt = elapsedMs ?? responseMs;
     if (color == t.color) {
       hits += 1;
       rts[t.valence]!.add(rt);

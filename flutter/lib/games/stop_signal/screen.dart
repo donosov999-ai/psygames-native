@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/level_ladder.dart';
@@ -16,8 +18,11 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 
 import '../../shell/tap_latency.dart';
+import '../../shell/trail_checkpoint.dart';
+import '../../shell/trail_phase_timer.dart';
 import 'model.dart';
 import 'strings.dart';
+import 'trail_replay.dart';
 
 /// «Стоп-сигнал» на Flutter.
 ///
@@ -55,8 +60,8 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
   StopSignalGame? _game;
   StopSignalPhase _phase = StopSignalPhase.ready;
   StopOutcome? _flash;
-  Timer? _timer;
-  Timer? _stopTimer;
+  late final TrailPhaseTimer<StopSignalStage> _timer;
+  bool _finishing = false;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -70,13 +75,19 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
   void initState() {
     super.initState();
     _ladder = LevelLadder(gameId: 'stop_signal', store: SharedLevelStore(widget.state));
+    _timer = TrailPhaseTimer(
+      TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      active: () => mounted && _phase == StopSignalPhase.playing && !_finishing,
+      capture: (phase, remaining) =>
+          snapshotStopSignal(_game!, phase, remaining, usedLesson: LessonUsed.inRound),
+      advance: _advanceStage,
+    );
     _boot();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _stopTimer?.cancel();
+    _timer.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -87,24 +98,45 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
     if (!mounted) return;
     setState(() {
       _text = text;
-      _state = parseLadder(widget.state.get(ladderKey));
+      _state = _timer.tracking ? emptyLadder : parseLadder(widget.state.get(ladderKey));
       _estimate = estimateSsrt(_state.trials);
       _reset();
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (stopSignalAutostart || GamePreset.autostart) _start();
+    if (stopSignalAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  bool _restoreTrail() {
+    final raw = _timer.read();
+    if (raw == null) return false;
+    final saved = restoreStopSignal(raw, _ladder.level, stopSignalFeedbackMs, widget.clock ?? gameNow);
+    if (saved == null) return false;
+    if (saved.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = saved.game;
+      _phase = StopSignalPhase.playing;
+      _flash = saved.flash;
+    });
+    _timer.arm(saved.stage, saved.remainingMs);
+    return true;
   }
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
   void _reset() {
-    _timer?.cancel();
-    _stopTimer?.cancel();
+    _timer.reset();
+    _finishing = false;
+    final level = _ladder.level;
     _game = StopSignalGame(
-      level: _ladder.level,
-      startSsd: _state.ssdMs,
-      nowMs: widget.clock,
+      level: level,
+      startSsd: _timer.tracking ? ssdStartMs : _state.ssdMs,
+      nowMs: widget.clock ?? gameNow,
       rnd: widget.rnd,
+      schedule: _timer.tracking
+          ? stopSignalSchedule(StopSignalLevel.of(level), widget.rnd ?? Random())
+          : null,
     );
     _phase = StopSignalPhase.ready;
     _flash = null;
@@ -123,80 +155,109 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
 
   void _nextTrial() {
     final g = _game!;
-    _timer?.cancel();
-    _stopTimer?.cancel();
     if (!g.nextTrial()) {
-      _finish();
+      unawaited(_finish());
       return;
     }
-    setState(() {});
-    // Пауза фиксации: на экране крестик, GO ещё нет.
-    _timer = Timer(Duration(milliseconds: g.fixationMs), () {
-      if (!mounted || _phase != StopSignalPhase.playing) return;
-      setState(g.showGo);
-      measureStimulusFrame('Flutter/StopSignal');
-      if (g.isStopTrial) {
-        // Знак «стоп» приходит через ступень лестницы ПОСЛЕ GO.
-        _stopTimer = Timer(Duration(milliseconds: g.trialSsd), () {
-          if (!mounted || _phase != StopSignalPhase.playing) return;
-          setState(g.showStop);
-        });
-      }
-      _timer = Timer(Duration(milliseconds: g.params.goWindowMs), () {
-        if (!mounted || _phase != StopSignalPhase.playing) return;
+    setState(() => _flash = null);
+    _timer.arm(StopSignalStage.fixation, g.fixationMs);
+  }
+
+  void _advanceStage(StopSignalStage stage) {
+    final g = _game!;
+    switch (stage) {
+      case StopSignalStage.fixation:
+        setState(g.showGo);
+        measureStimulusFrame('Flutter/StopSignal');
+        if (g.isStopTrial) {
+          _timer.arm(StopSignalStage.beforeStop, g.trialSsd);
+        } else {
+          _timer.arm(StopSignalStage.response, g.params.goWindowMs);
+        }
+      case StopSignalStage.beforeStop:
+        setState(g.showStop);
+        _timer.arm(
+          StopSignalStage.response,
+          max(0, g.params.goWindowMs - g.trialSsd - _timer.latenessMs),
+        );
+      case StopSignalStage.response:
         _after(g.closeTrial());
-      });
-    });
+      case StopSignalStage.feedback:
+        _nextTrial();
+    }
   }
 
   void _press() {
     final g = _game;
-    if (g == null || _phase != StopSignalPhase.playing) return;
+    if (g == null ||
+        !(_timer.accepts(StopSignalStage.beforeStop) || _timer.accepts(StopSignalStage.response))) {
+      return;
+    }
     final outcome = g.press();
     if (outcome == null) return;
     _after(outcome);
   }
 
   void _after(StopOutcome outcome) {
-    _timer?.cancel();
     final right = outcome == StopOutcome.go || outcome == StopOutcome.inhibited;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
-    _stopTimer?.cancel();
     setState(() => _flash = outcome);
-    _timer = Timer(Duration(milliseconds: stopSignalFeedbackMs + _game!.params.interTrialMs), () {
-      if (!mounted) return;
-      setState(() => _flash = null);
-      _nextTrial();
-    });
+    _timer.arm(StopSignalStage.feedback, stopSignalFeedbackMs + _game!.params.interTrialMs);
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
-    _timer?.cancel();
-    _stopTimer?.cancel();
-    // Пробы партии доливаются в окно, ступень сохраняется как есть — общий ключ.
-    final pool = appendTrials(_state.trials, g.runTrials);
+    _timer.reset();
+    // Authored trail tasks have their own attempt state. They must not move
+    // the adaptive SSD or contaminate the personal measurement history.
+    final pool = appendTrials(_timer.tracking ? const [] : _state.trials, g.runTrials);
     final next = LadderState(ssdMs: g.ssdMs, trials: pool);
     final passed = g.accuracy >= stopSignalPassAccuracy;
+    final estimate = estimateSsrt(pool);
+    final seconds = g.elapsedSeconds.ceil();
+    final errors = g.misses + g.failedStops;
+    final details = {
+      'level': g.level,
+      'hits': g.hits,
+      'correct_stops': g.inhibited,
+      'n_trials': g.runTrials.length,
+      'mean_rt': g.meanGoRtMs ?? 0,
+      'accuracy': (g.accuracy * 100).round(),
+      'ssd_ms': g.ssdMs,
+      'window_ms': g.params.goWindowMs,
+      'stop_probability': g.params.stopProbability,
+      'ssrt_ms': estimate.ssrtMs,
+      'pool_trials': pool.length,
+    };
     // Окно стоп-проб пишется ДО боя: уйдёт человек с экрана посреди боя — пробы партии
     // всё равно долиты в общий с вебом ключ.
-    widget.state.set(ladderKey, serializeLadder(next));
+    if (!_timer.tracking) unawaited(widget.state.set(ladderKey, serializeLadder(next)));
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     // Повторной сдачи партии нажатием здесь нет: `press()` после ответа возвращает null.
     bool? boss;
     var counted = false;
     if (passed) {
       final outcome = await BossRound.countedWinThenBoss(context, _ladder,
-          type: BossType.gonogo, color: const Color(0xFFEE0979));
+          type: BossType.gonogo, color: const Color(0xFFEE0979),
+          win: _timer.tracking
+              ? () => _ladder.win(score: g.score, errors: errors, timeSeconds: seconds, details: details)
+              : null);
       boss = outcome.boss;
       counted = outcome.counted;
     } else {
-      await _ladder.fail();
+      if (_timer.tracking) {
+        await _ladder.fail(score: g.score, errors: errors, timeSeconds: seconds, details: details);
+      } else {
+        await _ladder.fail();
+      }
     }
+    await _timer.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _state = next;
-      _estimate = estimateSsrt(pool);
+      _estimate = estimate;
       _phase = StopSignalPhase.done;
       _passed = passed;
       _counted = counted;
@@ -229,7 +290,7 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final home = showPersonalGameHome(_phase == StopSignalPhase.ready);
-    return GameShell(
+    return _timer.withDepartureSave(GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('stopSignal'),
@@ -298,7 +359,7 @@ class _StopSignalScreenState extends State<StopSignalScreen> {
               ),
             )
           : null,
-    );
+    ));
   }
 }
 

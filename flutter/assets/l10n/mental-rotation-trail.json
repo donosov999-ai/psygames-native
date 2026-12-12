@@ -1,0 +1,62 @@
+{
+  "ru": {
+    "prismPrompt": "Какое тело сложится из этой развёртки?",
+    "prismFaces": "Граней: {n}",
+    "prismReview": "Сверь метку на основании и порядок меток на соседних боковых гранях."
+  },
+  "en": {
+    "prismPrompt": "Which solid folds from this net?",
+    "prismFaces": "Faces: {n}",
+    "prismReview": "Check the base label and the order of the labels on the adjacent side faces."
+  },
+  "es": {
+    "prismPrompt": "¿Qué sólido se forma al plegar este desarrollo?",
+    "prismFaces": "Caras: {n}",
+    "prismReview": "Comprueba la letra de la base y el orden de las letras de las caras laterales contiguas."
+  },
+  "de": {
+    "prismPrompt": "Welcher Körper entsteht aus diesem Netz?",
+    "prismFaces": "Flächen: {n}",
+    "prismReview": "Prüfe den Buchstaben auf der Grundfläche und die Reihenfolge auf benachbarten Seitenflächen."
+  },
+  "zh": {
+    "prismPrompt": "这个展开图可以折成哪个立体？",
+    "prismFaces": "面数：{n}",
+    "prismReview": "核对底面的字母以及相邻侧面字母的顺序。"
+  },
+  "hi": {
+    "prismPrompt": "इस जाल को मोड़ने पर कौन-सा ठोस बनेगा?",
+    "prismFaces": "फलक: {n}",
+    "prismReview": "आधार का अक्षर और पास के पार्श्व फलकों के अक्षरों का क्रम देखें।"
+  },
+  "pt": {
+    "prismPrompt": "Que sólido se forma ao dobrar esta planificação?",
+    "prismFaces": "Faces: {n}",
+    "prismReview": "Confere a letra da base e a ordem das letras nas faces laterais vizinhas."
+  },
+  "fr": {
+    "prismPrompt": "Quel solide obtient-on en pliant ce patron ?",
+    "prismFaces": "Faces : {n}",
+    "prismReview": "Vérifie la lettre sur la base et leur ordre sur les faces latérales voisines."
+  },
+  "it": {
+    "prismPrompt": "Quale solido si ottiene piegando questo sviluppo?",
+    "prismFaces": "Facce: {n}",
+    "prismReview": "Controlla la lettera della base e l’ordine delle lettere sulle facce laterali adiacenti."
+  },
+  "ja": {
+    "prismPrompt": "この展開図を折ると、どの立体になりますか？",
+    "prismFaces": "面の数：{n}",
+    "prismReview": "底面の文字と、隣り合う側面の文字の並びを確認しましょう。"
+  },
+  "ko": {
+    "prismPrompt": "이 전개도를 접으면 어떤 입체가 될까요?",
+    "prismFaces": "면: {n}개",
+    "prismReview": "밑면의 글자와 이웃한 옆면의 글자 순서를 확인하세요."
+  },
+  "ar": {
+    "prismPrompt": "أي مجسم ينتج عن طي هذا الشكل؟",
+    "prismFaces": "الأوجه: {n}",
+    "prismReview": "تحقق من حرف القاعدة وترتيب الحروف على الأوجه الجانبية المتجاورة."
+  }
+}

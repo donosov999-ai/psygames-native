@@ -17,6 +17,7 @@
 library;
 
 import 'dart:ffi';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
@@ -56,6 +57,13 @@ class TathamEngine {
     _status = _lib.lookupFunction<_IntF, _IntD>('psy_status');
     _statepos = _lib.lookupFunction<_IntF, _IntD>('psy_statepos');
     _undo = _lib.lookupFunction<_IntF, _IntD>('psy_undo');
+    _saveGame = _lib.providesSymbol('psy_save_game')
+        ? _lib.lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>('psy_save_game')
+        : null;
+    _restoreGame = _lib.providesSymbol('psy_restore_game')
+        ? _lib.lookupFunction<Int32 Function(Int32, Pointer<Utf8>, Int32),
+            int Function(int, Pointer<Utf8>, int)>('psy_restore_game')
+        : null;
     _solve = _lib.lookupFunction<_IntF, _IntD>('psy_solve');
     // Печать решателя для имени приёма (задача 23773004). Старые сборки библиотеки её не
     // знают — тогда разбор идёт без имён, как раньше, а не падает на поиске символа.
@@ -86,6 +94,11 @@ class TathamEngine {
   late final int Function() _status;
   late final int Function() _statepos;
   late final int Function() _undo;
+  late final Pointer<Utf8> Function()? _saveGame;
+  late final int Function(int, Pointer<Utf8>, int)? _restoreGame;
+
+  static TathamEngine? _owner;
+  int? _ownedGame;
   late final int Function() _solve;
   late final Pointer<Utf8> Function()? _solveExplain;
   late final Pointer<Utf8> Function() _statusText;
@@ -162,10 +175,62 @@ class TathamEngine {
   bool start(int game, String params, int seed) {
     final p = params.toNativeUtf8();
     try {
-      return _open(game, p, seed) != 0;
+      final opened = _open(game, p, seed) != 0;
+      if (opened) {
+        _owner = this;
+        _ownedGame = game;
+      }
+      return opened;
     } finally {
       calloc.free(p);
     }
+  }
+
+  /// Complete native position, including Undo and Redo, for local saves only.
+  /// A covered route cannot accidentally save another screen's singleton.
+  String? saveGame() {
+    if (!identical(_owner, this)) return null;
+    final snapshot = _saveGame?.call();
+    if (snapshot == null || snapshot == nullptr) return null;
+    try {
+      return snapshot.toDartString();
+    } finally {
+      _free(snapshot);
+    }
+  }
+
+  /// Failed restores leave the currently running native board untouched.
+  bool restoreGame(int game, String snapshot) {
+    final restore = _restoreGame;
+    if (restore == null || snapshot.isEmpty || snapshot.length > 1024 * 1024) return false;
+    final length = utf8.encode(snapshot).length;
+    if (length > 1024 * 1024) return false;
+    final data = snapshot.toNativeUtf8();
+    try {
+      final restored = restore(game, data, length) != 0;
+      if (restored) {
+        _owner = this;
+        _ownedGame = game;
+      }
+      return restored;
+    } finally {
+      calloc.free(data);
+    }
+  }
+
+  /// Roll back an internal solve-for-preview without replacing the player's
+  /// existing redo branch with the solver's move.
+  bool restoreAfterPreview(int position, String? snapshot) {
+    final game = _ownedGame;
+    if (snapshot != null && game != null && identical(_owner, this) &&
+        restoreGame(game, snapshot)) {
+      return statePos == position;
+    }
+    // Older native libraries don't have the lossless snapshot API.
+    for (var i = 0; statePos != position && i < 64; i++) {
+      if (!undo()) break;
+    }
+    return statePos == position;
   }
 
   /// Размер поля В ЕГО координатах — по нему считается масштаб на экране.

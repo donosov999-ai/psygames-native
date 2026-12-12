@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
+import '../../shell/phased_trail_flow.dart';
+import '../../shell/trail_checkpoint.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_play_surface.dart';
@@ -17,6 +20,7 @@ import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 import '../../shell/direction_pad.dart';
 
 /// «Выбор-реакция» на Flutter.
@@ -57,7 +61,7 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
   ChoiceRtGame? _game;
   ChoiceRtPhase _phase = ChoiceRtPhase.ready;
   ChoiceOutcome? _flash;
-  Timer? _timer;
+  late final PhasedTrailFlow<ChoicePrompt> _flow;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -65,13 +69,23 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
   @override
   void initState() {
     super.initState();
+    _flow = PhasedTrailFlow(
+      TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      now: _now,
+      active: () => mounted && _phase == ChoiceRtPhase.playing,
+      render: () => setState(() {}),
+      onVisibleStimulus: () => measureStimulusFrame('Flutter/ChoiceRt'),
+      onTimeout: (elapsed) => _after(_game!.timeout(), elapsedMs: elapsed),
+      onFinish: _finish,
+      encodeTrial: encodeChoiceRtPrompt,
+    );
     _ladder = LevelLadder(gameId: 'choice_rt', store: SharedLevelStore(widget.state));
     _boot();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _flow.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -81,14 +95,38 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (choiceRtAutostart || GamePreset.autostart) _start();
+    if (choiceRtAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  int _now() => widget.clock?.call() ?? gameNow();
+
+  bool _restoreTrail() {
+    final saved = _flow.read();
+    if (saved == null) return false;
+    final restored = restoreChoiceRt(saved, _ladder.level, _now);
+    if (restored == null) return false;
+    setState(() {
+      _game = restored.game;
+      _phase = ChoiceRtPhase.playing;
+    });
+    _flow.reset(restored.game);
+    _flow.resume(restored.attempt);
+    return true;
   }
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
   void _reset() {
-    _timer?.cancel();
-    _game = ChoiceRtGame(level: _ladder.level, nowMs: widget.clock, rnd: widget.rnd);
+    final seed = _flow.seed;
+    _game = ChoiceRtGame(
+      level: _ladder.level,
+      nowMs: _now,
+      rnd: widget.rnd,
+      schedule: seed == null ? null : choiceRtSchedule(_ladder.level, seed),
+    );
+    _flow.reset(_game!);
     _phase = ChoiceRtPhase.ready;
     _flash = null;
     _passed = false;
@@ -101,7 +139,7 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
       _flash = null;
     });
     _game!.begin();
-    _nextTrial();
+    _flow.advance();
   }
 
   /// Примеры разбора: два направления и НЕЙТРАЛЬ (пустой круг — жать нельзя).
@@ -130,49 +168,26 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
     ];
   }
 
-  void _nextTrial() {
-    final g = _game!;
-    _timer?.cancel();
-    if (!g.nextTrial()) {
-      _finish();
-      return;
-    }
-    setState(() {});
-    _timer = Timer(Duration(milliseconds: g.preDelayMs), () {
-      if (!mounted || _phase != ChoiceRtPhase.playing) return;
-      setState(g.showStimulus);
-      measureStimulusFrame('Flutter/ChoiceRt');
-      _timer = Timer(Duration(milliseconds: g.params.windowMs), () {
-        if (!mounted || _phase != ChoiceRtPhase.playing) return;
-        _after(g.timeout());
-      });
-    });
-  }
-
   void _answer(ChoiceDirection d) {
-    final g = _game;
-    // `finished` — партия уже сдана в `_finish`, а фаза ещё «игра»: пока лестница пишет
-    // победу и открывается бой, последний знак на экране, и нажатие сдало бы партию
-    // второй раз.
-    if (g == null || _phase != ChoiceRtPhase.playing || !g.stimulusShown || g.finished) return;
-    _after(g.answer(d));
+    if (!_flow.acceptsAnswer) return;
+    final elapsed = _flow.responseMs;
+    _after(_game!.answer(d, elapsedMs: elapsed), choice: d.name, elapsedMs: elapsed);
   }
 
-  void _after(ChoiceOutcome outcome) {
-    _timer?.cancel();
+  void _after(ChoiceOutcome outcome, {String? choice, required int elapsedMs}) {
     final right = outcome == ChoiceOutcome.hit || outcome == ChoiceOutcome.heldOnNeutral;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     setState(() => _flash = outcome);
-    _timer = Timer(const Duration(milliseconds: choiceRtFeedbackMs), () {
-      if (!mounted) return;
-      setState(() => _flash = null);
-      _nextTrial();
-    });
+    _flow.completeTrial(
+      choice: choice,
+      elapsedMs: elapsedMs,
+      feedbackMs: choiceRtFeedbackMs,
+      clearFeedback: () => _flash = null,
+    );
   }
 
   Future<void> _finish() async {
     final g = _game!;
-    _timer?.cancel();
     final passed = g.accuracy >= choiceRtPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
@@ -185,6 +200,7 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
     } else {
       await _ladder.fail();
     }
+    await _flow.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = ChoiceRtPhase.done;
@@ -199,7 +215,7 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == ChoiceRtPhase.ready);
-    return GameShell(
+    final shell = GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       profilePlaySurface: true,
@@ -263,6 +279,7 @@ class _ChoiceRtScreenState extends State<ChoiceRtScreen> {
             ])
           : null,
     );
+    return _flow.withDepartureSave(shell);
   }
 }
 
