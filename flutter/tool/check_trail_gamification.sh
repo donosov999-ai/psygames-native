@@ -3,6 +3,8 @@
 set -euo pipefail
 flutter test --reporter expanded \
   test/game_clock_discipline_test.dart \
+  test/targets_grid_test.dart \
+  test/targets_grid_screen_test.dart \
   test/trail_shell_outcomes_test.dart \
   test/span_grid_trail_test.dart \
   test/attention_trail_screen_test.dart \

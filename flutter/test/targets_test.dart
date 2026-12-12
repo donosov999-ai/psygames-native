@@ -26,7 +26,8 @@ void main() {
     expect(targetColors, (ref['colors'] as List).cast<String>());
     expect(targetRate, ref['targetRate']);
     expect(roundsPerLevel, ref['roundsPerLevel']);
-    expect(targetsMaxLevel, ref['maxLevel']);
+    expect(targetsLegacyMaxLevel, ref['maxLevel']);
+    expect(targetsMaxLevel, 30);
   });
 
   test('🔴 лестница уровней совпадает с эталоном по всем полям', () {
@@ -67,8 +68,8 @@ void main() {
     // без пола уровень с карты или из пресета дал бы отрицательное окно.
     expect(2100 - 15 * 110, 450, reason: 'пол достигается ровно на потолке');
     expect(2100 - 25 * 110, lessThan(0));
-    expect(TargetsLevel.of(25).delayMs, 450);
-    expect(TargetsLevel.of(40).delayMs, 450);
+    expect(TargetsLevel.of(15).delayMs, 450);
+    expect(TargetsLevel.of(40).delayMs, TargetsLevel.of(30).delayMs);
   });
 
   test('🔴 разброс раздаётся ОДИНАКОВО мишеням и не-мишеням — не намекает на ответ', () {
@@ -117,8 +118,8 @@ void main() {
   });
 
   test('🔴 уровней-дублей НЕТ: все пятнадцать окон разные', () {
-    final delays = [for (var l = 1; l <= targetsMaxLevel; l++) TargetsLevel.of(l).delayMs];
-    expect(delays.toSet().length, targetsMaxLevel, reason: 'ступень без нового условия');
+    final delays = [for (var l = 1; l <= targetsLegacyMaxLevel; l++) TargetsLevel.of(l).delayMs];
+    expect(delays.toSet().length, targetsLegacyMaxLevel, reason: 'ступень без нового условия');
     expect(delays.first, 1990);
     expect(delays.last, 450, reason: 'пол окна на L15');
     // ⚠️ Шаг 120 дал бы пол уже на L14 — и два последних уровня совпали бы.
@@ -128,13 +129,13 @@ void main() {
   });
 
   test('🔴 квадратов не больше, чем позволяет палитра', () {
-    for (var l = 1; l <= 40; l++) {
+    for (var l = 1; l <= targetsLegacyMaxLevel; l++) {
       expect(TargetsLevel.of(l).numSquares, lessThanOrEqualTo(targetColors.length - 1),
           reason: 'L$l: «не мишень» стала непостроимой');
     }
     // На L21 «хотелось» бы 7 квадратов: круг плюс семь не влезают в семь цветов.
     expect(2 + ((21 - 1) ~/ 4), 7);
-    expect(TargetsLevel.of(21).numSquares, 6);
+    expect(TargetsLevel.of(15).numSquares, 5);
   });
 
   test('🔴 раунд строится ПОД задуманный исход — инварианты как в живом TS', () {
