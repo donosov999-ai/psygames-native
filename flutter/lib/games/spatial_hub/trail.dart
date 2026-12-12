@@ -101,7 +101,6 @@ _SpatialTask _parseGuestTask(Map<String, dynamic> row) {
     queryParameters: {
       ...uri.queryParameters,
       'level': '$level',
-      'spatialTask': id,
       if (row['seed'] case final seed?) 'seed': '$seed',
     },
   );
@@ -193,11 +192,16 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
       await store.markCurrent();
       await host.load();
       if (!mounted || widget.state.activeProfile != profile) return;
+      final route = Uri.parse(entry.route);
+      final taskRoute = route.replace(queryParameters: {
+        ...route.queryParameters,
+        'spatialTask': entry.id,
+      }).toString();
       final outcome = await LevelTransition.play(
         context,
         state: widget.state,
         host: host,
-        step: LadderTransit(game: entry.route, gameLevel: entry.level),
+        step: LadderTransit(game: taskRoute, gameLevel: entry.level),
         buildGuest: entry.guest == null ? entry.build : null,
       );
       if (outcome == TransitOutcome.passed ||

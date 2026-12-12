@@ -3,16 +3,19 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/mental_rotation/fixed_task.dart';
+import 'package:psygames_flutter/games/mental_rotation/memory.dart';
 import 'package:psygames_flutter/games/mental_rotation/screen.dart';
 import 'package:psygames_flutter/games/mental_rotation/task.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail_progress.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -216,6 +219,102 @@ void main() {
       id,
     ]);
   });
+
+  testWidgets(
+    'Memory resumes the exposure and an accepted answer without double scoring',
+    (tester) async {
+      const id = 'mental-rotation/memory-01';
+      const profile = 'rotation-memory-resume';
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': profile,
+        'psygames_mental_rotation_level_$profile': '7',
+        SpatialTrailProgress.key(profile): jsonEncode({'current': id}),
+      });
+      final oldWall = gameWallMs;
+      final previous = SessionReport.sink;
+      addTearDown(() {
+        gameWallMs = oldWall;
+        SessionReport.sink = previous;
+      });
+      var now = gameWallMs();
+      gameWallMs = () => now;
+      final reports = <Map<String, dynamic>>[];
+      SessionReport.sink = (raw) async =>
+          reports.add(jsonDecode(raw) as Map<String, dynamic>);
+      final state = await SharedState.open();
+      final tasks = await loadTasks(tester);
+      final task = tasks[id]!.build() as MemoryTask;
+      final route = find.byType(MentalRotationScreen);
+      final resume = find.byKey(const Key('rotation-trail-resume'));
+      final exposed = find.byKey(const Key('пусто-память'));
+      final answer = find.byKey(Key('вариант${task.correctIdx}'));
+      await tester.pumpWidget(
+        MaterialApp(home: SpatialRotationTrail(state: state)),
+      );
+      await waitForMap(tester);
+
+      Future<void> playTime(int ms) async {
+        now += ms;
+        await tester.pump(Duration(milliseconds: ms));
+        await tester.pump();
+      }
+
+      Future<void> reopen() async {
+        await tester.tap(resume);
+        await tester.pumpAndSettle();
+        expect(route, findsOneWidget);
+      }
+
+      Future<void> leave() async {
+        Navigator.of(tester.element(route)).pop();
+        await tester.pumpAndSettle();
+        expect(route, findsNothing);
+        expect(SpatialTrailProgress.read(state, profile).stars, isEmpty);
+      }
+
+      await reopen();
+      expect(exposed, findsWidgets);
+      final first = task.exposureMs ~/ 2;
+      await playTime(first);
+      await leave();
+      final checkpoint = state.snapshot().entries.singleWhere(
+        (entry) => entry.key.startsWith('psygames_resume_spatial_guest_'),
+      );
+      final saved = (jsonDecode(checkpoint.value) as Map)['state'] as Map;
+      expect(saved['exposure'], task.exposureMs - first);
+      now += 60000;
+      await reopen();
+      expect(exposed, findsWidgets);
+      await playTime(task.exposureMs - first - 1);
+      expect(exposed, findsWidgets);
+      await playTime(1);
+      expect(exposed, findsNothing);
+      await playTime(400);
+      await tester.tap(answer);
+      await playTime(100);
+      await leave();
+      expect(reports, isEmpty);
+      final feedback =
+          (jsonDecode(state.get(checkpoint.key)!) as Map)['state'] as Map;
+      expect(feedback['answer'], task.correctIdx);
+      expect(feedback['reaction'], 400);
+      expect(feedback['advance'], 550);
+      now += 60000;
+      await reopen();
+      expect(exposed, findsNothing);
+      await playTime(549);
+      expect(reports, isEmpty);
+      await playTime(1);
+      expect(find.byType(LevelResult), findsWidgets);
+      expect(reports, hasLength(1));
+      await returnFromGuest(tester, won: true);
+      await finishJourney(tester);
+      expect(reports, hasLength(1));
+      expect(SpatialTrailProgress.read(state, profile).stars, {id: 3});
+      expect(state.get('psygames_mental_rotation_level_$profile'), '7');
+      expect(state.get(checkpoint.key), isNull);
+    },
+  );
 
   testWidgets(
     'a failed authored task keeps the shared loss and does not advance',

@@ -22,6 +22,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../spatial_hub/trail.dart';
+import '../spatial_hub/trail_checkpoint.dart';
 import 'fixed_task.dart';
 import 'formation.dart';
 import 'geometry.dart';
@@ -82,8 +83,11 @@ class MentalRotationScreen extends StatefulWidget {
   State<MentalRotationScreen> createState() => _MentalRotationScreenState();
 }
 
-class _MentalRotationScreenState extends State<MentalRotationScreen> {
+class _MentalRotationScreenState extends State<MentalRotationScreen>
+    with WidgetsBindingObserver {
   late final _answerFeedback = AnswerFeedback(widget.state);
+  SpatialTrailCheckpoint? _trailCheckpoint;
+  bool _trailLeft = false;
   late LevelLadder _ladder;
   bool _ready = false;
 
@@ -119,11 +123,19 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
   GameTimer? _replay;
   int _runStartMs = 0;
   int _trialStartMs = 0;
+  int? _exposeAt;
+  int? _advanceAt;
+  int? _reviewAt;
   double _elapsed = 0;
 
   @override
   void initState() {
     super.initState();
+    if (widget.fixedTask != null &&
+        GamePreset.str('spatialTask') == widget.fixedTask!.id) {
+      _trailCheckpoint = SpatialTrailCheckpoint.capture(widget.state);
+      if (_trailCheckpoint != null) WidgetsBinding.instance.addObserver(this);
+    }
     _ladder = LevelLadder(
       gameId: 'mental_rotation',
       store: SharedLevelStore(widget.state),
@@ -134,11 +146,18 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
 
   @override
   void dispose() {
+    _saveTrail();
+    if (_trailCheckpoint != null) WidgetsBinding.instance.removeObserver(this);
     // ⚠️ Четыре таймера обязаны умереть вместе с экраном: показ «Памяти», секундомер, переход к
     // следующей пробе и прокрутка разбора. Любой из них, оставшись, дёргает setState на трупе.
     _cancelClocks();
     unawaited(_answerFeedback.dispose());
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _saveTrail();
   }
 
   Future<void> _boot() async {
@@ -148,7 +167,9 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
     if (!mounted) return;
     setState(() => _ready = true);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (widget.fixedTask != null || !showPersonalGameHome(true)) _startRun();
+    if (widget.fixedTask != null || !showPersonalGameHome(true)) {
+      _startRun(restore: true);
+    }
   }
 
   // ─── партия ─────────────────────────────────────────────────────────────
@@ -172,7 +193,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
     return r == null ? const [] : rotationReplay(r);
   }
 
-  void _startRun() {
+  void _startRun({bool restore = false}) {
     _cancelClocks();
     _attempt += 1;
     _attemptLevel = widget.fixedTask?.level ?? _ladder.level;
@@ -203,6 +224,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
       setState(() => _elapsed = (gameNow() - _runStartMs) / 1000);
     });
     _nextTrial();
+    if (!restore || !_restoreTrail()) _trailCheckpoint?.clear();
   }
 
   void _cancelClocks() {
@@ -210,6 +232,9 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
     _expose?.cancel();
     _advance?.cancel();
     _replay?.cancel();
+    _exposeAt = null;
+    _advanceAt = null;
+    _reviewAt = null;
   }
 
   void _openSetup() {
@@ -234,6 +259,8 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
   void _nextTrial() {
     _advance?.cancel();
     _replay?.cancel();
+    _advanceAt = null;
+    _reviewAt = null;
     if (_records.length >= _trials) {
       _finish();
       return;
@@ -249,14 +276,118 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
     });
     _trialStartMs = gameNow();
     if (task is MemoryTask) {
-      _expose?.cancel();
-      _expose = gameTimeout(Duration(milliseconds: task.exposureMs), () {
-        if (!mounted) return;
-        setState(() => _memoryHidden = true);
-        // Время ответа считается с появления вариантов, а не с показа фигуры.
-        _trialStartMs = gameNow();
-      });
+      _startExposure(task.exposureMs);
     }
+  }
+
+  void _startExposure(int delay) {
+    _expose?.cancel();
+    _exposeAt = gameNow() + delay;
+    _expose = gameTimeout(Duration(milliseconds: delay), () {
+      if (!mounted) return;
+      _exposeAt = null;
+      setState(() => _memoryHidden = true);
+      // Реакция считается с появления вариантов, не с показа фигуры.
+      _trialStartMs = gameNow();
+      _saveTrail();
+    });
+  }
+
+  void _startAccepted(int delay) {
+    _advanceAt = gameNow() + delay;
+    _advance = gameTimeout(Duration(milliseconds: delay), () {
+      if (mounted) _nextTrial();
+    });
+  }
+
+  void _startReview(int delay) {
+    if (_reviewStep + 1 >= _frames.length) return;
+    _reviewAt = gameNow() + delay;
+    _replay = gameTimeout(Duration(milliseconds: delay), () {
+      if (!mounted) return;
+      _reviewAt = null;
+      setState(() => _reviewStep += 1);
+      _startReview(850);
+      _saveTrail();
+    });
+  }
+
+  void _saveTrail() {
+    if (_trailCheckpoint == null || _trailLeft ||
+        _phase != Phase.playing || _task == null) {
+      return;
+    }
+    final now = gameNow();
+    int? remaining(int? moment) => moment == null ? null : math.max(0, moment - now);
+    _trailCheckpoint!.write({
+      'task': widget.fixedTask!.id,
+      'run': math.max(0, now - _runStartMs),
+      'trial': math.max(0, now - _trialStartMs),
+      'hidden': _memoryHidden,
+      'exposure': remaining(_exposeAt),
+      'answer': _feedback?.idx,
+      'reaction': _records.lastOrNull?.rt,
+      'advance': remaining(_advanceAt),
+      'review': _reviewStep,
+      'replay': remaining(_reviewAt),
+    });
+  }
+
+  bool _restoreTrail() {
+    final saved = _trailCheckpoint?.read();
+    final task = _task;
+    if (saved == null || task == null || saved['task'] != widget.fixedTask?.id) {
+      return false;
+    }
+    final run = saved['run'];
+    final trial = saved['trial'];
+    final hidden = saved['hidden'];
+    final expose = saved['exposure'];
+    final answer = saved['answer'];
+    final rt = saved['reaction'];
+    final advance = saved['advance'];
+    final review = saved['review'];
+    final replay = saved['replay'];
+    int? delay(Object? raw, int limit) =>
+        raw is int && raw >= 0 && raw <= limit ? raw : null;
+    if (run is! int || trial is! int || trial < 0 || run < trial ||
+        hidden is! bool || (!hidden && task is! MemoryTask) ||
+        review is! int || review < 0 || review > math.max(0, _frames.length - 1) ||
+        (answer != null && (answer is! int || answer < 0 ||
+            answer >= _optionsOf(task).length || rt is! int || rt < 0 ||
+            !hidden))) {
+      return false;
+    }
+    final studying = !hidden && task is MemoryTask;
+    final exposure = studying ? delay(expose, task.exposureMs) : null;
+    if (studying && exposure == null) return false;
+    final correct = answer is int && _optionIsMatch(task, answer);
+    final remaining = correct ? delay(advance, 650) : null;
+    if (correct && remaining == null) return false;
+    _expose?.cancel();
+    _exposeAt = null;
+    final now = gameNow();
+    _runStartMs = now - run;
+    _trialStartMs = now - trial;
+    if (saved['lesson'] == true) LessonUsed.mark();
+    setState(() {
+      _elapsed = run / 1000;
+      _memoryHidden = hidden;
+      _reviewStep = review;
+      if (answer is int && rt is int) {
+        _feedback = (idx: answer, ok: correct);
+        _records.add(TrialRecord(
+          kind: task.kind, angle: _angleOf(task), rt: rt, correct: correct,
+        ));
+      }
+    });
+    if (exposure != null) _startExposure(exposure);
+    if (remaining != null) _startAccepted(remaining);
+    final replayDelay = delay(replay, 850);
+    if (answer != null && !correct && replayDelay != null) {
+      _startReview(replayDelay);
+    }
+    return true;
   }
 
   /// Угол пробы. У проекции, развёртки и прочих его нет — 0, и в регрессию они не попадают.
@@ -281,27 +412,19 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
     setState(() => _feedback = (idx: idx, ok: ok));
     unawaited(_answerFeedback.show('answer', ok ? 'answer' : null, right: ok));
     if (ok) {
-      _advance = gameTimeout(const Duration(milliseconds: 650), () {
-        if (mounted) _nextTrial();
-      });
+      _startAccepted(650);
+      _saveTrail();
       return;
     }
     // Промах: разбор крутится сам, шаг крупный — поворот надо успеть увидеть, а не проводить
     // глазами смазанное движение.
-    if (_frames.length > 1) {
-      _replay = gameInterval(const Duration(milliseconds: 850), () {
-        if (!mounted) return;
-        if (_reviewStep + 1 >= _frames.length) {
-          _replay?.cancel();
-          return;
-        }
-        setState(() => _reviewStep += 1);
-      });
-    }
+    _startReview(850);
+    _saveTrail();
   }
 
   Future<void> _finish() async {
     if (_phase != Phase.playing) return;
+    _trailCheckpoint?.clear();
     _cancelClocks();
     final attempt = _attempt;
     final hits = _records.where((r) => r.correct).length;
@@ -428,7 +551,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
     final task = _task;
     final personalSetup = _phase == Phase.config && !GamePreset.autostart && !GamePreset.isTransit;
 
-    return GameShell(
+    final shell = GameShell(
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: widget.fixedTask == null
           ? LevelRuleSpot(gameId: 'mental_rotation', level: _ladder.level, state: widget.state, calm: _phase != Phase.playing)
@@ -439,9 +562,12 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
           ? GameStartAction(key: const Key('начать'), onTap: _startRun)
           : null,
       levelMap: widget.fixedTask == null && _chosenKind == null,
-      onLesson: _phase == Phase.result ? null : () => openDemoLesson(
-        context, title: _title, trials: _demoTrials(), markRound: _phase == Phase.playing,
-      ),
+      onLesson: _phase == Phase.result ? null : () async {
+        final lesson = openDemoLesson(context, title: _title, trials: _demoTrials(),
+            markRound: _phase == Phase.playing);
+        _saveTrail();
+        await lesson;
+      },
       playLevel: widget.fixedTask != null || _chosenKind != null ? null : (level) async {
         _ladder.selectForSetup(level);
         _openSetup();
@@ -505,7 +631,9 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
                   onPressed: _reviewing && _frames.length > 1 && _reviewStep + 1 < _frames.length
                       ? () {
                           _replay?.cancel();
+                          _reviewAt = null;
                           setState(() => _reviewStep += 1);
+                          _saveTrail();
                         }
                       : null,
                 ),
@@ -533,6 +661,18 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
           onPressed: _openSetup,
         ),
       ],
+    );
+    if (_trailCheckpoint == null) return shell;
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop || _trailLeft) return;
+        // The guest route is still animating after the host preset is restored.
+        // No answer timer may report a result after the player left.
+        _saveTrail();
+        _trailLeft = true;
+        _cancelClocks();
+      },
+      child: shell,
     );
   }
 
