@@ -11,30 +11,103 @@ import '../mental_rotation/fixed_task.dart';
 import '../mental_rotation/screen.dart';
 import '../mental_rotation/task.dart';
 import '../mental_rotation/words.dart';
+import '../puzzles/fixed_task.dart';
+import '../puzzles/ladder.dart';
+import '../puzzles/screen.dart';
 import 'trail_progress.dart';
 
-Future<List<FixedRotationTask>> loadSpatialRotationTrail() async {
+class _SpatialTask {
+  const _SpatialTask.rotation(this.rotation)
+    : puzzle = null,
+      route = '/games/mental-rotation';
+  const _SpatialTask.puzzle(this.puzzle, this.route) : rotation = null;
+
+  final FixedRotationTask? rotation;
+  final FixedPuzzleTask? puzzle;
+  final String route;
+  String get id => rotation?.id ?? puzzle!.id;
+  int get level => rotation?.level ?? puzzle!.level;
+  int? get cubeCount => rotation?.cubeCount;
+  String get group => rotation?.kind.name ?? 'puzzle:${puzzle!.mode}';
+  String get title => rotation == null
+      ? PuzzleModes.all[puzzle!.mode]!.title
+      : kindWord(rotation!.kind);
+
+  Widget build(SharedState state) => rotation != null
+      ? MentalRotationScreen(state: state, fixedTask: rotation)
+      : PuzzlesScreen(state: state, mode: puzzle!.mode, fixedTask: puzzle);
+}
+
+Future<List<_SpatialTask>> _loadSpatialTrail({
+  required bool includeTatham,
+}) async {
   final catalog = await FixedRotationTask.load();
   await loadMentalRotationWords();
-  final ids = await rootBundle.loadStructuredBinaryData<List<String>>(
-    'assets/levels/spatial-trail.json',
-    (bytes) async {
-      final rows = jsonDecode(
-        utf8.decode(
-          bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-        ),
-      ) as List;
-      return [
-        for (final row in rows.cast<Map<String, dynamic>>())
-          if (row['route'] == '/games/mental-rotation') row['id'] as String,
-      ];
-    },
-  );
+  if (includeTatham) await PuzzleModes.load();
+  final rows = await rootBundle
+      .loadStructuredBinaryData<List<Map<String, dynamic>>>(
+        'assets/levels/spatial-trail.json',
+        (bytes) async {
+          final rows = jsonDecode(
+            utf8.decode(
+              bytes.buffer.asUint8List(
+                bytes.offsetInBytes,
+                bytes.lengthInBytes,
+              ),
+            ),
+          ) as List;
+          return rows.cast<Map<String, dynamic>>();
+        },
+      );
   return [
-    for (final id in ids)
-      catalog[id] ?? (throw FormatException('Unknown spatial task $id')),
+    for (final row in rows)
+      if (row['route'] == '/games/mental-rotation')
+        _SpatialTask.rotation(
+          catalog[row['id']] ??
+              (throw FormatException('Unknown spatial task ${row['id']}')),
+        )
+      else if (includeTatham)
+        _parsePuzzleTask(row),
   ];
 }
+
+_SpatialTask _parsePuzzleTask(Map<String, dynamic> row) {
+  final route = row['route'] as String;
+  final uri = Uri.parse(route);
+  final mode = uri.queryParameters['mode'];
+  final seed = row['seed'];
+  final params = row['params'];
+  final level = row['level'];
+  final id = row['id'];
+  if (uri.path != '/games/puzzles' ||
+      mode == null ||
+      !PuzzleModes.all.containsKey(mode) ||
+      seed is! int ||
+      seed <= 0 ||
+      params is! String ||
+      params.isEmpty ||
+      level is! int ||
+      level <= 0 ||
+      id !=
+          'tatham/${Uri.encodeComponent(mode)}/${Uri.encodeComponent(params)}#$seed') {
+    throw FormatException('Invalid fixed Tatham task: $id');
+  }
+  return _SpatialTask.puzzle(
+    FixedPuzzleTask(
+      id: id as String,
+      mode: mode,
+      params: params,
+      seed: seed,
+      level: level,
+    ),
+    route,
+  );
+}
+
+Future<List<FixedRotationTask>> loadSpatialRotationTrail() async => [
+  for (final entry in await _loadSpatialTrail(includeTatham: false))
+    entry.rotation!,
+];
 
 /// The native rotation entries share the same task catalogue as the map.
 class SpatialRotationTrail extends StatefulWidget {
@@ -42,24 +115,23 @@ class SpatialRotationTrail extends StatefulWidget {
     super.key,
     required this.state,
     this.initialKind,
+    this.includeTatham = false,
   });
 
   final SharedState state;
   final TaskKind? initialKind;
+  final bool includeTatham;
 
   @override
   State<SpatialRotationTrail> createState() => _SpatialRotationTrailState();
 }
 
 class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
-  late final _entries = loadSpatialRotationTrail();
-  late TaskKind? _kind = widget.initialKind;
+  late final _entries = _loadSpatialTrail(includeTatham: widget.includeTatham);
+  late String? _group = widget.initialKind?.name;
   bool _opening = false;
 
-  Future<void> _open(
-    FixedRotationTask entry,
-    List<FixedRotationTask> visible,
-  ) async {
+  Future<void> _open(_SpatialTask entry, List<_SpatialTask> visible) async {
     if (_opening) return;
     _opening = true;
     final profile = widget.state.activeProfile;
@@ -83,12 +155,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         context,
         state: widget.state,
         host: host,
-        step: LadderTransit(
-          game: '/games/mental-rotation',
-          gameLevel: entry.level,
-        ),
-        buildGuest: (state) =>
-            MentalRotationScreen(state: state, fixedTask: entry),
+        step: LadderTransit(game: entry.route, gameLevel: entry.level),
+        buildGuest: entry.build,
       );
       if (outcome == TransitOutcome.passed ||
           outcome == TransitOutcome.passedAndPaused) {
@@ -101,7 +169,11 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(L.t('mentalRotation'))),
+    appBar: AppBar(
+      title: Text(
+        widget.includeTatham ? L.t('levelMap') : L.t('mentalRotation'),
+      ),
+    ),
     body: FutureBuilder(
       future: _entries,
       builder: (context, snapshot) {
@@ -119,13 +191,15 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         final done = saved.stars;
         final current = saved.current;
         final visible = tasks
-            .where((task) => _kind == null || task.kind == _kind)
+            .where((task) => _group == null || task.group == _group)
             .toList();
         final positions = <String, int>{};
-        final perKind = <TaskKind, int>{};
+        final perKind = <String, int>{};
+        final titles = <String, String>{};
         for (final task in tasks) {
+          titles[task.group] = task.title;
           positions[task.id] = perKind.update(
-            task.kind,
+            task.group,
             (n) => n + 1,
             ifAbsent: () => 1,
           );
@@ -137,19 +211,19 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: DropdownButton<TaskKind>(
+              child: DropdownButton<String>(
                 key: const Key('rotation-trail-mode'),
                 isExpanded: true,
-                value: _kind,
+                value: _group,
                 items: [
                   DropdownMenuItem(child: Text(L.t('levelMap'))),
                   for (final kind in perKind.keys)
                     DropdownMenuItem(
                       value: kind,
-                      child: Text('${kindWord(kind)} · ${perKind[kind]}'),
+                      child: Text('${titles[kind]} · ${perKind[kind]}'),
                     ),
                 ],
-                onChanged: (kind) => setState(() => _kind = kind),
+                onChanged: (group) => setState(() => _group = group),
               ),
             ),
             if (marker != null)
@@ -157,13 +231,13 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                 key: const Key('rotation-trail-resume'),
                 leading: const Icon(Icons.play_arrow),
                 title: Text(
-                  '${kindWord(marker.kind)} · ${L.t('level')} ${positions[marker.id]}',
+                  '${marker.title} · ${L.t('level')} ${positions[marker.id]}',
                 ),
                 onTap: () => _open(marker, visible),
               ),
             Expanded(
               child: ListView.builder(
-                key: ValueKey(_kind),
+                key: ValueKey(_group),
                 itemCount: visible.length,
                 itemBuilder: (context, index) {
                   final task = visible[index];
@@ -171,7 +245,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                   return ListTile(
                     key: ValueKey(task.id),
                     title: Text(
-                      '${kindWord(task.kind)} · ${L.t('level')} ${positions[task.id]}',
+                      '${task.title} · ${L.t('level')} ${positions[task.id]}',
                     ),
                     subtitle: cubes == null
                         ? null
