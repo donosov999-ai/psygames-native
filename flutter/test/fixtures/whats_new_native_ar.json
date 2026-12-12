@@ -7,6 +7,15 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.24",
+   "date": "2026-12-13",
+   "items": [
+    "Explore shared level maps in Interference, Spatial Skills and Memory Span.",
+    "Corsi Blocks starts in Grid mode. Classic is still available, and Quick Count has grids up to 9×9.",
+    "Targets levels 16–30 grow to 9×9. Match both the colour and the number."
+   ]
+  },
+  {
    "version": "v2.74.23",
    "date": "2026-12-12",
    "items": [
