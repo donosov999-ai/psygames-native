@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/aux_action.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -14,8 +15,10 @@ import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
 import 'solver.dart';
+import 'trail_replay.dart';
 
 /// ЭКРАН «РИСКНИ И СОХРАНИ» — развилка «Конфликт внимания», рядом с пробами
 /// решений, но НЕ в их наборе (там выбор по скрытой обратной связи, здесь явный
@@ -44,7 +47,8 @@ class RollAndBankScreen extends StatefulWidget {
   State<RollAndBankScreen> createState() => _RollAndBankScreenState();
 }
 
-class _RollAndBankScreenState extends State<RollAndBankScreen> {
+class _RollAndBankScreenState extends State<RollAndBankScreen>
+    with WidgetsBindingObserver {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late final LevelLadder _ladder;
   late final math.Random _rnd;
@@ -53,14 +57,22 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
   bool _settled = false;
   bool _counted = false;
   int _levelNo = 1;
-  Timer? _botTimer;
+  GameTimer? _botTimer;
+  int? _botDue;
+  TrailCheckpoint? _trail;
+  TrailRollDice? _trailDice;
+  final _moves = <int>[];
+  bool _leaving = false;
+  bool _finishing = false;
   String _note = '';
   bool _burnt = false;
-  DateTime _started = DateTime.now();
+  int _startedMs = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _trail = TrailCheckpoint.current(widget.state, host: 'attention_trail');
     _rnd = math.Random(widget.seed);
     _ladder = LevelLadder(gameId: 'roll_and_bank', store: SharedLevelStore(widget.state),
         maxLevel: rollAndBankSteps,
@@ -70,7 +82,8 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
 
   @override
   void dispose() {
-    _botTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _depart();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -80,21 +93,35 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
     if (!mounted) return;
     setState(() {
       _loaded = true;
-      if (!showPersonalGameHome(true)) _deal();
+      if (!showPersonalGameHome(true)) _deal(restore: true);
     });
   }
 
-  void _deal() {
+  void _deal({bool restore = false}) {
     _botTimer?.cancel();
+    _botDue = null;
+    _finishing = false;
+    LessonUsed.reset();
+    _moves.clear();
     _levelNo = _ladder.level;
     final step = rollAndBankStep(_levelNo);
-    final game = RollAndBank(
+    RollAndBank newGame() => RollAndBank(
       goal: step.goal,
       botHold: step.botHold,
       headStart: step.headStart,
       policy: step.solved ? RollAndBankPolicy.ready(step.goal) : null,
       rnd: _rnd,
     );
+    var game = newGame();
+    final trail = _trail;
+    RollAndBankReplay? saved;
+    final raw = restore ? trail?.read() : null;
+    if (raw != null) {
+      saved = RollAndBankReplay.restore(
+        raw, level: _levelNo, game: game, botDelayMs: widget.botDelay.inMilliseconds,
+      );
+      if (saved == null) game = newGame();
+    }
     _game = game;
     _settled = false;
     _counted = false;
@@ -102,17 +129,68 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
     if (step.solved && game.policy == null) {
       RollAndBankPolicy.warm(step.goal).then((p) => game.policy = p);
     }
-    _note = L.t('rbYourTurn');
-    _burnt = false;
-    _started = DateTime.now();
+    _startedMs = gameNow() - (saved?.elapsedMs ?? 0);
+    if (trail != null) {
+      // Reopening keeps the cursor; an explicit restart deals a fresh die
+      // stream just like standalone play.
+      _trailDice = TrailRollDice(
+        saved?.diceState ?? widget.seed ?? _rnd.nextInt(0x7fffffff),
+      );
+    }
+    if (saved != null) {
+      _moves.addAll(saved.moves);
+      if (saved.usedLesson) LessonUsed.mark();
+    }
+    _burnt = _moves.lastOrNull == 1;
+    _note = L.t(_burnt
+        ? (game.side == 0 ? 'rbBotBust' : 'rbBust')
+        : (game.side == 0 ? 'rbYourTurn' : 'rbBotTurn'));
+    if (game.side == 1) _botLater(ms: saved!.botRemainingMs);
+    _flushTrail();
   }
 
-  bool get _myTurn => _game != null && !_game!.over && _game!.side == 0;
+  bool get _myTurn => !_leaving && _game != null && !_game!.over && _game!.side == 0;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _flushTrail();
+  }
+
+  void _flushTrail() {
+    final trail = _trail;
+    final game = _game;
+    final dice = _trailDice;
+    if (trail == null || game == null || dice == null ||
+        game.over || _leaving || _finishing) {
+      return;
+    }
+    final delay = widget.botDelay.inMilliseconds;
+    final replay = RollAndBankReplay(
+      moves: _moves, diceState: dice.state,
+      elapsedMs: math.max(0, gameNow() - _startedMs),
+      botRemainingMs: game.side == 0 ? null : ((_botDue ?? gameNow()) - gameNow()).clamp(0, delay),
+      usedLesson: LessonUsed.inRound,
+    );
+    unawaited(trail.save(replay.encode(_levelNo)).onError((Object _, StackTrace _) {}));
+  }
+
+  void _depart() {
+    if (_leaving) return;
+    _flushTrail();
+    _leaving = true;
+    _botTimer?.cancel();
+  }
+
+  int _throw(RollAndBank game) {
+    final value = game.roll(_trailDice?.next());
+    if (_trail != null) _moves.add(value);
+    return value;
+  }
 
   Future<void> _roll() async {
     final g = _game;
-    if (g == null || !_myTurn) return;
-    final v = g.roll();
+    if (g == null || !_myTurn || isGameHeld()) return;
+    final v = _throw(g);
     unawaited(_answerFeedback.show('answer', v == 1 ? null : 'answer', right: v != 1));
     setState(() {
       _burnt = v == 1;
@@ -120,49 +198,68 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
     });
     if (g.over) return _finish();
     if (g.side == 1) _botLater();
+    _flushTrail();
   }
 
   void _bank() {
     final g = _game;
-    if (g == null || !_myTurn || g.unbanked(0) <= 0) return;
+    if (g == null || !_myTurn || isGameHeld() || g.unbanked(0) <= 0) return;
     unawaited(_answerFeedback.show('answer', 'answer'));
     setState(() {
       g.bank();
+      if (_trail != null) _moves.add(0);
       _burnt = false;
       _note = L.t('rbBotTurn');
     });
     _botLater();
+    _flushTrail();
   }
 
-  void _botLater() {
+  void _botLater({int? ms}) {
     _botTimer?.cancel();
-    _botTimer = Timer(widget.botDelay, _botStep);
+    final delay = ms ?? widget.botDelay.inMilliseconds;
+    _botDue = gameNow() + delay;
+    _botTimer = gameTimeout(Duration(milliseconds: delay), _botStep);
   }
 
   Future<void> _botStep() async {
     final g = _game;
-    if (!mounted || g == null || g.over || g.side != 1) return;
+    if (!mounted || _leaving || g == null || g.over || g.side != 1) return;
     // Бот по решению игры не ходит наугад, пока таблица не готова, — ждёт её.
-    if (rollAndBankStep(_levelNo).solved && g.policy == null) return _botLater();
+    if (rollAndBankStep(_levelNo).solved && g.policy == null) {
+      _botLater();
+      _flushTrail();
+      return;
+    }
     if (g.botWantsToBank) {
       setState(() {
         g.bank();
+        if (_trail != null) _moves.add(0);
         _burnt = false;
         _note = L.t('rbYourTurn');
       });
+      _botDue = null;
+      _flushTrail();
       return;
     }
-    final v = g.roll();
+    final v = _throw(g);
     unawaited(_answerFeedback.show('answer', v == 1 ? null : 'answer', right: v != 1));
     setState(() {
       _burnt = v == 1;
       _note = v == 1 ? L.t('rbBotBust') : L.t('rbBotTurn');
     });
     if (g.over) return _finish();
-    if (g.side == 1) _botLater();
+    if (g.side == 1) {
+      _botLater();
+    } else {
+      _botDue = null;
+    }
+    _flushTrail();
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
     final details = <String, Object?>{
       'winner': g.winner == 0 ? 'player' : 'bot',
@@ -191,7 +288,7 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
       'bust_rate': g.bustRate,
       'mean_bank_total': g.meanBankTotal,
     };
-    final seconds = DateTime.now().difference(_started).inSeconds;
+    final seconds = math.max(0, gameNow() - _startedMs) ~/ 1000;
     setState(() => _note = g.winner == 0 ? L.t('rbWin') : L.t('rbLose'));
     var counted = false;
     if (g.winner == 0) {
@@ -199,6 +296,7 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
     } else {
       await _ladder.fail(errors: g.busts, timeSeconds: seconds, score: g.position[0], details: details);
     }
+    await _trail?.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _settled = true;
@@ -230,6 +328,7 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
       LessonStep(payload: 2, techniqueKey: 'teachBankRace', text: L.t('teachBankRace')),
     ];
     LessonUsed.mark();
+    _flushTrail();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: L.t('rollAndBank'),
@@ -286,7 +385,7 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
         ),
       );
     }
-    return GameShell(
+    final shell = GameShell(
       title: L.t('rollAndBank'),
       onLesson: g.over ? null : _openLesson,
       hud: [
@@ -369,6 +468,12 @@ class _RollAndBankScreenState extends State<RollAndBankScreen> {
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_deal)),
       ],
+    );
+    return _trail == null ? shell : PopScope<void>(
+      onPopInvokedWithResult: (popped, _) {
+        if (popped) _depart();
+      },
+      child: shell,
     );
   }
 }

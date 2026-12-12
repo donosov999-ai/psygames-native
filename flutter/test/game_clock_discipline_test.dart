@@ -62,7 +62,6 @@ const _baseline = <String, int>{
   // «Ритм и высота» пришла в main (#67) после снятия базы — внесено как есть, переводит «Языки».
   'rhythm_pitch/screen.dart': 1,
   'rhythm_pitch/tones.dart': 1,
-  'roll_and_bank/screen.dart': 4,
   'samurai/levels.dart': 1,
   'samurai/screen.dart': 1,
   'scholars_mate/screen.dart': 2,

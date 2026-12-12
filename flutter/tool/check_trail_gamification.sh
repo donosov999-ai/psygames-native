@@ -5,6 +5,7 @@ flutter test --reporter expanded \
   test/trail_shell_outcomes_test.dart \
   test/attention_trail_screen_test.dart \
   test/attention_phased_restore_test.dart \
+  test/attention_trail_risk_test.dart \
   test/level_transition_targets_test.dart \
   test/level_transition_test.dart \
   test/sudoku_resume_test.dart \
