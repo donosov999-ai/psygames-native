@@ -8,6 +8,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cloudConsentGranted } from './cloudConsent';
 import { GAMES, sessionGameType } from '@/src/constants/games';
+import { sessionStatsType } from './sessionStatsType';
 import { getSupabase, SUPABASE_TABLE } from '@/src/services/supabase';
 import { IS_WEB_DEMO } from '@/src/services/buildTarget';
 import { isHostSession, phantomSession } from '@/src/services/hostSessions';
@@ -93,7 +94,7 @@ export interface GameStats {
 async function listGameTypes(): Promise<string[]> {
   const fromCatalog = GAMES.map((g) => g.id);
   const stored = await readAll();
-  const fromStored = Array.from(new Set(stored.map((s) => s.game_type)));
+  const fromStored = Array.from(new Set(stored.map(sessionStatsType)));
   // Union, catalog order first, then any extras from storage
   const seen = new Set(fromCatalog);
   const extras = fromStored.filter((id) => !seen.has(id));
@@ -656,7 +657,9 @@ export const saveSession = async (session: GameSession): Promise<GameSession> =>
      * самим собой — рекорд не срабатывал бы никогда. Поймано сразу же: замер
      * рекорда после правки очереди.
      */
-    const prev = all.filter((s) => s.game_type === stored.game_type && s.id !== stored.id);
+    const bucket = sessionStatsType(stored);
+    const prev = all.filter((s) => sessionStatsType(s) === bucket &&
+      s.id !== stored.id && (stored.game_type !== 'corsi' || s.profile_id === stored.profile_id));
     if (prev.length >= 3 && (stored.score ?? 0) > Math.max(...prev.map((s) => s.score ?? 0))) {
       const { markRecord } = await import('@/src/services/pet');
       markRecord().catch(() => {});
@@ -766,11 +769,11 @@ export const getMaxLevelFromSessions = async (gameType: string): Promise<number>
   if (!pid) return 1;   // профиль неизвестен — чужой уровень не подставляем
   let max = 0;
   for (const s of all) {
-    if (s.game_type !== gameType) continue;
+    if (sessionStatsType(s) !== gameType) continue;
     if (s.profile_id !== pid) continue;
     // Separate training ladder must never restore/promote the personal ladder.
     if (s.details?.warmup_progress === true) continue;
-    const lv = Number((s.details as any)?.level);
+    const lv = Number(s.details?.[gameType === 'corsi_grid' ? 'grid_level' : 'level']);
     if (Number.isFinite(lv) && lv > max) max = lv;
   }
   return max >= 1 ? max : 1;
@@ -778,7 +781,7 @@ export const getMaxLevelFromSessions = async (gameType: string): Promise<number>
 
 export const getBestResults = async (gameType: string): Promise<GameSession | null> => {
   const all = await readAll();
-  const filtered = all.filter((s) => s.game_type === gameType);
+  const filtered = all.filter((s) => sessionStatsType(s) === gameType);
   if (!filtered.length) return null;
   filtered.sort((a, b) => a.time_seconds - b.time_seconds);
   return filtered[0];
@@ -791,7 +794,7 @@ export const getStats = async (gameType: string): Promise<GameStats> => statsOfS
  * по партиям выбранного охвата (профиль / все игры), как баланс над ними (задача a6b99ecc).
  */
 export function statsOfSessions(gameType: string, all: GameSession[]): GameStats {
-  const sessions = all.filter((s) => s.game_type === gameType);
+  const sessions = all.filter((s) => sessionStatsType(s) === gameType);
 
   if (!sessions.length) {
     return {

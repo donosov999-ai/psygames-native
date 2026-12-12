@@ -1851,6 +1851,7 @@ const t: Record<string, string> = {
   "schulteCenterOut": "من المركز",
   "schulteDivided": "الانتباه الموزع",
   "classicLabel": "كلاسيكي",
+  "corsiGridLabel": "شبكة 3×3",
   "schulteDividedHint": "عدّادات مستقلة عدة في آن واحد تميّزها الألوان — ابحث عنها بالتناوب",
   "schulteMoving": "هدف هارب",
   "schulteGorbov": "شولت–غوربوف",

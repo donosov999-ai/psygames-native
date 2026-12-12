@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/corsi/screen.dart' show corsiLayoutKey;
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
@@ -24,6 +25,7 @@ void main() {
     ('digit-span', 'digit_span_all'),
     ('memory-matrix', 'memory_matrix'),
     ('corsi', 'corsi'),
+    ('corsi', 'corsi_grid'),
     ('n-back', 'n_back'),
     ('reading-span', 'reading_span'),
     ('listening-span', 'listening_span'),
@@ -67,7 +69,7 @@ void main() {
   ];
 
   for (final (slug, gameId) in routes) {
-    testWidgets('$slug: real pre-start trail, stars and read-only replay', (
+    testWidgets('$slug ($gameId): real pre-start trail, stars and read-only replay', (
       t,
     ) async {
       t.view.physicalSize = const Size(360, 640);
@@ -78,6 +80,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         uiTemplateKey: 'aurora_v1',
         'psygames_active_profile': 'nzt48',
+        if (gameId == 'corsi') '${corsiLayoutKey}_nzt48': 'classic',
         level: '3',
         stars: '{"1":3}',
       });
@@ -109,6 +112,7 @@ void main() {
         await t.pumpAndSettle();
       }
       expect(trail, findsOneWidget);
+      if (slug == 'corsi') expect(LevelLadder.current?.gameId, gameId);
       expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
       expect(t.widget<ListView>(trail).scrollDirection, Axis.horizontal);
       final mode = switch (slug) {

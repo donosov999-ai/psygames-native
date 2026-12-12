@@ -163,8 +163,8 @@ Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, requir
   final catalogIds = [for (final g in inp.games) g.id];
   final extras = <Object>[];
   for (final s in scoped) {
-    final t = s['game_type'];
-    if (jsTruthy(t) && !(t is String && catalogIds.contains(t)) && !extras.contains(t)) extras.add(t!);
+    final t = sessionStatsType(s);
+    if (jsTruthy(t) && !(t is String && catalogIds.contains(t)) && !extras.contains(t)) extras.add(t);
   }
   final stats = [
     for (final id in <Object>[...catalogIds, ...extras]) statsOfSessions(id, scoped),
@@ -172,7 +172,7 @@ Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, requir
 
   final sessionsByGame = <String, List<double>>{};
   for (final s in scoped) {
-    final t = s['game_type'];
+    final t = sessionStatsType(s);
     if (!jsTruthy(t)) continue;
     final score = s['score'];
     (sessionsByGame[jsKey(t)] ??= []).add(score is num && score.isFinite ? score.toDouble() : 0);
@@ -236,8 +236,14 @@ Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, requir
 
   final shownStats = [
     for (final st in stats)
-      if (st.totalSessions > 0 && (scopeAll || inp.access.allows(st.gameType))) st,
+      if (st.totalSessions > 0 && (scopeAll || inp.access.allows(statsCatalogType(st.gameType)))) st,
   ];
+  final hasGrid = scoped.any((s) => sessionStatsType(s) == 'corsi_grid');
+  String modeName(Object type, String base) => switch (type) {
+    'corsi_grid' => '$base · ${L.t('corsiGridLabel')}',
+    'corsi' when hasGrid => '$base · ${L.t('classicLabel')}',
+    _ => base,
+  };
   return {
     'v': 1,
     'title': L.t('statistics'),
@@ -292,16 +298,16 @@ Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, requir
     'ai': jsTruthy(inp.aiDigest) ? {'title': '📅 ${L.t('weekInReview')}', 'text': inp.aiDigest} : null,
     'games': [
       for (final stat in shownStats)
-        if (stat.gameType is String && byId[stat.gameType] != null)
+        if (stat.gameType is String && byId[statsCatalogType(stat.gameType)] != null)
           () {
-            final cfg = byId[stat.gameType]!;
-            final arr = sessionsByGame[cfg.id] ?? const <double>[];
+            final cfg = byId[statsCatalogType(stat.gameType)]!;
+            final arr = sessionsByGame[stat.gameType] ?? const <double>[];
             final shown = arr.length > 12 ? arr.sublist(arr.length - 12) : arr;
             final best = arr.isEmpty ? 0.0 : arr.reduce((a, b) => a > b ? a : b);
             final avg = arr.isEmpty ? 0 : jsRound(arr.reduce((a, b) => a + b) / arr.length);
             return {
-              'id': cfg.id,
-              'name': L.t(cfg.nameKey),
+              'id': stat.gameType,
+              'name': modeName(stat.gameType, L.t(cfg.nameKey)),
               'icon': cfg.icon,
               'gradient': [...cfg.gradient],
               'stats': [
@@ -339,8 +345,8 @@ Map<String, Object?> statsModel(StatsInputs inp, {required bool scopeAll, requir
                   'entries': [
                     for (final e in day.entries)
                       () {
-                        final cfg = byId[e.gameType];
-                        final name = cfg == null ? jsKey(e.gameType) : L.t(cfg.nameKey);
+                        final cfg = byId[statsCatalogType(e.gameType)];
+                        final name = cfg == null ? jsKey(e.gameType) : modeName(e.gameType, L.t(cfg.nameKey));
                         final value = formatResult(e.value, e.unit);
                         final verdict = verdictText(e);
                         final level = e.level == null ? '' : L.t('historyLevelShort').replaceFirst('{n}', jsNumStr(e.level!));

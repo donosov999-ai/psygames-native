@@ -608,6 +608,7 @@
 "copyManually":"Select and copy manually",
 "corsi":"Corsi Blocks",
 "corsiDesc":"Repeat the block sequence",
+"corsiGridLabel":"3×3 grid",
 "corsiIntroDesc":"A board with 9 blocks. They light up in sequence — memorize the order. Then reproduce it (or in reverse). Length grows until you fail twice. Classic visuospatial working memory test.",
 "cosDesc_accent_copper":"Warm copper — vintage and noble",
 "cosDesc_accent_coral":"Warm pink-red — lively and cosy",

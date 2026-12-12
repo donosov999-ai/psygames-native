@@ -608,6 +608,7 @@
 "copyManually":"Sélectionne le code et copie-le à la main",
 "corsi":"Blocs de Corsi",
 "corsiDesc":"Répète la séquence de blocs",
+"corsiGridLabel":"Grille 3×3",
 "corsiIntroDesc":"Un plateau de 9 blocs. Ils s'allument en séquence — mémorise l'ordre. Puis reproduis-le (ou à l'envers). La longueur augmente jusqu'à deux échecs. Test classique de mémoire de travail visuo-spatiale.",
 "cosDesc_accent_copper":"Cuivre chaud — vintage et noble",
 "cosDesc_accent_coral":"Rose-rouge chaud — vivant et cosy",

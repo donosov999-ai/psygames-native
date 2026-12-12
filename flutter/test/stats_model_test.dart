@@ -81,6 +81,38 @@ void main() {
     );
   });
 
+  test('Corsi layouts get independent stats and the same memory category', () async {
+    lang('ru');
+    final state = (await stateOf('ru')).$1;
+    final classic = {
+      'game_type': 'corsi', 'mode': 'L2', 'score': 300, 'time_seconds': 45,
+      'timestamp': '2026-12-10T12:00:00Z', 'profile_id': state.activeProfile,
+      'details': {'level': 2, 'span': 4},
+    };
+    final grid = {
+      ...classic, 'score': 800, 'time_seconds': 12, 'timestamp': '2026-12-11T12:00:00Z',
+      'details': {'layout': 'grid', 'grid_level': 2, 'span': 7},
+    };
+    await state.set('psygames_sessions', jsonEncode([classic, grid]));
+    final now = DateTime.parse('2026-12-12T12:00:00Z').millisecondsSinceEpoch;
+    final inputs = statsInputsFrom(state, rules: rules, catalog: catalog,
+      profilesJson: profilesJson, profiles: profiles, loc: loc, now: now, wall: wallOf(0));
+    final view = statsModel(inputs, scopeAll: true, textSecondary: '#123456');
+    final cards = (view['games'] as List).cast<Map>();
+    final a = cards.singleWhere((card) => card['id'] == 'corsi');
+    final b = cards.singleWhere((card) => card['id'] == 'corsi_grid');
+    expect(a['name'], contains(L.t('classicLabel')));
+    expect(b['name'], contains(L.t('corsiGridLabel')));
+    expect((a['stats'] as List)[1]['value'], formatTime(45));
+    expect((b['stats'] as List)[1]['value'], formatTime(12));
+    expect((view['hero'] as Map)['games'], startsWith('2 '));
+    expect(((view['areas'] as Map)['rows'] as List).single['text'], endsWith('· 2'));
+    final history = buildTrainingHistory([classic, grid], rules, wallOf(0));
+    expect(history.first.entries.single.gameType, 'corsi_grid');
+    expect(history.first.entries.single.level, 2);
+    expect(history.first.entries.single.prev, isNull);
+  });
+
   test('файл состава: без раздела «профили» — без слоя; пусто — заводской слой; «убрать» закрывает', () async {
     final p = profiles.byId('vasilyeva')!;
     SharedPreferences.setMockInitialValues({'psygames_playlists_override': '{"наборы":[]}'});

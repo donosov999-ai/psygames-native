@@ -98,6 +98,19 @@ void main() {
       expect(find.byType(screen), findsNothing, reason: 'игровые экраны не копятся');
     }
 
+    // The hub's own Start uses auto=1; this is still the personal grid,
+    // not the fixed classical board of a warmup or assessment.
+    final corsi = find.byKey(const Key('hub-mode-/games/corsi'));
+    await t.ensureVisible(corsi);
+    await t.tap(corsi);
+    await t.pump();
+    await t.tap(picker);
+    await until(t, () => find.byType(CorsiBoardView).evaluate().isNotEmpty);
+    expect(t.widget<CorsiBoardView>(find.byType(CorsiBoardView).first).layout, CorsiLayout.grid);
+    expect(find.byKey(const Key('corsi-layout-selector')), findsNothing);
+    nav.pop();
+    await until(t, () => picker.hitTestable().evaluate().isNotEmpty);
+
     nav.pop();
     await until(t, () => picker.evaluate().isEmpty);
     await t.pump(const Duration(milliseconds: 300));

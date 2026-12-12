@@ -96,14 +96,21 @@ void main() {
     expect((r as HubCardTap).route, '/games/corsi');
   });
 
-  testWidgets('🔴 «Корси»: те же плашки, «Матрица» уводит обратно', (tester) async {
+  testWidgets('«Корси»: соседние игры в общем списке, выбор не запускает партию', (tester) async {
     final s = await state(positions: all);
     final result = await open(tester, () => CorsiScreen(state: s));
-    expect(tester.widget<ChoiceChip>(chip('/games/corsi')).selected, isTrue);
-    await tester.ensureVisible(chip('/games/memory-matrix'));
+    final picker = find.byKey(const Key('suite-picker-suite_positions'));
+    await tester.ensureVisible(picker);
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    final matrix = find.byKey(const Key('hub-mode-/games/memory-matrix'));
+    final corsi = find.byKey(const Key('hub-mode-/games/corsi'));
+    expect(tester.widget<ListTile>(corsi).selected, isTrue);
+    await tester.tap(matrix);
     await tester.pump();
-    expect(chip('/games/memory-matrix').hitTestable(), findsOneWidget);
-    await tester.tap(chip('/games/memory-matrix'));
+    expect(tester.widget<ListTile>(matrix).selected, isTrue);
+    expect(result(), isNull);
+    await tester.tap(find.byKey(const Key('hub-mode-play')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

@@ -52,6 +52,16 @@ Object sessionGameType(Session s) {
   return t;
 }
 
+/// A separate comparison bucket, not a new game or reward category.
+Object sessionStatsType(Session s) {
+  final type = s['game_type'] ?? '';
+  final details = s['details'];
+  return type == 'corsi' && details is Map && details['layout'] == 'grid'
+      ? 'corsi_grid' : type;
+}
+
+Object statsCatalogType(Object type) => type == 'corsi_grid' ? 'corsi' : type;
+
 /// `migrateSession`: старые имена мнемоники и разведение самурая — при каждом чтении.
 Session migrateSession(Session s, Map<String, String> legacy) {
   final t = s['game_type'];
@@ -97,7 +107,7 @@ typedef GameStats = ({
 GameStats statsOfSessions(Object gameType, List<Session> all) {
   final sessions = [
     for (final s in all)
-      if (s['game_type'] == gameType) s,
+      if (sessionStatsType(s) == gameType) s,
   ];
   if (sessions.isEmpty) {
     return (

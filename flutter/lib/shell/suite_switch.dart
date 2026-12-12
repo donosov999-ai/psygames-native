@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'aux_action.dart';
 import 'game_clock.dart';
 import 'game_preset.dart';
+import 'hub_mode_picker.dart';
 import 'hub_screen.dart' show HubCardTap, HubScreen;
 import 'l10n.dart';
 import 'profiles.dart';
@@ -117,11 +118,17 @@ class GameSuites {
 /// этот экран и сразу открывает выбранный (`HybridApp._openNative`). Это замена маршрута, как
 /// `router.replace` в вебе: «назад» ведёт в развилку, а не по всем тычкам в плашки.
 class SuiteSwitch extends StatefulWidget {
-  const SuiteSwitch({super.key, required this.route, required this.state});
+  const SuiteSwitch({
+    super.key,
+    required this.route,
+    required this.state,
+    this.openPicker = false,
+  });
 
   /// Маршрут этого экрана.
   final String route;
   final SharedState state;
+  final bool openPicker;
 
   @override
   State<SuiteSwitch> createState() => _SuiteSwitchState();
@@ -138,6 +145,31 @@ class _SuiteSwitchState extends State<SuiteSwitch> {
     });
   }
 
+  Future<void> _pick(List<SuiteMode> open) async {
+    final accent = Theme.of(context).colorScheme.primary;
+    final choice = await Navigator.of(context).push<HubModeChoice>(
+      MaterialPageRoute(
+        builder: (_) => HubModePicker(
+          title: L.t('suiteGameLabel'),
+          initialRoute: widget.route,
+          tabAccent: accent,
+          nativeSetupRoutes: {for (final mode in open) mode.route},
+          quickParams: (_) => const {'auto': '1'},
+          options: [
+            for (final mode in open)
+              (route: mode.route, name: L.t(mode.labelKey), description: '',
+               art: null, icon: Icons.grid_on, level: null, levelKey: null),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null || choice.route == widget.route) return;
+    Navigator.of(context).pop(HubCardTap(
+      choice.route, replace: !choice.tab, tab: choice.tab,
+      groupedMode: !choice.tab, launchParams: choice.params,
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final all = _all;
@@ -146,6 +178,14 @@ class _SuiteSwitchState extends State<SuiteSwitch> {
     if (suite == null) return const SizedBox.shrink();
     final open = GameSuites.openModes(widget.state, suite);
     if (open.length < 2) return const SizedBox.shrink();
+    if (widget.openPicker) {
+      return OutlinedButton.icon(
+        key: Key('suite-picker-${suite.id}'),
+        onPressed: () => _pick(open),
+        icon: const Icon(Icons.view_list_outlined),
+        label: Text(L.t('suiteGameLabel')),
+      );
+    }
     return Padding(
       key: Key('suite-switch-${suite.id}'),
       padding: const EdgeInsets.only(bottom: 12),

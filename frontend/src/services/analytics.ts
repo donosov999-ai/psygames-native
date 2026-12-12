@@ -21,8 +21,11 @@
  * имеем право без норм.
  */
 
+import { sessionStatsType } from './sessionStatsType';
+
 export interface AnalyticsSession {
   game_type: string;
+  details?: Readonly<Record<string, unknown>> | null;
   score?: number;
   timestamp?: string;
 }
@@ -74,10 +77,11 @@ export function areaBreakdown(
     const score = Number(s.score);
     if (Number.isFinite(t) && t <= now && Number.isFinite(score)) {
       const age = now - t;
-      const g = rec.games.get(s.game_type) ?? { recent: [], prev: [] };
+      const bucket = sessionStatsType(s);
+      const g = rec.games.get(bucket) ?? { recent: [], prev: [] };
       if (age <= HALF_WINDOW_MS) g.recent.push(score);
       else if (age <= HALF_WINDOW_MS * 2) g.prev.push(score);
-      rec.games.set(s.game_type, g);
+      rec.games.set(bucket, g);
     }
     byArea.set(area, rec);
   }

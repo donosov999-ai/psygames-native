@@ -78,13 +78,14 @@ List<AreaStat> areaBreakdown(List<Session> sessions, String? Function(Object gam
     final score = jsNumField(s, 'score');
     if (t.isFinite && t <= now && score.isFinite) {
       final age = now - t;
-      final g = rec.games[type] ?? (recent: <double>[], prev: <double>[]);
+      final bucket = sessionStatsType(s);
+      final g = rec.games[bucket] ?? (recent: <double>[], prev: <double>[]);
       if (age <= r.halfWindowMs) {
         g.recent.add(score);
       } else if (age <= r.halfWindowMs * 2) {
         g.prev.add(score);
       }
-      rec.games[type] = g;
+      rec.games[bucket] = g;
     }
     byArea[area] = (all: rec.all + 1, games: rec.games);
   }
@@ -154,7 +155,8 @@ String compareResult(String unit, double value, double prev) {
 
 double? _entryLevel(Session s) {
   final details = s['details'];
-  final lv = details is Map ? jsNumField(details.cast<String, Object?>(), 'level') : double.nan;
+  final key = sessionStatsType(s) == 'corsi_grid' ? 'grid_level' : 'level';
+  final lv = details is Map ? jsNumField(details.cast<String, Object?>(), key) : double.nan;
   return lv.isFinite && lv > 0 ? lv : null;
 }
 
@@ -167,9 +169,12 @@ String _entryRoad(Session s, StatsRules r) {
 /// `String(x)` веба для частей ключа: число 5 — «5», а не «5.0».
 String _js(Object? v) => v is double && v.isFinite && v == v.truncateToDouble() ? '${v.toInt()}' : '$v';
 
+Object _historyType(Session s) =>
+    sessionStatsType(s) == 'corsi_grid' ? 'corsi_grid' : sessionGameType(s);
+
 /// `taskKey`: упражнение + уровень + дорога + настройки.
 String taskKey(Session s, StatsRules r) => [
-  _js(sessionGameType(s)),
+  _js(_historyType(s)),
   _entryLevel(s) == null ? '' : _js(_entryLevel(s)),
   _entryRoad(s, r),
   s['difficulty'] == null ? '' : _js(s['difficulty']),
@@ -191,7 +196,7 @@ List<HistoryDay> buildTrainingHistory(List<Session> sessions, StatsRules r, Wall
   final byDay = <String, List<HistoryEntry>>{};
   for (final x in dated) {
     final s = x.s;
-    final gameType = sessionGameType(s);
+    final gameType = _historyType(s);
     final (:value, :unit) = entryValue(s, r);
     final key = taskKey(s, r);
     final prev = lastByTask[key];

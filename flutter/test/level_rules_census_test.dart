@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/corsi/screen.dart' show corsiLayoutKey;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
@@ -53,12 +54,16 @@ void main() {
     fail('у $gameId в таблице нет ни одного правила — переписывать нечего');
   }
 
-  for (final e in games.entries) {
-    testWidgets('${e.value}: на уровне с правилом — значок в шапке и карточка', (tester) async {
+  for (final (e, ladder) in [
+    for (final e in games.entries) (e, e.value),
+    (const MapEntry('/games/corsi', 'corsi'), 'corsi_grid'),
+  ]) {
+    testWidgets('$ladder: на уровне с правилом — значок в шапке и карточка', (tester) async {
       final level = firstRuleLevel(e.value);
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
-        'psygames_${e.value}_level_nzt48': '$level',
+        'psygames_${ladder}_level_nzt48': '$level',
+        if (ladder == 'corsi') '${corsiLayoutKey}_nzt48': 'classic',
         // «Запомни цифры» с 13.11.2026 по умолчанию играют «весь ряд сразу» — у него своя лестница. Проба
         // ставит уровень на экранную, поэтому «по одной цифре» здесь — явный выбор игрока.
         if (e.value == 'digit_span') 'psygames_digit_span_delivery_nzt48': 'screen',
