@@ -16,7 +16,7 @@
 
 Развилок 13. Карточка «(группа)» — вход в другую развилку.
 
-### Конфликт внимания · `/games/attention-conflict` — 9 карточек · 18 экранов
+### Конфликт внимания · `/games/attention-conflict` — 8 карточек · 17 экранов
 
 - **Струп: торможение** — `/games/stroop` — набор:
     - Эмоциональный — `/games/stroop-emotional`
@@ -26,7 +26,6 @@
     - Подсказка — `/games/ant`
 - **CPT: устойчивое внимание** — `/games/cpt` — набор:
     - Смена правил — `/games/switching-task`
-- **Мишени: реакция** — `/games/targets`
 - **WCST: правила** — `/games/wcst`
 - **Торможение** — `/games/inhibition` — набор:
     - Запрет — `/games/go-no-go`
@@ -121,7 +120,7 @@
 - **Заливка** — `/games/puzzles` `?mode=Flood`
 - **Снос групп** — `/games/puzzles` `?mode=Same Game`
 
-### Объём памяти · `/games/span` — 8 карточек · 10 экранов
+### Объём памяти · `/games/span` — 9 карточек · 11 экранов
 
 - **Запомни цифры** — `/games/digit-span`
 - **Матрица памяти** — `/games/memory-matrix` — набор:
@@ -131,6 +130,7 @@
 - **Reading Span: память** — `/games/reading-span`
 - **N-back: оперативная память** — `/games/n-back`
 - **Парные картинки** — `/games/picture-pairs`
+- **Мишени: реакция** — `/games/targets`
 - **OSpan: счёт+память** — `/games/ospan`
 - **Мнемоника: порядок** — `/games/mnemonics`
 
@@ -268,7 +268,7 @@
 | Конфликт внимания | `attention_conflict` | `/games/attention-conflict` | — |
 | Математическая шкала | `math_slider` | `/games/math-slider` | Счёт |
 | Математический спринт | `math_sprint` | `/games/math-sprint` | Счёт |
-| Мишени: реакция | `targets` | `/games/targets` | Конфликт внимания |
+| Мишени: реакция | `targets` | `/games/targets` | Объём памяти |
 | Прочти эмоцию | `rmet` | `/games/rmet` | Мнемотехники |
 | Слово или нет? | `lexical_decision` | `/games/lexical-decision` | Слова |
 | Стоп-сигнал: торможение | `stop_signal` | `/games/stop-signal` | Конфликт внимания |

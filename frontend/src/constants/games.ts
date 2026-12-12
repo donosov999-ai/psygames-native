@@ -1124,10 +1124,9 @@ export const GAMES: GameConfig[] = [
     icon: 'disc',
     route: '/games/targets',
     category: 'action',
-    // 04.09.2026: переехала внутрь хаба «Конфликт внимания» (решение Дениса) —
-    // ось та же, что у Go/No-Go: жать на мишень, держать руку на остальном.
+    // 12.12.2026: хаб «Объём памяти». Тип игры и навык в статистике не меняются.
     hideFromMenu: true,
-    mergedInto: 'attention_conflict',
+    mergedInto: 'span_group',
   },
   {
     id: 'choice_rt',

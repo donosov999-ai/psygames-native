@@ -26,6 +26,7 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(MaterialApp(
         home: HubScreen(
+          key: ValueKey(hub),
           state: state,
           hubRoute: hub,
           icon: Icons.psychology_outlined,
@@ -110,7 +111,6 @@ void main() {
     ('kids', '/games/search-hub', ['/games/find-differences']),
     ('kids', '/games/spatial-hub', ['/games/dots-connect']),
     ('kids', '/games/sorting-hub', ['/games/cake-sort']),
-    ('kids', '/games/attention-conflict', ['/games/targets']),
     ('chess', '/games/chess-hub', ['/games/find-move']),
     ('vasilyeva', '/games/search-hub', ['/games/schulte', '/games/proofreading']),
     ('vasilyeva', '/games/attention-conflict', ['/games/cpt']),
@@ -133,6 +133,33 @@ void main() {
     }, hub: hub);
     expect(cards.first, '/games/digit-span');
     expect(cards, contains('/games/picture-pairs'));
+  });
+
+  testWidgets('Targets has a single hub even with a pre-move saved layout', (tester) async {
+    const span = '/games/span';
+    const conflict = '/games/attention-conflict';
+    const targets = '/games/targets';
+    final oldLayout = jsonEncode({
+      'профили': {
+        'kids': {
+          'хабы': {
+            span: ['/games/digit-span'],
+            conflict: [
+              {'маршрут': targets, 'имя': 'targets', 'описание': 'targetsDesc'},
+              '/games/stroop',
+            ],
+          },
+        },
+      },
+    });
+    final prefs = {
+      'psygames_active_profile': 'kids',
+      'psygames_playlists_override': oldLayout,
+    };
+    final memory = await shownInOrder(tester, prefs, hub: span);
+    final attention = await shownInOrder(tester, prefs, hub: conflict);
+    expect(memory.where((route) => route == targets), hasLength(1));
+    expect(attention, isNot(contains(targets)));
   });
 
   testWidgets('🔴 карточку, которой нет в раскладке файла, развилка показывает, если веб её открыл (4a5bb886)', (tester) async {
