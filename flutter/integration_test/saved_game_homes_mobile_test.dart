@@ -116,6 +116,12 @@ void main() {
       state = await SharedState.open();
       final before = state.snapshot();
       await _mount(t, state, '/games/picture-pairs', Brightness.light);
+      final resume = _key('pp-resume-choice');
+      await _see(t, resume);
+      await t.ensureVisible(resume);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(resume.hitTestable());
+      await t.pump(const Duration(milliseconds: 300));
       final preview = _key('picture-pairs-setup-field');
       await _see(t, preview);
       expect(find.byTooltip(L.t('puzzleShowSolution')), findsNothing);

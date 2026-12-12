@@ -89,8 +89,7 @@ void main() {
             of: sample,
             matching: find.byType(PairCardView),
           );
-          final cfg = LevelCfg.of(3);
-          expect(cards, findsNWidgets(cfg.pairs * cfg.groupSize));
+          expect(cards, findsNWidgets(8)); // Personal level 3: four picture pairs.
           expect(
             t.widgetList<PairCardView>(cards).every((c) => c.onTap == null),
             isTrue,
@@ -178,7 +177,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'nzt48',
       'language': 'ru',
-      'psygames_picture_pairs_level_nzt48': '10',
+      'psygames_picture_pairs_level_nzt48': '19',
     });
     final state = await SharedState.open();
     final before = state.snapshot();
@@ -204,6 +203,10 @@ void main() {
       }
       expect(bySymbol.values, isNotEmpty);
       expect(bySymbol.values, everyElement(mode == PairsMode.levels ? 3 : 2));
+      expect(
+        actual.map((c) => c.faces),
+        everyElement(mode == PairsMode.levels ? PairsFaces.numbers : PairsFaces.pictures),
+      );
       expect(find.byKey(const Key('pp-start')).hitTestable(), findsOneWidget);
       expect(state.snapshot(), before);
       expect(t.takeException(), isNull);
