@@ -1196,7 +1196,6 @@ export const GAMES: GameConfig[] = [
     icon: 'flash',
     route: '/games/quick-count',
     category: 'memory',
-    hideFromMenu: true,
     mergedInto: 'span_group',
   },
   {

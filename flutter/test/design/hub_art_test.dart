@@ -18,6 +18,7 @@ void main() {
         for (final cards in (hubs['hubs'] as Map).values)
           for (final card in cards as List) card['route'] as String,
         ...(hubs['extra'] as Map).keys.cast<String>(),
+        ...?((hubs['nestedGameOwners'] as Map?)?.keys.cast<String>()),
       };
       final art = await HubArt.load();
       final mapped = (art['byRoute'] as Map).keys.cast<String>().toSet();
