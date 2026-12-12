@@ -79,7 +79,6 @@ const _baseline = <String, int>{
   'vocab_srs/model.dart': 1,
   'vocab_srs/screen.dart': 1,
   'vocab_srs/typing.dart': 1,
-  'wcst/screen.dart': 1,
 };
 
 final _marked = RegExp(r'//\s*wall-clock:\s*\S');
