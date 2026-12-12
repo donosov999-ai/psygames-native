@@ -320,23 +320,23 @@ class TargetsGame {
 
   /// Replay accepted inputs for a seeded trail task. Null is an elapsed
   /// response window. The same seed regenerates the same prior circles.
-  void restoreTrailResponses(List<int?> responses) {
-    if (!singleLevel || responses.length >= roundsPerLevel) {
+  TargetsOutcome? restoreTrailResponses(List<int?> responses, {bool feedbackPending = false}) {
+    if (!singleLevel || responses.length > roundsPerLevel ||
+        (!feedbackPending && responses.length == roundsPerLevel) ||
+        (feedbackPending && responses.isEmpty)) {
       throw const FormatException('Invalid Targets trail checkpoint');
     }
-    for (final elapsed in responses) {
+    TargetsOutcome? result;
+    for (final (index, elapsed) in responses.indexed) {
       if (!nextRound() ||
           (elapsed != null && (elapsed < 0 || elapsed > params.delayMs))) {
         throw const FormatException('Invalid Targets trail response');
       }
-      if (elapsed == null) {
-        timeout();
-      } else {
-        tap(elapsedMs: elapsed);
-      }
-      advance();
+      result = elapsed == null ? timeout() : tap(elapsedMs: elapsed);
+      if (!feedbackPending || index < responses.length - 1) advance();
       if (over) throw const FormatException('Targets trail checkpoint has finished');
     }
+    return result;
   }
 
   int? get meanRtMs {

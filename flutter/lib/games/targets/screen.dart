@@ -82,6 +82,8 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
   int? _checkpointStartedAt;
   bool _counted = false;
   bool _trailLeaving = false;
+  int? _trailWaitDue;
+  bool _trailFeedback = false;
   late final int? _trailSeed = spanTrailSeed();
   late final _profile = widget.state.activeProfile;
   late final ResumeStore? _trailResume = _trailSeed == null ? null : ResumeStore(
@@ -130,13 +132,18 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
     final game = _game;
     if (_trailLeaving || store == null || game == null || _phase != TargetsPhase.playing ||
         widget.state.activeProfile != _profile || game.over ||
-        _trailResponses.length >= roundsPerLevel) {
+        (!game.live && _trailWaitDue == null)) {
       return;
     }
     unawaited(store.save({
       'responses': [..._trailResponses],
       'elapsedMs': max(0, _now() - _startedAt),
       if (game.live) 'stimulusMs': game.stimulusElapsedMs,
+      if (!game.live)
+        if (_trailWaitDue case final int due) ...{
+          'remainingMs': max(0, due - _now()),
+          'feedback': _trailFeedback,
+        },
       'lesson': LessonUsed.inRound,
     }).onError((Object _, StackTrace _) {}));
   }
@@ -158,16 +165,27 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
       final responses = (saved['responses'] as List).cast<int?>().toList();
       final elapsed = saved['elapsedMs'] as int;
       final active = saved['stimulusMs'] as int?;
-      if (elapsed < 0 || (active != null && (active < 0 || active > g.params.delayMs))) {
+      final remaining = saved['remainingMs'] as int?;
+      final pendingFeedback = saved['feedback'] == true;
+      final waitLimit = pendingFeedback ? targetsFeedbackMs
+          : responses.isEmpty ? targetsFirstGapMs : targetsGapMs;
+      if (elapsed < 0 || (active != null && (active < 0 || active > g.params.delayMs)) ||
+          (remaining != null && (remaining < 0 || remaining > waitLimit || active != null)) ||
+          (pendingFeedback && remaining == null)) {
         throw const FormatException('Invalid Targets trail clock');
       }
-      g.restoreTrailResponses(responses);
+      final result = g.restoreTrailResponses(responses, feedbackPending: pendingFeedback);
+      if (pendingFeedback && (result == null || result == TargetsOutcome.correctReject)) {
+        throw const FormatException('Invalid Targets trail feedback');
+      }
       _trailResponses.addAll(responses);
       if (saved['lesson'] == true) LessonUsed.mark();
       _startedAt = _now() - elapsed;
       setState(() => _phase = TargetsPhase.playing);
-      if (active == null) {
-        _timer = gameTimeout(const Duration(milliseconds: targetsGapMs), _round);
+      if (pendingFeedback) {
+        _presentFeedback(result!, remaining!, resume: true);
+      } else if (active == null) {
+        _waitForRound(remaining ?? targetsGapMs);
       } else {
         _showRound(elapsedMs: active);
       }
@@ -203,6 +221,8 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
 
   void _reset() {
     _timer?.cancel();
+    _trailWaitDue = null;
+    _trailFeedback = false;
     final seed = _trailSeed;
     _game = TargetsGame(
       startLevel: _startLevel(),
@@ -226,13 +246,19 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
       _phase = TargetsPhase.playing;
       _flash = null;
     });
-    _timer = gameTimeout(const Duration(milliseconds: targetsFirstGapMs), _round);
+    _waitForRound(targetsFirstGapMs);
   }
 
-  void _round() => _showRound();
+  void _waitForRound(int delay) {
+    _trailWaitDue = _now() + delay;
+    _trailFeedback = false;
+    _timer = gameTimeout(Duration(milliseconds: delay), () => _showRound());
+    _flushTrail();
+  }
 
   void _showRound({int elapsedMs = 0}) {
-    if (!mounted || _phase != TargetsPhase.playing) return;
+    if (!mounted || _phase != TargetsPhase.playing || _trailLeaving) return;
+    _trailWaitDue = null;
     final g = _game!;
     // Цвет круга ПРОШЛОГО раунда показывается в «Джокере» — он и есть то, что
     // надо удержать. Снимаем его ДО нового раунда, иначе подсказка показывала бы
@@ -253,7 +279,7 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
   }
 
   void _tap() {
-    if (_phase != TargetsPhase.playing) return;
+    if (_phase != TargetsPhase.playing || _trailLeaving || isGameHeld()) return;
     final game = _game!;
     final elapsed = game.stimulusElapsedMs;
     _after(game.tap(elapsedMs: _trailSeed == null ? null : elapsed), responseMs: elapsed);
@@ -269,7 +295,6 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
     }
     if (_trailSeed != null) {
       _trailResponses.add(responseMs);
-      _flushTrail();
     }
     // Верное торможение отклика не получает: человек ничего не делал, и зелёная
     // галочка за бездействие обесценила бы её на попаданиях.
@@ -283,14 +308,29 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
       return;
     }
     // Верное торможение (выше) отклика не получает — за бездействие ни галочки, ни толчка.
+    _presentFeedback(outcome, targetsFeedbackMs);
+  }
+
+  void _presentFeedback(TargetsOutcome outcome, int delay, {bool resume = false}) {
     final right = outcome == TargetsOutcome.hit;
-    unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    final correct = right ? 'answer' : null;
+    if (resume) {
+      unawaited(_answerFeedback.resumeVisual(
+        'answer', correct, Duration(milliseconds: delay), right: right,
+      ));
+    } else {
+      unawaited(_answerFeedback.show('answer', correct, right: right));
+    }
     setState(() => _flash = outcome);
-    _timer = gameTimeout(const Duration(milliseconds: targetsFeedbackMs), () {
-      if (!mounted) return;
+    _trailWaitDue = _now() + delay;
+    _trailFeedback = true;
+    _timer = gameTimeout(Duration(milliseconds: delay), () {
+      if (!mounted || _trailLeaving) return;
+      _trailWaitDue = null;
       _flash = null;
       unawaited(_completeRound());
     });
+    _flushTrail();
   }
 
   /// A stage in this endurance run is part of the same game. Pause at a
@@ -336,7 +376,7 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
       _checkpointStartedAt = null;
     }
     setState(() => _phase = TargetsPhase.playing);
-    _timer = gameTimeout(const Duration(milliseconds: targetsGapMs), _round);
+    _waitForRound(targetsGapMs);
   }
 
   Future<void> _finish() async {

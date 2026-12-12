@@ -23,6 +23,7 @@ import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../counting_common/mode_setup.dart';
 import '../span_hub/trail_seed.dart';
+import '../span_hub/trail_checkpoint.dart';
 import 'model.dart';
 
 /// «Быстрый счёт» на общем каркасе: точки вспыхивают, надо назвать сколько.
@@ -48,8 +49,14 @@ class QuickCountScreen extends StatefulWidget {
 
 enum _Phase { ready, flash, gap, hold, answer, result }
 
-class _QuickCountScreenState extends State<QuickCountScreen> {
+class _QuickCountScreenState extends State<QuickCountScreen>
+    with WidgetsBindingObserver {
   late LevelLadder _ladder;
+  SpanTrailCheckpoint? _trail;
+  int? _seed;
+  final _answers = <int>[];
+  bool _trailLeaving = false;
+  bool _reporting = false;
 
   /// Отклик на ответ — общий каркаса (задача 5d4d04bb): ✓/✗ 600 мс, вибрация, звук.
   late final _feedback = AnswerFeedback(widget.state);
@@ -85,12 +92,16 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
   /// Таймеры пробы — на часах партии: пауза каркаса и разбор их останавливают, вспышка
   /// не тает под меню (shell/game_clock.dart).
   GameTimer? _timer;
+  int? _due;
   VoidCallback? _cancelEntranceWait;
 
   @override
   void initState() {
     super.initState();
-    _rnd = widget.rnd ?? math.Random(spanTrailSeed());
+    _trail = SpanTrailCheckpoint.capture(widget.state);
+    _seed = spanTrailSeed();
+    if (_trail != null) WidgetsBinding.instance.addObserver(this);
+    _rnd = widget.rnd ?? math.Random();
     // Потолка нет (правило Дениса 06.09): выше 41-го — две вспышки, см. model.dart.
     _ladder = LevelLadder(gameId: 'quick_count', store: SharedLevelStore(widget.state), maxLevel: 999);
     _boot();
@@ -98,10 +109,17 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
 
   @override
   void dispose() {
+    _leaveTrail();
+    if (_trail != null) WidgetsBinding.instance.removeObserver(this);
     _cancelEntranceWait?.call();
     unawaited(_feedback.dispose());
     _timer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _saveTrail();
   }
 
   Future<void> _boot() async {
@@ -116,7 +134,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
   }
 
   void _startOnEntry() {
-    if (GamePreset.flag('awaitQuickCountEntrance')) {
+    if (_trail != null || GamePreset.flag('awaitQuickCountEntrance')) {
       final animation = ModalRoute.of(context)?.animation;
       // On advanced levels the flash is as short as the page entrance itself.
       // Starting under the slide would consume the player's viewing time.
@@ -125,7 +143,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
           if (status != AnimationStatus.completed) return;
           _cancelEntranceWait?.call();
           _cancelEntranceWait = null;
-          if (mounted) _begin();
+          if (mounted && !_trailLeaving) _begin(restore: true);
         }
 
         _cancelEntranceWait = () => animation.removeStatusListener(entered);
@@ -133,13 +151,17 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
         return;
       }
     }
-    _begin();
+    _begin(restore: true);
   }
 
   void _reset() {
     _attempt += 1;
     _feedback.clear();
     _timer?.cancel();
+    _due = null;
+    _reporting = false;
+    _answers.clear();
+    if (_seed case final seed?) _rnd = math.Random(seed);
     _params = levelParams(_ladder.level);
     _phase = _Phase.ready;
     _trial = 0;
@@ -152,14 +174,17 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
     _flashCounts = const [];
   }
 
-  void _begin() {
+  void _begin({bool restore = false}) {
     if (_phase != _Phase.ready || isGameHeld()) return;
     _levelPlayed = _ladder.level;
     _ladder.startIndependentAttempt();
+    if (restore && _restoreTrail()) return;
+    _trail?.clear();
     _startTrial();
   }
 
   void _restart({bool play = false, int? level}) {
+    _trail?.clear();
     setState(() {
       if (level != null) _ladder.selectForSetup(level);
       LessonUsed.reset();
@@ -177,67 +202,189 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
     );
   }
 
+  void _saveTrail() {
+    if (_trail == null || _trailLeaving || _reporting ||
+        _phase == _Phase.ready || _phase == _Phase.result) {
+      return;
+    }
+    final due = _due;
+    _trail!.write({
+      'level': _levelPlayed, 'phase': _phase.name, 'flash': _flashNo,
+      'remaining': due == null ? null : math.max(0, due - gameNow()),
+      'answers': _answers, 'picked': _picked,
+    });
+  }
+
+  void _leaveTrail() {
+    if (_trail == null || _trailLeaving) return;
+    _saveTrail();
+    _trailLeaving = true;
+    _timer?.cancel();
+    _cancelEntranceWait?.call();
+    _cancelEntranceWait = null;
+  }
+
+  ({int correct, int shift, int own, List<int> counts}) _draw(math.Random rnd) {
+    final n = _params.minN + rnd.nextInt(_params.maxN - _params.minN + 1);
+    final shift = rollWindowShift(rnd);
+    // Keep the original draw order: number and window, then any decoys.
+    if (!_decoys) return (correct: n, shift: shift, own: 0, counts: [n]);
+    final decoys = qcDrawDecoys(_ladder.level, rnd);
+    final own = rnd.nextInt(decoys + 1);
+    return (
+      correct: n, shift: shift, own: own,
+      counts: [
+        for (var i = 0; i <= decoys; i++)
+          i == own ? n : _params.minN + rnd.nextInt(_params.maxN - _params.minN + 1),
+      ],
+    );
+  }
+
+  bool _restoreTrail() {
+    final saved = _trail?.read();
+    final seed = _seed;
+    if (saved == null || seed == null || saved['level'] != _levelPlayed) {
+      return false;
+    }
+    try {
+      final phase = _Phase.values.byName(saved['phase'] as String);
+      final flash = saved['flash'] as int;
+      final picked = saved['picked'] as int?;
+      final remaining = saved['remaining'] as int?;
+      final answers = (saved['answers'] as List).cast<int>().toList();
+      final feedback = phase == _Phase.answer && picked != null;
+      final maxWait = switch (phase) {
+        _Phase.flash => _params.exposureMs,
+        _Phase.gap => qcFlashGapMs,
+        _Phase.hold => _params.holdMs,
+        _Phase.answer => feedback ? AnswerFeedback.hold.inMilliseconds : null,
+        _ => null,
+      };
+      if (phase == _Phase.ready || phase == _Phase.result ||
+          (picked != null && !feedback) || (remaining == null) != (maxWait == null) ||
+          (remaining != null && (remaining < 0 || remaining > maxWait!)) ||
+          answers.length > trialsPerRound ||
+          (!feedback && answers.length == trialsPerRound) ||
+          (feedback && (answers.isEmpty || picked != answers.last))) {
+        return false;
+      }
+      final rng = math.Random(seed);
+      var d = _draw(rng);
+      var correct = 0;
+      for (var i = 0; i < answers.length; i++) {
+        if (!answerWindow(_params, d.correct, d.shift).contains(answers[i])) {
+          return false;
+        }
+        if (d.correct == answers[i]) correct += 1;
+        if (!feedback || i < answers.length - 1) d = _draw(rng);
+      }
+      if (flash < 0 || flash >= d.counts.length ||
+          (phase == _Phase.gap && flash + 1 >= d.counts.length) ||
+          ((phase == _Phase.hold || phase == _Phase.answer) &&
+            flash != d.counts.length - 1)) {
+        return false;
+      }
+      if (saved['lesson'] == true) LessonUsed.mark();
+      setState(() {
+        _rnd = rng;
+        _phase = phase;
+        _trial = answers.length;
+        _correct = correct;
+        _wrong = answers.length - correct;
+        _n = d.correct;
+        _shift = d.shift;
+        _ownAt = d.own;
+        _flashCounts = d.counts;
+        _flashNo = flash;
+        _picked = picked;
+        _answers.addAll(answers);
+      });
+      switch (phase) {
+        case _Phase.flash:
+          _afterFlash(remaining!);
+        case _Phase.gap:
+          _afterGap(remaining!);
+        case _Phase.hold:
+          _afterHold(remaining!);
+        case _Phase.answer:
+          if (feedback) unawaited(_settleAnswer(picked, resumeMs: remaining));
+        default:
+          break;
+      }
+      return true;
+    } on ArgumentError {
+      return false;
+    } on TypeError {
+      return false;
+    }
+  }
+
+  void _schedule(int ms, VoidCallback complete) {
+    _timer?.cancel();
+    _due = gameNow() + ms;
+    _timer = gameTimeout(Duration(milliseconds: ms), () {
+      if (!mounted || _trailLeaving) return;
+      _due = null;
+      complete();
+    });
+    _saveTrail();
+  }
+
   void _startTrial() {
     _timer?.cancel();
+    final d = _draw(_rnd);
     setState(() {
-      _n = _params.minN + _rnd.nextInt(_params.maxN - _params.minN + 1);
-      // Сдвиг окна тянется ОДИН раз на пробу: иначе кнопки перескакивали бы
-      // при каждой перерисовке, пока человек целится.
-      _shift = rollWindowShift(_rnd);
-      // Приманки тянутся ПОСЛЕ числа и сдвига: на уровнях 1…41 раздача прежняя, байт в байт.
-      if (_decoys) {
-        final decoys = qcDrawDecoys(_ladder.level, _rnd);
-        _ownAt = _rnd.nextInt(decoys + 1);
-        _flashCounts = [
-          for (var i = 0; i <= decoys; i += 1)
-            i == _ownAt ? _n : _params.minN + _rnd.nextInt(_params.maxN - _params.minN + 1),
-        ];
-      } else {
-        _ownAt = 0;
-        _flashCounts = [_n];
-      }
+      _n = d.correct;
+      _shift = d.shift;
+      _ownAt = d.own;
+      _flashCounts = d.counts;
       _flashNo = 0;
       _picked = null;
       _phase = _Phase.flash;
     });
-    _afterFlash();
+    _afterFlash(_params.exposureMs);
   }
 
   /// Вспышка гаснет: дальше либо пауза и следующая вспышка серии, либо задержка до ответа.
-  void _afterFlash() {
-    _timer = gameTimeout(Duration(milliseconds: _params.exposureMs), () {
-      if (!mounted) return;
+  void _afterFlash(int ms) {
+    _schedule(ms, () {
       if (_flashNo + 1 >= _flashCounts.length) {
         _toHold();
         return;
       }
       setState(() => _phase = _Phase.gap);
-      _timer = gameTimeout(const Duration(milliseconds: qcFlashGapMs), () {
-        if (!mounted) return;
-        setState(() {
-          _flashNo += 1;
-          _phase = _Phase.flash;
-        });
-        _afterFlash();
-      });
+      _afterGap(qcFlashGapMs);
     });
   }
+
+  void _afterGap(int ms) => _schedule(ms, () {
+    setState(() {
+      _flashNo += 1;
+      _phase = _Phase.flash;
+    });
+    _afterFlash(_params.exposureMs);
+  });
 
   void _toHold() {
     setState(() => _phase = _Phase.hold);
     // Задержка — третья ось лестницы: с 32-го уровня число надо продержать в уме.
-    _timer = gameTimeout(Duration(milliseconds: _params.holdMs), () {
-      if (!mounted) return;
-      setState(() => _phase = _Phase.answer);
-    });
+    _afterHold(_params.holdMs);
   }
 
+  void _afterHold(int ms) => _schedule(ms, () {
+      setState(() => _phase = _Phase.answer);
+      _saveTrail();
+  });
+
   Future<void> _answer(int value) async {
-    if (_phase != _Phase.answer || _trial >= trialsPerRound || _feedback.busy) return;
-    final attempt = _attempt;
+    if (_phase != _Phase.answer || _trial >= trialsPerRound ||
+        _feedback.busy || _picked != null || _trailLeaving || isGameHeld()) {
+      return;
+    }
     final right = value == _n;
     setState(() {
       _picked = value;
+      if (_trail != null) _answers.add(value);
       if (right) {
         _correct += 1;
       } else {
@@ -247,12 +394,27 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
     });
     // Отклик ПОСЛЕ ответа (правило 13.11): выбранное загорается ✓/✗, при ошибке верное — ✓; 600 мс на
     // кнопках ответа, потом следующая проба. Таймера пробы в фазе ответа нет — паузе нечего съедать.
-    await _feedback.show(value, _n);
-    if (!mounted || attempt != _attempt) return;
+    await _settleAnswer(value);
+  }
+
+  Future<void> _settleAnswer(int value, {int? resumeMs}) async {
+    final attempt = _attempt;
+    final duration = Duration(milliseconds: resumeMs ?? AnswerFeedback.hold.inMilliseconds);
+    _due = gameNow() + duration.inMilliseconds;
+    _saveTrail();
+    if (resumeMs == null) {
+      await _feedback.show(value, _n);
+    } else {
+      await _feedback.resumeVisual(value, _n, duration);
+    }
+    if (!mounted || attempt != _attempt || _trailLeaving) return;
+    _due = null;
     if (_trial < trialsPerRound) {
       _startTrial();
       return;
     }
+    _reporting = true;
+    _trail?.clear();
     final accuracy = _correct / trialsPerRound * 100;
     final won = accuracy >= passAccuracyPercent;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «тапни только зелёный».
@@ -313,7 +475,11 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
         DemoTrial(text: '', rule: L.t('teachCountGroups')),
       ];
 
-  void _openLesson() => openDemoLesson(context, title: _title, trials: _demoTrials());
+  Future<void> _openLesson() async {
+    final lesson = openDemoLesson(context, title: _title, trials: _demoTrials());
+    _saveTrail();
+    await lesson;
+  }
 
   Widget _ownColorLegend(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
@@ -368,7 +534,7 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
         ),
       );
     }
-    return GameShell(
+    final shell = GameShell(
       title: _title,
       onLesson: _openLesson,
       playLevel: (level) async => _restart(level: level),
@@ -410,6 +576,13 @@ class _QuickCountScreenState extends State<QuickCountScreen> {
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart()),
       ],
+    );
+    if (_trail == null) return shell;
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _leaveTrail();
+      },
+      child: shell,
     );
   }
 

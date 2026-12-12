@@ -142,6 +142,25 @@ void main() {
   Finder markOn(int v, String kind) =>
       find.descendant(of: find.byKey(Key('choice$v')), matching: find.byKey(Key('answer-mark-$kind')));
 
+  testWidgets('a restored answer uses the remaining visual hold without repeating sound or haptic', (t) async {
+    final (f, sound) = await pump(t);
+    var done = false;
+    unawaited(f.resumeVisual(3, 4, const Duration(milliseconds: 125))
+        .then((_) => done = true));
+    await t.pump();
+    expect(markOn(3, 'bad'), findsOneWidget);
+    expect(markOn(4, 'good'), findsOneWidget);
+    expect(f.busy, isTrue);
+    await t.pump(const Duration(milliseconds: 124));
+    expect(done, isFalse);
+    await t.pump(const Duration(milliseconds: 1));
+    expect(done, isTrue);
+    expect(markOn(3, 'bad'), findsNothing);
+    expect(haptics, isEmpty);
+    expect(sound.played, isEmpty);
+    await f.dispose();
+  });
+
   testWidgets('🔴 верно: выбранное — зелёный ✓, щелчок hit, звук «верно»; через 600 мс снято, show вернулся', (
     t,
   ) async {

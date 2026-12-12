@@ -7,6 +7,8 @@ import 'package:psygames_flutter/games/corsi/screen.dart';
 import 'package:psygames_flutter/games/corsi/model.dart' as corsi;
 import 'package:psygames_flutter/games/memory_matrix/model.dart';
 import 'package:psygames_flutter/games/memory_matrix/screen.dart';
+import 'package:psygames_flutter/games/n_back/model.dart' as nback;
+import 'package:psygames_flutter/games/n_back/screen.dart';
 import 'package:psygames_flutter/games/picture_pairs/model.dart';
 import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/games/quick_count/model.dart' as quick;
@@ -28,6 +30,7 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _VoiceSpy implements ArcadeVoicePlayer {
@@ -47,6 +50,26 @@ class _VoiceSpy implements ArcadeVoicePlayer {
 
   @override
   Future<void> dispose() async {}
+}
+
+class _NBackVoice implements VoiceBackend {
+  int played = 0;
+  @override
+  Future<bool> hasSystemVoice(String bcp47) async => true;
+  @override
+  Future<bool> playUrl(String url, double rate) async {
+    played += 1;
+    return true;
+  }
+
+  @override
+  Future<bool> speakSystem(String text, String bcp47, double rate) async {
+    played += 1;
+    return true;
+  }
+
+  @override
+  Future<void> cancel() async {}
 }
 
 void main() {
@@ -335,70 +358,131 @@ void main() {
     expect(resume.peek()?['moves'], 1);
   });
 
-  testWidgets('Quick Count opens its grid and only the hub earns the result', (
-    t,
-  ) async {
-    const level = 'psygames_span_grid_trail_level_nzt48';
-    const personal = 'psygames_quick_count_level_nzt48';
-    final position = spanTrailMap.indexOf('quick-count/grid/1') + 1;
-    SharedPreferences.setMockInitialValues({
-      'psygames_active_profile': 'nzt48',
-      level: '$position',
-      personal: '21',
-    });
-    final state = await SharedState.open();
-    final previous = LevelTransition.resolve;
-    final oldDelay = LevelTransition.closeDelay;
-    addTearDown(() {
-      GamePreset.clear();
-      LevelTransition.resolve = previous;
-      LevelTransition.closeDelay = oldDelay;
-    });
-    LevelTransition.closeDelay = const Duration(milliseconds: 900);
-    LevelTransition.resolve = (route) {
-      expect(Uri.parse(route).path, '/games/quick-count');
-      return (state) => QuickCountScreen(state: state);
-    };
-    final settings = quick.levelParams(1);
-    await t.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('span-trail-start')));
-    await t.pump();
-    for (
-      var i = 0;
-      i < 10 && find.byKey(const Key('точка0')).evaluate().isEmpty;
-      i++
-    ) {
-      await t.pump(const Duration(milliseconds: 30));
-    }
-    expect(GamePreset.num('lvl', 0), 1);
-    expect(find.byKey(const Key('quick-count-cell-8')), findsOneWidget);
-    expect(find.byKey(const Key('quick-count-cell-9')), findsNothing);
-    final dots = find.byWidgetPredicate(
-      (w) =>
-          w.key is ValueKey<String> &&
-          (w.key! as ValueKey<String>).value.startsWith('точка'),
-    );
-    for (var round = 0; round < quick.trialsPerRound; round++) {
-      final count = dots.evaluate().length;
-      expect(count, inInclusiveRange(settings.minN, settings.maxN));
-      await t.pump(Duration(milliseconds: settings.exposureMs + 10));
-      if (settings.holdMs > 0) {
-        await t.pump(Duration(milliseconds: settings.holdMs + 10));
+  testWidgets(
+    'Quick Count restores the flash and feedback, then advances the hub only',
+    (t) async {
+      const level = 'psygames_span_grid_trail_level_nzt48';
+      const personal = 'psygames_quick_count_level_nzt48';
+      final position = spanTrailMap.indexOf('quick-count/grid/1') + 1;
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': 'nzt48',
+        level: '$position',
+        personal: '21',
+      });
+      final state = await SharedState.open();
+      final previous = LevelTransition.resolve;
+      final oldDelay = LevelTransition.closeDelay;
+      final oldClock = gameWallMs;
+      final oldSink = SessionReport.sink;
+      addTearDown(() {
+        GamePreset.clear();
+        LevelTransition.resolve = previous;
+        LevelTransition.closeDelay = oldDelay;
+        gameWallMs = oldClock;
+        SessionReport.sink = oldSink;
+      });
+      final reports = <Map<String, dynamic>>[];
+      SessionReport.sink = (raw) async =>
+          reports.add(jsonDecode(raw) as Map<String, dynamic>);
+      var ms = gameWallMs();
+      gameWallMs = () => ms;
+      LevelTransition.closeDelay = const Duration(milliseconds: 900);
+      LevelTransition.resolve = (route) {
+        expect(Uri.parse(route).path, '/games/quick-count');
+        return (state) => QuickCountScreen(state: state);
+      };
+      final settings = quick.levelParams(1);
+      await t.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+      await t.pumpAndSettle();
+      final start = find.byKey(const Key('span-trail-start'));
+      Future<void> open() async {
+        await t.tap(start);
+        await t.pump();
+        await t.pumpAndSettle();
       }
-      await t.tap(find.byKey(Key('ответ$count')));
-      await t.pump();
-      await t.pump(AnswerFeedback.hold);
-      await t.pump();
-    }
-    final result = t.widget<LevelResult>(find.byType(LevelResult).first);
-    expect(result.report?.goalMet, isTrue);
-    await t.pump(const Duration(milliseconds: 950));
-    await t.pumpAndSettle();
-    expect(state.get(level), '${position + 1}');
-    expect(state.get(personal), '21');
-    expect(state.get('psygames_quick_count_stars_nzt48'), isNull);
-  });
+
+      Future<void> leave() async {
+        Navigator.of(t.element(find.byType(QuickCountScreen))).pop();
+        await t.pumpAndSettle();
+        expect(state.get(level), '$position');
+        expect(reports, isEmpty);
+        ms += 60000;
+      }
+
+      Future<void> step(int amount) async {
+        ms += amount;
+        await t.pump(Duration(milliseconds: amount));
+        await t.pump();
+      }
+
+      await open();
+      expect(GamePreset.num('lvl', 0), 1);
+      expect(find.byKey(const Key('quick-count-cell-8')), findsOneWidget);
+      expect(find.byKey(const Key('quick-count-cell-9')), findsNothing);
+      final dots = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('точка'),
+      );
+      for (var round = 0; round < quick.trialsPerRound; round++) {
+        final count = dots.evaluate().length;
+        expect(count, inInclusiveRange(settings.minN, settings.maxN));
+        if (round == 0) {
+          final positions = [
+            for (var i = 0; i < count; i++)
+              t.getCenter(find.byKey(Key('точка$i'))),
+          ];
+          await step(100);
+          await leave();
+          await open();
+          expect([
+            for (var i = 0; i < count; i++)
+              t.getCenter(find.byKey(Key('точка$i'))),
+          ], positions);
+          await step(settings.exposureMs - 101);
+          expect(dots, findsNWidgets(count));
+          await step(1);
+          expect(dots, findsNothing);
+        } else {
+          await step(settings.exposureMs);
+        }
+        if (settings.holdMs > 0) {
+          await step(settings.holdMs);
+        }
+        await t.tap(find.byKey(Key('ответ$count')));
+        await t.pump();
+        if (round == 0) {
+          await step(100);
+          await leave();
+          await open();
+          final feedback = t
+              .widgetList<AnswerMark>(find.byType(AnswerMark))
+              .firstWhere((mark) => mark.value == count)
+              .feedback;
+          expect(feedback.mark.value?.picked, count);
+          await step(499);
+          expect(dots, findsNothing);
+          await step(1);
+        } else {
+          await step(AnswerFeedback.hold.inMilliseconds);
+        }
+      }
+      final result = t.widget<LevelResult>(find.byType(LevelResult).first);
+      expect(result.report?.goalMet, isTrue);
+      await t.pump(const Duration(milliseconds: 950));
+      await t.pumpAndSettle();
+      expect(state.get(level), '${position + 1}');
+      expect(state.get(personal), '21');
+      expect(state.get('psygames_quick_count_stars_nzt48'), isNull);
+      expect(reports, hasLength(1));
+      expect(
+        state.snapshot().keys.where(
+          (k) => k.startsWith('psygames_resume_span_timed_'),
+        ),
+        isEmpty,
+      );
+    },
+  );
 
   for (final layout in CorsiLayout.values) {
     testWidgets('trail opens the scheduled Corsi layout: ${layout.name}', (
@@ -690,6 +774,157 @@ void main() {
     );
   });
 
+  for (final (level, dual) in [(1, false), (9, true)]) {
+    testWidgets('N-back $level keeps the live stimulus and accepted input', (
+      tester,
+    ) async {
+      final id = 'n-back/main/$level';
+      final position = spanTrailMap.indexOf(id) + 1;
+      const progress = 'psygames_span_grid_trail_level_nzt48';
+      const personal = 'psygames_n_back_level_nzt48';
+      SharedPreferences.setMockInitialValues({
+        progress: '$position',
+        personal: '22',
+      });
+      final state = await SharedState.open();
+      final resolver = LevelTransition.resolve;
+      final oldClock = gameWallMs;
+      final priorSink = SessionReport.sink;
+      final delay = LevelTransition.closeDelay;
+      addTearDown(() {
+        LevelTransition.resolve = resolver;
+        gameWallMs = oldClock;
+        SessionReport.sink = priorSink;
+        LevelTransition.closeDelay = delay;
+        GamePreset.clear();
+      });
+      LevelTransition.closeDelay = const Duration(milliseconds: 900);
+      var now = gameWallMs();
+      gameWallMs = () => now;
+      final reports = <Map<String, dynamic>>[];
+      SessionReport.sink = (raw) async =>
+          reports.add(jsonDecode(raw) as Map<String, dynamic>);
+      final voice = _NBackVoice();
+      LevelTransition.resolve = (_) =>
+          (state) => NBackScreen(
+            state: state,
+            voice: VoiceLayer(backend: voice, soundOn: () => true),
+            strings: NbStrings.empty,
+          );
+      final seed = id.codeUnits.fold<int>(
+        7,
+        (hash, ch) => (hash * 31 + ch) & 0x7fffffff,
+      );
+      final rng = Random(seed).nextDouble;
+      final p = nback.NbLevelParams.of(level);
+      final game = nback.NbackGame(
+        n: p.n,
+        trials: nback.nbDefaultTrials,
+        modality: p.modality,
+        gridSize: p.gridSize,
+        lureRate: p.lureRate,
+        switchEvery: p.switchEvery,
+        farLures: p.farLures,
+        rng: rng,
+      );
+      final guest = find.byType(NBackScreen);
+      final launch = find.byKey(const Key('span-trail-start'));
+      final visual = find.byKey(Key(dual ? 'nb-position' : 'nb-match'));
+      final audio = find.byKey(const Key('nb-sound'));
+      final grid = find.byType(NbGrid);
+      Future<void> open() async {
+        await tester.tap(launch);
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(guest, findsOneWidget);
+      }
+
+      Future<void> step(int amount) async {
+        now += amount;
+        await tester.pump(Duration(milliseconds: amount));
+        await tester.pump();
+      }
+
+      await tester.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+      await tester.pumpAndSettle();
+      await open();
+      await step(600);
+      var resumed = false;
+      var sawAudio = false;
+      while (game.next()) {
+        final index = game.index;
+        expect(tester.widget<NbGrid>(grid).lit, game.cell);
+        if (game.isVisualMatch) {
+          expect(visual, findsOneWidget);
+          await tester.tap(visual);
+          await tester.pump();
+          game.pressVisual();
+        }
+        if (dual && game.isAudioMatch) {
+          expect(audio, findsOneWidget);
+          await tester.tap(audio);
+          await tester.pump();
+          game.pressAudio();
+          sawAudio = true;
+        }
+        final splitHere =
+            !resumed && (dual ? game.isAudioMatch : game.isVisualMatch);
+        final elapsed = splitHere ? 120 : 0;
+        if (splitHere) {
+          await step(elapsed);
+          final calls = voice.played;
+          Navigator.of(tester.element(guest)).pop();
+          await tester.pumpAndSettle();
+          expect(state.get(progress), '$position');
+          expect(reports, isEmpty);
+          now += 60000;
+          await open();
+          expect(
+            voice.played,
+            calls,
+            reason: 'restoring must not replay a heard letter',
+          );
+          expect(tester.widget<NbGrid>(grid).lit, game.cell);
+          final checkpoint = state.snapshot().entries.singleWhere(
+            (entry) => entry.key.startsWith('psygames_resume_span_timed_'),
+          );
+          final data = (jsonDecode(checkpoint.value) as Map)['state'] as Map;
+          expect(data['index'], index);
+          expect(data['closed'], hasLength(index));
+          expect(
+            data['current'],
+            (game.visualAnswered ? 1 : 0) | (game.audioAnswered ? 2 : 0),
+          );
+          await step(p.showMs - elapsed - 1);
+          expect(tester.widget<NbGrid>(grid).lit, game.cell);
+          await step(1);
+          resumed = true;
+        } else {
+          await step(p.showMs);
+        }
+        expect(tester.widget<NbGrid>(grid).lit, isNull);
+        game.closeTrial();
+        await step(nback.jitteredGapMs(p.gapMs, rng));
+      }
+      expect(resumed, isTrue);
+      expect(sawAudio, dual);
+      expect(find.byType(LevelResult), findsWidgets);
+      await tester.pump(LevelTransition.closeDelay);
+      await tester.pumpAndSettle();
+      expect(state.get(progress), '${position + 1}');
+      expect(state.get(personal), '22');
+      expect(reports, hasLength(1));
+      expect(reports.single['errors'], 0);
+      expect(reports.single['time_seconds'], inInclusiveRange(20, 85));
+      expect(
+        state.snapshot().keys.where(
+          (k) => k.startsWith('psygames_resume_span_timed_'),
+        ),
+        isEmpty,
+      );
+    });
+  }
+
   testWidgets('Targets field and joker use the shared win, loss and replay', (
     t,
   ) async {
@@ -910,6 +1145,84 @@ void main() {
       );
       expect((saved.peek()?['responses'] as List), hasLength(2));
       expect(state.get(level), '$position');
+    },
+  );
+
+  testWidgets(
+    'Targets retains the exact gap and accepted feedback after leaving',
+    (t) async {
+      const level = 'psygames_span_grid_trail_level_nzt48';
+      final position = spanTrailMap.indexOf('targets/field/1') + 1;
+      SharedPreferences.setMockInitialValues({level: '$position'});
+      final state = await SharedState.open();
+      final checkpoint = ResumeStore(state, 'span_grid_targets_field_1', 1);
+      final resolver = LevelTransition.resolve;
+      final oldClock = gameWallMs;
+      addTearDown(() {
+        LevelTransition.resolve = resolver;
+        gameWallMs = oldClock;
+        GamePreset.clear();
+      });
+      var ms = gameWallMs();
+      gameWallMs = () => ms;
+      LevelTransition.resolve = (_) =>
+          (state) => TargetsScreen(state: state, clock: () => ms);
+      final start = find.byKey(const Key('span-trail-start'));
+      final stimuli = find.byType(TargetsShape);
+      final guest = find.byType(TargetsScreen);
+      Future<void> open() async {
+        await t.tap(start);
+        await t.pumpAndSettle();
+        expect(guest, findsOneWidget);
+      }
+
+      Future<void> leave() async {
+        Navigator.of(t.element(guest)).pop();
+        await t.pumpAndSettle();
+        expect(state.get(level), '$position');
+        ms += 60000;
+      }
+
+      Future<void> step(int amount) async {
+        ms += amount;
+        await t.pump(Duration(milliseconds: amount));
+        await t.pump();
+      }
+
+      await t.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+      await t.pumpAndSettle();
+      await open();
+      await step(100);
+      await leave();
+      expect(checkpoint.peek()?['remainingMs'], targetsFirstGapMs - 100);
+      await open();
+      await step(targetsFirstGapMs - 101);
+      expect(stimuli, findsNothing);
+      await step(1);
+      expect(stimuli, findsWidgets);
+
+      await t.tap(find.byKey(const Key('targets-press')));
+      await t.pump();
+      await step(100);
+      final outcome = find.byKey(const Key('targets-hit')).evaluate().isNotEmpty
+          ? const Key('targets-hit')
+          : const Key('targets-wrong');
+      expect(find.byKey(outcome), findsOneWidget);
+      await leave();
+      expect(checkpoint.peek()?['feedback'], isTrue);
+      expect(checkpoint.peek()?['remainingMs'], targetsFeedbackMs - 100);
+      expect(checkpoint.peek()?['responses'], hasLength(1));
+      await open();
+      await step(targetsFeedbackMs - 101);
+      expect(find.byKey(outcome), findsOneWidget);
+      await step(1);
+      expect(find.byKey(outcome), findsNothing);
+      expect(checkpoint.peek()?['feedback'], isFalse);
+      expect(checkpoint.peek()?['remainingMs'], targetsGapMs);
+      await step(targetsGapMs);
+      expect(stimuli, findsWidgets);
+      await leave();
+      expect(checkpoint.peek()?['responses'], hasLength(1));
     },
   );
 }
