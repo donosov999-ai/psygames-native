@@ -132,13 +132,16 @@ class LevelTransition {
   static Duration closeDelay = const Duration(milliseconds: 1600);
 
   /// Сыграть ступень [step] лестницы [host]. Возвращается, когда человек снова на ступени.
+  /// An authored guest can supply its fixed board explicitly via [buildGuest];
+  /// the route still identifies the game to navigation, results and audio.
   static Future<TransitOutcome> play(
     BuildContext context, {
     required SharedState state,
     required LevelLadder host,
     required LadderTransit step,
+    Widget Function(SharedState)? buildGuest,
   }) async {
-    final build = resolve(step.game);
+    final build = buildGuest ?? resolve(step.game);
     if (build == null) return TransitOutcome.unavailable;
     final navigator = Navigator.of(context);
 

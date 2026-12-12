@@ -1,0 +1,3387 @@
+[
+  {
+    "id": "mental-rotation/rotation-00",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 1,
+    "seed": "spatial-v2-rotation-00",
+    "rules": "three-cube-start"
+  },
+  {
+    "id": "mental-rotation/projection-01",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 3,
+    "seed": "spatial-v1-projection-01"
+  },
+  {
+    "id": "mental-rotation/net-01",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 5,
+    "seed": "spatial-v1-net-01"
+  },
+  {
+    "id": "mental-rotation/viewpoint-01",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 7,
+    "seed": "spatial-v1-viewpoint-01"
+  },
+  {
+    "id": "mental-rotation/same-01",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 9,
+    "seed": "spatial-v1-same-01"
+  },
+  {
+    "id": "mental-rotation/assembly-01",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 11,
+    "seed": "spatial-v1-assembly-01"
+  },
+  {
+    "id": "mental-rotation/memory-01",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 13,
+    "seed": "spatial-v1-memory-01"
+  },
+  {
+    "id": "mental-rotation/formation-01",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 15,
+    "seed": "spatial-v1-formation-01"
+  },
+  {
+    "id": "mental-rotation/section-01",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 18,
+    "seed": "spatial-v1-section-01"
+  },
+  {
+    "id": "mental-rotation/missing-01",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 21,
+    "seed": "spatial-v1-missing-01"
+  },
+  {
+    "id": "mental-rotation/oblique-01",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 24,
+    "seed": "spatial-v1-oblique-01"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m6M6#121",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 6,
+    "params": "w10h10m6M6",
+    "seed": 121
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#85",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 10,
+    "params": "15x15i30e10m2d2",
+    "seed": 85
+  },
+  {
+    "id": "tatham/Cube/i3x3#98",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 5,
+    "params": "i3x3",
+    "seed": 98
+  },
+  {
+    "id": "tatham/Fifteen/6x6#86",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 6,
+    "params": "6x6",
+    "seed": 86
+  },
+  {
+    "id": "tatham/Flip/6x6r#229",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 7,
+    "params": "6x6r",
+    "seed": 229
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#249",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 7,
+    "params": "15x15du",
+    "seed": 249
+  },
+  {
+    "id": "tatham/Loopy/15x15t0dh#80",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 6,
+    "params": "15x15t0dh",
+    "seed": 80
+  },
+  {
+    "id": "tatham/Net/13x11w#53",
+    "route": "/games/puzzles?mode=Net",
+    "level": 11,
+    "params": "13x11w",
+    "seed": 53
+  },
+  {
+    "id": "tatham/Netslide/5x5w#15",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 10,
+    "params": "5x5w",
+    "seed": 15
+  },
+  {
+    "id": "tatham/Pearl/12x8dt#24",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 9,
+    "params": "12x8dt",
+    "seed": 24
+  },
+  {
+    "id": "tatham/Sixteen/5x5#211",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 6,
+    "params": "5x5",
+    "seed": 211
+  },
+  {
+    "id": "tatham/Slant/12x10dh#36",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 7,
+    "params": "12x10dh",
+    "seed": 36
+  },
+  {
+    "id": "tatham/Slide/8x6u#50",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 4,
+    "params": "8x6u",
+    "seed": 50
+  },
+  {
+    "id": "tatham/Sokoban/20x16#155",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 6,
+    "params": "20x16",
+    "seed": 155
+  },
+  {
+    "id": "tatham/Train%20Tracks/15x15dh#71",
+    "route": "/games/puzzles?mode=Train%20Tracks",
+    "level": 13,
+    "params": "15x15dh",
+    "seed": 71
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#111",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 8,
+    "params": "6x6n4",
+    "seed": 111
+  },
+  {
+    "id": "tatham/Untangle/25#230",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 6,
+    "params": "25",
+    "seed": 230
+  },
+  {
+    "id": "mental-rotation/rotation-01",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 1,
+    "seed": "spatial-v1-rotation-01"
+  },
+  {
+    "id": "mental-rotation/projection-02",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 5,
+    "seed": "spatial-v2-projection-02"
+  },
+  {
+    "id": "mental-rotation/net-02",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 6,
+    "seed": "spatial-v2-net-02"
+  },
+  {
+    "id": "mental-rotation/viewpoint-02",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 9,
+    "seed": "spatial-v2-viewpoint-02"
+  },
+  {
+    "id": "mental-rotation/same-02",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 11,
+    "seed": "spatial-v2-same-02"
+  },
+  {
+    "id": "mental-rotation/assembly-02",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 13,
+    "seed": "spatial-v2-assembly-02"
+  },
+  {
+    "id": "mental-rotation/memory-02",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 14,
+    "seed": "spatial-v2-memory-02"
+  },
+  {
+    "id": "mental-rotation/formation-02",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 16,
+    "seed": "spatial-v2-formation-02"
+  },
+  {
+    "id": "mental-rotation/section-02",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 19,
+    "seed": "spatial-v2-section-02"
+  },
+  {
+    "id": "mental-rotation/missing-02",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 22,
+    "seed": "spatial-v2-missing-02"
+  },
+  {
+    "id": "mental-rotation/oblique-02",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 25,
+    "seed": "spatial-v2-oblique-02"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m6M6#78",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 7,
+    "params": "w10h10m6M6",
+    "seed": 78
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#117",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 11,
+    "params": "15x15i30e10m2d2",
+    "seed": 117
+  },
+  {
+    "id": "tatham/Cube/i3x3#96",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 6,
+    "params": "i3x3",
+    "seed": 96
+  },
+  {
+    "id": "tatham/Fifteen/6x6#122",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 7,
+    "params": "6x6",
+    "seed": 122
+  },
+  {
+    "id": "tatham/Flip/6x6r#291",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 8,
+    "params": "6x6r",
+    "seed": 291
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#27",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 8,
+    "params": "15x15du",
+    "seed": 27
+  },
+  {
+    "id": "tatham/Loopy/15x15t0dh#18",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 7,
+    "params": "15x15t0dh",
+    "seed": 18
+  },
+  {
+    "id": "tatham/Net/13x11w#13",
+    "route": "/games/puzzles?mode=Net",
+    "level": 12,
+    "params": "13x11w",
+    "seed": 13
+  },
+  {
+    "id": "tatham/Netslide/5x5wm34#2",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 11,
+    "params": "5x5wm34",
+    "seed": 2
+  },
+  {
+    "id": "tatham/Pearl/12x8dt#15",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 10,
+    "params": "12x8dt",
+    "seed": 15
+  },
+  {
+    "id": "tatham/Sixteen/5x5#5",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 7,
+    "params": "5x5",
+    "seed": 5
+  },
+  {
+    "id": "tatham/Slant/12x10dh#4",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 8,
+    "params": "12x10dh",
+    "seed": 4
+  },
+  {
+    "id": "tatham/Slide/8x6u#34",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 5,
+    "params": "8x6u",
+    "seed": 34
+  },
+  {
+    "id": "tatham/Sokoban/20x16#8",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 7,
+    "params": "20x16",
+    "seed": 8
+  },
+  {
+    "id": "tatham/Train%20Tracks/15x15dh#6",
+    "route": "/games/puzzles?mode=Train%20Tracks",
+    "level": 14,
+    "params": "15x15dh",
+    "seed": 6
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#7",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 9,
+    "params": "6x6n4",
+    "seed": 7
+  },
+  {
+    "id": "tatham/Untangle/25#19",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 7,
+    "params": "25",
+    "seed": 19
+  },
+  {
+    "id": "mental-rotation/rotation-02",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 2,
+    "seed": "spatial-v2-rotation-02"
+  },
+  {
+    "id": "mental-rotation/projection-03",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 7,
+    "seed": "spatial-v2-projection-03"
+  },
+  {
+    "id": "mental-rotation/net-03",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 7,
+    "seed": "spatial-v2-net-03"
+  },
+  {
+    "id": "mental-rotation/viewpoint-03",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 11,
+    "seed": "spatial-v2-viewpoint-03"
+  },
+  {
+    "id": "mental-rotation/same-03",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 13,
+    "seed": "spatial-v2-same-03"
+  },
+  {
+    "id": "mental-rotation/assembly-03",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 15,
+    "seed": "spatial-v2-assembly-03"
+  },
+  {
+    "id": "mental-rotation/memory-03",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 16,
+    "seed": "spatial-v2-memory-03"
+  },
+  {
+    "id": "mental-rotation/formation-03",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 18,
+    "seed": "spatial-v2-formation-03"
+  },
+  {
+    "id": "mental-rotation/section-03",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 21,
+    "seed": "spatial-v2-section-03"
+  },
+  {
+    "id": "mental-rotation/missing-03",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 24,
+    "seed": "spatial-v2-missing-03"
+  },
+  {
+    "id": "mental-rotation/oblique-03",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 26,
+    "seed": "spatial-v2-oblique-03"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m6M6#149",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 8,
+    "params": "w10h10m6M6",
+    "seed": 149
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#42",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 12,
+    "params": "15x15i30e10m2d2",
+    "seed": 42
+  },
+  {
+    "id": "tatham/Cube/i3x3#48",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 7,
+    "params": "i3x3",
+    "seed": 48
+  },
+  {
+    "id": "tatham/Fifteen/6x6#163",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 8,
+    "params": "6x6",
+    "seed": 163
+  },
+  {
+    "id": "tatham/Flip/6x6r#221",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 9,
+    "params": "6x6r",
+    "seed": 221
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#308",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 9,
+    "params": "15x15du",
+    "seed": 308
+  },
+  {
+    "id": "tatham/Loopy/15x15t0dh#61",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 8,
+    "params": "15x15t0dh",
+    "seed": 61
+  },
+  {
+    "id": "tatham/Net/13x11w#73",
+    "route": "/games/puzzles?mode=Net",
+    "level": 13,
+    "params": "13x11w",
+    "seed": 73
+  },
+  {
+    "id": "tatham/Netslide/5x5wm34#12",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 12,
+    "params": "5x5wm34",
+    "seed": 12
+  },
+  {
+    "id": "tatham/Pearl/12x8dt#37",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 11,
+    "params": "12x8dt",
+    "seed": 37
+  },
+  {
+    "id": "tatham/Sixteen/5x5#96",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 8,
+    "params": "5x5",
+    "seed": 96
+  },
+  {
+    "id": "tatham/Slant/12x10dh#7",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 9,
+    "params": "12x10dh",
+    "seed": 7
+  },
+  {
+    "id": "tatham/Slide/8x6u#52",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 6,
+    "params": "8x6u",
+    "seed": 52
+  },
+  {
+    "id": "tatham/Sokoban/20x16#560",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 8,
+    "params": "20x16",
+    "seed": 560
+  },
+  {
+    "id": "tatham/Train%20Tracks/15x15dh#93",
+    "route": "/games/puzzles?mode=Train%20Tracks",
+    "level": 15,
+    "params": "15x15dh",
+    "seed": 93
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#37",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 10,
+    "params": "6x6n4",
+    "seed": 37
+  },
+  {
+    "id": "tatham/Untangle/25#237",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 8,
+    "params": "25",
+    "seed": 237
+  },
+  {
+    "id": "mental-rotation/rotation-03",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 3,
+    "seed": "spatial-v2-rotation-03"
+  },
+  {
+    "id": "mental-rotation/projection-04",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 10,
+    "seed": "spatial-v2-projection-04"
+  },
+  {
+    "id": "mental-rotation/net-04",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 8,
+    "seed": "spatial-v2-net-04",
+    "rules": "cube-swap"
+  },
+  {
+    "id": "mental-rotation/viewpoint-04",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 13,
+    "seed": "spatial-v2-viewpoint-04"
+  },
+  {
+    "id": "mental-rotation/same-04",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 15,
+    "seed": "spatial-v2-same-04"
+  },
+  {
+    "id": "mental-rotation/assembly-04",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 17,
+    "seed": "spatial-v2-assembly-04"
+  },
+  {
+    "id": "mental-rotation/memory-04",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 18,
+    "seed": "spatial-v2-memory-04"
+  },
+  {
+    "id": "mental-rotation/formation-04",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 20,
+    "seed": "spatial-v2-formation-04"
+  },
+  {
+    "id": "mental-rotation/section-04",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 23,
+    "seed": "spatial-v2-section-04"
+  },
+  {
+    "id": "mental-rotation/missing-04",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 25,
+    "seed": "spatial-v2-missing-04"
+  },
+  {
+    "id": "mental-rotation/oblique-04",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 28,
+    "seed": "spatial-v2-oblique-04"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m7M7#77",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 9,
+    "params": "w10h10m7M7",
+    "seed": 77
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#180",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 13,
+    "params": "15x15i30e10m2d2",
+    "seed": 180
+  },
+  {
+    "id": "tatham/Cube/i3x3#40",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 8,
+    "params": "i3x3",
+    "seed": 40
+  },
+  {
+    "id": "tatham/Fifteen/6x6#132",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 9,
+    "params": "6x6",
+    "seed": 132
+  },
+  {
+    "id": "tatham/Flip/6x6r#248",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 10,
+    "params": "6x6r",
+    "seed": 248
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#13",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 10,
+    "params": "15x15du",
+    "seed": 13
+  },
+  {
+    "id": "tatham/Loopy/15x15t0dh#44",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 9,
+    "params": "15x15t0dh",
+    "seed": 44
+  },
+  {
+    "id": "tatham/Net/13x11w#32",
+    "route": "/games/puzzles?mode=Net",
+    "level": 14,
+    "params": "13x11w",
+    "seed": 32
+  },
+  {
+    "id": "tatham/Netslide/5x5wm38#2",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 13,
+    "params": "5x5wm38",
+    "seed": 2
+  },
+  {
+    "id": "tatham/Pearl/12x8dt#6",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 12,
+    "params": "12x8dt",
+    "seed": 6
+  },
+  {
+    "id": "tatham/Sixteen/5x5#112",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 9,
+    "params": "5x5",
+    "seed": 112
+  },
+  {
+    "id": "tatham/Slant/12x10dh#54",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 10,
+    "params": "12x10dh",
+    "seed": 54
+  },
+  {
+    "id": "tatham/Slide/8x6u#1",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 7,
+    "params": "8x6u",
+    "seed": 1
+  },
+  {
+    "id": "tatham/Sokoban/20x16#301",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 9,
+    "params": "20x16",
+    "seed": 301
+  },
+  {
+    "id": "tatham/Train%20Tracks/15x15dh#63",
+    "route": "/games/puzzles?mode=Train%20Tracks",
+    "level": 16,
+    "params": "15x15dh",
+    "seed": 63
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#73",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 11,
+    "params": "6x6n4",
+    "seed": 73
+  },
+  {
+    "id": "tatham/Untangle/25#66",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 9,
+    "params": "25",
+    "seed": 66
+  },
+  {
+    "id": "mental-rotation/rotation-04",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 4,
+    "seed": "spatial-v2-rotation-04"
+  },
+  {
+    "id": "mental-rotation/projection-05",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 12,
+    "seed": "spatial-v2-projection-05"
+  },
+  {
+    "id": "mental-rotation/net-05",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 9,
+    "seed": "spatial-v2-net-05",
+    "rules": "prism-5-1"
+  },
+  {
+    "id": "mental-rotation/viewpoint-05",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 16,
+    "seed": "spatial-v2-viewpoint-05"
+  },
+  {
+    "id": "mental-rotation/same-05",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 17,
+    "seed": "spatial-v2-same-05"
+  },
+  {
+    "id": "mental-rotation/assembly-05",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 19,
+    "seed": "spatial-v2-assembly-05"
+  },
+  {
+    "id": "mental-rotation/memory-05",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 20,
+    "seed": "spatial-v2-memory-05"
+  },
+  {
+    "id": "mental-rotation/formation-05",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 22,
+    "seed": "spatial-v2-formation-05"
+  },
+  {
+    "id": "mental-rotation/section-05",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 24,
+    "seed": "spatial-v2-section-05"
+  },
+  {
+    "id": "mental-rotation/missing-05",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 27,
+    "seed": "spatial-v2-missing-05"
+  },
+  {
+    "id": "mental-rotation/oblique-05",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 29,
+    "seed": "spatial-v2-oblique-05"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m7M7#15",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 10,
+    "params": "w10h10m7M7",
+    "seed": 15
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#156",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 14,
+    "params": "15x15i30e10m2d2",
+    "seed": 156
+  },
+  {
+    "id": "tatham/Cube/i3x3#11",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 9,
+    "params": "i3x3",
+    "seed": 11
+  },
+  {
+    "id": "tatham/Fifteen/6x6#123",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 10,
+    "params": "6x6",
+    "seed": 123
+  },
+  {
+    "id": "tatham/Flip/6x6r#57",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 11,
+    "params": "6x6r",
+    "seed": 57
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#163",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 11,
+    "params": "15x15du",
+    "seed": 163
+  },
+  {
+    "id": "tatham/Loopy/15x15t0dh#87",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 10,
+    "params": "15x15t0dh",
+    "seed": 87
+  },
+  {
+    "id": "tatham/Net/13x11w#99",
+    "route": "/games/puzzles?mode=Net",
+    "level": 15,
+    "params": "13x11w",
+    "seed": 99
+  },
+  {
+    "id": "tatham/Netslide/5x5wm38#11",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 14,
+    "params": "5x5wm38",
+    "seed": 11
+  },
+  {
+    "id": "tatham/Pearl/12x9dt#37",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 13,
+    "params": "12x9dt",
+    "seed": 37
+  },
+  {
+    "id": "tatham/Sixteen/5x5#153",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 10,
+    "params": "5x5",
+    "seed": 153
+  },
+  {
+    "id": "tatham/Slant/12x10dh#18",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 11,
+    "params": "12x10dh",
+    "seed": 18
+  },
+  {
+    "id": "tatham/Slide/8x6u#13",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 8,
+    "params": "8x6u",
+    "seed": 13
+  },
+  {
+    "id": "tatham/Sokoban/20x16#284",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 10,
+    "params": "20x16",
+    "seed": 284
+  },
+  {
+    "id": "tatham/Train%20Tracks/15x15dh#143",
+    "route": "/games/puzzles?mode=Train%20Tracks",
+    "level": 17,
+    "params": "15x15dh",
+    "seed": 143
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#15",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 12,
+    "params": "6x6n4",
+    "seed": 15
+  },
+  {
+    "id": "tatham/Untangle/25#8",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 10,
+    "params": "25",
+    "seed": 8
+  },
+  {
+    "id": "mental-rotation/rotation-05",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 5,
+    "seed": "spatial-v2-rotation-05"
+  },
+  {
+    "id": "mental-rotation/projection-06",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 15,
+    "seed": "spatial-v2-projection-06"
+  },
+  {
+    "id": "mental-rotation/net-06",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 10,
+    "seed": "spatial-v2-net-06",
+    "rules": "prism-5-2"
+  },
+  {
+    "id": "mental-rotation/viewpoint-06",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 18,
+    "seed": "spatial-v2-viewpoint-06"
+  },
+  {
+    "id": "mental-rotation/same-06",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 19,
+    "seed": "spatial-v2-same-06"
+  },
+  {
+    "id": "mental-rotation/assembly-06",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 21,
+    "seed": "spatial-v2-assembly-06"
+  },
+  {
+    "id": "mental-rotation/memory-06",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 22,
+    "seed": "spatial-v2-memory-06"
+  },
+  {
+    "id": "mental-rotation/formation-06",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 24,
+    "seed": "spatial-v2-formation-06"
+  },
+  {
+    "id": "mental-rotation/section-06",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 26,
+    "seed": "spatial-v2-section-06"
+  },
+  {
+    "id": "mental-rotation/missing-06",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 28,
+    "seed": "spatial-v2-missing-06"
+  },
+  {
+    "id": "mental-rotation/oblique-06",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 30,
+    "seed": "spatial-v2-oblique-06"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m7M7#44",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 11,
+    "params": "w10h10m7M7",
+    "seed": 44
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#13",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 15,
+    "params": "15x15i30e10m2d2",
+    "seed": 13
+  },
+  {
+    "id": "tatham/Cube/i3x3#73",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 10,
+    "params": "i3x3",
+    "seed": 73
+  },
+  {
+    "id": "tatham/Fifteen/6x6#49",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 11,
+    "params": "6x6",
+    "seed": 49
+  },
+  {
+    "id": "tatham/Flip/6x6r#159",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 12,
+    "params": "6x6r",
+    "seed": 159
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#164",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 12,
+    "params": "15x15du",
+    "seed": 164
+  },
+  {
+    "id": "tatham/Loopy/15x15t0dh#46",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 11,
+    "params": "15x15t0dh",
+    "seed": 46
+  },
+  {
+    "id": "tatham/Net/13x11w#23",
+    "route": "/games/puzzles?mode=Net",
+    "level": 16,
+    "params": "13x11w",
+    "seed": 23
+  },
+  {
+    "id": "tatham/Netslide/5x5wm42#2",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 15,
+    "params": "5x5wm42",
+    "seed": 2
+  },
+  {
+    "id": "tatham/Pearl/12x9dt#28",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 14,
+    "params": "12x9dt",
+    "seed": 28
+  },
+  {
+    "id": "tatham/Sixteen/5x5#32",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 11,
+    "params": "5x5",
+    "seed": 32
+  },
+  {
+    "id": "tatham/Slant/12x11dh#11",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 12,
+    "params": "12x11dh",
+    "seed": 11
+  },
+  {
+    "id": "tatham/Slide/8x6u#22",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 9,
+    "params": "8x6u",
+    "seed": 22
+  },
+  {
+    "id": "tatham/Sokoban/20x16#12",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 11,
+    "params": "20x16",
+    "seed": 12
+  },
+  {
+    "id": "tatham/Train%20Tracks/15x15dh#20",
+    "route": "/games/puzzles?mode=Train%20Tracks",
+    "level": 18,
+    "params": "15x15dh",
+    "seed": 20
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#25",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 13,
+    "params": "6x6n4",
+    "seed": 25
+  },
+  {
+    "id": "tatham/Untangle/25#76",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 11,
+    "params": "25",
+    "seed": 76
+  },
+  {
+    "id": "mental-rotation/rotation-06",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 6,
+    "seed": "spatial-v2-rotation-06"
+  },
+  {
+    "id": "mental-rotation/projection-07",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 17,
+    "seed": "spatial-v2-projection-07"
+  },
+  {
+    "id": "mental-rotation/net-07",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 11,
+    "seed": "spatial-v2-net-07",
+    "rules": "prism-5-3"
+  },
+  {
+    "id": "mental-rotation/viewpoint-07",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 20,
+    "seed": "spatial-v2-viewpoint-07"
+  },
+  {
+    "id": "mental-rotation/same-07",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 21,
+    "seed": "spatial-v2-same-07"
+  },
+  {
+    "id": "mental-rotation/assembly-07",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 23,
+    "seed": "spatial-v2-assembly-07"
+  },
+  {
+    "id": "mental-rotation/memory-07",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 24,
+    "seed": "spatial-v2-memory-07"
+  },
+  {
+    "id": "mental-rotation/formation-07",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 26,
+    "seed": "spatial-v2-formation-07"
+  },
+  {
+    "id": "mental-rotation/section-07",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 28,
+    "seed": "spatial-v2-section-07"
+  },
+  {
+    "id": "mental-rotation/missing-07",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 30,
+    "seed": "spatial-v2-missing-07"
+  },
+  {
+    "id": "mental-rotation/oblique-07",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 32,
+    "seed": "spatial-v2-oblique-07"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m8M8#4",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 12,
+    "params": "w10h10m8M8",
+    "seed": 4
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#56",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 16,
+    "params": "15x15i30e10m2d2",
+    "seed": 56
+  },
+  {
+    "id": "tatham/Cube/i3x3#6",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 11,
+    "params": "i3x3",
+    "seed": 6
+  },
+  {
+    "id": "tatham/Fifteen/6x6#88",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 12,
+    "params": "6x6",
+    "seed": 88
+  },
+  {
+    "id": "tatham/Flip/6x7r#224",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 13,
+    "params": "6x7r",
+    "seed": 224
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#57",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 13,
+    "params": "15x15du",
+    "seed": 57
+  },
+  {
+    "id": "tatham/Loopy/15x16t0dh#58",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 12,
+    "params": "15x16t0dh",
+    "seed": 58
+  },
+  {
+    "id": "tatham/Net/13x11w#48",
+    "route": "/games/puzzles?mode=Net",
+    "level": 17,
+    "params": "13x11w",
+    "seed": 48
+  },
+  {
+    "id": "tatham/Netslide/5x5wm42#12",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 16,
+    "params": "5x5wm42",
+    "seed": 12
+  },
+  {
+    "id": "tatham/Pearl/12x9dt#10",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 15,
+    "params": "12x9dt",
+    "seed": 10
+  },
+  {
+    "id": "tatham/Sixteen/5x5#195",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 12,
+    "params": "5x5",
+    "seed": 195
+  },
+  {
+    "id": "tatham/Slant/12x11dh#5",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 13,
+    "params": "12x11dh",
+    "seed": 5
+  },
+  {
+    "id": "tatham/Slide/8x6u#24",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 10,
+    "params": "8x6u",
+    "seed": 24
+  },
+  {
+    "id": "tatham/Sokoban/20x16#303",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 12,
+    "params": "20x16",
+    "seed": 303
+  },
+  {
+    "id": "tatham/Train%20Tracks/15x15dh#141",
+    "route": "/games/puzzles?mode=Train%20Tracks",
+    "level": 19,
+    "params": "15x15dh",
+    "seed": 141
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#215",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 14,
+    "params": "6x6n4",
+    "seed": 215
+  },
+  {
+    "id": "tatham/Untangle/25#52",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 12,
+    "params": "25",
+    "seed": 52
+  },
+  {
+    "id": "mental-rotation/rotation-07",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 7,
+    "seed": "spatial-v2-rotation-07"
+  },
+  {
+    "id": "mental-rotation/projection-08",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 20,
+    "seed": "spatial-v2-projection-08"
+  },
+  {
+    "id": "mental-rotation/net-08",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 12,
+    "seed": "spatial-v2-net-08",
+    "rules": "prism-5-4"
+  },
+  {
+    "id": "mental-rotation/viewpoint-08",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 22,
+    "seed": "spatial-v2-viewpoint-08"
+  },
+  {
+    "id": "mental-rotation/same-08",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 24,
+    "seed": "spatial-v2-same-08"
+  },
+  {
+    "id": "mental-rotation/assembly-08",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 25,
+    "seed": "spatial-v2-assembly-08"
+  },
+  {
+    "id": "mental-rotation/memory-08",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 26,
+    "seed": "spatial-v2-memory-08"
+  },
+  {
+    "id": "mental-rotation/formation-08",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 27,
+    "seed": "spatial-v2-formation-08"
+  },
+  {
+    "id": "mental-rotation/section-08",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 29,
+    "seed": "spatial-v2-section-08"
+  },
+  {
+    "id": "mental-rotation/missing-08",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 31,
+    "seed": "spatial-v2-missing-08"
+  },
+  {
+    "id": "mental-rotation/oblique-08",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 33,
+    "seed": "spatial-v2-oblique-08"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m8M8#22",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 13,
+    "params": "w10h10m8M8",
+    "seed": 22
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#72",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 17,
+    "params": "15x15i30e10m2d2",
+    "seed": 72
+  },
+  {
+    "id": "tatham/Cube/i3x3#22",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 12,
+    "params": "i3x3",
+    "seed": 22
+  },
+  {
+    "id": "tatham/Fifteen/6x6#176",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 13,
+    "params": "6x6",
+    "seed": 176
+  },
+  {
+    "id": "tatham/Flip/6x7r#313",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 14,
+    "params": "6x7r",
+    "seed": 313
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#34",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 14,
+    "params": "15x15du",
+    "seed": 34
+  },
+  {
+    "id": "tatham/Loopy/15x16t0dh#25",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 13,
+    "params": "15x16t0dh",
+    "seed": 25
+  },
+  {
+    "id": "tatham/Net/13x11w#97",
+    "route": "/games/puzzles?mode=Net",
+    "level": 18,
+    "params": "13x11w",
+    "seed": 97
+  },
+  {
+    "id": "tatham/Netslide/5x5wm46#37",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 17,
+    "params": "5x5wm46",
+    "seed": 37
+  },
+  {
+    "id": "tatham/Pearl/12x9dt#2",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 16,
+    "params": "12x9dt",
+    "seed": 2
+  },
+  {
+    "id": "tatham/Sixteen/5x5#97",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 13,
+    "params": "5x5",
+    "seed": 97
+  },
+  {
+    "id": "tatham/Slant/12x11dh#2",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 14,
+    "params": "12x11dh",
+    "seed": 2
+  },
+  {
+    "id": "tatham/Slide/8x6u#30",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 11,
+    "params": "8x6u",
+    "seed": 30
+  },
+  {
+    "id": "tatham/Sokoban/20x16#18",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 13,
+    "params": "20x16",
+    "seed": 18
+  },
+  {
+    "id": "tatham/Train%20Tracks/15x15dh#85",
+    "route": "/games/puzzles?mode=Train%20Tracks",
+    "level": 20,
+    "params": "15x15dh",
+    "seed": 85
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#36",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 15,
+    "params": "6x6n4",
+    "seed": 36
+  },
+  {
+    "id": "tatham/Untangle/25#53",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 13,
+    "params": "25",
+    "seed": 53
+  },
+  {
+    "id": "mental-rotation/rotation-08",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 8,
+    "seed": "spatial-v2-rotation-08"
+  },
+  {
+    "id": "mental-rotation/projection-09",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 22,
+    "seed": "spatial-v2-projection-09"
+  },
+  {
+    "id": "mental-rotation/net-09",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 13,
+    "seed": "spatial-v2-net-09",
+    "rules": "prism-6-1"
+  },
+  {
+    "id": "mental-rotation/viewpoint-09",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 25,
+    "seed": "spatial-v2-viewpoint-09"
+  },
+  {
+    "id": "mental-rotation/same-09",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 26,
+    "seed": "spatial-v2-same-09"
+  },
+  {
+    "id": "mental-rotation/assembly-09",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 27,
+    "seed": "spatial-v2-assembly-09"
+  },
+  {
+    "id": "mental-rotation/memory-09",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 28,
+    "seed": "spatial-v2-memory-09"
+  },
+  {
+    "id": "mental-rotation/formation-09",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 29,
+    "seed": "spatial-v2-formation-09"
+  },
+  {
+    "id": "mental-rotation/section-09",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 31,
+    "seed": "spatial-v2-section-09"
+  },
+  {
+    "id": "mental-rotation/missing-09",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 33,
+    "seed": "spatial-v2-missing-09"
+  },
+  {
+    "id": "mental-rotation/oblique-09",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 34,
+    "seed": "spatial-v2-oblique-09"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m8M8#117",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 14,
+    "params": "w10h10m8M8",
+    "seed": 117
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#212",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 18,
+    "params": "15x15i30e10m2d2",
+    "seed": 212
+  },
+  {
+    "id": "tatham/Cube/i3x3#20",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 13,
+    "params": "i3x3",
+    "seed": 20
+  },
+  {
+    "id": "tatham/Fifteen/6x6#82",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 14,
+    "params": "6x6",
+    "seed": 82
+  },
+  {
+    "id": "tatham/Flip/6x7r#121",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 15,
+    "params": "6x7r",
+    "seed": 121
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#2",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 15,
+    "params": "15x15du",
+    "seed": 2
+  },
+  {
+    "id": "tatham/Loopy/15x16t0dh#39",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 14,
+    "params": "15x16t0dh",
+    "seed": 39
+  },
+  {
+    "id": "tatham/Net/13x11w#146",
+    "route": "/games/puzzles?mode=Net",
+    "level": 19,
+    "params": "13x11w",
+    "seed": 146
+  },
+  {
+    "id": "tatham/Netslide/5x5wm46#11",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 18,
+    "params": "5x5wm46",
+    "seed": 11
+  },
+  {
+    "id": "tatham/Pearl/12x10dt#13",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 17,
+    "params": "12x10dt",
+    "seed": 13
+  },
+  {
+    "id": "tatham/Sixteen/5x5#53",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 14,
+    "params": "5x5",
+    "seed": 53
+  },
+  {
+    "id": "tatham/Slant/12x11dh#34",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 15,
+    "params": "12x11dh",
+    "seed": 34
+  },
+  {
+    "id": "tatham/Slide/8x6u#21",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 12,
+    "params": "8x6u",
+    "seed": 21
+  },
+  {
+    "id": "tatham/Sokoban/20x16#403",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 14,
+    "params": "20x16",
+    "seed": 403
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#162",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 16,
+    "params": "6x6n4",
+    "seed": 162
+  },
+  {
+    "id": "tatham/Untangle/25#70",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 14,
+    "params": "25",
+    "seed": 70
+  },
+  {
+    "id": "mental-rotation/rotation-09",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 9,
+    "seed": "spatial-v2-rotation-09"
+  },
+  {
+    "id": "mental-rotation/projection-10",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 25,
+    "seed": "spatial-v2-projection-10"
+  },
+  {
+    "id": "mental-rotation/net-10",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 14,
+    "seed": "spatial-v2-net-10",
+    "rules": "prism-6-2"
+  },
+  {
+    "id": "mental-rotation/viewpoint-10",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 27,
+    "seed": "spatial-v2-viewpoint-10"
+  },
+  {
+    "id": "mental-rotation/same-10",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 28,
+    "seed": "spatial-v2-same-10"
+  },
+  {
+    "id": "mental-rotation/assembly-10",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 29,
+    "seed": "spatial-v2-assembly-10"
+  },
+  {
+    "id": "mental-rotation/memory-10",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 30,
+    "seed": "spatial-v2-memory-10"
+  },
+  {
+    "id": "mental-rotation/formation-10",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 31,
+    "seed": "spatial-v2-formation-10"
+  },
+  {
+    "id": "mental-rotation/section-10",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 33,
+    "seed": "spatial-v2-section-10"
+  },
+  {
+    "id": "mental-rotation/missing-10",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 34,
+    "seed": "spatial-v2-missing-10"
+  },
+  {
+    "id": "mental-rotation/oblique-10",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 36,
+    "seed": "spatial-v2-oblique-10"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m9M9#31",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 15,
+    "params": "w10h10m9M9",
+    "seed": 31
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#129",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 19,
+    "params": "15x15i30e10m2d2",
+    "seed": 129
+  },
+  {
+    "id": "tatham/Cube/i3x3#32",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 14,
+    "params": "i3x3",
+    "seed": 32
+  },
+  {
+    "id": "tatham/Fifteen/6x6#25",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 15,
+    "params": "6x6",
+    "seed": 25
+  },
+  {
+    "id": "tatham/Flip/6x7r#188",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 16,
+    "params": "6x7r",
+    "seed": 188
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#103",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 16,
+    "params": "15x15du",
+    "seed": 103
+  },
+  {
+    "id": "tatham/Loopy/15x16t0dh#43",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 15,
+    "params": "15x16t0dh",
+    "seed": 43
+  },
+  {
+    "id": "tatham/Net/13x11w#77",
+    "route": "/games/puzzles?mode=Net",
+    "level": 20,
+    "params": "13x11w",
+    "seed": 77
+  },
+  {
+    "id": "tatham/Netslide/5x5wm50#2",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 19,
+    "params": "5x5wm50",
+    "seed": 2
+  },
+  {
+    "id": "tatham/Pearl/12x10dt#12",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 18,
+    "params": "12x10dt",
+    "seed": 12
+  },
+  {
+    "id": "tatham/Sixteen/5x5#217",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 15,
+    "params": "5x5",
+    "seed": 217
+  },
+  {
+    "id": "tatham/Slant/12x11dh#45",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 16,
+    "params": "12x11dh",
+    "seed": 45
+  },
+  {
+    "id": "tatham/Slide/8x6u#36",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 13,
+    "params": "8x6u",
+    "seed": 36
+  },
+  {
+    "id": "tatham/Sokoban/20x16#16",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 15,
+    "params": "20x16",
+    "seed": 16
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#70",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 17,
+    "params": "6x6n4",
+    "seed": 70
+  },
+  {
+    "id": "tatham/Untangle/25#12",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 15,
+    "params": "25",
+    "seed": 12
+  },
+  {
+    "id": "mental-rotation/rotation-10",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 10,
+    "seed": "spatial-v2-rotation-10"
+  },
+  {
+    "id": "mental-rotation/projection-11",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 27,
+    "seed": "spatial-v2-projection-11"
+  },
+  {
+    "id": "mental-rotation/net-11",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 15,
+    "seed": "spatial-v2-net-11",
+    "rules": "prism-6-3"
+  },
+  {
+    "id": "mental-rotation/viewpoint-11",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 29,
+    "seed": "spatial-v2-viewpoint-11"
+  },
+  {
+    "id": "mental-rotation/same-11",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 30,
+    "seed": "spatial-v2-same-11"
+  },
+  {
+    "id": "mental-rotation/assembly-11",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 31,
+    "seed": "spatial-v2-assembly-11"
+  },
+  {
+    "id": "mental-rotation/memory-11",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 32,
+    "seed": "spatial-v2-memory-11"
+  },
+  {
+    "id": "mental-rotation/formation-11",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 33,
+    "seed": "spatial-v2-formation-11"
+  },
+  {
+    "id": "mental-rotation/section-11",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 34,
+    "seed": "spatial-v2-section-11"
+  },
+  {
+    "id": "mental-rotation/missing-11",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 36,
+    "seed": "spatial-v2-missing-11"
+  },
+  {
+    "id": "mental-rotation/oblique-11",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 37,
+    "seed": "spatial-v2-oblique-11"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m9M9#108",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 16,
+    "params": "w10h10m9M9",
+    "seed": 108
+  },
+  {
+    "id": "tatham/Bridges/15x15i30e10m2d2#63",
+    "route": "/games/puzzles?mode=Bridges",
+    "level": 20,
+    "params": "15x15i30e10m2d2",
+    "seed": 63
+  },
+  {
+    "id": "tatham/Cube/i3x3#72",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 15,
+    "params": "i3x3",
+    "seed": 72
+  },
+  {
+    "id": "tatham/Fifteen/6x6#91",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 16,
+    "params": "6x6",
+    "seed": 91
+  },
+  {
+    "id": "tatham/Flip/7x7r#261",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 17,
+    "params": "7x7r",
+    "seed": 261
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#333",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 17,
+    "params": "15x15du",
+    "seed": 333
+  },
+  {
+    "id": "tatham/Loopy/15x16t0dh#40",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 16,
+    "params": "15x16t0dh",
+    "seed": 40
+  },
+  {
+    "id": "tatham/Netslide/5x5wm54#2",
+    "route": "/games/puzzles?mode=Netslide",
+    "level": 20,
+    "params": "5x5wm54",
+    "seed": 2
+  },
+  {
+    "id": "tatham/Pearl/12x10dt#2",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 19,
+    "params": "12x10dt",
+    "seed": 2
+  },
+  {
+    "id": "tatham/Sixteen/5x5#185",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 16,
+    "params": "5x5",
+    "seed": 185
+  },
+  {
+    "id": "tatham/Slant/12x12dh#28",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 17,
+    "params": "12x12dh",
+    "seed": 28
+  },
+  {
+    "id": "tatham/Slide/8x6u#58",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 14,
+    "params": "8x6u",
+    "seed": 58
+  },
+  {
+    "id": "tatham/Sokoban/20x16#623",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 16,
+    "params": "20x16",
+    "seed": 623
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#104",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 18,
+    "params": "6x6n4",
+    "seed": 104
+  },
+  {
+    "id": "tatham/Untangle/25#207",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 16,
+    "params": "25",
+    "seed": 207
+  },
+  {
+    "id": "mental-rotation/rotation-11",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 11,
+    "seed": "spatial-v2-rotation-11"
+  },
+  {
+    "id": "mental-rotation/projection-12",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 30,
+    "seed": "spatial-v2-projection-12"
+  },
+  {
+    "id": "mental-rotation/net-12",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 16,
+    "seed": "spatial-v2-net-12",
+    "rules": "prism-6-4"
+  },
+  {
+    "id": "mental-rotation/viewpoint-12",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 31,
+    "seed": "spatial-v2-viewpoint-12"
+  },
+  {
+    "id": "mental-rotation/same-12",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 32,
+    "seed": "spatial-v2-same-12"
+  },
+  {
+    "id": "mental-rotation/assembly-12",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 33,
+    "seed": "spatial-v2-assembly-12"
+  },
+  {
+    "id": "mental-rotation/memory-12",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 34,
+    "seed": "spatial-v2-memory-12"
+  },
+  {
+    "id": "mental-rotation/formation-12",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 35,
+    "seed": "spatial-v2-formation-12"
+  },
+  {
+    "id": "mental-rotation/section-12",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 36,
+    "seed": "spatial-v2-section-12"
+  },
+  {
+    "id": "mental-rotation/missing-12",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 37,
+    "seed": "spatial-v2-missing-12"
+  },
+  {
+    "id": "mental-rotation/oblique-12",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 39,
+    "seed": "spatial-v2-oblique-12"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m9M9#88",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 17,
+    "params": "w10h10m9M9",
+    "seed": 88
+  },
+  {
+    "id": "tatham/Cube/i3x3#42",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 16,
+    "params": "i3x3",
+    "seed": 42
+  },
+  {
+    "id": "tatham/Fifteen/6x6#20",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 17,
+    "params": "6x6",
+    "seed": 20
+  },
+  {
+    "id": "tatham/Flip/7x7r#259",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 18,
+    "params": "7x7r",
+    "seed": 259
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#277",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 18,
+    "params": "15x15du",
+    "seed": 277
+  },
+  {
+    "id": "tatham/Loopy/15x16t0dh#21",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 17,
+    "params": "15x16t0dh",
+    "seed": 21
+  },
+  {
+    "id": "tatham/Pearl/12x10dt#30",
+    "route": "/games/puzzles?mode=Pearl",
+    "level": 20,
+    "params": "12x10dt",
+    "seed": 30
+  },
+  {
+    "id": "tatham/Sixteen/5x5#193",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 17,
+    "params": "5x5",
+    "seed": 193
+  },
+  {
+    "id": "tatham/Slant/12x12dh#122",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 18,
+    "params": "12x12dh",
+    "seed": 122
+  },
+  {
+    "id": "tatham/Slide/8x6u#55",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 15,
+    "params": "8x6u",
+    "seed": 55
+  },
+  {
+    "id": "tatham/Sokoban/20x16#371",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 17,
+    "params": "20x16",
+    "seed": 371
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#21",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 19,
+    "params": "6x6n4",
+    "seed": 21
+  },
+  {
+    "id": "tatham/Untangle/25#120",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 17,
+    "params": "25",
+    "seed": 120
+  },
+  {
+    "id": "mental-rotation/rotation-12",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 12,
+    "seed": "spatial-v2-rotation-12"
+  },
+  {
+    "id": "mental-rotation/projection-13",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 32,
+    "seed": "spatial-v2-projection-13"
+  },
+  {
+    "id": "mental-rotation/net-13",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 17,
+    "seed": "spatial-v2-net-13",
+    "rules": "prism-7-1"
+  },
+  {
+    "id": "mental-rotation/viewpoint-13",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 34,
+    "seed": "spatial-v2-viewpoint-13"
+  },
+  {
+    "id": "mental-rotation/same-13",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 34,
+    "seed": "spatial-v2-same-13"
+  },
+  {
+    "id": "mental-rotation/assembly-13",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 35,
+    "seed": "spatial-v2-assembly-13"
+  },
+  {
+    "id": "mental-rotation/memory-13",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 36,
+    "seed": "spatial-v2-memory-13"
+  },
+  {
+    "id": "mental-rotation/formation-13",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 37,
+    "seed": "spatial-v2-formation-13"
+  },
+  {
+    "id": "mental-rotation/section-13",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 38,
+    "seed": "spatial-v2-section-13"
+  },
+  {
+    "id": "mental-rotation/missing-13",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 39,
+    "seed": "spatial-v2-missing-13"
+  },
+  {
+    "id": "mental-rotation/oblique-13",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 40,
+    "seed": "spatial-v2-oblique-13"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m10M10#14",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 18,
+    "params": "w10h10m10M10",
+    "seed": 14
+  },
+  {
+    "id": "tatham/Cube/i3x3#5",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 17,
+    "params": "i3x3",
+    "seed": 5
+  },
+  {
+    "id": "tatham/Fifteen/6x6#22",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 18,
+    "params": "6x6",
+    "seed": 22
+  },
+  {
+    "id": "tatham/Flip/7x7r#276",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 19,
+    "params": "7x7r",
+    "seed": 276
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#117",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 19,
+    "params": "15x15du",
+    "seed": 117
+  },
+  {
+    "id": "tatham/Loopy/15x16t0dh#54",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 18,
+    "params": "15x16t0dh",
+    "seed": 54
+  },
+  {
+    "id": "tatham/Sixteen/5x5#51",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 18,
+    "params": "5x5",
+    "seed": 51
+  },
+  {
+    "id": "tatham/Slant/12x12dh#172",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 19,
+    "params": "12x12dh",
+    "seed": 172
+  },
+  {
+    "id": "tatham/Slide/8x6u#43",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 16,
+    "params": "8x6u",
+    "seed": 43
+  },
+  {
+    "id": "tatham/Sokoban/20x16#615",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 18,
+    "params": "20x16",
+    "seed": 615
+  },
+  {
+    "id": "tatham/Twiddle/6x6n4#53",
+    "route": "/games/puzzles?mode=Twiddle",
+    "level": 20,
+    "params": "6x6n4",
+    "seed": 53
+  },
+  {
+    "id": "tatham/Untangle/25#35",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 18,
+    "params": "25",
+    "seed": 35
+  },
+  {
+    "id": "mental-rotation/rotation-13",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 13,
+    "seed": "spatial-v2-rotation-13"
+  },
+  {
+    "id": "mental-rotation/projection-14",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 35,
+    "seed": "spatial-v2-projection-14"
+  },
+  {
+    "id": "mental-rotation/net-14",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 18,
+    "seed": "spatial-v2-net-14",
+    "rules": "prism-7-2"
+  },
+  {
+    "id": "mental-rotation/viewpoint-14",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 36,
+    "seed": "spatial-v2-viewpoint-14"
+  },
+  {
+    "id": "mental-rotation/same-14",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 37,
+    "seed": "spatial-v2-same-14"
+  },
+  {
+    "id": "mental-rotation/assembly-14",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 37,
+    "seed": "spatial-v2-assembly-14"
+  },
+  {
+    "id": "mental-rotation/memory-14",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 38,
+    "seed": "spatial-v2-memory-14"
+  },
+  {
+    "id": "mental-rotation/formation-14",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 38,
+    "seed": "spatial-v2-formation-14"
+  },
+  {
+    "id": "mental-rotation/section-14",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 39,
+    "seed": "spatial-v2-section-14"
+  },
+  {
+    "id": "mental-rotation/missing-14",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 40,
+    "seed": "spatial-v2-missing-14"
+  },
+  {
+    "id": "mental-rotation/oblique-14",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 41,
+    "seed": "spatial-v2-oblique-14"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m10M10#59",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 19,
+    "params": "w10h10m10M10",
+    "seed": 59
+  },
+  {
+    "id": "tatham/Cube/i3x3#85",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 18,
+    "params": "i3x3",
+    "seed": 85
+  },
+  {
+    "id": "tatham/Fifteen/6x6#175",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 19,
+    "params": "6x6",
+    "seed": 175
+  },
+  {
+    "id": "tatham/Flip/7x7r#72",
+    "route": "/games/puzzles?mode=Flip",
+    "level": 20,
+    "params": "7x7r",
+    "seed": 72
+  },
+  {
+    "id": "tatham/Galaxies/15x15du#25",
+    "route": "/games/puzzles?mode=Galaxies",
+    "level": 20,
+    "params": "15x15du",
+    "seed": 25
+  },
+  {
+    "id": "tatham/Loopy/15x16t0dh#77",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 19,
+    "params": "15x16t0dh",
+    "seed": 77
+  },
+  {
+    "id": "tatham/Sixteen/5x5#33",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 19,
+    "params": "5x5",
+    "seed": 33
+  },
+  {
+    "id": "tatham/Slant/12x12dh#234",
+    "route": "/games/puzzles?mode=Slant",
+    "level": 20,
+    "params": "12x12dh",
+    "seed": 234
+  },
+  {
+    "id": "tatham/Slide/8x6u#23",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 17,
+    "params": "8x6u",
+    "seed": 23
+  },
+  {
+    "id": "tatham/Sokoban/20x16#100",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 19,
+    "params": "20x16",
+    "seed": 100
+  },
+  {
+    "id": "tatham/Untangle/25#47",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 19,
+    "params": "25",
+    "seed": 47
+  },
+  {
+    "id": "mental-rotation/rotation-14",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 14,
+    "seed": "spatial-v2-rotation-14"
+  },
+  {
+    "id": "mental-rotation/projection-15",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 37,
+    "seed": "spatial-v2-projection-15"
+  },
+  {
+    "id": "mental-rotation/net-15",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 19,
+    "seed": "spatial-v2-net-15",
+    "rules": "prism-7-3"
+  },
+  {
+    "id": "mental-rotation/viewpoint-15",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 38,
+    "seed": "spatial-v2-viewpoint-15"
+  },
+  {
+    "id": "mental-rotation/same-15",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 39,
+    "seed": "spatial-v2-same-15"
+  },
+  {
+    "id": "mental-rotation/assembly-15",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 39,
+    "seed": "spatial-v2-assembly-15"
+  },
+  {
+    "id": "mental-rotation/memory-15",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 40,
+    "seed": "spatial-v2-memory-15"
+  },
+  {
+    "id": "mental-rotation/formation-15",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 40,
+    "seed": "spatial-v2-formation-15"
+  },
+  {
+    "id": "mental-rotation/section-15",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 41,
+    "seed": "spatial-v2-section-15"
+  },
+  {
+    "id": "mental-rotation/missing-15",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 42,
+    "seed": "spatial-v2-missing-15"
+  },
+  {
+    "id": "mental-rotation/oblique-15",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 43,
+    "seed": "spatial-v2-oblique-15"
+  },
+  {
+    "id": "tatham/Black%20Box/w10h10m10M10#43",
+    "route": "/games/puzzles?mode=Black%20Box",
+    "level": 20,
+    "params": "w10h10m10M10",
+    "seed": 43
+  },
+  {
+    "id": "tatham/Cube/i3x3#82",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 19,
+    "params": "i3x3",
+    "seed": 82
+  },
+  {
+    "id": "tatham/Fifteen/6x6#180",
+    "route": "/games/puzzles?mode=Fifteen",
+    "level": 20,
+    "params": "6x6",
+    "seed": 180
+  },
+  {
+    "id": "tatham/Loopy/15x16t0dh#12",
+    "route": "/games/puzzles?mode=Loopy",
+    "level": 20,
+    "params": "15x16t0dh",
+    "seed": 12
+  },
+  {
+    "id": "tatham/Sixteen/5x5#99",
+    "route": "/games/puzzles?mode=Sixteen",
+    "level": 20,
+    "params": "5x5",
+    "seed": 99
+  },
+  {
+    "id": "tatham/Slide/8x6u#33",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 18,
+    "params": "8x6u",
+    "seed": 33
+  },
+  {
+    "id": "tatham/Sokoban/20x16#471",
+    "route": "/games/puzzles?mode=Sokoban",
+    "level": 20,
+    "params": "20x16",
+    "seed": 471
+  },
+  {
+    "id": "tatham/Untangle/25#58",
+    "route": "/games/puzzles?mode=Untangle",
+    "level": 20,
+    "params": "25",
+    "seed": 58
+  },
+  {
+    "id": "mental-rotation/rotation-15",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 15,
+    "seed": "spatial-v2-rotation-15"
+  },
+  {
+    "id": "mental-rotation/projection-16",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 40,
+    "seed": "spatial-v2-projection-16"
+  },
+  {
+    "id": "mental-rotation/net-16",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 20,
+    "seed": "spatial-v2-net-16",
+    "rules": "prism-7-4"
+  },
+  {
+    "id": "mental-rotation/viewpoint-16",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 40,
+    "seed": "spatial-v2-viewpoint-16"
+  },
+  {
+    "id": "mental-rotation/same-16",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 41,
+    "seed": "spatial-v2-same-16"
+  },
+  {
+    "id": "mental-rotation/assembly-16",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 41,
+    "seed": "spatial-v2-assembly-16"
+  },
+  {
+    "id": "mental-rotation/memory-16",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 42,
+    "seed": "spatial-v2-memory-16"
+  },
+  {
+    "id": "mental-rotation/formation-16",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 42,
+    "seed": "spatial-v2-formation-16"
+  },
+  {
+    "id": "mental-rotation/section-16",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 43,
+    "seed": "spatial-v2-section-16"
+  },
+  {
+    "id": "mental-rotation/missing-16",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 43,
+    "seed": "spatial-v2-missing-16"
+  },
+  {
+    "id": "mental-rotation/oblique-16",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 44,
+    "seed": "spatial-v2-oblique-16"
+  },
+  {
+    "id": "tatham/Cube/i3x3#118",
+    "route": "/games/puzzles?mode=Cube",
+    "level": 20,
+    "params": "i3x3",
+    "seed": 118
+  },
+  {
+    "id": "tatham/Slide/8x6u#5",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 19,
+    "params": "8x6u",
+    "seed": 5
+  },
+  {
+    "id": "mental-rotation/rotation-16",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 16,
+    "seed": "spatial-v2-rotation-16"
+  },
+  {
+    "id": "mental-rotation/projection-17",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 42,
+    "seed": "spatial-v2-projection-17"
+  },
+  {
+    "id": "mental-rotation/net-17",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 21,
+    "seed": "spatial-v2-net-17",
+    "rules": "prism-8-1"
+  },
+  {
+    "id": "mental-rotation/viewpoint-17",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 43,
+    "seed": "spatial-v2-viewpoint-17"
+  },
+  {
+    "id": "mental-rotation/same-17",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 43,
+    "seed": "spatial-v2-same-17"
+  },
+  {
+    "id": "mental-rotation/assembly-17",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 43,
+    "seed": "spatial-v2-assembly-17"
+  },
+  {
+    "id": "mental-rotation/memory-17",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 44,
+    "seed": "spatial-v2-memory-17"
+  },
+  {
+    "id": "mental-rotation/formation-17",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 44,
+    "seed": "spatial-v2-formation-17"
+  },
+  {
+    "id": "mental-rotation/section-17",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 44,
+    "seed": "spatial-v2-section-17"
+  },
+  {
+    "id": "mental-rotation/missing-17",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 45,
+    "seed": "spatial-v2-missing-17"
+  },
+  {
+    "id": "mental-rotation/oblique-17",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 45,
+    "seed": "spatial-v2-oblique-17"
+  },
+  {
+    "id": "tatham/Slide/8x6u#37",
+    "route": "/games/puzzles?mode=Slide",
+    "level": 20,
+    "params": "8x6u",
+    "seed": 37
+  },
+  {
+    "id": "mental-rotation/rotation-17",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 17,
+    "seed": "spatial-v2-rotation-17"
+  },
+  {
+    "id": "mental-rotation/projection-18",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 45,
+    "seed": "spatial-v2-projection-18"
+  },
+  {
+    "id": "mental-rotation/net-18",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 22,
+    "seed": "spatial-v2-net-18",
+    "rules": "prism-8-2"
+  },
+  {
+    "id": "mental-rotation/viewpoint-18",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 45,
+    "seed": "spatial-v2-viewpoint-18"
+  },
+  {
+    "id": "mental-rotation/same-18",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 45,
+    "seed": "spatial-v2-same-18"
+  },
+  {
+    "id": "mental-rotation/assembly-18",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 45,
+    "seed": "spatial-v2-assembly-18"
+  },
+  {
+    "id": "mental-rotation/memory-18",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 46,
+    "seed": "spatial-v2-memory-18"
+  },
+  {
+    "id": "mental-rotation/formation-18",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 46,
+    "seed": "spatial-v2-formation-18"
+  },
+  {
+    "id": "mental-rotation/section-18",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 46,
+    "seed": "spatial-v2-section-18"
+  },
+  {
+    "id": "mental-rotation/missing-18",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 46,
+    "seed": "spatial-v2-missing-18"
+  },
+  {
+    "id": "mental-rotation/oblique-18",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 47,
+    "seed": "spatial-v2-oblique-18"
+  },
+  {
+    "id": "mental-rotation/rotation-18",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 18,
+    "seed": "spatial-v2-rotation-18"
+  },
+  {
+    "id": "mental-rotation/projection-19",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 47,
+    "seed": "spatial-v2-projection-19"
+  },
+  {
+    "id": "mental-rotation/net-19",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 23,
+    "seed": "spatial-v2-net-19",
+    "rules": "prism-8-3"
+  },
+  {
+    "id": "mental-rotation/viewpoint-19",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 47,
+    "seed": "spatial-v2-viewpoint-19"
+  },
+  {
+    "id": "mental-rotation/same-19",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 47,
+    "seed": "spatial-v2-same-19"
+  },
+  {
+    "id": "mental-rotation/assembly-19",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 47,
+    "seed": "spatial-v2-assembly-19"
+  },
+  {
+    "id": "mental-rotation/memory-19",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 48,
+    "seed": "spatial-v2-memory-19"
+  },
+  {
+    "id": "mental-rotation/formation-19",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 48,
+    "seed": "spatial-v2-formation-19"
+  },
+  {
+    "id": "mental-rotation/section-19",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 48,
+    "seed": "spatial-v2-section-19"
+  },
+  {
+    "id": "mental-rotation/missing-19",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 48,
+    "seed": "spatial-v2-missing-19"
+  },
+  {
+    "id": "mental-rotation/oblique-19",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 48,
+    "seed": "spatial-v2-oblique-19"
+  },
+  {
+    "id": "mental-rotation/rotation-19",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 19,
+    "seed": "spatial-v2-rotation-19"
+  },
+  {
+    "id": "mental-rotation/projection-20",
+    "route": "/games/mental-rotation",
+    "kind": "projection",
+    "level": 50,
+    "seed": "spatial-v2-projection-20"
+  },
+  {
+    "id": "mental-rotation/net-20",
+    "route": "/games/mental-rotation",
+    "kind": "net",
+    "level": 24,
+    "seed": "spatial-v2-net-20",
+    "rules": "prism-8-4"
+  },
+  {
+    "id": "mental-rotation/viewpoint-20",
+    "route": "/games/mental-rotation",
+    "kind": "viewpoint",
+    "level": 50,
+    "seed": "spatial-v2-viewpoint-20"
+  },
+  {
+    "id": "mental-rotation/same-20",
+    "route": "/games/mental-rotation",
+    "kind": "same",
+    "level": 50,
+    "seed": "spatial-v2-same-20"
+  },
+  {
+    "id": "mental-rotation/assembly-20",
+    "route": "/games/mental-rotation",
+    "kind": "assembly",
+    "level": 50,
+    "seed": "spatial-v2-assembly-20"
+  },
+  {
+    "id": "mental-rotation/memory-20",
+    "route": "/games/mental-rotation",
+    "kind": "memory",
+    "level": 50,
+    "seed": "spatial-v2-memory-20"
+  },
+  {
+    "id": "mental-rotation/formation-20",
+    "route": "/games/mental-rotation",
+    "kind": "formation",
+    "level": 50,
+    "seed": "spatial-v2-formation-20"
+  },
+  {
+    "id": "mental-rotation/section-20",
+    "route": "/games/mental-rotation",
+    "kind": "section",
+    "level": 50,
+    "seed": "spatial-v2-section-20"
+  },
+  {
+    "id": "mental-rotation/missing-20",
+    "route": "/games/mental-rotation",
+    "kind": "missing",
+    "level": 50,
+    "seed": "spatial-v2-missing-20"
+  },
+  {
+    "id": "mental-rotation/oblique-20",
+    "route": "/games/mental-rotation",
+    "kind": "oblique",
+    "level": 50,
+    "seed": "spatial-v2-oblique-20"
+  },
+  {
+    "id": "mental-rotation/rotation-20",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 20,
+    "seed": "spatial-v2-rotation-20"
+  },
+  {
+    "id": "mental-rotation/rotation-21",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 21,
+    "seed": "spatial-v2-rotation-21"
+  },
+  {
+    "id": "mental-rotation/rotation-22",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 22,
+    "seed": "spatial-v2-rotation-22"
+  },
+  {
+    "id": "mental-rotation/rotation-23",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 23,
+    "seed": "spatial-v2-rotation-23"
+  },
+  {
+    "id": "mental-rotation/rotation-24",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 24,
+    "seed": "spatial-v2-rotation-24"
+  },
+  {
+    "id": "mental-rotation/rotation-25",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 25,
+    "seed": "spatial-v2-rotation-25"
+  },
+  {
+    "id": "mental-rotation/rotation-26",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 26,
+    "seed": "spatial-v2-rotation-26"
+  },
+  {
+    "id": "mental-rotation/rotation-27",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 27,
+    "seed": "spatial-v2-rotation-27"
+  },
+  {
+    "id": "mental-rotation/rotation-28",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 28,
+    "seed": "spatial-v2-rotation-28"
+  },
+  {
+    "id": "mental-rotation/rotation-29",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 29,
+    "seed": "spatial-v2-rotation-29"
+  },
+  {
+    "id": "mental-rotation/rotation-30",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 30,
+    "seed": "spatial-v2-rotation-30"
+  },
+  {
+    "id": "mental-rotation/rotation-31",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 31,
+    "seed": "spatial-v2-rotation-31"
+  },
+  {
+    "id": "mental-rotation/rotation-32",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 32,
+    "seed": "spatial-v2-rotation-32"
+  },
+  {
+    "id": "mental-rotation/rotation-33",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 33,
+    "seed": "spatial-v2-rotation-33"
+  },
+  {
+    "id": "mental-rotation/rotation-34",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 34,
+    "seed": "spatial-v2-rotation-34"
+  },
+  {
+    "id": "mental-rotation/rotation-35",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 35,
+    "seed": "spatial-v2-rotation-35"
+  },
+  {
+    "id": "mental-rotation/rotation-36",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 36,
+    "seed": "spatial-v2-rotation-36"
+  },
+  {
+    "id": "mental-rotation/rotation-37",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 37,
+    "seed": "spatial-v2-rotation-37"
+  },
+  {
+    "id": "mental-rotation/rotation-38",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 38,
+    "seed": "spatial-v2-rotation-38"
+  },
+  {
+    "id": "mental-rotation/rotation-39",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 39,
+    "seed": "spatial-v2-rotation-39"
+  },
+  {
+    "id": "mental-rotation/rotation-40",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 40,
+    "seed": "spatial-v2-rotation-40"
+  },
+  {
+    "id": "mental-rotation/rotation-41",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 41,
+    "seed": "spatial-v2-rotation-41"
+  },
+  {
+    "id": "mental-rotation/rotation-42",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 42,
+    "seed": "spatial-v2-rotation-42"
+  },
+  {
+    "id": "mental-rotation/rotation-43",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 43,
+    "seed": "spatial-v2-rotation-43"
+  },
+  {
+    "id": "mental-rotation/rotation-44",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 44,
+    "seed": "spatial-v2-rotation-44"
+  },
+  {
+    "id": "mental-rotation/rotation-45",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 45,
+    "seed": "spatial-v2-rotation-45"
+  },
+  {
+    "id": "mental-rotation/rotation-46",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 46,
+    "seed": "spatial-v2-rotation-46"
+  },
+  {
+    "id": "mental-rotation/rotation-47",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 47,
+    "seed": "spatial-v2-rotation-47"
+  },
+  {
+    "id": "mental-rotation/rotation-48",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 48,
+    "seed": "spatial-v2-rotation-48"
+  },
+  {
+    "id": "mental-rotation/rotation-49",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 49,
+    "seed": "spatial-v2-rotation-49"
+  },
+  {
+    "id": "mental-rotation/rotation-50",
+    "route": "/games/mental-rotation",
+    "kind": "rotation",
+    "level": 50,
+    "seed": "spatial-v2-rotation-50"
+  }
+]
