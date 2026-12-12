@@ -23,7 +23,6 @@ import 'package:flutter_test/flutter_test.dart';
 const _baseline = <String, int>{
   'animal_queue/screen.dart': 1,
   'ant/model.dart': 1,
-  'ant/screen.dart': 6,
   'cake_sort/screen.dart': 1,
   'chinese_tones/screen.dart': 2,
   'choice_rt/model.dart': 1,
