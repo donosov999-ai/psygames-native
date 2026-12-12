@@ -24,6 +24,7 @@ import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import 'board.dart';
 import 'deal.dart';
+import '../spatial_hub/trail_checkpoint.dart';
 import 'net.dart';
 import 'netslide.dart';
 import 'sixteen.dart';
@@ -83,8 +84,11 @@ class SpatialLabScreen extends StatefulWidget {
   State<SpatialLabScreen> createState() => _SpatialLabScreenState();
 }
 
-class _SpatialLabScreenState extends State<SpatialLabScreen> {
+class _SpatialLabScreenState extends State<SpatialLabScreen>
+    with WidgetsBindingObserver {
   late final _feedback = AnswerFeedback(widget.state);
+  SpatialTrailCheckpoint? _trailCheckpoint;
+  ({int level, int seed})? _fixedTrail;
   final Map<LabMode, LevelLadder> _ladders = {};
   LabBanks _banks = LabBanks.empty;
   bool _ready = false;
@@ -110,6 +114,14 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
   @override
   void initState() {
     super.initState();
+    _trailCheckpoint = SpatialTrailCheckpoint.capture(widget.state);
+    if (_trailCheckpoint != null) {
+      _fixedTrail = (
+        level: GamePreset.num('level', 1).clamp(1, 50),
+        seed: GamePreset.num('seed', 42).clamp(0, 0xffffffff),
+      );
+      WidgetsBinding.instance.addObserver(this);
+    }
     for (final m in LabMode.values) {
       _ladders[m] = LevelLadder(
         gameId: 'spatial_lab_${m.name}',
@@ -126,8 +138,15 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
 
   @override
   void dispose() {
+    _saveTrail();
+    if (_trailCheckpoint != null) WidgetsBinding.instance.removeObserver(this);
     unawaited(_feedback.dispose());
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _saveTrail();
   }
 
   Future<void> _boot() async {
@@ -156,10 +175,13 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     // (`spatial-lab.tsx`) отдаёт `SpatialLab` готовый `preset={mode, level, seed}` и пропускает
     // настройку. До 08.10.2026 натив адрес не читал вовсе: карточка «Сеть труб» развилки
     // (`/games/spatial-lab?mode=net`) открывала «Поворот чисел», а шаг — экран настройки.
-    if (GamePreset.isPreset) {
+    if (GamePreset.isPreset ||
+        (GamePreset.isTransit &&
+            GamePreset.str('ladderGame') == 'spatial_rotation_trail')) {
       _request(
         GamePreset.num('level', 1).clamp(1, 50),
         seed: GamePreset.num('seed', 42).clamp(0, 0xffffffff),
+        restore: true,
       );
     } else if (!showPersonalGameHome(true)) {
       _request(GamePreset.flag('spatialFree') ? 0 : _chosenLevel);
@@ -169,17 +191,39 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
   LevelLadder get _ladder => _ladders[_mode]!;
 
   /// Новая раздача. `level == 0` — свободная игра: лестницу она не двигает.
-  void _request(int level, {int? seed}) {
+  void _request(int level, {int? seed, bool restore = false}) {
+    final fixed = _fixedTrail;
+    level = fixed?.level ?? level;
     _feedback.clear();
     if (level > 0) _ladder.selectForSetup(level);
     _ladder.startIndependentAttempt();
     LessonUsed.reset();
-    seed ??= widget.seed ?? _random.nextInt(0xffffffff);
+    seed = fixed?.seed ?? seed ?? widget.seed ?? _random.nextInt(0xffffffff);
     final deal = createDeal(_mode, seed, level: level, banks: _banks);
-    _attemptTime.restart();
+    final saved = restore ? _trailCheckpoint?.read() : null;
+    final selection = saved?['selection'];
+    final played = saved?['played'];
+    final history = saved?['history'];
+    final resumed = saved?['mode'] == _mode.name && saved?['level'] == level &&
+        selection is int && selection >= 0 &&
+        selection < deal.state.initial.cells.length &&
+        (deal.task?.locked.contains(selection) != true) &&
+        played is int && played >= 0 &&
+        history is Map<String, dynamic> &&
+        deal.state.restoreCheckpoint(history) &&
+        !labWon(_mode, deal.state.present);
+    if (!resumed) {
+      _trailCheckpoint?.clear();
+      deal.state.present = deal.state.initial;
+      deal.state.past.clear();
+      deal.state.future.clear();
+    } else if (saved?['lesson'] == true) {
+      LessonUsed.mark();
+    }
+    _attemptTime.restart(elapsedMs: resumed ? played : 0);
     setState(() {
       _deal = deal;
-      _selection = deal.selection;
+      _selection = resumed ? selection : deal.selection;
       _phase = LabPhase.playing;
       _won = false;
       _outcomeRecorded = false;
@@ -190,6 +234,21 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
       // ПЕРВОГО касания по нему, если выбор новой раздачи совпал с нажатой клеткой.
       _lastTapTarget = null;
       _lastTapAt = null;
+    });
+  }
+
+  void _saveTrail() {
+    final deal = _deal;
+    if (_trailCheckpoint == null || deal == null || _won ||
+        _phase != LabPhase.playing || _outcomeRecorded) {
+      return;
+    }
+    _trailCheckpoint!.write({
+      'mode': _mode.name,
+      'level': deal.task!.level,
+      'selection': _selection,
+      'played': _attemptTime.elapsedMs,
+      'history': deal.state.checkpoint(),
     });
   }
 
@@ -209,6 +268,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     // зачёт ДО асинхронной отправки, чтобы повторная сборка не послала дубль.
     // Свободная победа тоже отправляет партию и исход, но не двигает лестницу.
     if (_won && !_outcomeRecorded) {
+      _trailCheckpoint?.clear();
       _outcomeRecorded = true;
       _attemptTime.stop();
       final playedLevel = deal.task?.level ?? 0;
@@ -226,6 +286,8 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
           _countedWin = counted;
         });
       }));
+    } else {
+      _saveTrail();
     }
   }
 
@@ -283,6 +345,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
       return;
     }
     setState(() => _selection = next);
+    _saveTrail();
   }
 
   /// Это нажатие — второе по той же цели не позже порога? Первое запоминается.
@@ -378,13 +441,18 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
       title: _title,
       directionControls: directions,
       profilePlaySurface: true,
-      onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials(), markRound: playing),
+      onLesson: () async {
+        final lesson = openDemoLesson(context, title: _title, trials: _demoTrials(),
+            markRound: playing);
+        _saveTrail();
+        await lesson;
+      },
       onRules: () => _showRules(context),
       allowPause: playing && (!_won || GamePreset.isWarmup),
       startAction: playing
           ? null
           : GameStartAction(key: const Key('начать-ступень'), onTap: _startFromSetup),
-      levelMap: !_freeSelected && !(playing && level == 0),
+      levelMap: _fixedTrail == null && !_freeSelected && !(playing && level == 0),
       playLevel: (n) async {
         if (playing) {
           _request(n);
@@ -429,6 +497,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
                       : () => setState(() {
                           deal.state.undo();
                           _won = labWon(_mode, deal.state.present);
+                          _saveTrail();
                         }),
                 ),
                 AuxAction(
@@ -439,14 +508,15 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
                       : () => setState(() {
                           deal.state.redo();
                           _won = labWon(_mode, deal.state.present);
+                          _saveTrail();
                         }),
                 ),
                 AuxAction(
-                  icon: Icons.shuffle,
-                  label: L.t('spatialLabNew'),
+                  icon: _fixedTrail == null ? Icons.shuffle : Icons.refresh,
+                  label: L.t(_fixedTrail == null ? 'spatialLabNew' : 'restart'),
                   onPressed: () => _request(level),
                 ),
-                AuxAction(
+                if (_fixedTrail == null) AuxAction(
                   icon: Icons.tune,
                   label: L.t('settings'),
                   onPressed: _openSetup,
@@ -462,7 +532,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
                   ?? _controls(context, deal)
           : null,
       pauseActions: [
-        PauseAction(
+        if (_fixedTrail == null) PauseAction(
           label: L.t(directions == null ? 'settings' : 'mode'),
           icon: Icons.tune,
           onPressed: _openSetup,
@@ -690,7 +760,7 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
       style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700),
     ),
     next: () => _next(level),
-    settings: _openSetup,
+    settings: _fixedTrail == null ? _openSetup : null,
   );
 
   Widget _controls(BuildContext context, Deal deal) {

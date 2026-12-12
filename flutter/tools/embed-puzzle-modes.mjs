@@ -18,6 +18,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { syncSpatialTrail } from './sync-spatial-trail.mjs';
 
 /**
  * 🔴 ПО ЗАПИСИ НА СТРОКУ, А НЕ ОДНОЙ СТРОКОЙ (01.10.2026). Файл писался `JSON.stringify(…, null, 0)` —
@@ -176,6 +177,7 @@ if (names.length !== 42) {
   console.error(`🔴 режимов разобрано ${names.length}, а их 42 — сломался разбор, а не мост`);
   process.exit(1);
 }
+syncSpatialTrail(modes, '--write');
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, 'modes.json'), jsonLines(modes, 1) + '\n');
 console.log(`режимов: ${names.length} · со своей лестницей: ${withLadder} · на пресетах движка: ${names.length - withLadder}`);

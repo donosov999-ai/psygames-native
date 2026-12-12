@@ -203,6 +203,59 @@ class LabSession {
   final List<Command> past = [];
   final List<Command> future = [];
 
+  Map<String, Object?> checkpoint() {
+    List<Object> encode(Command c) =>
+        [c.kind.name, c.index, c.row, c.col, c.size, c.orient, c.amount];
+    return {
+      'initial': _boardIdentity(initial),
+      'past': past.map(encode).toList(),
+      'future': future.map(encode).toList(),
+    };
+  }
+
+  static String _boardIdentity(Board board) =>
+      '${board.width}x${board.height}:${board.cells.map((c) => '${c.id}.${c.turns}.${c.mask}').join(',')}';
+
+  bool restoreCheckpoint(Map<String, Object?> body) {
+    final oldMoves = body['past'];
+    final undoneMoves = body['future'];
+    if (body['initial'] != _boardIdentity(initial) ||
+        oldMoves is! List || undoneMoves is! List) {
+      return false;
+    }
+    List<Command> decode(List saved) => [
+      for (final row in saved)
+        if (row case [
+          final String kind, final int index, final int r, final int c,
+          final int size, final bool orient, final int amount,
+        ])
+          Command(
+            kind: CommandKind.values.byName(kind), index: index,
+            row: r, col: c, size: size, orient: orient, amount: amount,
+          )
+        else
+          throw const FormatException('Invalid lab command'),
+    ];
+    try {
+      final applied = decode(oldMoves);
+      final undone = decode(undoneMoves);
+      final board = replay(initial, applied);
+      replay(board, undone); // Validate the redo stack before installing it.
+      present = board;
+      past
+        ..clear()
+        ..addAll(applied);
+      future
+        ..clear()
+        ..addAll(undone);
+      return true;
+    } on ArgumentError {
+      return false;
+    } on FormatException {
+      return false;
+    }
+  }
+
   void commit(Command command) {
     present = apply(present, command);
     past.add(command);

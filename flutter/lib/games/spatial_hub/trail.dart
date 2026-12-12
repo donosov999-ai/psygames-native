@@ -1,0 +1,324 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../shell/l10n.dart';
+import '../../shell/level_ladder.dart';
+import '../../shell/level_transition.dart';
+import '../../shell/shared_state.dart';
+import '../mental_rotation/fixed_task.dart';
+import '../mental_rotation/screen.dart';
+import '../mental_rotation/task.dart';
+import '../mental_rotation/words.dart';
+import '../puzzles/fixed_task.dart';
+import '../puzzles/ladder.dart';
+import '../puzzles/screen.dart';
+import 'trail_progress.dart';
+
+class _SpatialTask {
+  const _SpatialTask.rotation(this.rotation)
+    : puzzle = null,
+      guest = null,
+      route = '/games/mental-rotation';
+  const _SpatialTask.puzzle(this.puzzle, this.route)
+    : rotation = null,
+      guest = null;
+  const _SpatialTask.guest(this.guest, this.route)
+    : rotation = null,
+      puzzle = null;
+
+  final FixedRotationTask? rotation;
+  final FixedPuzzleTask? puzzle;
+  final ({String id, int level, String track, String titleKey})? guest;
+  final String route;
+  String get id => rotation?.id ?? puzzle?.id ?? guest!.id;
+  int get level => rotation?.level ?? puzzle?.level ?? guest!.level;
+  int? get cubeCount => rotation?.cubeCount;
+  String get group =>
+      rotation?.kind.name ?? guest?.track ?? 'puzzle:${puzzle!.mode}';
+  String get title {
+    if (rotation case final task?) return kindWord(task.kind);
+    if (guest case final task?) return L.t(task.titleKey);
+    return PuzzleModes.all[puzzle!.mode]!.title;
+  }
+
+  Widget build(SharedState state) => rotation != null
+      ? MentalRotationScreen(state: state, fixedTask: rotation)
+      : PuzzlesScreen(state: state, mode: puzzle!.mode, fixedTask: puzzle);
+}
+
+Future<List<_SpatialTask>> _loadSpatialTrail({
+  required bool includeTatham,
+}) async {
+  final catalog = await FixedRotationTask.load();
+  await loadMentalRotationWords();
+  if (includeTatham) await PuzzleModes.load();
+  final rows = await rootBundle
+      .loadStructuredBinaryData<List<Map<String, dynamic>>>(
+        'assets/levels/spatial-trail.json',
+        (bytes) async {
+          final rows = jsonDecode(
+            utf8.decode(
+              bytes.buffer.asUint8List(
+                bytes.offsetInBytes,
+                bytes.lengthInBytes,
+              ),
+            ),
+          ) as List;
+          return rows.cast<Map<String, dynamic>>();
+        },
+      );
+  return [
+    for (final row in rows)
+      if (row['route'] == '/games/mental-rotation')
+        _SpatialTask.rotation(
+          catalog[row['id']] ??
+              (throw FormatException('Unknown spatial task ${row['id']}')),
+        )
+      else if (includeTatham)
+        Uri.parse(row['route'] as String).path == '/games/puzzles'
+            ? _parsePuzzleTask(row)
+            : _parseGuestTask(row),
+  ];
+}
+
+_SpatialTask _parseGuestTask(Map<String, dynamic> row) {
+  final uri = Uri.parse(row['route'] as String);
+  if (!const {
+    '/games/dots-connect',
+    '/games/one-line',
+    '/games/traffic-jam',
+    '/games/spatial-lab',
+    '/games/navigator',
+    '/games/trail-making',
+  }.contains(uri.path)) {
+    throw FormatException('Unknown spatial guest: ${row['id']}');
+  }
+  final id = row['id'] as String;
+  final level = row['level'] as int;
+  final address = uri.replace(
+    queryParameters: {
+      ...uri.queryParameters,
+      'level': '$level',
+      if (row['seed'] case final seed?) 'seed': '$seed',
+    },
+  );
+  return _SpatialTask.guest((
+    id: id,
+    level: level,
+    track: row['track'] as String,
+    titleKey: row['titleKey'] as String,
+  ), address.toString());
+}
+
+_SpatialTask _parsePuzzleTask(Map<String, dynamic> row) {
+  final route = row['route'] as String;
+  final uri = Uri.parse(route);
+  final mode = uri.queryParameters['mode'];
+  final seed = row['seed'];
+  final params = row['params'];
+  final level = row['level'];
+  final id = row['id'];
+  if (uri.path != '/games/puzzles' ||
+      mode == null ||
+      !PuzzleModes.all.containsKey(mode) ||
+      seed is! int ||
+      seed <= 0 ||
+      params is! String ||
+      params.isEmpty ||
+      level is! int ||
+      level <= 0 ||
+      id !=
+          'tatham/${Uri.encodeComponent(mode)}/${Uri.encodeComponent(params)}#$seed') {
+    throw FormatException('Invalid fixed Tatham task: $id');
+  }
+  return _SpatialTask.puzzle(
+    FixedPuzzleTask(
+      id: id as String,
+      mode: mode,
+      params: params,
+      seed: seed,
+      level: level,
+    ),
+    route,
+  );
+}
+
+Future<List<FixedRotationTask>> loadSpatialRotationTrail() async => [
+  for (final entry in await _loadSpatialTrail(includeTatham: false))
+    entry.rotation!,
+];
+
+/// The native rotation entries share the same task catalogue as the map.
+class SpatialRotationTrail extends StatefulWidget {
+  const SpatialRotationTrail({
+    super.key,
+    required this.state,
+    this.initialKind,
+    this.includeTatham = false,
+  });
+
+  final SharedState state;
+  final TaskKind? initialKind;
+  final bool includeTatham;
+
+  @override
+  State<SpatialRotationTrail> createState() => _SpatialRotationTrailState();
+}
+
+class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
+  late final _entries = _loadSpatialTrail(includeTatham: widget.includeTatham);
+  late String? _group = widget.initialKind?.name;
+  bool _opening = false;
+
+  Future<void> _open(_SpatialTask entry, List<_SpatialTask> visible) async {
+    if (_opening) return;
+    _opening = true;
+    final profile = widget.state.activeProfile;
+    try {
+      final store = SpatialTrailProgress(
+        state: widget.state,
+        profile: profile,
+        taskIds: [for (final task in visible) task.id],
+        playedLevel: visible.indexOf(entry) + 1,
+      );
+      final host = LevelLadder(
+        gameId: 'spatial_rotation_trail',
+        store: store,
+        maxLevel: visible.length + 1,
+        lastLevel: visible.length,
+      );
+      await store.markCurrent();
+      await host.load();
+      if (!mounted || widget.state.activeProfile != profile) return;
+      final route = Uri.parse(entry.route);
+      final taskRoute = route.replace(queryParameters: {
+        ...route.queryParameters,
+        'spatialTask': entry.id,
+      }).toString();
+      final outcome = await LevelTransition.play(
+        context,
+        state: widget.state,
+        host: host,
+        step: LadderTransit(game: taskRoute, gameLevel: entry.level),
+        buildGuest: entry.guest == null ? entry.build : null,
+      );
+      if (outcome == TransitOutcome.passed ||
+          outcome == TransitOutcome.passedAndPaused) {
+        await store.clearIfAlreadyCompleted();
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        widget.includeTatham ? L.t('levelMap') : L.t('mentalRotation'),
+      ),
+    ),
+    body: FutureBuilder(
+      future: _entries,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text(L.t('puzzleErrUnknownMode')));
+        }
+        final tasks = snapshot.data;
+        if (tasks == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final saved = SpatialTrailProgress.read(
+          widget.state,
+          widget.state.activeProfile,
+        );
+        final done = saved.stars;
+        final current = saved.current;
+        final visible = tasks
+            .where((task) => _group == null || task.group == _group)
+            .toList();
+        final positions = <String, int>{};
+        final perKind = <String, int>{};
+        final titles = <String, String>{};
+        for (final task in tasks) {
+          titles[task.group] = task.title;
+          positions[task.id] = perKind.update(
+            task.group,
+            (n) => n + 1,
+            ifAbsent: () => 1,
+          );
+        }
+        int displayPosition(_SpatialTask task) =>
+            widget.includeTatham && _group == null
+            ? (visible.indexOf(task) + 1)
+            : positions[task.id]!;
+        final marker =
+            visible.where((task) => task.id == current).firstOrNull ??
+            visible.where((task) => !done.containsKey(task.id)).firstOrNull;
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: DropdownButton<String>(
+                key: const Key('rotation-trail-mode'),
+                isExpanded: true,
+                value: _group,
+                items: [
+                  DropdownMenuItem(child: Text(L.t('levelMap'))),
+                  for (final kind in perKind.keys)
+                    DropdownMenuItem(
+                      value: kind,
+                      child: Text('${titles[kind]} · ${perKind[kind]}'),
+                    ),
+                ],
+                onChanged: (group) => setState(() => _group = group),
+              ),
+            ),
+            if (marker != null)
+              ListTile(
+                key: const Key('rotation-trail-resume'),
+                leading: const Icon(Icons.play_arrow),
+                title: Text(
+                  '${marker.title} · ${L.t('level')} ${displayPosition(marker)}',
+                ),
+                onTap: () => _open(marker, visible),
+              ),
+            Expanded(
+              child: ListView.builder(
+                key: ValueKey(_group),
+                itemCount: visible.length,
+                itemBuilder: (context, index) {
+                  final task = visible[index];
+                  final cubes = task.cubeCount;
+                  return ListTile(
+                    key: ValueKey(task.id),
+                    title: Text(
+                      '${task.title} · ${L.t('level')} ${displayPosition(task)}',
+                    ),
+                    subtitle: cubes == null
+                        ? null
+                        : Text(mrFill('levelCubes', {'n': cubes})),
+                    selected: current == task.id,
+                    trailing: switch (done[task.id]) {
+                      final count? => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: List.generate(
+                          count,
+                          (_) => const Icon(Icons.star),
+                        ),
+                      ),
+                      null => const Icon(Icons.play_arrow),
+                    },
+                    onTap: () => _open(task, visible),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}

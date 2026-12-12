@@ -21,6 +21,7 @@ import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'model.dart';
+import '../spatial_hub/trail_checkpoint.dart';
 
 /// Цвета игры — те же, что у веба (`GRADIENT` в `frontend/app/games/trail-making.tsx`).
 const trailGradient = [Color(0xFFFC6076), Color(0xFFFF9A44)];
@@ -50,8 +51,11 @@ class TrailMakingScreen extends StatefulWidget {
   State<TrailMakingScreen> createState() => _TrailMakingScreenState();
 }
 
-class _TrailMakingScreenState extends State<TrailMakingScreen> {
+class _TrailMakingScreenState extends State<TrailMakingScreen>
+    with WidgetsBindingObserver {
   late final _answerFeedback = AnswerFeedback(widget.state);
+  SpatialTrailCheckpoint? _trailCheckpoint;
+  Map<String, Object?>? _pendingTrail;
   late final LevelLadder _ladder =
       LevelLadder(gameId: 'trail_making', store: SharedLevelStore(widget.state), maxLevel: trailLevels);
   bool _ready = false;
@@ -84,11 +88,20 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
   @override
   void initState() {
     super.initState();
+    _trailCheckpoint = SpatialTrailCheckpoint.capture(widget.state);
+    if (_trailCheckpoint != null) WidgetsBinding.instance.addObserver(this);
     _boot();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _saveTrail();
+  }
+
+  @override
   void dispose() {
+    _saveTrail();
+    if (_trailCheckpoint != null) WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
@@ -100,17 +113,21 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
     setState(() => _ready = true);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (trail-making.tsx:183;
     // отчёт Дениса 01.10.2026: «каждое упражнение надо вручную»). Один раз, после загрузки уровня.
-    if (GamePreset.autostart) _start();
+    if (GamePreset.autostart) _start(restore: true);
   }
 
-  void _start() {
+  void _start({bool restore = false}) {
     LessonUsed.reset();
     _tick?.cancel();
     final chosen = _hubSetup ? _setupLevel : null;
     _setupLevel = null;
     _modePractice = chosen != null && chosen > _ladder.best;
     if (chosen != null && !_modePractice) _ladder.selectForSetup(chosen);
-    _level = _modePractice ? chosen! : _ladder.level;
+    final spatialTrail = GamePreset.isTransit &&
+        GamePreset.str('ladderGame') == 'spatial_rotation_trail';
+    _level = spatialTrail
+        ? GamePreset.num('level', 1).clamp(1, trailLevels)
+        : (_modePractice ? chosen! : _ladder.level);
     final p = trailLevelParams(_level);
     if (GamePreset.isPreset) {
       // Шаг зарядки: вид и число узлов — из адреса, но не больше освоенного плюс шаг; лимита нет.
@@ -122,7 +139,11 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
       _count = p.count;
       _timeLimit = p.timeLimitSec;
     }
-    _rnd = widget.random ?? math.Random();
+    _rnd = spatialTrail
+        ? math.Random(GamePreset.num('seed', 1))
+        : (widget.random ?? math.Random());
+    _pendingTrail = restore ? _trailCheckpoint?.read() : null;
+    if (!restore) _trailCheckpoint?.clear();
     setState(() {
       _game = null; // раскладку поставит первый кадр партии — по полю, каким оно будет в игре
       _phase = TrailPhase.playing;
@@ -145,11 +166,60 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
       final right = step != TrailStep.miss;
       unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
       setState(() {});
+      _saveTrail();
     }
+  }
+
+  void _saveTrail() {
+    final game = _game;
+    if (_phase != TrailPhase.playing || game == null || game.finished) return;
+    _trailCheckpoint?.write({
+      'level': _level,
+      'mode': _mode.name,
+      'count': _count,
+      'current': game.current,
+      'errors': game.errors,
+      'played': _now() - _startedAt,
+      'width': _canvas.width,
+      'height': _canvas.height,
+    });
+  }
+
+  void _newBoard(Size available) {
+    final saved = _pendingTrail;
+    _pendingTrail = null;
+    final width = saved?['width'];
+    final height = saved?['height'];
+    final current = saved?['current'];
+    final errors = saved?['errors'];
+    final elapsed = saved?['played'];
+    final resumed = saved?['level'] == _level && saved?['mode'] == _mode.name &&
+        saved?['count'] == _count &&
+        width is num && width.isFinite && width > 0 && width <= 600 &&
+        height is num && height.isFinite && height > 0 && height <= 460 &&
+        current is int && current >= 0 &&
+        current < trailLabels(_mode, _count, L.locale).length &&
+        errors is int && errors >= 0 &&
+        elapsed is num && elapsed.isFinite && elapsed >= 0;
+    _canvas = resumed ? Size(width.toDouble(), height.toDouble()) : available;
+    final game = TrailGame(trailMakeNodes(
+      _mode, _count, L.locale, _canvas.width, _canvas.height, _rnd!,
+    ));
+    if (resumed) {
+      game.current = current;
+      game.errors = errors;
+      _elapsed = elapsed.toDouble();
+      _startedAt = _now() - _elapsed;
+      if (saved?['lesson'] == true) LessonUsed.mark();
+    } else {
+      _trailCheckpoint?.clear();
+    }
+    _game = game;
   }
 
   Future<void> _finish() async {
     _tick?.cancel();
+    _trailCheckpoint?.clear();
     final g = _game!;
     final seconds = _now() - _startedAt;
     final passed = !GamePreset.isPreset && trailPassed(seconds: seconds, timeLimitSec: _timeLimit, errors: g.errors);
@@ -179,6 +249,7 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
 
   void _restart() {
     _tick?.cancel();
+    _trailCheckpoint?.clear();
     setState(() {
       _phase = TrailPhase.ready;
       _modePractice = false;
@@ -199,7 +270,12 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
       allowPause: !setup,
       profilePlaySurface: setup,
       practice: _modePractice ? true : null,
-      onLesson: () => openDemoLesson(context, title: L.t('trailMaking'), trials: trailLessonTrials(L.locale)),
+      onLesson: () async {
+        final lesson = openDemoLesson(context, title: L.t('trailMaking'),
+            trials: trailLessonTrials(L.locale));
+        _saveTrail();
+        await lesson;
+      },
       hud: setup ? [
         HudItem(label: L.t('level'), value: '${_setupLevel ?? _ladder.level}', icon: Icons.trending_up),
       ] : [
@@ -245,8 +321,7 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
       );
       if (_phase == TrailPhase.ready) return _readyCard(context);
       if (_game == null) {
-        _canvas = canvas;
-        _game = TrailGame(trailMakeNodes(_mode, _count, L.locale, canvas.width, canvas.height, _rnd!));
+        _newBoard(canvas);
         // Шапка со счётчиком узлов строилась раньше поля — перерисовать её со свежим числом.
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) setState(() {});
@@ -279,7 +354,9 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
                 : null,
           ),
           const SizedBox(height: 4),
-          _Canvas(
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _Canvas(
             game: g,
             size: _canvas,
             drag: _drag,
@@ -295,6 +372,7 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
               g.endDrag();
               _drag = null;
             }),
+            ),
           ),
         ],
       );

@@ -6,6 +6,7 @@ import '../../shell/standalone_game_homes.dart';
 import '../../shell/l10n.dart';
 import '../../shell/shared_state.dart';
 import 'groups.dart';
+import 'trail.dart';
 
 /// Развилка «Пространство» использует общий [shared.HubScreen]: состав, сетка,
 /// иллюстрации, поиск и уровни те же, что у остальных разделов.
@@ -22,6 +23,18 @@ class SpatialHubScreen extends StatelessWidget {
         state: state,
         hubRoute: '/games/spatial-hub',
         icon: Icons.view_in_ar,
+        header: onOpen == null
+            ? TextButton.icon(
+                key: const Key('spatial-rotation-trail'),
+                icon: const Icon(Icons.route_outlined),
+                label: Text('${L.t('mentalRotation')} · ${L.t('levelMap')}'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SpatialRotationTrail(state: state, includeTatham: true),
+                  ),
+                ),
+              )
+            : null,
         gradient: [
           Theme.of(context).colorScheme.primary,
           Theme.of(context).colorScheme.tertiary,

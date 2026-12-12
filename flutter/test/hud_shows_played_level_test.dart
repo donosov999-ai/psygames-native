@@ -168,7 +168,11 @@ void main() {
   test('🔴 шапка головоломок и «Фрактала» не читает ступень у лестницы', () {
     final puzzles = File('lib/games/puzzles/screen.dart').readAsStringSync();
     final fractal = File('lib/games/fractal/screen.dart').readAsStringSync();
-    expect(puzzles.contains(r"value: '$_dealLevel/${_steps.length}'"), isTrue, reason: 'головоломки: номер — ступень раздачи');
+    expect(
+      puzzles.contains(r"value: widget.fixedTask == null ? '$_dealLevel/${_steps.length}' : '$_dealLevel'"),
+      isTrue,
+      reason: 'головоломки: номер раздачи в обоих входах, без личного знаменателя на общей тропе',
+    );
     expect(puzzles.contains('_steps[(_ladder.level - 1)'), isFalse, reason: 'головоломки: имя доски — ступени раздачи');
     expect(fractal.contains(r"value: '$_hudLevel'"), isTrue, reason: 'фрактал: номер — сыгранная ступень');
     expect(fractal.contains("value: '\${_ladder.level}'"), isFalse);

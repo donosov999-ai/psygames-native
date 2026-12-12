@@ -217,6 +217,77 @@ EMSCRIPTEN_KEEPALIVE int psy_open(int i, const char *params, int seed)
     return 1;
 }
 
+#ifndef __EMSCRIPTEN__
+/* Native private saves. Keep the WASM API unchanged. This ASCII format is
+ * the upstream midend save format, including its undo/redo history. */
+#define PSY_SAVE_LIMIT ((size_t)1024 * 1024)
+struct psy_save_output { char *bytes; size_t length, capacity; bool overflow; };
+struct psy_save_input { const char *bytes; size_t length, position; };
+
+static void psy_save_write(void *ctx, const void *buf, int len)
+{
+    struct psy_save_output *out = ctx;
+    size_t need;
+    if (out->overflow || len < 0 || (size_t)len > PSY_SAVE_LIMIT - out->length) {
+        out->overflow = true;
+        return;
+    }
+    need = out->length + (size_t)len + 1;
+    if (need > out->capacity) {
+        size_t grown = out->capacity ? 2 * out->capacity : 1024;
+        out->capacity = grown > need ? grown : need;
+        out->bytes = sresize(out->bytes, out->capacity, char);
+    }
+    memcpy(out->bytes + out->length, buf, (size_t)len);
+    out->length += (size_t)len;
+    out->bytes[out->length] = '\0';
+}
+
+static bool psy_save_read(void *ctx, void *buf, int len)
+{
+    struct psy_save_input *in = ctx;
+    if (len < 0 || (size_t)len > in->length - in->position) return false;
+    memcpy(buf, in->bytes + in->position, (size_t)len);
+    in->position += (size_t)len;
+    return true;
+}
+
+EMSCRIPTEN_KEEPALIVE char *psy_save_game(void)
+{
+    struct psy_save_output out = {0};
+    if (!ПАРТИЯ) return NULL;
+    midend_serialise(ПАРТИЯ, psy_save_write, &out);
+    if (out.overflow) {
+        sfree(out.bytes);
+        return NULL;
+    }
+    return out.bytes;
+}
+
+EMSCRIPTEN_KEEPALIVE int psy_restore_game(int i, const char *snapshot, int length)
+{
+    midend *pending;
+    struct psy_save_input input;
+    char previous_status[sizeof СОСТОЯНИЕ];
+    if (i < 0 || i >= gamecount || !snapshot || length <= 0 ||
+        (size_t)length > PSY_SAVE_LIMIT) return 0;
+    input = (struct psy_save_input){snapshot, (size_t)length, 0};
+    memcpy(previous_status, СОСТОЯНИЕ, sizeof previous_status);
+    СОСТОЯНИЕ[0] = '\0';
+    pending = midend_new(NULL, gamelist[i], &ЗАПИСЬ, NULL);
+    if (midend_deserialise(pending, psy_save_read, &input)) {
+        midend_free(pending);
+        memcpy(СОСТОЯНИЕ, previous_status, sizeof previous_status);
+        return 0;
+    }
+    if (ПАРТИЯ) midend_free(ПАРТИЯ);
+    ПАРТИЯ = pending;
+    ХОД_БЫЛ = 0;
+    размерить();
+    return 1;
+}
+#endif
+
 /** Размер поля в его координатах — по нему считаем масштаб на экране. */
 EMSCRIPTEN_KEEPALIVE int psy_width(void)  { return ШИР; }
 EMSCRIPTEN_KEEPALIVE int psy_height(void) { return ВЫС; }
