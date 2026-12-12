@@ -171,7 +171,8 @@ const ALREADY: Record<string, string> = {
   'prl.tsx': "t('prlHint')",
   'proofreading.tsx': "t('find')",
   'pseudoword-echo.tsx': "t('pwEchoPickSpelling')",
-  'quick-count.tsx': "t('quickCountLookHint')",
+  // Одно поле на три фазы: на вспышке, паузе и ответе подсказки разные.
+  'quick-count.tsx': "t(phase === 'flash' ? 'quickCountLookHint' : phase === 'hold' ? 'memorize' : 'quickCountAnswerHint')",
   'reading-span.tsx': "t('readingSpanJudge')",
   'rmet.tsx': "t('rmetHint')",
   'semantic-sort.tsx': "t('sortHint')",

@@ -1,5 +1,8 @@
 import 'dart:math';
 
+/// Standard levels selected for the shared memory trail.
+const corsiTrailLevels = [1, 2, 3, 4, 6, 7, 9, 10, 12];
+
 /// «Кубики Корси» — классический тест зрительно-пространственного объёма.
 ///
 /// Правила перенесены из `frontend/app/games/corsi.tsx` и сверены с эталонами,
@@ -176,5 +179,44 @@ class CorsiGame {
       return TapOutcome.roundWon;
     }
     return TapOutcome.progress;
+  }
+
+  /// Replay earlier rounds from the task seed instead of serializing a
+  /// platform-specific Random state. Current input is applied but not advanced.
+  static ({CorsiGame game, TapOutcome outcome})? restoreTrail({
+    required int level,
+    required int seed,
+    required List<List<int>> completed,
+    required List<int> current,
+  }) {
+    if (completed.length > corsiBlocks || current.length > corsiBlocks) {
+      return null;
+    }
+    final game = CorsiGame(level: level, rnd: Random(seed));
+    TapOutcome? apply(List<int> row) {
+      if (row.length > game.sequence.length) return null;
+      var last = TapOutcome.ignored;
+      for (final tap in row) {
+        if (game.answer.isNotEmpty && last != TapOutcome.progress) return null;
+        last = game.tap(tap);
+        if (last == TapOutcome.ignored) return null;
+      }
+      return last;
+    }
+
+    for (final row in completed) {
+      final outcome = apply(row);
+      if (game.finished) return null;
+      switch (outcome) {
+        case TapOutcome.roundWon:
+          game.nextRound();
+        case TapOutcome.roundLost:
+          game.retryRound();
+        default:
+          return null;
+      }
+    }
+    final result = apply(current);
+    return result == null ? null : (game: game, outcome: result);
   }
 }

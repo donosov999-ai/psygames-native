@@ -1,0 +1,564 @@
+{
+  "steps": [
+    {
+      "id": "matrix/static/1",
+      "route": "/games/memory-matrix?spanTrail=1",
+      "gameLevel": 1
+    },
+    {
+      "id": "matrix/static/2",
+      "route": "/games/memory-matrix?spanTrail=1",
+      "gameLevel": 2
+    },
+    {
+      "id": "matrix/static/3",
+      "route": "/games/memory-matrix?spanTrail=1",
+      "gameLevel": 3
+    },
+    {
+      "id": "corsi/grid/1",
+      "route": "/games/corsi?spanTrail=1&layout=grid",
+      "gameLevel": 1
+    },
+    {
+      "id": "corsi/grid/2",
+      "route": "/games/corsi?spanTrail=1&layout=grid",
+      "gameLevel": 2
+    },
+    {
+      "id": "corsi/grid/3",
+      "route": "/games/corsi?spanTrail=1&layout=grid",
+      "gameLevel": 3
+    },
+    {
+      "id": "quick-count/grid/1",
+      "route": "/games/quick-count?spanTrail=1",
+      "gameLevel": 1
+    },
+    {
+      "id": "quick-count/grid/2",
+      "route": "/games/quick-count?spanTrail=1",
+      "gameLevel": 2
+    },
+    {
+      "id": "quick-count/grid/3",
+      "route": "/games/quick-count?spanTrail=1",
+      "gameLevel": 3
+    },
+    {
+      "id": "corsi/classic/1",
+      "route": "/games/corsi?spanTrail=1&layout=classic",
+      "gameLevel": 1
+    },
+    {
+      "id": "corsi/classic/2",
+      "route": "/games/corsi?spanTrail=1&layout=classic",
+      "gameLevel": 2
+    },
+    {
+      "id": "corsi/classic/3",
+      "route": "/games/corsi?spanTrail=1&layout=classic",
+      "gameLevel": 3
+    },
+    {
+      "id": "matrix/sequential/1",
+      "route": "/games/memory-matrix?spanTrail=1&mode=sequential",
+      "gameLevel": 1
+    },
+    {
+      "id": "matrix/sequential/2",
+      "route": "/games/memory-matrix?spanTrail=1&mode=sequential",
+      "gameLevel": 2
+    },
+    {
+      "id": "matrix/sequential/3",
+      "route": "/games/memory-matrix?spanTrail=1&mode=sequential",
+      "gameLevel": 3
+    },
+    {
+      "id": "spatial/reverse/1",
+      "route": "/games/spatial-span?spanTrail=1",
+      "gameLevel": 1
+    },
+    {
+      "id": "spatial/reverse/2",
+      "route": "/games/spatial-span?spanTrail=1",
+      "gameLevel": 2
+    },
+    {
+      "id": "spatial/reverse/3",
+      "route": "/games/spatial-span?spanTrail=1",
+      "gameLevel": 3
+    },
+    {
+      "id": "n-back/main/1",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 1
+    },
+    {
+      "id": "n-back/main/2",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 2
+    },
+    {
+      "id": "n-back/main/3",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 3
+    },
+    {
+      "id": "picture-pairs/pictures/2/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 1
+    },
+    {
+      "id": "picture-pairs/pictures/2/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 2
+    },
+    {
+      "id": "picture-pairs/pictures/2/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 3
+    },
+    {
+      "id": "matrix/static/4",
+      "route": "/games/memory-matrix?spanTrail=1",
+      "gameLevel": 4
+    },
+    {
+      "id": "matrix/static/6",
+      "route": "/games/memory-matrix?spanTrail=1",
+      "gameLevel": 6
+    },
+    {
+      "id": "matrix/static/11",
+      "route": "/games/memory-matrix?spanTrail=1",
+      "gameLevel": 11
+    },
+    {
+      "id": "picture-pairs/numbers/2/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 4
+    },
+    {
+      "id": "picture-pairs/numbers/2/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 5
+    },
+    {
+      "id": "picture-pairs/numbers/2/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 6
+    },
+    {
+      "id": "corsi/grid/4",
+      "route": "/games/corsi?spanTrail=1&layout=grid",
+      "gameLevel": 4
+    },
+    {
+      "id": "corsi/grid/6",
+      "route": "/games/corsi?spanTrail=1&layout=grid",
+      "gameLevel": 6
+    },
+    {
+      "id": "corsi/grid/7",
+      "route": "/games/corsi?spanTrail=1&layout=grid",
+      "gameLevel": 7
+    },
+    {
+      "id": "picture-pairs/icons/2/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 7
+    },
+    {
+      "id": "picture-pairs/icons/2/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 8
+    },
+    {
+      "id": "picture-pairs/icons/2/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 9
+    },
+    {
+      "id": "quick-count/grid/6",
+      "route": "/games/quick-count?spanTrail=1",
+      "gameLevel": 6
+    },
+    {
+      "id": "quick-count/grid/11",
+      "route": "/games/quick-count?spanTrail=1",
+      "gameLevel": 11
+    },
+    {
+      "id": "quick-count/grid/16",
+      "route": "/games/quick-count?spanTrail=1",
+      "gameLevel": 16
+    },
+    {
+      "id": "picture-pairs/letters/2/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 10
+    },
+    {
+      "id": "picture-pairs/letters/2/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 11
+    },
+    {
+      "id": "picture-pairs/letters/2/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 12
+    },
+    {
+      "id": "corsi/classic/4",
+      "route": "/games/corsi?spanTrail=1&layout=classic",
+      "gameLevel": 4
+    },
+    {
+      "id": "corsi/classic/6",
+      "route": "/games/corsi?spanTrail=1&layout=classic",
+      "gameLevel": 6
+    },
+    {
+      "id": "corsi/classic/7",
+      "route": "/games/corsi?spanTrail=1&layout=classic",
+      "gameLevel": 7
+    },
+    {
+      "id": "picture-pairs/dots/2/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 13
+    },
+    {
+      "id": "picture-pairs/dots/2/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 14
+    },
+    {
+      "id": "picture-pairs/dots/2/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 15
+    },
+    {
+      "id": "matrix/sequential/4",
+      "route": "/games/memory-matrix?spanTrail=1&mode=sequential",
+      "gameLevel": 4
+    },
+    {
+      "id": "matrix/sequential/6",
+      "route": "/games/memory-matrix?spanTrail=1&mode=sequential",
+      "gameLevel": 6
+    },
+    {
+      "id": "matrix/sequential/9",
+      "route": "/games/memory-matrix?spanTrail=1&mode=sequential",
+      "gameLevel": 9
+    },
+    {
+      "id": "picture-pairs/pictures/3/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 16
+    },
+    {
+      "id": "picture-pairs/pictures/3/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 17
+    },
+    {
+      "id": "picture-pairs/pictures/3/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 18
+    },
+    {
+      "id": "spatial/reverse/4",
+      "route": "/games/spatial-span?spanTrail=1",
+      "gameLevel": 4
+    },
+    {
+      "id": "spatial/reverse/6",
+      "route": "/games/spatial-span?spanTrail=1",
+      "gameLevel": 6
+    },
+    {
+      "id": "spatial/reverse/11",
+      "route": "/games/spatial-span?spanTrail=1",
+      "gameLevel": 11
+    },
+    {
+      "id": "picture-pairs/numbers/3/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 19
+    },
+    {
+      "id": "picture-pairs/numbers/3/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 20
+    },
+    {
+      "id": "picture-pairs/numbers/3/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 21
+    },
+    {
+      "id": "n-back/main/4",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 4
+    },
+    {
+      "id": "n-back/main/5",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 5
+    },
+    {
+      "id": "n-back/main/6",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 6
+    },
+    {
+      "id": "picture-pairs/icons/3/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 22
+    },
+    {
+      "id": "picture-pairs/icons/3/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 23
+    },
+    {
+      "id": "picture-pairs/icons/3/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 24
+    },
+    {
+      "id": "matrix/static/12",
+      "route": "/games/memory-matrix?spanTrail=1",
+      "gameLevel": 12
+    },
+    {
+      "id": "matrix/static/16",
+      "route": "/games/memory-matrix?spanTrail=1",
+      "gameLevel": 16
+    },
+    {
+      "id": "matrix/static/18",
+      "route": "/games/memory-matrix?spanTrail=1",
+      "gameLevel": 18
+    },
+    {
+      "id": "picture-pairs/letters/3/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 25
+    },
+    {
+      "id": "picture-pairs/letters/3/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 26
+    },
+    {
+      "id": "picture-pairs/letters/3/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 27
+    },
+    {
+      "id": "corsi/grid/9",
+      "route": "/games/corsi?spanTrail=1&layout=grid",
+      "gameLevel": 9
+    },
+    {
+      "id": "corsi/grid/10",
+      "route": "/games/corsi?spanTrail=1&layout=grid",
+      "gameLevel": 10
+    },
+    {
+      "id": "corsi/grid/12",
+      "route": "/games/corsi?spanTrail=1&layout=grid",
+      "gameLevel": 12
+    },
+    {
+      "id": "picture-pairs/dots/3/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 28
+    },
+    {
+      "id": "picture-pairs/dots/3/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 29
+    },
+    {
+      "id": "picture-pairs/dots/3/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 30
+    },
+    {
+      "id": "quick-count/grid/21",
+      "route": "/games/quick-count?spanTrail=1",
+      "gameLevel": 21
+    },
+    {
+      "id": "quick-count/grid/26",
+      "route": "/games/quick-count?spanTrail=1",
+      "gameLevel": 26
+    },
+    {
+      "id": "quick-count/grid/31",
+      "route": "/games/quick-count?spanTrail=1",
+      "gameLevel": 31
+    },
+    {
+      "id": "picture-pairs/pictures/4/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 31
+    },
+    {
+      "id": "picture-pairs/pictures/4/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 32
+    },
+    {
+      "id": "picture-pairs/pictures/4/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 33
+    },
+    {
+      "id": "corsi/classic/9",
+      "route": "/games/corsi?spanTrail=1&layout=classic",
+      "gameLevel": 9
+    },
+    {
+      "id": "corsi/classic/10",
+      "route": "/games/corsi?spanTrail=1&layout=classic",
+      "gameLevel": 10
+    },
+    {
+      "id": "corsi/classic/12",
+      "route": "/games/corsi?spanTrail=1&layout=classic",
+      "gameLevel": 12
+    },
+    {
+      "id": "picture-pairs/numbers/4/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 34
+    },
+    {
+      "id": "picture-pairs/numbers/4/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 35
+    },
+    {
+      "id": "picture-pairs/numbers/4/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 36
+    },
+    {
+      "id": "matrix/sequential/11",
+      "route": "/games/memory-matrix?spanTrail=1&mode=sequential",
+      "gameLevel": 11
+    },
+    {
+      "id": "matrix/sequential/15",
+      "route": "/games/memory-matrix?spanTrail=1&mode=sequential",
+      "gameLevel": 15
+    },
+    {
+      "id": "matrix/sequential/16",
+      "route": "/games/memory-matrix?spanTrail=1&mode=sequential",
+      "gameLevel": 16
+    },
+    {
+      "id": "picture-pairs/icons/4/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 37
+    },
+    {
+      "id": "picture-pairs/icons/4/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 38
+    },
+    {
+      "id": "picture-pairs/icons/4/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 39
+    },
+    {
+      "id": "spatial/reverse/12",
+      "route": "/games/spatial-span?spanTrail=1",
+      "gameLevel": 12
+    },
+    {
+      "id": "spatial/reverse/13",
+      "route": "/games/spatial-span?spanTrail=1",
+      "gameLevel": 13
+    },
+    {
+      "id": "spatial/reverse/14",
+      "route": "/games/spatial-span?spanTrail=1",
+      "gameLevel": 14
+    },
+    {
+      "id": "picture-pairs/letters/4/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 40
+    },
+    {
+      "id": "picture-pairs/letters/4/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 41
+    },
+    {
+      "id": "picture-pairs/letters/4/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 42
+    },
+    {
+      "id": "n-back/main/9",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 9
+    },
+    {
+      "id": "n-back/main/14",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 14
+    },
+    {
+      "id": "n-back/main/20",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 20
+    },
+    {
+      "id": "picture-pairs/dots/4/1",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 43
+    },
+    {
+      "id": "picture-pairs/dots/4/2",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 44
+    },
+    {
+      "id": "picture-pairs/dots/4/3",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 45
+    },
+    {
+      "id": "matrix/static/21",
+      "route": "/games/memory-matrix?spanTrail=1",
+      "gameLevel": 21
+    },
+    {
+      "id": "picture-pairs/numbers/2/4",
+      "route": "/games/picture-pairs?spanTrail=1",
+      "gameLevel": 46
+    },
+    {
+      "id": "targets/field/1",
+      "route": "/games/targets?spanTrail=1&mode=field",
+      "gameLevel": 1
+    },
+    {
+      "id": "targets/joker/1",
+      "route": "/games/targets?spanTrail=1&mode=joker",
+      "gameLevel": 1
+    }
+  ]
+}

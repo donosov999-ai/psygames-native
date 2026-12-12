@@ -2,7 +2,9 @@
 # From flutter/: a fast gate before the full widget suite.
 set -euo pipefail
 flutter test --reporter expanded \
+  test/game_clock_discipline_test.dart \
   test/trail_shell_outcomes_test.dart \
+  test/span_grid_trail_test.dart \
   test/attention_trail_screen_test.dart \
   test/attention_phased_restore_test.dart \
   test/attention_trail_risk_test.dart \

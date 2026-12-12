@@ -143,13 +143,30 @@ class AnswerFeedback {
 
   /// Отклик на ответ: подсветка, вибрация, звук; вернётся через [hold], когда подсветка снята.
   /// `right` — для игр, где «верно» не сводится к равенству (несколько верных вариантов).
-  Future<void> show(Object? picked, Object? correct, {bool? right}) async {
+  Future<void> show(Object? picked, Object? correct, {bool? right}) =>
+      _present(picked, correct, right: right);
+
+  /// Resume a previously emitted answer's visual hold without repeating its
+  /// sound or haptic. The game still owns and validates the saved answer.
+  Future<void> resumeVisual(Object? picked, Object? correct, Duration remaining,
+      {bool? right}) =>
+      _present(picked, correct, right: right, remaining: remaining);
+
+  Future<void> _present(Object? picked, Object? correct,
+      {bool? right, Duration? remaining}) async {
     if (_disposed) return;
     _cancelWait();
     final ok = right ?? picked == correct;
     final seq = ++_seq;
     final delivery = adapter.adapt((picked: picked, correct: correct, right: ok));
-    final timed = delivery.hold > Duration.zero;
+    final visibleFor = remaining != null && remaining < delivery.hold
+        ? remaining
+        : delivery.hold;
+    final timed = visibleFor > Duration.zero;
+    if (!timed && remaining != null) {
+      _clearVisuals();
+      return;
+    }
     final done = timed && delivery.blockInput ? Completer<void>() : null;
     _waiting = done;
     mark.value = delivery.choice;
@@ -160,10 +177,14 @@ class AnswerFeedback {
     } else if (identical(current.value, this)) {
       current.value = null;
     }
-    if (delivery.haptic) unawaited(ok ? _haptics.hit() : _haptics.miss());
-    if (delivery.sound) _audio.emit(ok ? GameSound.correct : GameSound.wrong, 'answer$seq');
+    if (remaining == null && delivery.haptic) {
+      unawaited(ok ? _haptics.hit() : _haptics.miss());
+    }
+    if (remaining == null && delivery.sound) {
+      _audio.emit(ok ? GameSound.correct : GameSound.wrong, 'answer$seq');
+    }
     if (!timed) return;
-    _timer = gameTimeout(delivery.hold, () {
+    _timer = gameTimeout(visibleFor, () {
       if (!_disposed && seq == _seq) _clearVisuals();
       _timer = null;
       if (identical(_waiting, done)) _waiting = null;

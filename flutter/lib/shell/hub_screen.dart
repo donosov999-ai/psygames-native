@@ -510,7 +510,9 @@ class _HubScreenState extends State<HubScreen> {
 
     final out = <HubCard>[];
     final seen = <String>{};
+    final nestedGames = bundle['nestedGameOwners'] as Map<String, dynamic>?;
     for (final e in items) {
+      if (nestedGames?.containsKey(_layoutRoute(e)) ?? false) continue;
       if (e is String) {
         final c = byRoute[e];
         if (c != null && seen.add(c.route)) out.add(c);

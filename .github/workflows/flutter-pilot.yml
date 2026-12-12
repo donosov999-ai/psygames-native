@@ -160,8 +160,10 @@ jobs:
       - name: Штатные уровни и тропа внимания совпадают
         run: bash tool/sync_attention_trail.sh --check
 
-      - name: Check Picture Pairs progression map
-        run: dart tool/sync_picture_pairs_progression.dart --check
+      - name: Check Picture Pairs and Memory Span progression maps
+        run: |
+          dart tool/sync_picture_pairs_progression.dart --check
+          dart tool/sync_span_trail.dart --check
       - name: Анализатор — чисто
         run: flutter analyze
       - name: Тропы — общий итог, диктор и переход

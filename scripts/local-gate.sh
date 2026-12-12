@@ -126,11 +126,14 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
   if has '^flutter/(lib/games/picture_pairs/|tool/sync_picture_pairs_progression\.dart)'; then
     step "Flutter: карта Парных картинок" flutter dart tool/sync_picture_pairs_progression.dart --check
   fi
+  if has '^flutter/(lib/games/(span_hub|corsi|memory_matrix|n_back|picture_pairs|quick_count|spatial_span|targets)/|assets/levels/span-trail\.json|tool/sync_span_trail\.dart)'; then
+    step "Flutter: карта Объёма памяти" flutter dart tool/sync_span_trail.dart --check
+  fi
   if has '^flutter/(assets/(levels/language-trail|vocab/language-trail-levels)\.json|tool/sync_language_trail)'; then
     step "Flutter: карта языковой тропы" flutter node tool/sync_language_trail.mjs --check
     step "Flutter: генератор языковой тропы" flutter node --test tool/sync_language_trail.test.mjs
   fi
-  if has '^flutter/(lib/(games|shell)/|assets/levels/[^/]+-(trail|ladder-transit)\.json|test/(attention_[^/]*|trail_shell_outcomes|language_trail|level_transition[^/]*|sudoku_resume|arcade_announcer|level_result|shared_outcome_policy|victory_style)_test\.dart|tool/check_trail_gamification\.sh)'; then
+  if has '^flutter/(lib/(games|shell)/|assets/levels/[^/]+-(trail|ladder-transit)\.json|test/(attention_[^/]*|span_grid_trail|spatial_(rotation|tatham|hub)_trail[^/]*|trail_shell_outcomes|language_trail|level_transition[^/]*|sudoku_resume|arcade_announcer|level_result|shared_outcome_policy|victory_style)_test\.dart|tool/check_trail_gamification\.sh)'; then
     step "Flutter: общие итоги и переходы троп" flutter bash tool/check_trail_gamification.sh
   fi
   if [ $FULL -eq 1 ]; then

@@ -82,7 +82,9 @@ const РЕЖИМЫ_НАБОРА = new Map((снимок.наборы ?? []).map(
 /** Экраны за карточкой: сам маршрут либо все режимы набора. */
 const ЭКРАНЫ = (путь) => {
   const режимы = РЕЖИМЫ_НАБОРА.get(путь);
-  return режимы && режимы.length ? режимы.map((м) => м.route) : [путь];
+  const маршруты = режимы && режимы.length ? режимы.map((м) => м.route) : [путь];
+  const nested = Object.entries(снимок.nestedGameOwners ?? {}).filter(([, owner]) => маршруты.includes(owner)).map(([mode]) => mode);
+  return [...new Set([...маршруты, ...nested])];
 };
 
 const строки = [];
@@ -204,8 +206,10 @@ for (const [id, пр] of Object.entries(файл.профили ?? {})) {
 
 const текст = строки.join('\n');
 writeFileSync(ГОТОВО, текст, 'utf8');
-mkdirSync(path.dirname(ОБСИДИАН), { recursive: true });
-writeFileSync(ОБСИДИАН, текст, 'utf8');
 console.log(`✅ ${path.relative(КОРЕНЬ, ГОТОВО)}`);
-console.log(`✅ ${ОБСИДИАН}`);
+if (!process.argv.includes('--repo-only')) {
+  mkdirSync(path.dirname(ОБСИДИАН), { recursive: true });
+  writeFileSync(ОБСИДИАН, текст, 'utf8');
+  console.log(`✅ ${ОБСИДИАН}`);
+}
 console.log(`   развилок ${Object.keys(ХАБЫ).length} · игр ${снимок.игры.length} · головоломок ${гдеРежим.size} · серий ${наборы.length}`);

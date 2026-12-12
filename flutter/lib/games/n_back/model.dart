@@ -1,5 +1,8 @@
 import 'dart:math';
 
+/// Standard levels selected for the shared memory trail.
+const nBackTrailLevels = [1, 2, 3, 4, 5, 6, 9, 14, 20];
+
 /// N-BACK — ПРАВИЛА, ГЕНЕРАТОР РЯДА И МЕРА РАЗЛИЧЕНИЯ d′.
 ///
 /// Перенос со сверкой: всё здесь — порт веба один к одному, и проба

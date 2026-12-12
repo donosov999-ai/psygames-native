@@ -55,6 +55,7 @@ function evalAfter(text, marker) {
 
 const table = evalAfter(src, 'export const HUB_CONTENTS');
 const out = { hubs: {}, meta: {}, source: 'frontend/src/constants/hubContents.ts' };
+out.nestedGameOwners = evalAfter(src, 'export const NESTED_GAME_OWNERS');
 out.movedOwners = JSON.parse(readFileSync(join(dirname(SRC), 'movedPuzzleHubs.json'), 'utf8'));
 for (const [game, owner] of Object.entries(out.movedOwners)) {
   const hubs = Object.entries(table).filter(([, cards]) => cards.some((card) => card.route === game));
@@ -123,6 +124,7 @@ try {
        */
       свой[route] = items
         .map((э) => {
+          if (out.nestedGameOwners[typeof э === 'string' ? э : э['маршрут']]) return null;
           if (typeof э === 'string') return заводскиеАдреса.has(э) ? э : null;
           const маршрут = э['маршрут'];
           if (!маршрут || !э['имя']) return null;

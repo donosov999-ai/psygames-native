@@ -63,10 +63,11 @@ Map<String, String> _declaredTargets() {
 void main() {
   for (final f in _files) {
     final name = f.uri.pathSegments.last;
-    // Some courses keep their own stable-ID state instead of launching each
-    // task in another route. They still present a confirmed shared outcome.
+    // Embedded courses still present a confirmed shared outcome even though
+    // they do not launch each task as another game route.
     final embeddedCourse = name == 'language-trail.json';
     final host = switch (name) {
+      'span-trail.json' => 'span_hub',
       'language-trail.json' => 'languages/trail',
       'spatial-trail.json' => 'spatial_hub',
       _ when name.startsWith('sudoku-') => 'sudoku',

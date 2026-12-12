@@ -193,6 +193,7 @@ class TargetsGame {
   TargetsGame({
     int startLevel = 1,
     this.mode = TargetsMode.field,
+    this.singleLevel = false,
     Random? rnd,
     int Function()? nowMs,
   })  : level = startLevel,
@@ -202,6 +203,7 @@ class TargetsGame {
   }
 
   final TargetsMode mode;
+  final bool singleLevel;
   final Random _rnd;
   final int Function() _now;
 
@@ -233,9 +235,11 @@ class TargetsGame {
 
   /// Стимул на экране и ещё не отвечен.
   bool get live => _live;
+  int get stimulusElapsedMs =>
+      (_now() - _shownAt).clamp(0, params.delayMs);
 
   /// Новый раунд. false — партия кончилась.
-  bool nextRound() {
+  bool nextRound({int elapsedMs = 0}) {
     if (over) return false;
     final r = buildRoundColors(
       numSquares: params.numSquares,
@@ -255,7 +259,7 @@ class TargetsGame {
     } else {
       shownNonTargets += 1;
     }
-    _shownAt = _now();
+    _shownAt = _now() - elapsedMs.clamp(0, params.delayMs);
     _live = true;
     return true;
   }
@@ -263,10 +267,10 @@ class TargetsGame {
   /// Нажатие. ⚠️ Тап засчитывается ТОЛЬКО пока стимул на экране и не отвечен:
   /// иначе тап в паузе между раундами читал бы исход ПРОШЛОГО раунда — фантомный
   /// «хит» с завышенным временем или потеря жизни ни за что.
-  TargetsOutcome? tap() {
+  TargetsOutcome? tap({int? elapsedMs}) {
     if (over || !_live) return null;
     _live = false;
-    final rt = _now() - _shownAt;
+    final rt = elapsedMs ?? _now() - _shownAt;
     if (current!.isTarget) {
       rts.add(rt);
       // Очки: чем быстрее внутри окна, тем больше; уровень входит квадратом.
@@ -304,7 +308,7 @@ class TargetsGame {
     if (over) return false;
     round += 1;
     if (round < roundsPerLevel) return false;
-    if (level >= targetsMaxLevel) {
+    if (singleLevel || level >= targetsMaxLevel) {
       over = true;
       return false;
     }
@@ -312,6 +316,27 @@ class TargetsGame {
     round = 0;
     lives += params.lifeBonus;
     return true;
+  }
+
+  /// Replay accepted inputs for a seeded trail task. Null is an elapsed
+  /// response window. The same seed regenerates the same prior circles.
+  TargetsOutcome? restoreTrailResponses(List<int?> responses, {bool feedbackPending = false}) {
+    if (!singleLevel || responses.length > roundsPerLevel ||
+        (!feedbackPending && responses.length == roundsPerLevel) ||
+        (feedbackPending && responses.isEmpty)) {
+      throw const FormatException('Invalid Targets trail checkpoint');
+    }
+    TargetsOutcome? result;
+    for (final (index, elapsed) in responses.indexed) {
+      if (!nextRound() ||
+          (elapsed != null && (elapsed < 0 || elapsed > params.delayMs))) {
+        throw const FormatException('Invalid Targets trail response');
+      }
+      result = elapsed == null ? timeout() : tap(elapsedMs: elapsed);
+      if (!feedbackPending || index < responses.length - 1) advance();
+      if (over) throw const FormatException('Targets trail checkpoint has finished');
+    }
+    return result;
   }
 
   int? get meanRtMs {

@@ -20,7 +20,7 @@
 import { PROFILES, isGameAllowed, filterAllowedGames } from '@/src/constants/profiles';
 import { ALL_PROFILES_ALL_GAMES } from '@/src/constants/accessPolicy';
 import { GAMES } from '@/src/constants/games';
-import { HUB_CONTENTS } from '@/src/constants/hubContents';
+import { HUB_CONTENTS, NESTED_GAME_OWNERS } from '@/src/constants/hubContents';
 import { GAME_SUITES, suiteEntryRoute } from '@/src/constants/gameSuites';
 import { NATIVE_ONLY_GAMES } from '@/src/constants/nativeOnlyGames';
 import { БЛОКИ_ГЛАВНОЙ } from '@/src/constants/homeBlocks';
@@ -304,6 +304,7 @@ describe('снимок состава для редактора плейлист
     })),
     замки: FEATURE_LADDER.map((з) => ({ key: з.key, level: з.level })),
     фигурки: FIGURES.map((ф) => ({ key: ф.key, at: ф.at, face: ф.face })),
+    nestedGameOwners: NESTED_GAME_OWNERS,
     хабы: Object.fromEntries(
       Object.entries(HUB_CONTENTS).map(([маршрут, карточки]) => [
         маршрут,
