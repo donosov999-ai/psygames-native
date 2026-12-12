@@ -80,6 +80,9 @@ function экраныХаба(хаб, глубина = 0) {
     const режимы = РЕЖИМЫ_НАБОРА.get(маршрут) ?? РЕЖИМЫ_НАБОРА.get(путь);
     if (режимы && режимы.length) вышло.push(...режимы);
     else вышло.push(маршрут);
+    for (const [mode, owner] of Object.entries(снимок.nestedGameOwners ?? {})) {
+      if (путь === owner || режимы?.includes(owner)) вышло.push(mode);
+    }
   }
   return [...new Set(вышло)];
 }

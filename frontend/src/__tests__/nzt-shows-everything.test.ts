@@ -13,7 +13,7 @@ import { PROFILES, filterAllowedGames } from '@/src/constants/profiles';
  * либо сама в каталоге, либо лежит внутри развилки, которая в каталоге есть И
  * которая на неё действительно ссылается (экран развилки, а не пометка в реестре).
  */
-import { HUB_CONTENTS } from '@/src/constants/hubContents';
+import { HUB_CONTENTS, NESTED_GAME_OWNERS } from '@/src/constants/hubContents';
 
 declare const __dirname: string;
 declare function require(m: string): any;
@@ -171,13 +171,19 @@ describe('профиль НЗТ-48 показывает всё', () => {
        */
       const вРеестре = (HUB_CONTENTS[родитель.route] ?? []).flatMap((к) => [к.route, к.route.split('?')[0]]) // Режимы одного экрана — карточки с `?mode=` (как у судоку): до игры доходят по ПУТИ, хвост запроса не в счёт (09.09.2026, spatial-lab).;
       const прямо = вРеестре.includes(g.route) || текст.includes(`'${g.route}'`);
+      const родительРежима = NESTED_GAME_OWNERS[g.route];
+      const черезИгру = !!родительРежима
+        && (вРеестре.includes(родительРежима) || текст.includes(`'${родительРежима}'`)
+          || соседиПоНабору(родительРежима).some((р) => вРеестре.includes(р) || текст.includes(`'${р}'`)))
+        && безКомментариев(fs.readFileSync(path.join(КОРЕНЬ, 'app' + родительРежима + '.tsx'), 'utf8'))
+          .includes(`'${g.route}'`);
       const черезНабор = !прямо && соседиПоНабору(g.route).some((сосед) => {
         if (сосед === g.route) return false;
         if (!вРеестре.includes(сосед) && !текст.includes(`'${сосед}'`)) return false;
         const экран = path.join(КОРЕНЬ, 'app' + сосед + '.tsx');
         return fs.existsSync(экран) && String(fs.readFileSync(экран, 'utf8')).includes('<GameSuiteSwitch');
       });
-      if (!прямо && !черезНабор) {
+      if (!прямо && !черезИгру && !черезНабор) {
         беспризорные.push(`${g.id} числится в ${g.mergedInto}, но ${родитель.route} на него не ссылается`);
       }
     }

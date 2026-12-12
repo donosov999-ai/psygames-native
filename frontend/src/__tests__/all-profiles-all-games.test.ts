@@ -6,7 +6,7 @@ import {
   isGameAllowed,
   profileWithAllGames,
 } from '@/src/constants/profiles';
-import { HUB_CONTENTS, visibleHubCards, установитьХабыИзФайла } from '@/src/constants/hubContents';
+import { HUB_CONTENTS, NESTED_GAME_OWNERS, visibleHubCards, установитьХабыИзФайла } from '@/src/constants/hubContents';
 import { GAME_SUITES } from '@/src/constants/gameSuites';
 
 declare const __dirname: string;
@@ -50,6 +50,10 @@ describe('временный полный каталог во всех проф�
             for (const mode of suite?.modes ?? []) reachable.add(mode.route);
           }
         }
+      }
+      for (const [mode, owner] of Object.entries(NESTED_GAME_OWNERS)) {
+        const ownerFile = path.resolve(__dirname, '../../app' + owner + '.tsx');
+        if (reachable.has(owner) && fs.readFileSync(ownerFile, 'utf8').includes(`'${mode}'`)) reachable.add(mode);
       }
       const missing = canonical.slice(0, 131).filter((row) => {
         if (reachable.has(row.route)) return false;

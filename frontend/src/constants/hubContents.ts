@@ -381,7 +381,6 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
      * счёт, по навыку вывод правила. Не сойдётся на замере — кандидат в «Судоку».
      */
     { route: '/games/pattern', icon: 'trending-up', nameKey: 'pattern', descKey: 'patternDesc' },
-    { route: '/games/quick-count', icon: 'eye', nameKey: 'quickCount', descKey: 'quickCountDesc' },
     { route: '/games/puzzles?mode=Mines', icon: 'warning', nameKey: 'puzzlesMines', descKey: 'puzzlesMinesDesc' },
     { route: '/games/puzzles?mode=Guess', icon: 'color-palette', nameKey: 'puzzlesGuess', descKey: 'puzzlesGuessDesc' },
   ],
@@ -489,6 +488,10 @@ export type ЭлементХаба = string | {
 
 const movedOwners: Readonly<Record<string, string>> = movedPuzzleHubs;
 
+export const NESTED_GAME_OWNERS: Readonly<Record<string, string>> = {
+  '/games/quick-count': '/games/corsi',
+};
+
 /** Saved playlists can still name a card under its former hub. Keep its
  * inclusion and descriptor, but never display it in both hubs. */
 function relocateSavedCards(
@@ -579,6 +582,8 @@ export function visibleHubCards(
   /* Порядок берётся из файла; карточка, которой нет в заводском реестре, просто
      не находится — придумать её файлом нельзя (см. шапку выше). */
   const разобрать = (э: ЭлементХаба): HubSubGame | undefined => {
+    const route = typeof э === 'string' ? э : э.маршрут;
+    if (NESTED_GAME_OWNERS[route]) return undefined;
     if (typeof э === 'string') return заводские.find((c) => c.route === э);
     return { route: э.маршрут, icon: (э.значок ?? 'extension-puzzle') as HubSubGame['icon'],
              nameKey: э.имя, descKey: э.описание ?? э.имя } as HubSubGame;
