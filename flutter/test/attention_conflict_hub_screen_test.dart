@@ -38,12 +38,12 @@ void main() {
 
   /// Состав — ожидание, а не источник: читать ассет в оконной пробе нельзя.
   const routes = [
-    '/games/stroop', '/games/flanker', '/games/cpt', '/games/targets', '/games/wcst',
+    '/games/stroop', '/games/flanker', '/games/cpt', '/games/wcst',
     '/games/inhibition', '/games/posner', '/games/prl',
     // 07.10.2026: переезды по решению Дениса 18.09 (задача 668bcc73): '/games/proofreading' уехала в «Поиск глазами».
   ];
 
-  testWidgets('🔴 развилка: заголовок, названия вместо ключей, значок «нативно», все восемь, возврат маршрута',
+  testWidgets('🔴 развилка: заголовок, названия вместо ключей, значок «нативно», все семь, возврат маршрута',
       (tester) async {
     Future<void> settle(Finder until) async {
       await tester.runAsync(() async {
@@ -65,7 +65,7 @@ void main() {
 
     // НАЗВАНИЯ, А НЕ КЛЮЧИ: ключ — тоже строка и проходит любую проверку
     // «карточка на месте». Сверка с переводом из того же словаря, что у экрана.
-    for (final k in ['suiteStroop', 'suiteArrows', 'suiteStream', 'targets', 'wcst']) {
+    for (final k in ['suiteStroop', 'suiteArrows', 'suiteStream', 'wcst']) {
       final name = L.t(k);
       expect(name, isNot(k), reason: 'ключ $k не переведён');
       // С 07.10 над карточками стоит поиск (решение Дениса 04.10, 99628ecf) — нижние за краем.
@@ -86,7 +86,7 @@ void main() {
     expect(find.byIcon(Icons.bolt), findsNWidgets(visible),
         reason: 'значок «нативно» у каждой видимой карточки');
 
-    // ВСЕ ДЕВЯТЬ — с прокруткой: последние за краем экрана.
+    // Все маршруты — с прокруткой: последние за краем экрана.
     for (final r in routes) {
       final card = find.byKey(ValueKey('hub-card-$r'));
       await tester.scrollUntilVisible(card, 120, scrollable: find.byType(Scrollable).first);
