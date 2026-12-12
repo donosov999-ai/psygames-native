@@ -14,6 +14,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
+import 'package:psygames_flutter/shell/resume_store.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -128,11 +129,20 @@ void main() {
     expect(s.recentOutcomes, [Outcome.assisted.name], reason: 'решатель = «с подсказкой», не победа');
     expect(s.adaptiveWins, 0, reason: 'счётчик побед генератора за разбор не растёт');
     expect(s.skillRating, 1200, reason: 'с подсказкой рейтинг не двигается (§8.4 эталона)');
-    // Изоляция: у генератора свои ключи, прописанный уровень только тот, что выше.
+    // У генератора свои ключи. Экран сохраняет только собственную
+    // доску ДО решателя и помечает эту попытку как разбор.
+    final snapshot = ResumeStore(state, 'puzzles_native_puzzles_solo', 1).peek();
+    expect(snapshot?['scope'], 'level:1');
+    expect(snapshot?['lesson'], isTrue);
+    final native = TathamEngine.open(libPath);
+    expect(native.restoreGame(native.indexOf('Solo'), snapshot!['snapshot'] as String),
+        isTrue);
+    expect(native.status, 0, reason: 'сохранена партия, а не готовое решение');
     final touched = state.snapshot().keys.where((k) => k.contains('puzzles_solo')).toSet();
     expect(touched.difference({
       'psygames_puzzles_solo_level_nzt48',
       'psygames_puzzles_solo_best_nzt48',
+      'psygames_resume_puzzles_native_puzzles_solo_nzt48',
       store.stateKey,
       store.shadowKey,
     }), isEmpty, reason: 'генератор тронул чужие ключи');
@@ -140,6 +150,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(retry, findsNothing);
     expect(state.get('psygames_puzzles_solo_level_nzt48'), '1');
+    expect(ResumeStore(state, 'puzzles_native_puzzles_solo', 1).peek(), isNull);
   });
 
   testWidgets('показ решения в зарядке не завершает шаг', (tester) async {

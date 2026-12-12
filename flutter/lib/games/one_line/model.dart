@@ -165,6 +165,41 @@ class OneLineGame {
 
   bool get isWon => passesDone == level.totalPasses;
 
+  Map<String, Object?> checkpoint() {
+    var start = current;
+    for (final id in trail.reversed) {
+      final edge = level.edgeById(id);
+      start = start == edge.a ? edge.b : edge.a;
+    }
+    return {'level': level.level, 'start': start, 'edges': trail.toList()};
+  }
+
+  static OneLineGame? fromCheckpoint(
+    OneLineLevel level,
+    Map<String, Object?>? snapshot,
+  ) {
+    if (snapshot?['level'] != level.level ||
+        snapshot?['edges'] is! List) {
+      return null;
+    }
+    final start = snapshot!['start'];
+    final edges = snapshot['edges'] as List;
+    final game = OneLineGame(level);
+    if (start == null && edges.isEmpty) return game;
+    if (!level.vertices.any((vertex) => vertex.id == start) ||
+        edges.length >= level.totalPasses) {
+      return null;
+    }
+    game.startAt(start as String);
+    for (final id in edges) {
+      if (id is! String || !level.edges.any((edge) => edge.id == id) ||
+          !game.walk(id)) {
+        return null;
+      }
+    }
+    return game;
+  }
+
   /// Проверка эталонного маршрута из данных: он обязан выигрывать уровень.
   static bool solutionWins(OneLineLevel level) {
     final g = OneLineGame(level);

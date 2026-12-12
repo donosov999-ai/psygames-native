@@ -101,6 +101,7 @@ _SpatialTask _parseGuestTask(Map<String, dynamic> row) {
     queryParameters: {
       ...uri.queryParameters,
       'level': '$level',
+      'spatialTask': id,
       if (row['seed'] case final seed?) 'seed': '$seed',
     },
   );

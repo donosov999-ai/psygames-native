@@ -2,16 +2,25 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../shell/game_colors.dart';
 import 'prism_net.dart';
 
-const _edge = Color(0xFF533D70);
-const _cap = Color(0xFFEDE0FA);
-const _side = Color(0xFFCAB6E5);
+typedef PrismPalette = ({Color edge, Color cap, Color side});
+
+PrismPalette prismPalette(BuildContext context) {
+  final colors = GameColors.of(context);
+  return (
+    edge: colors.onCell,
+    cap: Color.lerp(colors.cell, colors.selected, 0.08)!,
+    side: Color.lerp(colors.cell, colors.selected, 0.24)!,
+  );
+}
 
 void _face(
   Canvas canvas,
   List<Offset> points,
   Color fill,
+  Color edge,
   String mark,
   double em,
 ) {
@@ -20,7 +29,7 @@ void _face(
   canvas.drawPath(
     path,
     Paint()
-      ..color = _edge
+      ..color = edge
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9,
   );
@@ -28,7 +37,7 @@ void _face(
   final text = TextPainter(
     text: TextSpan(
       text: mark,
-      style: TextStyle(color: _edge, fontSize: em, fontWeight: FontWeight.w800),
+      style: TextStyle(color: edge, fontSize: em, fontWeight: FontWeight.w800),
     ),
     textDirection: TextDirection.ltr,
   )..layout();
@@ -37,9 +46,10 @@ void _face(
 
 /// A rectangular strip with regular polygon caps hinged to its long edges.
 class PrismNetPainter extends CustomPainter {
-  const PrismNetPainter(this.task);
+  const PrismNetPainter(this.task, this.palette);
 
   final PrismNetTask task;
+  final PrismPalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -69,7 +79,8 @@ class PrismNetPainter extends CustomPainter {
           left + Offset(unit, unit * stripHeight),
           left + Offset(0, unit * stripHeight),
         ],
-        _side,
+        palette.side,
+        palette.edge,
         task.band[i],
         em,
       );
@@ -92,7 +103,8 @@ class PrismNetPainter extends CustomPainter {
                   radius * unit,
                 ),
         ],
-        _cap,
+        palette.cap,
+        palette.edge,
         mark,
         em,
       );
@@ -103,13 +115,15 @@ class PrismNetPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(PrismNetPainter oldDelegate) => oldDelegate.task != task;
+  bool shouldRepaint(PrismNetPainter oldDelegate) =>
+      oldDelegate.task != task || oldDelegate.palette != palette;
 }
 
 class MarkedPrismPainter extends CustomPainter {
-  const MarkedPrismPainter(this.option);
+  const MarkedPrismPainter(this.option, this.palette);
 
   final PrismOption option;
+  final PrismPalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -131,7 +145,8 @@ class MarkedPrismPainter extends CustomPainter {
       _face(
         canvas,
         [a, b, b + depth, a + depth],
-        _side,
+        palette.side,
+        palette.edge,
         option.band[i],
         math.max(
           6.0,
@@ -139,10 +154,17 @@ class MarkedPrismPainter extends CustomPainter {
         ),
       );
     }
-    _face(canvas, points, _cap, option.cap, size.shortestSide * 0.22);
+    _face(
+      canvas,
+      points,
+      palette.cap,
+      palette.edge,
+      option.cap,
+      size.shortestSide * 0.22,
+    );
   }
 
   @override
   bool shouldRepaint(MarkedPrismPainter oldDelegate) =>
-      oldDelegate.option != option;
+      oldDelegate.option != option || oldDelegate.palette != palette;
 }

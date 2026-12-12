@@ -173,6 +173,44 @@ class DotsGame {
   bool get isWon =>
       paths.length == level.pairs.length && filledCells == level.playableCells;
 
+  Map<String, Object?> checkpoint() => {
+    'level': level.level,
+    'paths': {
+      for (final entry in paths.entries)
+        entry.key: [for (final cell in entry.value) [cell.row, cell.col]],
+    },
+  };
+
+  static DotsGame? fromCheckpoint(
+    DotsLevel level,
+    Map<String, Object?>? snapshot,
+  ) {
+    final paths = snapshot?['paths'];
+    if (snapshot?['level'] != level.level || paths is! Map ||
+        paths.length > level.pairs.length) {
+      return null;
+    }
+    final game = DotsGame(level);
+    for (final entry in paths.entries) {
+      final id = entry.key;
+      final row = entry.value;
+      if (id is! String || !level.pairs.any((pair) => pair.id == id) ||
+          row is! List || row.length > level.playableCells) {
+        return null;
+      }
+      final cells = <Cell>[];
+      for (final point in row) {
+        if (point case [final int row, final int col]) {
+          cells.add(Cell(row, col));
+        } else {
+          return null;
+        }
+      }
+      if (!game.drawPath(id, cells)) return null;
+    }
+    return game.isWon ? null : game;
+  }
+
   /// Проверка эталонного решения из данных: оно обязано выигрывать уровень.
   static bool solutionWins(DotsLevel level) {
     final g = DotsGame(level);

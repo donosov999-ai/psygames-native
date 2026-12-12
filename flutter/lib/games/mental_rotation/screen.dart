@@ -864,7 +864,7 @@ class _MentalRotationScreenState extends State<MentalRotationScreen> {
         edge: const Color(0xFF6D5587),
       ),
       NetOption o => MarkedCubePainter(o.faces),
-      PrismOption o => MarkedPrismPainter(o),
+      PrismOption o => MarkedPrismPainter(o, prismPalette(context)),
       ObliqueOption o => PolygonPainter(
         o.points,
         fill: const Color(0xFFCDBBE9),
@@ -1098,7 +1098,7 @@ class _TaskField extends StatelessWidget {
 
     return switch (t) {
       PrismNetTask n => card(
-        art(PrismNetPainter(n)),
+        art(PrismNetPainter(n, prismPalette(context))),
         label: prismFaceCount(n.faceCount),
         key: const Key('prism-net-reference'),
       ),

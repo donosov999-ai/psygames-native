@@ -9,7 +9,12 @@ import 'package:psygames_flutter/games/one_line/board.dart';
 import 'package:psygames_flutter/games/one_line/model.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail_progress.dart';
+import 'package:psygames_flutter/games/traffic_jam/model.dart';
+import 'package:psygames_flutter/games/traffic_jam/parking_art.dart';
+import 'package:psygames_flutter/games/traffic_jam/screen.dart';
+import 'package:psygames_flutter/games/trail_making/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
@@ -113,6 +118,157 @@ void main() {
     });
   }
 
+  testWidgets(
+    'Trail Making restores the same layout, progress and play clock',
+    (tester) async {
+      const id = 'trail-making/A/1';
+      const profile = 'spatial-trailmaking-return';
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': profile,
+        'psygames_trail_making_level_$profile': '5',
+        SpatialTrailProgress.key(profile): jsonEncode({'current': id}),
+      });
+      final previous = LevelTransition.resolve;
+      final oldWall = gameWallMs;
+      addTearDown(() {
+        LevelTransition.resolve = previous;
+        gameWallMs = oldWall;
+      });
+      var ms = gameWallMs();
+      gameWallMs = () => ms;
+      LevelTransition.resolve = (url) =>
+          HybridApp.native[HybridApp.routeOf(url)];
+      final state = await SharedState.open();
+      await tester.runAsync(() => L.load('ru'));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SpatialRotationTrail(state: state, includeTatham: true),
+        ),
+      );
+      final resume = find.byKey(const Key('rotation-trail-resume'));
+      final field = find.byKey(const Key('trail-canvas'));
+      Finder node(int index) => find.byKey(ValueKey('trail-node-$index'));
+      await _waitFor(tester, resume);
+      await tester.tap(resume);
+      await _waitFor(tester, field);
+      await tester.pumpAndSettle();
+      final count = find.byType(TrailNodeDot).evaluate().length;
+      final positions = [
+        for (var i = 0; i < count; i++) tester.getCenter(node(i)),
+      ];
+      ms += 2000;
+      await tester.tap(node(0));
+      await tester.tap(node(3)); // Wrong node: must also survive reopening.
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.widget<TrailNodeDot>(node(0)).done, isTrue);
+      Navigator.of(tester.element(field)).pop();
+      await tester.pumpAndSettle();
+      expect(SpatialTrailProgress.read(state, profile).stars, isEmpty);
+      final checkpoint = state.snapshot().entries.singleWhere(
+        (entry) => entry.key.startsWith('psygames_resume_spatial_guest_'),
+      );
+      final saved = (jsonDecode(checkpoint.value) as Map)['state'] as Map;
+      expect(saved['current'], 1);
+      expect(saved['errors'], 1);
+      expect(saved['played'], closeTo(2, 0.001));
+      ms += 60000; // Time away is not charged to the attempt.
+      await tester.tap(resume);
+      await _waitFor(tester, field);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TrailNodeDot>(node(0)).done, isTrue);
+      expect(tester.widget<TrailNodeDot>(node(1)).done, isFalse);
+      expect([
+        for (var i = 0; i < count; i++) tester.getCenter(node(i)),
+      ], positions);
+      for (var i = 1; i < count; i++) {
+        ms += 100;
+        await tester.tap(node(i));
+        await tester.pump();
+      }
+      for (var i = 0; i < 160; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      await tester.pumpAndSettle();
+      expect(SpatialTrailProgress.read(state, profile).stars, contains(id));
+      expect(state.get('psygames_trail_making_level_$profile'), '5');
+      expect(state.get(checkpoint.key), isNull);
+    },
+  );
+
+  testWidgets('Traffic Jam preserves position, undo and effort on the map', (
+    tester,
+  ) async {
+    const id = 'traffic-jam/tj-001';
+    const profile = 'spatial-traffic-return';
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': profile,
+      'psygames_traffic_jam_level_$profile': '5',
+      SpatialTrailProgress.key(profile): jsonEncode({'current': id}),
+    });
+    final previous = LevelTransition.resolve;
+    addTearDown(() => LevelTransition.resolve = previous);
+    LevelTransition.resolve = (url) => HybridApp.native[HybridApp.routeOf(url)];
+    final state = await SharedState.open();
+    final task = (await tester.runAsync(() async {
+      await L.load('ru');
+      return (await loadTrafficJamBank()).first;
+    }))!;
+    final solution = tjSolve(task.board);
+    expect(solution.length, greaterThan(1));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SpatialRotationTrail(state: state, includeTatham: true),
+      ),
+    );
+    final resume = find.byKey(const Key('rotation-trail-resume'));
+    final field = find.byKey(const Key('tj-board'));
+    Finder car(int index) => find.byKey(ValueKey('tj-car-$index'));
+    await _waitFor(tester, resume);
+    await tester.tap(resume);
+    await _waitFor(tester, field);
+    await tester.pumpAndSettle();
+    Future<void> move(TjBoard board, TjMove move) async {
+      final geometry = ParkingGeometry(tester.getSize(field).width);
+      final distance = (move.to - board.positions[move.car]) * geometry.cell;
+      final drag = distance + distance.sign * 16;
+      await tester.drag(
+        car(move.car),
+        board.cars[move.car].horizontal ? Offset(drag, 0) : Offset(0, drag),
+      );
+      await tester.pump();
+    }
+
+    final first = solution.first;
+    final before = tester.getCenter(car(first.car));
+    await move(task.board, first);
+    final after = tester.getCenter(car(first.car));
+    expect(after, isNot(before));
+    expect(find.text('1/${task.minMoves}'), findsOneWidget);
+    Navigator.of(tester.element(field)).pop();
+    await tester.pumpAndSettle();
+    expect(SpatialTrailProgress.read(state, profile).stars, isEmpty);
+    await tester.tap(resume);
+    await _waitFor(tester, field);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(car(first.car)), after);
+    expect(find.text('1/${task.minMoves}'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.undo));
+    await tester.pump();
+    expect(tester.getCenter(car(first.car)), before);
+    expect(find.text('2/${task.minMoves}'), findsOneWidget);
+    var board = task.board;
+    for (final step in solution) {
+      await move(board, step);
+      board = board.apply(step)!;
+    }
+    for (var i = 0; i < 160; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+    expect(SpatialTrailProgress.read(state, profile).stars, contains(id));
+    expect(state.get('psygames_traffic_jam_level_$profile'), '5');
+  });
+
   testWidgets('One Line opens the exact map board and wins through the shell', (
     tester,
   ) async {
@@ -154,13 +310,32 @@ void main() {
     final field = find.byType(OneLineBoard);
     await _waitFor(tester, field);
     await tester.pumpAndSettle();
-    final rect = tester.getRect(field);
-    final side = math.min(rect.height, rect.width) - 40;
-    final origin = rect.center - Offset(side / 2, side / 2);
-    for (final vertex in board.solutionVertexIds) {
+    Future<void> tapVertex(String vertex) async {
+      final rect = tester.getRect(field);
+      final side = math.min(rect.height, rect.width) - 40;
+      final origin = rect.center - Offset(side / 2, side / 2);
       final point = board.vertexById(vertex);
       await tester.tapAt(origin + Offset(point.x * side, point.y * side));
       await tester.pump();
+    }
+
+    for (final vertex in board.solutionVertexIds.take(3)) {
+      await tapVertex(vertex);
+    }
+    final oldLine = tester.widget<OneLineBoard>(field).game;
+    expect(oldLine.trail, board.solutionEdgeIds.take(2));
+    Navigator.of(tester.element(field)).pop();
+    await tester.pumpAndSettle();
+    expect(SpatialTrailProgress.read(state, profile).stars.keys, [earlier]);
+    await tester.tap(resume);
+    await _waitFor(tester, field);
+    await tester.pumpAndSettle();
+    final newLine = tester.widget<OneLineBoard>(field).game;
+    expect(newLine.trail, oldLine.trail);
+    expect(newLine.current, oldLine.current);
+    expect(newLine.used, oldLine.used);
+    for (final vertex in board.solutionVertexIds.skip(3)) {
+      await tapVertex(vertex);
     }
 
     expect(find.byType(LevelResult), findsWidgets);
@@ -185,5 +360,82 @@ void main() {
     expect(saved.stars[earlier], 3);
     expect(state.get('psygames_one_line_level_$profile'), '7');
     expect(state.get('psygames_one_line_stars_$profile'), '{"1":2}');
+    expect(
+      state.snapshot().keys.where(
+        (k) => k.startsWith('psygames_resume_spatial_guest_'),
+      ),
+      isEmpty,
+    );
+  });
+
+  testWidgets('Dots restores a hand-drawn path and completes the same board', (
+    tester,
+  ) async {
+    const id = 'dots-connect/flutter-pilot:1';
+    const profile = 'spatial-dots-return';
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': profile,
+      'psygames_dots_connect_level_$profile': '4',
+      SpatialTrailProgress.key(profile): jsonEncode({'current': id}),
+    });
+    final previous = LevelTransition.resolve;
+    addTearDown(() => LevelTransition.resolve = previous);
+    LevelTransition.resolve = (url) => HybridApp.native[HybridApp.routeOf(url)];
+    final state = await SharedState.open();
+    await tester.runAsync(() => L.load('ru'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SpatialRotationTrail(state: state, includeTatham: true),
+      ),
+    );
+    final resume = find.byKey(const Key('rotation-trail-resume'));
+    final field = find.byType(DotsBoard);
+    await _waitFor(tester, resume);
+    await tester.tap(resume);
+    await _waitFor(tester, field);
+    await tester.pumpAndSettle();
+    final solution = tester.widget<DotsBoard>(field).level.solution;
+    expect(solution.length, greaterThan(1));
+    Future<void> draw(String pair) async {
+      final view = tester.widget<DotsBoard>(field);
+      final rect = tester.getRect(field);
+      final size = math.min(rect.width, rect.height) - 16;
+      final cell = size / view.level.size;
+      final origin = rect.center - Offset(size / 2, size / 2);
+      final points = [
+        for (final step in solution[pair]!)
+          origin + Offset((step.col + 0.5) * cell, (step.row + 0.5) * cell),
+      ];
+      final gesture = await tester.startGesture(points.first);
+      await gesture.moveBy(Offset(cell * 0.3, 0));
+      for (final point in points.skip(1)) {
+        await gesture.moveTo(point);
+      }
+      await gesture.up();
+      await tester.pump();
+    }
+
+    await draw(solution.keys.first);
+    expect(tester.widget<DotsBoard>(field).game.paths, {
+      solution.keys.first: solution.values.first,
+    });
+    Navigator.of(tester.element(field)).pop();
+    await tester.pumpAndSettle();
+    expect(SpatialTrailProgress.read(state, profile).stars, isEmpty);
+    await tester.tap(resume);
+    await _waitFor(tester, field);
+    await tester.pumpAndSettle();
+    expect(tester.widget<DotsBoard>(field).game.paths, {
+      solution.keys.first: solution.values.first,
+    });
+    for (final pair in solution.keys.skip(1)) {
+      await draw(pair);
+    }
+    for (var i = 0; i < 160; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+    expect(SpatialTrailProgress.read(state, profile).stars[id], 3);
+    expect(state.get('psygames_dots_connect_level_$profile'), '4');
   });
 }
