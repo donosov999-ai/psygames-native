@@ -112,6 +112,7 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
      * дававшей второй вход, просто нет.
      */
     { route: '/games/picture-pairs', icon: 'copy', nameKey: 'picturePairs', descKey: 'picturePairsDesc' },
+    { route: '/games/targets', icon: 'locate', nameKey: 'targets', descKey: 'targetsDesc', typeKey: 'acTypeTargets' },
     { route: '/games/ospan', icon: 'calculator', nameKey: 'ospan', descKey: 'ospanDesc' },
     { route: '/games/mnemonics', icon: 'bulb', nameKey: 'mnemonics', descKey: 'mnemonicsDesc' },
   ],
@@ -157,9 +158,7 @@ export const HUB_CONTENTS: Record<string, HubSubGame[]> = {
     { route: '/games/stroop', icon: 'color-palette', nameKey: 'suiteStroop', descKey: 'suiteStroopDesc', suiteId: 'suite_stroop' },
     { route: '/games/flanker', icon: 'arrow-forward', nameKey: 'suiteArrows', descKey: 'suiteArrowsDesc', suiteId: 'suite_arrows' },
     { route: '/games/cpt', icon: 'timer', nameKey: 'suiteStream', descKey: 'suiteStreamDesc', suiteId: 'suite_stream' },
-    // Мишени и WCST остаются одиночными: у первой свой носитель (цветные объекты,
-    // а не стрелка), у второй правило не объявляется вовсе — сливать не с чем.
-    { route: '/games/targets', icon: 'locate', nameKey: 'targets', descKey: 'targetsDesc', typeKey: 'acTypeTargets' },
+    // У WCST правило не объявляется — сливать с другими пробами не нужно.
     { route: '/games/wcst', icon: 'grid', nameKey: 'wcst', descKey: 'wcstDesc', typeKey: 'acTypeWcst' },
     /**
      * 🔴 ЧЕТЫРЕ ПРИБАВЛЕНИЯ 12.09.2026 — расформированы развилки «Торможение» и

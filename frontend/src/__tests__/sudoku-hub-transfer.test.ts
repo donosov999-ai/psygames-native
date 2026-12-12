@@ -4,7 +4,7 @@ import movedOwners from '@/src/constants/movedPuzzleHubs.json';
 
 const sudoku = '/games/sudoku-hub';
 const counting = '/games/counting-hub';
-const moved = Object.keys(movedOwners);
+const moved = Object.entries(movedOwners).filter(([, owner]) => owner === sudoku).map(([route]) => route);
 const routes = (hub: string) => visibleHubCards(hub, new Set(['/games/puzzles']), (key) => key).map((card) => card.route);
 const address = (card: string | { маршрут: string }) => typeof card === 'string' ? card : card.маршрут;
 
