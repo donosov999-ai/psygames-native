@@ -110,7 +110,11 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
     _setupLevel = null;
     _modePractice = chosen != null && chosen > _ladder.best;
     if (chosen != null && !_modePractice) _ladder.selectForSetup(chosen);
-    _level = _modePractice ? chosen! : _ladder.level;
+    final spatialTrail = GamePreset.isTransit &&
+        GamePreset.str('ladderGame') == 'spatial_rotation_trail';
+    _level = spatialTrail
+        ? GamePreset.num('level', 1).clamp(1, trailLevels)
+        : (_modePractice ? chosen! : _ladder.level);
     final p = trailLevelParams(_level);
     if (GamePreset.isPreset) {
       // Шаг зарядки: вид и число узлов — из адреса, но не больше освоенного плюс шаг; лимита нет.
@@ -122,7 +126,8 @@ class _TrailMakingScreenState extends State<TrailMakingScreen> {
       _count = p.count;
       _timeLimit = p.timeLimitSec;
     }
-    _rnd = widget.random ?? math.Random();
+    _rnd = widget.random ??
+        (spatialTrail ? math.Random(GamePreset.num('seed', 1)) : math.Random());
     setState(() {
       _game = null; // раскладку поставит первый кадр партии — по полю, каким оно будет в игре
       _phase = TrailPhase.playing;

@@ -156,7 +156,9 @@ class _SpatialLabScreenState extends State<SpatialLabScreen> {
     // (`spatial-lab.tsx`) отдаёт `SpatialLab` готовый `preset={mode, level, seed}` и пропускает
     // настройку. До 08.10.2026 натив адрес не читал вовсе: карточка «Сеть труб» развилки
     // (`/games/spatial-lab?mode=net`) открывала «Поворот чисел», а шаг — экран настройки.
-    if (GamePreset.isPreset) {
+    if (GamePreset.isPreset ||
+        (GamePreset.isTransit &&
+            GamePreset.str('ladderGame') == 'spatial_rotation_trail')) {
       _request(
         GamePreset.num('level', 1).clamp(1, 50),
         seed: GamePreset.num('seed', 42).clamp(0, 0xffffffff),

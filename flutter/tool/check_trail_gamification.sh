@@ -8,6 +8,7 @@ flutter test --reporter expanded \
   test/sudoku_resume_test.dart \
   test/spatial_rotation_trail_test.dart \
   test/spatial_tatham_trail_test.dart \
+  test/spatial_hub_trail_screen_test.dart \
   test/arcade_announcer_test.dart \
   test/level_result_test.dart \
   test/shared_outcome_policy_test.dart \

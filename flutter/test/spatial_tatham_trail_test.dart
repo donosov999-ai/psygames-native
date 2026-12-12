@@ -88,6 +88,12 @@ void main() {
       final catalog = jsonDecode(
         File('assets/levels/spatial-trail.json').readAsStringSync(),
       ) as List;
+      final cards = jsonDecode(
+        File('assets/puzzles/modes.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final ordinaryCount = cards.values
+          .where((row) => row['hub'] == '/games/spatial-hub')
+          .fold<int>(0, (total, row) => total + (row['steps'] as List).length);
       final engine = TathamEngine.open(testPath);
       final modes = <String>{};
       var tested = 0;
@@ -123,7 +129,7 @@ void main() {
         modes.add(mode);
         tested++;
       }
-      expect(tested, greaterThanOrEqualTo(230));
+      expect(tested, ordinaryCount + 3);
       expect(modes, hasLength(17));
     },
   );

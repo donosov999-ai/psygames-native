@@ -19,19 +19,29 @@ import 'trail_progress.dart';
 class _SpatialTask {
   const _SpatialTask.rotation(this.rotation)
     : puzzle = null,
+      guest = null,
       route = '/games/mental-rotation';
-  const _SpatialTask.puzzle(this.puzzle, this.route) : rotation = null;
+  const _SpatialTask.puzzle(this.puzzle, this.route)
+    : rotation = null,
+      guest = null;
+  const _SpatialTask.guest(this.guest, this.route)
+    : rotation = null,
+      puzzle = null;
 
   final FixedRotationTask? rotation;
   final FixedPuzzleTask? puzzle;
+  final ({String id, int level, String track, String titleKey})? guest;
   final String route;
-  String get id => rotation?.id ?? puzzle!.id;
-  int get level => rotation?.level ?? puzzle!.level;
+  String get id => rotation?.id ?? puzzle?.id ?? guest!.id;
+  int get level => rotation?.level ?? puzzle?.level ?? guest!.level;
   int? get cubeCount => rotation?.cubeCount;
-  String get group => rotation?.kind.name ?? 'puzzle:${puzzle!.mode}';
-  String get title => rotation == null
-      ? PuzzleModes.all[puzzle!.mode]!.title
-      : kindWord(rotation!.kind);
+  String get group =>
+      rotation?.kind.name ?? guest?.track ?? 'puzzle:${puzzle!.mode}';
+  String get title {
+    if (rotation case final task?) return kindWord(task.kind);
+    if (guest case final task?) return L.t(task.titleKey);
+    return PuzzleModes.all[puzzle!.mode]!.title;
+  }
 
   Widget build(SharedState state) => rotation != null
       ? MentalRotationScreen(state: state, fixedTask: rotation)
@@ -67,8 +77,39 @@ Future<List<_SpatialTask>> _loadSpatialTrail({
               (throw FormatException('Unknown spatial task ${row['id']}')),
         )
       else if (includeTatham)
-        _parsePuzzleTask(row),
+        Uri.parse(row['route'] as String).path == '/games/puzzles'
+            ? _parsePuzzleTask(row)
+            : _parseGuestTask(row),
   ];
+}
+
+_SpatialTask _parseGuestTask(Map<String, dynamic> row) {
+  final uri = Uri.parse(row['route'] as String);
+  if (!const {
+    '/games/dots-connect',
+    '/games/one-line',
+    '/games/traffic-jam',
+    '/games/spatial-lab',
+    '/games/navigator',
+    '/games/trail-making',
+  }.contains(uri.path)) {
+    throw FormatException('Unknown spatial guest: ${row['id']}');
+  }
+  final id = row['id'] as String;
+  final level = row['level'] as int;
+  final address = uri.replace(
+    queryParameters: {
+      ...uri.queryParameters,
+      'level': '$level',
+      if (row['seed'] case final seed?) 'seed': '$seed',
+    },
+  );
+  return _SpatialTask.guest((
+    id: id,
+    level: level,
+    track: row['track'] as String,
+    titleKey: row['titleKey'] as String,
+  ), address.toString());
 }
 
 _SpatialTask _parsePuzzleTask(Map<String, dynamic> row) {
@@ -156,7 +197,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         state: widget.state,
         host: host,
         step: LadderTransit(game: entry.route, gameLevel: entry.level),
-        buildGuest: entry.build,
+        buildGuest: entry.guest == null ? entry.build : null,
       );
       if (outcome == TransitOutcome.passed ||
           outcome == TransitOutcome.passedAndPaused) {
@@ -204,6 +245,10 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
             ifAbsent: () => 1,
           );
         }
+        int displayPosition(_SpatialTask task) =>
+            widget.includeTatham && _group == null
+            ? (visible.indexOf(task) + 1)
+            : positions[task.id]!;
         final marker =
             visible.where((task) => task.id == current).firstOrNull ??
             visible.where((task) => !done.containsKey(task.id)).firstOrNull;
@@ -231,7 +276,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                 key: const Key('rotation-trail-resume'),
                 leading: const Icon(Icons.play_arrow),
                 title: Text(
-                  '${marker.title} · ${L.t('level')} ${positions[marker.id]}',
+                  '${marker.title} · ${L.t('level')} ${displayPosition(marker)}',
                 ),
                 onTap: () => _open(marker, visible),
               ),
@@ -245,7 +290,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                   return ListTile(
                     key: ValueKey(task.id),
                     title: Text(
-                      '${task.title} · ${L.t('level')} ${positions[task.id]}',
+                      '${task.title} · ${L.t('level')} ${displayPosition(task)}',
                     ),
                     subtitle: cubes == null
                         ? null

@@ -2,6 +2,7 @@
 /// in the spatial author’s ordinary-chain.json. Their seeds and level numbers
 /// are unchanged; opening them need not run the expensive generator again.
 const _slide8x6 = {
+  1956587472: 'w9md1ad1d1aw2d7d1d6ad1aw2ad1a2d1efewa2d1a2efew8,6,3,74',
   50: 'w9md1ad1a2w2d7d1ad1d8d8w2ad1d7d1aefewa4d1efew8,6,3,55',
   34: 'w9md1ad1ad1w2d7d1d7a3w2a2d7d1aefewad1a2d1efew8,6,3,61',
   52: 'w9md1ad1ad1w2d7d1a2d1aw2a4d1efewd8d8d8d1aefew8,6,3,70',
@@ -23,8 +24,13 @@ const _slide8x6 = {
 
 /// Upstream Tatham save format, with one initial game state and no moves.
 String? authoredSlideSnapshot(String params, int seed) {
-  if (params != '8x6u') return null;
-  final description = _slide8x6[seed];
+  final description = switch ((params, seed)) {
+    ('7x6m5', 1) => 'w8md1ae2w2d6d1d7e2w2ad1e3fewd6d1e3few7,5,3,2',
+    ('7x6m25', 1109544090) => 'w8md1ad1aw2d6d1a2d7w2a4efewd7d7ad7efew7,5,3,23',
+    ('7x6u', 2008404745) => 'w8md1ad1d1w2d6d1a2d1w2a4efewad1ad1efew7,5,3,34',
+    ('8x6u', _) => _slide8x6[seed],
+    _ => null,
+  };
   if (description == null) return null;
   return {
         'SAVEFILE': "Simon Tatham's Portable Puzzle Collection",
