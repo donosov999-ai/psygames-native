@@ -42,7 +42,7 @@ Map<String, String> _declaredTargets() {
     final doc = jsonDecode(file.readAsStringSync());
     final steps = switch (doc) {
       final List rows => rows,
-      final Map root => root['steps'],
+      final Map root => root['steps'] ?? root['stages'],
       _ => null,
     };
     if (steps is! List || steps.isEmpty) {
@@ -63,7 +63,11 @@ Map<String, String> _declaredTargets() {
 void main() {
   for (final f in _files) {
     final name = f.uri.pathSegments.last;
+    // Some courses keep their own stable-ID state instead of launching each
+    // task in another route. They still present a confirmed shared outcome.
+    final embeddedCourse = name == 'language-trail.json';
     final host = switch (name) {
+      'language-trail.json' => 'languages/trail',
       'spatial-trail.json' => 'spatial_hub',
       _ when name.startsWith('sudoku-') => 'sudoku',
       _ => name.replaceAll('.json', '').replaceAll('-', '_'),
@@ -73,7 +77,13 @@ void main() {
       expect(directory.existsSync(), isTrue, reason: 'Unregistered trail host: $host');
       final sources = directory.listSync(recursive: true).whereType<File>()
           .where((file) => file.path.endsWith('.dart'));
-      expect(sources.any((file) => file.readAsStringSync().contains('LevelTransition.play(')), isTrue,
+      final shared = sources.any((file) {
+        final source = file.readAsStringSync();
+        return embeddedCourse
+            ? source.contains('LevelResult.adapt(') && source.contains('RecordedLevelJourney(')
+            : source.contains('LevelTransition.play(');
+      });
+      expect(shared, isTrue,
           reason: 'The host must not implement its own guest outcome, voice or map navigation');
     });
   }

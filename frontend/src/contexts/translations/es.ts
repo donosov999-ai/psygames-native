@@ -2,6 +2,12 @@
 // 493 ключей, переведены с английской базы. Не править руками — регенерировать воркфлоу.
 // zh/hi — машинное качество, нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  "languageTrailLoadError": "No se pudo abrir la ruta.",
+  "languageTrailMarket": "Mercado",
+  "languageTrailResume": "Continuar",
+  "languageTrailSaveError": "No se pudo guardar el progreso. Inténtalo otra vez.",
+  "languageTrailSortHint": "Elige la categoría de la palabra.",
+  "languageTrailTranslation": "Pista: traducción",
   levelMapSectorCleared: "Sector superado",
   levelMapSectorNext: "Siguiente: {name}",
   sudokuTrailMeowdoku: "Miaudoku",

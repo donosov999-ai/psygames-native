@@ -1,6 +1,12 @@
 // AUTO-GENERATED translation overlay (ko). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать. Нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  "languageTrailLoadError": "단어 여정을 열 수 없습니다.",
+  "languageTrailMarket": "시장",
+  "languageTrailResume": "계속하기",
+  "languageTrailSaveError": "진행 상황을 저장할 수 없습니다. 다시 시도하세요.",
+  "languageTrailSortHint": "단어의 범주를 선택하세요.",
+  "languageTrailTranslation": "힌트: 번역",
   levelMapSectorCleared: "구역 완료",
   levelMapSectorNext: "다음: {name}",
   sudokuTrailMeowdoku: "먀우도쿠",
