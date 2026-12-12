@@ -3027,6 +3027,8 @@
 "tapNodeToReplay":"Tippe auf einen abgeschlossenen Knoten, um ihn zu wiederholen und mehr Sterne zu holen",
 "targets":"Ziele: Reaktion",
 "targetsDesc":"Auf farbige Objekte reagieren",
+"targetsGridFieldHint":"Finde zwei Formen mit gleicher Farbe und Zahl",
+"targetsGridJokerHint":"Finde ein Quadrat mit Farbe und Zahl des vorherigen Kreises",
 "targetsIntroDesc":"Reagiere auf farbige Objekte, die auf dem Bildschirm erscheinen. Trainiert die Reaktionsgeschwindigkeit und die Fähigkeit, schnell zu entscheiden.",
 "tathamColours":"{n} Farben",
 "tathamCross":"Kreuz {n}",

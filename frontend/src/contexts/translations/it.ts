@@ -1159,6 +1159,8 @@ const t: Record<string, string> = {
   "hint_set_rule": "Ogni attributo deve essere UGUALE su tutte e 3 oppure DIVERSO su tutte e 3",
   "hint_simon_color_rule": "🔵 → ⬅️ sinistra  ·  🔴 → ➡️ destra  (per colore, non per posizione)",
   "desc_targets": "Due oggetti dello stesso colore = bersaglio. Premi quando vedi un bersaglio.",
+  "targetsGridFieldHint": "Trova due figure con lo stesso colore e numero",
+  "targetsGridJokerHint": "Trova un quadrato con colore e numero del cerchio precedente",
   "hint_targets_field": "Campo: 2 figure su 3 dello stesso colore",
   "hint_targets_joker": "Jolly: colore del cerchio precedente = colore del quadrato",
   "label_ready": "Tutto pronto?",

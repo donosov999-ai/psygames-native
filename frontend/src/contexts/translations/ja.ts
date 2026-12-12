@@ -1927,6 +1927,8 @@ const t: Record<string, string> = {
   "towerHint": "移動元の杭、次に移動先の杭をタップ",
   "benefitCpt1": "持続的注意（見張り）",
   "benefitPrl1": "フィードバックによる学習（vmPFC）",
+  "targetsGridFieldHint": "色と数字が同じ図形を2つ見つける",
+  "targetsGridJokerHint": "前の円と色と数字が同じ四角を見つける",
   "hint_targets_field": "フィールド：3つのうち2つが同じ色",
   "benefitGoNoGo1": "自己制御と衝動をこらえる力",
   "benefitPairs1": "どこに何があったかを覚える",
