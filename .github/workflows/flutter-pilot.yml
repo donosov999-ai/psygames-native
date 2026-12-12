@@ -150,6 +150,8 @@ jobs:
 
       - name: Штатные уровни и тропа Судоку совпадают
         run: bash tool/sync_sudoku_trail.sh --check
+      - name: Штатные уровни и тропа внимания совпадают
+        run: bash tool/sync_attention_trail.sh --check
 
       - name: Анализатор — чисто
         run: flutter analyze

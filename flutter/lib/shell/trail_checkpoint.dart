@@ -20,17 +20,16 @@ class TrailCheckpoint {
     final id = GamePreset.str('trailTask');
     if (GamePreset.str('ladderGame') != host || id.isEmpty) return null;
     final key = base64Url.encode(utf8.encode(id)).replaceAll('=', '');
-    final seed = id.codeUnits.fold<int>(
-      7,
-      (hash, ch) => (hash * 31 + ch) & 0x7fffffff,
-    );
     return TrailCheckpoint._(
       state,
       state.activeProfile,
       ResumeStore(state, 'trail_${host}_$key', 1),
-      seed,
+      seedForTask(id),
     );
   }
+
+  static int seedForTask(String id) =>
+      id.codeUnits.fold<int>(7, (hash, ch) => (hash * 31 + ch) & 0x7fffffff);
 
   Map<String, Object?>? read() =>
       _state.activeProfile == _profile ? _store.peek() : null;

@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
+import '../../shell/phased_trail_flow.dart';
+import '../../shell/trail_checkpoint.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -16,6 +19,7 @@ import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 import 'words.dart';
 
 /// «Эмоциональный Струп» на Flutter: называть ЦВЕТ ЧЕРНИЛ, а слово мешает
@@ -52,7 +56,7 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
   EmoWords? _words;
   EmoPhase _phase = EmoPhase.ready;
   EmoOutcome? _flash;
-  Timer? _timer;
+  late final PhasedTrailFlow<EmoTrial> _flow;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -60,13 +64,23 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
   @override
   void initState() {
     super.initState();
+    _flow = PhasedTrailFlow(
+      TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      now: _now,
+      active: () => mounted && _phase == EmoPhase.playing,
+      render: () => setState(() {}),
+      onVisibleStimulus: () => measureStimulusFrame('Flutter/EmoStroop'),
+      onTimeout: (elapsed) => _after(_game!.timeout(), elapsedMs: elapsed),
+      onFinish: _finish,
+      encodeTrial: encodeEmoTrial,
+    );
     _ladder = LevelLadder(gameId: 'stroop_emotional', store: SharedLevelStore(widget.state));
     _boot();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _flow.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -80,21 +94,45 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
       _reset();
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (emoAutostart || GamePreset.autostart) _start();
+    if (emoAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  int _now() => widget.clock?.call() ?? gameNow();
+
+  bool _restoreTrail() {
+    final saved = _flow.read();
+    if (saved == null) return false;
+    final restored = restoreEmo(saved, _ladder.level, _words!.byValence, _now);
+    if (restored == null) return false;
+    setState(() {
+      _game = restored.game;
+      _phase = EmoPhase.playing;
+    });
+    _flow.reset(restored.game);
+    _flow.resume(restored.attempt);
+    return true;
   }
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
   void _reset() {
-    _timer?.cancel();
+    final seed = _flow.seed;
+    final level = _ladder.level;
+    final trials = GamePreset.isPreset ? GamePreset.num('trials', EmoLevel.of(level).trials) : null;
     _game = EmoStroopGame(
-      level: _ladder.level,
+      level: level,
       words: _words!.byValence,
-      nowMs: widget.clock,
+      nowMs: _now,
       rnd: widget.rnd,
       // Шаг зарядки задаёт длину партии, как веб (`isPreset ? num('trials', p.trials)`).
-      trialsOverride: GamePreset.isPreset ? GamePreset.num('trials', EmoLevel.of(_ladder.level).trials) : null,
+      trialsOverride: trials,
+      schedule: seed == null || _words!.isEmpty
+          ? null
+          : emoSchedule(level, trials ?? EmoLevel.of(level).trials, seed, _words!.byValence),
     );
+    _flow.reset(_game!);
     _phase = EmoPhase.ready;
     _flash = null;
     _passed = false;
@@ -102,12 +140,13 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
   }
 
   void _start() {
+    if (_words!.isEmpty) return;
     setState(() {
       _phase = EmoPhase.playing;
       _flash = null;
     });
     _game!.begin();
-    _nextTrial();
+    _flow.advance();
   }
 
   /// Название цвета словом — ключи ЛИТЕРАЛАМИ в каждой ветке.
@@ -147,50 +186,26 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
     ];
   }
 
-  void _nextTrial() {
-    final g = _game!;
-    _timer?.cancel();
-    if (!g.nextTrial()) {
-      _finish();
-      return;
-    }
-    setState(() {});
-    // Межстимульная пауза: на экране пусто, слово ещё не показано.
-    _timer = Timer(Duration(milliseconds: g.isiMs), () {
-      if (!mounted || _phase != EmoPhase.playing) return;
-      setState(g.showStimulus);
-      measureStimulusFrame('Flutter/EmoStroop');
-      _timer = Timer(Duration(milliseconds: g.params.answerWindowMs), () {
-        if (!mounted || _phase != EmoPhase.playing) return;
-        _after(g.timeout());
-      });
-    });
-  }
-
   void _answer(String color) {
-    final g = _game;
-    // `finished` — партия уже сдана в `_finish`, а фаза ещё «игра»: пока лестница пишет
-    // победу и открывается бой, последнее слово на экране, и нажатие сдало бы партию
-    // второй раз.
-    if (g == null || _phase != EmoPhase.playing || !g.stimulusShown || g.finished) return;
-    _after(g.answer(color));
+    if (!_flow.acceptsAnswer) return;
+    final elapsed = _flow.responseMs;
+    _after(_game!.answer(color, elapsedMs: elapsed), choice: color, elapsedMs: elapsed);
   }
 
-  void _after(EmoOutcome outcome) {
-    _timer?.cancel();
+  void _after(EmoOutcome outcome, {String? choice, required int elapsedMs}) {
     final right = outcome == EmoOutcome.hit;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     setState(() => _flash = outcome);
-    _timer = Timer(const Duration(milliseconds: emoFeedbackMs), () {
-      if (!mounted) return;
-      setState(() => _flash = null);
-      _nextTrial();
-    });
+    _flow.completeTrial(
+      choice: choice,
+      elapsedMs: elapsedMs,
+      feedbackMs: emoFeedbackMs,
+      clearFeedback: () => _flash = null,
+    );
   }
 
   Future<void> _finish() async {
     final g = _game!;
-    _timer?.cancel();
     final passed = g.accuracy >= emoPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
@@ -203,6 +218,7 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
     } else {
       await _ladder.fail();
     }
+    await _flow.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = EmoPhase.done;
@@ -219,8 +235,9 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
     if (g == null || w == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    if (w.isEmpty) return Scaffold(body: Center(child: Text(L.t('error'))));
     final home = showPersonalGameHome(_phase == EmoPhase.ready);
-    return GameShell(
+    final shell = GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('stroopEmotional'),
@@ -277,6 +294,7 @@ class _EmoStroopScreenState extends State<EmoStroopScreen> {
         ),
       toolbar: _phase == EmoPhase.playing ? _Answers(onPick: _answer) : null,
     );
+    return _flow.withDepartureSave(shell);
   }
 }
 
