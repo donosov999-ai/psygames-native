@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -21,6 +22,7 @@ import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/puzzle_solution_preview.dart';
+import '../../shell/resume_store.dart';
 import '../../shell/session_report.dart';
 import '../../shell/soft_entry.dart';
 import '../../shell/shared_level_store.dart';
@@ -28,12 +30,14 @@ import '../../shell/shared_state.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import 'engine.dart';
+import 'fixed_task.dart';
 import 'frame.dart';
 import 'recovery.dart';
 import 'lesson.dart';
 import 'mistakes.dart';
 import 'ladder.dart';
 import 'size_ladder.dart';
+import 'slide_fixed_boards.dart';
 import 'step_title.dart';
 import 'sprite_atlas.dart';
 import 'undead_glyph.dart';
@@ -56,6 +60,7 @@ class PuzzlesScreen extends StatefulWidget {
     required this.mode,
     this.libraryPath,
     this.seed,
+    this.fixedTask,
   });
 
   final SharedState state;
@@ -74,6 +79,7 @@ class PuzzlesScreen extends StatefulWidget {
   /// 1-2-3 на ступени 4 цвета × 3 места выигрывала партию в одном прогоне из 64 (плавающая
   /// guess_input_test, 08.10.2026). В игре — `null`, зерно от часов.
   final int? seed;
+  final FixedPuzzleTask? fixedTask;
 
   @override
   State<PuzzlesScreen> createState() => _PuzzlesScreenState();
@@ -85,7 +91,7 @@ class PuzzlesScreen extends StatefulWidget {
   static TathamEngine? debugEngine;
 }
 
-class _PuzzlesScreenState extends State<PuzzlesScreen> {
+class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserver {
   /// ⚠️ Карточка режима приходит ИЗ АССЕТА, а первый кадр рисуется раньше. Поле
   /// было `late` — и экран падал LateInitializationError на первом же кадре.
   /// Пусто значит «ещё грузится», и это честное состояние, а не сбой.
@@ -136,6 +142,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   /// Ступень, на которой розданы доска и партия: после победы лестница уже шагнула.
   int _dealLevel = 1;
   final _attemptTime = GameAttemptTime();
+  late final String _profile;
+  ResumeStore? _resume;
+  int? _lastSavedPos;
+  bool _lastSavedLesson = false;
+  bool _lastSavedSecond = false;
 
   /*
    * 🔴 ТЕНЬ ГЕНЕРАТОРА НА ВСЕ 42 РЕЖИМА (звено 2 цепочки генератора, задача 543d853c).
@@ -152,7 +163,14 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   @override
   void initState() {
     super.initState();
+    _profile = widget.state.activeProfile;
+    WidgetsBinding.instance.addObserver(this);
     _boot();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _saveResume(forceClock: true);
   }
 
   /// ⚠️ Карточки режимов теперь ГРУЗЯТСЯ (ассет, собранный из веб-моста), а не
@@ -188,7 +206,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       final sized = GamePreset.flag('puzzleSizeLadder') &&
           !GamePreset.isWarmup && !GamePreset.isTransit
           ? puzzleSizeLadder(_mode.engineName) : const <PuzzleStep>[];
-      final trailSteps = GamePreset.sudokuTrailIntro
+      final fixed = widget.fixedTask;
+      final trailSteps = fixed != null
+          ? [PuzzleStep('', fixed.params, const [], fixed.seed)]
+          : GamePreset.sudokuTrailIntro
           ? puzzleSizeLadder(_mode.engineName)
           : GamePreset.isTransit && GamePreset.flag('sudokuCountingTrail')
               ? sudokuCountingTrailSteps(_mode.engineName)
@@ -201,7 +222,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
         _gameIndex = index;
         _canSolve = engine.canSolve(index);
       });
-      _deal();
+      _deal(restore: true);
     } catch (e) {
       // ⚠️ Библиотеки может не быть (сборка под платформу — отдельная задача).
       // Тогда экран честно говорит об этом, а не показывает вечную загрузку.
@@ -218,6 +239,15 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
         ? trailSteps
         : _usingSizeLadder ? sized : resolveSteps(_mode, engine, index);
     _progressKey = sized.isEmpty ? _mode.levelKey : puzzleSizeLevelKey(_mode.levelKey);
+    final fixed = widget.fixedTask;
+    if (fixed != null && GamePreset.isTransit) {
+      final id = base64Url.encode(utf8.encode(fixed.id)).replaceAll('=', '');
+      _resume = ResumeStore(widget.state, 'puzzles_spatial_$id', 1);
+    } else if (!GamePreset.isWarmup && !GamePreset.isTransit && widget.seed == null) {
+      _resume = ResumeStore(widget.state, 'puzzles_native_$_progressKey', 1);
+    } else {
+      _resume = null;
+    }
     _genPool = trailSteps.isEmpty
         ? ladderPool(gameId: _progressKey, stepKeys: [for (final s in _steps) s.templateKey])
         : const [];
@@ -250,7 +280,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       useRegularLevelPreset();
       LevelLadder.newScreen();
       await _loadLadder(engine, _gameIndex);
-      if (mounted) _deal();
+      if (mounted) _deal(restore: true);
     } finally {
       _switchingTrack = false;
     }
@@ -293,7 +323,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (engine == null) return;
     final steps = _lessonSteps;
     if (steps.isEmpty) return;
-    if (_lessonRevealsMoves) LessonUsed.mark();
+    if (_lessonRevealsMoves) {
+      LessonUsed.mark();
+      _saveResume();
+    }
     final base = engine.draw();
     final surface = _surfaceColours(context);
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -330,7 +363,50 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (mounted) _refresh();
   }
 
-  void _deal() {
+  String get _resumeScope => widget.fixedTask?.id ?? 'level:$_dealLevel';
+
+  Map<String, Object?>? _readResume() =>
+      widget.state.activeProfile == _profile ? _resume?.peek() : null;
+
+  void _saveResume({bool forceClock = false}) {
+    final engine = _engine;
+    final resume = _resume;
+    if (engine == null || resume == null ||
+        widget.state.activeProfile != _profile || _pointer != null ||
+        _resultRecorded || _solverUsed) {
+      return;
+    }
+    final pos = engine.statePos;
+    final lesson = LessonUsed.inRound;
+    if ((pos <= _dealPos && _lastSavedPos == null && !lesson) ||
+        (!forceClock && pos == _lastSavedPos && lesson == _lastSavedLesson && _second == _lastSavedSecond)) {
+      return;
+    }
+    final native = engine.saveGame();
+    if (native == null) return;
+    _writeResume(resume, native, pos, lesson);
+  }
+
+  void _writeResume(ResumeStore resume, String native, int pos, bool lesson) {
+    _lastSavedPos = pos;
+    _lastSavedLesson = lesson;
+    _lastSavedSecond = _second;
+    unawaited(resume.save({
+      'scope': _resumeScope,
+      'snapshot': native,
+      'elapsedMs': _attemptTime.elapsedMs,
+      'lesson': lesson,
+      'second': _second,
+    }).onError((Object _, StackTrace _) {}));
+  }
+
+  void _clearResume() {
+    if (_readResume()?['scope'] == _resumeScope) {
+      unawaited(_resume!.clear().onError((Object _, StackTrace _) {}));
+    }
+  }
+
+  void _deal({bool restore = false}) {
     final engine = _engine;
     if (engine == null) return;
     _feedback.clear();
@@ -346,22 +422,45 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     _lost = false;
     _resultRecorded = false;
     _reviewAfterLoss = false;
-    _dealLevel = _ladder.level;
+    _dealLevel = widget.fixedTask?.level ?? _ladder.level;
+    _lastSavedPos = null;
+    if (!restore) _clearResume();
     _given = at < _genPool.length ? _genPool[at] : null;
     _eventId = '$_progressKey-${DateTime.now().microsecondsSinceEpoch}';
     // Шаг зарядки — не личная лестница человека: рейтинг на нём не учим (как и уровень).
     if (_given != null && !GamePreset.isPreset) {
       _shadow?.recordDeal(level: _dealLevel, given: _given!, pool: _genPool, mode: Leniency.normal);
     }
-    final ok = engine.start(_gameIndex, step.params, widget.seed ?? step.seed ?? DateTime.now().millisecondsSinceEpoch % 100000);
-    if (ok) _attemptTime.restart();
+    final saved = restore ? _readResume() : null;
+    final payload = saved?['snapshot'];
+    final time = saved?['elapsedMs'];
+    final resumed = saved?['scope'] == _resumeScope &&
+        payload is String && time is int && time >= 0 &&
+        engine.restoreGame(_gameIndex, payload);
+    final seed = widget.seed ?? step.seed;
+    final baked = _mode.engineName == 'Slide' && seed != null
+        ? authoredSlideSnapshot(step.params, seed)
+        : null;
+    final ok = resumed || (baked != null && engine.restoreGame(_gameIndex, baked)) || engine.start(
+      _gameIndex,
+      step.params,
+      seed ?? DateTime.now().millisecondsSinceEpoch % 100000,
+    );
+    if (ok) _attemptTime.restart(elapsedMs: resumed ? time : 0);
+    if (resumed) {
+      _lastSavedPos = engine.statePos;
+      _lastSavedLesson = saved?['lesson'] == true;
+      _lastSavedSecond = saved?['second'] == true;
+      _second = _lastSavedSecond;
+      if (_lastSavedLesson) LessonUsed.mark();
+    }
     _solution = ok && instantMistakeModes.contains(_mode.engineName)
         ? patternCells(solvedFrame(engine) ?? const [])
         : const {};
     // Новая доска — незаконченный жест прошлой не держит ввод: иначе следующее нажатие
     // отбрасывалось бы (`_press` ждёт `_pointer == null`).
     _pointer = null;
-    _dealPos = engine.statePos;
+    _dealPos = resumed ? 1 : engine.statePos;
     setState(() {
       _failure = ok ? null : L.f('puzzleErrBuild', {'params': step.params});
       _won = false;
@@ -447,6 +546,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   /// `puzzles`, режим, трудность `<режим>-<ступень>`, решатель в подробностях.
   void _finish({required bool won}) {
     _attemptTime.stop();
+    _clearResume();
     final timeSeconds = _attemptTime.seconds;
     // Плеер разбора и полный показ решения не один сценарий: полный показ
     // останавливает попытку до этой точки.
@@ -455,6 +555,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       'level': _dealLevel,
       'mode': _mode.engineName,
       'solver_used': false,
+      if (widget.fixedTask case final task?) 'trail_task': task.id,
     };
     final difficulty = '${_mode.engineName}-$_dealLevel';
     if (won) {
@@ -525,6 +626,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _saveResume(forceClock: true);
     _holdTimer?.cancel();
     unawaited(_feedback.dispose());
     for (final image in _sprites.values) {
@@ -646,6 +749,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     final accepted = engine.statePos != _gesturePos || engine.status != 0 || engine.draw().join('\n') != _gestureFrame;
     _refresh();
     _showAnswer(_moveRight(accepted, wrongBefore));
+    _saveResume();
   }
 
   void _answerAction(void Function(TathamEngine engine) action) {
@@ -658,6 +762,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     final accepted = engine.statePos != before || engine.status != 0 || engine.draw().join('\n') != frame;
     _refresh();
     _showAnswer(_moveRight(accepted, wrongBefore));
+    _saveResume();
   }
 
   /// Сколько клеток сейчас неверны — только у режимов с мгновенной ошибкой (`mistakes.dart`).
@@ -696,11 +801,15 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (_lost && _resultRecorded) _reviewAfterLoss = true;
     engine.undo();
     _refresh();
+    _saveResume();
   }
 
   void _solve() {
     final engine = _engine;
     if (engine == null || !_solutionAvailable || _won || _lost || _solverUsed) return;
+    final resume = widget.state.activeProfile == _profile ? _resume : null;
+    final before = resume == null ? null : engine.saveGame();
+    final beforePos = engine.statePos;
     if (!engine.solve()) {
       ScaffoldMessenger.maybeOf(context)
         ?..hideCurrentSnackBar()
@@ -709,6 +818,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     }
     _solverUsed = true;
     _ladder.showSolutionForReview();
+    if (resume != null && before != null) {
+      // Reopening never resumes at the solver's solved position, nor silently
+      // turns this same assisted attempt into a newly scoreable one.
+      _writeResume(resume, before, beforePos, true);
+    }
     _refresh();
     // Keep standalone analysis history but don't send a workout completion or
     // a transit outcome. In those modes the user can still play this step.
@@ -753,7 +867,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     if (_failure != null) {
       return Scaffold(body: Center(child: Text(_failure!)));
     }
-    if (_modeOrNull == null) {
+    if (_modeOrNull == null || _engine == null || _steps.isEmpty) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     // Ступень РАЗДАЧИ, а не лестницы: победа поднимает лестницу сразу, и шапка с выбором масштаба
@@ -807,7 +921,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       hud: [
         HudItem(
           label: L.t('puzzleHudLevel'),
-          value: '$_dealLevel/${_steps.length}',
+          value: widget.fixedTask == null ? '$_dealLevel/${_steps.length}' : '$_dealLevel',
           widthSample: '88/88',
           icon: Icons.trending_up,
           priority: HudPriority.essential,

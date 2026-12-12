@@ -21,6 +21,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import 'model.dart';
+import '../spatial_hub/trail_checkpoint.dart';
 import 'parking_art.dart';
 
 /// ЭКРАН «ОСВОБОДИ ПУТЬ» — развилка «Пространство», движок MindLab (решение Дениса
@@ -73,6 +74,7 @@ class TrafficJamPuzzle extends BoardPuzzle<TjBoard, TjMove> {
 
 class _TrafficJamScreenState extends State<TrafficJamScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
+  SpatialTrailCheckpoint? _trailCheckpoint;
   LevelLadder? _ladder;
   List<TjLevel> _bank = const [];
   TjLevel? _level;
@@ -82,6 +84,7 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
   int _levelNo = 1;
   TjBoard? _board;
   final List<TjBoard> _history = [];
+  final List<TjMove> _trailMoves = [];
   int _moves = 0;
   bool _won = false;
   bool _setupOpen = false;
@@ -94,6 +97,7 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
   @override
   void initState() {
     super.initState();
+    _trailCheckpoint = SpatialTrailCheckpoint.capture(widget.state);
     _boot();
   }
 
@@ -111,11 +115,14 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
       _bank = bank;
       _ladder = ladder;
       _setupOpen = showPersonalGameHome(true);
-      if (!_setupOpen) _dealAt(GamePreset.num('level', _selectedLevel).clamp(1, _bank.length));
+      if (!_setupOpen) {
+        _dealAt(GamePreset.num('level', _selectedLevel).clamp(1, _bank.length),
+            restore: true);
+      }
     });
   }
 
-  void _dealAt(int level) {
+  void _dealAt(int level, {bool restore = false}) {
     _attempt += 1;
     _ladder!.restoreAttemptLevel(level);
     _ladder!.startIndependentAttempt();
@@ -125,17 +132,60 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     _level = _bank[level - 1];
     _board = _level!.board;
     _history.clear();
+    _trailMoves.clear();
     _moves = 0;
     _won = false;
     _setupOpen = false;
     _settled = false;
     _countedWin = false;
+    if (!restore || !_restoreTrail()) _trailCheckpoint?.clear();
+  }
+
+  bool _restoreTrail() {
+    final snapshot = _trailCheckpoint?.read();
+    final moves = snapshot?['moves'];
+    final replay = snapshot?['replay'];
+    if (snapshot?['board'] != _level!.id || moves is! int ||
+        replay is! List || moves < replay.length ||
+        (moves - replay.length).isOdd) {
+      return false;
+    }
+    final history = <TjBoard>[];
+    final played = <TjMove>[];
+    var board = _level!.board;
+    for (final entry in replay) {
+      if (entry case [final int car, final int position]) {
+        final move = TjMove(car, position);
+        final after = board.apply(move);
+        if (after == null || after.solved) return false;
+        history.add(board);
+        played.add(move);
+        board = after;
+      } else {
+        return false;
+      }
+    }
+    _board = board;
+    _history.addAll(history);
+    _trailMoves.addAll(played);
+    _moves = moves;
+    if (snapshot?['lesson'] == true) LessonUsed.mark();
+    return true;
+  }
+
+  void _saveTrail() {
+    _trailCheckpoint?.write({
+      'board': _level!.id,
+      'moves': _moves,
+      'replay': [for (final move in _trailMoves) [move.car, move.to]],
+    });
   }
 
   Future<void> _move(int car, int to) async {
     final board = _board;
     if (board == null || _won) return;
-    final next = board.apply(TjMove(car, to));
+    final move = TjMove(car, to);
+    final next = board.apply(move);
     if (next == null) {
       unawaited(_answerFeedback.show('answer', null, right: false));
       return;
@@ -143,11 +193,17 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     unawaited(_answerFeedback.show('answer', 'answer'));
     setState(() {
       _history.add(board);
+      if (_trailCheckpoint != null) _trailMoves.add(move);
       _board = next;
       _moves += 1;
       _won = next.solved;
     });
-    if (next.solved) await _report();
+    if (next.solved) {
+      _trailCheckpoint?.clear();
+      await _report();
+    } else {
+      _saveTrail();
+    }
   }
 
   Future<void> _report() async {
@@ -178,8 +234,10 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
     if (_history.isEmpty || _won) return;
     setState(() {
       _board = _history.removeLast();
+      if (_trailMoves.isNotEmpty) _trailMoves.removeLast();
       _moves += 1; // откат — тоже ход: иначе «минимум» обходился бы откатами
     });
+    _saveTrail();
   }
 
   void _restart() => setState(() => _dealAt(_levelNo));
@@ -221,6 +279,7 @@ class _TrafficJamScreenState extends State<TrafficJamScreen> {
         ),
     ];
     LessonUsed.mark();
+    _saveTrail();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: L.t('trafficJam'),

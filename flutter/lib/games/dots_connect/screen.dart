@@ -15,6 +15,7 @@ import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/module_strings.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/trail_checkpoint.dart';
 import 'board.dart';
 import 'level_bank.dart';
 import 'model.dart';
@@ -31,6 +32,7 @@ class DotsConnectScreen extends StatefulWidget {
 
 class _DotsConnectScreenState extends State<DotsConnectScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
+  SpatialTrailCheckpoint? _trailCheckpoint;
   DotsLevelSet? _set;
   late LevelLadder _ladder;
 
@@ -50,6 +52,7 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
   @override
   void initState() {
     super.initState();
+    _trailCheckpoint = SpatialTrailCheckpoint.capture(widget.state);
     _ladder = LevelLadder(gameId: 'dots_connect', store: SharedLevelStore(widget.state));
     _boot();
   }
@@ -62,13 +65,19 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
     setState(() {
       _strings = strings;
       _set = set;
-      _game = DotsGame(set.byLevel(_playLevel));
+      final board = set.byLevel(_playLevel);
+      final snapshot = _trailCheckpoint?.read();
+      final resumed = DotsGame.fromCheckpoint(board, snapshot);
+      if (resumed == null) _trailCheckpoint?.clear();
+      if (resumed != null && snapshot?['lesson'] == true) LessonUsed.mark();
+      _game = resumed ?? DotsGame(board);
     });
   }
 
   void _restart() => setState(() {
         LessonUsed.reset();
         _ladder.startIndependentAttempt();
+        _trailCheckpoint?.clear();
         _countedWin = null;
         _playedAt = null;
         _game = DotsGame(_set!.byLevel(_playLevel));
@@ -92,17 +101,29 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
       preview.drawPath(e.key, e.value);
     }
     _ladder.showSolutionForReview();
+    _saveTrail(assisted: true);
     setState(() => _solutionPreview = preview);
   }
 
   void _check() {
     final game = _game;
-    if (_solutionPreview == null && game != null && game.isWon && !_won) {
+    if (_solutionPreview != null || game == null || _won) return;
+    if (game.isWon) {
+      _trailCheckpoint?.clear();
       setState(() {
         _playedAt = _playLevel;
         _won = true;
       });
       unawaited(_finish(game, _answerFeedback.show('answer', 'answer')));
+    } else {
+      _saveTrail();
+    }
+  }
+
+  void _saveTrail({bool assisted = false}) {
+    final game = _game;
+    if (game != null && !game.isWon) {
+      _trailCheckpoint?.write(game.checkpoint(), assisted: assisted);
     }
   }
 
@@ -125,6 +146,7 @@ class _DotsConnectScreenState extends State<DotsConnectScreen> {
     final steps = [for (final id in order) LessonStep(payload: id)];
     if (steps.isEmpty) return;
     LessonUsed.mark();
+    _saveTrail();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: _title,

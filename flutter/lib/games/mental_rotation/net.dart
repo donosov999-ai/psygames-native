@@ -262,7 +262,7 @@ class NetTask implements MentalRotationTask {
   final int correctIdx;
 }
 
-NetTask buildNetTask(int optionCount, Rng rng) {
+NetTask buildNetTask(int optionCount, Rng rng, {bool swapsOnly = false}) {
   final net = pick(rng, cubeNets);
   final marks = shuffle(rng, faceMarks);
   final assembled = assembleNet(net, marks);
@@ -290,7 +290,7 @@ NetTask buildNetTask(int optionCount, Rng rng) {
     return false;
   }
 
-  addFrom(mirrorCube(cube), NetFlaw.mirror);
+  if (!swapsOnly) addFrom(mirrorCube(cube), NetFlaw.mirror);
   for (final pair in shuffle(rng, adjacentPairs())) {
     if (options.length >= optionCount) break;
     addFrom(swapFaces(cube, pair[0], pair[1]), NetFlaw.swap);

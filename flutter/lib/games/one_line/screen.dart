@@ -17,6 +17,7 @@ import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
+import '../spatial_hub/trail_checkpoint.dart';
 import 'board.dart';
 import 'model.dart';
 
@@ -36,6 +37,7 @@ class OneLineScreen extends StatefulWidget {
 
 class _OneLineScreenState extends State<OneLineScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
+  SpatialTrailCheckpoint? _trailCheckpoint;
   OneLineLevelSet? _set;
   late LevelLadder _ladder;
 
@@ -54,6 +56,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
   @override
   void initState() {
     super.initState();
+    _trailCheckpoint = SpatialTrailCheckpoint.capture(widget.state);
     _boot();
   }
 
@@ -68,17 +71,22 @@ class _OneLineScreenState extends State<OneLineScreen> {
     setState(() {
       _set = set;
       _setupOpen = showPersonalGameHome(true);
-      if (!_setupOpen) _dealAt(_playLevel);
+      if (!_setupOpen) _dealAt(_playLevel, restore: true);
     });
   }
 
-  void _dealAt(int level) {
+  void _dealAt(int level, {bool restore = false}) {
     LessonUsed.reset();
     _ladder.startIndependentAttempt();
     _ladder.restoreAttemptLevel(level);
     _answerFeedback.clear();
     _deal += 1;
-    _game = OneLineGame(_set!.byLevel(level));
+    final board = _set!.byLevel(level);
+    final snapshot = restore ? _trailCheckpoint?.read() : null;
+    final resumed = OneLineGame.fromCheckpoint(board, snapshot);
+    if (resumed == null) _trailCheckpoint?.clear();
+    if (resumed != null && snapshot?['lesson'] == true) LessonUsed.mark();
+    _game = resumed ?? OneLineGame(board);
     _solutionPreview = null;
     _setupOpen = false;
     _won = false;
@@ -88,6 +96,13 @@ class _OneLineScreenState extends State<OneLineScreen> {
   }
 
   void _restart() => setState(() => _dealAt(_game!.level.level));
+
+  void _saveTrail({bool assisted = false}) {
+    final game = _game;
+    if (game != null && !game.isWon) {
+      _trailCheckpoint?.write(game.checkpoint(), assisted: assisted);
+    }
+  }
 
   void _next() {
     if (!_won || !_settled) return;
@@ -113,11 +128,17 @@ class _OneLineScreenState extends State<OneLineScreen> {
       preview.walk(id);
     }
     _ladder.showSolutionForReview();
+    _saveTrail(assisted: true);
     setState(() => _solutionPreview = preview);
   }
 
   Future<void> _check() async {
-    if (_solutionPreview != null || !_game!.isWon || _claimed || isGameHeld()) return;
+    if (_solutionPreview != null || _claimed || isGameHeld()) return;
+    if (!_game!.isWon) {
+      _saveTrail();
+      return;
+    }
+    _trailCheckpoint?.clear();
     final deal = _deal;
     _claimed = true;
     unawaited(_answerFeedback.show('answer', 'answer'));
@@ -150,6 +171,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
     if (lvl == null || lvl.solutionEdgeIds.isEmpty) return;
     final steps = [for (final id in lvl.solutionEdgeIds) LessonStep(payload: id)];
     LessonUsed.mark();
+    _saveTrail();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LessonPlayerScreen(
         title: _title,
@@ -299,6 +321,7 @@ class _OneLineScreenState extends State<OneLineScreen> {
           onPressed: _claimed || preview != null || game.trail.isEmpty ? null : () => setState(() {
             game.undo();
             _won = game.isWon;
+            _saveTrail();
           }),
         ),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),

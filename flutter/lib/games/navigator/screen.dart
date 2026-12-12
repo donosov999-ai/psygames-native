@@ -8,6 +8,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/direction_pad.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/js_compat.dart';
@@ -19,6 +20,7 @@ import '../../shell/level_result.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../spatial_hub/trail_checkpoint.dart';
 import 'board.dart';
 import 'generator.dart';
 import 'geometry.dart';
@@ -59,6 +61,7 @@ class NavigatorScreen extends StatefulWidget {
 
 class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingObserver {
   late final _answerFeedback = AnswerFeedback(widget.state);
+  SpatialTrailCheckpoint? _trailCheckpoint;
   late final LevelLadder _ladder =
       LevelLadder(gameId: 'navigator', store: SharedLevelStore(widget.state), maxLevel: navigatorLevels);
   final Stopwatch _clock = Stopwatch()..start();
@@ -76,17 +79,20 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
   bool _modePractice = false;
   NavigatorSession? _setupExample;
 
-  num _now() => widget.now?.call() ?? _clock.elapsedMicroseconds / 1000;
+  num _now() => widget.now?.call() ??
+      (_trailCheckpoint == null ? _clock.elapsedMicroseconds / 1000 : gameNow());
 
   @override
   void initState() {
     super.initState();
+    _trailCheckpoint = SpatialTrailCheckpoint.capture(widget.state);
     WidgetsBinding.instance.addObserver(this);
     _boot();
   }
 
   @override
   void dispose() {
+    _saveTrail();
     WidgetsBinding.instance.removeObserver(this);
     _keys.dispose();
     unawaited(_answerFeedback.dispose());
@@ -107,9 +113,20 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
       _s = strings;
       _deal();
       if (GamePreset.autostart) {
-        _session = startNavigatorRound(_session!, _now());
+        final saved = _trailCheckpoint?.read();
+        final resumed = restoreNavigatorCheckpoint(_session!, saved, _now());
+        if (resumed == null) _trailCheckpoint?.clear();
+        if (resumed != null && saved?['lesson'] == true) LessonUsed.mark();
+        _session = resumed ?? startNavigatorRound(_session!, _now());
       }
     });
+  }
+
+  void _saveTrail() {
+    final session = _session;
+    if (_trailCheckpoint == null || session == null || _reported) return;
+    final snapshot = navigatorCheckpoint(session, _now());
+    if (snapshot != null) _trailCheckpoint!.write(snapshot);
   }
 
   /// Новая партия на текущем уровне. Уровень из шага зарядки важнее сохранённого.
@@ -147,7 +164,10 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
     final result = next.result;
     if (next.phase == NavigatorPhase.result && result != null && !_reported) {
       _reported = true;
+      _trailCheckpoint?.clear();
       unawaited(_report(next, result));
+    } else {
+      _saveTrail();
     }
   }
 
@@ -172,6 +192,8 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
   }
 
   void _restart() {
+    _trailCheckpoint?.clear();
+    if (_trailCheckpoint != null) LessonUsed.reset();
     _reported = false;
     _passed = false;
     _settled = false;
@@ -227,7 +249,12 @@ class _NavigatorScreenState extends State<NavigatorScreen> with WidgetsBindingOb
             : null,
         directionControls: directions,
         profilePlaySurface: true,
-        onLesson: () => openDemoLesson(context, title: L.t('navigator'), trials: navigatorLessonTrials(s)),
+        onLesson: () async {
+          final lesson = openDemoLesson(context, title: L.t('navigator'),
+              trials: navigatorLessonTrials(s));
+          _saveTrail();
+          await lesson;
+        },
         hud: [HudItem(label: L.t('level'), value: '${setup ? (_setupLevel ?? _level) : _level}', icon: Icons.flag_outlined)],
         field: (context, h) => AnswerMark(
           feedback: _answerFeedback,

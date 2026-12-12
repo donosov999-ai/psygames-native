@@ -24,6 +24,7 @@ import 'levels.dart';
 import 'net.dart';
 import 'oblique.dart';
 import 'pieces.dart';
+import 'prism_net.dart';
 import 'projection.dart';
 import 'rotation.dart';
 import 'same.dart';
@@ -32,11 +33,23 @@ import 'task.dart';
 import 'viewpoint.dart';
 
 ModuleStrings _words = ModuleStrings.empty;
+ModuleStrings _trailWords = ModuleStrings.empty;
 
 /// Словарь модуля для текущего языка приложения. Звать при входе на экран и после смены языка.
 Future<void> loadMentalRotationWords({AssetBundle? bundle}) async {
-  _words = await ModuleStrings.load('mental-rotation', bundle: bundle);
+  final words = await Future.wait([
+    ModuleStrings.load('mental-rotation', bundle: bundle),
+    ModuleStrings.load('mental-rotation-trail', bundle: bundle),
+  ]);
+  _words = words[0];
+  _trailWords = words[1];
 }
+
+String prismPrompt() => _trailWords.t('prismPrompt');
+
+String prismReview() => _trailWords.t('prismReview');
+
+String prismFaceCount(int n) => _trailWords.fill('prismFaces', {'n': n});
 
 /// Слово модуля по ключу — для подписей экрана, которых нет среди функций ниже.
 String mrWord(String key) => _words.t(key);
@@ -144,6 +157,7 @@ String flawNote(Object option, {required bool oblique}) {
     };
   }
   // «Развёртка»: подделка — зеркальная сборка или куб с переставленными гранями.
+  if (option is PrismOption) return option.isMatch ? w('optionCorrect') : w('optionSwap');
   if (option is NetOption) {
     return switch (option.flaw) {
       NetFlaw.none => w('optionCorrect'),
