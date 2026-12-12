@@ -6,17 +6,21 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/attention_game_flow.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/reaction_answer.dart';
 import '../../shell/tap_latency.dart' show measureStimulusFrame;
+import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 /// Поля партии для «Оценки» — как веб (`flanker.tsx`, saveSession details). Домен
 /// «Тормозный контроль» читает `flanker_effect_ms` (норма 70±30); без ключа домен у
@@ -69,13 +73,20 @@ class FlankerScreen extends StatefulWidget {
   State<FlankerScreen> createState() => _FlankerScreenState();
 }
 
-class _FlankerScreenState extends State<FlankerScreen> {
+class _FlankerScreenState extends State<FlankerScreen>
+    with WidgetsBindingObserver {
   late LevelLadder _ladder;
   late final _feedback = AnswerFeedback(widget.state);
   FlankerGame? _game;
   FlankerPhase _phase = FlankerPhase.ready;
   FlankerOutcome? _flash;
-  Timer? _timer;
+  GameTimer? _timer;
+  TrailCheckpoint? _trail;
+  final _answers = <TimedTrailAnswer>[];
+  var _trialPhase = FlankerTrailPhase.between;
+  int _phaseAt = 0;
+  bool _leaving = false;
+  bool _finishing = false;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -83,6 +94,8 @@ class _FlankerScreenState extends State<FlankerScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _trail = TrailCheckpoint.current(widget.state, host: 'attention_trail');
     _ladder = LevelLadder(
       gameId: 'flanker',
       store: SharedLevelStore(widget.state),
@@ -92,7 +105,8 @@ class _FlankerScreenState extends State<FlankerScreen> {
 
   @override
   void dispose() {
-    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _sealDeparture();
     unawaited(_feedback.dispose());
     super.dispose();
   }
@@ -102,7 +116,60 @@ class _FlankerScreenState extends State<FlankerScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (flankerAutostart || GamePreset.autostart) _start();
+    if (flankerAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  int _now() => widget.clock?.call() ?? gameNow();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _flushTrail();
+  }
+
+  void _flushTrail() {
+    final trail = _trail;
+    final game = _game;
+    if (trail == null || game == null || _leaving || _finishing ||
+        _phase != FlankerPhase.playing || game.finished) {
+      return;
+    }
+    final limit = switch (_trialPhase) {
+      FlankerTrailPhase.between => 0,
+      FlankerTrailPhase.fixation => game.preDelayMs,
+      FlankerTrailPhase.stimulus => game.params.windowMs,
+    };
+    unawaited(trail.save(snapshotFlanker(
+      game, _answers,
+      phase: _trialPhase,
+      phaseMs: (_now() - _phaseAt).clamp(0, limit),
+      usedLesson: LessonUsed.inRound,
+    )).onError((Object _, StackTrace _) {}));
+  }
+
+  void _sealDeparture() {
+    if (_leaving) return;
+    _flushTrail();
+    _leaving = true;
+    _timer?.cancel();
+  }
+
+  bool _restoreTrail() {
+    final saved = _trail?.read();
+    if (saved == null) return false;
+    final attempt = restoreFlanker(
+      saved, level: _ladder.level, trials: _game!.trialsTotal, now: _now,
+    );
+    if (attempt == null) return false;
+    if (attempt.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = attempt.game;
+      _answers.addAll(attempt.answers);
+      _phase = FlankerPhase.playing;
+    });
+    _nextTrial(phase: attempt.phase, elapsedMs: attempt.phaseMs);
+    return true;
   }
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
@@ -110,13 +177,21 @@ class _FlankerScreenState extends State<FlankerScreen> {
   void _reset() {
     _timer?.cancel();
     _feedback.clear();
+    _answers.clear();
+    _trialPhase = FlankerTrailPhase.between;
+    _finishing = false;
     // Шаг «Оценки» и зарядки задаёт длину партии, как в вебе (`num('trials', 20)`): норма
     // домена снята в условиях шага, а не уровня.
+    final level = _ladder.level;
+    final trials = GamePreset.isPreset ? GamePreset.num('trials', 20) : null;
     _game = FlankerGame(
-      level: _ladder.level,
-      nowMs: widget.clock,
+      level: level,
+      nowMs: _now,
       rnd: widget.rnd,
-      trialsOverride: GamePreset.isPreset ? GamePreset.num('trials', 20) : null,
+      trialsOverride: trials,
+      schedule: _trail == null ? null : flankerSchedule(
+        level, trials ?? FlankerLevel.of(level).trials, _trail!.seed,
+      ),
     );
     _phase = FlankerPhase.ready;
     _flash = null;
@@ -157,7 +232,10 @@ class _FlankerScreenState extends State<FlankerScreen> {
     ];
   }
 
-  void _nextTrial() {
+  void _nextTrial({
+    FlankerTrailPhase phase = FlankerTrailPhase.between,
+    int elapsedMs = 0,
+  }) {
     final g = _game!;
     _timer?.cancel();
     if (!g.nextTrial()) {
@@ -165,16 +243,29 @@ class _FlankerScreenState extends State<FlankerScreen> {
       return;
     }
     setState(() {});
-    // Подготовительный интервал: на экране точка, стимула ещё нет.
-    _timer = Timer(Duration(milliseconds: g.preDelayMs), () {
-      if (!mounted || _phase != FlankerPhase.playing) return;
-      setState(g.showStimulus);
-      // Замер: отметка показа поставлена в showStimulus(), меряем до кадра.
-      measureStimulusFrame('Flutter/Flanker');
-      _timer = Timer(Duration(milliseconds: g.params.windowMs), () {
-        if (!mounted || _phase != FlankerPhase.playing) return;
-        _after(g.timeout());
-      });
+    if (phase == FlankerTrailPhase.stimulus) {
+      _showStimulus(elapsedMs: elapsedMs);
+      return;
+    }
+    _trialPhase = FlankerTrailPhase.fixation;
+    _phaseAt = _now() - elapsedMs;
+    _flushTrail();
+    _timer = gameTimeout(Duration(milliseconds: g.preDelayMs - elapsedMs), () {
+      if (!mounted || _leaving || _phase != FlankerPhase.playing) return;
+      _showStimulus();
+    });
+  }
+
+  void _showStimulus({int elapsedMs = 0}) {
+    final g = _game!;
+    _trialPhase = FlankerTrailPhase.stimulus;
+    _phaseAt = _now() - elapsedMs;
+    setState(() => g.showStimulus(elapsedMs: elapsedMs));
+    measureStimulusFrame('Flutter/Flanker');
+    _flushTrail();
+    _timer = gameTimeout(Duration(milliseconds: g.params.windowMs - elapsedMs), () {
+      if (!mounted || _leaving || _phase != FlankerPhase.playing) return;
+      _after(g.timeout(), elapsedMs: g.params.windowMs);
     });
   }
 
@@ -184,31 +275,45 @@ class _FlankerScreenState extends State<FlankerScreen> {
     // победу и открывается бой, последняя стрелка на экране, и нажатие засчиталось бы
     // второй раз — с повторной сдачей партии.
     if (g == null ||
+        _leaving || _finishing ||
         _phase != FlankerPhase.playing ||
         !g.stimulusShown ||
         g.finished ||
         _feedback.busy) {
       return;
     }
-    _after(g.answer(d), d);
+    final elapsed = g.responseMs;
+    final trailElapsed = _trail == null ? elapsed : elapsed.clamp(0, g.params.windowMs);
+    _after(g.answer(d, elapsedMs: trailElapsed), picked: d, elapsedMs: trailElapsed);
   }
 
   /// Общий хвост ответа и просрочки: отклик, пауза на него и следующая проба.
   Future<void> _after(
-    FlankerOutcome outcome, [
+    FlankerOutcome outcome, {
     FlankerDirection? picked,
-  ]) async {
+    required int elapsedMs,
+  }) async {
     final game = _game!;
     final correct = game.trial?.center;
     _timer?.cancel();
+    if (_trail != null) {
+      _answers.add((
+        choice: picked?.name,
+        elapsedMs: elapsedMs,
+      ));
+      _trialPhase = FlankerTrailPhase.between;
+      _flushTrail();
+    }
     setState(() => _flash = outcome);
     await _feedback.show(picked, correct, right: outcome == FlankerOutcome.hit);
-    if (!mounted || !identical(game, _game)) return;
+    if (!mounted || _leaving || !identical(game, _game)) return;
     setState(() => _flash = null);
     _nextTrial();
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
     _timer?.cancel();
     final passed = g.accuracy >= flankerPassAccuracy;
@@ -228,6 +333,7 @@ class _FlankerScreenState extends State<FlankerScreen> {
     } else {
       await _ladder.fail(details: flankerSessionDetails(g));
     }
+    await _trail?.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = FlankerPhase.done;
@@ -244,7 +350,7 @@ class _FlankerScreenState extends State<FlankerScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final home = showPersonalGameHome(_phase == FlankerPhase.ready);
-    return GameShell(
+    final shell = GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
@@ -319,6 +425,12 @@ class _FlankerScreenState extends State<FlankerScreen> {
       toolbar: _phase == FlankerPhase.playing
           ? _Answers(feedback: _feedback, onPick: _answer)
           : null,
+    );
+    return _trail == null ? shell : PopScope<void>(
+      onPopInvokedWithResult: (popped, _) {
+        if (popped) _sealDeparture();
+      },
+      child: shell,
     );
   }
 }

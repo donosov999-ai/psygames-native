@@ -151,6 +151,8 @@ List<FlankerTrial> flankerDemoTrials() => const [
 /// Исход одной пробы для экрана.
 enum FlankerOutcome { hit, wrong, miss }
 
+typedef FlankerPrompt = ({FlankerTrial trial, int delayMs});
+
 /// Партия: раздаёт пробы, держит окно ответа и копит ВРЕМЯ РЕАКЦИИ по видам проб.
 ///
 /// 🔴 ВРЕМЯ СЧИТАЕТСЯ ОТ ПОКАЗА СТИМУЛА, А НЕ ОТ РОЖДЕНИЯ ПРОБЫ. Между ними стоит
@@ -162,7 +164,7 @@ enum FlankerOutcome { hit, wrong, miss }
 /// ⚠️ Часы передаются снаружи (`nowMs`): проба обязана уметь проиграть партию на
 /// поддельных часах, а замер отклика — на настоящих.
 class FlankerGame {
-  FlankerGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride})
+  FlankerGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride, this.schedule})
       : params = FlankerLevel.of(level),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -173,6 +175,7 @@ class FlankerGame {
 
   /// Сколько проб в этой партии. В личной игре — из уровня; зарядка задаёт своё.
   final int trialsTotal;
+  final List<FlankerPrompt>? schedule;
   final Random _rnd;
   final int Function() _now;
 
@@ -204,33 +207,42 @@ class FlankerGame {
   bool get stimulusShown => _shown;
 
   /// Начало партии: с этого момента считается общее время.
-  void begin() => _startedAt = _now();
+  void begin({int elapsedMs = 0}) => _startedAt = _now() - elapsedMs;
+
+  int get elapsedMs => max(0, _now() - _startedAt);
+  int get responseMs => max(0, _now() - _stimAt);
+
+  static FlankerPrompt draw(FlankerLevel params, double Function() next) {
+    final trial = makeTrial(params.pCong, params.pIncong, next);
+    return (trial: trial, delayMs: 500 + (next() * 600).floor());
+  }
 
   /// Следующая проба. Возвращает false, когда партия кончилась.
   ///
   /// Очередь случайных: направление центра → вид пробы → подготовительный интервал.
   bool nextTrial() {
     if (round >= trialsTotal) return false;
+    final prompt = schedule?[round] ?? draw(params, _next);
     round += 1;
-    trial = makeTrial(params.pCong, params.pIncong, _next);
-    preDelayMs = 500 + (_next() * 600).floor();
+    trial = prompt.trial;
+    preDelayMs = prompt.delayMs;
     _answered = false;
     _shown = false;
     return true;
   }
 
   /// Подготовительный интервал вышел, стимул на экране: отсюда идёт отсчёт.
-  void showStimulus() {
+  void showStimulus({int elapsedMs = 0}) {
     _shown = true;
-    _stimAt = _now();
+    _stimAt = _now() - elapsedMs;
   }
 
   /// Ответ человека. Верный — время реакции копится в свой вид пробы.
-  FlankerOutcome answer(FlankerDirection chosen) {
+  FlankerOutcome answer(FlankerDirection chosen, {int? elapsedMs}) {
     final t = trial;
     if (t == null || _answered || !_shown) return FlankerOutcome.miss;
     _answered = true;
-    final rt = _now() - _stimAt;
+    final rt = elapsedMs ?? responseMs;
     if (chosen == flankerCorrect(t)) {
       hits += 1;
       rts[t.kind]!.add(rt);

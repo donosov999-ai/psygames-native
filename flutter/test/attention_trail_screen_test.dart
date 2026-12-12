@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:psygames_flutter/games/attention_trail/plan.dart';
 import 'package:psygames_flutter/games/attention_trail/screen.dart';
+import 'package:psygames_flutter/games/flanker/model.dart';
+import 'package:psygames_flutter/games/flanker/screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/games/stroop/model.dart';
@@ -180,6 +182,136 @@ void main() {
       );
     },
   );
+
+  testWidgets('Flanker restores fixation, the stimulus and recorded reaction', (
+    tester,
+  ) async {
+    final plan = AttentionPlan.decode(
+      File(AttentionPlan.asset).readAsStringSync(),
+    );
+    final index = plan.steps.indexWhere(
+      (s) => s.key == '/games/flanker|regular|1',
+    );
+    expect(index, greaterThan(0));
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': 'nzt48',
+      'psygames_attention_trail_level_nzt48': '${index + 1}',
+      'psygames_flanker_level_nzt48': '8',
+      'psygames_sound_enabled': 'false',
+    });
+    final state = await SharedState.open();
+    await L.load('ru');
+    final oldDelay = LevelTransition.closeDelay;
+    LevelTransition.closeDelay = Duration.zero;
+    addTearDown(() => LevelTransition.closeDelay = oldDelay);
+    LevelTransition.resolve = (route) =>
+        route == '/games/flanker' ? (s) => FlankerScreen(state: s) : null;
+    final screen = find.byType(FlankerScreen);
+    final stimulus = find.byType(FlankerRow);
+
+    Map checkpoint() {
+      final item = state.snapshot().entries.singleWhere(
+        (entry) =>
+            entry.key.startsWith('psygames_resume_trail_attention_trail_'),
+      );
+      return (jsonDecode(item.value) as Map)['state'] as Map;
+    }
+
+    Future<void> start() async {
+      await tester.tap(find.text(L.t('start')).last);
+      await tester.pumpAndSettle();
+      expect(screen, findsOneWidget);
+    }
+
+    Future<void> leave() async {
+      Navigator.of(tester.element(screen)).pop();
+      await tester.pumpAndSettle();
+      expect(screen, findsNothing);
+    }
+
+    Future<void> waitForStimulus() async {
+      for (var i = 0; i < 50 && stimulus.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 25));
+      }
+      expect(stimulus, findsOneWidget);
+    }
+
+    Future<void> answer() async {
+      final center = tester.widget<FlankerRow>(stimulus).trial.center;
+      await tester.tap(find.byKey(Key('flanker-answer-${center.name}')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: flankerFeedbackMs + 30));
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AttentionTrailScreen(state: state, plan: plan),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await start();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(stimulus, findsNothing);
+    await leave();
+    final beforeFixation = checkpoint();
+    expect(beforeFixation['phase'], 'fixation');
+    final fixationMs = beforeFixation['phaseMs'] as int;
+    expect(fixationMs, greaterThan(0));
+    await tester.pump(const Duration(seconds: 9));
+    await start();
+    final reopened = checkpoint();
+    expect(reopened['schedule'], beforeFixation['schedule']);
+    if (reopened['phase'] == 'fixation') {
+      expect(reopened['phaseMs'], fixationMs);
+    } else {
+      expect(reopened['phase'], 'stimulus');
+      expect(reopened['elapsedMs'] as int, greaterThan(fixationMs));
+      expect(stimulus, findsOneWidget);
+    }
+    await waitForStimulus();
+    await tester.pump(const Duration(milliseconds: 200));
+    await answer();
+    await waitForStimulus();
+    final before = tester.widget<FlankerRow>(stimulus).trial;
+    await tester.pump(const Duration(milliseconds: 500));
+    await leave();
+    final active = checkpoint();
+    final activeMs = active['phaseMs'] as int;
+    expect(active['phase'], 'stimulus');
+    expect(activeMs, inInclusiveRange(500, 530));
+    expect(active['answers'], hasLength(1));
+    final firstAnswer = (active['answers'] as List).single as Map;
+    expect(firstAnswer['elapsedMs'], inInclusiveRange(200, 700));
+    await tester.pump(const Duration(seconds: 9));
+    await start();
+    final restored = tester.widget<FlankerRow>(stimulus).trial;
+    expect(restored.center, before.center);
+    expect(restored.kind, before.kind);
+    expect(restored.flankers, before.flankers);
+    expect(checkpoint()['schedule'], active['schedule']);
+    expect(checkpoint()['answers'], active['answers']);
+    expect(find.text('${firstAnswer['elapsedMs']}'), findsOneWidget);
+    final bounds = FlankerLevel.of(1);
+    await tester.pump(Duration(milliseconds: bounds.windowMs - activeMs + 25));
+    final answers = checkpoint()['answers'] as List;
+    expect(answers, hasLength(2));
+    expect(answers.last['choice'], isNull);
+    await tester.pump(const Duration(milliseconds: flankerFeedbackMs + 30));
+    final total = (active['schedule'] as List).length;
+    for (var i = 2; i < total; i++) {
+      await waitForStimulus();
+      await answer();
+    }
+    await tester.pumpAndSettle();
+    expect(state.get('psygames_attention_trail_level_nzt48'), '${index + 2}');
+    expect(state.get('psygames_flanker_level_nzt48'), '8');
+    expect(
+      state.snapshot().keys.where(
+        (key) => key.startsWith('psygames_resume_trail_attention_trail_'),
+      ),
+      isEmpty,
+    );
+  });
 
   testWidgets('a completed old map offers no duplicate final task', (
     tester,

@@ -35,7 +35,6 @@ const _baseline = <String, int>{
   'dictation/screen.dart': 1,
   'faces_names/screen.dart': 1,
   'flanker/model.dart': 1,
-  'flanker/screen.dart': 2,
   'fractal/levels.dart': 1,
   'fractal/screen.dart': 1,
   'gonogo/model.dart': 1,
