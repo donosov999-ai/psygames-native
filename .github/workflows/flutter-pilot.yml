@@ -153,6 +153,8 @@ jobs:
 
       - name: Анализатор — чисто
         run: flutter analyze
+      - name: Тропы — общий итог, диктор и переход
+        run: bash tool/check_trail_gamification.sh
       - name: Пробы — все зелёные
         run: flutter test --reporter expanded
       - name: Мягкий старт Тэтхэма — реальные победы и переход в обычные уровни
