@@ -73,6 +73,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
   TargetsOutcome? _flash;
   Timer? _timer;
   String? _prevCircle;
+  int? _prevSymbol;
   int _startedAt = 0;
   int _completedLevel = 0;
   int _levelErrorsAtStart = 0;
@@ -119,16 +120,21 @@ class _TargetsScreenState extends State<TargetsScreen> {
   /// Стартовый уровень. Шаг зарядки — уровень из шага, но не выше освоенного больше чем на
   /// ступень (веб `capPresetByLevel({ want: num('level', 1), atLevel: lvl.level })`); до
   /// 08.10.2026 натив брал личный уровень и тут (сторож параметров, 9137fda8).
-  int _startLevel() => GamePreset.isPreset
-      ? capPresetByLevel(want: GamePreset.num('level', 1), atLevel: _ladder.level)
-      : _ladder.level;
+  int _startLevel() {
+    final level = GamePreset.isPreset
+        ? capPresetByLevel(want: GamePreset.num('level', 1), atLevel: _ladder.level)
+        : _ladder.level;
+    return GamePreset.isWarmup ? min(level, targetsLegacyMaxLevel) : level;
+  }
 
   void _reset() {
     _timer?.cancel();
-    _game = TargetsGame(startLevel: _startLevel(), mode: _mode, rnd: widget.rnd, nowMs: widget.clock);
+    _game = TargetsGame(startLevel: _startLevel(), mode: _mode, rnd: widget.rnd, nowMs: widget.clock,
+      maxLevel: GamePreset.isWarmup ? targetsLegacyMaxLevel : targetsMaxLevel);
     _phase = TargetsPhase.ready;
     _flash = null;
     _prevCircle = null;
+    _prevSymbol = null;
     _levelErrorsAtStart = 0;
     _counted = false;
     _checkpointStartedAt = null;
@@ -150,6 +156,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
     // надо удержать. Снимаем его ДО нового раунда, иначе подсказка показывала бы
     // текущий круг, и удерживать стало бы нечего.
     _prevCircle = g.current?.circle;
+    _prevSymbol = g.current?.circleSymbol;
     if (!g.nextRound()) {
       _finish();
       return;
@@ -293,22 +300,27 @@ class _TargetsScreenState extends State<TargetsScreen> {
   }
 
   Widget _setupField(TargetsGame game) {
-    final previous = game.mode == TargetsMode.joker ? targetColors.first : null;
+    final previous = game.mode == TargetsMode.joker ? (game.params.isGrid ? targetGridColors.first : targetColors.first) : null;
     final round = buildRoundColors(
       numSquares: game.params.numSquares,
       mode: game.mode,
       wantTarget: true,
       prevColor: previous,
+      prevSymbol: previous != null && game.params.isGrid ? 1 : null,
+      gridMode: game.params.isGrid,
       rnd: Random(5371 + game.level).nextDouble,
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        FittedBox(fit: BoxFit.scaleDown, child: TargetsRow(round: round, keyPrefix: 'setup-')),
+        if (game.params.isGrid)
+          SizedBox.square(dimension: 96, child: TargetsGrid(round: round, keyPrefix: 'setup-'))
+        else
+          FittedBox(fit: BoxFit.scaleDown, child: TargetsRow(round: round, keyPrefix: 'setup-')),
         if (previous != null) ...[
           const SizedBox(height: 8),
-          _PreviousCircle(color: previous, preview: true),
+          _PreviousCircle(color: previous, symbol: game.params.isGrid ? 1 : null, preview: true),
         ],
       ],
     );
@@ -344,7 +356,8 @@ class _TargetsScreenState extends State<TargetsScreen> {
         mode: _mode,
         phase: _phase,
         flash: _flash,
-        prevCircle: _prevCircle,
+        prevCircle: g.params.isGrid && _prevSymbol == null ? null : _prevCircle,
+        prevSymbol: _prevSymbol,
         completedLevel: _completedLevel,
         counted: _counted,
         ladder: _ladder,
@@ -392,10 +405,44 @@ class TargetsRow extends StatelessWidget {
       );
 }
 
+Color _labelColor(String color) => _hex(color).computeLuminance() > .35 ? Colors.black : Colors.white;
+
+/// Игровые элементы не нажимаются: сетка масштабируется под оставшееся поле.
+class TargetsGrid extends StatelessWidget {
+  const TargetsGrid({super.key, required this.round, this.keyPrefix = ''});
+  final TargetsRound round;
+  final String keyPrefix;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+    final count = round.squares.length + 1;
+    final side = sqrt(count).ceil();
+    final available = min(box.maxWidth, box.maxHeight);
+    final cell = max(0.0, (available - (side - 1) * 2) / side);
+    return Center(child: SizedBox.square(
+      dimension: available,
+      child: GridView.count(
+        key: Key('${keyPrefix}targets-grid-$side'),
+        crossAxisCount: side, crossAxisSpacing: 2, mainAxisSpacing: 2,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [for (var pos = 0; pos < count; pos++)
+          if (pos == round.circleIndex)
+            TargetsShape(color: round.circle, round: true, id: '${keyPrefix}circle', dy: 0, size: cell, symbol: round.circleSymbol)
+          else
+            TargetsShape(color: round.squares[pos < round.circleIndex ? pos : pos - 1], round: false,
+              id: '$keyPrefix${pos < round.circleIndex ? pos : pos - 1}', dy: 0, size: cell,
+              symbol: round.squareSymbols[pos < round.circleIndex ? pos : pos - 1]),
+        ],
+      ),
+    ));
+  });
+}
+
 class _PreviousCircle extends StatelessWidget {
-  const _PreviousCircle({required this.color, this.preview = false});
+  const _PreviousCircle({required this.color, this.symbol, this.preview = false});
 
   final String color;
+  final int? symbol;
   final bool preview;
 
   @override
@@ -406,9 +453,10 @@ class _PreviousCircle extends StatelessWidget {
       const SizedBox(width: 8),
       Container(
         key: Key(preview ? 'targets-setup-prev-circle' : 'targets-prev-circle'),
-        width: 18,
-        height: 18,
+        width: symbol == null ? 18 : 24,
+        height: symbol == null ? 18 : 24,
         decoration: BoxDecoration(color: _hex(color), shape: BoxShape.circle),
+        child: symbol == null ? null : Center(child: FittedBox(child: Text('$symbol', style: TextStyle(fontWeight: FontWeight.bold, color: _labelColor(color))))),
       ),
     ],
   );
@@ -421,6 +469,7 @@ class _Field extends StatelessWidget {
     required this.phase,
     required this.flash,
     required this.prevCircle,
+    required this.prevSymbol,
     required this.completedLevel,
     required this.counted,
     required this.ladder,
@@ -437,6 +486,7 @@ class _Field extends StatelessWidget {
   final TargetsPhase phase;
   final TargetsOutcome? flash;
   final String? prevCircle;
+  final int? prevSymbol;
   final int completedLevel;
   final bool counted;
   final LevelLadder ladder;
@@ -476,7 +526,7 @@ class _Field extends StatelessWidget {
             const SizedBox(height: 4),
             // Правило ВЫБРАННОГО режима. Общая строка «реакция на цветные объекты» не говорит,
             // когда жать, — «Мишени» читали как «непонятно, что делать» (отзыв 4ae9b5d4).
-            Text(_ruleOf(mode), key: const Key('targets-rule-setup'), textAlign: TextAlign.center,
+            Text(_ruleOf(mode, game.params.isGrid), key: const Key('targets-rule-setup'), textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall),
           ],
         );
@@ -527,7 +577,9 @@ class _Field extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 12),
-              if (r != null)
+              if (r != null && game.params.isGrid)
+                Flexible(child: TargetsGrid(round: r))
+              else if (r != null)
                 // Высота ряда с запасом на разброс (±26 px): без него фигуры
                 // верхних уровней вылезали бы за поле и резались.
                 Wrap(
@@ -546,14 +598,14 @@ class _Field extends StatelessWidget {
               SizedBox(
                 height: 28,
                 child: mode == TargetsMode.joker && prevCircle != null
-                    ? _PreviousCircle(color: prevCircle!)
+                    ? _PreviousCircle(color: prevCircle!, symbol: prevSymbol)
                     : const SizedBox.shrink(),
               ),
               // Правило не пропадает, пока идёт партия: на уровне 1 человек видит три фигуры и
               // кнопку, и без строки «жми, когда…» нечего сличать. В вебе она стояла под полем.
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(_ruleOf(mode), key: const Key('targets-rule-play'), textAlign: TextAlign.center,
+                child: Text(_ruleOf(mode, game.params.isGrid), key: const Key('targets-rule-play'), textAlign: TextAlign.center,
                     maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall),
               ),
@@ -566,16 +618,20 @@ class _Field extends StatelessWidget {
 
 /// Правило режима — те же ключи словаря, что у веба (`hint_targets_field` / `hint_targets_joker`).
 /// ⚠️ Каждый ключ — своим `L.t`: ключ внутри тернарника выгрузчик словаря не видит.
-String _ruleOf(TargetsMode mode) {
+String _ruleOf(TargetsMode mode, bool grid) {
+  if (grid && mode == TargetsMode.joker) return L.t('targetsGridJokerHint');
+  if (grid) return L.t('targetsGridFieldHint');
   if (mode == TargetsMode.joker) return L.t('hint_targets_joker');
   return L.t('hint_targets_field');
 }
 
 class TargetsShape extends StatelessWidget {
-  const TargetsShape({super.key, required this.color, required this.round, required this.id, required this.dy});
+  const TargetsShape({super.key, required this.color, required this.round, required this.id, required this.dy, this.size = 56, this.symbol});
   final String color;
   final bool round;
   final String id;
+  final double size;
+  final int? symbol;
 
   /// Смещение по вертикали — третья ось сложности.
   ///
@@ -588,13 +644,16 @@ class TargetsShape extends StatelessWidget {
         offset: Offset(0, dy.toDouble()),
         child: Container(
           key: Key('targets-shape-$id-$color'),
-          width: 56,
-          height: 56,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             color: _hex(color),
             shape: round ? BoxShape.circle : BoxShape.rectangle,
-            borderRadius: round ? null : BorderRadius.circular(8),
+            borderRadius: round ? null : BorderRadius.circular(min(8, size / 7)),
           ),
+          child: symbol == null ? null : Center(child: FittedBox(child: Text('$symbol',
+            key: Key('targets-symbol-$id'),
+            style: TextStyle(fontSize: size * .65, fontWeight: FontWeight.w800, color: _labelColor(color))))),
         ),
       );
 }

@@ -3027,6 +3027,8 @@
 "tapNodeToReplay":"点击已完成的节点即可重玩并获得更多星星",
 "targets":"目标：反应",
 "targetsDesc":"对彩色物体做出反应",
+"targetsGridFieldHint":"找出颜色和数字都相同的两个图形",
+"targetsGridJokerHint":"找出颜色和数字与上一个圆相同的方块",
 "targetsIntroDesc":"对屏幕上出现的彩色物体做出反应。训练反应速度和快速决策的能力。",
 "tathamColours":"{n} 种颜色",
 "tathamCross":"十字 {n}",

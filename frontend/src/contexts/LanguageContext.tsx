@@ -2385,6 +2385,8 @@ const translations: Translations = {
   hint_set_rule: { ru: 'Каждый признак должен быть либо ОДИНАКОВ на всех 3, либо РАЗНЫЙ на всех 3', en: 'Each attribute must be either ALL SAME across the 3 or ALL DIFFERENT across the 3' },
   hint_simon_color_rule: { ru: '🔵 → ⬅️ левая  ·  🔴 → ➡️ правая  (по цвету, не по позиции)', en: '🔵 → ⬅️ left  ·  🔴 → ➡️ right  (by color, not by position)' },
   desc_targets: { ru: 'Два объекта одинакового цвета = мишень. Нажмите на кнопку, когда видите мишень.', en: 'Two objects of same color = target. Click when you see a target.' },
+  targetsGridFieldHint: { ru: 'Найди две фигуры с одинаковым цветом и числом', en: 'Find two shapes with the same color and number' },
+  targetsGridJokerHint: { ru: 'Найди квадрат с цветом и числом предыдущего круга', en: 'Find a square matching the previous circle’s color and number' },
   hint_targets_field: { ru: 'Поле: 2 из 3 фигур одного цвета', en: 'Field: 2 of 3 shapes same color' },
   hint_targets_joker: { ru: 'Джокер: цвет предыдущего круга = цвет квадрата', en: 'Joker: prev circle color = square color' },
   label_ready: { ru: 'Готовы?', en: 'Ready?' },

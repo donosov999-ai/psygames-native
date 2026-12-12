@@ -3027,6 +3027,8 @@
 "tapNodeToReplay":"완료한 노드를 눌러 다시 도전하고 별을 더 얻으세요",
 "targets":"타깃: 반응",
 "targetsDesc":"색깔 있는 물체에 반응해요",
+"targetsGridFieldHint":"색과 숫자가 같은 도형 두 개를 찾으세요",
+"targetsGridJokerHint":"이전 원과 색과 숫자가 같은 사각형을 찾으세요",
 "targetsIntroDesc":"화면에 나타나는 색깔 물체에 반응하세요. 반응 속도와 빠른 판단력을 훈련해요.",
 "tathamColours":"{n}가지 색",
 "tathamCross":"십자 {n}",

@@ -3027,6 +3027,8 @@
 "tapNodeToReplay":"クリア済みのノードをタップすると再挑戦して星を増やせます",
 "targets":"ターゲット：反応",
 "targetsDesc":"色のついた対象に反応",
+"targetsGridFieldHint":"色と数字が同じ図形を2つ見つける",
+"targetsGridJokerHint":"前の円と色と数字が同じ四角を見つける",
 "targetsIntroDesc":"画面に現れる色のついた対象に反応します。反応速度と素早い判断力を鍛えます。",
 "tathamColours":"{n} 色",
 "tathamCross":"十字 {n}",

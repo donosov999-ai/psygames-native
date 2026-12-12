@@ -3027,6 +3027,8 @@
 "tapNodeToReplay":"Toque num nó concluído para o repetir e ganhar mais estrelas",
 "targets":"Alvos: Reação",
 "targetsDesc":"Reaja a objetos coloridos",
+"targetsGridFieldHint":"Encontre duas figuras com a mesma cor e número",
+"targetsGridJokerHint":"Encontre um quadrado com a cor e o número do círculo anterior",
 "targetsIntroDesc":"Reaja a objetos coloridos que aparecem na tela. Treina a velocidade de reação e a capacidade de tomar decisões rápidas.",
 "tathamColours":"{n} cores",
 "tathamCross":"Cruz {n}",

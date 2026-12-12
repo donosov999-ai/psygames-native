@@ -985,6 +985,8 @@ const t: Record<string, string> = {
   "hint_set_rule": "Cada atributo deve ser TODO IGUAL nos 3 ou TODO DIFERENTE nos 3",
   "hint_simon_color_rule": "🔵 → ⬅️ esquerda  ·  🔴 → ➡️ direita  (pela cor, não pela posição)",
   "desc_targets": "Dois objetos da mesma cor = alvo. Toque quando vir um alvo.",
+  "targetsGridFieldHint": "Encontre duas figuras com a mesma cor e número",
+  "targetsGridJokerHint": "Encontre um quadrado com a cor e o número do círculo anterior",
   "hint_targets_field": "Campo: 2 de 3 formas da mesma cor",
   "hint_targets_joker": "Coringa: cor do círculo anterior = cor do quadrado",
   "label_ready": "Pronto?",

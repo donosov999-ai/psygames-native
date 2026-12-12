@@ -1159,6 +1159,8 @@ const t: Record<string, string> = {
   "hint_set_rule": "Chaque attribut doit être soit IDENTIQUE sur les 3, soit DIFFÉRENT sur les 3",
   "hint_simon_color_rule": "🔵 → ⬅️ gauche  ·  🔴 → ➡️ droite  (selon la couleur, pas la position)",
   "desc_targets": "Deux objets de la même couleur = cible. Appuie quand tu vois une cible.",
+  "targetsGridFieldHint": "Trouve deux formes de même couleur et de même numéro",
+  "targetsGridJokerHint": "Trouve un carré avec la couleur et le numéro du cercle précédent",
   "hint_targets_field": "Plateau : 2 figures sur 3 de la même couleur",
   "hint_targets_joker": "Joker : couleur du cercle précédent = couleur du carré",
   "label_ready": "Prêt ?",

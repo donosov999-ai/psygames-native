@@ -985,6 +985,8 @@ const t: Record<string, string> = {
   "hint_set_rule": "每个特征在 3 张牌上必须全部相同，或全部不同",
   "hint_simon_color_rule": "🔵 → ⬅️ 左  ·  🔴 → ➡️ 右（按颜色，而非位置）",
   "desc_targets": "两个同色物体 = 目标。看到目标时点按。",
+  "targetsGridFieldHint": "找出颜色和数字都相同的两个图形",
+  "targetsGridJokerHint": "找出颜色和数字与上一个圆相同的方块",
   "hint_targets_field": "场上：3 个图形中有 2 个同色",
   "hint_targets_joker": "百搭：前一个圆的颜色 = 方块的颜色",
   "label_ready": "准备好了吗？",

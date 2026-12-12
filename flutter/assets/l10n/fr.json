@@ -3027,6 +3027,8 @@
 "tapNodeToReplay":"Touchez un nœud terminé pour le rejouer et gagner plus d’étoiles",
 "targets":"Cibles : réaction",
 "targetsDesc":"Réagis aux objets colorés",
+"targetsGridFieldHint":"Trouve deux formes de même couleur et de même numéro",
+"targetsGridJokerHint":"Trouve un carré avec la couleur et le numéro du cercle précédent",
 "targetsIntroDesc":"Réagis aux objets colorés qui apparaissent à l'écran. Entraîne la vitesse de réaction et la prise de décision rapide.",
 "tathamColours":"{n} couleurs",
 "tathamCross":"Croix {n}",

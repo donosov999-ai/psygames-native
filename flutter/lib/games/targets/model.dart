@@ -20,6 +20,16 @@ import 'dart:math';
 /// это ВСЕ цвета разные, и построить её при фигурах больше палитры нельзя.
 const List<String> targetColors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', '#F7DC6F', '#BB8FCE'];
 
+/// Дополнительные уровни: 12 цветов × 7 знаков = 84 разных сочетания.
+/// Цвета исходных пятнадцати уровней не меняются.
+const List<String> targetGridColors = [
+  '#D84242', '#EC7826', '#D6AF00', '#8AAE22', '#269958', '#00A39A',
+  '#178CB5', '#426DCC', '#6655BF', '#A64FC0', '#CF4C84', '#91663F',
+];
+const int targetGridSymbolCount = 7;
+const int targetsLegacyMaxLevel = 15;
+
+
 /// Доля мишеней. ⚠️ Заморожена: у go/no-go доля мишеней и есть та величина,
 /// относительно которой считаются ошибки торможения, и ручкой сложности быть
 /// не может.
@@ -27,7 +37,7 @@ const double targetRate = 0.5;
 
 /// Раундов на уровень и потолок лестницы.
 const int roundsPerLevel = 10;
-const int targetsMaxLevel = 15;
+const int targetsMaxLevel = 30;
 
 /// Два режима: «поле» — совпадение ВНУТРИ раунда, «джокер» — совпадение с цветом
 /// круга ПРОШЛОГО раунда (нагрузка на удержание, а не на сличение).
@@ -67,10 +77,26 @@ class TargetsLevel {
   /// `commission_errors` зависит и от темпа, и от числа фигур, и от разброса.
   /// Два одинаковых на вид числа, снятые на разных уровнях, означают РАЗНОЕ, а
   /// раздел с 09.09.2026 меряет прогресс ЧЕЛОВЕКА, а не среднее по уровням.
-  Map<String, Object?> get condition =>
-      {'delay': delayMs, 'numSquares': numSquares, 'jitterPx': jitterPx};
+  bool get isGrid => numSquares > targetColors.length - 1;
+
+  /// Размер сетки включает круг и все квадраты.
+  int get gridSide => sqrt(numSquares + 1).ceil();
+
+  Map<String, Object?> get condition => {
+    'delay': delayMs, 'numSquares': numSquares, 'jitterPx': jitterPx,
+    if (isGrid) 'gridSide': gridSide,
+    if (isGrid) 'symbolCount': targetGridSymbolCount,
+  };
 
   static TargetsLevel of(int level) {
+    if (level > targetsLegacyMaxLevel) {
+      final extra = min(targetsMaxLevel, level) - targetsLegacyMaxLevel;
+      final squares = 5 + extra * 5;
+      // На плотном поле время чтения растёт вместе с количеством объектов.
+      // Это стартовая настройка, требующая проверки живыми игроками.
+      return TargetsLevel(delayMs: 450 + squares * 100, numSquares: squares,
+          jitterPx: 0, lifeBonus: 5);
+    }
     // ⚠️ Шаг 110, а НЕ 120. При шаге 120 пол 450 мс достигался уже на L14, а
     // квадратов на L14 и L15 поровну — пятнадцатый уровень побайтово совпадал с
     // четырнадцатым. При шаге 110 все пятнадцать задержек разные, а верх не
@@ -88,10 +114,14 @@ class TargetsLevel {
 
 /// Раунд: цвет круга, цвета квадратов и заданный исход.
 class TargetsRound {
-  const TargetsRound({required this.circle, required this.squares, required this.isTarget, this.dy = const []});
+  const TargetsRound({required this.circle, required this.squares, required this.isTarget,
+    this.dy = const [], this.circleSymbol, this.squareSymbols = const [], this.circleIndex = 0});
   final String circle;
   final List<String> squares;
   final bool isTarget;
+  final int? circleSymbol;
+  final List<int> squareSymbols;
+  final int circleIndex;
 
   /// Смещение по вертикали для каждой фигуры: [0] — круг, дальше квадраты.
   ///
@@ -103,7 +133,8 @@ class TargetsRound {
   final List<int> dy;
 
   TargetsRound withJitter(List<int> shifts) =>
-      TargetsRound(circle: circle, squares: squares, isTarget: isTarget, dy: shifts);
+      TargetsRound(circle: circle, squares: squares, isTarget: isTarget, dy: shifts,
+        circleSymbol: circleSymbol, squareSymbols: squareSymbols, circleIndex: circleIndex);
 }
 
 /// Перемешивание палитры.
@@ -137,7 +168,13 @@ TargetsRound buildRoundColors({
   required String? prevColor,
   required double Function() rnd,
   List<String> palette = targetColors,
+  bool gridMode = false,
+  int? prevSymbol,
 }) {
+  if (gridMode) {
+    return _buildGridRound(numSquares: numSquares, mode: mode,
+      wantTarget: wantTarget, prevColor: prevColor, prevSymbol: prevSymbol, rnd: rnd);
+  }
   String pick() => palette[(rnd() * palette.length).floor()];
 
   if (mode == TargetsMode.joker) {
@@ -178,6 +215,45 @@ TargetsRound buildRoundColors({
   return TargetsRound(circle: circle, squares: squares, isTarget: true);
 }
 
+/// Невозможность ложного совпадения: каждая пара «цвет + знак» уникальна,
+/// кроме единственной намеренно созданной пары в целевом раунде.
+TargetsRound _buildGridRound({required int numSquares, required TargetsMode mode,
+  required bool wantTarget, required String? prevColor, required int? prevSymbol,
+  required double Function() rnd}) {
+  if (numSquares < 1 || numSquares > 80) throw RangeError.range(numSquares, 1, 80);
+  final tokens = <({String color, int symbol})>[
+    for (final color in targetGridColors)
+      for (var symbol = 1; symbol <= targetGridSymbolCount; symbol++)
+        (color: color, symbol: symbol),
+  ];
+  for (var i = tokens.length - 1; i > 0; i--) {
+    final j = (rnd() * (i + 1)).floor();
+    final tmp = tokens[i]; tokens[i] = tokens[j]; tokens[j] = tmp;
+  }
+  final circle = tokens.first;
+  if (mode == TargetsMode.joker) {
+    final prev = prevColor != null && prevSymbol != null
+        ? (color: prevColor, symbol: prevSymbol) : null;
+    final allowed = tokens.skip(1).where((token) => token != prev).take(numSquares).toList();
+    // Если круг совпал с предыдущим, skip(1) уже исключил его из 84 токенов.
+    if (wantTarget && prev != null) allowed[(rnd() * numSquares).floor()] = prev;
+    return TargetsRound(circle: circle.color, circleSymbol: circle.symbol,
+      squares: [for (final item in allowed) item.color],
+      squareSymbols: [for (final item in allowed) item.symbol],
+      isTarget: wantTarget && prev != null, circleIndex: (rnd() * (numSquares + 1)).floor());
+  }
+  final squares = tokens.skip(1).take(numSquares).toList();
+  if (wantTarget) {
+    final to = (rnd() * numSquares).floor();
+    final others = [circle, for (var i = 0; i < squares.length; i++) if (i != to) squares[i]];
+    squares[to] = others[(rnd() * others.length).floor()];
+  }
+  return TargetsRound(circle: circle.color, circleSymbol: circle.symbol,
+    squares: [for (final item in squares) item.color],
+    squareSymbols: [for (final item in squares) item.symbol], isTarget: wantTarget,
+    circleIndex: (rnd() * (numSquares + 1)).floor());
+}
+
 /// Доля ошибок торможения — от ФАКТИЧЕСКИ показанных не-мишеней, а не от
 /// заданной доли: в короткой партии они расходятся. `null` при нуле не-мишеней —
 /// доли нет, и ноль тут означал бы «не ошибался».
@@ -188,11 +264,12 @@ double? commissionRate(int commissions, int nonTargetsShown) {
 
 enum TargetsOutcome { hit, commission, omission, correctReject }
 
-/// Партия. Кончается на L15 или когда кончились жизни.
+/// Партия заканчивается на последнем уровне или когда кончились жизни.
 class TargetsGame {
   TargetsGame({
     int startLevel = 1,
     this.mode = TargetsMode.field,
+    this.maxLevel = targetsMaxLevel,
     Random? rnd,
     int Function()? nowMs,
   })  : level = startLevel,
@@ -202,6 +279,7 @@ class TargetsGame {
   }
 
   final TargetsMode mode;
+  final int maxLevel;
   final Random _rnd;
   final int Function() _now;
 
@@ -224,6 +302,7 @@ class TargetsGame {
 
   TargetsRound? current;
   String? _prevColor;
+  int? _prevSymbol;
   bool _live = false;
   int _shownAt = 0;
   bool over = false;
@@ -242,6 +321,8 @@ class TargetsGame {
       mode: mode,
       wantTarget: _next() < targetRate,
       prevColor: _prevColor,
+      prevSymbol: _prevSymbol,
+      gridMode: params.isGrid,
       rnd: _next,
     );
     // ⚠️ Разброс раздаётся ОДИНАКОВО мишеням и не-мишеням — он не должен
@@ -249,6 +330,7 @@ class TargetsGame {
     final swing = params.jitterPx;
     int shift() => swing == 0 ? 0 : ((_next() * 2 - 1) * swing).round();
     _prevColor = r.circle;
+    _prevSymbol = r.circleSymbol;
     current = r.withJitter([for (var i = 0; i <= r.squares.length; i++) shift()]);
     if (r.isTarget) {
       shownTargets += 1;
@@ -304,7 +386,7 @@ class TargetsGame {
     if (over) return false;
     round += 1;
     if (round < roundsPerLevel) return false;
-    if (level >= targetsMaxLevel) {
+    if (level >= maxLevel) {
       over = true;
       return false;
     }

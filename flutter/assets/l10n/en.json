@@ -3027,6 +3027,8 @@
 "tapNodeToReplay":"Tap a completed node to replay it and earn more stars",
 "targets":"Targets: Reaction",
 "targetsDesc":"React to colored objects",
+"targetsGridFieldHint":"Find two shapes with the same color and number",
+"targetsGridJokerHint":"Find a square matching the previous circle’s color and number",
 "targetsIntroDesc":"Coloured shapes flash at the bottom. There are TWO modes and the task differs — switch them on the settings screen.\n\"Field\": a target is when two of the three shapes share a colour. See it, press it; all colours different, hands off.\n\"Joker\": a target is when the colour of the circle from the PREVIOUS round turns up among the shapes. You have to hold it in mind, so this one tests memory one step back as well as speed.\nThe costly mistake is not being late but pressing on nothing: those presses are what the game counts.",
 "tathamColours":"{n} colours",
 "tathamCross":"Cross {n}",

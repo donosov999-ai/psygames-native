@@ -985,6 +985,8 @@ const t: Record<string, string> = {
   "hint_set_rule": "Jedes Merkmal muss bei allen 3 entweder GLEICH oder VERSCHIEDEN sein",
   "hint_simon_color_rule": "🔵 → ⬅️ links  ·  🔴 → ➡️ rechts  (nach Farbe, nicht nach Position)",
   "desc_targets": "Zwei Objekte gleicher Farbe = Ziel. Tippe, wenn du ein Ziel siehst.",
+  "targetsGridFieldHint": "Finde zwei Formen mit gleicher Farbe und Zahl",
+  "targetsGridJokerHint": "Finde ein Quadrat mit Farbe und Zahl des vorherigen Kreises",
   "hint_targets_field": "Feld: 2 von 3 Formen gleiche Farbe",
   "hint_targets_joker": "Joker: Farbe des vorigen Kreises = Farbe des Quadrats",
   "label_ready": "Bereit?",

@@ -1159,6 +1159,8 @@ const t: Record<string, string> = {
   "hint_set_rule": "각 속성은 세 카드에서 모두 같거나 모두 달라야 해요",
   "hint_simon_color_rule": "🔵 → ⬅️ 왼쪽 · 🔴 → ➡️ 오른쪽 (위치가 아니라 색으로)",
   "desc_targets": "같은 색 물체 두 개 = 타깃. 타깃이 보이면 누르세요.",
+  "targetsGridFieldHint": "색과 숫자가 같은 도형 두 개를 찾으세요",
+  "targetsGridJokerHint": "이전 원과 색과 숫자가 같은 사각형을 찾으세요",
   "hint_targets_field": "게임판: 세 도형 중 두 개가 같은 색",
   "hint_targets_joker": "조커: 이전 원의 색 = 사각형 색",
   "label_ready": "준비됐나요?",
