@@ -138,4 +138,34 @@ class SpatialSpanGame {
     }
     return Tap.ok;
   }
+
+  static ({SpatialSpanGame game, Tap outcome})? restoreTrail({
+    required int level,
+    required int seed,
+    required List<List<int>> completed,
+    required List<int> current,
+  }) {
+    final game = SpatialSpanGame(level: level, random: math.Random(seed));
+    if (completed.length > 2 * game.params.cells) return null;
+    game.deal(game.params.startSpan);
+    Tap? play(List<int> row) {
+      if (row.length > game.sequence.length) return null;
+      game.recalling = true;
+      var result = Tap.ignored;
+      for (final cell in row) {
+        if (cell < 0 || cell >= game.params.cells) return null;
+        result = game.tap(cell);
+        if (result == Tap.ignored) return null;
+      }
+      return result;
+    }
+
+    for (final row in completed) {
+      final result = play(row);
+      if (game.finished || (result != Tap.done && result != Tap.wrong)) return null;
+      game.deal(game.sequence.length + (result == Tap.done ? 1 : 0));
+    }
+    final outcome = play(current);
+    return outcome == null ? null : (game: game, outcome: outcome);
+  }
 }

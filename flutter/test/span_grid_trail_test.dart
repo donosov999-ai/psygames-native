@@ -15,6 +15,8 @@ import 'package:psygames_flutter/shell/resume_store.dart';
 import 'package:psygames_flutter/games/span_hub/trail_map.g.dart';
 import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
 import 'package:psygames_flutter/games/span_hub/trail_sources.dart';
+import 'package:psygames_flutter/games/spatial_span/model.dart' as reverse;
+import 'package:psygames_flutter/games/spatial_span/screen.dart';
 import 'package:psygames_flutter/games/targets/model.dart';
 import 'package:psygames_flutter/games/targets/screen.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
@@ -574,6 +576,119 @@ void main() {
       );
     },
   );
+
+  testWidgets('Spatial Span restores reverse recall and errors on retry', (
+    tester,
+  ) async {
+    const id = 'spatial/reverse/1';
+    const map = 'psygames_span_grid_trail_level_nzt48';
+    const personal = 'psygames_spatial_span_level_nzt48';
+    final position = spanTrailMap.indexOf(id) + 1;
+    SharedPreferences.setMockInitialValues({map: '$position', personal: '9'});
+    final state = await SharedState.open();
+    final resolver = LevelTransition.resolve;
+    final priorClock = gameWallMs;
+    final delay = LevelTransition.closeDelay;
+    addTearDown(() {
+      LevelTransition.resolve = resolver;
+      gameWallMs = priorClock;
+      LevelTransition.closeDelay = delay;
+      GamePreset.clear();
+    });
+    LevelTransition.closeDelay = const Duration(milliseconds: 10);
+    LevelTransition.resolve = (_) =>
+        (state) => SpatialSpanScreen(state: state);
+    var ms = gameWallMs();
+    gameWallMs = () => ms;
+    final seed = id.codeUnits.fold<int>(
+      7,
+      (hash, ch) => (hash * 31 + ch) & 0x7fffffff,
+    );
+    final game = reverse.SpatialSpanGame(level: 1, random: Random(seed))
+      ..deal(2);
+    final launch = find.byKey(const Key('span-trail-start'));
+    final guest = find.byType(SpatialSpanScreen);
+    Finder cell(int n) => find.byKey(Key('клетка$n'));
+    Future<void> open() async {
+      await tester.tap(launch);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(guest, findsOneWidget);
+    }
+
+    Future<void> leave() async {
+      Navigator.of(tester.element(guest)).pop();
+      await tester.pumpAndSettle();
+      expect(state.get(map), '$position');
+      ms += 60000;
+    }
+
+    Future<void> step(int amount) async {
+      ms += amount;
+      await tester.pump(Duration(milliseconds: amount));
+      await tester.pump();
+    }
+
+    Future<void> watch() async {
+      await step(game.params.tickMs);
+      for (final n in game.sequence) {
+        expect(
+          tester.widget<Material>(cell(n)).color,
+          Theme.of(tester.element(cell(n))).colorScheme.primary,
+        );
+        await step(game.params.flashMs);
+        await step(game.params.tickMs - game.params.flashMs);
+      }
+    }
+
+    Map<String, dynamic> saved() {
+      final value = state
+          .snapshot()
+          .entries
+          .singleWhere((e) => e.key.startsWith('psygames_resume_span_timed_'))
+          .value;
+      return (jsonDecode(value) as Map)['state'] as Map<String, dynamic>;
+    }
+
+    await tester.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+    await tester.pumpAndSettle();
+    await open();
+    await watch();
+    await tester.tap(cell(game.expected.first));
+    await tester.pump();
+    await leave();
+    expect(saved()['current'], [game.expected.first]);
+    await open();
+    await tester.tap(cell(game.expected.last));
+    await tester.pump();
+    await step(600);
+    game.deal(3);
+    await watch();
+    final wrongFirst = (game.expected.first + 1) % game.params.cells;
+    await tester.tap(cell(wrongFirst));
+    await tester.pump();
+    await leave();
+    expect(saved()['current'], [wrongFirst]);
+    expect(saved()['beat'], 'result');
+    await open();
+    await step(700);
+    game.deal(3);
+    await watch();
+    await tester.tap(cell((game.expected.first + 1) % game.params.cells));
+    await tester.pump();
+    await step(700);
+    expect(find.byType(LevelResult), findsWidgets);
+    await tester.pump(LevelTransition.closeDelay);
+    await tester.pumpAndSettle();
+    expect(state.get(map), '${position + 1}');
+    expect(state.get(personal), '9');
+    expect(
+      state.snapshot().keys.where(
+        (k) => k.startsWith('psygames_resume_span_timed_'),
+      ),
+      isEmpty,
+    );
+  });
 
   testWidgets('Targets field and joker use the shared win, loss and replay', (
     t,
