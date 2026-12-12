@@ -16,6 +16,18 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.74.23',
+    date: '2026-12-12',
+    en: [
+      'Spot the Meowdoku tower on the Sudoku trail and meet its guardian when you reach level 93.',
+      'The arcade announcer now has game-specific defeat lines and a general fallback.',
+    ],
+    ru: [
+      'На тропе Судоку появилась башня Мяудоку. На переходе к 93-му уровню вас встретит её хранитель.',
+      'У аркадного диктора появились именные реплики поражения и общая фраза для остальных игр.',
+    ],
+  },
+  {
     version: '2.74.22',
     date: '2026-12-11',
     en: [

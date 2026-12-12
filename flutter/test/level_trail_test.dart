@@ -240,6 +240,70 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('Судоку: победа на 92 → прежний босс → встреча → Мяудоку на 93', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+    final nav = GlobalKey<NavigatorState>();
+    late ({int r, int c, int digit}) move;
+    final state = (await t.runAsync(() async {
+      SharedPreferences.setMockInitialValues({
+        'psygames_sudoku_level_nzt48': '92',
+        'psygames_sudoku_best_nzt48': '92',
+      });
+      final state = await SharedState.open();
+      final b = (await SudokuLevels.load()).boardAt(92, 0)!;
+      final r = b.puzzle.indexWhere((row) => row.contains(0));
+      final c = b.puzzle[r].indexOf(0);
+      move = (r: r, c: c, digit: b.solution[r][c]);
+      final grid = b.solution.map((row) => [...row]).toList();
+      grid[r][c] = 0;
+      await ResumeStore(state, sudokuGameId, sudokuResumeVersion).save(
+        sudokuSnapshot(
+          level: 92, road: 'normal', variant: b.variant, n: b.n, br: b.br, bc: b.bc,
+          puzzle: b.puzzle, solution: b.solution, grid: grid,
+          given: b.puzzle.map((row) => row.map((n) => n != 0).toList()).toList(),
+          colors: List.generate(b.n, (_) => List.filled(b.n, 0)),
+          marks: List.generate(b.n, (_) => List.filled(b.n, 0)),
+          geometry: b.geometryJson, errors: 0, hintUses: 0, hintMax: 2,
+          backtracks: 0, elapsed: 29, moves: const [],
+        ),
+      );
+      await t.pumpWidget(MaterialApp(
+        navigatorKey: nav,
+        home: SudokuScreen(state: state, useAuthoredTrail: true),
+      ));
+      for (var i = 0; i < 80 && find.byKey(const Key('cell_0_0')).evaluate().isEmpty; i++) {
+        await t.pump();
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
+      return state;
+    }))!;
+    expect(LevelLadder.current?.level, 92);
+    await t.tap(find.byKey(Key('cell_${move.r}_${move.c}')));
+    await t.pump();
+    await t.tap(find.byKey(Key('digit${move.digit}')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 360));
+    expect(find.byKey(const Key('boss-round')), findsOneWidget);
+    expect(find.byKey(const Key('level-sector-greeting-93')), findsNothing);
+    nav.currentState!.pop(false);
+    await t.pump();
+    final greeting = find.byKey(const Key('level-sector-greeting-93'));
+    for (var i = 0; i < 50 && greeting.evaluate().isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(greeting, findsOneWidget);
+    expect(find.byKey(const Key('level-sector-landmark-93')), findsOneWidget);
+    expect(find.text('Дальше — Мяудоку'), findsOneWidget);
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('ladderstep-game')), findsOneWidget);
+    expect(find.text(L.t('catsTitle')), findsOneWidget);
+    expect(state.get('psygames_sudoku_best_nzt48'), '93');
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('Судоку: последний ход на 85 → звёзды → тропа → доска 86', (
     t,
   ) async {

@@ -1,6 +1,9 @@
 // AUTO-GENERATED translation overlay (fr). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать.
 const t: Record<string, string> = {
+  levelMapSectorCleared: "Secteur terminé",
+  levelMapSectorNext: "À suivre : {name}",
+  sudokuTrailMeowdoku: "Miaoudoku",
   "shopHintShort": "Indice de sudoku",
   "shopHintCopy": "Révèle une case.",
   "shopPracticeCopy": "Entraînez-vous sans enregistrer le résultat.",

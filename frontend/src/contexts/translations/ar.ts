@@ -1,6 +1,9 @@
 // AUTO-GENERATED translation overlay (ar). Источник: транскреация с EN-базы (856 ключей).
 // ⚠️ НЕ ПОДКЛЮЧЁН в LANGUAGES — ждёт RTL-захода (I18nManager). Не править руками.
 const t: Record<string, string> = {
+  levelMapSectorCleared: "اكتمل القسم",
+  levelMapSectorNext: "التالي: {name}",
+  sudokuTrailMeowdoku: "مياودوكو",
   "shopHintShort": "تلميح سودوكو",
   "shopHintCopy": "يكشف خلية واحدة.",
   "shopPracticeCopy": "تدرّب دون حفظ النتيجة.",

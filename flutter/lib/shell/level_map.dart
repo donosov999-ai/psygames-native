@@ -361,8 +361,20 @@ class _LevelMapState extends State<_LevelMap>
       ? widget.current
       : (widget.advanceFrom ?? widget.current);
 
-  double _scrollTo(int level, double viewport) =>
-      (_height - _yOf(level) - viewport / 2).clamp(0.0, _scroll.position.maxScrollExtent);
+  LevelSector? get _arrivalSector {
+    if (widget.advanceFrom != widget.current - 1) return null;
+    for (final s in widget.sectors) {
+      if (s.from == widget.current && s.landmark != null) return s;
+    }
+    return null;
+  }
+
+  double _scrollTo(int level, double viewport) {
+    // Keep the destination and the greeting in view together on short phones.
+    final reveal = _arrivalSector?.from == level ? 44.0 : 0.0;
+    return (_height - _yOf(level) - viewport / 2 - reveal)
+        .clamp(0.0, _scroll.position.maxScrollExtent);
+  }
 
   bool get _canRunJourney =>
       mounted && _positioned && _foreground && _routeCurrent && !_finishing;
@@ -528,6 +540,7 @@ class _LevelMapState extends State<_LevelMap>
           child: LayoutBuilder(builder: (context, box) {
             _placeOnCurrent(box.maxHeight);
             final w = box.maxWidth;
+            final arrival = (_arrived || widget.still) ? _arrivalSector : null;
             return SingleChildScrollView(
               key: const Key('level-map'),
               controller: _scroll,
@@ -540,7 +553,10 @@ class _LevelMapState extends State<_LevelMap>
                   Positioned.fill(
                     child: CustomPaint(painter: _Road([for (var n = 1; n <= _last; n++) _at(n, w)], travelling ? _current : widget.best, c)),
                   ),
+                  for (final s in widget.sectors)
+                    if (s.landmark != null) _towerAt(s, w),
                   for (final s in widget.sectors) _sectorAt(s, w, c),
+                  if (arrival != null) _greetingAt(arrival, w, c),
                   for (var n = 1; n <= _last; n++) _nodeAt(n, _at(n, w), c),
                   _synapse(w, c, VictoryStyle.of(context)),
                 ]),
@@ -598,9 +614,73 @@ class _LevelMapState extends State<_LevelMap>
     );
   }
 
+  double _sectorY(LevelSector s) =>
+      _yOf(s.from) + _step / 2 + (s.from > 1 ? _gap / 2 : 18);
+
+  Widget _towerAt(LevelSector s, double w) {
+    final side = _at(s.from, w).dx <= w / 2;
+    final extent = math.min(100.0, w * .27);
+    return Positioned(
+      left: side ? null : 24,
+      right: side ? 24 : null,
+      bottom: _height - _sectorY(s) + 22,
+      width: extent,
+      height: extent * 1.2,
+      child: IgnorePointer(
+        child: Image.asset(
+          s.landmark!.towerAsset,
+          key: Key('level-sector-landmark-${s.from}'),
+          excludeFromSemantics: true,
+        ),
+      ),
+    );
+  }
+
+  Widget _greetingAt(LevelSector s, double w, _MapColors c) {
+    final landmark = s.landmark!;
+    // The card sits on the unused opposite side of the preceding approach.
+    final besideLeft = _at(s.from - 1, w).dx >= w / 2 - 1;
+    final title = L.t('levelMapSectorCleared');
+    final subtitle = L.f('levelMapSectorNext', {'name': landmark.destination});
+    return Positioned(
+      left: besideLeft ? 12 : null,
+      right: besideLeft ? null : 12,
+      top: _sectorY(s) + 26,
+      width: math.min(140.0, math.max(80.0, w / 2 - 48)),
+      child: IgnorePointer(
+        child: Semantics(
+          key: Key('level-sector-greeting-${s.from}'),
+          liveRegion: true,
+          label: '$title. $subtitle',
+          excludeSemantics: true,
+          child: Column(children: [
+            Image.asset(landmark.guideAsset, height: 66, fit: BoxFit.contain),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              decoration: c.aurora
+                  ? AuroraGlass.panel(c.dark, radius: 12, glow: true)
+                  : BoxDecoration(
+                      color: c.scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+              child: Column(
+                children: [
+                  Text(title, textAlign: TextAlign.center,
+                      style: TextStyle(color: c.text, fontSize: 13, fontWeight: FontWeight.w800)),
+                  Text(subtitle, textAlign: TextAlign.center,
+                      style: TextStyle(color: c.textSoft, fontSize: 11)),
+                ],
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   /// Плашка сектора поперёк дороги — под первым узлом сектора, в зазоре перед ним.
   Widget _sectorAt(LevelSector s, double w, _MapColors c) {
-    final y = _yOf(s.from) + _step / 2 + (s.from > 1 ? _gap / 2 : 18);
+    final y = _sectorY(s);
     final reached = s.from <= widget.best;
     return Positioned(
       left: 24,

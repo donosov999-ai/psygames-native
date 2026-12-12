@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/warmup_owner.dart';
@@ -55,6 +56,51 @@ void main() {
       expect(bytes.getUint32(0), 0x52494646); // RIFF
       expect(bytes.getUint32(8), 0x57415645); // WAVE
     }
+  });
+
+  test('ten distinct rivals use their own clips and other games fall back', () {
+    const roster = <String, ArcadeCue>{
+      'sudoku': ArcadeCue.sudokuWins,
+      'puzzles_sokoban': ArcadeCue.sokobanWins,
+      'n_back': ArcadeCue.nBackWins,
+      'cats': ArcadeCue.meowdokuWins,
+      'schulte_table': ArcadeCue.schulteWins,
+      'math_sprint': ArcadeCue.mathSprintWins,
+      'number_run': ArcadeCue.numberRunWins,
+      'mental_rotation': ArcadeCue.mentalRotationWins,
+      'stroop': ArcadeCue.stroopWins,
+      'goods_sort': ArcadeCue.goodsSortWins,
+    };
+    expect(roster.keys.map(ArcadeCue.defeatFor), roster.values);
+    expect(roster.values.toSet(), hasLength(10));
+    expect(ArcadeCue.defeatFor('cats_sizes'), ArcadeCue.meowdokuWins);
+    expect(ArcadeCue.defeatFor('schulte_table_speed'), ArcadeCue.schulteWins);
+    expect(ArcadeCue.defeatFor('puzzles_sokoban_sizes'), ArcadeCue.sokobanWins);
+    expect(ArcadeCue.defeatFor('other'), ArcadeCue.roundLost);
+    expect(ArcadeCue.defeatFor(null), ArcadeCue.roundLost);
+  });
+
+  test('defeat stays silent for children, quiet and muted play', () async {
+    final voice = ArcadeAnnouncer(state, player: player);
+    addTearDown(voice.dispose);
+    for (final profile in ['kids', 'preschool']) {
+      await state.set('psygames_active_profile', profile);
+      voice.lose('cats');
+      await voice.settled;
+    }
+    await state.set('psygames_active_profile', 'free');
+    GamePreset.set({'wu': '1', 'quiet': '1'});
+    voice.lose('cats');
+    await voice.settled;
+    GamePreset.clear();
+    await state.set(arcadeAnnouncerKey, 'false');
+    voice.lose('cats');
+    await voice.settled;
+    expect(player.played, isEmpty);
+    await state.set(arcadeAnnouncerKey, 'true');
+    voice.lose('cats');
+    await voice.settled;
+    expect(player.played.map((event) => event.$1), [ArcadeCue.meowdokuWins]);
   });
 
   test(
@@ -151,44 +197,79 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets(
-    'shared result: defeat stays quiet; retry and comeback play once',
-    (t) async {
-      final phase = ValueNotifier(0);
-      addTearDown(phase.dispose);
-      await t.pumpWidget(
-        host(
-          Scaffold(
-            body: ValueListenableBuilder(
-              valueListenable: phase,
-              builder: (_, value, _) => switch (value) {
-                1 => const SizedBox(),
-                _ => LevelResult(
-                  passed: value == 2,
-                  auto: false,
-                  level: 3,
-                  onNext: () => phase.value = 1,
-                ),
-              },
+  testWidgets('shared result: one defeat cue, then retry and comeback', (
+    t,
+  ) async {
+    final phase = ValueNotifier(0);
+    addTearDown(phase.dispose);
+    await t.pumpWidget(
+      host(
+        Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: phase,
+            builder: (_, value, _) => switch (value) {
+              1 => const SizedBox(),
+              _ => LevelResult(
+                passed: value == 2,
+                auto: false,
+                level: 3,
+                onNext: () => phase.value = 1,
+              ),
+            },
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+    expect(player.played.map((event) => event.$1), [ArcadeCue.roundLost]);
+    await t.tap(find.byKey(const Key('level-result-next')));
+    await t.pump();
+    expect(player.played.map((event) => event.$1), [
+      ArcadeCue.roundLost,
+      ArcadeCue.roundTwo,
+    ]);
+    phase.value = 2;
+    await t.pump();
+    await t.pump();
+    expect(player.played.map((event) => event.$1), [
+      ArcadeCue.roundLost,
+      ArcadeCue.roundTwo,
+      ArcadeCue.comeback,
+    ]);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('shared result names Meowdoku by its ladder, only once', (
+    t,
+  ) async {
+    final refresh = ValueNotifier(0);
+    addTearDown(refresh.dispose);
+    final ladder = LevelLadder(gameId: 'cats_sizes', store: MemoryLevelStore());
+    await t.pumpWidget(
+      host(
+        Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: refresh,
+            builder: (_, value, _) => LevelResult.adapt(
+              LevelOutcomeAdapter(
+                passed: false,
+                playedLevel: 5,
+                advanceLadder: ladder,
+                playNext: () {},
+                score: '$value',
+              ),
             ),
           ),
         ),
-      );
-      await t.pump();
-      expect(player.played, isEmpty);
-      await t.tap(find.byKey(const Key('level-result-next')));
-      await t.pump();
-      expect(player.played.map((event) => event.$1), [ArcadeCue.roundTwo]);
-      phase.value = 2;
-      await t.pump();
-      await t.pump();
-      expect(player.played.map((event) => event.$1), [
-        ArcadeCue.roundTwo,
-        ArcadeCue.comeback,
-      ]);
-      await t.pumpWidget(const SizedBox());
-    },
-  );
+      ),
+    );
+    await t.pump();
+    refresh.value++;
+    await t.pump();
+    await t.pump();
+    expect(player.played.map((event) => event.$1), [ArcadeCue.meowdokuWins]);
+    await t.pumpWidget(const SizedBox());
+  });
 
   testWidgets(
     'changing workout metadata only announces the actual final step',

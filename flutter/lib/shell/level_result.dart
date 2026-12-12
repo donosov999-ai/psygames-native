@@ -450,8 +450,8 @@ class _LevelResultState extends State<LevelResult>
   bool _mapOpen = false;
   bool _resultRouteCurrent = true;
   bool _ownedWarmupFrame = false;
-  bool _announcedWin = false;
-  bool _winCueScheduled = false;
+  bool _announcedOutcome = false;
+  bool _outcomeCueScheduled = false;
   late final VoidCallback _stopListeningToHold;
   final _victoryPortal = OverlayPortalController()..show();
   LevelLadder? get _advanceLadder =>
@@ -494,23 +494,28 @@ class _LevelResultState extends State<LevelResult>
       widget.report == null && !_ownedWarmupFrame &&
       !GamePreset.isWarmup && !GamePreset.isTransit && !LessonUsed.inRound;
 
-  void _scheduleWinCue() {
-    if (_announcedWin || _winCueScheduled || !widget.passed ||
-        !widget.celebrate || _pendingWin || !_canAnnounce) {
+  bool get _readyToAnnounce =>
+      _canAnnounce && (!widget.passed || (widget.celebrate && !_pendingWin));
+
+  void _scheduleOutcomeCue() {
+    if (_announcedOutcome || _outcomeCueScheduled || !_readyToAnnounce) {
       return;
     }
-    _winCueScheduled = true;
+    _outcomeCueScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _winCueScheduled = false;
-      if (!mounted || _gone || _pendingWin || !widget.passed ||
-          !widget.celebrate || !_canAnnounce) {
-        return;
-      }
+      _outcomeCueScheduled = false;
+      if (!mounted || _gone || !_readyToAnnounce) return;
       final route = ModalRoute.of(context);
       if (route == null || !route.isCurrent) return;
-      _announcedWin = true;
-      final saved = _advanceLadder?.lastSavedWin;
-      ArcadeAnnouncerHost.of(context)?.win(
+      _announcedOutcome = true;
+      final announcer = ArcadeAnnouncerHost.of(context);
+      final ladder = _advanceLadder;
+      if (!widget.passed) {
+        announcer?.lose(ladder?.gameId);
+        return;
+      }
+      final saved = ladder?.lastSavedWin;
+      announcer?.win(
         route,
         widget.level,
         perfect: widget.level != null && saved?.level == widget.level &&
@@ -559,7 +564,7 @@ class _LevelResultState extends State<LevelResult>
   void didUpdateWidget(covariant LevelResult oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.level != oldWidget.level || widget.passed != oldWidget.passed) {
-      _announcedWin = false;
+      _announcedOutcome = false;
     }
     if (oldWidget.report?.action?.onTap == null &&
         widget.report?.action?.onTap != null) {
@@ -573,7 +578,7 @@ class _LevelResultState extends State<LevelResult>
       _countdown.reset();
     }
     _resumeCountdown();
-    _scheduleWinCue();
+    _scheduleOutcomeCue();
   }
 
   @override
@@ -581,10 +586,11 @@ class _LevelResultState extends State<LevelResult>
     super.didChangeDependencies();
     final current = ModalRoute.isCurrentOf(context) ?? true;
     final owned = WarmupSkipScope.continuationOf(context) != null;
-    if (current && !owned) _scheduleWinCue();
-    if (_resultRouteCurrent == current && _ownedWarmupFrame == owned) return;
+    final changed = _resultRouteCurrent != current || _ownedWarmupFrame != owned;
     _resultRouteCurrent = current;
     _ownedWarmupFrame = owned;
+    if (current && !owned) _scheduleOutcomeCue();
+    if (!changed) return;
     if (current && !_gone && _unlock != null && _countdown.isCompleted) {
       _countdown.reset();
     }
@@ -599,7 +605,7 @@ class _LevelResultState extends State<LevelResult>
       return;
     }
     _resumeCountdown();
-    _scheduleWinCue();
+    _scheduleOutcomeCue();
     setState(() {});
   }
 

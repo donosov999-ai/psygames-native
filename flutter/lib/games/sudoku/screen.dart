@@ -512,9 +512,23 @@ class _SudokuScreenState extends State<SudokuScreen> {
             ? variantTitle(group)
             : L.t(_gameTitleKey(guest.game));
         if (out.isNotEmpty && group == previous) {
-          out[out.length - 1] = LevelSector(from: out.last.from, to: n, name: out.last.name);
+          final sector = out.last;
+          out[out.length - 1] = LevelSector(
+            from: sector.from, to: n, name: sector.name, landmark: sector.landmark,
+          );
         } else {
-          out.add(LevelSector(from: n, to: n, name: name));
+          // Pilot only at the first Cats sector of the ordered Sudoku trail.
+          // Require the real route too: a future reorder must not mislabel it.
+          out.add(LevelSector(
+            from: n, to: n, name: name,
+            landmark: n == 93 && Uri.tryParse(guest?.game ?? '')?.path == '/games/cats'
+                ? LevelSectorLandmark(
+                    towerAsset: 'assets/trail_landmarks/meowdoku-tower.webp',
+                    guideAsset: 'assets/trail_landmarks/meowdoku-guide.webp',
+                    destination: L.t('sudokuTrailMeowdoku'),
+                  )
+                : null,
+          ));
         }
         previous = group;
       }

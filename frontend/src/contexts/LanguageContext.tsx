@@ -4146,6 +4146,9 @@ const translations: Translations = {
   // Нативные экраны раздела «Судоку» (Flutter): полоса счётчиков, кнопки, имена правил без значков.
   sdkHudStage: { ru: 'Ступень', en: 'Stage' },
   sdkNextLevel: { ru: 'Следующий уровень', en: 'Next level' },
+  levelMapSectorCleared: { ru: 'Сектор пройден', en: 'Sector cleared' },
+  levelMapSectorNext: { ru: 'Дальше — {name}', en: 'Up next: {name}' },
+  sudokuTrailMeowdoku: { ru: 'Мяудоку', en: 'Meowdoku' },
   sdkNextStage: { ru: 'Следующая ступень', en: 'Next stage' },
   sdkStartOver: { ru: 'Начать заново', en: 'Start over' },
   sdkNewGame: { ru: 'Новая партия', en: 'New game' },
