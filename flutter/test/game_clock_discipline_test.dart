@@ -38,7 +38,6 @@ const _baseline = <String, int>{
   'gonogo/model.dart': 1,
   'hanoi/screen.dart': 1,
   'inhibition/model.dart': 1,
-  'inhibition/screen.dart': 5,
   'kids_sort/screen.dart': 1,
   'lexical_decision/screen.dart': 3,
   'mahjong/screen.dart': 1,
