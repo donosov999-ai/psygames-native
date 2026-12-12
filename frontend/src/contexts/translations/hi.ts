@@ -5,6 +5,12 @@
 //   Аббревиатуры тестов (Stroop/SDMT/WCST/N-back/BART/SET/Cloze...) оставлены латиницей — международные термины.
 //   ⚠️ Стилистику деванагари подтвердить носителем. При регенерации воркфлоу — НЕ затирать, мерджить через git diff.
 const t: Record<string, string> = {
+  "languageTrailLoadError": "यात्रा नहीं खुल सकी।",
+  "languageTrailMarket": "बाज़ार",
+  "languageTrailResume": "जारी रखें",
+  "languageTrailSaveError": "प्रगति सहेजी नहीं जा सकी। फिर कोशिश करें।",
+  "languageTrailSortHint": "शब्द की श्रेणी चुनें।",
+  "languageTrailTranslation": "संकेत: अनुवाद",
   levelMapSectorCleared: "खंड पूरा हुआ",
   levelMapSectorNext: "अगला: {name}",
   sudokuTrailMeowdoku: "म्याऊडोकू",

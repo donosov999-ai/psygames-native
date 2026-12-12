@@ -70,7 +70,8 @@ void main() {
     // 📍 15+27 → 16+26 (30.09.2026, задача f5034811): «Угадай код» получил свою лестницу
     // из движка MindLab Code Breaker — 4×3 → 5×4 → 6×4 → 7×5 → 8×5 вместо двух пресетов.
     // Unruly now uses a curated 12-step ladder instead of the engine menu.
-    expect('$own+$fromEngine', '17+25', reason: 'своих лестниц $own, от движка $fromEngine');
+    // The spatial expansion adds curated ladders for 13 former engine menus.
+    expect('$own+$fromEngine', '30+12', reason: 'своих лестниц $own, от движка $fromEngine');
   });
 
   test('🔴 последняя ступень тоже собирается — лестница не обрывается на середине', () {

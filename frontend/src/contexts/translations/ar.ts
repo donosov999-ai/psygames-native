@@ -1,6 +1,12 @@
 // AUTO-GENERATED translation overlay (ar). Источник: транскреация с EN-базы (856 ключей).
 // ⚠️ НЕ ПОДКЛЮЧЁН в LANGUAGES — ждёт RTL-захода (I18nManager). Не править руками.
 const t: Record<string, string> = {
+  "languageTrailLoadError": "تعذر فتح المسار.",
+  "languageTrailMarket": "السوق",
+  "languageTrailResume": "متابعة",
+  "languageTrailSaveError": "تعذر حفظ التقدم. حاول مرة أخرى.",
+  "languageTrailSortHint": "اختر فئة الكلمة.",
+  "languageTrailTranslation": "تلميح: الترجمة",
   levelMapSectorCleared: "اكتمل القسم",
   levelMapSectorNext: "التالي: {name}",
   sudokuTrailMeowdoku: "مياودوكو",

@@ -2,6 +2,12 @@
 // 493 ключей, переведены с английской базы. Не править руками — регенерировать воркфлоу.
 // Вычитка: Claude 12.06.2026 (skillAttention/skillFocus swap, 序列记忆, 主访问码). При регенерации воркфлоу — НЕ затирать, мерджить через git diff.
 const t: Record<string, string> = {
+  "languageTrailLoadError": "无法打开词汇之路。",
+  "languageTrailMarket": "市场",
+  "languageTrailResume": "继续",
+  "languageTrailSaveError": "无法保存进度，请重试。",
+  "languageTrailSortHint": "选择单词所属的类别。",
+  "languageTrailTranslation": "提示：译文",
   levelMapSectorCleared: "区域已完成",
   levelMapSectorNext: "下一站：{name}",
   sudokuTrailMeowdoku: "喵数独",

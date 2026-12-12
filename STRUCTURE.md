@@ -124,6 +124,7 @@
 - **Запомни цифры** — `/games/digit-span`
 - **Матрица памяти** — `/games/memory-matrix` — набор:
     - Блоки Корси — `/games/corsi`
+    - Быстрый счёт — `/games/quick-count` (режим Корси)
     - Наоборот — `/games/spatial-span`
 - **Слуховой охват** — `/games/listening-span`
 - **Reading Span: память** — `/games/reading-span`

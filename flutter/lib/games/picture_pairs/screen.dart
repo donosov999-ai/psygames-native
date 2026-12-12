@@ -112,6 +112,7 @@ class PairsTheme {
 class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBindingObserver {
   late LevelLadder _ladder;
   // A trail snapshot is keyed by task identity, never by its mutable position.
+  // Personal progression and legacy decks still use their two separate keys.
   late final bool _trailAttempt = GamePreset.isTransit &&
       GamePreset.flag('spanTrail') && GamePreset.str('spanTrailTask').isNotEmpty;
   late final ResumeStore _resume = ResumeStore(

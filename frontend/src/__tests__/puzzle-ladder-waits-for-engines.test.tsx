@@ -100,7 +100,7 @@ describe('лестница головоломки ждёт опись движк
     expect(текст).not.toMatch(/level=\d+\/1\b/);
   });
 
-  it('🔴 как опись пришла — в шапке настоящее число ступеней', async () => {
+  it('🔴 как опись пришла — в шапке 20 игровых ступеней, а не 3 пресета движка', async () => {
     let дерево: any;
     await TestRenderer.act(async () => { дерево = TestRenderer.create(React.createElement(PuzzlesScreen)); });
     деревья.push(дерево);
@@ -113,7 +113,7 @@ describe('лестница головоломки ждёт опись движк
       await mockОпись;
       await Promise.resolve();
     });
-    expect(весьТекст(дерево)).toMatch(/level=\d+\/3/);
+    expect(весьТекст(дерево)).toMatch(/level=\d+\/20\b/);
   });
 
   /**

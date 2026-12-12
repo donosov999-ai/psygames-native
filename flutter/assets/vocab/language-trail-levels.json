@@ -1,0 +1,38 @@
+{
+  "targets": ["en", "es", "de", "ru"],
+  "modes": {
+    "vocab-srs": [
+      {"id":"market-intro", "block":1, "order":10, "words":["bread","milk","egg","apple","rice"]},
+      {"id":"market-next-order", "block":1, "order":40, "words":["cheese","salt","tea","coffee","juice"]}
+    ],
+    "semantic-sort": [
+      {"id":"market-shelves", "block":1, "order":20, "words":["bread","milk","egg","apple","rice"], "drinks":["milk"]},
+      {"id":"market-counter", "block":1, "order":50, "words":["cheese","salt","tea","coffee","juice"], "drinks":["tea","coffee","juice"]}
+    ],
+    "anagrams": [
+      {"id":"market-labels", "block":1, "order":30, "words":["bread","milk","rice"]},
+      {"id":"market-price-tags", "block":1, "order":60, "words":["cheese","salt","coffee"]}
+    ],
+    "lexical-decision": [
+      {"id":"market-shopping-list", "block":1, "order":70, "words":["bread","milk","rice","cheese","salt","tea"], "pseudowords":{"en":["breld","milsh","rince"],"es":["pancu","lempa","arpozo"],"de":["Broft","Milpsch","Reifsch"],"ru":["хлепт","моловко","рискль"]}}
+    ],
+    "cloze": [
+      {
+        "id":"market-final-order", "block":1, "order":80, "words":["bread","milk","apple","cheese","coffee","juice"],
+        "sentences": {
+          "bread": {"en":"To make a sandwich I need ___ and butter.","es":"Para hacer un bocadillo necesito ___ y mantequilla.","de":"Für ein belegtes Brot brauche ich zuerst ___.","ru":"Для бутерброда мне нужен ___."},
+          "milk": {"en":"A cow gives us ___.","es":"La vaca nos da ___.","de":"Die Kuh gibt uns ___.","ru":"Корова даёт ___."},
+          "apple": {"en":"I picked an ___ from the tree.","es":"Recogí una ___ del manzano.","de":"Ich habe einen ___ vom Baum gepflückt.","ru":"На яблоне выросло ___."},
+          "cheese": {"en":"This ___ is made from milk and has holes.","es":"Este ___ se hace con leche y tiene agujeros.","de":"Dieser ___ wird aus Milch gemacht und hat Löcher.","ru":"Этот ___ сделан из молока, и в нём есть дырочки."},
+          "coffee": {"en":"In the morning I brew ___ from roasted beans.","es":"Por la mañana preparo ___ con granos tostados.","de":"Morgens koche ich ___ aus gerösteten Bohnen.","ru":"Утром я варю ___ из обжаренных зёрен."},
+          "juice": {"en":"I squeeze oranges to make ___.","es":"Exprimo naranjas para hacer ___.","de":"Ich presse Orangen und bekomme ___.","ru":"Я выжимаю апельсины, чтобы получить ___."}
+        },
+        "options": {
+          "bread":["apple","coffee","juice"], "milk":["bread","coffee","juice"],
+          "apple":["milk","cheese","bread"], "cheese":["juice","bread","coffee"],
+          "coffee":["bread","milk","juice"], "juice":["bread","cheese","coffee"]
+        }
+      }
+    ]
+  }
+}
