@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/level_ladder.dart';
@@ -16,7 +18,10 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 
 import '../../shell/tap_latency.dart';
+import '../../shell/trail_checkpoint.dart';
+import '../../shell/trail_phase_timer.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 /// «Жми и держись» (go/no-go) на Flutter.
 ///
@@ -55,7 +60,8 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
   GoNoGoGame? _game;
   GoNoGoPhase _phase = GoNoGoPhase.ready;
   GoNoGoOutcome? _flash;
-  Timer? _timer;
+  late final TrailPhaseTimer<GoNoGoStage> _timer;
+  bool _finishing = false;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -64,12 +70,26 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
   void initState() {
     super.initState();
     _ladder = LevelLadder(gameId: 'go_no_go', store: SharedLevelStore(widget.state));
+    _timer = TrailPhaseTimer(
+      TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      active: () => mounted && _phase == GoNoGoPhase.playing && !_finishing,
+      capture: (phase, remaining) =>
+          snapshotGoNoGo(_game!, phase, remaining, usedLesson: LessonUsed.inRound),
+      advance: (stage) {
+        switch (stage) {
+          case GoNoGoStage.firstDelay || GoNoGoStage.gap:
+            _nextTrial();
+          case GoNoGoStage.window:
+            _closeWindow();
+        }
+      },
+    );
     _boot();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _timer.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -79,14 +99,40 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (gonogoAutostart || GamePreset.autostart) _start();
+    if (gonogoAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  bool _restoreTrail() {
+    final raw = _timer.read();
+    if (raw == null) return false;
+    final saved = restoreGoNoGo(raw, _ladder.level, gonogoFirstDelayMs, widget.clock ?? gameNow);
+    if (saved == null) return false;
+    if (saved.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = saved.game;
+      _phase = GoNoGoPhase.playing;
+      _flash = saved.flash;
+    });
+    _timer.arm(saved.stage, saved.remainingMs);
+    return true;
   }
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
   void _reset() {
-    _timer?.cancel();
-    _game = GoNoGoGame(level: _ladder.level, nowMs: widget.clock, rnd: widget.rnd);
+    _timer.reset();
+    _finishing = false;
+    final level = _ladder.level;
+    _game = GoNoGoGame(
+      level: level,
+      nowMs: widget.clock ?? gameNow,
+      rnd: widget.rnd,
+      schedule: _timer.tracking
+          ? goNoGoSchedule(GoNoGoLevel.of(level), widget.rnd ?? Random())
+          : null,
+    );
     _phase = GoNoGoPhase.ready;
     _flash = null;
     _passed = false;
@@ -99,7 +145,7 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
       _flash = null;
     });
     _game!.begin();
-    _timer = Timer(const Duration(milliseconds: gonogoFirstDelayMs), _nextTrial);
+    _timer.arm(GoNoGoStage.firstDelay, gonogoFirstDelayMs);
   }
 
   /// Примеры разбора: оба вида стимула — и рисует их виджет самой игры.
@@ -116,54 +162,82 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
   void _nextTrial() {
     if (!mounted || _phase != GoNoGoPhase.playing) return;
     final g = _game!;
-    _timer?.cancel();
     if (!g.nextTrial()) {
-      _finish();
+      unawaited(_finish());
       return;
     }
     setState(() => _flash = null);
     measureStimulusFrame('Flutter/GoNoGo');
-    _timer = Timer(Duration(milliseconds: g.params.windowMs), () {
-      if (!mounted || _phase != GoNoGoPhase.playing) return;
-      final outcome = g.closeTrial();
-      if (outcome != GoNoGoOutcome.correctRejection) {
-        unawaited(_answerFeedback.show('answer', null, right: false));
-      }
-      setState(() {
-        // Молча проходит только верное удержание: о нём человеку сообщать нечем.
-        _flash = outcome == GoNoGoOutcome.correctRejection ? null : outcome;
-      });
-      // Межпробная пауза уровня — темп подачи.
-      _timer = Timer(Duration(milliseconds: g.itiMs), _nextTrial);
+    _timer.arm(GoNoGoStage.window, g.params.windowMs);
+  }
+
+  void _closeWindow() {
+    final g = _game!;
+    final outcome = g.closeTrial();
+    // A hit/false alarm was already announced on the tap (including before
+    // restore). Only an actual missed response plays a new cue here.
+    if (outcome == GoNoGoOutcome.miss) {
+      unawaited(_answerFeedback.show('answer', null, right: false));
+    }
+    setState(() {
+      _flash = outcome == GoNoGoOutcome.correctRejection ? null : outcome;
     });
+    _timer.arm(GoNoGoStage.gap, g.itiMs);
   }
 
   void _respond() {
     final g = _game;
-    if (g == null || _phase != GoNoGoPhase.playing) return;
+    if (g == null || !_timer.accepts(GoNoGoStage.window)) return;
     final outcome = g.respond();
     if (outcome == null) return;
     final right = outcome == GoNoGoOutcome.hit;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     setState(() => _flash = outcome);
+    _timer.persist();
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
-    _timer?.cancel();
+    _timer.reset();
     final passed = g.accuracy >= gonogoPassAccuracy;
+    final details = {
+      'level': g.level,
+      'hits': g.hits,
+      'misses': g.misses,
+      'falseAlarms': g.falseAlarms,
+      'correctRej': g.correctRejections,
+      'accuracy': (g.accuracy * 100).round(),
+      'avgRT': g.meanRtMs ?? 0,
+      'n_trials': g.total,
+      'nogo_rate': nogoProb,
+      'window_ms': g.params.windowMs,
+      'iti_min_ms': g.params.itiMinMs,
+      'iti_jitter_ms': g.params.itiJitterMs,
+    };
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «тапни гласную», потом итог.
     // Повторной сдачи партии нажатием нет: последняя проба закрыта, `respond()` даёт null.
     bool? boss;
     var counted = false;
     if (passed) {
       final outcome = await BossRound.countedWinThenBoss(context, _ladder,
-          type: BossType.oddletter, color: const Color(0xFF11998E));
+          type: BossType.oddletter, color: const Color(0xFF11998E),
+          win: _timer.tracking
+              ? () => _ladder.win(score: g.score, errors: g.misses + g.falseAlarms,
+                  timeSeconds: g.elapsedSeconds.ceil(), details: details)
+              : null);
       boss = outcome.boss;
       counted = outcome.counted;
     } else {
-      await _ladder.fail();
+      if (_timer.tracking) {
+        await _ladder.fail(score: g.score, errors: g.misses + g.falseAlarms,
+            timeSeconds: g.elapsedSeconds.ceil(), details: details);
+      } else {
+        await _ladder.fail();
+      }
     }
+    await _timer.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = GoNoGoPhase.done;
@@ -178,7 +252,7 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == GoNoGoPhase.ready);
-    return GameShell(
+    return _timer.withDepartureSave(GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря (L.t), а не зашиты: экран обязан говорить на всех
@@ -236,7 +310,7 @@ class _GoNoGoScreenState extends State<GoNoGoScreen> {
         onTap: _respond,
       ),
         ),
-    );
+    ));
   }
 }
 

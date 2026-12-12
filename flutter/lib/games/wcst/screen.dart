@@ -13,17 +13,21 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
+import '../../shell/delayed_trial_flow.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 enum WcstPhase { ready, playing, done }
 
@@ -66,18 +70,30 @@ class _WcstScreenState extends State<WcstScreen> {
   bool _flashOk = false;
   bool _ruleShiftNote = false;
   bool _counted = false;
-  Timer? _timer;
+  late final DelayedTrialFlow _feedbackFlow;
+  bool _finishing = false;
 
   @override
   void initState() {
     super.initState();
     _ladder = LevelLadder(gameId: 'wcst', store: SharedLevelStore(widget.state), maxLevel: wcstMaxLevel);
+    _feedbackFlow = DelayedTrialFlow(
+      widget.classic || GamePreset.isPreset
+          ? null
+          : TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      active: () => mounted && _phase == WcstPhase.playing && !_finishing,
+      visibleMs: wcstFeedbackMs,
+      reveal: () {},
+      close: _closeTrial,
+      capture: (phase, remaining) =>
+          snapshotWcst(_game!, phase, remaining, usedLesson: LessonUsed.inRound),
+    );
     _boot();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _feedbackFlow.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -87,12 +103,40 @@ class _WcstScreenState extends State<WcstScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (wcstAutostart || GamePreset.autostart) _start();
+    if (wcstAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  bool _restoreTrail() {
+    final raw = _feedbackFlow.read();
+    if (raw == null) return false;
+    final saved = restoreWcst(raw, _ladder.level, wcstFeedbackMs);
+    if (saved == null) return false;
+    if (saved.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = saved.game;
+      _phase = WcstPhase.playing;
+      _flashIdx = saved.flashIdx;
+      _flashOk = saved.flashOk;
+      _ruleShiftNote = saved.ruleShiftNote;
+    });
+    _feedbackFlow.resume(saved.stage, saved.remaining);
+    return true;
   }
 
   void _reset() {
-    _timer?.cancel();
-    _game = WcstGame(level: _ladder.level, classic: widget.classic, rnd: widget.rnd);
+    _feedbackFlow.reset();
+    _finishing = false;
+    final level = _ladder.level;
+    _game = WcstGame(
+      level: level,
+      classic: widget.classic,
+      rnd: widget.rnd,
+      deal: _feedbackFlow.seed == null
+          ? null
+          : wcstDeal(WcstLevel.of(level), widget.rnd ?? Random()),
+    );
     _phase = WcstPhase.ready;
     _counted = false;
     _flashIdx = null;
@@ -106,10 +150,11 @@ class _WcstScreenState extends State<WcstScreen> {
       _flashIdx = null;
       _ruleShiftNote = false;
     });
+    _feedbackFlow.persist();
   }
 
   void _pick(int idx) {
-    if (_phase != WcstPhase.playing) return;
+    if (!_feedbackFlow.accepts) return;
     final g = _game!;
     // ⚠️ Признак «правило только что сменилось» снимается ДО выбора: сам выбор
     // его гасит, и после него объяснить ошибку было бы уже нечем.
@@ -124,23 +169,26 @@ class _WcstScreenState extends State<WcstScreen> {
       // Ошибка сразу после смены правила — не вина человека, а механика теста.
       _ruleShiftNote = out == WcstOutcome.miss && wasJustChanged;
     });
-    _timer = Timer(const Duration(milliseconds: wcstFeedbackMs), () {
-      if (!mounted) return;
-      g.closeTrial();
-      if (!g.nextTrial()) {
-        _finish();
-        return;
-      }
-      setState(() {
-        _flashIdx = null;
-        _ruleShiftNote = false;
-      });
+    _feedbackFlow.resume(DelayedTrialStage.shown, wcstFeedbackMs);
+  }
+
+  void _closeTrial() {
+    final g = _game!;
+    g.closeTrial();
+    if (!g.nextTrial()) {
+      unawaited(_finish());
+      return;
+    }
+    setState(() {
+      _flashIdx = null;
+      _ruleShiftNote = false;
     });
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
-    _timer?.cancel();
     // ⚠️ В классике лестница не трогается: там нет и уровня.
     var counted = false;
     if (!widget.classic) {
@@ -150,6 +198,7 @@ class _WcstScreenState extends State<WcstScreen> {
         await _ladder.fail(score: g.hits * 10, errors: g.errors);
       }
     }
+    await _feedbackFlow.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _counted = counted;
@@ -187,7 +236,7 @@ class _WcstScreenState extends State<WcstScreen> {
       });
       _start();
     }
-    return GameShell(
+    return _feedbackFlow.withDepartureSave(GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('wcst'),
@@ -239,7 +288,7 @@ class _WcstScreenState extends State<WcstScreen> {
         onPick: _pick,
       ),
         ),
-    );
+    ));
   }
 }
 

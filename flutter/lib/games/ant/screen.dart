@@ -19,12 +19,14 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
@@ -32,7 +34,10 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 
 import '../../shell/tap_latency.dart';
+import '../../shell/trail_checkpoint.dart';
+import '../../shell/trail_phase_timer.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 enum AntPhase { ready, playing, done }
 
@@ -63,7 +68,8 @@ class _AntScreenState extends State<AntScreen> {
   AntPhase _phase = AntPhase.ready;
   AntOutcome? _flash;
   bool _cueVisible = false;
-  Timer? _timer;
+  late final TrailPhaseTimer<AntStage> _timer;
+  bool _finishing = false;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -72,12 +78,19 @@ class _AntScreenState extends State<AntScreen> {
   void initState() {
     super.initState();
     _ladder = LevelLadder(gameId: 'ant', store: SharedLevelStore(widget.state), maxLevel: antMaxLevel);
+    _timer = TrailPhaseTimer(
+      TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      active: () => mounted && _phase == AntPhase.playing && !_finishing,
+      capture: (phase, remaining) =>
+          snapshotAnt(_game!, phase, remaining, usedLesson: LessonUsed.inRound),
+      advance: _advanceStage,
+    );
     _boot();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _timer.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -87,14 +100,39 @@ class _AntScreenState extends State<AntScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (antAutostart || GamePreset.autostart) _start();
+    if (antAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  bool _restoreTrail() {
+    final raw = _timer.read();
+    if (raw == null) return false;
+    final saved = restoreAnt(raw, _ladder.level, antFeedbackMs, widget.clock ?? gameNow);
+    if (saved == null) return false;
+    if (saved.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = saved.game;
+      _phase = AntPhase.playing;
+      _flash = saved.flash;
+      _cueVisible = saved.stage == AntStage.cue;
+    });
+    _timer.arm(saved.stage, saved.remainingMs);
+    return true;
   }
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
   void _reset() {
-    _timer?.cancel();
-    _game = AntGame(level: _ladder.level, rnd: widget.rnd, nowMs: widget.clock);
+    _timer.reset();
+    _finishing = false;
+    final level = _ladder.level;
+    _game = AntGame(
+      level: level,
+      rnd: widget.rnd,
+      nowMs: widget.clock ?? gameNow,
+      schedule: _timer.tracking ? antSchedule(AntLevel.of(level), widget.rnd ?? Random()) : null,
+    );
     _phase = AntPhase.ready;
     _flash = null;
     _cueVisible = false;
@@ -125,27 +163,39 @@ class _AntScreenState extends State<AntScreen> {
 
   void _nextTrial() {
     final g = _game!;
-    _timer?.cancel();
     if (!g.nextTrial()) {
-      _finish();
+      unawaited(_finish());
       return;
     }
-    setState(() => _cueVisible = false);
-    final t = g.trial!;
-    _timer = Timer(Duration(milliseconds: g.preDelayMs()), () {
-      if (!mounted || _phase != AntPhase.playing) return;
-      if (t.cue == CueType.none) {
-        // Подсказки нет — сразу пустой экран, но на 100 мс длиннее.
-        _timer = Timer(Duration(milliseconds: g.blankMs(t.cue)), _showTarget);
-        return;
-      }
-      setState(() => _cueVisible = true);
-      _timer = Timer(const Duration(milliseconds: AntGame.cueMs), () {
-        if (!mounted || _phase != AntPhase.playing) return;
-        setState(() => _cueVisible = false);
-        _timer = Timer(Duration(milliseconds: g.blankMs(t.cue)), _showTarget);
-      });
+    setState(() {
+      _cueVisible = false;
+      _flash = null;
     });
+    _timer.arm(AntStage.fixation, g.preDelayMs());
+  }
+
+  void _advanceStage(AntStage stage) {
+    final g = _game!;
+    final cue = g.trial!.cue;
+    switch (stage) {
+      case AntStage.fixation:
+        if (cue == CueType.none) {
+          // A no-cue trial stays blank for the duration a cue would occupy.
+          _timer.arm(AntStage.blank, g.blankMs(cue));
+        } else {
+          setState(() => _cueVisible = true);
+          _timer.arm(AntStage.cue, AntGame.cueMs);
+        }
+      case AntStage.cue:
+        setState(() => _cueVisible = false);
+        _timer.arm(AntStage.blank, g.blankMs(cue));
+      case AntStage.blank:
+        _showTarget();
+      case AntStage.response:
+        _after(g.timeout());
+      case AntStage.feedback:
+        _nextTrial();
+    }
   }
 
   void _showTarget() {
@@ -154,14 +204,11 @@ class _AntScreenState extends State<AntScreen> {
     setState(g.showTarget);
     // Замер: отметка показа уже поставлена в showTarget(), меряем до кадра.
     measureStimulusFrame('Flutter/ANT');
-    _timer = Timer(Duration(milliseconds: g.params.windowMs), () {
-      if (!mounted || _phase != AntPhase.playing) return;
-      _after(g.timeout());
-    });
+    _timer.arm(AntStage.response, g.params.windowMs);
   }
 
   void _answer(Direction d) {
-    if (_phase != AntPhase.playing) return;
+    if (!_timer.accepts(AntStage.response)) return;
     final g = _game!;
     // `finished` — партия уже сдана в `_finish`, а фаза ещё «игра»: пока лестница пишет
     // победу и открывается бой, последняя мишень на экране, и нажатие сдало бы партию
@@ -171,22 +218,33 @@ class _AntScreenState extends State<AntScreen> {
   }
 
   void _after(AntOutcome outcome) {
-    _timer?.cancel();
     final right = outcome == AntOutcome.hit;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     setState(() => _flash = outcome);
-    _timer = Timer(const Duration(milliseconds: antFeedbackMs), () {
-      if (!mounted) return;
-      setState(() => _flash = null);
-      _nextTrial();
-    });
+    _timer.arm(AntStage.feedback, antFeedbackMs);
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
-    _timer?.cancel();
+    _timer.reset();
     final passed = g.accuracy >= antPassAccuracy;
     final seconds = g.elapsedSeconds.round();
+    final networks = g.networks;
+    final cues = g.records.map((r) => r.cue).toSet();
+    final congruences = g.records.map((r) => r.cong).toSet();
+    final details = _timer.tracking ? {
+      'level': g.level,
+      ...g.params.condition,
+      'mean_rt': ?g.meanRtMs,
+      if (cues.containsAll([CueType.none, CueType.double_]))
+        'alerting_ms': networks.alertingMs,
+      if (cues.containsAll([CueType.center, CueType.spatial]))
+        'orienting_ms': networks.orientingMs,
+      if (congruences.containsAll([Congruence.incongruent, Congruence.congruent]))
+        'executive_ms': networks.executiveMs,
+    } : null;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
     var counted = false;
@@ -194,12 +252,13 @@ class _AntScreenState extends State<AntScreen> {
       final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo,
           color: const Color(0xFF005C97),
-          win: () => _ladder.win(score: g.hits * 10, timeSeconds: seconds, errors: g.errors));
+          win: () => _ladder.win(score: g.hits * 10, timeSeconds: seconds, errors: g.errors, details: details));
       boss = outcome.boss;
       counted = outcome.counted;
     } else {
-      await _ladder.fail(score: g.hits * 10, timeSeconds: seconds, errors: g.errors);
+      await _ladder.fail(score: g.hits * 10, timeSeconds: seconds, errors: g.errors, details: details);
     }
+    await _timer.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = AntPhase.done;
@@ -214,7 +273,7 @@ class _AntScreenState extends State<AntScreen> {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == AntPhase.ready);
-    return GameShell(
+    return _timer.withDepartureSave(GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('ant'),
@@ -270,7 +329,7 @@ class _AntScreenState extends State<AntScreen> {
       ),
         ),
       toolbar: _phase == AntPhase.playing ? _Answers(onPick: _answer) : null,
-    );
+    ));
   }
 }
 

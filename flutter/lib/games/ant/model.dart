@@ -109,6 +109,10 @@ AntTrial makeTrial(double Function() rnd) {
   final cong = r < antIncongruentProb
       ? Congruence.incongruent
       : (r < antIncongruentProb + antNeutralProb ? Congruence.neutral : Congruence.congruent);
+  return antTrialFrom(cue, pos, dir, cong);
+}
+
+AntTrial antTrialFrom(CueType cue, Position pos, Direction dir, Congruence cong) {
   List<Direction>? flankers;
   switch (cong) {
     case Congruence.congruent:
@@ -194,6 +198,8 @@ List<AntTrial> antDemoTrials() => const [
     ];
 
 enum AntOutcome { hit, wrong, miss }
+typedef AntDraw = ({AntTrial trial, int preMs, int blankMs});
+typedef AntTap = ({Direction direction, int rtMs});
 
 /// Порог прохода уровня — 80 % верных, как в веб-версии.
 const double antPassAccuracy = 0.8;
@@ -205,6 +211,7 @@ class AntGame {
     Random? rnd,
     int Function()? nowMs,
     int? trialsOverride,
+    this.schedule,
   })  : params = AntLevel.of(level),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -215,11 +222,13 @@ class AntGame {
   final int trialsTotal;
   final Random _rnd;
   final int Function() _now;
+  final List<AntDraw>? schedule;
 
   int round = 0;
   int hits = 0;
   int errors = 0;
   final List<AntRt> records = [];
+  final List<AntTap?> taps = [];
 
   AntTrial? trial;
   bool _answered = true;
@@ -232,19 +241,19 @@ class AntGame {
   bool get finished => round >= trialsTotal && _answered;
   bool get targetShown => _targetShown;
 
-  void begin() => _startedAt = _now();
+  void begin({int elapsedMs = 0}) => _startedAt = _now() - elapsedMs;
 
   bool nextTrial() {
     if (round >= trialsTotal) return false;
     round += 1;
-    trial = makeTrial(_next);
+    trial = schedule?[round - 1].trial ?? makeTrial(_next);
     _answered = false;
     _targetShown = false;
     return true;
   }
 
   /// Пред-пауза до подсказки: 400 мс плюс разброс уровня.
-  int preDelayMs() => 400 + (_next() * params.preJitterMs).floor();
+  int preDelayMs() => schedule?[round - 1].preMs ?? 400 + (_next() * params.preJitterMs).floor();
 
   /// Пауза между исчезновением подсказки и мишенью.
   ///
@@ -253,23 +262,24 @@ class AntGame {
   /// мерил бы разницу в моменте, а не в готовности.
   int blankMs(CueType cue) {
     final base = cue == CueType.none ? 400 : 300;
-    return base + (_next() * params.ctoaVarMs).floor();
+    return schedule?[round - 1].blankMs ?? base + (_next() * params.ctoaVarMs).floor();
   }
 
   /// Сколько висит подсказка.
   static const int cueMs = 100;
 
   /// Мишень на экране — с этого момента идёт отсчёт.
-  void showTarget() {
+  void showTarget({int elapsedMs = 0}) {
     _targetShown = true;
-    _targetAt = _now();
+    _targetAt = _now() - elapsedMs;
   }
 
-  AntOutcome answer(Direction d) {
+  AntOutcome answer(Direction d, {int? elapsedMs}) {
     final t = trial;
     if (t == null || _answered || !_targetShown) return AntOutcome.miss;
     _answered = true;
-    final rt = _now() - _targetAt;
+    final rt = elapsedMs ?? _now() - _targetAt;
+    taps.add((direction: d, rtMs: rt));
     if (d == t.dir) {
       hits += 1;
       // ⚠️ В ячейки идут ТОЛЬКО верные пробы: время ошибочного ответа не про
@@ -284,6 +294,7 @@ class AntGame {
   AntOutcome timeout() {
     if (_answered) return AntOutcome.miss;
     _answered = true;
+    taps.add(null);
     errors += 1;
     return AntOutcome.miss;
   }
@@ -297,5 +308,6 @@ class AntGame {
     return (records.map((r) => r.rt).reduce((a, b) => a + b) / records.length).round();
   }
 
-  double get elapsedSeconds => (_now() - _startedAt) / 1000.0;
+  int get elapsedMs => max(0, _now() - _startedAt);
+  double get elapsedSeconds => elapsedMs / 1000.0;
 }

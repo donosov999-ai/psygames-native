@@ -16,17 +16,21 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
+import '../../shell/delayed_trial_flow.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 /// Поля партии для «Оценки» — как веб (`bart.tsx`, saveSession details). Домен
 /// «Риск/решения» читает `adj_avg_pumps` (норма 16±5) — среднее накачек по НЕлопнувшим
@@ -76,18 +80,30 @@ class _BartScreenState extends State<BartScreen> {
   BartGame? _game;
   BartPhase _phase = BartPhase.ready;
   bool _counted = false;
-  Timer? _timer;
+  late final DelayedTrialFlow _feedbackFlow;
+  bool _finishing = false;
 
   @override
   void initState() {
     super.initState();
     _ladder = LevelLadder(gameId: 'bart', store: SharedLevelStore(widget.state), maxLevel: bartMaxLevel);
+    _feedbackFlow = DelayedTrialFlow(
+      widget.classic == null && !GamePreset.isPreset
+          ? TrailCheckpoint.current(widget.state, host: 'attention_trail')
+          : null,
+      active: () => mounted && _phase == BartPhase.playing && !_finishing,
+      visibleMs: bartCashMs,
+      reveal: () {},
+      close: _nextBalloon,
+      capture: (phase, remaining) =>
+          snapshotBart(_game!, phase, remaining, usedLesson: LessonUsed.inRound),
+    );
     _boot();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _feedbackFlow.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -97,23 +113,44 @@ class _BartScreenState extends State<BartScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (bartAutostart || GamePreset.autostart) _start();
+    if (bartAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  bool _restoreTrail() {
+    final raw = _feedbackFlow.read();
+    if (raw == null) return false;
+    final saved = restoreBart(raw, _ladder.level, bartCashMs, bartPopMs);
+    if (saved == null) return false;
+    if (saved.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = saved.game;
+      _phase = BartPhase.playing;
+    });
+    _feedbackFlow.resume(saved.stage, saved.remaining);
+    return true;
   }
 
   void _reset() {
-    _timer?.cancel();
+    _feedbackFlow.reset();
+    _finishing = false;
     // Шаг «Оценки» и зарядки — классический BART в условиях шага, как в вебе: предел по
     // трудности шага (`maxBurstByDiff`: medium → 32), число шаров — из шага (`balloons`).
     // Норма домена (16±5) снята именно так; лестница уровня её бы сдвинула.
     final preset = GamePreset.isPreset && widget.classic == null;
+    final level = _ladder.level;
     _game = BartGame(
-      level: _ladder.level,
+      level: level,
       useLevels: widget.classic == null && !preset,
       classicDifficulty: preset
           ? (Difficulty.values.asNameMap()[GamePreset.str('diff', 'medium')] ?? Difficulty.medium)
           : widget.classic,
       balloonsOverride: preset ? GamePreset.num('balloons', 15) : null,
       rnd: widget.rnd,
+      burstSchedule: _feedbackFlow.seed == null
+          ? null
+          : bartSchedule(BartLevel.of(level), widget.rnd ?? Random()),
     );
     _phase = BartPhase.ready;
     _counted = false;
@@ -122,44 +159,45 @@ class _BartScreenState extends State<BartScreen> {
   void _start() {
     _game!.begin();
     setState(() => _phase = BartPhase.playing);
+    _feedbackFlow.persist();
   }
 
   void _pump() {
-    if (_phase != BartPhase.playing) return;
+    if (!_feedbackFlow.accepts) return;
     final g = _game!;
     final out = g.pump();
     if (out == null) return;
     final right = out != PumpOutcome.popped;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     setState(() {});
-    if (out == PumpOutcome.popped) _afterBalloon(bartPopMs);
+    if (out == PumpOutcome.popped) {
+      _feedbackFlow.resume(DelayedTrialStage.shown, bartPopMs);
+    } else {
+      _feedbackFlow.persist();
+    }
   }
 
   void _cash() {
-    if (_phase != BartPhase.playing) return;
+    if (!_feedbackFlow.accepts) return;
     if (!_game!.cashOut()) return;
     unawaited(_answerFeedback.show('answer', 'answer'));
     setState(() {});
-    _afterBalloon(bartCashMs);
+    _feedbackFlow.resume(DelayedTrialStage.shown, bartCashMs);
   }
 
-  /// Шар закрыт: подержать отклик и выдать следующий либо кончить партию.
-  void _afterBalloon(int holdMs) {
-    _timer?.cancel();
-    _timer = Timer(Duration(milliseconds: holdMs), () {
-      if (!mounted) return;
-      final g = _game!;
-      if (g.finished) {
-        _finish();
-        return;
-      }
-      setState(g.newBalloon);
-    });
+  void _nextBalloon() {
+    final g = _game!;
+    if (g.finished) {
+      unawaited(_finish());
+      return;
+    }
+    setState(g.newBalloon);
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
-    _timer?.cancel();
     var counted = false;
     // Presets still report the diagnostic/workout session, without a personal win.
     if (widget.classic == null) {
@@ -173,6 +211,7 @@ class _BartScreenState extends State<BartScreen> {
         );
       }
     }
+    await _feedbackFlow.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _counted = counted;
@@ -200,7 +239,7 @@ class _BartScreenState extends State<BartScreen> {
       });
       _start();
     }
-    return GameShell(
+    return _feedbackFlow.withDepartureSave(GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       title: L.t('bart'),
@@ -239,7 +278,7 @@ class _BartScreenState extends State<BartScreen> {
       ),
         ),
       toolbar: _phase == BartPhase.playing ? _Buttons(onPump: _pump, onCash: _cash) : null,
-    );
+    ));
   }
 }
 

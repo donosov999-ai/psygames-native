@@ -17,6 +17,9 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
+import '../../shell/phased_trail_flow.dart';
+import '../../shell/trail_checkpoint.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -29,6 +32,7 @@ import '../../shell/shared_state.dart';
 
 import '../../shell/tap_latency.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 /// Поля партии для «Оценки» — как веб (`switching-task.tsx`, saveSession details). Домен
 /// «Гибкость» читает `switch_cost_ms` (норма 150±80); без ключа домен молча «средний».
@@ -51,9 +55,6 @@ enum SwitchPhase { ready, playing, done }
 
 /// Порог прохода уровня — 80 % верных, как в веб-версии (`accuracy >= 0.8`).
 const double switchingPassAccuracy = 0.8;
-
-/// Пауза перед показом стимула, мс. В веб-версии — 500.
-const int switchingPreDelayMs = 500;
 
 /// Партия начинается сама: касания в нативный слой панель симулятора не доставляет.
 ///   flutter run --dart-define=AUTOSTART=true
@@ -125,7 +126,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
   SwitchingGame? _game;
   SwitchPhase _phase = SwitchPhase.ready;
   SwitchOutcome? _flash;
-  Timer? _timer;
+  late final PhasedTrailFlow<SwitchTrial> _flow;
   bool _introOpen = false;
   bool _passed = false;
   bool _counted = false;
@@ -138,6 +139,16 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
   void initState() {
     super.initState();
     _mode = switchingStimMode(widget.mode);
+    _flow = PhasedTrailFlow(
+      TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      now: _now,
+      active: () => mounted && _phase == SwitchPhase.playing,
+      render: () => setState(() {}),
+      onVisibleStimulus: () => measureStimulusFrame('Flutter/SwitchingTask'),
+      onTimeout: (elapsed) => _after(_game!.timeout(), elapsedMs: elapsed),
+      onFinish: _finish,
+      encodeTrial: (trial) => encodeSwitchTrial(trial, _mode),
+    );
     _ladder = LevelLadder(gameId: 'switching_task', store: SharedLevelStore(widget.state));
     _boot();
   }
@@ -154,7 +165,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _flow.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -164,19 +175,42 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (switchingAutostart || GamePreset.autostart) _start();
+    if (switchingAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  int _now() => widget.clock?.call() ?? gameNow();
+
+  bool _restoreTrail() {
+    final saved = _flow.read();
+    if (saved == null) return false;
+    final restored = restoreSwitching(saved, _ladder.level, _mode, _now);
+    if (restored == null) return false;
+    setState(() {
+      _game = restored.game;
+      _phase = SwitchPhase.playing;
+    });
+    _flow.reset(restored.game);
+    _flow.resume(restored.attempt);
+    return true;
   }
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
   void _reset() {
-    _timer?.cancel();
+    final seed = _flow.seed;
+    final level = _ladder.level;
+    final standard = SwitchLevel.of(level).trials;
+    final trials = GamePreset.isPreset ? GamePreset.num('trials', standard) : null;
     // Шаг «Оценки» и зарядки задаёт длину партии, как в вебе (`num('trials', p.trials)`).
     _game = SwitchingGame(
-        level: _ladder.level,
+        level: level,
         mode: _mode,
-        nowMs: widget.clock,
-        trialsOverride: GamePreset.isPreset ? GamePreset.num('trials', SwitchLevel.of(_ladder.level).trials) : null);
+        nowMs: _now,
+        trialsOverride: trials,
+        schedule: seed == null ? null : switchingSchedule(level, trials ?? standard, _mode, seed));
+    _flow.reset(_game!);
     _phase = SwitchPhase.ready;
     _flash = null;
     _passed = false;
@@ -209,7 +243,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
       _phase = SwitchPhase.playing;
       _flash = null;
     });
-    _nextTrial();
+    _flow.advance();
   }
 
   /// Примеры разбора: один стимул под обеими задачами режима — видно, что
@@ -228,52 +262,26 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
           ),
       ];
 
-  void _nextTrial() {
-    final g = _game!;
-    _timer?.cancel();
-    if (!g.nextTrial()) {
-      _finish();
-      return;
-    }
-    // Пустая коробка перед стимулом: плашка правила уже видна, и человек успевает
-    // её прочитать до того, как пойдёт отсчёт.
-    setState(() {});
-    _timer = Timer(const Duration(milliseconds: switchingPreDelayMs), () {
-      if (!mounted || _phase != SwitchPhase.playing) return;
-      setState(g.showStimulus);
-      // Замер: отметка показа уже поставлена в showStimulus(), меряем до кадра.
-      measureStimulusFrame('Flutter/SwitchingTask');
-      _timer = Timer(Duration(milliseconds: g.params.windowMs), () {
-        if (!mounted || _phase != SwitchPhase.playing) return;
-        _after(g.timeout());
-      });
-    });
-  }
-
   void _answer(bool left) {
-    if (_phase != SwitchPhase.playing) return;
-    final g = _game!;
-    // `finished` — партия уже сдана в `_finish`, а фаза ещё «игра»: пока лестница пишет
-    // победу и открывается бой, нажатие сдало бы партию второй раз.
-    if (!g.stimulusShown || g.finished) return;
-    _after(g.answer(left));
+    if (!_flow.acceptsAnswer) return;
+    final elapsed = _flow.responseMs;
+    _after(_game!.answer(left, elapsedMs: elapsed), choice: left ? 'left' : 'right', elapsedMs: elapsed);
   }
 
-  void _after(SwitchOutcome outcome) {
-    _timer?.cancel();
+  void _after(SwitchOutcome outcome, {String? choice, required int elapsedMs}) {
     final right = outcome == SwitchOutcome.hit;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     setState(() => _flash = outcome);
-    _timer = Timer(const Duration(milliseconds: 220), () {
-      if (!mounted) return;
-      setState(() => _flash = null);
-      _nextTrial();
-    });
+    _flow.completeTrial(
+      choice: choice,
+      elapsedMs: elapsedMs,
+      feedbackMs: 220,
+      clearFeedback: () => _flash = null,
+    );
   }
 
   Future<void> _finish() async {
     final g = _game!;
-    _timer?.cancel();
     final passed = g.accuracy >= switchingPassAccuracy;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «впиши пропуск», потом итог.
     bool? boss;
@@ -287,6 +295,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
     } else {
       await _ladder.fail(details: switchingSessionDetails(g));
     }
+    await _flow.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = SwitchPhase.done;
@@ -302,7 +311,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final meta = g.trial == null ? null : taskMeta(_mode, g.trial!.taskIdx);
     final home = showPersonalGameHome(_phase == SwitchPhase.ready);
-    return GameShell(
+    final shell = GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
@@ -372,6 +381,7 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
         ),
       toolbar: _phase == SwitchPhase.playing && meta != null ? _Answers(meta: meta, onPick: _answer) : null,
     );
+    return _flow.withDepartureSave(shell);
   }
 }
 

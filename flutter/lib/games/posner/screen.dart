@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/setup_scroll.dart';
@@ -17,7 +19,10 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/reaction_answer.dart';
 import '../../shell/tap_latency.dart' show measureStimulusFrame;
+import '../../shell/trail_checkpoint.dart';
+import '../../shell/trail_phase_timer.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 /// Поля партии для «Оценки» — как веб (`posner.tsx`, saveSession details). Домен
 /// «Внимание-orienting» читает `validity_effect_ms` (норма 50±30); без ключа домен
@@ -74,7 +79,8 @@ class _PosnerScreenState extends State<PosnerScreen> {
   PosnerGame? _game;
   PosnerPhase _phase = PosnerPhase.ready;
   PosnerOutcome? _flash;
-  Timer? _timer;
+  late final TrailPhaseTimer<PosnerStage> _timer;
+  bool _finishing = false;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -83,12 +89,19 @@ class _PosnerScreenState extends State<PosnerScreen> {
   void initState() {
     super.initState();
     _ladder = LevelLadder(gameId: 'posner', store: SharedLevelStore(widget.state));
+    _timer = TrailPhaseTimer(
+      TrailCheckpoint.current(widget.state, host: 'attention_trail'),
+      active: () => mounted && _phase == PosnerPhase.playing && !_finishing,
+      capture: (phase, remaining) =>
+          snapshotPosner(_game!, phase, remaining, usedLesson: LessonUsed.inRound),
+      advance: _advanceStage,
+    );
     _boot();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _timer.dispose();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -98,19 +111,42 @@ class _PosnerScreenState extends State<PosnerScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (posnerAutostart || GamePreset.autostart) _start();
+    if (posnerAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  bool _restoreTrail() {
+    final raw = _timer.read();
+    if (raw == null) return false;
+    final saved = restorePosner(
+      raw, _ladder.level, posnerCueMs, posnerFeedbackMs, widget.clock ?? gameNow,
+    );
+    if (saved == null) return false;
+    if (saved.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = saved.game;
+      _phase = PosnerPhase.playing;
+      _flash = saved.flash;
+    });
+    _timer.arm(saved.stage, saved.remainingMs);
+    return true;
   }
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
   /// «Дальше» у Струпа и `nextNow` веба. «Ещё раз» после победы читалось как повтор (отзыв ec36e399).
   void _reset() {
-    _timer?.cancel();
+    _timer.reset();
+    _finishing = false;
+    final level = _ladder.level;
+    final params = PosnerLevel.of(level);
     // Шаг «Оценки» и зарядки задаёт длину партии, как в вебе (`num('trials', p.trials)`).
     _game = PosnerGame(
-        level: _ladder.level,
-        nowMs: widget.clock,
+        level: level,
+        nowMs: widget.clock ?? gameNow,
         rnd: widget.rnd,
-        trialsOverride: GamePreset.isPreset ? GamePreset.num('trials', PosnerLevel.of(_ladder.level).trials) : null);
+        trialsOverride: GamePreset.isPreset ? GamePreset.num('trials', params.trials) : null,
+        schedule: _timer.tracking ? posnerSchedule(params, widget.rnd ?? Random()) : null);
     _phase = PosnerPhase.ready;
     _flash = null;
     _passed = false;
@@ -143,30 +179,32 @@ class _PosnerScreenState extends State<PosnerScreen> {
 
   void _nextTrial() {
     final g = _game!;
-    _timer?.cancel();
     if (!g.nextTrial()) {
-      _finish();
+      unawaited(_finish());
       return;
     }
-    setState(() {});
-    _timer = Timer(Duration(milliseconds: g.cueDelayMs), () {
-      if (!mounted || _phase != PosnerPhase.playing) return;
-      setState(g.showCue);
-      _timer = Timer(const Duration(milliseconds: posnerCueMs), () {
-        if (!mounted || _phase != PosnerPhase.playing) return;
+    setState(() => _flash = null);
+    _timer.arm(PosnerStage.fixation, g.cueDelayMs);
+  }
+
+  void _advanceStage(PosnerStage stage) {
+    final g = _game!;
+    switch (stage) {
+      case PosnerStage.fixation:
+        setState(g.showCue);
+        _timer.arm(PosnerStage.cue, posnerCueMs);
+      case PosnerStage.cue:
         setState(g.hideCue);
-        // Пауза «подсказка → мишень»: её разброс и есть ось сложности.
-        _timer = Timer(Duration(milliseconds: g.soaMs), () {
-          if (!mounted || _phase != PosnerPhase.playing) return;
-          setState(g.showTarget);
-          measureStimulusFrame('Flutter/Posner');
-          _timer = Timer(Duration(milliseconds: g.params.windowMs), () {
-            if (!mounted || _phase != PosnerPhase.playing) return;
-            _after(g.timeout());
-          });
-        });
-      });
-    });
+        _timer.arm(PosnerStage.blank, g.soaMs);
+      case PosnerStage.blank:
+        setState(g.showTarget);
+        measureStimulusFrame('Flutter/Posner');
+        _timer.arm(PosnerStage.response, g.params.windowMs);
+      case PosnerStage.response:
+        _after(g.timeout());
+      case PosnerStage.feedback:
+        _nextTrial();
+    }
   }
 
   void _answer(PosnerSide side) {
@@ -174,38 +212,40 @@ class _PosnerScreenState extends State<PosnerScreen> {
     // `finished` — партия уже сдана в `_finish`, а фаза ещё «игра»: пока лестница пишет
     // победу и открывается бой, последняя мишень на экране, и нажатие сдало бы партию
     // второй раз.
-    if (g == null || _phase != PosnerPhase.playing || !g.targetShown || g.finished) return;
+    if (g == null || !_timer.accepts(PosnerStage.response) || !g.targetShown || g.finished) return;
     _after(g.answer(side));
   }
 
   void _after(PosnerOutcome outcome) {
-    _timer?.cancel();
     final right = outcome == PosnerOutcome.hit;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     setState(() => _flash = outcome);
-    _timer = Timer(const Duration(milliseconds: posnerFeedbackMs), () {
-      if (!mounted) return;
-      setState(() => _flash = null);
-      _nextTrial();
-    });
+    _timer.arm(PosnerStage.feedback, posnerFeedbackMs);
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
-    _timer?.cancel();
+    _timer.reset();
     final passed = g.accuracy >= posnerPassAccuracy;
+    final details = posnerSessionDetails(g);
+    final score = _timer.tracking ? g.score : 0;
+    final errors = _timer.tracking ? g.errors : null;
+    final seconds = _timer.tracking ? g.elapsedSeconds.ceil() : 0;
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «жми / не жми», потом итог.
     bool? boss;
     var counted = false;
     if (passed) {
       final outcome = await BossRound.countedWinThenBoss(context, _ladder,
           type: BossType.gonogo, color: const Color(0xFF3A6186),
-          win: () => _ladder.win(details: posnerSessionDetails(g)));
+          win: () => _ladder.win(details: details, score: score, errors: errors, timeSeconds: seconds));
       boss = outcome.boss;
       counted = outcome.counted;
     } else {
-      await _ladder.fail(details: posnerSessionDetails(g));
+      await _ladder.fail(details: details, score: score, errors: errors, timeSeconds: seconds);
     }
+    await _timer.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = PosnerPhase.done;
@@ -220,7 +260,7 @@ class _PosnerScreenState extends State<PosnerScreen> {
     final g = _game;
     if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final home = showPersonalGameHome(_phase == PosnerPhase.ready);
-    return GameShell(
+    return _timer.withDepartureSave(GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
@@ -272,7 +312,7 @@ class _PosnerScreenState extends State<PosnerScreen> {
       ),
         ),
       toolbar: _phase == PosnerPhase.playing ? _Answers(onPick: _answer) : null,
-    );
+    ));
   }
 }
 

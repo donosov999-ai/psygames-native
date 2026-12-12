@@ -43,6 +43,7 @@ class LadderTransit {
   const LadderTransit({
     required this.game,
     this.gameLevel,
+    this.taskId,
     this.boss = false,
     this.blocks = true,
     this.sudokuCountingTrail = false,
@@ -55,6 +56,9 @@ class LadderTransit {
   /// Уровень, на котором чужая игра открывается; `null` — на её собственном уровне
   /// у этого человека (сохранённый уровень и тогда не меняется).
   final int? gameLevel;
+
+  /// Stable authored identity. Unlike the host position, it survives map edits.
+  final String? taskId;
 
   /// Ступень-босс: экран хозяина пишет «Босс повержен / устоял».
   final bool boss;
@@ -162,6 +166,7 @@ class LevelTransition {
       if (step.sudokuTrailIntro) 'sudokuTrailIntro': '1',
       'ladderGame': host.gameId,
       'ladderLevel': '${host.level}',
+      'trailTask': ?step.taskId,
     });
     GameRules.currentRoute = step.game;
 

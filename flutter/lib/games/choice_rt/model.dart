@@ -1,5 +1,8 @@
 import 'dart:math';
 
+import '../../shell/phased_trail_attempt.dart';
+import '../../shell/phased_trail_flow.dart';
+
 /// «Выбор-реакция» — пятая игра раздела «Конфликт внимания» на Flutter.
 ///
 /// Правила перенесены из `frontend/app/games/choice-rt.tsx` и общего модуля
@@ -216,8 +219,10 @@ enum ChoiceOutcome { hit, wrong, miss, heldOnNeutral, falseAlarm }
 /// Партия: блоки Хика внутри партии, окно ответа уровня, нейтрали.
 ///
 /// ⚠️ Часы передаются снаружи (`nowMs`): проба играет партию на поддельных часах.
-class ChoiceRtGame {
-  ChoiceRtGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride})
+typedef ChoicePrompt = ({List<ChoiceDirection> dirs, ChoiceDirection? stimulus});
+
+class ChoiceRtGame implements PhasedTrailGuest<ChoicePrompt> {
+  ChoiceRtGame({required this.level, Random? rnd, int Function()? nowMs, int? trialsOverride, this.schedule})
       : params = ChoiceRtLevel.of(level),
         _rnd = rnd ?? Random(),
         _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -225,9 +230,12 @@ class ChoiceRtGame {
     activeDirs = dirsForBlock(params.blocks.first);
   }
 
+  @override
   final int level;
   final ChoiceRtLevel params;
   final int trialsTotal;
+  @override
+  final List<TrailPrompt<ChoicePrompt>>? schedule;
   final Random _rnd;
   final int Function() _now;
 
@@ -256,36 +264,55 @@ class ChoiceRtGame {
 
   double _next() => _rnd.nextDouble();
 
+  @override
   bool get finished => round >= trialsTotal && _answered;
   bool get stimulusShown => _shown;
   bool get isNeutral => _isNeutral;
 
-  void begin() => _startedAt = _now();
+  void begin({int elapsedMs = 0}) => _startedAt = _now() - elapsedMs;
+
+  @override
+  int get elapsedMs => max(0, _now() - _startedAt);
+  @override
+  int get responseMs => max(0, _now() - _stimAt);
+  @override
+  int get fixationMs => preDelayMs;
+  @override
+  int get responseWindowMs => params.windowMs;
+
+  static TrailPrompt<ChoicePrompt> draw(
+    ChoiceRtLevel params, int total, int index, double Function() next,
+  ) {
+    final blocks = params.blocks;
+    final perBlock = max(1, (total / blocks.length).ceil());
+    final dirs = dirsForBlock(blocks[min(blocks.length - 1, index ~/ perBlock)]);
+    final stim = nextStim(dirs, next);
+    return (trial: (dirs: dirs, stimulus: stim), delayMs: 600 + (next() * 1200).floor());
+  }
 
   /// Следующая проба. Сначала выбирается БЛОК по номеру пробы, потом знак.
   ///
   /// Очередь случайных: нейтраль/направление (одно число на нейтрали, два иначе)
   /// → подготовительный интервал.
+  @override
   bool nextTrial() {
     if (round >= trialsTotal) return false;
+    final prompt = schedule?[round] ?? draw(params, trialsTotal, round, _next);
     round += 1;
-    final blocks = params.blocks;
-    final perBlock = max(1, (trialsTotal / blocks.length).ceil());
-    final index = min(blocks.length - 1, (round - 1) ~/ perBlock);
-    activeDirs = dirsForBlock(blocks[index]);
-    final stim = nextStim(activeDirs, _next);
-    stimulus = stim;
-    _isNeutral = stim == null;
+    activeDirs = prompt.trial.dirs;
+    stimulus = prompt.trial.stimulus;
+    _isNeutral = stimulus == null;
     if (_isNeutral) neutralTrials += 1;
-    preDelayMs = 600 + (_next() * 1200).floor();
+    preDelayMs = prompt.delayMs;
     _answered = false;
     _shown = false;
     return true;
   }
 
-  void showStimulus() {
+  @override
+  void showStimulus({int elapsedMs = 0}) {
     _shown = true;
-    _stimAt = _now();
+    _stimAt = _now() - elapsedMs;
   }
 
   /// Ответ человека.
@@ -293,10 +320,10 @@ class ChoiceRtGame {
   /// 🔴 Точка наклона берётся ТОЛЬКО с верного ответа и только с направления:
   /// время ошибочной пробы означает промах, а не перебор; у нейтрали выбора нет
   /// вовсе, и n для неё не определено.
-  ChoiceOutcome answer(ChoiceDirection chosen) {
+  ChoiceOutcome answer(ChoiceDirection chosen, {int? elapsedMs}) {
     if (_answered || !_shown) return ChoiceOutcome.miss;
     _answered = true;
-    final rt = _now() - _stimAt;
+    final rt = elapsedMs ?? responseMs;
     if (_isNeutral) {
       // Нажал там, где правило запрещает: это ложная тревога, а не промах.
       falseAlarms += 1;

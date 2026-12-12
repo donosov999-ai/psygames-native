@@ -3,6 +3,20 @@
 set -euo pipefail
 flutter test --reporter expanded \
   test/trail_shell_outcomes_test.dart \
+  test/attention_trail_screen_test.dart \
+  test/attention_phased_restore_test.dart \
+  test/attention_trail_risk_test.dart \
+  test/attention_switching_resume_test.dart \
+  test/attention_iowa_resume_test.dart \
+  test/attention_prl_resume_test.dart \
+  test/attention_bart_resume_test.dart \
+  test/attention_wcst_resume_test.dart \
+  test/attention_gonogo_resume_test.dart \
+  test/attention_stop_signal_resume_test.dart \
+  test/attention_inhibition_resume_test.dart \
+  test/attention_posner_resume_test.dart \
+  test/attention_ant_resume_test.dart \
+  test/attention_cpt_resume_test.dart \
   test/level_transition_targets_test.dart \
   test/level_transition_test.dart \
   test/sudoku_resume_test.dart \

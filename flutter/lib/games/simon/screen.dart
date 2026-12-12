@@ -6,16 +6,21 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/attention_game_flow.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/tap_latency.dart';
+import '../../shell/phased_trail_attempt.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
+import 'trail_replay.dart';
 
 /// «Цвет против позиции» (проба Саймона) на Flutter.
 ///
@@ -47,13 +52,19 @@ class SimonScreen extends StatefulWidget {
   State<SimonScreen> createState() => _SimonScreenState();
 }
 
-class _SimonScreenState extends State<SimonScreen> {
+class _SimonScreenState extends State<SimonScreen> with WidgetsBindingObserver {
   late LevelLadder _ladder;
   late final _feedback = AnswerFeedback(widget.state);
   SimonGame? _game;
   SimonPhase _phase = SimonPhase.ready;
   SimonOutcome? _flash;
-  Timer? _timer;
+  GameTimer? _timer;
+  TrailCheckpoint? _trail;
+  final _answers = <TimedTrailAnswer>[];
+  TrailTrialPhase _trialPhase = TrailTrialPhase.between;
+  int _phaseAt = 0;
+  bool _leaving = false;
+  bool _finishing = false;
   bool _passed = false;
   bool _counted = false;
   bool? _boss; // итог боя на вехе; null — боя не было
@@ -61,6 +72,8 @@ class _SimonScreenState extends State<SimonScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _trail = TrailCheckpoint.current(widget.state, host: 'attention_trail');
     _ladder = LevelLadder(
       gameId: 'simon',
       store: SharedLevelStore(widget.state),
@@ -70,7 +83,8 @@ class _SimonScreenState extends State<SimonScreen> {
 
   @override
   void dispose() {
-    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _sealDeparture();
     unawaited(_feedback.dispose());
     super.dispose();
   }
@@ -80,7 +94,64 @@ class _SimonScreenState extends State<SimonScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (simonAutostart || GamePreset.autostart) _start();
+    if (simonAutostart || GamePreset.autostart) {
+      if (!_restoreTrail()) _start();
+    }
+  }
+
+  int _now() => widget.clock?.call() ?? gameNow();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _flushTrail();
+  }
+
+  void _flushTrail() {
+    final trail = _trail;
+    final game = _game;
+    if (trail == null || game == null || _leaving || _finishing ||
+        _phase != SimonPhase.playing || game.finished) {
+      return;
+    }
+    final limit = switch (_trialPhase) {
+      TrailTrialPhase.between => 0,
+      TrailTrialPhase.fixation => game.preDelayMs,
+      TrailTrialPhase.stimulus => game.params.windowMs,
+    };
+    final elapsed = game.elapsedMs;
+    final attempt = PhasedTrailAttempt(
+      schedule: game.schedule!,
+      answers: _answers,
+      phase: _trialPhase,
+      phaseMs: (_now() - _phaseAt).clamp(0, min(limit, elapsed)),
+      elapsedMs: elapsed,
+      usedLesson: LessonUsed.inRound,
+    );
+    unawaited(trail.save(attempt.encode(game.level, encodeSimonTrial))
+        .onError((Object _, StackTrace _) {}));
+  }
+
+  void _sealDeparture() {
+    if (_leaving) return;
+    _flushTrail();
+    _leaving = true;
+    _timer?.cancel();
+  }
+
+  bool _restoreTrail() {
+    final saved = _trail?.read();
+    if (saved == null) return false;
+    final restored = restoreSimon(saved, _ladder.level, _now);
+    if (restored == null) return false;
+    final attempt = restored.attempt;
+    if (attempt.usedLesson) LessonUsed.mark();
+    setState(() {
+      _game = restored.game;
+      _answers.addAll(attempt.answers);
+      _phase = SimonPhase.playing;
+    });
+    _nextTrial(phase: attempt.phase, elapsedMs: attempt.phaseMs);
+    return true;
   }
 
   /// Лестница поднялась этой партией — кнопка ведёт на новый уровень и сразу его начинает, как
@@ -88,10 +159,16 @@ class _SimonScreenState extends State<SimonScreen> {
   void _reset() {
     _timer?.cancel();
     _feedback.clear();
+    _answers.clear();
+    _trialPhase = TrailTrialPhase.between;
+    _finishing = false;
     _game = SimonGame(
       level: _ladder.level,
-      nowMs: widget.clock,
+      nowMs: _now,
       rnd: widget.rnd,
+      schedule: _trail == null
+          ? null
+          : simonSchedule(_ladder.level, _trail!.seed),
     );
     _phase = SimonPhase.ready;
     _flash = null;
@@ -122,7 +199,10 @@ class _SimonScreenState extends State<SimonScreen> {
       ),
   ];
 
-  void _nextTrial() {
+  void _nextTrial({
+    TrailTrialPhase phase = TrailTrialPhase.between,
+    int elapsedMs = 0,
+  }) {
     final g = _game!;
     _timer?.cancel();
     if (!g.nextTrial()) {
@@ -130,14 +210,30 @@ class _SimonScreenState extends State<SimonScreen> {
       return;
     }
     setState(() {});
-    _timer = Timer(Duration(milliseconds: g.preDelayMs), () {
-      if (!mounted || _phase != SimonPhase.playing) return;
-      setState(g.showStimulus);
-      measureStimulusFrame('Flutter/Simon');
-      _timer = Timer(Duration(milliseconds: g.params.windowMs), () {
-        if (!mounted || _phase != SimonPhase.playing) return;
-        _after(g.timeout());
-      });
+    if (phase == TrailTrialPhase.stimulus) {
+      _showStimulus(elapsedMs: elapsedMs);
+      return;
+    }
+    _trialPhase = TrailTrialPhase.fixation;
+    _phaseAt = _now() - elapsedMs;
+    _flushTrail();
+    _timer = gameTimeout(Duration(milliseconds: g.preDelayMs - elapsedMs), () {
+      if (!mounted || _leaving || _phase != SimonPhase.playing) return;
+      _showStimulus();
+    });
+  }
+
+  void _showStimulus({int elapsedMs = 0}) {
+    final game = _game!;
+    _trialPhase = TrailTrialPhase.stimulus;
+    _phaseAt = _now() - elapsedMs;
+    setState(() => game.showStimulus(elapsedMs: elapsedMs));
+    measureStimulusFrame('Flutter/Simon');
+    _flushTrail();
+    final window = game.params.windowMs;
+    _timer = gameTimeout(Duration(milliseconds: window - elapsedMs), () {
+      if (!mounted || _leaving || _phase != SimonPhase.playing) return;
+      _after(game.timeout(), elapsedMs: window);
     });
   }
 
@@ -147,28 +243,43 @@ class _SimonScreenState extends State<SimonScreen> {
     // победу и открывается бой, последний квадрат на экране, и нажатие сдало бы партию
     // второй раз.
     if (g == null ||
+        _leaving ||
+        _finishing ||
         _phase != SimonPhase.playing ||
         !g.stimulusShown ||
         g.finished ||
         _feedback.busy) {
       return;
     }
-    _after(g.answer(side), side);
+    final elapsed = g.responseMs;
+    final rt = _trail == null ? elapsed : elapsed.clamp(0, g.params.windowMs);
+    _after(g.answer(side, elapsedMs: rt), picked: side, elapsedMs: rt);
   }
 
-  Future<void> _after(SimonOutcome outcome, [SimonSide? picked]) async {
+  Future<void> _after(
+    SimonOutcome outcome, {
+    SimonSide? picked,
+    required int elapsedMs,
+  }) async {
     final game = _game!;
     final trial = game.trial;
     final correct = trial == null ? null : correctSide(trial.color);
     _timer?.cancel();
+    if (_trail != null) {
+      _answers.add((choice: picked?.name, elapsedMs: elapsedMs));
+      _trialPhase = TrailTrialPhase.between;
+      _flushTrail();
+    }
     setState(() => _flash = outcome);
     await _feedback.show(picked, correct, right: outcome == SimonOutcome.hit);
-    if (!mounted || !identical(game, _game)) return;
+    if (!mounted || _leaving || !identical(game, _game)) return;
     setState(() => _flash = null);
     _nextTrial();
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     final g = _game!;
     _timer?.cancel();
     final passed = g.accuracy >= simonPassAccuracy;
@@ -187,6 +298,7 @@ class _SimonScreenState extends State<SimonScreen> {
     } else {
       await _ladder.fail();
     }
+    await _trail?.clear();
     if (!mounted || !identical(g, _game)) return;
     setState(() {
       _phase = SimonPhase.done;
@@ -203,7 +315,7 @@ class _SimonScreenState extends State<SimonScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final home = showPersonalGameHome(_phase == SimonPhase.ready);
-    return GameShell(
+    final shell = GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       // Тексты — из общего словаря теми же ключами, что зовёт веб-версия игры.
@@ -277,6 +389,12 @@ class _SimonScreenState extends State<SimonScreen> {
       toolbar: _phase == SimonPhase.playing
           ? _Answers(feedback: _feedback, onPick: _answer)
           : null,
+    );
+    return _trail == null ? shell : PopScope<void>(
+      onPopInvokedWithResult: (popped, _) {
+        if (popped) _sealDeparture();
+      },
+      child: shell,
     );
   }
 }
