@@ -965,6 +965,10 @@ const translations: Translations = {
   pairsDuelLose: { ru: 'Бот выиграл {you} : {bot}', en: 'The bot wins {you} : {bot}' },
   pairsDuelDraw: { ru: 'Ничья {you} : {bot}', en: 'Draw {you} : {bot}' },
   pairsDuelPairs: { ru: 'Пары', en: 'Pairs' },
+  pairsFacePictures: { ru: 'Картинки', en: 'Pictures' },
+  pairsFaceIcons: { ru: 'Пиктограммы', en: 'Icons' },
+  pairsFaceDotPatterns: { ru: 'Узоры из точек', en: 'Dot patterns' },
+  pairsGroupCount: { ru: 'Группы', en: 'Groups' },
   pairsTriplesCount: { ru: 'Троек', en: 'Triples' },
   pairsDuelHintTriples: { ru: 'Ходите по очереди с ботом, по три карты за ход. Нашли тройку — ходите ещё. Карты бота видны и вам.', en: 'Take turns with a bot, three cards a turn. Find a triple — go again. You see the bot\'s cards too.' },
   // «Малыши» — движок MindLab «Пары» режимом (задача cd9685ec).

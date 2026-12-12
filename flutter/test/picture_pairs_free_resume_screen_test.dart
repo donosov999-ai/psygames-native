@@ -12,6 +12,7 @@ import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/preset_cap.dart';
+import 'package:psygames_flutter/shell/resume_store.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,7 +30,7 @@ void main() {
   final themesJson = jsonDecode(File('assets/pairs/themes.json').readAsStringSync()) as Map<String, dynamic>;
   final sprites = (themesJson['sprites'] as Map<String, dynamic>)['brain'] as List;
   final theme = PairsTheme.fromJson(themesJson, 'nzt48');
-  const resumeKey = 'psygames_resume_picture_pairs_nzt48';
+  const resumeKey = 'psygames_resume_picture_pairs_progression_nzt48';
   const levelKey = 'psygames_picture_pairs_level_nzt48';
 
   setUpAll(() async => L.load('ru'));
@@ -117,6 +118,93 @@ void main() {
       await tester.pump();
     }
   }
+
+  testWidgets('a legacy L12 deck stays playable without becoming the new-map default', (tester) async {
+    await boot(tester, level: 12);
+    const oldKey = 'psygames_resume_picture_pairs_nzt48';
+    final oldStore = ResumeStore(state, pairsGameId, pairsResumeVersion);
+    final old = PairsGame(level: 12, rnd: Random(4));
+    final chosen = old.cards.first.symbol;
+    for (var i = 0; i < old.cards.length; i++) {
+      if (old.cards[i].symbol == chosen) old.tap(i);
+    }
+    old.settleMatch();
+    expect(old.matchedGroups, 1);
+    await oldStore.save(pairsSnapshot(old, free: false, score: 0, elapsed: 9));
+    final before = state.get(oldKey);
+
+    await leave(tester);
+    await open(tester);
+    final start = find.byKey(const Key('pp-start'));
+    expect(hud('hud_correct', '0/${PairsCommonStep.of(12).groups}'), isTrue);
+    await tester.tap(start);
+    await tester.pump();
+    expect(cardCount(), PairsCommonStep.of(12).groups * PairsCommonStep.of(12).groupSize);
+    expect(state.get(oldKey), before);
+    await leave(tester);
+
+    await open(tester);
+    await tapSetupControl(tester, find.byKey(const Key('pp-resume-choice')));
+    await tester.pump();
+    expect(hud('hud_correct', '1/${old.groups}'), isTrue);
+    await tester.tap(start);
+    await tester.pump();
+    expect(cardCount(), old.cards.length);
+    expect(hud('hud_correct', '1/${old.groups}'), isTrue);
+    expect(state.get(levelKey), '12');
+    expect(state.get(resumeKey), isNull);
+    await leave(tester);
+    expect(oldStore.peek()!['cards'], pairsSnapshot(old, free: false, score: 0, elapsed: 9)['cards']);
+    expect(state.get(resumeKey), isNull);
+  });
+
+  testWidgets('числовые четвёрки на узком поле сохраняются и доигрываются', (tester) async {
+    tester.view.physicalSize = const Size(312, 680);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await boot(tester);
+    await chooseFree(tester, pairs: 4);
+
+    await tapSetupControl(tester, find.byKey(const Key('pp-faces')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L.t('label_digits_numbers')).last);
+    await tester.pumpAndSettle();
+    await tapSetupControl(tester, find.text(L.t('lr_picture_pairs_quad_title')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('pp-start')));
+    await tester.pump();
+    expect(cardCount(), 16);
+    final digits = [
+      for (var i = 0; i < cardCount(); i++)
+        int.parse(tester.widget<Text>(find.descendant(
+          of: find.byKey(Key('лицо$i')),
+          matching: find.byType(Text),
+        )).data!),
+    ];
+    expect(digits.every((digit) => digit >= 0 && digit <= 9), isTrue);
+    final groups = groupsOf(digits).values.toList();
+    expect(groups, hasLength(4));
+    expect(groups.map((group) => group.length), everyElement(4));
+
+    await tester.pump(const Duration(milliseconds: 550));
+    await collect(tester, groups.first.take(3).toList());
+    expect(hud('hud_correct', '0/4'), isTrue);
+    await collect(tester, [groups.first.last]);
+    expect(hud('hud_correct', '1/4'), isTrue);
+    await leave(tester);
+    expect(state.get(resumeKey), isNotNull);
+    await open(tester);
+    await tester.tap(find.byKey(const Key('pp-start')));
+    await tester.pump();
+    expect(hud('hud_correct', '1/4'), isTrue);
+    for (final group in groups.skip(1)) {
+      await collect(tester, group);
+    }
+    expect(sent.single['mode'], startsWith('numbers-4-'));
+    expect(sent.single['details']['faces'], 'numbers');
+    expect(state.get(levelKey), '1');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('🔴 свободная партия: 6 пар, показ 0,5 с — доиграна нажатиями; метки веба; лестница не двинулась',
       (tester) async {
@@ -232,11 +320,11 @@ void main() {
 
   testWidgets('🔴 продолжение: ушёл посреди партии — вернулся к тому же раскладу, собранному и ходам',
       (tester) async {
-    await boot(tester, level: 1);
+    await boot(tester, level: 2);
     await tester.tap(find.byKey(const Key('pp-start')));
     await tester.pump();
     final seen = board(tester);
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(2).config.previewMs + 50));
     final groups = groupsOf(seen).values.toList();
     await collect(tester, groups[0]);                       // одна группа собрана
     await tapCard(tester, groups[1][0]);
@@ -275,7 +363,7 @@ void main() {
     await tapSetupControl(tester, choice);
     await tester.pump();
     expect(hud('hud_moves', '2'), isTrue);
-    expect(hud('hud_correct', '1/4'), isTrue);
+    expect(hud('hud_correct', '1/3'), isTrue);
     await tester.tap(start);
     await tester.pump();
     expect(start, findsNothing, reason: 'продолжение не открывает второе меню');
@@ -297,7 +385,7 @@ void main() {
     await tester.tap(find.byKey(const Key('pp-start')));
     await tester.pump();
     final seen = board(tester);
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(1).config.previewMs + 50));
     await collect(tester, groupsOf(seen).values.first);
     await leave(tester);
     final personal = state.get(resumeKey);
@@ -315,7 +403,7 @@ void main() {
 
     GamePreset.clear();
     await open(tester);
-    expect(hud('hud_correct', '1/4'), isTrue);
+    expect(hud('hud_correct', '1/2'), isTrue);
     expect(find.byKey(const Key('pp-start')), findsOneWidget);
     await leave(tester);
     expect(state.get(resumeKey), personal, reason: 'из одного просмотра запись не меняется');
@@ -333,7 +421,7 @@ void main() {
     await tester.tap(find.byKey(const Key('pp-start')));
     await tester.pump();
     final seen = board(tester);
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(1).config.previewMs + 50));
     await collect(tester, groupsOf(seen).values.first);
     await tester.pump(pairsResumeDebounce);
     final env = jsonDecode(state.get(resumeKey)!) as Map<String, dynamic>;
