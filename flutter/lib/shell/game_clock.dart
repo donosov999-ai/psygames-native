@@ -103,8 +103,8 @@ class GameAttemptTime {
   int? _startedAt;
   int _playedMs = 0;
 
-  void restart() {
-    _playedMs = 0;
+  void restart({int elapsedMs = 0}) {
+    _playedMs = elapsedMs;
     _startedAt = gameNow();
   }
 

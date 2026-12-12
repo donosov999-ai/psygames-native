@@ -40,14 +40,11 @@ Map<String, int> patternCells(List<String> ops) {
 /// Снять кадр решения и вернуть доску как была. `null` — решить не вышло.
 List<String>? solvedFrame(TathamEngine engine) {
   final at = engine.statePos;
+  final snapshot = engine.saveGame();
   if (!engine.solve()) return null;
   final solved = engine.draw();
-  var guard = 0;
-  while (engine.statePos != at && guard++ < 64) {
-    if (!engine.undo()) break;
-  }
-  if (engine.statePos != at) return null;
-  // Кадр после отмены движок обязан перерисовать целиком: следующий draw() — с нуля.
+  if (!engine.restoreAfterPreview(at, snapshot)) return null;
+  // После восстановления следующий draw() обязан рисовать поле с нуля.
   engine.draw();
   return solved;
 }

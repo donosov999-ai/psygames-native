@@ -30,7 +30,7 @@ class SpatialHubScreen extends StatelessWidget {
                 label: Text('${L.t('mentalRotation')} · ${L.t('levelMap')}'),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => SpatialRotationTrail(state: state),
+                    builder: (_) => SpatialRotationTrail(state: state, includeTatham: true),
                   ),
                 ),
               )
