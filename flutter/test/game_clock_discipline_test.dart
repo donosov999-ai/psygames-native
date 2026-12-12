@@ -68,7 +68,6 @@ const _baseline = <String, int>{
   'samurai/screen.dart': 1,
   'scholars_mate/screen.dart': 2,
   'simon/model.dart': 1,
-  'simon/screen.dart': 2,
   'sort_tubes/screen.dart': 2,
   'spatial_span/screen.dart': 4,
   'stop_signal/model.dart': 1,
