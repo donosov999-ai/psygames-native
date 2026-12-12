@@ -2,6 +2,9 @@
 // 493 ключей, переведены с английской базы. Не править руками — регенерировать воркфлоу.
 // Вычитка: Claude 12.06.2026 (skillAttention/skillFocus swap, 序列记忆, 主访问码). При регенерации воркфлоу — НЕ затирать, мерджить через git diff.
 const t: Record<string, string> = {
+  levelMapSectorCleared: "区域已完成",
+  levelMapSectorNext: "下一站：{name}",
+  sudokuTrailMeowdoku: "喵数独",
   "shopHintShort": "数独提示",
   "shopHintCopy": "揭示一个格子。",
   "shopPracticeCopy": "练习结果不会保存。",

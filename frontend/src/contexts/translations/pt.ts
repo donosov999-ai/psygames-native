@@ -2,6 +2,9 @@
 // 493 ключей, переведены с английской базы. Не править руками — регенерировать воркфлоу.
 // zh/hi — машинное качество, нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  levelMapSectorCleared: "Setor concluído",
+  levelMapSectorNext: "A seguir: {name}",
+  sudokuTrailMeowdoku: "Miaudoku",
   "shopHintShort": "Dica de sudoku",
   "shopHintCopy": "Revela uma célula.",
   "shopPracticeCopy": "Pratique sem salvar o resultado.",

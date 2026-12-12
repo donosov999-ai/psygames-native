@@ -7,6 +7,14 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.74.23",
+   "date": "2026-12-12",
+   "items": [
+    "Spot the Meowdoku tower on the Sudoku trail and meet its guardian when you reach level 93.",
+    "The arcade announcer now has game-specific defeat lines and a general fallback."
+   ]
+  },
+  {
    "version": "v2.74.22",
    "date": "2026-12-11",
    "items": [

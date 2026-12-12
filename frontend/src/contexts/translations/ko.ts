@@ -1,6 +1,9 @@
 // AUTO-GENERATED translation overlay (ko). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать. Нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  levelMapSectorCleared: "구역 완료",
+  levelMapSectorNext: "다음: {name}",
+  sudokuTrailMeowdoku: "먀우도쿠",
   "shopHintShort": "스도쿠 힌트",
   "shopHintCopy": "한 칸을 공개합니다.",
   "shopPracticeCopy": "결과를 저장하지 않고 연습합니다.",

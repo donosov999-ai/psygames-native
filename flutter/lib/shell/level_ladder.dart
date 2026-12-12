@@ -549,9 +549,26 @@ class LevelLadder {
 
 /// Сектор карты уровней: уровни [from]…[to] (включительно) под одним названием.
 class LevelSector {
-  const LevelSector({required this.from, required this.to, required this.name});
+  const LevelSector({
+    required this.from,
+    required this.to,
+    required this.name,
+    this.landmark,
+  });
   final int from, to;
   final String name;
+  final LevelSectorLandmark? landmark;
+}
+
+/// Optional visual marker only. Neither exploration nor arrival changes saves.
+class LevelSectorLandmark {
+  const LevelSectorLandmark({
+    required this.towerAsset,
+    required this.guideAsset,
+    required this.destination,
+  });
+
+  final String towerAsset, guideAsset, destination;
 }
 
 /// Хранилище уровня. Отдельным интерфейсом, чтобы пробы шли без файлов и без

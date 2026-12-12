@@ -19,11 +19,38 @@ enum ArcadeCue {
   playerWins('11-player-wins.wav'),
   comeback('12-comeback.wav'),
   newRecord('13-new-record.wav'),
-  finalRound('14-final-round.wav');
+  finalRound('14-final-round.wav'),
+  sudokuWins('15-sudoku-wins.wav'),
+  sokobanWins('16-sokoban-wins.wav'),
+  nBackWins('17-n-back-wins.wav'),
+  roundLost('18-round-lost.wav'),
+  meowdokuWins('19-meowdoku-wins.wav'),
+  schulteWins('20-schulte-wins.wav'),
+  mathSprintWins('21-math-sprint-wins.wav'),
+  numberRunWins('22-number-run-wins.wav'),
+  mentalRotationWins('23-mental-rotation-wins.wav'),
+  stroopWins('24-stroop-wins.wav'),
+  goodsSortWins('25-goods-sort-wins.wav');
 
   const ArcadeCue(this.file);
   final String file;
   String get asset => 'assets/arcade_announcer/en/$file';
+
+  /// Pilot roster keyed by the saved game identity, never by localized titles.
+  /// Unknown games take the generic clip; adding a voice does not change rules.
+  static ArcadeCue defeatFor(String? gameId) => switch (gameId) {
+    'sudoku' || 'puzzles_solo' || 'puzzles_solo_sizes' => sudokuWins,
+    'puzzles_sokoban' || 'puzzles_sokoban_sizes' => sokobanWins,
+    'n_back' => nBackWins,
+    'cats' || 'cats_sizes' => meowdokuWins,
+    'schulte_table' || 'schulte_table_speed' => schulteWins,
+    'math_sprint' => mathSprintWins,
+    'number_run' => numberRunWins,
+    'mental_rotation' => mentalRotationWins,
+    'stroop' => stroopWins,
+    'goods_sort' => goodsSortWins,
+    _ => roundLost,
+  };
 }
 
 abstract interface class ArcadeVoicePlayer {
@@ -137,6 +164,11 @@ class ArcadeAnnouncer {
           ? ArcadeCue.flawlessVictory
           : ArcadeCue.playerWins,
     );
+  }
+
+  void lose(String? gameId) {
+    if (const {'preschool', 'kids'}.contains(state.activeProfile)) return;
+    play(ArcadeCue.defeatFor(gameId));
   }
 
   void workoutResult(int run, {required bool record}) {
