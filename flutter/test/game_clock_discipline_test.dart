@@ -36,7 +36,6 @@ const _baseline = <String, int>{
   'fractal/levels.dart': 1,
   'fractal/screen.dart': 1,
   'gonogo/model.dart': 1,
-  'gonogo/screen.dart': 3,
   'hanoi/screen.dart': 1,
   'inhibition/model.dart': 1,
   'inhibition/screen.dart': 5,
