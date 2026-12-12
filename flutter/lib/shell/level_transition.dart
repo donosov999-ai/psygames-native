@@ -30,9 +30,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'arcade_announcer.dart';
 import 'game_preset.dart';
 import 'game_rules.dart';
 import 'level_ladder.dart';
+import 'level_map.dart';
 import 'restart_scope.dart';
 import 'shared_state.dart';
 
@@ -100,6 +102,9 @@ enum TransitOutcome {
   /// Чужая партия выиграна — хозяин +1.
   passed,
 
+  /// The win was saved; Back from the journey cancels automatic continuation.
+  passedAndPaused,
+
   /// Чужая партия проиграна — хозяин записал провал (у нестрогой ступени — +1, см. [LadderTransit.blocks]).
   failed,
 
@@ -139,6 +144,14 @@ class LevelTransition {
 
     final hostPreset = GamePreset.params;
     final hostRoute = GameRules.currentRoute;
+    final hostPage = ModalRoute.of(context);
+    final profile = state.activeProfile;
+    final playedLevel = host.level;
+    // Guest ladders intentionally suppress their own victory effects. Only a
+    // scored journey step can celebrate an unlock belonging to the host.
+    final scoredJourney = step.blocks && !step.boss &&
+        !GamePreset.isWarmup && !GamePreset.isTransit;
+    final voice = scoredJourney ? ArcadeAnnouncerHost.of(context) : null;
     final q = step.game.indexOf('?');
     GamePreset.set({
       // Хвост адреса — как у `_openNative`: экран режима читает его оттуда же.
@@ -154,17 +167,23 @@ class LevelTransition {
 
     final route = MaterialPageRoute<void>(builder: (_) => RestartScope(builder: (_) => build(state)));
     bool? passed;
+    String? guestGameId;
     var lesson = false;
+    var returnedByShell = false;
     final previous = LevelLadder.onOutcome;
     LevelLadder.onOutcome = (p, l) {
       if (passed != null) return;   // «Ещё раз» в чужой игре — уже не наша ступень
       passed = p;
       lesson = l;
+      guestGameId = LevelLadder.current?.gameId;
       Timer(closeDelay, () {
         if (!route.isActive) return;
         // Поверх партии может стоять её окно итога — снимаем всё до неё и её саму.
         navigator.popUntil((r) => r == route);
-        if (route.isCurrent) navigator.pop();
+        if (route.isCurrent) {
+          returnedByShell = true;
+          navigator.pop();
+        }
       });
     };
     try {
@@ -182,10 +201,19 @@ class LevelTransition {
             : passed!
                 ? TransitOutcome.passed
                 : TransitOutcome.failed;
+    bool canPresent() => scoredJourney && returnedByShell &&
+        state.activeProfile == profile && hostPage?.isCurrent != false;
     if (!step.blocks || outcome == TransitOutcome.passed) {
-      await host.win(report: false);
+      final saved = await host.win(report: false);
+      if (context.mounted && saved && canPresent() &&
+          host.lastSavedWin?.level == playedLevel) {
+        voice?.win(route, playedLevel);
+        final arrived = await presentLevelAdvance(context, host);
+        if (!arrived) return TransitOutcome.passedAndPaused;
+      }
     } else if (outcome == TransitOutcome.failed) {
       await host.fail(report: false);
+      if (context.mounted && canPresent()) voice?.lose(guestGameId);
     }
     return outcome;
   }

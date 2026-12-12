@@ -1848,6 +1848,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final outcome = await LevelTransition.play(context, state: widget.state, host: _ladder, step: step);
     if (!mounted) return;
     if (outcome == TransitOutcome.passed) await _bossAfter(played);
+    if (outcome == TransitOutcome.passedAndPaused) _startedFromSetup = false;
     if (mounted) _deal();
   }
 

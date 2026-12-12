@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,9 +6,8 @@ import 'package:psygames_flutter/shell/hybrid_app.dart';
 
 /// 🔴 ЦЕЛИ СТУПЕНЕЙ-ПЕРЕХОДОВ ЛЕСТНИЦЫ «СУДОКУ» — ОТКРЫВАЮТСЯ И ОТДАЮТ ИТОГ (задача 4e3d3443).
 ///
-/// Список — все адреса `game`/`bossGame` из `ladder-80-204.json` (LEVELS_PLAN v4, раздел
-/// sudoku-levels, 02.10.2026). Файл лестницы живёт вне репозитория, поэтому адреса здесь
-/// списком: новая игра в лестнице — строка сюда.
+/// The assets provide the routes; only non-obvious source-directory aliases
+/// need to be listed here. New generated trails use the same test.
 ///
 /// 📍 ЗАЧЕМ. Переход узнаёт итог только от [LevelLadder] (`win`/`fail`) или от
 /// `LevelLadder.reportOutcome`. Замер 02.10.2026: «Бездна» не делала ни того ни другого —
@@ -26,11 +26,58 @@ const targets = <String, String>{
   '/games/sudoku-fractal-deep': 'deep',
 };
 
+final _files = Directory('assets/levels').listSync().whereType<File>().where(
+  (file) => RegExp(r'-(trail|ladder-transit)\.json$').hasMatch(file.path),
+).toList();
+
+Map<String, String> _declaredTargets() {
+  final routes = <String, String>{...targets};
+  const aliases = {
+    'sudoku-samurai': 'samurai',
+    'sudoku-fractal': 'fractal',
+    'sudoku-fractal-deep': 'deep',
+    'go-no-go': 'gonogo',
+  };
+  for (final file in _files) {
+    final doc = jsonDecode(file.readAsStringSync()) as Map;
+    final steps = doc['steps'];
+    if (steps is! List || steps.isEmpty) {
+      throw StateError('${file.path}: expected a non-empty steps list');
+    }
+    for (final row in steps.cast<Map>()) {
+      for (final key in ['route', 'game', 'bossGame']) {
+        final route = row[key];
+        if (route is! String || !route.startsWith('/games/')) continue;
+        final slug = Uri.parse(route).pathSegments.last;
+        routes[route] = aliases[slug] ?? slug.replaceAll('-', '_');
+      }
+    }
+  }
+  return routes;
+}
+
 void main() {
-  for (final e in targets.entries) {
+  for (final f in _files) {
+    final name = f.uri.pathSegments.last;
+    final host = name.startsWith('sudoku-')
+        ? 'sudoku'
+        : name.replaceAll('.json', '').replaceAll('-', '_');
+    test('$name uses the shared transition controller', () {
+      final directory = Directory('lib/games/$host');
+      expect(directory.existsSync(), isTrue, reason: 'Unregistered trail host: $host');
+      final sources = directory.listSync(recursive: true).whereType<File>()
+          .where((file) => file.path.endsWith('.dart'));
+      expect(sources.any((file) => file.readAsStringSync().contains('LevelTransition.play(')), isTrue,
+          reason: 'The host must not implement its own guest outcome, voice or map navigation');
+    });
+  }
+  for (final e in _declaredTargets().entries) {
     test('${e.key} — нативный экран, и он отдаёт итог', () {
       final route = HybridApp.routeOf(e.key);
-      expect(route, e.key, reason: 'адрес лестницы не находит экран — ступень сыграется в вебе или не откроется');
+      // Some routes have a dedicated native alias; the others resolve the
+      // base screen and LevelTransition passes the original query as preset.
+      expect(route, anyOf(e.key, Uri.parse(e.key).path),
+          reason: 'адрес лестницы не находит нативный экран');
       expect(HybridApp.native.containsKey(route), isTrue);
 
       final src = Directory('lib/games/${e.value}')
@@ -39,7 +86,8 @@ void main() {
           .where((f) => f.path.endsWith('.dart'))
           .map((f) => f.readAsStringSync())
           .join('\n');
-      final viaLadder = RegExp(r'LevelLadder\(').hasMatch(src) && RegExp(r'\.win\(').hasMatch(src);
+      final viaLadder = RegExp(r'LevelLadder\(').hasMatch(src) &&
+          (RegExp(r'\.win\(').hasMatch(src) || src.contains('BossRound.countedWinThenBoss('));
       final direct = src.contains('LevelLadder.reportOutcome(');
       expect(viaLadder || direct, isTrue,
           reason: 'lib/games/${e.value}: ни лестницы с win, ни reportOutcome — итог ступени не придёт');
