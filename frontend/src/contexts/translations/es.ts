@@ -1716,6 +1716,7 @@ const t: Record<string, string> = {
   "schulteCenterOut": "Desde el centro",
   "schulteDivided": "Atención dividida",
   "classicLabel": "Clásica",
+  "corsiGridLabel": "Cuadrícula 3×3",
   "schulteDividedHint": "Varios contadores propios a la vez, distinguidos por color — búscalos en círculo",
   "schulteMoving": "Objetivo fugitivo",
   "schulteGorbov": "Schulte–Gorbov",

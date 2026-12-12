@@ -608,6 +608,7 @@
 "copyManually":"Seleziona il codice e copialo a mano",
 "corsi":"Cubi di Corsi",
 "corsiDesc":"Ripeti la sequenza di blocchi",
+"corsiGridLabel":"Griglia 3×3",
 "corsiIntroDesc":"Una tavola con 9 blocchi. Si accendono in sequenza — memorizza l'ordine. Poi riproducilo (o al contrario). La lunghezza cresce finché non sbagli due volte. Il classico test di memoria di lavoro visuo-spaziale.",
 "cosDesc_accent_copper":"Rame caldo — vintage e nobile",
 "cosDesc_accent_coral":"Rosso rosato caldo — vivace e accogliente",

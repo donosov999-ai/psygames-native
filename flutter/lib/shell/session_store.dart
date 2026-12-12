@@ -102,9 +102,11 @@ class SessionStore {
     await state.set(sessionsKey, jsonEncode(all));
     final nowMs = _nowMs();
     // Рекорд — по журналу БЕЗ только что записанной партии, иначе счёт сравнивался бы сам с собой.
+    final bucket = sessionStatsType(stored);
     final prev = [
       for (final s in all)
-        if (s['game_type'] == stored['game_type'] && s['id'] != stored['id']) s,
+        if (sessionStatsType(s) == bucket && s['id'] != stored['id'] &&
+            (stored['game_type'] != 'corsi' || s['profile_id'] == stored['profile_id'])) s,
     ];
     if (prev.length >= 3 &&
         jsNum(stored['score'] ?? 0) > prev.map((s) => jsNum(s['score'] ?? 0)).reduce((a, b) => a > b ? a : b)) {

@@ -608,6 +608,7 @@
 "copyManually":"请手动选中并复制代码",
 "corsi":"Corsi 方块",
 "corsiDesc":"重现方块序列",
+"corsiGridLabel":"3×3 网格",
 "corsiIntroDesc":"一块有 9 个方块的板。它们按顺序亮起——记住顺序。然后重现它（或倒序重现）。长度不断增加，直到你连续两次失败。经典的视觉空间工作记忆测试。",
 "cosDesc_accent_copper":"暖铜色——复古而高贵",
 "cosDesc_accent_coral":"暖粉红——鲜活温馨",

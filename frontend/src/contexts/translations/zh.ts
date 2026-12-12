@@ -1716,6 +1716,7 @@ const t: Record<string, string> = {
   "schulteCenterOut": "从中心向外",
   "schulteDivided": "分配性注意",
   "classicLabel": "经典",
+  "corsiGridLabel": "3×3 网格",
   "schulteDividedHint": "同时数条独立计数线，用颜色区分——轮流寻找",
   "schulteMoving": "移动目标",
   "schulteGorbov": "舒尔特–戈尔博夫",

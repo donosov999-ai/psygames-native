@@ -1850,6 +1850,7 @@ const t: Record<string, string> = {
   "schulteCenterOut": "중심에서 바깥으로",
   "schulteDivided": "분할 주의",
   "classicLabel": "클래식",
+  "corsiGridLabel": "3×3 격자",
   "schulteDividedHint": "색으로 구분된 여러 카운터를 동시에 — 번갈아 찾으세요",
   "schulteMoving": "움직이는 목표",
   "schulteGorbov": "슐테–고르보프",

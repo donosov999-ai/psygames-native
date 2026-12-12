@@ -608,6 +608,7 @@
 "copyManually":"Code markieren und manuell kopieren",
 "corsi":"Corsi-Blöcke",
 "corsiDesc":"Wiederhole die Blockfolge",
+"corsiGridLabel":"3×3-Raster",
 "corsiIntroDesc":"Ein Brett mit 9 Blöcken. Sie leuchten der Reihe nach auf — merke dir die Reihenfolge. Gib sie dann wieder (oder rückwärts). Die Länge wächst, bis du zweimal scheiterst. Klassischer Test des visuell-räumlichen Arbeitsgedächtnisses.",
 "cosDesc_accent_copper":"Warmes Kupfer — Vintage und edel",
 "cosDesc_accent_coral":"Warmes Rosarot — lebendig und gemütlich",

@@ -28,6 +28,7 @@ void main() {
         addTearDown(tester.view.reset);
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': 'nzt48',
+          '${corsiLayoutKey}_nzt48': 'grid',
           'psygames_corsi_level_nzt48':
               '12', // The personal ladder uses reverse here.
         });
@@ -59,6 +60,8 @@ void main() {
         await tester.pump();
         final prompt = find.byKey(const Key('corsi-direction-prompt'));
         final board = find.byType(CorsiBoardView);
+        expect(tester.widget<CorsiBoardView>(board).layout, CorsiLayout.classic);
+        expect(state.get('${corsiLayoutKey}_nzt48'), 'grid');
         void expectPrompt() {
           expect(tester.widget<Text>(prompt).data, expected);
           final paragraph = tester.renderObject<RenderParagraph>(

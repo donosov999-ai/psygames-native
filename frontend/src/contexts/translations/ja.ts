@@ -1041,6 +1041,7 @@ const t: Record<string, string> = {
   "schulteCenterOut": "中心から外へ",
   "schulteDivided": "分割的注意",
   "classicLabel": "クラシック",
+  "corsiGridLabel": "3×3 グリッド",
   "schulteDividedHint": "色分けされた複数のカウンターを同時進行 — 順番に探そう",
   "schulteMoving": "逃げるターゲット",
   "schulteGorbov": "シュルテ–ゴルボフ",

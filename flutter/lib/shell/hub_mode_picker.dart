@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'aurora_glass.dart';
+import 'aurora_scope.dart';
 import 'chrome_art.dart';
+import 'design_template.dart';
 import 'game_pet.dart';
 import 'game_shell.dart' show GameExit, GameHeaderBug;
 import 'l10n.dart';
@@ -25,6 +27,115 @@ typedef HubModeOption = ({
   int? level,
   String? levelKey,
 });
+
+/// Shared pre-start rows. Selection and opening settings never start a round.
+class GameModeList extends StatelessWidget {
+  const GameModeList({
+    super.key,
+    required this.options,
+    required this.selectedRoute,
+    required this.onSelect,
+    this.settingsFor,
+  });
+
+  final List<HubModeOption> options;
+  final String selectedRoute;
+  final ValueChanged<HubModeOption> onSelect;
+  final VoidCallback? Function(HubModeOption)? settingsFor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AuroraFrame.of(context) ?? Theme.of(context);
+    final scheme = theme.colorScheme;
+    final aurora =
+        theme.extension<UiTemplateTheme>()?.template == UiTemplate.aurora;
+    final dark = theme.brightness == Brightness.dark;
+    final accent = aurora ? AuroraGlass.gold(dark) : scheme.primary;
+    return Theme(
+      data: theme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(L.t('mode'), style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          for (final mode in options) ...[
+            Material(
+              color: mode.route == selectedRoute
+                  ? (aurora
+                        ? Color.alphaBlend(
+                            accent.withValues(alpha: .17),
+                            scheme.surfaceContainerLow,
+                          )
+                        : scheme.primaryContainer)
+                  : scheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: mode.route == selectedRoute
+                      ? accent
+                      : scheme.outlineVariant,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Semantics(
+                selected: mode.route == selectedRoute,
+                child: ListTile(
+                  key: ValueKey('hub-mode-${mode.route}'),
+                  selected: mode.route == selectedRoute,
+                  selectedColor: aurora
+                      ? scheme.onSurface
+                      : scheme.onPrimaryContainer,
+                  leading: SizedBox.square(
+                    dimension: 42,
+                    child: mode.art == null
+                        ? Icon(mode.icon)
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.asset(
+                              mode.art!,
+                              fit: BoxFit.cover,
+                              excludeFromSemantics: true,
+                              frameBuilder: (_, child, frame, sync) =>
+                                  sync || frame != null
+                                  ? child
+                                  : Icon(mode.icon),
+                              errorBuilder: (_, _, _) => Icon(mode.icon),
+                            ),
+                          ),
+                  ),
+                  title: Text(mode.name),
+                  subtitle: mode.level == null
+                      ? null
+                      : Text('${L.t('unitLevelShort')} ${mode.level}'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        mode.route == selectedRoute
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        size: 20,
+                      ),
+                      if (settingsFor?.call(mode) case final open?)
+                        IconButton(
+                          key: ValueKey('hub-mode-settings-${mode.route}'),
+                          tooltip: '${L.t('settings')} · ${mode.name}',
+                          onPressed: open,
+                          icon: const Icon(Icons.settings_outlined),
+                        ),
+                    ],
+                  ),
+                  onTap: () => onSelect(mode),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+  }
+}
 
 /// One selection page for grouped hub entries. Pressing Play returns the
 /// existing route to the hub; merely looking at a mode never starts a round.
@@ -61,12 +172,17 @@ class _HubModePickerState extends State<HubModePicker> {
     orElse: () => widget.options.first,
   );
 
-  void _start(HubModeOption mode, Map<String, String> params, {String? checkedRoute}) {
+  void _start(
+    HubModeOption mode,
+    Map<String, String> params, {
+    String? checkedRoute,
+  }) {
     Navigator.of(context).pop<HubModeChoice>((
       route: mode.route,
       tab: false,
       params: params,
-      resumeMode: widget.nativeSetupRoutes.contains(mode.route) || params['auto'] == '1'
+      resumeMode:
+          widget.nativeSetupRoutes.contains(mode.route) || params['auto'] == '1'
           ? checkedRoute ?? mode.route
           : null,
     ));
@@ -98,10 +214,8 @@ class _HubModePickerState extends State<HubModePicker> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final aurora = ChromeArt.aurora(context);
     final dark = theme.brightness == Brightness.dark;
-    final accent = aurora ? AuroraGlass.gold(dark) : scheme.primary;
     final showTabs = NativeTabs.tabs.isNotEmpty;
     final report = GameExit.feedback;
     final bug = report == null ? null : GameHeaderBug(onPressed: report);
@@ -131,85 +245,16 @@ class _HubModePickerState extends State<HubModePicker> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 children: [
-                  Text(L.t('mode'), style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 8),
-                  for (final mode in widget.options) ...[
-                    Material(
-                      color: mode == _selected
-                          ? (aurora
-                                ? Color.alphaBlend(
-                                    accent.withValues(alpha: .17),
-                                    scheme.surfaceContainerLow,
-                                  )
-                                : scheme.primaryContainer)
-                          : scheme.surfaceContainerLow,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(
-                          color: mode == _selected
-                              ? accent
-                              : scheme.outlineVariant,
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Semantics(
-                        selected: mode == _selected,
-                        child: ListTile(
-                          key: ValueKey('hub-mode-${mode.route}'),
-                          selected: mode == _selected,
-                          selectedColor: aurora
-                              ? scheme.onSurface
-                              : scheme.onPrimaryContainer,
-                          leading: SizedBox.square(
-                            dimension: 42,
-                            child: mode.art == null
-                                ? Icon(mode.icon)
-                                : ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: Image.asset(
-                                      mode.art!,
-                                      fit: BoxFit.cover,
-                                      excludeFromSemantics: true,
-                                      frameBuilder: (_, child, frame, sync) =>
-                                          sync || frame != null
-                                          ? child
-                                          : Icon(mode.icon),
-                                      errorBuilder: (_, _, _) =>
-                                          Icon(mode.icon),
-                                    ),
-                                  ),
-                          ),
-                          title: Text(mode.name),
-                          subtitle: mode.level == null
-                              ? null
-                              : Text('${L.t('unitLevelShort')} ${mode.level}'),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                mode == _selected
-                                    ? Icons.check_circle
-                                    : Icons.radio_button_unchecked,
-                                size: 20,
-                              ),
-                              if (widget.nativeSetupRoutes.contains(mode.route) ||
-                                  widget.openSetup != null)
-                                IconButton(
-                                  key: ValueKey(
-                                    'hub-mode-settings-${mode.route}',
-                                  ),
-                                  tooltip: '${L.t('settings')} · ${mode.name}',
-                                  onPressed: () => _settings(mode),
-                                  icon: const Icon(Icons.settings_outlined),
-                                ),
-                            ],
-                          ),
-                          onTap: () => setState(() => _selected = mode),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
+                  GameModeList(
+                    options: widget.options,
+                    selectedRoute: _selected.route,
+                    onSelect: (mode) => setState(() => _selected = mode),
+                    settingsFor: (mode) =>
+                        widget.nativeSetupRoutes.contains(mode.route) ||
+                            widget.openSetup != null
+                        ? () => _settings(mode)
+                        : null,
+                  ),
                   if (_selected.description.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(L.t('btn_rules'), style: theme.textTheme.titleMedium),

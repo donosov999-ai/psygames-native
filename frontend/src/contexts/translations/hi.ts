@@ -1719,6 +1719,7 @@ const t: Record<string, string> = {
   "schulteCenterOut": "केंद्र से बाहर",
   "schulteDivided": "विभाजित ध्यान",
   "classicLabel": "क्लासिक",
+  "corsiGridLabel": "3×3 ग्रिड",
   "schulteDividedHint": "एक साथ कई अलग-अलग रंगों के काउंटर — बारी-बारी से ढूँढ़ें",
   "schulteMoving": "भागता लक्ष्य",
   "schulteGorbov": "शुल्ते–गोर्बोव",

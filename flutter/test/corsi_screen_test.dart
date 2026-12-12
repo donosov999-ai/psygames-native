@@ -12,6 +12,7 @@ import 'package:psygames_flutter/shell/app_haptics.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
+import 'package:psygames_flutter/shell/session_store.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,7 +29,7 @@ void main() {
   late SharedState state;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'${corsiLayoutKey}_nzt48': 'classic'});
     state = await SharedState.open();
     await L.load('ru');
   });
@@ -154,8 +155,8 @@ void main() {
     await playPassedRound(tester);
     expect(find.byKey(const Key('practice-run-spent')), findsOneWidget, reason: 'на итоге — «никуда не записана»');
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'партия дошла до итога');
-    expect(state.get('psygames_corsi_level_nzt48'), anyOf(isNull, '1'), reason: 'уровень не поднят');
-    expect(state.get(corsiBestSpanKey), isNull, reason: 'рекорд размаха не записан');
+    expect(state.get('psygames_corsi_grid_level_nzt48'), anyOf(isNull, '1'), reason: 'уровень не поднят');
+    expect(state.get('${corsiGridBestSpanKey}_nzt48'), isNull, reason: 'рекорд размаха не записан');
     expect(AbilityWallet(state).count('practice_run'), 1);
   });
 
@@ -163,7 +164,7 @@ void main() {
     await withWallet(tester, 2);
     await playPassedRound(tester);
     expect(find.byKey(const Key('practice-run-spent')), findsNothing);
-    expect(state.get('psygames_corsi_level_nzt48'), '2', reason: 'уровень взят');
+    expect(state.get('psygames_corsi_grid_level_nzt48'), '2', reason: 'уровень взят');
     expect(AbilityWallet(state).count('practice_run'), 2);
   });
 
@@ -238,7 +239,10 @@ void main() {
   /// шапку каркаса в случайный момент поддельного времени.
   Future<void> open(WidgetTester tester, int level) async {
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
-    SharedPreferences.setMockInitialValues({'psygames_corsi_level_nzt48': '$level'});
+    SharedPreferences.setMockInitialValues({
+      'psygames_corsi_level_nzt48': '$level',
+      '${corsiLayoutKey}_nzt48': 'classic',
+    });
     state = await SharedState.open();
     await LevelRules.load();
     await tester.pumpWidget(MaterialApp(home: CorsiScreen(key: UniqueKey(), state: state)));
@@ -308,6 +312,122 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('grid scores independently, survives reopening and preserves classic progress', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_corsi_level_nzt48': '6',
+      'psygames_corsi_best_nzt48': '7',
+      corsiBestSpanKey: '8',
+      'psygames_corsi_layout_nzt48': 'classic',
+    });
+    state = await SharedState.open();
+    final store = SessionStore(state, legacy: const {});
+    final reports = <Map<String, dynamic>>[];
+    SessionReport.sink = (json) async {
+      final report = jsonDecode(json) as Map<String, dynamic>;
+      reports.add(report);
+      await store.save(report);
+    };
+    addTearDown(() => SessionReport.sink = null);
+    await boot(tester);
+    expect(tester.widget<CorsiBoardView>(find.byType(CorsiBoardView)).layout, CorsiLayout.grid);
+    final settings = find.byKey(const Key('hub-mode-settings-classic'));
+    await tapSetupControl(tester, settings);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('corsi-settings-classic')), findsOneWidget);
+    expect(find.descendant(
+      of: find.byKey(const Key('corsi-settings-classic')),
+      matching: find.byKey(const Key('corsi-setup-6')),
+    ), findsOneWidget);
+    expect(state.get('${corsiLayoutKey}_nzt48'), isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('corsi-setup-1')), findsOneWidget);
+    await tester.ensureVisible(find.text(L.t('start'))); await tester.pump();
+    await winByTaps(tester);
+    expect(state.get('psygames_corsi_grid_level_nzt48'), '2');
+    expect(state.get('${corsiGridBestSpanKey}_nzt48'), '3');
+    expect(state.get('psygames_corsi_level_nzt48'), '6');
+    expect(state.get('psygames_corsi_best_nzt48'), '7');
+    expect(state.get(corsiBestSpanKey), '8');
+    expect(reports.single['game_type'], 'corsi');
+    final saved = (jsonDecode(state.get(SessionStore.sessionsKey)!) as List).single as Map;
+    expect(saved['game_type'], 'corsi');
+    expect((saved['details'] as Map)['layout'], 'grid');
+    final earned = (jsonDecode(state.get('psygames_earn_v1')!) as Map)['nzt48'] as Map;
+    final entry = (earned['entries'] as List).single as Map;
+    expect(entry['game'], 'corsi');
+    expect(entry['total'] as num, greaterThan(0));
+    expect(reports.single['mode'], 'grid-L1');
+    expect((reports.single['details'] as Map)['layout'], 'grid');
+    expect((reports.single['details'] as Map)['grid_level'], 1);
+    expect((reports.single['details'] as Map).containsKey('level'), isFalse,
+      reason: 'grid history cannot restore the classic level');
+    expect(find.text('Сетка 3×3'), findsWidgets);
+    await tester.pumpWidget(const SizedBox()); await tester.pump();
+    state = await SharedState.open();
+    await boot(tester);
+    expect(tester.widget<CorsiBoardView>(find.byType(CorsiBoardView)).layout, CorsiLayout.grid);
+    expect(find.byKey(const Key('corsi-setup-2')), findsOneWidget);
+    await tapSetupControl(tester, find.text('Классика'));
+    await tester.pump(); await tester.pump();
+    expect(find.byKey(const Key('corsi-setup-6')), findsOneWidget);
+    expect(state.get(corsiBestSpanKey), '8');
+    expect(state.get('psygames_corsi_level_nzt48'), '6');
+    expect(state.get('psygames_corsi_grid_level_nzt48'), '2');
+    expect(state.get('${corsiLayoutKey}_nzt48'), 'classic');
+    await tester.pumpWidget(const SizedBox()); await tester.pump();
+    state = await SharedState.open();
+    await boot(tester);
+    expect(tester.widget<CorsiBoardView>(find.byType(CorsiBoardView)).layout, CorsiLayout.classic);
+    expect(find.byKey(const Key('corsi-setup-6')), findsOneWidget);
+  });
+
+  testWidgets('grid board and error review use the same positions on a narrow screen', (tester) async {
+    tester.view.physicalSize = const Size(312, 680); tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'${corsiLayoutKey}_nzt48': 'grid'});
+    state = await SharedState.open(); await boot(tester);
+    expect(tester.widget<CorsiBoardView>(find.byType(CorsiBoardView)).layout, CorsiLayout.grid);
+    await tester.tap(find.text(L.t('start'))); await tester.pump();
+    await watchAll(tester);
+    final centers = [for (var i = 0; i < 9; i++) tester.getCenter(find.byKey(Key('corsi-block-$i')))];
+    expect(centers[0].dy, closeTo(centers[1].dy, .1));
+    expect(centers[0].dx, closeTo(centers[3].dx, .1));
+    expect(centers[1].dx - centers[0].dx, closeTo(centers[2].dx - centers[1].dx, .1));
+    expect(find.byKey(const Key('corsi-order-0')), findsNothing);
+    await tester.tap(find.byTooltip(L.t('puzzleShowSolution'))); await tester.pump();
+    final review = tester.widget<CorsiBoardView>(find.byType(CorsiBoardView));
+    expect(review.layout, CorsiLayout.grid);
+    expect(find.byKey(const Key('corsi-order-0')).evaluate().isNotEmpty ||
+      find.byKey(const Key('corsi-order-1')).evaluate().isNotEmpty ||
+      find.byKey(const Key('corsi-order-2')).evaluate().isNotEmpty ||
+      find.byKey(const Key('corsi-order-3')).evaluate().isNotEmpty ||
+      find.byKey(const Key('corsi-order-4')).evaluate().isNotEmpty ||
+      find.byKey(const Key('corsi-order-5')).evaluate().isNotEmpty ||
+      find.byKey(const Key('corsi-order-6')).evaluate().isNotEmpty ||
+      find.byKey(const Key('corsi-order-7')).evaluate().isNotEmpty ||
+      find.byKey(const Key('corsi-order-8')).evaluate().isNotEmpty, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('grid keeps the reverse-order rule at level 10', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      '${corsiLayoutKey}_nzt48': 'grid',
+      'psygames_corsi_grid_level_nzt48': '10',
+      LevelRules.seenKey('corsi', 'reverse'): '1',
+    });
+    state = await SharedState.open(); await boot(tester);
+    await tester.tap(find.text(L.t('start'))); await tester.pump();
+    final flashes = await watchAll(tester);
+    expect(flashes, hasLength(8));
+    expect(find.text(L.t('reproduceBackward')), findsOneWidget);
+    for (final index in flashes.reversed) {
+      await tester.tap(find.byKey(Key('corsi-block-$index'))); await tester.pump();
+    }
+    expect(hud(tester, 'hud_span', '8'), isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('🔴 первая вспышка — через такт, как у веб-интервала; ошибок в шапке нет', (tester) async {
     await boot(tester);
     await tester.tap(find.text(L.t('start')));
@@ -346,7 +466,7 @@ void main() {
       expect(hud(tester, 'hud_best', '3'), isTrue, reason: 'рекорд размаха поднят по ходу, как bumpPersonalBest');
       final s = sent.single;
       expect('${s['game_type']} ${s['difficulty']} / ${s['mode']}', 'corsi forward / L1');
-      expect(s['details'], {'level': 1, 'span': 3});
+      expect(s['details'], {'level': 1, 'span': 3, 'layout': 'classic'});
       expect('${s['score']} ${s['errors']}', '${3 * 200 - 2 * 50} 2');
       expect(s['time_seconds'] as int, inInclusiveRange(5, 60), reason: 'секунды партии по игровым часам');
       final line = tester.widget<Text>(find.byKey(const Key('level-result-score'))).data!;

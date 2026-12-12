@@ -608,6 +608,7 @@
 "copyManually":"Selecciona el código y cópialo a mano",
 "corsi":"Bloques de Corsi",
 "corsiDesc":"Repite la secuencia de bloques",
+"corsiGridLabel":"Cuadrícula 3×3",
 "corsiIntroDesc":"Un tablero con 9 bloques. Se iluminan en secuencia: memoriza el orden. Luego reprodúcelo (o al revés). La longitud aumenta hasta que fallas dos veces. Prueba clásica de memoria de trabajo visoespacial.",
 "cosDesc_accent_copper":"Cobre cálido — vintage y noble",
 "cosDesc_accent_coral":"Rojo rosado cálido — vivo y acogedor",

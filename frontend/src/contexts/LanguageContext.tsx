@@ -4276,6 +4276,7 @@ const translations: Translations = {
   schulteCenterOut: { ru: 'От центра', en: 'Center-out' },
   schulteDivided: { ru: 'Разделённое внимание', en: 'Divided attention' },
   classicLabel: { ru: 'Классика', en: 'Classic' },
+  corsiGridLabel: { ru: 'Сетка 3×3', en: '3×3 grid' },
   schulteDividedHint: { ru: 'Несколько своих счётчиков одновременно, различаются цветом — ищи по кругу', en: 'Several independent counters at once, color-coded — find them round-robin' },
   schulteMoving: { ru: 'Убегающая цель', en: 'Moving target' },
   // Имя метода: красно-чёрная таблица Шульте–Горбова, числа и буквы вперемешку (1-А-2-Б).

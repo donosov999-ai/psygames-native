@@ -17,6 +17,7 @@ import { useTheme } from '@/src/contexts/ThemeContext';
 import { useLanguage } from '@/src/contexts/LanguageContext';
 import { isRTLLang } from '@/src/services/rtl';
 import { GameSession, getSessions, statsOfSessions } from '@/src/services/api';
+import { sessionStatsType, statsCatalogType } from '@/src/services/sessionStatsType';
 import { getTokens, levelInfo, getStreak } from '@/src/services/tokens';
 import { GAMES, categoryOfSessionType } from '@/src/constants/games';
 import { areaBreakdown, weakestArea, type AreaStat } from '@/src/services/analytics';
@@ -92,9 +93,13 @@ function StatisticsScreenBody() {
     () => (scopeAll || !profileId ? sessions : sessions.filter((s) => belongsToProfile(s, profileId))),
     [sessions, scopeAll, profileId],
   );
+  const hasGrid = scopedSessions.some((s) => sessionStatsType(s) === 'corsi_grid');
+  const modeName = (type: string, base: string) => type === 'corsi_grid'
+    ? `${base} · ${t('corsiGridLabel')}`
+    : type === 'corsi' && hasGrid ? `${base} · ${t('classicLabel')}` : base;
   const stats = useMemo(() => {
     const catalog = GAMES.map((g) => g.id);
-    const extras = [...new Set(scopedSessions.map((s) => s.game_type))].filter((id) => !!id && !catalog.includes(id));
+    const extras = [...new Set(scopedSessions.map(sessionStatsType))].filter((id) => !!id && !catalog.includes(id));
     return [...catalog, ...extras].map((id) => statsOfSessions(id, scopedSessions));
   }, [scopedSessions]);
   // Очки по играм в хронологии — для столбиков; те же партии охвата.
@@ -102,7 +107,7 @@ function StatisticsScreenBody() {
     const byGame: Record<string, number[]> = {};
     for (const s of scopedSessions) {
       if (!s.game_type) continue;
-      (byGame[s.game_type] ||= []).push(typeof s.score === 'number' && isFinite(s.score) ? s.score : 0);
+      (byGame[sessionStatsType(s)] ||= []).push(typeof s.score === 'number' && isFinite(s.score) ? s.score : 0);
     }
     return byGame;
   }, [scopedSessions]);
@@ -252,7 +257,7 @@ function StatisticsScreenBody() {
    * подписи дней, sparkBars). Вне оболочки `postScreenModel` молчит.
    */
   const statsModel = useMemo(() => {
-    const shownStats = stats.filter((st) => st.total_sessions > 0 && (scopeAll || isGameAllowed(profile, st.game_type)));
+    const shownStats = stats.filter((st) => st.total_sessions > 0 && (scopeAll || isGameAllowed(profile, statsCatalogType(st.game_type))));
     const areaLabel = (a: string) => t(`cat${a.charAt(0).toUpperCase()}${a.slice(1)}`);
     const weak = weakestArea(areas);
     return {
@@ -285,14 +290,14 @@ function StatisticsScreenBody() {
       } : null,
       ai: aiDigest ? { title: `📅 ${t('weekInReview')}`, text: aiDigest } : null,
       games: shownStats.flatMap((stat) => {
-        const cfg = getGameConfig(stat.game_type);
+        const cfg = getGameConfig(statsCatalogType(stat.game_type));
         if (!cfg) return [];
         const arr = sessionsByGame[stat.game_type] ?? [];
         const shown = arr.slice(-12);
         const best = arr.length ? Math.max(...arr) : 0;
         const avg = arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
         return [{
-          id: stat.game_type, name: t(cfg.nameKey), icon: cfg.icon,
+          id: stat.game_type, name: modeName(stat.game_type, t(cfg.nameKey)), icon: cfg.icon,
           gradient: [...(cfg.gradient as string[])],
           stats: [
             { label: stat.outcome_known > 0 ? t('statPassedOfPlayed') : t('totalGames'),
@@ -315,14 +320,15 @@ function StatisticsScreenBody() {
             days: view.days.map((day) => ({
               label: dayLabel(day.dateKey),
               entries: day.entries.map((e) => {
-                const cfg = getGameConfig(e.gameType)!;
+                const cfg = getGameConfig(statsCatalogType(e.gameType))!;
+                const name = modeName(e.gameType, t(cfg.nameKey));
                 const value = formatResult(e.value, e.unit);
                 const verdict = verdictText(e);
                 const level = e.level === null ? '' : t('historyLevelShort').replace('{n}', String(e.level));
                 return {
-                  name: t(cfg.nameKey), icon: cfg.icon, color: (cfg.gradient as string[])[0], verdict, verdictColor: verdictColor(e),
+                  name, icon: cfg.icon, color: (cfg.gradient as string[])[0], verdict, verdictColor: verdictColor(e),
                   level: level || null, value, time: timeLabel(e.timestamp),
-                  label: `${t(cfg.nameKey)}${level ? ', ' + level : ''}, ${timeLabel(e.timestamp)}, ${value}, ${verdict}`,
+                  label: `${name}${level ? ', ' + level : ''}, ${timeLabel(e.timestamp)}, ${value}, ${verdict}`,
                 };
               }),
             })),
@@ -525,8 +531,8 @@ function StatisticsScreenBody() {
           {/* v1.13.4: фильтр — показывать только реально пройденные игры,
               а не пустые карточки для всех 48+. Денис: «лишняя инфа».
               Раньше .map() рендерил все 48 stats включая нулевые. */}
-          {stats.filter(s => s.total_sessions > 0 && (scopeAll || isGameAllowed(profile, s.game_type))).map((stat) => {
-            const gameConfig = getGameConfig(stat.game_type);
+          {stats.filter(s => s.total_sessions > 0 && (scopeAll || isGameAllowed(profile, statsCatalogType(s.game_type)))).map((stat) => {
+            const gameConfig = getGameConfig(statsCatalogType(stat.game_type));
             if (!gameConfig) return null;
 
             return (
@@ -539,7 +545,7 @@ function StatisticsScreenBody() {
                 >
                   <Ionicons name={gameConfig.icon as any} size={24} color="#FFFFFF" />
                   {/* flexShrink+minWidth: длинное имя игры при крупном шрифте не вылезает за карточку (overflow:hidden обрезал бы) */}
-                  <Text style={[styles.cardTitle, { flexShrink: 1, minWidth: 0 }]} numberOfLines={2}>{t(gameConfig.nameKey)}</Text>
+                  <Text style={[styles.cardTitle, { flexShrink: 1, minWidth: 0 }]} numberOfLines={2}>{modeName(stat.game_type, t(gameConfig.nameKey))}</Text>
                 </LinearGradient>
                 <View style={[styles.cardBody, { backgroundColor: colors.surface }]}>
                   {/* v1.163 (репорт Вали): «почему нет по времени сколько максимальная была
@@ -644,7 +650,8 @@ function StatisticsScreenBody() {
                 {dayLabel(day.dateKey)}
               </Text>
               {day.entries.map((e, i) => {
-                const cfg = getGameConfig(e.gameType)!;
+                const cfg = getGameConfig(statsCatalogType(e.gameType))!;
+                const name = modeName(e.gameType, t(cfg.nameKey));
                 const value = formatResult(e.value, e.unit);
                 const verdict = verdictText(e);
                 // Уровень подписан рядом с вердиктом: без него «новая сложность»
@@ -654,7 +661,7 @@ function StatisticsScreenBody() {
                   <View
                     key={`${e.timestamp}-${i}`}
                     accessibilityRole="text"
-                    accessibilityLabel={`${t(cfg.nameKey)}${level ? ', ' + level : ''}, ${timeLabel(e.timestamp)}, ${value}, ${verdict}`}
+                    accessibilityLabel={`${name}${level ? ', ' + level : ''}, ${timeLabel(e.timestamp)}, ${value}, ${verdict}`}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9,
                       borderBottomWidth: 1, borderBottomColor: colors.border }}
                   >
@@ -665,7 +672,7 @@ function StatisticsScreenBody() {
                     {/* minWidth:0 — длинное имя упражнения ужимается, а не выдавливает результат за край */}
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text numberOfLines={1} style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>
-                        {t(cfg.nameKey)}
+                        {name}
                       </Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 }}>
                         <Text style={{ color: verdictColor(e), fontSize: 12 }}>{verdict}</Text>

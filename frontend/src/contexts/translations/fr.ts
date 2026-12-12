@@ -1850,6 +1850,7 @@ const t: Record<string, string> = {
   "schulteCenterOut": "Depuis le centre",
   "schulteDivided": "Attention divisée",
   "classicLabel": "Classique",
+  "corsiGridLabel": "Grille 3×3",
   "schulteDividedHint": "Plusieurs compteurs indépendants à la fois, distingués par couleur — cherche-les à tour de rôle",
   "schulteMoving": "Cible fuyante",
   "schulteGorbov": "Schulte–Gorbov",

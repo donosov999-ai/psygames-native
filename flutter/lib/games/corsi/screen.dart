@@ -10,6 +10,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/hub_mode_picker.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -40,6 +41,15 @@ enum Feedback { none, right, wrong }
 /// (задача координатору d3eeeba9) — рекорд живёт до выхода с экрана. Ключ оставлен веб-ским нарочно:
 /// после правки моста рекорд станет общим без переноса данных.
 const corsiBestSpanKey = 'psygames.best.span.corsi';
+const corsiGridBestSpanKey = 'psygames_corsi_grid_best_span';
+// v2 deliberately ignores the old selection: the first launch after this
+// update is on the grid, but a new explicit classic selection persists.
+const corsiLayoutKey = 'psygames_corsi_layout_v2';
+
+enum CorsiLayout { classic, grid }
+
+String _layoutLabel(CorsiLayout layout) =>
+    layout == CorsiLayout.grid ? L.t('corsiGridLabel') : L.t('classicLabel');
 
 class CorsiScreen extends StatefulWidget {
   const CorsiScreen({super.key, required this.state});
@@ -52,6 +62,17 @@ class CorsiScreen extends StatefulWidget {
 
 class _CorsiScreenState extends State<CorsiScreen> {
   late LevelLadder _ladder;
+  final _ladders = <CorsiLayout, LevelLadder>{};
+  CorsiLayout _layout = CorsiLayout.classic;
+  bool _switchingLayout = false;
+  bool get _specialLaunch => GamePreset.isWarmup || GamePreset.isTransit ||
+      (GamePreset.autostart && !GamePreset.flag('hubModePicked'));
+  String get _layoutStoreKey => '${corsiLayoutKey}_${widget.state.activeProfile}';
+  String get _bestKey => _layout == CorsiLayout.classic ? corsiBestSpanKey : '${corsiGridBestSpanKey}_${widget.state.activeProfile}';
+
+  LevelLadder _makeLadder(CorsiLayout layout) => LevelLadder(
+        gameId: layout == CorsiLayout.grid ? 'corsi_grid' : 'corsi',
+        sessionType: 'corsi', store: SharedLevelStore(widget.state));
   bool _counted = false;
 
   /// «Пробный заход» (веб `practice_run`): партия, которая не записывается никуда.
@@ -84,8 +105,11 @@ class _CorsiScreenState extends State<CorsiScreen> {
   @override
   void initState() {
     super.initState();
-    _ladder = LevelLadder(gameId: 'corsi', store: SharedLevelStore(widget.state));
-    _bestSpan = int.tryParse(widget.state.get(corsiBestSpanKey) ?? '');
+    if (!_specialLaunch && widget.state.get(_layoutStoreKey) != 'classic') {
+      _layout = CorsiLayout.grid;
+    }
+    _ladder = _ladders[_layout] = _makeLadder(_layout);
+    _bestSpan = int.tryParse(widget.state.get(_bestKey) ?? '');
     _boot();
   }
 
@@ -97,11 +121,31 @@ class _CorsiScreenState extends State<CorsiScreen> {
   }
 
   Future<void> _boot() async {
+    if (!_specialLaunch) {
+      final other = _layout == CorsiLayout.grid ? CorsiLayout.classic : CorsiLayout.grid;
+      final ladder = _ladders[other] = _makeLadder(other);
+      await ladder.load();
+      if (!mounted) return;
+    }
     await _ladder.load();
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
     if (GamePreset.autostart) _start();
+  }
+
+  Future<void> _chooseLayout(CorsiLayout layout) async {
+    if (_phase != Phase.ready || _switchingLayout || _specialLaunch || layout == _layout) return;
+    setState(() => _switchingLayout = true);
+    await widget.state.set(_layoutStoreKey, layout.name);
+    if (!mounted) return;
+    setState(() {
+      _layout = layout;
+      _ladder = _ladders[layout]!..activateForCurrentScreen();
+      _bestSpan = int.tryParse(widget.state.get(_bestKey) ?? '');
+      _switchingLayout = false;
+      _reset();
+    });
   }
 
   void _reset() {
@@ -133,6 +177,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
   }
 
   void _start() {
+    if (_switchingLayout) return;
     // Пробный заход (веб `practice_run`) решается ДО первого стимула; в шаге зарядки его не бывает.
     if (_phase == Phase.ready) _practice.decide(allowed: !GamePreset.isPreset);
     _startedAt ??= gameNow();
@@ -192,7 +237,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
       // Пробный заход в рекорд не идёт (веб: `roundCounts` = … && !practiceRef): партия не записывается никуда.
       if (!_practice.now && g.span > (_bestSpan ?? 0)) {
         _bestSpan = g.span;
-        widget.state.set(corsiBestSpanKey, '${g.span}');
+        widget.state.set(_bestKey, '${g.span}');
       }
     }
     setState(() => _feedback = won ? Feedback.right : Feedback.wrong);
@@ -251,8 +296,14 @@ class _CorsiScreenState extends State<CorsiScreen> {
     final direction = g.params.reverse ? 'backward' : 'forward';
     final preset = GamePreset.isPreset;
     final difficulty = preset ? GamePreset.str('diff', 'medium') : direction;
-    final mode = preset ? direction : 'L${g.level}';
-    final details = <String, Object?>{'level': g.level, 'span': g.span};
+    final mode = preset ? direction : _layout == CorsiLayout.grid ? 'grid-L${g.level}' : 'L${g.level}';
+    // The existing history recovery interprets details.level on every corsi
+    // session as a classic level. Keep the grid's level separately named.
+    final details = <String, Object?>{
+      if (_layout == CorsiLayout.grid) 'grid_level': g.level else 'level': g.level,
+      'span': g.span,
+      if (!_specialLaunch) 'layout': _layout.name,
+    };
     // Уровень взят, если человек повторил ряд той длины, с которой уровень начинается.
     // Веха как в вебе (corsi.tsx, BOSS_EVERY = 3): каждый третий ЗАСЧИТАННЫЙ уровень —
     // бой «сложи подсвеченные», резкая смена правила: память позиций → счёт чисел.
@@ -293,11 +344,11 @@ class _CorsiScreenState extends State<CorsiScreen> {
     final home = showPersonalGameHome(_phase == Phase.ready);
     return GameShell(
       allowPause: !home,
-      startAction: home ? GameStartAction(onTap: _start) : null,
+      startAction: home && !_switchingLayout ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'corsi', level: _ladder.level, state: widget.state, calm: _phase == Phase.ready || _phase == Phase.done),
       title: L.t('corsi'),
-      onLesson: () => openDemoLesson(context, title: L.t('corsi'), trials: corsiLessonTrials()),
+      onLesson: () => openDemoLesson(context, title: L.t('corsi'), trials: corsiLessonTrials(layout: _layout)),
       // Шапка — как у веба: охват, длина показа / набрано, рекорд, уровень. Ошибок в шапке нет
       // НАМЕРЕННО (corsi.tsx): при подстройке сложности ошибка — норма, красный счётчик наказывает
       // за то, чего требует обучение.
@@ -324,38 +375,35 @@ class _CorsiScreenState extends State<CorsiScreen> {
                 feedback: _feedback,
                 lit: _lit,
                 revealed: _revealed,
+                layout: _layout,
                 onStart: _start,
                 onTap: _tap,
-                // Набор «Позиции»: плашки Матрица · Корси · Наоборот (веб GameSuiteSwitch).
-                suiteSwitch: GamePreset.flag('hubModePicked')
-                    ? null
-                    : SuiteSwitch(route: '/games/corsi', state: widget.state),
                 practice: GamePreset.isPreset ? null : _practice,
-                lead: home ? GameSetupLead.ranked(
-                  slug: 'corsi', icon: Icons.grid_on, ladder: _ladder,
-                  preview: LayoutBuilder(
-                    key: ValueKey('corsi-setup-${g.level}'),
-                    builder: (_, box) => CorsiBoardView(
-                      width: box.maxWidth,
-                      height: 146,
-                      block: (i, _) => _Block(
-                        index: i,
-                        game: g,
-                        phase: Phase.show,
-                        feedback: Feedback.none,
-                        // Illustrate a flash without exposing the live sequence.
-                        lit: 4,
-                        order: 0,
-                        onTap: (_) {},
-                        preview: true,
-                      ),
+                relatedGames: !_specialLaunch && !GamePreset.flag('hubModePicked')
+                    ? SuiteSwitch(route: '/games/corsi', state: widget.state, openPicker: true)
+                    : null,
+                layoutSelector: !_specialLaunch ? GameModeList(
+                  key: const Key('corsi-layout-selector'),
+                  options: [for (final layout in [CorsiLayout.grid, CorsiLayout.classic])
+                    (
+                      route: layout.name,
+                      name: _layoutLabel(layout),
+                      description: '',
+                      art: null,
+                      icon: layout == CorsiLayout.grid ? Icons.grid_on : Icons.scatter_plot,
+                      level: _ladders[layout]!.level,
+                      levelKey: _ladders[layout]!.gameId,
                     ),
-                  ),
-                  onPick: (level) => setState(() {
-                    _ladder.selectForSetup(level);
-                    _reset();
-                  }),
+                  ],
+                  selectedRoute: _layout.name,
+                  onSelect: (mode) => _chooseLayout(CorsiLayout.values.byName(mode.route)),
+                  settingsFor: (mode) => _switchingLayout
+                      ? null : () => _openModeSetup(CorsiLayout.values.byName(mode.route)),
                 ) : null,
+                lead: home ? _setupLead(_layout, _ladder, (level) => setState(() {
+                  _ladder.selectForSetup(level);
+                  _reset();
+                })) : null,
               ),
             ),
       auxRow: AuxBar(children: [
@@ -366,7 +414,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
           label: L.t('restart'),
           onPressed: () => setState(_reset),
         ),
-        AuxAction(
+        if (!home) AuxAction(
           icon: Icons.visibility_outlined,
           label: L.t('puzzleShowSolution'),
           tint: const Color(0xFFB45309),
@@ -377,6 +425,54 @@ class _CorsiScreenState extends State<CorsiScreen> {
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
       ],
     );
+  }
+
+  Widget _setupLead(CorsiLayout layout, LevelLadder ladder, ValueChanged<int> pick) {
+    final preview = CorsiGame(level: ladder.level);
+    return GameSetupLead.ranked(
+      slug: 'corsi', icon: Icons.grid_on, ladder: ladder,
+      preview: LayoutBuilder(
+        key: ValueKey('corsi-setup-${ladder.level}'),
+        builder: (_, box) => CorsiBoardView(
+          width: box.maxWidth,
+          height: 146,
+          layout: layout,
+          block: (i, _) => _Block(
+            index: i, game: preview, phase: Phase.show, feedback: Feedback.none,
+            lit: 4, order: 0, onTap: (_) {}, preview: true,
+          ),
+        ),
+      ),
+      onPick: pick,
+    );
+  }
+
+  Future<void> _openModeSetup(CorsiLayout layout) async {
+    if (_phase != Phase.ready || _switchingLayout) return;
+    final ladder = _ladders[layout]!;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: StatefulBuilder(
+          builder: (_, update) => SingleChildScrollView(
+            key: ValueKey('corsi-settings-${layout.name}'),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: Column(
+              children: [
+                Text(_layoutLabel(layout), style: Theme.of(context).textTheme.titleLarge),
+                _setupLead(layout, ladder, (level) {
+                  update(() => ladder.selectForSetup(level));
+                  if (mounted && layout == _layout) setState(_reset);
+                }),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   /// Итог — общий каркаса ([LevelResult], задача e90a53d5): «дальше» — сразу следующий ряд (после победы
@@ -398,6 +494,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
           details: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (!_specialLaunch) Text(_layoutLabel(_layout), key: const Key('corsi-result-layout')),
               BossOutcomeLine(_boss),
               PracticeRunSpent(controller: _practice),
               if (_revealed)
@@ -409,6 +506,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
                     feedback: _feedback,
                     lit: _lit,
                     revealed: true,
+                    layout: _layout,
                     onStart: _start,
                     onTap: (_) {},
                   ),
@@ -432,11 +530,13 @@ class _Board extends StatelessWidget {
     required this.feedback,
     required this.lit,
     required this.revealed,
+    required this.layout,
     required this.onStart,
     required this.onTap,
-    this.suiteSwitch,
     this.practice,
     this.lead,
+    this.layoutSelector,
+    this.relatedGames,
   });
 
   final CorsiGame game;
@@ -444,15 +544,15 @@ class _Board extends StatelessWidget {
   final Feedback feedback;
   final int? lit;
   final bool revealed;
+  final CorsiLayout layout;
+  final Widget? layoutSelector;
+  final Widget? relatedGames;
   final VoidCallback onStart;
   final void Function(int) onTap;
 
   /// «Пробный заход» — переключатель на экране настройки (личная игра).
   final PracticeRun? practice;
   final Widget? lead;
-
-  /// Переключатель режимов набора — только на экране настройки, до партии.
-  final Widget? suiteSwitch;
 
   @override
   Widget build(BuildContext context) {
@@ -463,13 +563,14 @@ class _Board extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ?lead,
-            ?suiteSwitch,
+            if (layoutSelector != null) ...[const SizedBox(height: 12), layoutSelector!, const SizedBox(height: 12)],
             Text(
               _direction(),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (practice != null) PracticeRunSwitch(controller: practice!),
+            ?relatedGames,
             if (lead == null) ...[
               const SizedBox(height: 12),
               FilledButton(onPressed: onStart, child: Text(L.t('start'))),
@@ -514,6 +615,7 @@ class _Board extends StatelessWidget {
                   child: CorsiBoardView(
                     width: max(0.0, c.maxWidth - 24),
                     height: field.maxHeight,
+                    layout: layout,
                     block: (i, side) => _Block(
                       index: i,
                       game: game,
@@ -609,6 +711,7 @@ class CorsiBoardView extends StatelessWidget {
     required this.height,
     required this.block,
     this.route = const [],
+    this.layout = CorsiLayout.classic,
   });
 
   final double width;
@@ -617,11 +720,13 @@ class CorsiBoardView extends StatelessWidget {
 
   /// Линия маршрута через центры блоков — только в разборе.
   final List<int> route;
+  final CorsiLayout layout;
 
   @override
   Widget build(BuildContext context) {
     final scale = max(0.0, min(width / corsiBoardWidth, height / corsiBoardHeight));
-    final side = 60 * scale;
+    final side = (layout == CorsiLayout.grid ? 92 : 60) * scale;
+    final positions = layout == CorsiLayout.grid ? corsiGridPositions : corsiPositions;
     return SizedBox(
       width: corsiBoardWidth * scale,
       height: corsiBoardHeight * scale,
@@ -630,13 +735,13 @@ class CorsiBoardView extends StatelessWidget {
           if (route.length > 1)
             Positioned.fill(
               child: CustomPaint(
-                painter: _RoutePainter(route, scale, Theme.of(context).colorScheme.primary),
+                painter: _RoutePainter(route, scale, Theme.of(context).colorScheme.primary, positions),
               ),
             ),
-          for (var i = 0; i < corsiPositions.length; i++)
+          for (var i = 0; i < positions.length; i++)
             Positioned(
-              left: corsiPositions[i].x * scale - side / 2,
-              top: corsiPositions[i].y * scale - side / 2,
+              left: positions[i].x * scale - side / 2,
+              top: positions[i].y * scale - side / 2,
               width: side,
               height: side,
               child: block(i, side),
@@ -648,10 +753,11 @@ class CorsiBoardView extends StatelessWidget {
 }
 
 class _RoutePainter extends CustomPainter {
-  _RoutePainter(this.route, this.scale, this.color);
+  _RoutePainter(this.route, this.scale, this.color, this.positions);
   final List<int> route;
   final double scale;
   final Color color;
+  final List<({double x, double y})> positions;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -660,14 +766,14 @@ class _RoutePainter extends CustomPainter {
       ..strokeWidth = 4 * scale
       ..strokeCap = StrokeCap.round;
     for (var k = 1; k < route.length; k++) {
-      final a = corsiPositions[route[k - 1]];
-      final b = corsiPositions[route[k]];
+      final a = positions[route[k - 1]];
+      final b = positions[route[k]];
       canvas.drawLine(Offset(a.x * scale, a.y * scale), Offset(b.x * scale, b.y * scale), paint);
     }
   }
 
   @override
-  bool shouldRepaint(_RoutePainter old) => old.route != route || old.scale != scale || old.color != color;
+  bool shouldRepaint(_RoutePainter old) => old.route != route || old.scale != scale || old.color != color || old.positions != positions;
 }
 
 /// Доска разбора: блоки ряда пронумерованы в ПОРЯДКЕ НАЖАТИЯ, между ними — маршрут.
@@ -679,6 +785,7 @@ class CorsiLessonArt extends StatelessWidget {
     required this.level,
     required this.sequence,
     this.missedStep,
+    this.layout = CorsiLayout.classic,
   });
 
   final int level;
@@ -688,6 +795,7 @@ class CorsiLessonArt extends StatelessWidget {
 
   /// Шаг ответа (с нуля), вспышку которого человек пропустил взглядом: на доске «?».
   final int? missedStep;
+  final CorsiLayout layout;
 
   /// Порядок нажатия — правилом самой игры, а не своей копией.
   List<int> get order => CorsiGame(level: level, sequence: sequence).expected;
@@ -701,6 +809,7 @@ class CorsiLessonArt extends StatelessWidget {
     return CorsiBoardView(
       width: 280,
       height: 294,
+      layout: layout,
       route: missedStep == null ? answer : const [],
       block: (i, side) {
         final step = answer.indexOf(i);
@@ -738,7 +847,7 @@ class CorsiLessonArt extends StatelessWidget {
 /// · маршрут — вспышки складывают в путь, а не держат по одной (прямой порядок, L2);
 /// · обратный порядок — путь запоминают вперёд, а проходят с конца (с L10);
 /// · взгляд на доске — одна пропущенная вспышка рвёт весь маршрут, «?» на её месте.
-List<DemoTrial> corsiLessonTrials({Random? rnd}) {
+List<DemoTrial> corsiLessonTrials({Random? rnd, CorsiLayout layout = CorsiLayout.classic}) {
   final r = rnd ?? Random(930);
   final forward = CorsiGame(level: 2, rnd: r).sequence;
   final backward = CorsiGame(level: 10, rnd: r).drawSequence(4);
@@ -747,19 +856,19 @@ List<DemoTrial> corsiLessonTrials({Random? rnd}) {
       text: '',
       sub: L.t('reproduceForward'),
       rule: L.t('teachCorsiPath'),
-      art: CorsiLessonArt(level: 2, sequence: forward),
+      art: CorsiLessonArt(level: 2, sequence: forward, layout: layout),
     ),
     DemoTrial(
       text: '',
       sub: L.t('reproduceBackward'),
       rule: L.t('teachCorsiBackward'),
-      art: CorsiLessonArt(level: 10, sequence: backward),
+      art: CorsiLessonArt(level: 10, sequence: backward, layout: layout),
     ),
     DemoTrial(
       text: '',
       sub: L.t('reproduceForward'),
       rule: L.t('teachCorsiEyes'),
-      art: CorsiLessonArt(level: 2, sequence: forward, missedStep: 2),
+      art: CorsiLessonArt(level: 2, sequence: forward, missedStep: 2, layout: layout),
     ),
   ];
 }

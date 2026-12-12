@@ -29,6 +29,11 @@ const corsiPositions = <({double x, double y})>[
   (x: 50, y: 200), (x: 220, y: 180), (x: 340, y: 220),
   (x: 80, y: 320), (x: 240, y: 320), (x: 320, y: 360),
 ];
+const corsiGridPositions = <({double x, double y})>[
+  (x: 80, y: 90), (x: 200, y: 90), (x: 320, y: 90),
+  (x: 80, y: 210), (x: 200, y: 210), (x: 320, y: 210),
+  (x: 80, y: 330), (x: 200, y: 330), (x: 320, y: 330),
+];
 
 /// Что задаёт уровень.
 class LevelParams {

@@ -608,6 +608,7 @@
 "copyManually":"코드를 선택해서 직접 복사해 주세요",
 "corsi":"코르시 블록",
 "corsiDesc":"블록 순서를 따라 해요",
+"corsiGridLabel":"3×3 격자",
 "corsiIntroDesc":"블록 9개가 있는 보드예요. 순서대로 켜져요 — 순서를 외우세요. 그다음 그대로(또는 거꾸로) 재현하세요. 두 번 실패할 때까지 길이가 늘어나요. 고전적인 시공간 작업기억 검사예요.",
 "cosDesc_accent_copper":"따뜻한 구리빛 — 빈티지하고 기품 있게",
 "cosDesc_accent_coral":"따뜻한 핑크레드 — 생기 있고 아늑하게",

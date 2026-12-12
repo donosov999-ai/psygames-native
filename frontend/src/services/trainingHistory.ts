@@ -51,6 +51,7 @@
  */
 import { localDateKey } from '@/src/services/warmup';
 import { sessionGameType } from '@/src/constants/games';
+import { sessionStatsType } from './sessionStatsType';
 
 /** Минимум полей сессии, который нужен истории. Полный `GameSession` тянет за собой
  *  Supabase и AsyncStorage — здесь это ни к чему (тот же приём, что в analytics.ts). */
@@ -182,12 +183,12 @@ export function compare(unit: HistoryUnit, value: number, prev: number): History
  * под каким именем какая игра пишет партии.
  */
 export function entryGame(s: HistorySession): string {
-  return sessionGameType(s);
+  return sessionStatsType({ ...s, game_type: sessionGameType(s) });
 }
 
 /** Уровень партии, если игра его пишет. Он же — главная часть ключа задачи. */
 export function entryLevel(s: HistorySession): number | null {
-  const lv = Number(s.details?.level);
+  const lv = Number(s.details?.[entryGame(s) === 'corsi_grid' ? 'grid_level' : 'level']);
   return Number.isFinite(lv) && lv > 0 ? lv : null;
 }
 
