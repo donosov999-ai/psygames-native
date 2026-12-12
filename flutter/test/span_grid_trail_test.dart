@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/corsi/screen.dart';
+import 'package:psygames_flutter/games/corsi/model.dart' as corsi;
 import 'package:psygames_flutter/games/memory_matrix/model.dart';
 import 'package:psygames_flutter/games/memory_matrix/screen.dart';
 import 'package:psygames_flutter/games/picture_pairs/model.dart';
@@ -22,6 +24,7 @@ import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
+import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -308,6 +311,150 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  testWidgets(
+    'Corsi restores a live flash and partial recall inside the trail',
+    (tester) async {
+      const id = 'corsi/grid/1';
+      const level = 'psygames_span_grid_trail_level_nzt48';
+      const personal = 'psygames_corsi_grid_level_nzt48';
+      final position = spanTrailMap.indexOf(id) + 1;
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': 'nzt48',
+        level: '$position',
+        personal: '11',
+      });
+      final state = await SharedState.open();
+      final previous = LevelTransition.resolve;
+      final previousClock = gameWallMs;
+      final oldSink = SessionReport.sink;
+      addTearDown(() {
+        LevelTransition.resolve = previous;
+        gameWallMs = previousClock;
+        SessionReport.sink = oldSink;
+        GamePreset.clear();
+      });
+      final reports = <Map<String, dynamic>>[];
+      SessionReport.sink = (raw) async =>
+          reports.add(jsonDecode(raw) as Map<String, dynamic>);
+      var ms = gameWallMs();
+      gameWallMs = () => ms;
+      LevelTransition.resolve = (_) =>
+          (state) => CorsiScreen(state: state);
+      final seed = id.codeUnits.fold<int>(
+        7,
+        (hash, ch) => (hash * 31 + ch) & 0x7fffffff,
+      );
+      final round = corsi.CorsiGame(level: 1, rnd: Random(seed));
+      final route = find.byType(CorsiScreen);
+      final launch = find.byKey(const Key('span-trail-start'));
+      Finder block(int n) => find.byKey(Key('corsi-block-$n'));
+      bool lit(int n) {
+        final item = block(n);
+        final material = tester.widget<Material>(
+          find.ancestor(of: item, matching: find.byType(Material)).first,
+        );
+        return material.color ==
+            Theme.of(tester.element(item)).colorScheme.primary;
+      }
+
+      Map<String, dynamic> saved() {
+        final row = state.snapshot().entries.singleWhere(
+          (entry) => entry.key.startsWith('psygames_resume_span_timed_'),
+        );
+        return (jsonDecode(row.value) as Map)['state'] as Map<String, dynamic>;
+      }
+
+      await tester.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+      await tester.pumpAndSettle();
+      Future<void> open() async {
+        await tester.tap(launch);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(route, findsOneWidget);
+      }
+
+      Future<void> leave() async {
+        Navigator.of(tester.element(route)).pop();
+        await tester.pumpAndSettle();
+        expect(route, findsNothing);
+        expect(state.get(level), '$position');
+        expect(reports, isEmpty);
+        ms += 60000;
+      }
+
+      Future<void> step(int amount) async {
+        ms += amount;
+        await tester.pump(Duration(milliseconds: amount));
+        await tester.pump();
+      }
+
+      await open();
+      await step(round.params.tickMs);
+      expect(lit(round.sequence.first), isTrue);
+      await step(100);
+      await leave();
+      expect(saved()['remaining'], round.params.flashMs - 100);
+      expect(saved()['beat'], 'dim');
+      await open();
+      expect(lit(round.sequence.first), isTrue);
+      await step(round.params.flashMs - 101);
+      expect(lit(round.sequence.first), isTrue);
+      await step(1);
+      expect(lit(round.sequence.first), isFalse);
+      for (final expected in round.sequence.skip(1)) {
+        await step(round.params.tickMs - round.params.flashMs);
+        expect(lit(expected), isTrue);
+        await step(round.params.flashMs);
+      }
+      await step(round.params.tickMs - round.params.flashMs);
+      await tester.tap(block(round.expected.first));
+      await tester.pump();
+      await leave();
+      expect(saved()['current'], [round.expected.first]);
+      expect(saved()['phase'], 'recall');
+      await open();
+      for (final expected in round.expected.skip(1)) {
+        await tester.tap(block(expected));
+        await tester.pump();
+      }
+      expect(saved()['beat'], 'result');
+      await step(600);
+      round.nextRound();
+      await leave();
+      expect((saved()['completed'] as List).single, hasLength(3));
+      await open();
+      for (var miss = 0; miss < 2; miss++) {
+        await step(round.params.tickMs);
+        for (final expected in round.sequence) {
+          expect(lit(expected), isTrue);
+          await step(round.params.flashMs);
+          await step(round.params.tickMs - round.params.flashMs);
+        }
+        await tester.tap(block((round.expected.first + 1) % corsi.corsiBlocks));
+        await tester.pump();
+        await step(700);
+        round.retryRound();
+      }
+      expect(find.byType(LevelResult), findsWidgets);
+      await tester.pump(LevelTransition.closeDelay);
+      for (var frame = 0; frame < 140; frame++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      await tester.pumpAndSettle();
+      expect(state.get(level), '${position + 1}');
+      expect(state.get(personal), '11');
+      expect(reports, hasLength(1));
+      expect((reports.single['details'] as Map)['span'], 3);
+      expect(reports.single['errors'], 2);
+      expect(
+        state.snapshot().keys.where(
+          (key) => key.startsWith('psygames_resume_span_timed_'),
+        ),
+        isEmpty,
+      );
+    },
+  );
 
   testWidgets('Targets field and joker use the shared win, loss and replay', (
     t,

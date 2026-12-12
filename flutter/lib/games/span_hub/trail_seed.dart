@@ -1,6 +1,6 @@
 import '../../shell/game_preset.dart';
 
-/// Reopening a timed trail task deals the same stimuli from the beginning.
+/// A trail task regenerates the same stimuli when restoring its checkpoint.
 int? spanTrailSeed() {
   if (!GamePreset.isTransit || !GamePreset.flag('spanTrail')) return null;
   final key = GamePreset.str('spanTrailTask');
