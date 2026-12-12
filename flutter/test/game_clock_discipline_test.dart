@@ -48,7 +48,6 @@ const _baseline = <String, int>{
   'phoneme_pairs/screen.dart': 2,
   'phonemic_fluency/screen.dart': 2,
   'posner/model.dart': 1,
-  'posner/screen.dart': 5,
   'proofreading/model.dart': 1,
   'proofreading/screen.dart': 1,
   'pseudoword_echo/screen.dart': 2,
