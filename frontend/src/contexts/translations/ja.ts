@@ -1,6 +1,12 @@
 // AUTO-GENERATED translation overlay (ja). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать. Нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  "languageTrailLoadError": "ことばの道を開けませんでした。",
+  "languageTrailMarket": "市場",
+  "languageTrailResume": "続ける",
+  "languageTrailSaveError": "進み具合を保存できませんでした。もう一度お試しください。",
+  "languageTrailSortHint": "単語の種類を選んでください。",
+  "languageTrailTranslation": "ヒント：訳",
   levelMapSectorCleared: "セクタークリア",
   levelMapSectorNext: "次は{name}",
   sudokuTrailMeowdoku: "ニャードク",

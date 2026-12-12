@@ -5516,6 +5516,12 @@ const translations: Translations = {
   sliderMarkerA11y: { ru: 'маркер, оценка {x}', en: 'marker, estimate {x}' },
   // «Счёт» — подписи нативного экрана «Паттерны» (задача 4b6f863e, 02.10.2026)
   patResultWin: { ru: 'Уровень взят: {p}% верных, звёзд {stars}', en: 'Level cleared: {p}% correct, {stars} stars' },
+  languageTrailLoadError: { ru: "Не удалось открыть тропу.", en: "Could not open the trail." },
+  languageTrailMarket: { ru: "Рынок", en: "Market" },
+  languageTrailResume: { ru: "Продолжить", en: "Continue" },
+  languageTrailSaveError: { ru: "Не удалось сохранить ход. Попробуйте ещё раз.", en: "Progress could not be saved. Try again." },
+  languageTrailSortHint: { ru: "Выбери категорию слова.", en: "Sort the word into a category." },
+  languageTrailTranslation: { ru: "Подсказка: перевод", en: "Translation clue" },
   // >>> SCREEN_STRINGS
 };
 

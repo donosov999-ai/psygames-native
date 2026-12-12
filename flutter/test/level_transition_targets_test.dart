@@ -40,7 +40,7 @@ Map<String, String> _declaredTargets() {
   };
   for (final file in _files) {
     final doc = jsonDecode(file.readAsStringSync()) as Map;
-    final steps = doc['steps'];
+    final steps = doc['steps'] ?? doc['stages'];
     if (steps is! List || steps.isEmpty) {
       throw StateError('${file.path}: expected a non-empty steps list');
     }
@@ -59,15 +59,26 @@ Map<String, String> _declaredTargets() {
 void main() {
   for (final f in _files) {
     final name = f.uri.pathSegments.last;
-    final host = name.startsWith('sudoku-')
-        ? 'sudoku'
-        : name.replaceAll('.json', '').replaceAll('-', '_');
+    // Some courses keep their own stable-ID state instead of launching each
+    // task in another route. They still present a confirmed shared outcome.
+    final embeddedCourse = name == 'language-trail.json';
+    final host = embeddedCourse
+        ? 'languages/trail'
+        : name.startsWith('sudoku-')
+            ? 'sudoku'
+            : name.replaceAll('.json', '').replaceAll('-', '_');
     test('$name uses the shared transition controller', () {
       final directory = Directory('lib/games/$host');
       expect(directory.existsSync(), isTrue, reason: 'Unregistered trail host: $host');
       final sources = directory.listSync(recursive: true).whereType<File>()
           .where((file) => file.path.endsWith('.dart'));
-      expect(sources.any((file) => file.readAsStringSync().contains('LevelTransition.play(')), isTrue,
+      final shared = sources.any((file) {
+        final source = file.readAsStringSync();
+        return embeddedCourse
+            ? source.contains('LevelResult.adapt(') && source.contains('RecordedLevelJourney(')
+            : source.contains('LevelTransition.play(');
+      });
+      expect(shared, isTrue,
           reason: 'The host must not implement its own guest outcome, voice or map navigation');
     });
   }
