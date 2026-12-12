@@ -13,6 +13,7 @@ import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
 // flutter test --dart-define=PSYGAMES_REBUILD_PUZZLE_EXAMPLES=true
 //   test/puzzles_setup_preview_assets_test.dart
 const _rebuild = bool.fromEnvironment('PSYGAMES_REBUILD_PUZZLE_EXAMPLES');
+// Optional comma-separated names restrict regeneration to changed modes.
 const _rebuildMode = String.fromEnvironment('PSYGAMES_REBUILD_PUZZLE_MODE');
 
 void main() {
@@ -24,9 +25,14 @@ void main() {
     // Load the checked-in mode file even when regenerating before Flutter
     // has packaged the new preview directory.
     await PuzzleModes.load(bundle: _DiskBundle());
+    final rebuildModes = _rebuildMode.split(',')
+        .map((mode) => mode.trim())
+        .where((mode) => mode.isNotEmpty)
+        .toSet();
     var steps = 0;
     var size = 0;
     if (_rebuild) {
+      expect(rebuildModes.difference(PuzzleModes.all.keys.toSet()), isEmpty);
       Directory(PuzzleSetupExamples.directory).createSync(recursive: true);
     }
     for (final entry in PuzzleModes.all.entries) {
@@ -38,7 +44,7 @@ void main() {
         ...puzzleSizeLadder(mode.engineName),
       ];
       final path = PuzzleSetupExamples.asset(entry.key);
-      if (_rebuild && (_rebuildMode.isEmpty || _rebuildMode == entry.key)) {
+      if (_rebuild && (rebuildModes.isEmpty || rebuildModes.contains(entry.key))) {
         final boards = <String, List<Object>>{};
         List<List<int>>? palette;
         var seed = 0x134e3400 + index * 64;
