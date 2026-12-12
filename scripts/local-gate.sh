@@ -122,6 +122,9 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
     step "Судоку: дописать новые уровни в карту" flutter bash tool/sync_sudoku_trail.sh --write
   fi
   step "Flutter: анализатор"                flutter flutter analyze
+  if has '^flutter/(lib/(games|shell)/|assets/levels/[^/]+-(trail|ladder-transit)\.json|test/(trail_shell_outcomes|level_transition[^/]*|sudoku_resume|arcade_announcer|level_result|shared_outcome_policy|victory_style)_test\.dart|tool/check_trail_gamification\.sh)'; then
+    step "Flutter: общие итоги и переходы троп" flutter bash tool/check_trail_gamification.sh
+  fi
   if [ $FULL -eq 1 ]; then
     step "Flutter — ВСЕ пробы"               flutter flutter test -j "$((CORES > 4 ? CORES - 3 : 2))"
   else

@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/games/sudoku/symbols.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -117,7 +118,10 @@ void main() {
     expect(resumed.marks, existing.marks);
   });
 
-  testWidgets('the trail hands off its first guest and credits the host ladder', (tester) async {
+  testWidgets('the trail hands off its first guest and animates the saved Sudoku unlock', (tester) async {
+    final oldEffects = LevelResult.effects;
+    LevelResult.effects = true;
+    addTearDown(() => LevelResult.effects = oldEffects);
     final plan = SudokuTrailPlan.decode(File(SudokuTrailPlan.asset).readAsStringSync());
     final position = 1 + plan.steps.indexWhere((step) =>
         step.route == '/games/cats' && step.track == SudokuTrailTrack.intro);
@@ -145,10 +149,20 @@ void main() {
       await tester.longPress(find.byKey(Key('cell_${row}_${board.solution[row]}')));
       await tester.pump();
     }
+    const journey = Key('level-advance-trail');
     await tester.pump(LevelTransition.closeDelay);
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 15 && find.byKey(journey).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(find.byKey(journey), findsOneWidget);
     expect(state.get('psygames_sudoku_level_nzt48'), '${position + 1}');
     expect(state.get('psygames_cats_level_nzt48'), '5');
+    for (var i = 0; i < 100 && find.byKey(journey).evaluate().isNotEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(journey), findsNothing);
+    expect(find.byType(SudokuScreen), findsOneWidget);
   });
 
   testWidgets('🔴 цифра и пометка → уход → вход: обе на месте, отмена работает; снимок v4 лестницы', (tester) async {
