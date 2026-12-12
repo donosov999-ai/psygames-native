@@ -85,10 +85,10 @@ void main() {
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
     final seen = board(tester);
-    expect(seen.length, 8, reason: 'на L1 четыре пары');
+    expect(seen.length, 4, reason: 'на L1 две пары');
     expect(seen.every((s) => s >= 0), isTrue, reason: 'на показе все карты лицом вверх');
 
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(1).config.previewMs + 50));
     expect(board(tester).every((s) => s < 0), isTrue, reason: 'после показа все карты закрыты');
 
     final groups = <int, List<int>>{};
@@ -101,8 +101,8 @@ void main() {
       }
       await tester.pump(const Duration(milliseconds: 450));
     }
-    expect(hud('hud_correct', '4/4'), isTrue, reason: 'все пары собраны');
-    expect(hud('hud_moves', '4'), isTrue, reason: 'четыре хода без промаха');
+    expect(hud('hud_correct', '2/2'), isTrue, reason: 'все пары собраны');
+    expect(hud('hud_moves', '2'), isTrue, reason: 'два хода без промаха');
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'уровень пройден');
     expect(hud('level', '2'), isTrue, reason: 'лестница подняла уровень');
     // Экран разбирается ВНУТРИ теста: 48 картинок грузятся настоящей асинхронностью,
@@ -117,7 +117,7 @@ void main() {
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
     final seen = board(tester);
-    await tester.pump(Duration(milliseconds: LevelCfg.of(level).previewMs + 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(level).config.previewMs + 50));
     final groups = <int, List<int>>{};
     for (var i = 0; i < seen.length; i++) {
       groups.putIfAbsent(seen[i], () => []).add(i);
@@ -138,6 +138,27 @@ void main() {
     }
   }
 
+  testWidgets('старый номер и звёзды сохраняются при переходе на новую карту', (tester) async {
+    await boot(tester, level: 3);
+    const starsKey = 'psygames_picture_pairs_stars_nzt48';
+    await state.set(starsKey, '{"2":3}');
+    expect(find.textContaining('Картинки · 4 × 2'), findsOneWidget);
+    await playLevel(tester, level: 3);
+    expect(state.get('psygames_picture_pairs_level_nzt48'), '4');
+    expect((jsonDecode(state.get(starsKey)!) as Map)['2'], 3);
+    expect((sent.single['details'] as Map)['level'], 3);
+    await tester.tap(find.byKey(const Key('level-result-next')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Цифры · 2 × 2'), findsOneWidget);
+  });
+
+  testWidgets('уровень выше 45 остаётся доступен под прежним номером', (tester) async {
+    await boot(tester, level: 73);
+    expect(hud('level', '73'), isTrue);
+    expect(find.text(L.t('lr_picture_pairs_swap_title')), findsOneWidget);
+    expect(state.get('psygames_picture_pairs_level_nzt48'), '73');
+  });
+
   testWidgets('🔴 время партии — по игровым часам: полминуты на паузе в отчёт не входят', (tester) async {
     // Был Stopwatch: минуты в меню паузы и в разборе шли в time_seconds и снимали очки уровня
     // (2 за секунду) — сверка веб → натив 02.10.2026; веб считает по gameNow.
@@ -155,10 +176,10 @@ void main() {
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
     final release = holdGame();
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 2000));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(1).config.previewMs + 2000));
     expect(board(tester).every((s) => s >= 0), isTrue, reason: 'на паузе показ не сгорает');
     release();
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(1).config.previewMs + 50));
     expect(board(tester).every((s) => s < 0), isTrue, reason: 'после паузы показ дошёл до конца');
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
@@ -171,11 +192,11 @@ void main() {
       return null;
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    await boot(tester, level: 1);
+    await boot(tester, level: 2);
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
     final seen = board(tester);
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(2).config.previewMs + 50));
     final a = 0;
     final mate = List.generate(seen.length, (i) => i).firstWhere((i) => i != a && seen[i] == seen[a]);
     final other = List.generate(seen.length, (i) => i).firstWhere((i) => seen[i] != seen[a]);
@@ -203,7 +224,7 @@ void main() {
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
     final seen = board(tester);
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(1).config.previewMs + 50));
     String label(int i) => tester
         .widget<Semantics>(find.ancestor(of: find.byKey(Key('карта$i')), matching: find.byType(Semantics)).first)
         .properties
@@ -252,14 +273,12 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('🔴 показ идёт столько, сколько объявлен: новичку 8 карт на 3,2 с (0d6d8b28)', (tester) async {
-    // Онбординг открывает экран на уровне новичка. До 01.10 это было 0,76 с на восемь
-    // карт — меньше одной фиксации глаза на карту (отчёт 7d506dbe «мало времени»).
-    expect(LevelCfg.of(1).previewMs, 3200, reason: 'L1: 8 карт по 400 мс');
+  testWidgets('на первом уровне четыре карты показываются 2,8 секунды', (tester) async {
+    expect(PairsCommonStep.of(1).config.previewMs, 2800);
     await boot(tester, level: 1);
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs - 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(1).config.previewMs - 50));
     expect(board(tester).every((s) => s >= 0), isTrue, reason: 'за 50 мс до конца показа все карты лицом вверх');
     await tester.pump(const Duration(milliseconds: 100));
     expect(board(tester).every((s) => s < 0), isTrue, reason: 'показ кончился — карты закрыты');
@@ -272,7 +291,7 @@ void main() {
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
     final seen = board(tester);
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(1).config.previewMs + 50));
     final a = 0;
     final b = List.generate(seen.length, (i) => i).firstWhere((i) => seen[i] != seen[a]);
     await tapCard(tester, a);
@@ -282,22 +301,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 850));
     expect(face(tester, a), -1, reason: 'промах закрылся');
     expect(face(tester, b), -1);
-    expect(hud('hud_correct', '0/4'), isTrue);
+    expect(hud('hud_correct', '0/2'), isTrue);
     // Экран разбирается ВНУТРИ теста: 48 картинок грузятся настоящей асинхронностью,
     // и живое дерево после конца теста вешало его сборку (замер 30.09: 10 минут, 0 % ЦП).
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
 
-  testWidgets('🔴 L29: после промаха две пары меняются местами — ровно подсвеченные', (tester) async {
-    // L29: обменов на ошибку ровно (29 − 21) / 4 = 2, бросок не нужен.
-    expect(LevelCfg.of(29).swapsPerMiss, 2.0);
-    await boot(tester, level: 29);
+  testWidgets('после промаха меняются местами ровно подсвеченные карты', (tester) async {
+    const level = 151;
+    final step = PairsCommonStep.of(level);
+    expect(step.config.swapsPerMiss, 2.0);
+    await boot(tester, level: level);
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
     final before = board(tester);
-    expect(before.length, 48, reason: 'на L29 двенадцать четвёрок');
-    await tester.pump(Duration(milliseconds: LevelCfg.of(29).previewMs + 50));
+    expect(before.length, 8);
+    await tester.pump(Duration(milliseconds: step.config.previewMs + 50));
 
     // Промах: три карты одной картинки и одна чужая.
     final sym = before[0];
@@ -344,7 +364,7 @@ void main() {
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
     final seen = board(tester);
-    await tester.pump(Duration(milliseconds: LevelCfg.of(1).previewMs + 50));
+    await tester.pump(Duration(milliseconds: PairsCommonStep.of(1).config.previewMs + 50));
     await tester.tap(find.byTooltip(L.t('puzzleShowSolution')));
     await tester.pump();
     expect(board(tester), seen, reason: 'ответ — весь расклад');
@@ -360,7 +380,7 @@ void main() {
     await boot(tester, level: 5);
     expect(find.byKey(const Key('правило')), findsNothing, reason: 'на L5 новых правил нет');
     await tester.pumpWidget(const SizedBox());
-    for (final (level, key) in [(10, 'lr_picture_pairs_triple_title'), (13, 'lr_picture_pairs_quad_title'), (22, 'lr_picture_pairs_swap_title')]) {
+    for (final (level, key) in [(16, 'lr_picture_pairs_triple_title'), (31, 'lr_picture_pairs_quad_title'), (46, 'lr_picture_pairs_swap_title')]) {
       await boot(tester, level: level);
       expect(find.text(L.t(key)), findsOneWidget, reason: 'L$level объявляет своё правило');
       await tester.pumpWidget(const SizedBox());
@@ -371,18 +391,18 @@ void main() {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await boot(tester, level: 37);
+    await boot(tester, level: 45);
     await tester.tap(find.text(L.t('start')));
     await tester.pump();
-    expect(cardCount(), 48);
-    for (var i = 0; i < 48; i++) {
+    expect(cardCount(), 16);
+    for (var i = 0; i < 16; i++) {
       final r = tester.getRect(find.byKey(Key('карта$i')));
       expect(r.width, greaterThanOrEqualTo(pairsFingerMin), reason: 'карта $i мельче пальца');
       expect(r.left, greaterThanOrEqualTo(0.0), reason: 'карта $i за левым краем');
       expect(r.right, lessThanOrEqualTo(360.0), reason: 'карта $i за правым краем');
     }
     await tester.pump(const Duration(seconds: 1));
-    // Экран разбирается ВНУТРИ теста: 48 картинок грузятся настоящей асинхронностью,
+    // Экран разбирается ВНУТРИ теста: Карты грузятся настоящей асинхронностью,
     // и живое дерево после конца теста вешало его сборку (замер 30.09: 10 минут, 0 % ЦП).
     await tester.pumpWidget(const SizedBox());
     await tester.pump();

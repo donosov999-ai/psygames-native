@@ -110,7 +110,12 @@ class PairsTheme {
 
 class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBindingObserver {
   late LevelLadder _ladder;
-  late final ResumeStore _resume = ResumeStore(widget.state, pairsGameId, pairsResumeVersion);
+  // The maps share the profile level and stars, but not the saved deck rules.
+  late final ResumeStore _resume = ResumeStore(widget.state, pairsProgressionResumeId, pairsResumeVersion);
+  late final ResumeStore _legacyResume = ResumeStore(widget.state, pairsGameId, pairsResumeVersion);
+  bool _savedLegacy = false;
+  bool _playingLegacy = false;
+  ResumeStore get _playingResume => _playingLegacy ? _legacyResume : _resume;
   GameTimer? _saveTimer;
   // Keep the save separate from the new deal. Browsing settings cannot
   // replace it, start its clock, or accidentally persist the preview.
@@ -146,6 +151,8 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   String get _kidsKey => 'psygames_picture_pairs_kids_step_${widget.state.activeProfile}';
   String get _kidsStarsKey => 'psygames_picture_pairs_kids_stars_${widget.state.activeProfile}';
   int _freePairs = 6;
+  int _freeGroup = 2;
+  PairsFaces _freeFaces = PairsFaces.pictures;
   bool _photo = true;
   int _previewMs = 500;
 
@@ -184,7 +191,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     super.initState();
     _sessionLaunch = SessionLaunch.capture();
     _rnd = widget.rnd ?? Random();
-    _ladder = LevelLadder(gameId: 'picture_pairs', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(gameId: pairsGameId, store: SharedLevelStore(widget.state));
     WidgetsBinding.instance.addObserver(this);
     _boot();
   }
@@ -215,7 +222,11 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     // Шаг зарядки старую партию не поднимает: он сам начинает свежий раунд (как в вебе).
     final saved = _personal ? _resume.peek() : null;
     if (!mounted) return;
-    final live = pairsRestore(saved, rnd: _rnd);
+    final current = pairsRestore(saved, rnd: _rnd, common: true);
+    final old = _personal && current == null
+        ? pairsRestore(_legacyResume.peek(), rnd: _rnd)
+        : null;
+    final live = current ?? old;
     final stars = widget.state.get(_kidsStarsKey);
     if (stars != null) {
       try {
@@ -243,7 +254,11 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
       }
       if (live != null) {
         _savedAttempt = live;
-        if (initialMode != 'kids' && (initialMode != 'levels' || !live.free)) {
+        _savedLegacy = old != null;
+        // The new map is the default for an old save; the original board is
+        // still selectable through Continue, without relabelling its cards.
+        if (!_savedLegacy && initialMode != 'kids' &&
+            (initialMode != 'levels' || !live.free)) {
           _selectSaved();
         }
       }
@@ -254,6 +269,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
 
   void _reset() {
     _savedSelected = false;
+    _playingLegacy = false;
     _settled = false;
     _counted = false;
     _timer?.cancel();
@@ -275,6 +291,8 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
       // но не больше освоенного + 1 (`capPresetByLevel`); показ — из шага, по умолчанию 3 с.
       final level = _ladder.level;
       _free = true;
+      _freeGroup = 2;
+      _freeFaces = PairsFaces.pictures;
       _duelMode = false;
       _kidsMode = false;
       _photo = true;
@@ -288,7 +306,8 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     _game = _free
         ? PairsGame(
             level: _ladder.level,
-            cfg: pairsFreeCfg(pairs: _freePairs, photo: _photo, previewMs: _previewMs),
+            cfg: pairsFreeCfg(pairs: _freePairs, photo: _photo, previewMs: _previewMs, groupSize: _freeGroup),
+            faces: _freeFaces,
             rnd: _rnd,
           )
         : _duelMode
@@ -306,7 +325,9 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                     deck: pairsKidsDeck(pairsKidsSteps[_kidsPlayedStep], _rnd),
                     rnd: _rnd,
                   )
-                : PairsGame(level: _ladder.level, rnd: _rnd);
+                : _personal
+                    ? PairsGame.common(_ladder.level, _rnd)
+                    : PairsGame(level: _ladder.level, rnd: _rnd);
     _kidsStars = null;
     _kidsUp = false;
     _kidsJourney = null;
@@ -338,6 +359,8 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     _setMode(saved.free ? PairsMode.free : PairsMode.levels);
     if (saved.free) {
       _freePairs = saved.game.groups;
+      _freeGroup = saved.game.cfg.groupSize;
+      _freeFaces = saved.game.faces;
       _photo = saved.game.cfg.photo;
     }
     _savedSelected = true;
@@ -371,11 +394,11 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     if (!_personal || g == null || _phase != Phase.play || _duelMode || _kidsMode) return;
     if (g.moves == 0 && g.matchedGroups == 0 && g.errors == 0) return;
     // Счёт цепочки уровней копит веб; нативная партия считает уровень сама — 0.
-    unawaited(_resume.save(pairsSnapshot(g, free: _free, score: 0, elapsed: _elapsed)));
+    unawaited(_playingResume.save(pairsSnapshot(g, free: _free, score: 0, elapsed: _elapsed)));
   }
 
   void _clearPersonalResume() {
-    if (_personal && !_kidsMode && !_duelMode) unawaited(_resume.clear());
+    if (_personal && !_kidsMode && !_duelMode) unawaited(_playingResume.clear());
   }
 
   void _startClock() {
@@ -405,7 +428,9 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     final saved = _savedSelected ? _savedAttempt : null;
     if (saved != null) {
       setState(() {
+        _playingLegacy = _savedLegacy;
         _savedAttempt = null;
+        _savedLegacy = false;
         _savedSelected = false;
         if (!saved.free) _ladder.restoreAttemptLevel(saved.game.level);
         _game = saved.game;
@@ -420,6 +445,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     _saveTimer?.cancel();
     _clearPersonalResume();
     _savedAttempt = null;
+    _savedLegacy = false;
     if (!g.cfg.photo || g.cfg.previewMs <= 0) {
       setState(() => _phase = Phase.play);
       _startClock();
@@ -618,12 +644,20 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
           gameType: 'picture_pairs',
           score: g.freeScore(elapsed),
           timeSeconds: seconds,
-          difficulty: '${g.groups} pairs',
-          mode: g.cfg.photo ? 'photo-${g.cfg.previewMs}ms' : 'classic',
+          difficulty: g.cfg.groupSize == 2 ? '${g.groups} pairs' : '${g.groups}×${g.cfg.groupSize}',
+          mode: [
+            if (g.faces != PairsFaces.pictures || g.cfg.groupSize != 2)
+              '${g.faces.name}-${g.cfg.groupSize}',
+            g.cfg.photo ? 'photo-${g.cfg.previewMs}ms' : 'classic',
+          ].join('-'),
           errors: g.errors,
           details: {
             'moves': g.moves,
             'optimal': g.groups,
+            if (g.faces != PairsFaces.pictures || g.cfg.groupSize != 2) ...{
+              'faces': g.faces.name,
+              'group_size': g.cfg.groupSize,
+            },
             'photo_memory_mode': g.cfg.photo,
             'preview_ms': g.cfg.photo ? g.cfg.previewMs : 0,
             'extra_moves': g.extraMoves,
@@ -640,9 +674,16 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
       score: g.score(seconds),
       timeSeconds: seconds,
       errors: g.errors,
-      mode: 'game',
+      mode: _personal ? 'progression-${g.faces.name}-${g.cfg.groupSize}' : 'game',
       difficulty: 'lvl${g.level}',
-      details: {'level': g.level, 'moves': g.moves, 'pairs': g.groups, 'photo_memory_mode': g.cfg.photo, ..._memoryDetails(g)},
+      details: {
+        'level': g.level,
+        'moves': g.moves,
+        'pairs': g.groups,
+        'photo_memory_mode': g.cfg.photo,
+        if (_personal) ...{'faces': g.faces.name, 'group_size': g.cfg.groupSize},
+        ..._memoryDetails(g),
+      },
     );
     if (mounted && identical(_game, g)) {
       setState(() {
@@ -762,7 +803,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     }
     final duel = _duel;
     final home = showPersonalGameHome(_phase == Phase.ready);
-    final shownLevel = saved?.game.level ?? _ladder.level;
+    final shownLevel = saved?.game.level ?? (_playingLegacy ? g.level : _ladder.level);
     return GameShell(
       allowPause: !home,
       levelMap: _mode == PairsMode.levels,
@@ -799,6 +840,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                   theme,
                   kids: _kidsMode ? pairsKidsSteps[_kidsPlayedStep] : null,
                   saved: saved != null,
+                  common: _personal && _mode == PairsMode.levels,
                 ),
                 trail: switch (_mode) {
                   PairsMode.levels => LadderSetupTrail(
@@ -822,10 +864,12 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                 child: Text(saved == null ? L.t('exitConfirmStay') : L.t('sdkNewGame')),
               ),
               level: shownLevel,
+              rankedGame: g,
               mode: _mode,
               theme: theme,
               bot: _botLevel,
-              group: _duelGroup,
+              group: _free ? _freeGroup : _duelGroup,
+              faces: _freeFaces,
               kidsStep: _kidsPlayedStep,
               pairs: _freePairs,
               photo: _photo,
@@ -836,7 +880,16 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
                 _reset();
               }),
               onGroup: (n) => setState(() {
-                _duelGroup = n;
+                if (_free) {
+                  _freeGroup = n;
+                } else {
+                  _duelGroup = n;
+                }
+                _reset();
+              }),
+              onFaces: (faces) => setState(() {
+                _freeFaces = faces;
+                _freePairs = min(_freePairs, faces.symbolCount);
                 _reset();
               }),
               onPairs: (n) => setState(() {
@@ -997,15 +1050,26 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
 /// объявляется здесь, до показа карт — иначе тройки, четвёрки и обмены включались бы
 /// молча. Ключи написаны целиком, а не собраны из имени: `embed-l10n` вырезает из
 /// словаря только ключи, которые видит в исходнике.
-Widget _pairsExample(PairsGame live, PairsTheme theme, {({int pairs, int twins})? kids, required bool saved}) {
+Widget _pairsExample(
+  PairsGame live,
+  PairsTheme theme, {
+  ({int pairs, int twins})? kids,
+  required bool saved,
+  required bool common,
+}) {
   final rng = Random(2791 + live.level * 19 + live.cfg.groupSize + (kids?.twins ?? 0));
-  final sample = saved ? live : PairsGame(
-    level: live.level,
-    cfg: live.cfg,
-    // Generate a demo without reading the deck that the player will see after Start.
-    deck: kids == null ? null : pairsKidsDeck(kids, rng),
-    rnd: rng,
-  );
+  // Generate a demo without reading the deck that the player will see after Start.
+  final sample = saved
+      ? live
+      : common
+          ? PairsGame.common(live.level, rng)
+          : PairsGame(
+              level: live.level,
+              cfg: live.cfg,
+              faces: live.faces,
+              deck: kids == null ? null : pairsKidsDeck(kids, rng),
+              rnd: rng,
+            );
   return _Field(
     game: sample,
     theme: theme,
@@ -1023,11 +1087,13 @@ Widget _pairsExample(PairsGame live, PairsTheme theme, {({int pairs, int twins})
 class _Ready extends StatelessWidget {
   const _Ready({
     required this.level,
+    required this.rankedGame,
     required this.mode,
     required this.theme,
     required this.bot,
     required this.group,
     required this.kidsStep,
+    required this.faces,
     required this.pairs,
     required this.photo,
     required this.previewMs,
@@ -1035,6 +1101,7 @@ class _Ready extends StatelessWidget {
     required this.onBot,
     required this.onGroup,
     required this.onPairs,
+    required this.onFaces,
     required this.onPhoto,
     required this.onPreview,
     required this.onStart,
@@ -1042,6 +1109,7 @@ class _Ready extends StatelessWidget {
     this.resumeChoice,
   });
   final int level;
+  final PairsGame rankedGame;
   final PairsMode mode;
   final PairsTheme theme;
   final PairsBotLevel bot;
@@ -1049,6 +1117,7 @@ class _Ready extends StatelessWidget {
   /// Карт в группе дуэли: 2 или 3.
   final int group;
   final int kidsStep;
+  final PairsFaces faces;
   final int pairs;
   final bool photo;
   final int previewMs;
@@ -1056,18 +1125,12 @@ class _Ready extends StatelessWidget {
   final ValueChanged<PairsBotLevel> onBot;
   final ValueChanged<int> onGroup;
   final ValueChanged<int> onPairs;
+  final ValueChanged<PairsFaces> onFaces;
   final ValueChanged<bool> onPhoto;
   final ValueChanged<int> onPreview;
   final VoidCallback onStart;
   final Widget? lead;
   final Widget? resumeChoice;
-
-  static (String, String)? _rule(int level) => switch (LevelCfg.ruleAt(level)) {
-        'triple' => (L.t('lr_picture_pairs_triple_title'), L.t('lr_picture_pairs_triple_rule')),
-        'quad' => (L.t('lr_picture_pairs_quad_title'), L.t('lr_picture_pairs_quad_rule')),
-        'swap' => (L.t('lr_picture_pairs_swap_title'), L.t('lr_picture_pairs_swap_rule')),
-        _ => null,
-      };
 
   /// Секунды показа, как в вебе: «0.5», «1.5», «3» — без хвоста «.0».
   static String _secs(int ms) => ms % 1000 == 0 ? '${ms ~/ 1000}' : '${ms / 1000}';
@@ -1080,25 +1143,35 @@ class _Ready extends StatelessWidget {
         PairsBotLevel.owl => L.t('cosName_avatar_owl'),
       };
 
-  Widget _pairsChips() => Wrap(
-        spacing: 8,
-        alignment: WrapAlignment.center,
-        children: [
-          for (final n in pairsFreeCounts)
-            ChoiceChip(
-              key: Key('pp-pairs-$n'),
-              label: Text('$n'),
-              selected: n == pairs,
-              onSelected: (_) => onPairs(n),
-            ),
-        ],
-      );
+  Widget _pairsChips() {
+    final counts = mode == PairsMode.free ? [2, 3, 4, ...pairsFreeCounts] : pairsFreeCounts;
+    final limit = mode == PairsMode.free ? faces.symbolCount : pairsSpriteCount;
+    return Wrap(
+      spacing: 8,
+      alignment: WrapAlignment.center,
+      children: [
+        for (final n in counts.where((n) => n <= limit))
+          ChoiceChip(
+            key: Key('pp-pairs-$n'),
+            label: Text('$n'),
+            selected: n == pairs,
+            onSelected: (_) => onPairs(n),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final rule = _rule(level);
-    final cfg = LevelCfg.of(level);
+    final cfg = rankedGame.cfg;
+    final rule = cfg.swapsPerMiss > 0
+        ? (L.t('lr_picture_pairs_swap_title'), L.t('lr_picture_pairs_swap_rule'))
+        : cfg.groupSize == 3
+            ? (L.t('lr_picture_pairs_triple_title'), L.t('lr_picture_pairs_triple_rule'))
+            : cfg.groupSize == 4
+                ? (L.t('lr_picture_pairs_quad_title'), L.t('lr_picture_pairs_quad_rule'))
+                : null;
     // «Начать» прибита под настройками и видна без прокрутки — как полоса старта в вебе
     // (отчёт 02.09.2026: «не мотать экран вниз, чтобы запустить»); прокручиваются только
     // настройки. На 360×640 с правилом уровня кнопка иначе уезжала за край.
@@ -1171,7 +1244,7 @@ class _Ready extends StatelessWidget {
                         children: [
                           for (final symbol in const [0, pairsSpriteCount])
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: pairsCardGap / 2),
+                              padding: const EdgeInsets.symmetric(horizontal: _compactCardGap / 2),
                               child: PairCardView(
                                 index: symbol,
                                 card: PairCard(symbol),
@@ -1232,7 +1305,8 @@ class _Ready extends StatelessWidget {
                     const SizedBox(height: 8),
                   ] else if (mode == PairsMode.levels) ...[
                     Text(
-                      '${L.t('pairsLvlPairs').replaceAll('{n}', '${cfg.pairs}')} · '
+                      '${_faceLabel(rankedGame.faces)} · '
+                      '${cfg.pairs} × ${cfg.groupSize} · '
                       '${L.t('pairsLvlFlash').replaceAll('{s}', (cfg.previewMs / 1000).toStringAsFixed(1))}',
                       key: const Key('pp-level-params'),
                       textAlign: TextAlign.center,
@@ -1246,7 +1320,30 @@ class _Ready extends StatelessWidget {
                       const SizedBox(height: 16),
                     ],
                   ] else ...[
-                    Text(L.t('pairsCount'), style: text.titleSmall),
+                    DropdownButton<PairsFaces>(
+                      key: const Key('pp-faces'),
+                      value: faces,
+                      items: [
+                        for (final value in PairsFaces.values)
+                          DropdownMenuItem(value: value, child: Text(_faceLabel(value))),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) onFaces(value);
+                      },
+                    ),
+                    SegmentedButton<int>(
+                      key: const Key('pp-free-group'),
+                      segments: [
+                        ButtonSegment(value: 2, label: Text(L.t('pairsDuelPairs'))),
+                        ButtonSegment(value: 3, label: Text(L.t('lr_picture_pairs_triple_title'))),
+                        ButtonSegment(value: 4, label: Text(L.t('lr_picture_pairs_quad_title'))),
+                      ],
+                      selected: {group},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (value) => onGroup(value.single),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(group == 2 ? L.t('pairsCount') : L.t('pairsGroupCount'), style: text.titleSmall),
                     const SizedBox(height: 6),
                     _pairsChips(),
                     const SizedBox(height: 8),
@@ -1308,6 +1405,8 @@ class _Ready extends StatelessWidget {
   }
 }
 
+const _compactCardGap = 4.0;
+
 /// Поле: сетка карт, размер — от поля каркаса (см. [pairsGrid]).
 class _Field extends StatelessWidget {
   const _Field({
@@ -1342,23 +1441,30 @@ class _Field extends StatelessWidget {
       final grid = pairsGrid(
         groups: game.groups,
         cards: game.cards.length,
-        containerWidth: min(c.maxWidth - 32, 480),
+        containerWidth: min(c.maxWidth - 16, 480),
         fieldHeight: height,
         bottomReserve: 8,
         hint: _hint,
+        gap: _compactCardGap,
+        columns: switch (game.cards.length) {
+          4 => 2,
+          6 || 9 => 3,
+          _ => null,
+        },
       );
       final board = SizedBox(
         key: setup ? const Key('picture-pairs-setup-field') : null,
         width: grid.width,
         child: Wrap(
-          spacing: pairsCardGap,
-          runSpacing: pairsCardGap,
+          spacing: _compactCardGap,
+          runSpacing: _compactCardGap,
           children: [
             for (var i = 0; i < game.cards.length; i++)
               PairCardView(
                 index: i,
                 card: game.cards[i],
                 size: grid.card,
+                faces: game.faces,
                 theme: theme,
                 faceUp: phase == Phase.preview || phase == Phase.revealed || game.cards[i].flipped || game.cards[i].matched ||
                     (sample && (i == 0 || i == 2)),
@@ -1375,7 +1481,13 @@ class _Field extends StatelessWidget {
           child: FittedBox(fit: BoxFit.scaleDown, child: board),
         );
       }
-      final caption = this.caption ?? (phase == Phase.preview ? L.t('label_memorize') : L.t('picturePairsHint'));
+      final caption = this.caption ?? (phase == Phase.preview
+          ? L.t('label_memorize')
+          : switch (game.cfg.groupSize) {
+              3 => L.t('lr_picture_pairs_triple_title'),
+              4 => L.t('lr_picture_pairs_quad_title'),
+              _ => L.t('picturePairsHint'),
+            });
       final column = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1397,6 +1509,53 @@ class _Field extends StatelessWidget {
   }
 }
 
+String _faceLabel(PairsFaces faces) => switch (faces) {
+      PairsFaces.pictures => L.t('pairsFacePictures'),
+      PairsFaces.numbers => L.t('label_digits_numbers'),
+      PairsFaces.letters => L.t('label_letters'),
+      PairsFaces.icons => L.t('pairsFaceIcons'),
+      PairsFaces.dots => L.t('pairsFaceDotPatterns'),
+    };
+
+String _faceText(int symbol, PairsFaces faces) => faces == PairsFaces.numbers
+    ? '$symbol'
+    : 'ABCDFGHJKMNR'[symbol];
+
+const _pairsIcons = [
+  Icons.key, Icons.umbrella, Icons.eco, Icons.star, Icons.directions_boat,
+  Icons.flight, Icons.favorite, Icons.pets, Icons.music_note, Icons.lightbulb,
+  Icons.bolt, Icons.home,
+];
+
+// Positions in a 3×3 square. Several designs share the same number of dots.
+const _dotPatterns = <List<int>>[
+  [4], [0, 8], [2, 6], [0, 2, 7], [3, 4, 5], [1, 4, 7],
+  [0, 2, 6, 8], [1, 3, 5, 7], [0, 2, 4, 6, 8], [0, 1, 2, 4, 7],
+  [0, 2, 3, 5, 6, 8], [0, 1, 2, 6, 7, 8],
+];
+
+class _DotFace extends CustomPainter {
+  const _DotFace(this.points, this.color);
+  final List<int> points;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ink = Paint()..color = color;
+    final radius = size.shortestSide * .095;
+    for (final point in points) {
+      canvas.drawCircle(
+        Offset((point % 3 + .5) * size.width / 3, (point ~/ 3 + .5) * size.height / 3),
+        radius,
+        ink,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotFace old) => old.points != points || old.color != color;
+}
+
 /// Карточка двойника ([pairsIsTwin]) — жёлтая. Почему цвет и почему этот: замер у [pairsSpriteOf].
 const pairsTwinColor = Color(0xFFFCD34D);
 
@@ -1412,6 +1571,7 @@ class PairCardView extends StatelessWidget {
     required this.faceUp,
     required this.lit,
     required this.onTap,
+    this.faces = PairsFaces.pictures,
     this.marked = false,
     this.keyPrefix = '',
   });
@@ -1421,6 +1581,7 @@ class PairCardView extends StatelessWidget {
   final double size;
   final PairsTheme theme;
   final bool faceUp;
+  final PairsFaces faces;
   final bool lit;
   final VoidCallback? onTap;
 
@@ -1431,6 +1592,25 @@ class PairCardView extends StatelessWidget {
   /// различать, чью карту она читает. Префикс латиницей: русский литерал вне Key('…')
   /// гейт ui_text_debt считает зашитым текстом интерфейса.
   final String keyPrefix;
+
+  Widget _faceContent(ColorScheme scheme) {
+    final symbol = pairsSpriteOf(card.symbol);
+    final ink = card.matched ? const Color(0xFF102414) : scheme.onSurface;
+    return switch (faces) {
+      PairsFaces.pictures => Image.asset(theme.sprites[symbol], fit: BoxFit.contain),
+      PairsFaces.numbers || PairsFaces.letters => Center(
+          child: FittedBox(child: Text(
+            _faceText(symbol, faces),
+            style: TextStyle(color: ink, fontSize: size * .62, fontWeight: FontWeight.w700),
+          )),
+        ),
+      PairsFaces.icons => Icon(_pairsIcons[symbol], color: ink, size: size * .66),
+      PairsFaces.dots => Padding(
+          padding: EdgeInsets.all(size * .12),
+          child: CustomPaint(painter: _DotFace(_dotPatterns[symbol], ink), child: const SizedBox.expand()),
+        ),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1447,8 +1627,8 @@ class PairCardView extends StatelessWidget {
               border: marked ? Border.all(color: scheme.primary, width: 4) : null,
               borderRadius: BorderRadius.circular(10),
             ),
-            padding: EdgeInsets.all(size * 0.09),
-            child: Image.asset(theme.sprites[pairsSpriteOf(card.symbol)], fit: BoxFit.contain),
+            padding: EdgeInsets.all(size * 0.06),
+            child: _faceContent(scheme),
           )
         : Container(
             key: lit ? Key('$keyPrefixобмен$index') : null,
@@ -1465,8 +1645,11 @@ class PairCardView extends StatelessWidget {
     // только номером, иначе игра теряет смысл; открытую — номером и картинкой, собранную — ещё
     // и «найдена». Ключи — каждый своим L.t: сборщик словаря видит только литералы.
     final open = card.flipped || card.matched;
+    final faceName = faces == PairsFaces.numbers || faces == PairsFaces.letters
+        ? _faceText(pairsSpriteOf(card.symbol), faces)
+        : '${card.symbol + 1}';
     final label = open
-        ? '${L.t('a11yCard')} ${index + 1}, ${card.symbol + 1}${card.matched ? ', ${L.t('a11yFound')}' : ''}'
+        ? '${L.t('a11yCard')} ${index + 1}, $faceName${card.matched ? ', ${L.t('a11yFound')}' : ''}'
         : '${L.t('a11yCard')} ${index + 1}';
     return Semantics(
       label: label,
@@ -1513,10 +1696,10 @@ class PairsLessonArt extends StatelessWidget {
     const cols = 4;
     const side = 52.0;
     return SizedBox(
-      width: cols * side + (cols - 1) * pairsCardGap,
+      width: cols * side + (cols - 1) * _compactCardGap,
       child: Wrap(
-        spacing: pairsCardGap,
-        runSpacing: pairsCardGap,
+        spacing: _compactCardGap,
+        runSpacing: _compactCardGap,
         children: [
           for (var i = 0; i < game.cards.length; i++)
             PairCardView(
@@ -1529,6 +1712,7 @@ class PairsLessonArt extends StatelessWidget {
               marked: marked.contains(i),
               onTap: null,
               keyPrefix: 'lesson-',
+              faces: game.faces,
             ),
         ],
       ),
