@@ -18,6 +18,32 @@ void main() {
         as Map<String, dynamic>;
   });
 
+  test('общая карта содержит 15 блоков с мягким входом и ростом числа групп', () {
+    const order = [PairsFaces.pictures, PairsFaces.numbers, PairsFaces.icons,
+      PairsFaces.letters, PairsFaces.dots];
+    for (final (round, size) in [2, 3, 4].indexed) {
+      for (final (block, faces) in order.indexed) {
+        final first = 1 + 15 * round + 3 * block;
+        for (var offset = 0; offset < 3; offset++) {
+          final game = PairsGame.common(first + offset, Random(42));
+          final groups = 2 + offset;
+          expect(game.faces, faces);
+          expect(game.groups, groups);
+          expect(game.cfg.groupSize, size);
+          expect(game.cards, hasLength(groups * size));
+          expect(game.cfg.previewMs, groups * size * 700);
+          expect(game.cfg.swapsPerMiss, 0);
+          final snapshot = pairsSnapshot(game, free: false, score: 0, elapsed: 0);
+          final restored = pairsRestore(snapshot, common: true)?.game;
+          expect(restored?.faces, faces);
+          expect(restored?.cards.map((card) => card.symbol),
+              game.cards.map((card) => card.symbol));
+        }
+      }
+    }
+    expect(PairsCommonStep.of(46).config.swapsPerMiss, greaterThan(0));
+  });
+
   test('🔴 постоянные совпадают с живым кодом', () {
     expect(pairsVolumeTop, ref['volumeTop']);
     expect(pairsSpriteCount, ref['spriteCount']);
