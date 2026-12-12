@@ -25,6 +25,7 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'duel.dart';
 import 'model.dart';
+import 'progression_migration.dart';
 
 /// «Парные картинки» на общем каркасе.
 ///
@@ -160,6 +161,8 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   double _elapsedBase = 0;
   late Random _rnd;
   PairsTheme? _theme;
+  bool _migrationFailed = false;
+  bool _starting = false;
   PairsGame? _game;
   Phase _phase = Phase.ready;
 
@@ -215,6 +218,19 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
 
   Future<void> _boot() async {
     final initialMode = GamePreset.isWarmup ? '' : GamePreset.str('pairsMode');
+    if (_personal) {
+      try {
+        await ensurePairsProgressionCurrent(
+          widget.state,
+          profile: widget.state.activeProfile,
+          maxLevel: _ladder.maxLevel,
+        );
+      } catch (_) {
+        if (mounted) setState(() => _migrationFailed = true);
+        return;
+      }
+    }
+    if (!mounted) return;
     await _ladder.load();
     final theme = widget.theme ?? await PairsTheme.load(widget.state.activeProfile);
     final kidsStep = int.tryParse(widget.state.get(_kidsKey) ?? '') ?? 0;
@@ -424,7 +440,28 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
 
   /// Показ: все карты лицом вверх `previewMs`, потом партия. Без фото-показа (свободная
   /// партия с выключенным флажком) — сразу партия.
-  void _start() {
+  Future<void> _start() async {
+    if (_starting) return;
+    if (_personal && _mode == PairsMode.levels) {
+      _starting = true;
+      final profile = widget.state.activeProfile;
+      try {
+        await ensurePairsProgressionCurrent(
+          widget.state,
+          profile: profile,
+          maxLevel: _ladder.maxLevel,
+          markCurrent: true,
+        );
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L.t('retry'))));
+        }
+        return;
+      } finally {
+        _starting = false;
+      }
+      if (!mounted || widget.state.activeProfile != profile || _mode != PairsMode.levels) return;
+    }
     final saved = _savedSelected ? _savedAttempt : null;
     if (saved != null) {
       setState(() {
@@ -682,6 +719,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
         'pairs': g.groups,
         'photo_memory_mode': g.cfg.photo,
         if (_personal) ...{'faces': g.faces.name, 'group_size': g.cfg.groupSize},
+        'board_key': ?g.boardKey,
         ..._memoryDetails(g),
       },
     );
@@ -799,6 +837,19 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
     final g = saved?.game ?? _game;
     final theme = _theme;
     if (g == null || theme == null) {
+      if (_migrationFailed) {
+        return Scaffold(
+          body: Center(
+            child: OutlinedButton(
+              onPressed: () {
+                setState(() => _migrationFailed = false);
+                unawaited(_boot());
+              },
+              child: Text(L.t('retry')),
+            ),
+          ),
+        );
+      }
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final duel = _duel;
@@ -1062,7 +1113,7 @@ Widget _pairsExample(
   final sample = saved
       ? live
       : common
-          ? PairsGame.common(live.level, rng)
+          ? PairsGame.common(live.level, rng, sample: true)
           : PairsGame(
               level: live.level,
               cfg: live.cfg,
