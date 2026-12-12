@@ -16,6 +16,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
@@ -23,6 +24,8 @@ import '../../shell/preset_cap.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/voice.dart';
+import '../span_hub/trail_seed.dart';
+import '../span_hub/trail_checkpoint.dart';
 import 'model.dart';
 
 /// N-BACK на общем каркасе — перенос `app/games/n-back.tsx`.
@@ -38,6 +41,7 @@ import 'model.dart';
 ///   · 177a13df — шаг «Оценки» опознаёт партию по меткам шага дословно и берёт d′ из
 ///     details: метки и details пишутся ровно как в вебе (`saveSession` n-back.tsx).
 enum NbPhase { ready, playing, countEntry, countResult, done, revealed, audioUnavailable }
+enum _NbBeat { first, hide, close }
 
 /// Подписи разбора партии (точность, d′, потоки) — словарь модуля на 12 языков
 /// `assets/l10n/n_back.json`, выгрузка `core/i18n.ts` экспортёром эталона.
@@ -108,11 +112,15 @@ class NBackScreen extends StatefulWidget {
   State<NBackScreen> createState() => _NBackScreenState();
 }
 
-class _NBackScreenState extends State<NBackScreen> {
+class _NBackScreenState extends State<NBackScreen> with WidgetsBindingObserver {
   late final _answerFeedback = AnswerFeedback(widget.state);
+  SpanTrailCheckpoint? _trail;
+  int? _seed;
+  bool _trailLeaving = false;
+  final _trailAnswers = <int>[];
 
   late LevelLadder _ladder;
-  late final NbRng _rng = widget.rng ?? Random().nextDouble;
+  late NbRng _rng;
   VoiceLayer? _voice;
   bool _canSpeak = false;
   NbStrings _strings = NbStrings.empty;
@@ -137,6 +145,8 @@ class _NBackScreenState extends State<NBackScreen> {
   NbArithmeticGame? _arithmetic;
   int _countAnswer = 0;
   GameTimer? _timer;
+  _NbBeat? _beat;
+  int? _due;
 
   /// Начало партии по игровым часам. Длительность — отсюда, а не из отметки старта
   /// в замыкании (039822b3): пауза и разбор в неё не входят.
@@ -157,16 +167,27 @@ class _NBackScreenState extends State<NBackScreen> {
   @override
   void initState() {
     super.initState();
+    _trail = SpanTrailCheckpoint.capture(widget.state);
+    _seed = spanTrailSeed();
+    _rng = widget.rng ?? Random().nextDouble;
+    if (_trail != null) WidgetsBinding.instance.addObserver(this);
     _ladder = LevelLadder(gameId: 'n_back', store: SharedLevelStore(widget.state));
     _boot();
   }
 
   @override
   void dispose() {
+    _leaveTrail();
+    if (_trail != null) WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _voice?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _saveTrail();
   }
 
   Future<void> _boot() async {
@@ -183,12 +204,24 @@ class _NBackScreenState extends State<NBackScreen> {
     _bestStreak = int.tryParse(widget.state.get(nbBestStreakKey) ?? '');
     if (GamePreset.isPreset) _trials = GamePreset.num('trials', nbDefaultTrials);
     setState(_reset);
-    if (GamePreset.autostart) _start();
+    if (GamePreset.autostart) {
+      final saved = _trail?.read();
+      if (saved != null && _restoreTrail(saved)) return;
+      if (saved != null) {
+        _trail?.clear();
+        setState(_reset);
+      }
+      _start();
+    }
   }
 
   /// Правила партии: по уровню, а в шаге зарядки и «Оценки» — по шагу.
   void _reset() {
     _timer?.cancel();
+    _beat = null;
+    _due = null;
+    _trailAnswers.clear();
+    if (_seed case final seed?) _rng = Random(seed).nextDouble;
     _answerFeedback.clear();
     final level = _ladder.level;
     _playedLevel = level;
@@ -208,7 +241,8 @@ class _NBackScreenState extends State<NBackScreen> {
       _gapMs = 1100;
     } else {
       n = p.n;
-      modality = p.modality == NbModality.dual && !GamePreset.isQuiet && _canSpeak
+      final canUseVoice = _canSpeak && (_trail == null || (_voice?.soundOn() ?? false));
+      modality = p.modality == NbModality.dual && !GamePreset.isQuiet && canUseVoice
           ? NbModality.dual : NbModality.single;
       _showMs = p.showMs;
       _gapMs = p.gapMs;
@@ -235,6 +269,7 @@ class _NBackScreenState extends State<NBackScreen> {
     _readout = null;
     _boss = null;
     _startedAt = null;
+    if (_trail != null) LessonUsed.reset();
   }
 
   bool _introOpen = false;
@@ -248,7 +283,9 @@ class _NBackScreenState extends State<NBackScreen> {
     final canPractice = plain && _phase == NbPhase.ready && !GamePreset.isPreset &&
         _ladder.level == 1;
     if (!canPractice) {
-      await openDemoLesson(context, title: L.t('nBack'), trials: trials);
+      final lesson = openDemoLesson(context, title: L.t('nBack'), trials: trials);
+      _saveTrail();
+      await lesson;
       return;
     }
     if (_introOpen) return;
@@ -267,13 +304,147 @@ class _NBackScreenState extends State<NBackScreen> {
     _introOpen = false;
   }
 
+  int _inputMask(NbackGame game) =>
+      (game.visualAnswered ? 1 : 0) | (game.audioAnswered ? 2 : 0);
+
+  String _trialSignature(NbackGame g) =>
+      '${g.gridSize}/${g.modality.name}/${g.plan.join(",")}/'
+      '${g.visual.items.join(",")}/${g.dual ? g.audio.items.join(",") : ""}';
+
+  void _saveTrail() {
+    final g = _game;
+    final started = _startedAt;
+    final due = _due;
+    if (_trail == null || _trailLeaving || g == null || g.finished ||
+        _phase != NbPhase.playing || started == null || due == null || _beat == null) {
+      return;
+    }
+    final now = gameNow();
+    _trail!.write({
+      'level': _playedLevel, 'stimuli': _trialSignature(g), 'dual': g.dual,
+      'beat': _beat!.name, 'index': g.index,
+      'remaining': max(0, due - now), 'elapsed': max(0, now - started),
+      'closed': _trailAnswers, 'current': _inputMask(g),
+    });
+  }
+
+  void _leaveTrail() {
+    if (_trail == null || _trailLeaving) return;
+    _saveTrail();
+    _trailLeaving = true;
+    _timer?.cancel();
+    _voice?.cancel();
+  }
+
+  bool _restoreTrail(Map<String, Object?> saved) {
+    final g = _game!;
+    if (saved['level'] != _playedLevel) return false;
+    if (saved['dual'] == true && !g.dual) {
+      // The exact saved challenge needs audio. Do not replace it silently
+      // with a different, easier sequence when offline/quiet/without a voice.
+      setState(() => _phase = NbPhase.audioUnavailable);
+      return true;
+    }
+    if (saved['stimuli'] != _trialSignature(g)) return false;
+    try {
+      final beat = _NbBeat.values.byName(saved['beat'] as String);
+      final index = saved['index'] as int;
+      final remaining = saved['remaining'] as int;
+      final elapsed = saved['elapsed'] as int;
+      final current = saved['current'] as int;
+      final closed = (saved['closed'] as List).cast<int>().toList();
+      if (remaining < 0 || elapsed < 0 || index < -1 || index >= g.trials ||
+          closed.length != max(0, index) ||
+          ((index == -1) != (beat == _NbBeat.first)) ||
+          (index == -1 && current != 0)) {
+        return false;
+      }
+      var streak = 0;
+      ({NbPress visual, NbPress audio}) apply(int input) {
+        if (input < 0 || input > (g.dual ? 3 : 1) ||
+            (input != 0 && !g.canMatch)) {
+          throw const FormatException('Invalid N-back response');
+        }
+        final visual = (input & 1) == 1 ? g.pressVisual() : NbPress.ignored;
+        final audio = (input & 2) == 2 ? g.pressAudio() : NbPress.ignored;
+        if (visual == NbPress.falseAlarm) streak = 0;
+        if (visual == NbPress.hit) streak += 1;
+        return (visual: visual, audio: audio);
+      }
+
+      for (final input in closed) {
+        g.next();
+        apply(input);
+        g.closeTrial();
+        // The real game draws exactly one gap when the stimulus is hidden.
+        jitteredGapMs(_gapMs, _rng);
+      }
+      final maxWait = switch (beat) {
+        _NbBeat.first => 600,
+        _NbBeat.hide => _showMs,
+        _NbBeat.close => jitteredGapMs(_gapMs, _rng),
+      };
+      if (remaining > maxWait) return false;
+      if (index >= 0) g.next();
+      final answer = apply(current);
+      if (saved['lesson'] == true) LessonUsed.mark();
+      setState(() {
+        _phase = NbPhase.playing;
+        _lit = beat == _NbBeat.hide;
+        _lastVisual = answer.visual;
+        _lastAudio = answer.audio;
+        _streak = streak;
+        _startedAt = gameNow() - elapsed;
+        _trailAnswers.addAll(closed);
+      });
+      _schedule(beat, remaining);
+      return true;
+    } on ArgumentError {
+      return false;
+    } on TypeError {
+      return false;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  void _restart() {
+    _trail?.clear();
+    setState(_reset);
+    if (_trail != null) _start();
+  }
+
+  void _schedule(_NbBeat beat, int ms) {
+    _timer?.cancel();
+    _beat = beat;
+    _due = gameNow() + ms;
+    _timer = gameTimeout(Duration(milliseconds: ms), () {
+      if (!mounted || _phase != NbPhase.playing || _trailLeaving) return;
+      _beat = null;
+      _due = null;
+      switch (beat) {
+        case _NbBeat.first:
+          _nextTrial();
+        case _NbBeat.hide:
+          setState(() => _lit = false);
+          if (!_selfPaced) _schedule(_NbBeat.close, jitteredGapMs(_gapMs, _rng));
+        case _NbBeat.close:
+          final g = _game!;
+          if (_trail != null) _trailAnswers.add(_inputMask(g));
+          g.closeTrial();
+          _nextTrial();
+      }
+    });
+    _saveTrail();
+  }
+
   void _start() {
     if (_phase != NbPhase.ready || _game == null) return;
     setState(() => _phase = NbPhase.playing);
     _startedAt = gameNow();
     _streak = 0;
     if (_arithmeticPractice) { setState(() => _arithmetic!.next()); return; }
-    _timer = gameTimeout(const Duration(milliseconds: 600), _nextTrial);
+    _schedule(_NbBeat.first, 600);
   }
 
   void _nextTrial() {
@@ -291,10 +462,11 @@ class _NBackScreenState extends State<NBackScreen> {
       _lastSecond = NbPress.ignored;
     });
     if (g.dual) {
-      if (g.crossEnabled) {
+      if (g.crossEnabled || _trail != null) {
         unawaited(_say(g.letter!).then((played) {
-          if (!played && mounted && identical(_game, g) &&
+          if (!played && mounted && !_trailLeaving && identical(_game, g) &&
               (_phase == NbPhase.playing || _phase == NbPhase.done)) {
+            _saveTrail();
             _timer?.cancel();
             setState(() { _phase = NbPhase.audioUnavailable; _lit = false; });
           }
@@ -303,17 +475,7 @@ class _NBackScreenState extends State<NBackScreen> {
         unawaited(_say(g.letter!));
       }
     }
-    _timer = gameTimeout(Duration(milliseconds: _showMs), () {
-      if (!mounted || _phase != NbPhase.playing) return;
-      setState(() => _lit = false);
-      if (_selfPaced) return;
-      // Окно ответа — весь показ и пауза после него; кончилось — проба закрывается.
-      _timer = gameTimeout(Duration(milliseconds: jitteredGapMs(_gapMs, _rng)), () {
-        if (!mounted || _phase != NbPhase.playing) return;
-        g.closeTrial();
-        _nextTrial();
-      });
-    });
+    _schedule(_NbBeat.hide, _showMs);
   }
 
   void _advanceSelfPaced() {
@@ -337,13 +499,14 @@ class _NBackScreenState extends State<NBackScreen> {
 
   void _press({required bool audio}) {
     final g = _game;
-    if (g == null || _phase != NbPhase.playing) return;
+    if (g == null || _phase != NbPhase.playing || _trailLeaving || isGameHeld()) return;
     final r = audio ? g.pressAudio() : g.pressVisual();
     if (r == NbPress.ignored) return;
     if (!audio && !_shapePractice && !_colorPractice && !_multiPractice && !_crossPractice && !_reversePractice && !_countPractice && !_arithmeticPractice && !_selfPaced) _countStreak(r);
     final right = r == NbPress.hit;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     setState(() => audio ? _lastAudio = r : _lastVisual = r);
+    _saveTrail();
   }
 
   void _pressSecond() {
@@ -372,7 +535,7 @@ class _NBackScreenState extends State<NBackScreen> {
       return;
     }
     _streak += 1;
-    if (_streak > (_bestStreak ?? 0)) {
+    if (!GamePreset.flag('spanTrail') && _streak > (_bestStreak ?? 0)) {
       _bestStreak = _streak;
       unawaited(widget.state.set(nbBestStreakKey, '$_streak'));
     }
@@ -380,6 +543,7 @@ class _NBackScreenState extends State<NBackScreen> {
 
   Future<void> _finish() async {
     _timer?.cancel();
+    _trail?.clear();
     final g = _game!;
     if (_countPractice) {
       setState(() { _phase = NbPhase.countEntry; _lit = false; });
@@ -469,6 +633,7 @@ class _NBackScreenState extends State<NBackScreen> {
   /// совпадение n назад, где приманка.
   void _reveal() {
     _timer?.cancel();
+    _trail?.clear();
     _voice?.cancel();
     setState(() {
       _phase = NbPhase.revealed;
@@ -485,9 +650,9 @@ class _NBackScreenState extends State<NBackScreen> {
     final home = showPersonalGameHome(_phase == NbPhase.ready);
     final isPractice = _shapePractice || _colorPractice || _multiPractice ||
         _crossPractice || _reversePractice || _countPractice || _arithmeticPractice || _selfPaced;
-    return GameShell(
+    final shell = GameShell(
       practice: isPractice ? true : null,
-      levelMap: !isPractice,
+      levelMap: _trail == null && !isPractice,
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
       levelRule: _shapePractice || _colorPractice || _multiPractice || _crossPractice || _reversePractice || _countPractice || _arithmeticPractice || _selfPaced ? null : LevelRuleSpot(gameId: 'n_back', level: _ladder.level, state: widget.state, calm: calm),
@@ -585,7 +750,7 @@ class _NBackScreenState extends State<NBackScreen> {
         NbPhase.revealed => _arithmeticPractice ? _ArithmeticReview(game: _arithmetic!, strings: _strings, onAgain: () => setState(_reset)) : NbSolution(game: g, shapePractice: _shapePractice, strings: _strings, onAgain: () => setState(_reset)),
         NbPhase.audioUnavailable => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(L.t('srsPronunciationUnavailable'), key: const Key('nb-audio-unavailable'), textAlign: TextAlign.center),
-          FilledButton(onPressed: () => setState(_reset), child: Text(L.t('restart'))),
+          FilledButton(onPressed: _restart, child: Text(L.t('restart'))),
         ])),
       },
       auxRow: AuxBar(children: [
@@ -595,7 +760,7 @@ class _NBackScreenState extends State<NBackScreen> {
           onPressed: _phase == NbPhase.playing || _phase == NbPhase.countResult || (_phase == NbPhase.done && isPractice) ? _reveal : null,
         ),
         // В паузе — общее «Заново» каркаса (пересоздаёт экран, новая партия с нуля); под «Авророй» только там.
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
+        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _phase == NbPhase.countEntry
           ? Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Row(children: [
@@ -635,6 +800,13 @@ class _NBackScreenState extends State<NBackScreen> {
               ),
             )
           : null,
+    );
+    if (_trail == null) return shell;
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _leaveTrail();
+      },
+      child: shell,
     );
   }
 }

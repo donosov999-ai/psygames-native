@@ -33,7 +33,7 @@ const List<List<TodayGame>> todaySkills = [
   ],
   [
     (id: 'math_sprint', route: '/games/math-sprint', nameKey: 'mathSprint', skillKey: 'skillMath'),
-    (id: 'quick_count', route: '/games/quick-count', nameKey: 'quickCount', skillKey: 'skillAttention'),
+    (id: 'quick_count', route: '/games/quick-count', nameKey: 'quickCount', skillKey: 'skillVisualMemory'),
   ],
   [
     (id: 'mental_rotation', route: '/games/mental-rotation', nameKey: 'mentalRotation', skillKey: 'skillSpatial'),

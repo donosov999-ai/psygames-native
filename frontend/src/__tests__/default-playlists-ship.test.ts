@@ -13,7 +13,7 @@
  * может прочитать, ничем не лучше отсутствующего: отброшенная строка — это молча
  * пропавшая игра или целый профиль.
  */
-import { HUB_CONTENTS, type ЭлементХаба } from '@/src/constants/hubContents';
+import { HUB_CONTENTS, NESTED_GAME_OWNERS, type ЭлементХаба } from '@/src/constants/hubContents';
 import { GAME_SUITES, suiteEntryRoute } from '@/src/constants/gameSuites';
 import { ПО_УМОЛЧАНИЮ } from '@/src/games/tatham-bridge/names';
 import { заводскойСостав, разобрать } from '@/src/services/playlistOverride';
@@ -119,6 +119,7 @@ describe('поток развилки — только её игры', () => {
       const набор = GAME_SUITES.find((н) => н.modes.some((м) => м.route === р));
       if (набор) for (const м of набор.modes) вышло.add(м.route);
     }
+    for (const [mode, owner] of Object.entries(NESTED_GAME_OWNERS)) if (вышло.has(owner)) вышло.add(mode);
     return вышло;
   }
 
@@ -215,6 +216,7 @@ describe('серия хаба — все игры развилки', () => {
       const набор = GAME_SUITES.find((н) => suiteEntryRoute(н) === р || suiteEntryRoute(н) === путь);
       if (набор) for (const м of набор.modes) вышло.add(м.route);
     }
+    for (const [mode, owner] of Object.entries(NESTED_GAME_OWNERS)) if (вышло.has(owner)) вышло.add(mode);
     return вышло;
   }
   /** Экран шага: головоломки различаются режимом, у прочих режим — подвид одной игры. */

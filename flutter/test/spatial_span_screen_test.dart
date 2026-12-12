@@ -8,6 +8,7 @@ import 'helpers/setup_controls.dart';
 import 'package:psygames_flutter/games/spatial_span/model.dart';
 import 'package:psygames_flutter/games/spatial_span/screen.dart';
 import 'package:psygames_flutter/shell/ability_wallet.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +28,9 @@ void main() {
   });
 
   Future<void> boot(WidgetTester tester, {Random? random, Size size = const Size(390, 844)}) async {
+    final oldClock = gameWallMs;
+    gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
+    addTearDown(() => gameWallMs = oldClock);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

@@ -11,6 +11,7 @@ import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/hub_mode_picker.dart';
+import '../../shell/hub_screen.dart' show HubCardTap;
 import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -21,6 +22,10 @@ import '../../shell/practice_run.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/suite_switch.dart';
+import '../counting_common/mode_setup.dart';
+import '../quick_count/screen.dart' show quickCountSetupPreview, quickCountSetupSummary;
+import '../span_hub/trail_seed.dart';
+import '../span_hub/trail_checkpoint.dart';
 import 'model.dart';
 
 /// «Кубики Корси» на общем каркасе.
@@ -34,6 +39,7 @@ enum Phase { ready, show, hold, recall, done }
 
 /// Что показать в поле после нажатия: верно, промах или ничего.
 enum Feedback { none, right, wrong }
+enum _CorsiBeat { flash, dim, recall, result }
 
 /// Личный рекорд размаха — тот же ключ, что у веб-половины (`bumpPersonalBest('corsi', 'span')`).
 ///
@@ -60,8 +66,16 @@ class CorsiScreen extends StatefulWidget {
   State<CorsiScreen> createState() => _CorsiScreenState();
 }
 
-class _CorsiScreenState extends State<CorsiScreen> {
+class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
+  static const _quickRoute = '/games/quick-count';
+  SpanTrailCheckpoint? _trail;
+  int? _trailSeed;
+  bool _trailLeaving = false;
+  bool _finishing = false;
+  final _completedRows = <List<int>>[];
   late LevelLadder _ladder;
+  LevelLadder? _quickLadder;
+  bool _quickSelected = false;
   final _ladders = <CorsiLayout, LevelLadder>{};
   CorsiLayout _layout = CorsiLayout.classic;
   bool _switchingLayout = false;
@@ -92,6 +106,9 @@ class _CorsiScreenState extends State<CorsiScreen> {
 
   /// Все паузы — на игровых часах каркаса: пауза приложения останавливает показ и замер.
   GameTimer? _timer;
+  _CorsiBeat? _beat;
+  int? _due;
+  int _flashIndex = 0;
   int? _startedAt;
 
   /// Длительность партии в секундах — для строки итога.
@@ -105,7 +122,13 @@ class _CorsiScreenState extends State<CorsiScreen> {
   @override
   void initState() {
     super.initState();
-    if (!_specialLaunch && widget.state.get(_layoutStoreKey) != 'classic') {
+    _trail = SpanTrailCheckpoint.capture(widget.state);
+    _trailSeed = spanTrailSeed();
+    if (_trail != null) WidgetsBinding.instance.addObserver(this);
+    if (GamePreset.isTransit && GamePreset.flag('spanTrail')) {
+      _layout = CorsiLayout.values.asNameMap()[GamePreset.str('layout')] ??
+          CorsiLayout.classic;
+    } else if (!_specialLaunch && widget.state.get(_layoutStoreKey) != 'classic') {
       _layout = CorsiLayout.grid;
     }
     _ladder = _ladders[_layout] = _makeLadder(_layout);
@@ -115,9 +138,16 @@ class _CorsiScreenState extends State<CorsiScreen> {
 
   @override
   void dispose() {
+    _leaveTrail();
+    if (_trail != null) WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _saveTrail();
   }
 
   Future<void> _boot() async {
@@ -126,12 +156,21 @@ class _CorsiScreenState extends State<CorsiScreen> {
       final ladder = _ladders[other] = _makeLadder(other);
       await ladder.load();
       if (!mounted) return;
+      final quick = _quickLadder = LevelLadder(
+        gameId: 'quick_count',
+        store: SharedLevelStore(widget.state),
+      );
+      await quick.load();
+      if (!mounted) return;
     }
     await _ladder.load();
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (GamePreset.autostart) _start();
+    if (GamePreset.autostart && !_restoreTrail()) {
+      _trail?.clear();
+      _start();
+    }
   }
 
   Future<void> _chooseLayout(CorsiLayout layout) async {
@@ -150,7 +189,12 @@ class _CorsiScreenState extends State<CorsiScreen> {
 
   void _reset() {
     _counted = false;
+    _finishing = false;
     _timer?.cancel();
+    _beat = null;
+    _due = null;
+    _flashIndex = 0;
+    _completedRows.clear();
     _answerFeedback.clear();
     // В шаге зарядки и «Оценки» правила задаёт шаг: длина ряда, темп и направление
     // (см. LevelParams.preset). Уровень человека — только потолок длины.
@@ -163,7 +207,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
               reverse: GamePreset.str('mode', 'forward') == 'backward',
             ),
           )
-        : CorsiGame(level: _ladder.level);
+        : CorsiGame(level: _ladder.level, rnd: Random(_trailSeed));
     _phase = Phase.ready;
     _feedback = Feedback.none;
     _lit = null;
@@ -179,9 +223,135 @@ class _CorsiScreenState extends State<CorsiScreen> {
   void _start() {
     if (_switchingLayout) return;
     // Пробный заход (веб `practice_run`) решается ДО первого стимула; в шаге зарядки его не бывает.
-    if (_phase == Phase.ready) _practice.decide(allowed: !GamePreset.isPreset);
+    if (_phase == Phase.ready) {
+      _practice.decide(allowed: _trail == null && !GamePreset.isPreset);
+    }
     _startedAt ??= gameNow();
     _showSequence();
+  }
+
+  void _restart() {
+    _trail?.clear();
+    setState(_reset);
+    if (_trail != null) _start();
+  }
+
+  void _saveTrail() {
+    final g = _game;
+    final started = _startedAt;
+    if (_trail == null || _trailLeaving || _finishing || g == null || started == null ||
+        _phase == Phase.done || _phase == Phase.ready) {
+      return;
+    }
+    final now = gameNow();
+    final due = _due;
+    _trail!.write({
+      'level': g.level, 'layout': _layout.name, 'phase': _phase.name,
+      'beat': _beat?.name, 'index': _flashIndex,
+      'remaining': due == null ? null : max(0, due - now),
+      'elapsed': max(0, now - started),
+      'completed': _completedRows, 'current': g.answer,
+    });
+  }
+
+  void _leaveTrail() {
+    if (_trail == null || _trailLeaving) return;
+    _saveTrail();
+    _trailLeaving = true;
+    _timer?.cancel();
+  }
+
+  bool _restoreTrail() {
+    final data = _trail?.read();
+    final seed = _trailSeed;
+    if (data == null || seed == null || data['level'] != _ladder.level ||
+        data['layout'] != _layout.name) {
+      return false;
+    }
+    try {
+      final phase = Phase.values.byName(data['phase'] as String);
+      final beatName = data['beat'] as String?;
+      final beat = beatName == null ? null : _CorsiBeat.values.byName(beatName);
+      final remaining = data['remaining'] as int?;
+      final index = data['index'] as int;
+      final elapsed = data['elapsed'] as int;
+      final completed = [
+        for (final row in data['completed'] as List) (row as List).cast<int>().toList(),
+      ];
+      final current = (data['current'] as List).cast<int>().toList();
+      final replayed = CorsiGame.restoreTrail(
+        level: _ladder.level, seed: seed, completed: completed, current: current,
+      );
+      if (replayed == null || elapsed < 0 ||
+          (remaining != null && remaining < 0) || (beat == null) != (remaining == null)) {
+        return false;
+      }
+      final (game: g, outcome: outcome) = replayed;
+      final feedback = switch (outcome) {
+        TapOutcome.roundWon => Feedback.right,
+        TapOutcome.roundLost => Feedback.wrong,
+        _ => Feedback.none,
+      };
+      final maxWait = switch (beat) {
+        _CorsiBeat.flash => g.params.tickMs,
+        _CorsiBeat.dim => g.params.flashMs,
+        _CorsiBeat.recall => g.params.holdMs,
+        _CorsiBeat.result => feedback == Feedback.right ? 600 : 700,
+        null => 0,
+      };
+      if ((remaining ?? 0) > maxWait || index < 0 || index > g.sequence.length ||
+          (beat == _CorsiBeat.dim && index == g.sequence.length) ||
+          !switch (phase) {
+            Phase.show => current.isEmpty && (beat == _CorsiBeat.flash || beat == _CorsiBeat.dim),
+            Phase.hold => current.isEmpty && beat == _CorsiBeat.recall && g.params.holdMs > 0,
+            Phase.recall => feedback == Feedback.none ? beat == null : beat == _CorsiBeat.result,
+            _ => false,
+          }) {
+        return false;
+      }
+      if (data['lesson'] == true) LessonUsed.mark();
+      setState(() {
+        _game = g;
+        _startedAt = gameNow() - elapsed;
+        _phase = phase;
+        _feedback = feedback;
+        _lit = beat == _CorsiBeat.dim ? g.sequence[index] : null;
+        _flashIndex = index;
+        _completedRows.addAll(completed);
+      });
+      if (beat != null) _schedule(beat, remaining!, index);
+      return true;
+    } on ArgumentError {
+      return false;
+    } on TypeError {
+      return false;
+    }
+  }
+
+  void _schedule(_CorsiBeat beat, int delay, [int index = 0]) {
+    _timer?.cancel();
+    _beat = beat;
+    _due = gameNow() + delay;
+    _flashIndex = index;
+    _timer = gameTimeout(Duration(milliseconds: delay), () {
+      if (!mounted || _trailLeaving) return;
+      _beat = null;
+      _due = null;
+      switch (beat) {
+        case _CorsiBeat.flash:
+          _flash(index);
+        case _CorsiBeat.dim:
+          setState(() => _lit = null);
+          final params = _game!.params;
+          _schedule(_CorsiBeat.flash, params.tickMs - params.flashMs, index + 1);
+        case _CorsiBeat.recall:
+          setState(() => _phase = Phase.recall);
+          _saveTrail();
+        case _CorsiBeat.result:
+          _afterFeedback();
+      }
+    });
+    _saveTrail();
   }
 
   /// Показ ряда: блок горит `flashMs`, следующий начинается через `tickMs`. Первый — тоже через
@@ -192,10 +362,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
       _feedback = Feedback.none;
       _lit = null;
     });
-    _timer?.cancel();
-    _timer = gameTimeout(Duration(milliseconds: _game!.params.tickMs), () {
-      if (mounted) _flash(0);
-    });
+    _schedule(_CorsiBeat.flash, _game!.params.tickMs);
   }
 
   void _flash(int i) {
@@ -204,30 +371,25 @@ class _CorsiScreenState extends State<CorsiScreen> {
     if (i >= g.sequence.length) {
       // Выше потолка объёма между показом и вводом стоит задержка — ось сложности.
       setState(() => _phase = g.params.holdMs > 0 ? Phase.hold : Phase.recall);
-      if (g.params.holdMs == 0) return;
-      _timer = gameTimeout(Duration(milliseconds: g.params.holdMs), () {
-        if (mounted) setState(() => _phase = Phase.recall);
-      });
+      if (g.params.holdMs == 0) {
+        _saveTrail();
+        return;
+      }
+      _schedule(_CorsiBeat.recall, g.params.holdMs);
       return;
     }
     setState(() => _lit = g.sequence[i]);
-    _timer = gameTimeout(Duration(milliseconds: g.params.flashMs), () {
-      if (!mounted) return;
-      setState(() => _lit = null);
-      _timer = gameTimeout(
-        Duration(milliseconds: g.params.tickMs - g.params.flashMs),
-        () => _flash(i + 1),
-      );
-    });
+    _schedule(_CorsiBeat.dim, g.params.flashMs, i);
   }
 
   void _tap(int block) {
     final g = _game!;
-    if (_phase != Phase.recall || _feedback != Feedback.none) return;
+    if (_phase != Phase.recall || _feedback != Feedback.none || isGameHeld() || _trailLeaving) return;
     final outcome = g.tap(block);
     if (outcome == TapOutcome.progress || outcome == TapOutcome.ignored) {
       if (outcome == TapOutcome.progress) unawaited(_answerFeedback.show('board', 'board'));
       setState(() {});
+      if (outcome == TapOutcome.progress) _saveTrail();
       return;
     }
     final won = outcome == TapOutcome.roundWon;
@@ -235,25 +397,28 @@ class _CorsiScreenState extends State<CorsiScreen> {
     if (won) {
       // Рекорд — по ходу, как веб `bumpPersonalBest`: «дошёл дальше, чем когда-либо» видно сразу.
       // Пробный заход в рекорд не идёт (веб: `roundCounts` = … && !practiceRef): партия не записывается никуда.
-      if (!_practice.now && g.span > (_bestSpan ?? 0)) {
+      if (!_practice.now && !GamePreset.flag('spanTrail') && g.span > (_bestSpan ?? 0)) {
         _bestSpan = g.span;
         widget.state.set(_bestKey, '${g.span}');
       }
     }
     setState(() => _feedback = won ? Feedback.right : Feedback.wrong);
     // Паузы взяты из веб-версии: после промаха человек успевает понять, где сбился.
-    _timer = gameTimeout(Duration(milliseconds: won ? 600 : 700), () {
-      if (!mounted) return;
-      if (g.finished) {
-        _finish();
-        return;
-      }
-      setState(() {
-        won ? g.nextRound() : g.retryRound();
-        _feedback = Feedback.none;
-      });
-      _showSequence();
+    _schedule(_CorsiBeat.result, won ? 600 : 700);
+  }
+
+  void _afterFeedback() {
+    final g = _game!;
+    if (g.finished) {
+      _finish();
+      return;
+    }
+    setState(() {
+      if (_trail != null) _completedRows.add(g.answer);
+      _feedback == Feedback.right ? g.nextRound() : g.retryRound();
+      _feedback = Feedback.none;
     });
+    _showSequence();
   }
 
   /// Показать ответ: как у соседних перенесённых игр — партия заканчивается и в
@@ -261,6 +426,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
   /// поднимать уровень, ни опускать его.
   void _reveal() {
     _timer?.cancel();
+    _trail?.clear();
     setState(() {
       _revealed = true;
       _phase = Phase.done;
@@ -270,6 +436,9 @@ class _CorsiScreenState extends State<CorsiScreen> {
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
+    _trail?.clear();
     final g = _game!;
     final seconds = _startedAt == null ? 0 : ((gameNow() - _startedAt!) / 1000).round();
     _seconds = seconds;
@@ -342,13 +511,43 @@ class _CorsiScreenState extends State<CorsiScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final home = showPersonalGameHome(_phase == Phase.ready);
-    return GameShell(
+    final quick = _quickLadder;
+    if (home && _quickSelected && quick != null) {
+      return CountingModeSetup(
+        title: L.t('corsi'),
+        slug: 'quick-count',
+        icon: Icons.bubble_chart_outlined,
+        ladder: quick,
+        preview: quickCountSetupPreview(quick.level),
+        summary: quickCountSetupSummary(quick.level),
+        rules: L.t('qcIntro'),
+        onLesson: () => openDemoLesson(context, title: L.t('quickCount'),
+            trials: [DemoTrial(text: '', rule: L.t('teachCountGroups'))]),
+        settings: [_modeList()],
+        onPick: (level) => setState(() => quick.selectForSetup(level)),
+        onStart: () => Navigator.of(context).pop(HubCardTap(
+          _quickRoute,
+          replace: true,
+          launchParams: {
+            'auto': '1',
+            'awaitQuickCountEntrance': '1',
+            if (quick.isReplay) 'menuReplayLevel': '${quick.level}',
+          },
+        )),
+      );
+    }
+    final shell = GameShell(
       allowPause: !home,
       startAction: home && !_switchingLayout ? GameStartAction(onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'corsi', level: _ladder.level, state: widget.state, calm: _phase == Phase.ready || _phase == Phase.done),
       title: L.t('corsi'),
-      onLesson: () => openDemoLesson(context, title: L.t('corsi'), trials: corsiLessonTrials(layout: _layout)),
+      onLesson: () async {
+        final lesson = openDemoLesson(context,
+            title: L.t('corsi'), trials: corsiLessonTrials(layout: _layout));
+        _saveTrail();
+        await lesson;
+      },
       // Шапка — как у веба: охват, длина показа / набрано, рекорд, уровень. Ошибок в шапке нет
       // НАМЕРЕННО (corsi.tsx): при подстройке сложности ошибка — норма, красный счётчик наказывает
       // за то, чего требует обучение.
@@ -382,24 +581,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
                 relatedGames: !_specialLaunch && !GamePreset.flag('hubModePicked')
                     ? SuiteSwitch(route: '/games/corsi', state: widget.state, openPicker: true)
                     : null,
-                layoutSelector: !_specialLaunch ? GameModeList(
-                  key: const Key('corsi-layout-selector'),
-                  options: [for (final layout in [CorsiLayout.grid, CorsiLayout.classic])
-                    (
-                      route: layout.name,
-                      name: _layoutLabel(layout),
-                      description: '',
-                      art: null,
-                      icon: layout == CorsiLayout.grid ? Icons.grid_on : Icons.scatter_plot,
-                      level: _ladders[layout]!.level,
-                      levelKey: _ladders[layout]!.gameId,
-                    ),
-                  ],
-                  selectedRoute: _layout.name,
-                  onSelect: (mode) => _chooseLayout(CorsiLayout.values.byName(mode.route)),
-                  settingsFor: (mode) => _switchingLayout
-                      ? null : () => _openModeSetup(CorsiLayout.values.byName(mode.route)),
-                ) : null,
+                layoutSelector: !_specialLaunch ? _modeList() : null,
                 lead: home ? _setupLead(_layout, _ladder, (level) => setState(() {
                   _ladder.selectForSetup(level);
                   _reset();
@@ -412,7 +594,7 @@ class _CorsiScreenState extends State<CorsiScreen> {
           inPause: true,
           icon: Icons.refresh,
           label: L.t('restart'),
-          onPressed: () => setState(_reset),
+          onPressed: _restart,
         ),
         if (!home) AuxAction(
           icon: Icons.visibility_outlined,
@@ -422,8 +604,15 @@ class _CorsiScreenState extends State<CorsiScreen> {
         ),
       ]),
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
       ],
+    );
+    if (_trail == null) return shell;
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _leaveTrail();
+      },
+      child: shell,
     );
   }
 
@@ -447,9 +636,38 @@ class _CorsiScreenState extends State<CorsiScreen> {
     );
   }
 
-  Future<void> _openModeSetup(CorsiLayout layout) async {
+  Widget _modeList() => GameModeList(
+    key: const Key('corsi-layout-selector'),
+    options: [
+      for (final layout in [CorsiLayout.grid, CorsiLayout.classic])
+        (
+          route: layout.name, name: _layoutLabel(layout), description: '',
+          art: null, icon: layout == CorsiLayout.grid ? Icons.grid_on : Icons.scatter_plot,
+          level: _ladders[layout]!.level, levelKey: _ladders[layout]!.gameId,
+        ),
+      (
+        route: _quickRoute, name: L.t('quickCount'), description: '', art: null,
+        icon: Icons.bubble_chart_outlined, level: _quickLadder!.level, levelKey: 'quick_count',
+      ),
+    ],
+    selectedRoute: _quickSelected ? _quickRoute : _layout.name,
+    onSelect: (mode) {
+      if (_switchingLayout) return;
+      setState(() => _quickSelected = mode.route == _quickRoute);
+      if (_quickSelected) {
+        _quickLadder!.activateForCurrentScreen();
+      } else {
+        _ladder.activateForCurrentScreen();
+        _chooseLayout(CorsiLayout.values.byName(mode.route));
+      }
+    },
+    settingsFor: (mode) => _switchingLayout ? null : () => _openModeSetup(mode.route),
+  );
+
+  Future<void> _openModeSetup(String route) async {
     if (_phase != Phase.ready || _switchingLayout) return;
-    final ladder = _ladders[layout]!;
+    final layout = route == _quickRoute ? null : CorsiLayout.values.byName(route);
+    final ladder = layout == null ? _quickLadder! : _ladders[layout]!;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -457,15 +675,23 @@ class _CorsiScreenState extends State<CorsiScreen> {
       builder: (context) => SafeArea(
         child: StatefulBuilder(
           builder: (_, update) => SingleChildScrollView(
-            key: ValueKey('corsi-settings-${layout.name}'),
+            key: ValueKey('corsi-settings-${layout?.name ?? 'quick-count'}'),
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: Column(
               children: [
-                Text(_layoutLabel(layout), style: Theme.of(context).textTheme.titleLarge),
-                _setupLead(layout, ladder, (level) {
-                  update(() => ladder.selectForSetup(level));
-                  if (mounted && layout == _layout) setState(_reset);
-                }),
+                Text(layout == null ? L.t('quickCount') : _layoutLabel(layout),
+                    style: Theme.of(context).textTheme.titleLarge),
+                if (layout == null)
+                  GameSetupLead.ranked(
+                    slug: 'quick-count', icon: Icons.bubble_chart_outlined,
+                    ladder: ladder, preview: quickCountSetupPreview(ladder.level),
+                    onPick: (level) => update(() => ladder.selectForSetup(level)),
+                  )
+                else
+                  _setupLead(layout, ladder, (level) {
+                    update(() => ladder.selectForSetup(level));
+                    if (mounted && layout == _layout) setState(_reset);
+                  }),
               ],
             ),
           ),

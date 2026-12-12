@@ -17,7 +17,19 @@
  * формулы остались бы «правильными». Поэтому первая же строка ниже проверяет,
  * что на 1..31 задержки нет вовсе.
  */
-import { levelParams, QUICK_COUNT_LEVELS } from '@/app/games/quick-count';
+import { levelParams, quickCountGridSide, QUICK_COUNT_LEVELS } from '@/app/games/quick-count';
+
+test('every ranked board size has room for the largest flash on that level', () => {
+  for (const [first, last, side] of [
+    [1, 5, 3], [6, 10, 4], [11, 15, 5], [16, 20, 6],
+    [21, 25, 7], [26, 30, 8], [31, 999, 9],
+  ]) {
+    for (let level = first; level <= last; level++) {
+      expect(quickCountGridSide(level)).toBe(side);
+      expect(levelParams(level).maxN).toBeLessThanOrEqual(side * side);
+    }
+  }
+});
 
 declare const __dirname: string;
 declare function require(m: string): any;

@@ -58,7 +58,15 @@ void main() {
       maxLevel: targetsMaxLevel,
       plan: (l) {
         final p = TargetsLevel.of(l);
-        return {'delayMs': p.delayMs, 'numSquares': p.numSquares, 'jitterPx': p.jitterPx, 'lifeBonus': p.lifeBonus};
+        return {
+          'delayMs': p.delayMs,
+          // Audit the legacy row and the grid as different mechanics. The
+          // grid's continuous growth must not hide the old row's steps.
+          'rowSquares': p.isGrid ? TargetsLevel.of(15).numSquares : p.numSquares,
+          'colorAndNumber': p.isGrid ? 1 : 0,
+          'jitterPx': p.jitterPx,
+          'lifeBonus': p.lifeBonus,
+        };
       },
     ),
   };
@@ -96,10 +104,15 @@ void main() {
       rules: {},
       why: 'число проб в партии 20 → 26 → 32 — объём, а не механика: задача та же',
     ),
-    'targets.numSquares': (
+    'targets.rowSquares': (
       at: [5, 9, 13],
       rules: {},
       why: 'квадратов рядом с кругом 2 → 5: сравнивать больше цветов, но правило «круг совпал с квадратом» то же',
+    ),
+    'targets.colorAndNumber': (
+      at: [16],
+      rules: {},
+      why: 'настройка и само игровое поле со ступени L16 показывают правило совпадения цвета и числа',
     ),
     'targets.jitterPx': (
       at: [5],

@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/counting_hub/screen.dart';
 import 'package:psygames_flutter/games/search_hub/screen.dart';
@@ -71,9 +74,16 @@ void main() {
     await seeAll(tester, [
       'Собери сумму', 'Вычисление и оценка', 'Числовой забег',
       'Паттерны: мышление',
-      // 07.10.2026: переезды по решению Дениса 18.09 (задача 668bcc73): OSpan уехал в «Объём памяти», «Быстрый счёт» приехал из «Поиска глазами».
-      'Быстрый счёт',
     ]);
+  });
+
+  test('Быстрый счёт не дублируется отдельной карточкой в Счёте', () async {
+    final catalog = jsonDecode(await rootBundle.loadString('assets/hubs.json')) as Map;
+    final hubs = catalog['hubs'] as Map;
+    final counting = (hubs['/games/counting-hub'] as List)
+        .cast<Map>()
+        .map((card) => card['route']);
+    expect(counting, isNot(contains('/games/quick-count')));
   });
 
   testWidgets('🔴 на карточке стоит уровень ИЗ ОБЩЕЙ ПАМЯТИ, а не единица', (tester) async {

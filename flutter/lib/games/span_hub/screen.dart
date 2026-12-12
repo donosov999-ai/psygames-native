@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../../shell/l10n.dart';
+import 'trail_screen.dart';
 import '../../shell/shared_state.dart';
 
 /// РАЗВИЛКА «ОБЪЁМ ПАМЯТИ» — тонкий маршрут поверх общего хаба, как в вебе
@@ -28,5 +30,13 @@ class SpanHubScreen extends StatelessWidget {
         gradient: const [Color(0xFF0EA5E9), Color(0xFF10B981)],
         isNative: isNative,
         nativeModeSuites: const {'suite_positions'},
+        header: FilledButton.icon(
+          key: const Key('span-grid-trail'),
+          icon: const Icon(Icons.route_outlined),
+          label: Text(L.t('levelMap')),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => SpanTrailScreen(state: state),
+          )),
+        ),
       );
 }

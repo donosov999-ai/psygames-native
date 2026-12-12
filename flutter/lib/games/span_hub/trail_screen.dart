@@ -1,0 +1,132 @@
+import 'package:flutter/material.dart';
+
+import '../../shell/game_shell.dart';
+import '../../shell/l10n.dart';
+import '../../shell/level_ladder.dart';
+import '../../shell/level_transition.dart';
+import '../../shell/shared_level_store.dart';
+import '../../shell/shared_state.dart';
+import 'trail_map.g.dart';
+import 'trail_sources.dart';
+
+final spanTrailSteps = <SpanTrailStep>[
+  for (final id in spanTrailMap) _stepsById[id]!,
+];
+final _stepsById = {
+  for (final group in spanTrailSources().values)
+    for (final step in group) step.id: step,
+};
+
+class SpanTrailScreen extends StatefulWidget {
+  const SpanTrailScreen({super.key, required this.state});
+  final SharedState state;
+
+  @override
+  State<SpanTrailScreen> createState() => _SpanTrailScreenState();
+}
+
+class _SpanTrailScreenState extends State<SpanTrailScreen> {
+  late final _profile = widget.state.activeProfile;
+  late final LevelLadder _ladder = LevelLadder(
+    gameId: 'span_grid_trail',
+    store: SharedLevelStore(widget.state, profile: _profile),
+    maxLevel: spanTrailSteps.length + 1,
+    lastLevel: spanTrailSteps.length,
+  );
+  Map<int, int> _stars = const {};
+  bool _ready = false;
+  bool _opening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await _ladder.load();
+    final stars = await _ladder.stars();
+    if (!mounted) return;
+    setState(() {
+      _stars = stars;
+      _ready = true;
+    });
+  }
+
+  Future<void> _open(int position) async {
+    if (_opening || widget.state.activeProfile != _profile) return;
+    final step = spanTrailSteps[position - 1];
+    _ladder.selectForSetup(position);
+    setState(() => _opening = true);
+    try {
+      final result = await LevelTransition.play(
+        context,
+        state: widget.state,
+        host: _ladder,
+        step: LadderTransit(
+          game:
+              '${step.route}&spanTrailTask=${Uri.encodeQueryComponent(step.id)}',
+          gameLevel: step.level,
+        ),
+      );
+      if (!mounted) return;
+      if (result == TransitOutcome.unavailable) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(L.t('retry'))));
+      }
+      final stars = await _ladder.stars();
+      if (mounted) setState(() => _stars = stars);
+    } finally {
+      _ladder.activateForCurrentScreen();
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  String _title(SpanTrailStep step) => [
+    L.t(step.name),
+    if (step.modeLabel case final label?) L.t(label),
+  ].join(' · ');
+
+  @override
+  Widget build(BuildContext context) => GameShell(
+    title: '${L.t('spanGroup')} · ${L.t('levelMap')}',
+    allowPause: false,
+    levelMap: false,
+    startAction: _ready && _ladder.level <= spanTrailSteps.length
+        ? GameStartAction(
+            key: const Key('span-trail-start'),
+            onTap: _opening ? null : () => _open(_ladder.level),
+            label:
+                '${L.t('level')} ${_ladder.level} · '
+                '${_title(spanTrailSteps[_ladder.level - 1])}',
+          )
+        : null,
+    field: (_, height) => _ready
+        ? SizedBox(
+            height: height,
+            child: ListView.builder(
+              itemCount: spanTrailSteps.length,
+              itemBuilder: (_, index) {
+                final position = index + 1;
+                final unlocked = position <= _ladder.best;
+                final step = spanTrailSteps[index];
+                return ListTile(
+                  key: ValueKey(step.id),
+                  leading: Text('$position'),
+                  title: Text(_title(step)),
+                  subtitle: Text('${L.t('level')} ${step.level}'),
+                  trailing: Icon(
+                    _stars.containsKey(position)
+                        ? Icons.check_circle_outline
+                        : unlocked
+                        ? Icons.play_arrow
+                        : Icons.lock_outline,
+                  ),
+                  onTap: unlocked && !_opening ? () => _open(position) : null,
+                );
+              },
+            ),
+          )
+        : const Center(child: CircularProgressIndicator()),
+  );
+}

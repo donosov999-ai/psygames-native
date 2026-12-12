@@ -26,7 +26,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { заводскиеЗарядки, заводскойФайл } from '@/src/services/warmupData';
 import { GAMES } from '@/src/constants/games';
-import { HUB_CONTENTS, заводскиеКарточкиХаба, type ЭлементХаба } from '@/src/constants/hubContents';
+import { HUB_CONTENTS, NESTED_GAME_OWNERS, заводскиеКарточкиХаба, type ЭлементХаба } from '@/src/constants/hubContents';
 import { NATIVE_ONLY_ROUTES } from '@/src/constants/nativeOnlyGames';
 import { естьТакойБлок, БЛОКИ_ГЛАВНОЙ } from '@/src/constants/homeBlocks';
 import { FEATURE_LADDER } from '@/src/services/featureLadder';
@@ -326,6 +326,8 @@ function разобратьХабы(
     if (!Array.isArray(маршруты)) { отброшено.push(`${чей} · ${хаб}: список не читается`); continue; }
     const годные: ЭлементХаба[] = [];
     for (const м of маршруты) {
+      const адрес = typeof м === 'string' ? м : м?.маршрут;
+      if (typeof адрес === 'string' && NESTED_GAME_OWNERS[адрес]) continue;
       /* Строка — заводская карточка: маршрут обязан быть в реестре. */
       if (typeof м === 'string') {
         if (заводские.some((c) => c.route === м)) { годные.push(м); continue; }

@@ -19,6 +19,8 @@ import '../../shell/preset_cap.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/suite_switch.dart';
+import '../span_hub/trail_seed.dart';
+import '../span_hub/trail_checkpoint.dart';
 import 'model.dart';
 
 /// «Матрица памяти» на общем каркасе — перенос `app/games/memory-matrix.tsx` ЦЕЛИКОМ.
@@ -34,6 +36,16 @@ import 'model.dart';
 /// — строка подписи (веб: то же, `availH = fieldH - 44`). Игра стоит в двух развилках
 /// («Объём памяти» и «Зрительная память») — размеры клетки меняются только этой строкой.
 enum MmPhase { ready, showing, hold, input, feedback, done, revealed }
+enum _MatrixBeat { series, light, dim, open, recall, next }
+
+class _MatrixEvent {
+  _MatrixEvent(this.beat, this.index, this.due);
+
+  final _MatrixBeat beat;
+  final int index;
+  final int due;
+  late final GameTimer timer;
+}
 
 /// Цвета серий — как у веб-экрана: фиолетовая (как градиент) и красная.
 const mmSeries1Color = Color(0xFF8E2DE2);
@@ -64,8 +76,14 @@ class MemoryMatrixScreen extends StatefulWidget {
   State<MemoryMatrixScreen> createState() => _MemoryMatrixScreenState();
 }
 
-class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
+class _MemoryMatrixScreenState extends State<MemoryMatrixScreen>
+    with WidgetsBindingObserver {
   late LevelLadder _ladder;
+  SpanTrailCheckpoint? _trail;
+  int? _trailSeed;
+  bool _trailLeaving = false;
+  final _completedRows = <List<int>>[];
+  final _roundInputs = <int>[];
   bool _settled = false;
   bool _counted = false;
   late double Function() _rng;
@@ -93,11 +111,14 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   int _bestStreak = 0;
   bool _beatBest = false;
   int? _startedAt;
-  final List<GameTimer> _timers = [];
+  final _timers = <_MatrixEvent>[];
 
   @override
   void initState() {
     super.initState();
+    _trail = SpanTrailCheckpoint.capture(widget.state);
+    _trailSeed = spanTrailSeed();
+    if (_trail != null) WidgetsBinding.instance.addObserver(this);
     _rng = widget.rng ?? Random().nextDouble;
     _ladder = LevelLadder(gameId: 'memory_matrix', store: SharedLevelStore(widget.state));
     _bestStreak = int.tryParse(widget.state.get(mmBestStreakKey) ?? '') ?? 0;
@@ -106,32 +127,75 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
 
   @override
   void dispose() {
+    _leaveTrail();
+    if (_trail != null) WidgetsBinding.instance.removeObserver(this);
     _cancelTimers();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _saveTrail();
+  }
+
   void _cancelTimers() {
     for (final t in _timers) {
-      t.cancel();
+      t.timer.cancel();
     }
     _timers.clear();
   }
 
-  void _after(int ms, VoidCallback fn) => _timers.add(gameTimeout(Duration(milliseconds: ms), () {
-        if (mounted) fn();
-      }));
+  void _after(int ms, _MatrixBeat beat, [int index = 0]) {
+    final event = _MatrixEvent(beat, index, gameNow() + ms);
+    _timers.add(event);
+    event.timer = gameTimeout(Duration(milliseconds: ms), () {
+      _timers.remove(event);
+      if (!mounted || _trailLeaving) return;
+      final g = _level!;
+      switch (beat) {
+        case _MatrixBeat.series:
+          setState(() => _showingSeries = index);
+        case _MatrixBeat.light:
+          final r = g.current!;
+          final item = mmSeqShowOrder(r.seq, r.decoys)[index];
+          setState(() {
+            _active = item.cell;
+            _activeDecoy = item.decoy;
+          });
+        case _MatrixBeat.dim:
+          setState(() => _active = -1);
+        case _MatrixBeat.open:
+          _openInput();
+        case _MatrixBeat.recall:
+          setState(() => _phase = MmPhase.input);
+        case _MatrixBeat.next:
+          if (g.lastRound) {
+            _finish();
+          } else {
+            if (_trail != null) _completedRows.add(List<int>.of(_roundInputs));
+            _newRound();
+          }
+      }
+      _saveTrail();
+    });
+  }
 
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    if (GamePreset.isPreset) _mode = GamePreset.str('mode', 'static') == 'sequential' ? 'sequential' : 'static';
+    if (GamePreset.isPreset || (GamePreset.isTransit && GamePreset.flag('spanTrail'))) {
+      _mode = GamePreset.str('mode', 'static') == 'sequential' ? 'sequential' : 'static';
+    }
     setState(() {
       _loaded = true;
       _reset();
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady`.
-    if (GamePreset.autostart) _start();
+    if (GamePreset.autostart && !_restoreTrail()) {
+      _trail?.clear();
+      _start();
+    }
   }
 
   /// Сторона поля: по уровню, а в шаге — желание шага под потолком уровня (веб `capPresetByLevel`).
@@ -150,6 +214,14 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
     _phase = MmPhase.ready;
     _showingSeries = 0;
     _active = -1;
+    _activeDecoy = false;
+    _lastRoundWon = false;
+    _completedRows.clear();
+    _roundInputs.clear();
+    if (_trailSeed case final seed?) {
+      _rng = Random(seed).nextDouble;
+      _prevCaption = '';
+    }
     _beatBest = false;
     _startedAt = null;
     // Новая раздача — партия снова зачётная (договор lesson.dart, как у «Корси» и ospan). Без
@@ -165,6 +237,145 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
     _newRound();
   }
 
+  void _restart() {
+    _trail?.clear();
+    setState(_reset);
+    if (_trail != null) _start();
+  }
+
+  void _saveTrail() {
+    final g = _level;
+    final started = _startedAt;
+    if (_trail == null || _trailLeaving || g?.current == null || started == null ||
+        _phase == MmPhase.ready || _phase == MmPhase.done || _phase == MmPhase.revealed) {
+      return;
+    }
+    final now = gameNow();
+    _trail!.write({
+      'mode': _mode, 'level': g!.level, 'phase': _phase.name,
+      'elapsed': max(0, now - started),
+      'series': _showingSeries, 'lit': _active, 'decoy': _activeDecoy,
+      'pending': [
+        for (final event in _timers)
+          [event.beat.name, event.index, max(0, event.due - now)],
+      ],
+      'completed': _completedRows,
+      'current': _roundInputs,
+    });
+  }
+
+  void _leaveTrail() {
+    if (_trail == null || _trailLeaving) return;
+    _saveTrail();
+    _trailLeaving = true;
+    _cancelTimers();
+  }
+
+  bool _restoreTrail() {
+    final data = _trail?.read();
+    final seed = _trailSeed;
+    if (data == null || seed == null || data['level'] != _ladder.level ||
+        data['mode'] != _mode) {
+      return false;
+    }
+    try {
+      final phase = MmPhase.values.byName(data['phase'] as String);
+      final elapsed = data['elapsed'] as int;
+      final active = data['lit'] as int;
+      final decoy = data['decoy'] as bool;
+      final series = data['series'] as int;
+      final completed = [
+        for (final row in data['completed'] as List) (row as List).cast<int>().toList(),
+      ];
+      final current = (data['current'] as List).cast<int>().toList();
+      final timeline = [
+        for (final row in data['pending'] as List)
+          (
+            _MatrixBeat.values.byName(row[0] as String),
+            row[1] as int, row[2] as int,
+          ),
+      ];
+      final g = MatrixLevel(level: _ladder.level, mode: _mode, gridSize: _gridSize);
+      final rng = Random(seed).nextDouble;
+      if (elapsed < 0 || completed.length >= mmTotalRounds ||
+          series < 0 || series > (g.two ? 2 : 1) ||
+          active < -1 || active >= g.gridSize * g.gridSize) {
+        return false;
+      }
+      MmPress play(List<int> row) {
+        var result = MmPress.ignored;
+        if (row.length > g.gridSize * g.gridSize) {
+          throw const FormatException('Too many Matrix inputs');
+        }
+        for (final cell in row) {
+          if (cell < 0 || cell >= g.gridSize * g.gridSize ||
+              (result = g.tap(cell)) == MmPress.ignored) {
+            throw const FormatException('Invalid Matrix input');
+          }
+        }
+        return result;
+      }
+      for (final row in completed) {
+        g.nextRound(rng);
+        final result = play(row);
+        if (result != MmPress.roundWon && result != MmPress.roundLost) return false;
+      }
+      final r = g.nextRound(rng);
+      final result = play(current);
+      final order = mmSeqShowOrder(r.seq, r.decoys);
+      final queueValid = switch (phase) {
+        MmPhase.showing => current.isEmpty && timeline.isNotEmpty &&
+            timeline.last.$1 == _MatrixBeat.open &&
+            timeline.take(timeline.length - 1).every((e) =>
+              g.mode == 'static'
+                ? e.$1 == _MatrixBeat.series && e.$2 > 0 && e.$2 <= (g.two ? 2 : 1)
+                : e.$1 == _MatrixBeat.dim || (e.$1 == _MatrixBeat.light &&
+                  e.$2 >= 0 && e.$2 < order.length)),
+        MmPhase.hold => current.isEmpty && timeline.length == 1 &&
+            timeline.single.$1 == _MatrixBeat.recall && g.holdMs > 0,
+        MmPhase.input => !r.over && timeline.isEmpty,
+        MmPhase.feedback => r.over && timeline.length == 1 && timeline.single.$1 == _MatrixBeat.next,
+        _ => false,
+      };
+      final maxWait = switch (phase) {
+        MmPhase.showing => 2200 + (g.mode == 'static'
+            ? (g.two ? 2 * g.flashMs : g.singleShowMs)
+            : order.length * (g.seqFlashMs + mmSeqGapMs) + mmSeqTailMs),
+        MmPhase.hold => g.holdMs,
+        MmPhase.feedback => mmFeedbackMs,
+        _ => 0,
+      };
+      if (!queueValid || timeline.length > 2 * order.length + 3 ||
+          timeline.any((e) => e.$3 < 0 || e.$3 > maxWait)) {
+        return false;
+      }
+      if (data['lesson'] == true) LessonUsed.mark();
+      setState(() {
+        _level = g;
+        _rng = rng;
+        _prevCaption = _showCaption(1, r.decoys.length);
+        _phase = phase;
+        _showingSeries = series;
+        _active = active;
+        _activeDecoy = decoy;
+        _lastRoundWon = result == MmPress.roundWon;
+        _startedAt = gameNow() - elapsed;
+        _completedRows.addAll(completed);
+        _roundInputs.addAll(current);
+      });
+      for (final (beat, index, remaining) in timeline) {
+        _after(remaining, beat, index);
+      }
+      return true;
+    } on ArgumentError {
+      return false;
+    } on TypeError {
+      return false;
+    } on FormatException {
+      return false;
+    }
+  }
+
   /// Подпись показа — ОДНА функция на экран и на паузу чтения (веб `подписьПоказа`).
   String _showCaption(int series, int decoys) {
     final g = _level!;
@@ -174,6 +385,7 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
 
   void _newRound() {
     final g = _level!;
+    _roundInputs.clear();
     final r = g.nextRound(_rng);
     final caption = _showCaption(1, r.decoys.length);
     final pause = mmReadPauseMs(caption, _prevCaption);
@@ -182,32 +394,28 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
       _phase = MmPhase.showing;
       _showingSeries = 0;
       _active = -1;
+      _activeDecoy = false;
     });
     if (g.mode == 'static') {
       if (g.two) {
-        _after(pause, () => setState(() => _showingSeries = 1));
-        _after(pause + g.flashMs, () => setState(() => _showingSeries = 2));
-        _after(pause + g.flashMs * 2, _openInput);
+        _after(pause, _MatrixBeat.series, 1);
+        _after(pause + g.flashMs, _MatrixBeat.series, 2);
+        _after(pause + g.flashMs * 2, _MatrixBeat.open);
       } else {
-        _after(pause, () => setState(() => _showingSeries = 1));
-        _after(pause + g.singleShowMs, _openInput);
+        _after(pause, _MatrixBeat.series, 1);
+        _after(pause + g.singleShowMs, _MatrixBeat.open);
       }
     } else {
       // По одной, ложные (с L16) — вперемешку с серией и с крестом, как в показе «картинкой».
       final flash = g.seqFlashMs;
       final show = mmSeqShowOrder(r.seq, r.decoys);
       for (var i = 0; i < show.length; i++) {
-        final s = show[i];
-        _after(
-            pause + i * (flash + mmSeqGapMs),
-            () => setState(() {
-                  _active = s.cell;
-                  _activeDecoy = s.decoy;
-                }));
-        _after(pause + i * (flash + mmSeqGapMs) + flash, () => setState(() => _active = -1));
+        _after(pause + i * (flash + mmSeqGapMs), _MatrixBeat.light, i);
+        _after(pause + i * (flash + mmSeqGapMs) + flash, _MatrixBeat.dim);
       }
-      _after(pause + show.length * (flash + mmSeqGapMs) + mmSeqTailMs, _openInput);
+      _after(pause + show.length * (flash + mmSeqGapMs) + mmSeqTailMs, _MatrixBeat.open);
     }
+    _saveTrail();
   }
 
   /// Ввод открывается В ОДНОМ МЕСТЕ на все три ветки показа (веб `openInput`): выше потолка
@@ -220,7 +428,7 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
     });
     if (g.holdMs > 0) {
       setState(() => _phase = MmPhase.hold);
-      _after(g.holdMs, () => setState(() => _phase = MmPhase.input));
+      _after(g.holdMs, _MatrixBeat.recall);
       return;
     }
     setState(() => _phase = MmPhase.input);
@@ -228,14 +436,15 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
 
   void _tap(int cell) {
     final g = _level;
-    if (g == null || _phase != MmPhase.input) return;
+    if (g == null || _phase != MmPhase.input || isGameHeld() || _trailLeaving) return;
     final res = g.tap(cell);
     if (res == MmPress.ignored) return;
+    if (_trail != null) _roundInputs.add(cell);
     if (res == MmPress.roundLost) {
       unawaited(_answerFeedback.show('board', null, right: false));
     } else {
       unawaited(_answerFeedback.show('board', 'board'));
-      if (g.streak > _bestStreak) {
+      if (!GamePreset.flag('spanTrail') && g.streak > _bestStreak) {
         // Рекорд празднуем, когда он побит, а не в конце партии (веб: bumpBestStreak).
         if (_bestStreak > 0) _beatBest = true;
         _bestStreak = g.streak;
@@ -247,13 +456,16 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
         _phase = MmPhase.feedback;
         _lastRoundWon = res == MmPress.roundWon;
       });
-      _after(mmFeedbackMs, () => g.lastRound ? _finish() : _newRound());
+      _after(mmFeedbackMs, _MatrixBeat.next);
+      _saveTrail();
       return;
     }
     setState(() {});
+    _saveTrail();
   }
 
   Future<void> _finish() async {
+    _trail?.clear();
     final g = _level!;
     final seconds = ((gameNow() - (_startedAt ?? gameNow())) / 1000).round();
     setState(() => _phase = MmPhase.done);
@@ -280,6 +492,7 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
   /// «Показать решение»: раунд раскрыт, партия кончается без зачёта.
   void _reveal() {
     _cancelTimers();
+    _trail?.clear();
     setState(() => _phase = MmPhase.revealed);
   }
 
@@ -315,13 +528,18 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
     final calm = _phase == MmPhase.ready || _phase == MmPhase.done || _phase == MmPhase.revealed;
     final playing = _phase == MmPhase.showing || _phase == MmPhase.hold || _phase == MmPhase.input;
     final home = showPersonalGameHome(_phase == MmPhase.ready);
-    return GameShell(
+    final shell = GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(key: const Key('mm-start'), onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх показа (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'memory_matrix', level: _ladder.level, state: widget.state, calm: calm),
       title: L.t('memoryMatrix'),
-      onLesson: () => openDemoLesson(context, title: L.t('memoryMatrix'), trials: memoryMatrixLessonTrials()),
+      onLesson: () async {
+        final lesson = openDemoLesson(context,
+            title: L.t('memoryMatrix'), trials: memoryMatrixLessonTrials());
+        _saveTrail();
+        await lesson;
+      },
       hud: [
         // В шаге зарядки играется пресет, а не личный уровень — номер уровня там неправда (как «Корси»).
         if (!GamePreset.isPreset) HudItem(label: L.t('level'), value: '${_ladder.level}', icon: Icons.flag_outlined),
@@ -404,7 +622,7 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
           tint: const Color(0xFFB45309),
           onPressed: playing ? _reveal : null,
         ),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
+        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       // Показанное решение — не итог уровня: партия без зачёта, только «Ещё раз».
       toolbar: _phase == MmPhase.revealed
@@ -419,8 +637,15 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen> {
             )
           : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
       ],
+    );
+    if (_trail == null) return shell;
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _leaveTrail();
+      },
+      child: shell,
     );
   }
 

@@ -9,6 +9,7 @@ import '../../shell/demo_lesson.dart';
 import '../../shell/lesson.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/suite_switch.dart';
@@ -18,6 +19,8 @@ import '../../shell/level_rules.dart';
 import '../../shell/practice_run.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../span_hub/trail_seed.dart';
+import '../span_hub/trail_checkpoint.dart';
 import 'model.dart';
 
 /// «ПРОСТРАНСТВЕННЫЙ РЯД» — экран на общем каркасе.
@@ -26,6 +29,7 @@ import 'model.dart';
 /// экрана почти нет, и это не упущение: подсказка, отмена и повтор показа врали бы прямо в замер
 /// — спан меряется тем, докуда человек дошёл САМ до двух ошибок на одной длине.
 enum Phase { ready, show, recall, done }
+enum _SpanBeat { light, dim, recall, result }
 
 class SpatialSpanScreen extends StatefulWidget {
   const SpatialSpanScreen({super.key, required this.state, this.random});
@@ -39,8 +43,13 @@ class SpatialSpanScreen extends StatefulWidget {
   State<SpatialSpanScreen> createState() => _SpatialSpanScreenState();
 }
 
-class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
+class _SpatialSpanScreenState extends State<SpatialSpanScreen>
+    with WidgetsBindingObserver {
   late final _answerFeedback = AnswerFeedback(widget.state);
+  SpanTrailCheckpoint? _trail;
+  int? _seed;
+  bool _trailLeaving = false;
+  final _completedRows = <List<int>>[];
   late LevelLadder _ladder;
 
   /// «Пробный заход» (веб `practice_run`): партия, которая не записывается никуда.
@@ -55,52 +64,66 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
   /// Какая клетка горит прямо сейчас; −1 — ни одна.
   int _lit = -1;
   bool? _lastAnswer;
-  Timer? _ticker;
-  Timer? _flash;
-  Timer? _hold;
-  Timer? _after;
+  GameTimer? _timer;
+  _SpanBeat? _beat;
+  int? _due;
+  int _flashIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    _trail = SpanTrailCheckpoint.capture(widget.state);
+    _seed = spanTrailSeed();
+    if (_trail != null) WidgetsBinding.instance.addObserver(this);
     _ladder = LevelLadder(gameId: 'spatial_span', store: SharedLevelStore(widget.state));
     _boot();
   }
 
   @override
   void dispose() {
-    // ⚠️ Четыре таймера: показ, гашение вспышки, задержка перед вводом и разбор ответа.
-    _ticker?.cancel();
-    _flash?.cancel();
-    _hold?.cancel();
-    _after?.cancel();
+    _leaveTrail();
+    if (_trail != null) WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _saveTrail();
+  }
+
+  SpatialSpanGame _newGame() => SpatialSpanGame(
+      level: _ladder.level,
+      random: _seed != null ? math.Random(_seed) : widget.random);
 
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
       _ready = true;
-      _game = SpatialSpanGame(level: _ladder.level, random: widget.random);
+      _game = _newGame();
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (spatial-span.tsx:263;
     // отчёт Дениса 01.10.2026: «каждое упражнение надо вручную»). Один раз, после загрузки уровня.
-    if (GamePreset.autostart) _start();
+    if (GamePreset.autostart && !_restoreTrail()) {
+      _trail?.clear();
+      _start();
+    }
   }
 
   void _restart() {
-    _ticker?.cancel();
-    _flash?.cancel();
-    _hold?.cancel();
-    _after?.cancel();
+    _timer?.cancel();
+    _beat = null;
+    _due = null;
+    _trail?.clear();
+    _completedRows.clear();
     _answerFeedback.clear();
     setState(() {
       _settled = false;
       _counted = false;
       LessonUsed.reset();
-      _game = SpatialSpanGame(level: _ladder.level, random: widget.random);
+      _game = _newGame();
       _phase = Phase.ready;
       _lit = -1;
       _lastAnswer = null;
@@ -110,8 +133,132 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
   void _start() {
     final g = _game!;
     // Пробный заход решается ДО первого стимула; в шаге зарядки его не бывает.
-    _practice.decide(allowed: !GamePreset.isPreset);
+    _practice.decide(allowed: _trail == null && !GamePreset.isPreset);
     _show(g.params.startSpan);
+  }
+
+  void _saveTrail() {
+    final g = _game;
+    final due = _due;
+    if (_trail == null || _trailLeaving || g == null ||
+        _phase == Phase.ready || _phase == Phase.done) {
+      return;
+    }
+    _trail!.write({
+      'level': g.level, 'phase': _phase.name, 'beat': _beat?.name,
+      'remaining': due == null ? null : math.max(0, due - gameNow()),
+      'index': _flashIndex, 'completed': _completedRows, 'current': g.entered,
+    });
+  }
+
+  void _leaveTrail() {
+    if (_trail == null || _trailLeaving) return;
+    _saveTrail();
+    _trailLeaving = true;
+    _timer?.cancel();
+  }
+
+  bool _restoreTrail() {
+    final saved = _trail?.read();
+    final seed = _seed;
+    if (saved == null || seed == null || saved['level'] != _ladder.level) {
+      return false;
+    }
+    try {
+      final phase = Phase.values.byName(saved['phase'] as String);
+      final name = saved['beat'] as String?;
+      final beat = name == null ? null : _SpanBeat.values.byName(name);
+      final remaining = saved['remaining'] as int?;
+      final index = saved['index'] as int;
+      final completed = [
+        for (final row in saved['completed'] as List) (row as List).cast<int>().toList(),
+      ];
+      final current = (saved['current'] as List).cast<int>().toList();
+      final replayed = SpatialSpanGame.restoreTrail(
+        level: _ladder.level, seed: seed, completed: completed, current: current,
+      );
+      if (replayed == null || (beat == null) != (remaining == null)) return false;
+      final (game: g, outcome: outcome) = replayed;
+      final verdict = outcome == Tap.done || outcome == Tap.wrong;
+      final maxWait = switch (beat) {
+        _SpanBeat.light => g.params.tickMs,
+        _SpanBeat.dim => g.params.flashMs,
+        _SpanBeat.recall => g.params.holdMs,
+        _SpanBeat.result => outcome == Tap.done ? 600 : 700,
+        null => 0,
+      };
+      final valid = switch (phase) {
+        Phase.show => current.isEmpty && (beat == _SpanBeat.light || beat == _SpanBeat.dim ||
+            (beat == _SpanBeat.recall && g.params.holdMs > 0)),
+        Phase.recall => verdict ? beat == _SpanBeat.result : beat == null,
+        _ => false,
+      };
+      if (!valid || index < 0 || index > g.sequence.length ||
+          (beat == _SpanBeat.dim && index == g.sequence.length) ||
+          (remaining != null && (remaining < 0 || remaining > maxWait))) {
+        return false;
+      }
+      g.recalling = phase == Phase.recall && !verdict;
+      if (saved['lesson'] == true) LessonUsed.mark();
+      setState(() {
+        _game = g;
+        _phase = phase;
+        _lit = beat == _SpanBeat.dim ? g.sequence[index] : -1;
+        _lastAnswer = verdict ? outcome == Tap.done : null;
+        _completedRows.addAll(completed);
+      });
+      if (beat != null) _schedule(beat, remaining!, index);
+      return true;
+    } on ArgumentError {
+      return false;
+    } on TypeError {
+      return false;
+    }
+  }
+
+  void _schedule(_SpanBeat beat, int ms, [int index = 0]) {
+    _timer?.cancel();
+    _beat = beat;
+    _due = gameNow() + ms;
+    _flashIndex = index;
+    _timer = gameTimeout(Duration(milliseconds: ms), () {
+      if (!mounted || _trailLeaving) return;
+      _beat = null;
+      _due = null;
+      final g = _game!;
+      switch (beat) {
+        case _SpanBeat.light:
+          if (index < g.sequence.length) {
+            setState(() => _lit = g.sequence[index]);
+            _schedule(_SpanBeat.dim, g.params.flashMs, index);
+          } else if (g.params.holdMs > 0) {
+            _schedule(_SpanBeat.recall, g.params.holdMs);
+          } else {
+            _openRecall();
+          }
+        case _SpanBeat.dim:
+          setState(() => _lit = -1);
+          _schedule(_SpanBeat.light, g.params.tickMs - g.params.flashMs, index + 1);
+        case _SpanBeat.recall:
+          _openRecall();
+        case _SpanBeat.result:
+          if (g.finished) {
+            _finish();
+          } else {
+            if (_trail != null) _completedRows.add(List<int>.of(g.entered));
+            _show(g.sequence.length + (_lastAnswer == true ? 1 : 0));
+          }
+      }
+    });
+    _saveTrail();
+  }
+
+  void _openRecall() {
+    setState(() {
+      _phase = Phase.recall;
+      _game!.recalling = true;
+    });
+    _saveTrail();
   }
 
   /// Показ ряда: вспышка за вспышкой, затем задержка — и только потом ввод.
@@ -123,62 +270,28 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
       _lit = -1;
       _lastAnswer = null;
     });
-    var i = 0;
-    _ticker?.cancel();
-    _ticker = Timer.periodic(Duration(milliseconds: g.params.tickMs), (t) {
-      if (!mounted) return;
-      if (i < g.sequence.length) {
-        final cell = g.sequence[i];
-        setState(() => _lit = cell);
-        _flash?.cancel();
-        _flash = Timer(Duration(milliseconds: g.params.flashMs), () {
-          if (mounted) setState(() => _lit = -1);
-        });
-        i++;
-        return;
-      }
-      t.cancel();
-      // 🔴 Задержка перед вводом ИСПОЛНЯЕТСЯ здесь, а не только объявлена в параметрах ступени.
-      void open() {
-        if (!mounted) return;
-        setState(() {
-          _phase = Phase.recall;
-          g.recalling = true;
-        });
-      }
-
-      if (g.params.holdMs > 0) {
-        _hold?.cancel();
-        _hold = Timer(Duration(milliseconds: g.params.holdMs), open);
-      } else {
-        open();
-      }
-    });
+    _schedule(_SpanBeat.light, g.params.tickMs);
   }
 
   void _tap(int cell) {
+    if (_trailLeaving || isGameHeld()) return;
     final g = _game!;
     final result = g.tap(cell);
     if (result == Tap.ignored) return;
     setState(() {});
     final right = result == Tap.ok || result == Tap.done;
     unawaited(_answerFeedback.show('board', right ? 'board' : null, right: right));
-    if (result == Tap.ok) return;
+    if (result == Tap.ok) {
+      _saveTrail();
+      return;
+    }
 
     setState(() => _lastAnswer = result == Tap.done);
-    _after?.cancel();
-    _after = Timer(Duration(milliseconds: result == Tap.done ? 600 : 700), () {
-      if (!mounted) return;
-      if (g.finished) {
-        _finish();
-        return;
-      }
-      // Ошибка — тот же ряд ещё раз, успех — на клетку длиннее.
-      _show(result == Tap.done ? g.sequence.length + 1 : g.sequence.length);
-    });
+    _schedule(_SpanBeat.result, result == Tap.done ? 600 : 700);
   }
 
   Future<void> _finish() async {
+    _trail?.clear();
     final g = _game!;
     setState(() {
       _phase = Phase.done;
@@ -224,13 +337,17 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
         ? SpatialSpanGame(level: g.level, random: math.Random(g.level * 113))
         : null;
     sample?.deal(g.params.startSpan);
-    return GameShell(
+    final shell = GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(key: const Key('показать-ряд'), onTap: _start) : null,
       // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
       levelRule: LevelRuleSpot(gameId: 'spatial_span', level: _ladder.level, state: widget.state, calm: _phase == Phase.ready || _phase == Phase.done),
       title: _title,
-      onLesson: () => openDemoLesson(context, title: _title, trials: _demoTrials()),
+      onLesson: () async {
+        final lesson = openDemoLesson(context, title: _title, trials: _demoTrials());
+        _saveTrail();
+        await lesson;
+      },
       onRules: () => showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -320,6 +437,13 @@ class _SpatialSpanScreenState extends State<SpatialSpanScreen> {
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
       ],
+    );
+    if (_trail == null) return shell;
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _leaveTrail();
+      },
+      child: shell,
     );
   }
 
