@@ -6,5 +6,6 @@
   "/games/puzzles?mode=Pattern": "/games/sudoku-hub",
   "/games/puzzles?mode=Range": "/games/sudoku-hub",
   "/games/puzzles?mode=Light%20Up": "/games/sudoku-hub",
-  "/games/puzzles?mode=Magnets": "/games/sudoku-hub"
+  "/games/puzzles?mode=Magnets": "/games/sudoku-hub",
+  "/games/targets": "/games/span"
 }
