@@ -427,6 +427,8 @@ class _SpatialLabScreenState extends State<SpatialLabScreen>
         ? DirectionControlsPreference(widget.state, 'spatial_lab_${_mode.name}', defaultVisible: true)
         : null;
 
+    void restartTrailAttempt() => _request(level);
+
     Widget playField(double height, {required bool showDirections}) => _PlayField(
           mode: _mode,
           deal: deal!,
@@ -511,11 +513,19 @@ class _SpatialLabScreenState extends State<SpatialLabScreen>
                           _saveTrail();
                         }),
                 ),
-                AuxAction(
-                  icon: _fixedTrail == null ? Icons.shuffle : Icons.refresh,
-                  label: L.t(_fixedTrail == null ? 'spatialLabNew' : 'restart'),
-                  onPressed: () => _request(level),
-                ),
+                if (_fixedTrail != null)
+                  AuxAction(
+                    icon: Icons.refresh,
+                    label: L.t('restart'),
+                    onPressed: restartTrailAttempt,
+                    inPause: true,
+                  )
+                else
+                  AuxAction(
+                    icon: Icons.shuffle,
+                    label: L.t('spatialLabNew'),
+                    onPressed: () => _request(level),
+                  ),
                 if (_fixedTrail == null) AuxAction(
                   icon: Icons.tune,
                   label: L.t('settings'),
@@ -532,6 +542,12 @@ class _SpatialLabScreenState extends State<SpatialLabScreen>
                   ?? _controls(context, deal)
           : null,
       pauseActions: [
+        if (playing && _fixedTrail != null)
+          PauseAction(
+            label: L.t('restart'),
+            icon: Icons.refresh,
+            onPressed: restartTrailAttempt,
+          ),
         if (_fixedTrail == null) PauseAction(
           label: L.t(directions == null ? 'settings' : 'mode'),
           icon: Icons.tune,

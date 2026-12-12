@@ -13,4 +13,6 @@ flutter test --reporter expanded \
   test/arcade_announcer_test.dart \
   test/level_result_test.dart \
   test/shared_outcome_policy_test.dart \
-  test/victory_style_test.dart
+  test/victory_style_test.dart \
+  test/design/restart_only_in_pause_test.dart \
+  test/spatial_lab_outcome_test.dart
