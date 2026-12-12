@@ -25,10 +25,14 @@ import '../languages/learning_course.dart';
 import '../languages/learning_profile.dart';
 import '../languages/learning_setup.dart';
 import '../languages/pronunciation.dart';
+import '../languages/trail/screen.dart';
 import '../languages/word_bank.dart';
 import 'appearance.dart';
 import 'model.dart';
+import 'shared_deck_store.dart';
 import 'typing.dart';
+
+export 'shared_deck_store.dart';
 
 const _pilot =
     languageLearningPilot &&
@@ -131,6 +135,10 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   late final String _settingsKey;
   late final Map<String, String> _preset;
   late final bool _autostart;
+  late final _homeModeKey =
+      'psygames_vocab_srs_home_mode_${widget.state.activeProfile}';
+  late bool _showLevels = _preset.isEmpty &&
+      widget.state.get(_homeModeKey) == 'levels';
   late final bool _temporarySettings;
   late final _feedback = AnswerFeedback(
     widget.state,
@@ -1300,10 +1308,40 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     ];
   }
 
+  Future<void> _selectHomeMode(bool levels) async {
+    if (_showLevels == levels || _starting) return;
+    _stopVoice();
+    await widget.state.set(_homeModeKey, levels ? 'levels' : 'free');
+    if (!mounted) return;
+    setState(() => _showLevels = levels);
+    if (!levels) {
+      await _refreshStats();
+      if (mounted) _refreshSetupPreview();
+    }
+  }
+
+  Widget _homeModePicker() => SetupChoice<bool>(
+    label: L.t('mode'),
+    value: _showLevels,
+    options: [
+      (false, L.t('sudokuModeFree'), 'srs-mode-free'),
+      (true, L.t('sudokuModeLevels'), 'srs-mode-levels'),
+    ],
+    onPick: _selectHomeMode,
+  );
+
   @override
   Widget build(BuildContext context) {
     if (_wordBank == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_showLevels) {
+      return LanguageTrailScreen(
+        state: widget.state,
+        initialTarget: _targetLang,
+        initialBase: _baseLang,
+        modePicker: _homeModePicker(),
+      );
     }
     final card = _phase == VocabPhase.playing ? _queue[_idx] : null;
     final appearance = widget.state.activeProfile == 'kids'
@@ -1367,6 +1405,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
           type: MaterialType.transparency,
           child: _Config(
             height: h,
+            modePicker: _preset.isEmpty && !_starting ? _homeModePicker() : null,
             lead: showPersonalGameHome(_wordBank != null)
                 ? GameSetupLead(
                     slug: 'vocab-srs',
@@ -1509,18 +1548,6 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   }
 }
 
-/// Колода поверх общей памяти: та же запись, что пишет веб-сторона.
-class SharedDeckStore implements DeckStore {
-  SharedDeckStore(this.state);
-  final SharedState state;
-
-  @override
-  Future<String?> read(String key) async => state.get(key);
-
-  @override
-  Future<void> write(String key, String value) => state.set(key, value);
-}
-
 class _Config extends StatelessWidget {
   const _Config({
     required this.height,
@@ -1544,6 +1571,7 @@ class _Config extends StatelessWidget {
     required this.onSecond,
     required this.onAutoPronounce,
     required this.onPronounceBoth,
+    this.modePicker,
     this.anchorPicker,
     this.onChooseStart,
     this.learningStatus,
@@ -1553,6 +1581,7 @@ class _Config extends StatelessWidget {
   final Widget? lead;
   final List<String> langs;
   final String targetLang;
+  final Widget? modePicker;
   final Widget? anchorPicker;
   final VoidCallback? onChooseStart;
   final String? learningStatus;
@@ -1587,6 +1616,7 @@ class _Config extends StatelessWidget {
         key: const Key('vocab-settings-scroll'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          ?modePicker,
           ?lead,
           Text(L.t('vocabSrs'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),

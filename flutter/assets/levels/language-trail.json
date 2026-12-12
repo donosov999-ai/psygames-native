@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "stages": [
+    {
+      "key": "vocab-srs/regular/market-intro",
+      "block": 1,
+      "order": 10
+    },
+    {
+      "key": "semantic-sort/regular/market-shelves",
+      "block": 1,
+      "order": 20
+    },
+    {
+      "key": "anagrams/regular/market-labels",
+      "block": 1,
+      "order": 30
+    },
+    {
+      "key": "vocab-srs/regular/market-next-order",
+      "block": 1,
+      "order": 40
+    },
+    {
+      "key": "semantic-sort/regular/market-counter",
+      "block": 1,
+      "order": 50
+    },
+    {
+      "key": "anagrams/regular/market-price-tags",
+      "block": 1,
+      "order": 60
+    },
+    {
+      "key": "lexical-decision/regular/market-shopping-list",
+      "block": 1,
+      "order": 70
+    },
+    {
+      "key": "cloze/regular/market-final-order",
+      "block": 1,
+      "order": 80
+    }
+  ]
+}
