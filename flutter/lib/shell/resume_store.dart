@@ -42,6 +42,10 @@ class ResumeStore {
   /// Тот же срок, что у веб-стороны (`RESUME_MAX_AGE_MS`).
   static const maxAge = Duration(days: 30);
 
+  /// Stored timestamps use calendar time, including time away from the app.
+  static bool expired(int savedAt) =>
+      DateTime.now().millisecondsSinceEpoch - savedAt > maxAge.inMilliseconds;
+
   String get _key =>
       '${SharedState.prefix}resume_${gameId}_${_state.activeProfile}';
 
@@ -81,8 +85,7 @@ class ResumeStore {
       final env = jsonDecode(raw) as Map<String, dynamic>;
       final saved = env['savedAt'];
       if (env['v'] != schemaVersion || saved is! int) return null;
-      final age = DateTime.now().millisecondsSinceEpoch - saved;
-      if (age > maxAge.inMilliseconds) return null;
+      if (expired(saved)) return null;
       final state = env['state'];
       if (state is! Map) return null;
       return state.cast<String, Object?>();

@@ -122,6 +122,9 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
     step "Судоку: дописать новые уровни в карту" flutter bash tool/sync_sudoku_trail.sh --write
   fi
   step "Flutter: анализатор"                flutter flutter analyze
+  if has '^flutter/(lib/games/picture_pairs/|tool/sync_picture_pairs_progression\.dart)'; then
+    step "Flutter: карта Парных картинок" flutter dart tool/sync_picture_pairs_progression.dart --check
+  fi
   if has '^flutter/(assets/(levels/language-trail|vocab/language-trail-levels)\.json|tool/sync_language_trail)'; then
     step "Flutter: карта языковой тропы" flutter node tool/sync_language_trail.mjs --check
     step "Flutter: генератор языковой тропы" flutter node --test tool/sync_language_trail.test.mjs

@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/setup_controls.dart';
+import 'package:psygames_flutter/games/picture_pairs/board_catalog.dart';
 import 'package:psygames_flutter/games/picture_pairs/model.dart';
+import 'package:psygames_flutter/games/picture_pairs/progression_map.g.dart';
 import 'package:psygames_flutter/games/picture_pairs/screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -42,18 +44,23 @@ void main() {
     LessonUsed.reset();
   });
 
-  Future<void> boot(WidgetTester tester, {int level = 1, int seed = 7}) async {
+  Future<void> boot(WidgetTester tester, {int level = 1, int seed = 7, Map<String, String> extra = const {}}) async {
     // Показ, снятие группы и обмены идут на игровых часах — им нужно поддельное время пробы.
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
     sent.clear();
     SessionReport.sink = (json) async => sent.add(jsonDecode(json) as Map<String, dynamic>);
-    SharedPreferences.setMockInitialValues({'psygames_picture_pairs_level_nzt48': '$level'});
+    SharedPreferences.setMockInitialValues({
+      'psygames_picture_pairs_level_nzt48': '$level',
+      'psygames_picture_pairs_map_nzt48': jsonEncode(pairsProgressionMap),
+      ...extra,
+    });
     state = await SharedState.open();
     await tester.pumpWidget(MaterialApp(home: PicturePairsScreen(state: state, rnd: Random(seed), theme: theme)));
-    for (var i = 0; i < 10 && find.text(L.t('start')).evaluate().isEmpty; i++) {
+    final start = find.byKey(const Key('pp-start'));
+    for (var i = 0; i < 10 && start.evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 20));
     }
-    expect(find.text(L.t('start')), findsOneWidget, reason: 'экран поднялся до кнопки старта');
+    expect(start, findsOneWidget, reason: 'экран поднялся до кнопки старта');
   }
 
   int cardCount() => find.byWidgetPredicate((w) => w.key is ValueKey<String> &&
@@ -150,6 +157,66 @@ void main() {
     await tester.tap(find.byKey(const Key('level-result-next')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Цифры · 2 × 2'), findsOneWidget);
+  });
+
+  testWidgets('the new board opens and counts from the main level map', (tester) async {
+    await boot(tester, level: 46);
+    expect(find.textContaining('Цифры · 5 × 2'), findsOneWidget);
+    await tester.tap(find.text(L.t('start')));
+    await tester.pump();
+    expect(cardCount(), 10);
+    final groups = <int, List<int>>{};
+    for (var i = 0; i < cardCount(); i++) {
+      final text = tester.widget<Text>(find.descendant(
+        of: find.byKey(Key('лицо$i')),
+        matching: find.byType(Text),
+      ));
+      groups.putIfAbsent(int.parse(text.data!), () => []).add(i);
+    }
+    expect(groups.keys, unorderedEquals([2, 7, 4, 8, 0]));
+    await tester.pump(const Duration(milliseconds: 7050));
+    for (final group in groups.values) {
+      for (final i in group) {
+        await tapCard(tester, i);
+      }
+      await tester.pump(const Duration(milliseconds: 450));
+    }
+    expect(sent.single['details']['board_key'], 'numbers/2/4');
+    expect(state.get('psygames_picture_pairs_level_nzt48'), '47');
+  });
+
+  testWidgets('an existing profile resumes the same board after a position is inserted', (tester) async {
+    final prior = PairsGame.common(47, Random(42));
+    final symbol = prior.cards.first.symbol;
+    for (final card in prior.cards.where((card) => card.symbol == symbol)) {
+      card.matched = true;
+    }
+    prior.moves = 1;
+    final snapshot = pairsSnapshot(prior, free: false, score: 0, elapsed: 3);
+    snapshot['level'] = 46;
+    const levelKey = 'psygames_picture_pairs_level_nzt48';
+    const starsKey = 'psygames_picture_pairs_stars_nzt48';
+    await boot(tester, level: 46, extra: {
+      'psygames_picture_pairs_map_nzt48': jsonEncode(pairsFixedOpening),
+      starsKey: '{"44":3,"47":2}',
+      'psygames_resume_picture_pairs_progression_nzt48': jsonEncode({
+        'v': pairsResumeVersion,
+        'savedAt': DateTime.now().millisecondsSinceEpoch,
+        'state': snapshot,
+      }),
+    });
+    expect(state.get(levelKey), '47');
+    expect(jsonDecode(state.get(starsKey)!), {'44': 3, '48': 2});
+    await tester.tap(find.byKey(const Key('pp-start')));
+    await tester.pump();
+    expect(hud('level', '47'), isTrue);
+    expect(hud('hud_moves', '1'), isTrue);
+    expect(hud('hud_correct', '1/2'), isTrue);
+    final restored = board(tester);
+    for (var i = 0; i < restored.length; i++) {
+      expect(restored[i], prior.cards[i].matched ? symbol : -1);
+    }
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('уровень выше 45 остаётся доступен под прежним номером', (tester) async {
@@ -309,7 +376,7 @@ void main() {
   });
 
   testWidgets('после промаха меняются местами ровно подсвеченные карты', (tester) async {
-    const level = 151;
+    const level = 152;
     final step = PairsCommonStep.of(level);
     expect(step.config.swapsPerMiss, 2.0);
     await boot(tester, level: level);
@@ -380,7 +447,7 @@ void main() {
     await boot(tester, level: 5);
     expect(find.byKey(const Key('правило')), findsNothing, reason: 'на L5 новых правил нет');
     await tester.pumpWidget(const SizedBox());
-    for (final (level, key) in [(16, 'lr_picture_pairs_triple_title'), (31, 'lr_picture_pairs_quad_title'), (46, 'lr_picture_pairs_swap_title')]) {
+    for (final (level, key) in [(16, 'lr_picture_pairs_triple_title'), (31, 'lr_picture_pairs_quad_title'), (47, 'lr_picture_pairs_swap_title')]) {
       await boot(tester, level: level);
       expect(find.text(L.t(key)), findsOneWidget, reason: 'L$level объявляет своё правило');
       await tester.pumpWidget(const SizedBox());

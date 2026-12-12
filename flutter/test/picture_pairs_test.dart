@@ -5,6 +5,9 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/picture_pairs/model.dart';
 
+import 'package:psygames_flutter/games/picture_pairs/board_catalog.dart';
+import 'package:psygames_flutter/games/picture_pairs/progression_map.g.dart';
+
 /// СВЕРКА С ЭТАЛОНАМИ ИЗ ЖИВОГО TS, а не с собственной формулой.
 ///
 /// Значения выгружены прогоном самих TS-функций `levelCfg`, `обменовПослеОшибки` и
@@ -41,7 +44,32 @@ void main() {
         }
       }
     }
-    expect(PairsCommonStep.of(46).config.swapsPerMiss, greaterThan(0));
+    expect(PairsCommonStep.of(47).config.swapsPerMiss, greaterThan(0));
+  });
+
+  test('new source board appears once and a second generation is identical', () {
+    final old = [...pairsFixedOpening];
+    final map = planPairsProgression(pairsBoards, old);
+    expect(map.take(45), old);
+    expect(map.skip(45), ['numbers/2/4']);
+    expect(planPairsProgression(pairsBoards, map), map);
+    final missing = Map.of(pairsBoards)..remove('numbers/2/4');
+    expect(() => planPairsProgression(missing, map), throwsStateError);
+  });
+
+  test('a saved board follows its key even if its old position is occupied', () {
+    final game = PairsGame.common(46, Random(42));
+    game.moves = 3;
+    game.errors = 1;
+    final snapshot = pairsSnapshot(game, free: false, score: 0, elapsed: 3);
+    snapshot['level'] = 45;
+    final restored = pairsRestore(snapshot, common: true)?.game;
+    expect(restored?.level, 46);
+    expect(restored?.boardKey, 'numbers/2/4');
+    expect(restored?.moves, 3);
+    expect(restored?.errors, 1);
+    expect(restored?.cards.map((card) => card.symbol), game.cards.map((card) => card.symbol));
+    expect(pairsProgressionMap, planPairsProgression(pairsBoards, pairsProgressionMap));
   });
 
   test('🔴 постоянные совпадают с живым кодом', () {
