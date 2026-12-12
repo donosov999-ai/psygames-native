@@ -94,11 +94,12 @@ void main() {
     },
   );
 
-  testWidgets('a real Matrix win from the hub advances only the trail', (
+  testWidgets('a partial Matrix answer resumes and advances only the trail', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
       'psygames_memory_matrix_level_nzt48': '21',
+      'psygames_span_grid_trail_level_nzt48': '1',
     });
     final state = await SharedState.open();
     final previousResolver = LevelTransition.resolve;
@@ -144,9 +145,26 @@ void main() {
       await waitFor(() => lit().isNotEmpty);
       final shown = lit();
       await waitFor(() => caption() == L.t('matrixRecall'));
-      for (final cell in shown) {
+      final expected = shown.toList();
+      for (final (index, cell) in expected.indexed) {
         await tester.tap(find.byKey(Key('mm-cell-$cell')));
         await tester.pump();
+        if (round == 1 && index == 0) {
+          Navigator.of(tester.element(find.byType(MemoryMatrixScreen))).pop();
+          await tester.pumpAndSettle();
+          expect(state.get('psygames_span_grid_trail_level_nzt48'), '1');
+          await tester.pump(const Duration(seconds: 60));
+          await tester.tap(find.byKey(const Key('span-trail-start')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+          expect(caption(), L.t('matrixRecall'));
+          final checkpoint = state.snapshot().entries.singleWhere(
+            (entry) => entry.key.startsWith('psygames_resume_span_timed_'),
+          );
+          final saved = (jsonDecode(checkpoint.value) as Map)['state'] as Map;
+          expect(saved['current'], [cell]);
+          expect((saved['elapsed'] as int), lessThan(60000));
+        }
       }
       await tester.pump(const Duration(milliseconds: mmFeedbackMs + 20));
     }
@@ -155,7 +173,108 @@ void main() {
     expect(state.get('psygames_span_grid_trail_level_nzt48'), '2');
     expect(state.get('psygames_memory_matrix_level_nzt48'), '21');
     expect(state.get(mmBestStreakKey), isNull);
+    expect(
+      state.snapshot().keys.where(
+        (key) => key.startsWith('psygames_resume_span_timed_'),
+      ),
+      isEmpty,
+    );
   });
+
+  testWidgets(
+    'sequential Matrix restores an active flash and the remaining sequence',
+    (tester) async {
+      const id = 'matrix/sequential/1';
+      const key = 'psygames_span_grid_trail_level_nzt48';
+      final position = spanTrailMap.indexOf(id) + 1;
+      SharedPreferences.setMockInitialValues({key: '$position'});
+      final state = await SharedState.open();
+      final resolver = LevelTransition.resolve;
+      final previousClock = gameWallMs;
+      final delay = LevelTransition.closeDelay;
+      addTearDown(() {
+        LevelTransition.resolve = resolver;
+        LevelTransition.closeDelay = delay;
+        gameWallMs = previousClock;
+        GamePreset.clear();
+      });
+      LevelTransition.resolve = (_) =>
+          (state) => MemoryMatrixScreen(state: state);
+      LevelTransition.closeDelay = const Duration(milliseconds: 10);
+      var ms = gameWallMs();
+      gameWallMs = () => ms;
+      final seed = id.codeUnits.fold<int>(
+        7,
+        (hash, ch) => (hash * 31 + ch) & 0x7fffffff,
+      );
+      final rng = Random(seed).nextDouble;
+      final game = MatrixLevel(
+        level: 1,
+        mode: 'sequential',
+        gridSize: LevelParams.of(1).gridSize,
+      );
+      final first = game.nextRound(rng);
+      final intro = mmReadPauseMs(L.t('matrixMemorize'), '');
+      final launch = find.byKey(const Key('span-trail-start'));
+      Future<void> advance(int amount) async {
+        ms += amount;
+        await tester.pump(Duration(milliseconds: amount));
+        await tester.pump();
+      }
+
+      Set<int> lit() => {
+        for (final cell in tester.widgetList<MatrixCellView>(
+          find.byType(MatrixCellView),
+        ))
+          if (cell.keyPrefix == 'mm-cell-' && cell.state == MmCellState.lit)
+            cell.index,
+      };
+
+      await tester.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
+      await tester.pumpAndSettle();
+      await tester.tap(launch);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await advance(intro);
+      expect(lit(), {first.seq.first});
+      await advance(120);
+      Navigator.of(tester.element(find.byType(MemoryMatrixScreen))).pop();
+      await tester.pumpAndSettle();
+      ms += 60000;
+      await tester.tap(launch);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(lit(), {first.seq.first});
+      await advance(game.seqFlashMs - 121);
+      expect(lit(), {first.seq.first});
+      await advance(1);
+      expect(lit(), isEmpty);
+      for (final cell in first.seq.skip(1)) {
+        await advance(mmSeqGapMs);
+        expect(lit(), {cell});
+        await advance(game.seqFlashMs);
+      }
+      await advance(mmSeqGapMs + mmSeqTailMs);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('mm-caption'))).data,
+        L.t('matrixRecall'),
+      );
+      for (final cell in first.seq) {
+        await tester.tap(find.byKey(Key('mm-cell-$cell')));
+        await tester.pump();
+      }
+      await advance(mmFeedbackMs);
+      final row = state.snapshot().entries.singleWhere(
+        (entry) => entry.key.startsWith('psygames_resume_span_timed_'),
+      );
+      final data = (jsonDecode(row.value) as Map)['state'] as Map;
+      expect(data['completed'], [first.seq]);
+      expect(data['phase'], 'showing');
+      expect(state.get(key), '$position');
+      Navigator.of(tester.element(find.byType(MemoryMatrixScreen))).pop();
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets('Picture Pairs resumes collected groups inside the hub trail', (
     tester,
