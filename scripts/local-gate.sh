@@ -139,9 +139,9 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
   if has '^flutter/(lib/shell/trail/generator\.dart|lib/games/sorting_hub/|assets/levels/(sorting-trail-candidate|goods_sort|sort_tubes|cake_sort|tower_london)\.json|tool/sync_sorting_trail\.dart)'; then
     step "Flutter: карта сортировок" flutter dart tool/sync_sorting_trail.dart --check
   fi
-  if has '^flutter/(assets/(levels/language-trail|vocab/language-trail-levels)\.json|tool/sync_language_trail)'; then
-    step "Flutter: карта языковой тропы" flutter node tool/sync_language_trail.mjs --check
-    step "Flutter: генератор языковой тропы" flutter node --test tool/sync_language_trail.test.mjs
+  if has '^flutter/(lib/shell/trail/generator\.dart|assets/(levels/language-trail|vocab/(language-trail-levels|translation-vocab|lang-names))\.json|tool/(sync_language_trail|language_trail_inventory))'; then
+    step "Flutter: источники языковой тропы" flutter node --test tool/language_trail_inventory.test.mjs
+    step "Flutter: карта языковой тропы" flutter dart tool/sync_language_trail.dart --check
   fi
   if has '^flutter/(lib/(games|shell)/|assets/levels/[^/]+-(trail|ladder-transit)\.json|test/(attention_[^/]*|span_grid_trail|spatial_(rotation|tatham|hub)_trail[^/]*|trail_shell_outcomes|language_trail|level_transition[^/]*|sudoku_resume|arcade_announcer|level_result|shared_outcome_policy|victory_style)_test\.dart|tool/check_trail_gamification\.sh)'; then
     step "Flutter: общие итоги и переходы троп" flutter bash tool/check_trail_gamification.sh

@@ -10,6 +10,7 @@ void syncTrailManifest(
   List<String> args, {
   required String asset,
   required String Function(List<TrailRow>) render,
+  String listKey = 'steps',
 }) {
   if (args.length != 1 || !['--write', '--check'].contains(args.single)) {
     stderr.writeln(
@@ -28,10 +29,10 @@ void syncTrailManifest(
       final manifest = jsonDecode(previous);
       if (manifest is! Map ||
           manifest['version'] != 1 ||
-          manifest['steps'] is! List) {
+          manifest[listKey] is! List) {
         throw const FormatException('Unknown trail manifest version');
       }
-      published = (manifest['steps'] as List).cast<TrailRow>();
+      published = (manifest[listKey] as List).cast<TrailRow>();
     }
     final next = render(published);
     if (next == previous) return;

@@ -74,17 +74,16 @@ jobs:
       - name: Изолированные проверки облачного backend и коррекции уровней
         working-directory: .
         run: node --test scripts/cloud-support/build-defines.test.mjs scripts/cloud-support/sudoku-correction.test.mjs supabase/functions/ecosystem-account-delete/handler.test.mjs
-      - name: Карта языковых уровней
-        working-directory: .
-        run: |
-          node flutter/tool/sync_language_trail.mjs --check
-          node --test flutter/tool/sync_language_trail.test.mjs
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.5
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Карта языковых уровней
+        run: |
+          node --test tool/language_trail_inventory.test.mjs
+          dart tool/sync_language_trail.dart --check
 
       # 🔴 ДВИЖОК ТЭТХЭМА СОБИРАЕТСЯ ЗДЕСЬ, ИНАЧЕ ТРИ ПРОБЫ ПАДАЮТ НА CI.
       #

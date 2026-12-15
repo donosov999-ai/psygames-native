@@ -25,6 +25,27 @@ class TrailGenerator<T> {
   final int blockSize;
   final TrailAllocation allocation;
 
+  /// Some authored courses put a newly curated exercise between two existing
+  /// ones. Validate published identities first, then require the old relative
+  /// order to survive the sort. Active attempts are addressed by task ID.
+  List<T> generateRanked(
+    List<List<T>> sources, {
+    required int Function(T a, T b) compare,
+    List<T> published = const [],
+  }) {
+    final result = generate(sources, published: published).toList()
+      ..sort(compare);
+    final oldIds = published.map(idOf).toSet();
+    var index = 0;
+    for (final task in result) {
+      final id = idOf(task);
+      if (oldIds.contains(id) && id != idOf(published[index++])) {
+        throw StateError('Ranking would move published trail task: $id');
+      }
+    }
+    return List.unmodifiable(result);
+  }
+
   List<T> generate(
     List<List<T>> sources, {
     List<T> published = const [],
