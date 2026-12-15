@@ -12,6 +12,7 @@ import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/resume_store.dart';
@@ -130,10 +131,10 @@ void main() {
       await state.set(_spanLevel, '${index + 1}');
       await tester.pumpWidget(MaterialApp(home: SpanTrailScreen(state: state)));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('${L.t('level')} ${index + 2} ·'),
-        findsOneWidget,
-      );
+      final map = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+      expect(map.current, index + 2);
+      expect(map.stars[index + 1], 2);
+      expect(find.byKey(const Key('span-trail-start')), findsOneWidget);
     },
   );
 
