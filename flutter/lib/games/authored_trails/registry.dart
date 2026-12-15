@@ -10,6 +10,7 @@ import '../../shell/l10n.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail/generator.dart';
+import '../../shell/trail/credit_service.dart';
 import '../chess_blind/screen.dart';
 import '../chess_trail/source.dart';
 import '../counting_trail/guest.dart' as count_guest;
@@ -24,6 +25,7 @@ import '../search_trail/guest.dart' as search_guest;
 import '../search_trail/plan.dart' as search_plan;
 import '../solitaire_chess/screen.dart';
 import '../sorting_hub/trail_task.dart';
+import '../sorting_hub/trail_credit.dart';
 
 /// Existing beta flag remains an explicit rollback switch. Native builds
 /// include the hub cards unless the build explicitly opts out.
@@ -61,6 +63,7 @@ enum HubTrailKind {
       relaxation => L.t('relaxationGroup'),
       languages => L.t('languagesGroup'),
     }, load: load,
+    loadCredit: this == sorting ? sortingCreditService : null,
   );
 
   Future<List<AuthoredTrailStep>> load() async => switch (this) {
@@ -77,9 +80,20 @@ enum HubTrailKind {
     sorting => [
       for (final task in SortingTrailTask.decode(await _text('assets/levels/sorting-trail-candidate.json')))
         AuthoredTrailStep(task.taskId, _label(task.route),
-            (context, state, host) => LevelTransition.play(
-              context, state: state, host: host, step: task.transit, buildGuest: task.buildGuest,
-            )),
+            (context, state, host) async {
+              TrailGuestCredit? credit;
+              try {
+                credit = (await sortingCreditService(state))
+                    .guest(sortingCreditHub, task.taskId);
+              } catch (error) {
+                debugPrint('Sorting credit not ready: ${error.runtimeType}');
+              }
+              if (!context.mounted) return TransitOutcome.left;
+              return LevelTransition.play(
+                context, state: state, host: host, step: task.transit,
+                buildGuest: task.buildGuest, credit: credit,
+              );
+            }),
     ],
     chess => await _chess(),
     mnemonics => _standard('lib/games/mnemonics_trail/catalog.json'),

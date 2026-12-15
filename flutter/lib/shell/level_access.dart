@@ -38,14 +38,17 @@ abstract final class TrailStepAccess {
     Map<String, int> stars, {
     String? activeId,
     int after = -1,
+    bool Function(String id)? hasUnfinishedAttempt,
   }) {
     if (activeId != null) {
       final active = ids.indexOf(activeId);
       if (active >= 0) return active;
     }
-    final forward = ids.indexWhere((id) => (stars[id] ?? 0) == 0, after + 1);
+    bool unfinished(String id) =>
+        (stars[id] ?? 0) == 0 || (hasUnfinishedAttempt?.call(id) ?? false);
+    final forward = ids.indexWhere(unfinished, after + 1);
     if (forward >= 0 || after < 0) return forward;
-    return ids.indexWhere((id) => (stars[id] ?? 0) == 0);
+    return ids.indexWhere(unfinished);
   }
 
   static bool canOpen(

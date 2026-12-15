@@ -112,6 +112,9 @@ class TrailCreditLedger {
   Map<String, int> stars(String profile, String hub) =>
       Map.unmodifiable(_load(storageKey(profile, hub)).stars);
 
+  bool hasSourceVictory(String profile, TrailSourceKey source) =>
+      (_loadSourceStars(profile, source)[_sourceTaskId(source)] ?? 0) > 0;
+
   /// Exact source victories outlive the set of loaded hub screens. A hub
   /// registered tomorrow can project a victory already confirmed today.
   Map<String, int> sourceStarsByTask(

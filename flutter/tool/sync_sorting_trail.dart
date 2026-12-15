@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
-
+// ignore: avoid_relative_lib_imports
+import '../lib/games/sorting_hub/trail_source_credit.dart';
 // ignore: avoid_relative_lib_imports
 import '../lib/shell/trail/generator.dart';
 import 'sync_trail_manifest.dart';
@@ -30,35 +30,6 @@ const _intro = [
 Set<String> get sortingCatalogFiles => {
   for (final (_, file, _) in _tracks) file,
 };
-
-// Preserve the previously published SHA-256 (sorted object keys as in the
-// old generator; integer JSON values have no trailing decimal point).
-Object? _canonical(Object? value) {
-  if (value is List) return value.map(_canonical).toList(growable: false);
-  if (value is Map<String, Object?>) {
-    int? index(String key) {
-      final n = int.tryParse(key);
-      return n != null && n >= 0 && n < 0xffffffff && '$n' == key ? n : null;
-    }
-
-    final keys = value.keys.toList()
-      ..sort((a, b) {
-        final i = index(a);
-        final j = index(b);
-        if (i != null && j != null) return i.compareTo(j);
-        if (i != null) return -1;
-        if (j != null) return 1;
-        return a.compareTo(b);
-      });
-    return {for (final key in keys) key: _canonical(value[key])};
-  }
-  if (value is double &&
-      value == value.roundToDouble() &&
-      value.abs() <= 9007199254740991) {
-    return value.toInt();
-  }
-  return value;
-}
 
 bool _nonEmpty(Object? value) => value is List && value.isNotEmpty;
 
@@ -132,9 +103,7 @@ List<TrailRow> sortingTrailRows(
         'route': route,
         'gameLevel': level,
         'params': params,
-        'boardSha256': sha256
-            .convert(utf8.encode(jsonEncode(_canonical(board))))
-            .toString(),
+        'boardSha256': sortingBoardFingerprint(board),
       });
     }
     sources.add(queue);
@@ -144,7 +113,7 @@ List<TrailRow> sortingTrailRows(
   }
   return TrailGenerator<TrailRow>(
     idOf: (row) => row['taskId'] as String,
-    identityOf: (row) => _canonical(row)!,
+    identityOf: (row) => canonicalSortingBoard(row)!,
     blockSize: 1,
     allocation: TrailAllocation.roundRobinBySourcePosition,
   ).generate(sources, published: published, opening: _intro);

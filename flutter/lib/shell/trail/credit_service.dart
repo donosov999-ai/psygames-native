@@ -86,6 +86,9 @@ class TrailCreditService {
   Future<void> recover(String hub, String profile) =>
       _ledger.recover(profile, hub);
 
+  bool hasSourceVictory(String profile, TrailSourceKey source) =>
+      _ledger.hasSourceVictory(profile, source);
+
   Map<String, int> stars(String hub, String profile) {
     final recorded = {..._ledger.stars(profile, hub)};
     final sources = _ledger.sourceStarsByTask(

@@ -15,6 +15,8 @@ import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import 'puzzle.dart';
 import '../../shell/shared_state.dart';
+import '../sorting_hub/trail_credit.dart';
+import '../sorting_hub/trail_source_credit.dart';
 import 'board.dart';
 import 'level_bank.dart';
 import 'model.dart';
@@ -100,6 +102,12 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   int _errors = 0;
   bool _won = false;
   int _deal = 0;
+  late final _creditProfile = widget.state.activeProfile;
+  SortingTrailBank? get _creditBank => switch ((widget.gameId, widget.skin)) {
+    ('water_sort', TubeSkin.water) => SortingTrailBank.water,
+    ('ball_sort', TubeSkin.balls) => SortingTrailBank.balls,
+    _ => null,
+  };
   bool _nextPending = false;
   Future<bool>? _resultFuture;
   String? _refusal;
@@ -110,7 +118,7 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   void initState() {
     super.initState();
     watchAuthoredAttempt(widget.state);
-    _ladder = LevelLadder(gameId: widget.gameId, store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(gameId: widget.gameId, store: SharedLevelStore(widget.state, profile: _creditProfile));
     _boot();
   }
 
@@ -128,6 +136,7 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   Future<void> _boot() async {
     final assets = await loadTubeLevelBank();
     await _ladder.load();
+    await recoverSortingPersonalLevel(widget.state, _creditProfile, _creditBank, _ladder);
     if (!mounted) return;
     setState(() {
       _palette = assets.palette;
@@ -215,7 +224,12 @@ class _SortTubesScreenState extends State<SortTubesScreen>
     setState(() => _nextPending = true);
     try {
       // Undo may review the same board; only _start creates a fresh claim.
-      final counted = await (_resultFuture ??= _ladder.win());
+      final counted = await (_resultFuture ??= _ladder.win(
+        onConfirmedVictory: captureSortingVictory(
+          context, state: widget.state, profile: _creditProfile,
+          bank: _creditBank, actualLevel: _level!.level,
+        ),
+      ));
       if (!mounted || deal != _deal || !_won) return;
       clearAuthoredAttempt();
       final mayContinue = await LevelResult.presentSavedBoardWin(

@@ -1,3 +1,40 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
+String sortingBoardFingerprint(Object value) => sha256
+    .convert(utf8.encode(jsonEncode(canonicalSortingBoard(value))))
+    .toString();
+
+/// Preserve the published fingerprint, including JS integer-key order.
+Object? canonicalSortingBoard(Object? value) {
+  if (value is List) {
+    return value.map(canonicalSortingBoard).toList(growable: false);
+  }
+  if (value is Map<String, Object?>) {
+    int? index(String key) {
+      final n = int.tryParse(key);
+      return n != null && n >= 0 && n < 0xffffffff && '$n' == key ? n : null;
+    }
+
+    final keys = value.keys.toList()
+      ..sort((a, b) {
+        final i = index(a), j = index(b);
+        if (i != null && j != null) return i.compareTo(j);
+        if (i != null) return -1;
+        if (j != null) return 1;
+        return a.compareTo(b);
+      });
+    return {for (final key in keys) key: canonicalSortingBoard(value[key])};
+  }
+  if (value is double &&
+      value == value.roundToDouble() &&
+      value.abs() <= 9007199254740991) {
+    return value.toInt();
+  }
+  return value;
+}
+
 /// Sorting's source identity, for the shared trail generator and credit API.
 /// A level number identifies a stock row only within a mode and version.
 typedef SortingStockRef = ({
