@@ -475,6 +475,146 @@
       "gameLevel": 33,
       "rules": "6|19|15|3|3|1.0",
       "seed": "/games/find-differences/level/33"
+    },
+    {
+      "taskId": "schulte/intro-3",
+      "route": "/games/schulte",
+      "gameLevel": 1,
+      "rules": "schulte-classic-v1|latin|3|ContentMode.numbers|Direction.forward|false|false|false|1",
+      "seed": "schulte/intro-3"
+    },
+    {
+      "taskId": "schulte/intro-4",
+      "route": "/games/schulte",
+      "gameLevel": 1,
+      "rules": "schulte-classic-v1|latin|4|ContentMode.numbers|Direction.forward|false|false|false|1",
+      "seed": "schulte/intro-4"
+    },
+    {
+      "taskId": "/games/schulte/level/1",
+      "route": "/games/schulte",
+      "gameLevel": 1,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.numbers|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/1"
+    },
+    {
+      "taskId": "/games/schulte/level/2",
+      "route": "/games/schulte",
+      "gameLevel": 2,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.numbers|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/2"
+    },
+    {
+      "taskId": "/games/schulte/level/3",
+      "route": "/games/schulte",
+      "gameLevel": 3,
+      "rules": "schulte-classic-v1|latin|7|ContentMode.numbers|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/3"
+    },
+    {
+      "taskId": "/games/schulte/level/4",
+      "route": "/games/schulte",
+      "gameLevel": 4,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.numbers|Direction.backward|false|false|false|1",
+      "seed": "/games/schulte/level/4"
+    },
+    {
+      "taskId": "/games/schulte/level/5",
+      "route": "/games/schulte",
+      "gameLevel": 5,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.numbers|Direction.backward|false|false|false|1",
+      "seed": "/games/schulte/level/5"
+    },
+    {
+      "taskId": "/games/schulte/level/6",
+      "route": "/games/schulte",
+      "gameLevel": 6,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.letters|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/6"
+    },
+    {
+      "taskId": "/games/schulte/level/7",
+      "route": "/games/schulte",
+      "gameLevel": 7,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.letters|Direction.backward|false|false|false|1",
+      "seed": "/games/schulte/level/7"
+    },
+    {
+      "taskId": "/games/schulte/level/8",
+      "route": "/games/schulte",
+      "gameLevel": 8,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.numbers|Direction.forward|true|false|false|1",
+      "seed": "/games/schulte/level/8"
+    },
+    {
+      "taskId": "/games/schulte/level/9",
+      "route": "/games/schulte",
+      "gameLevel": 9,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.numbers|Direction.forward|true|false|false|1",
+      "seed": "/games/schulte/level/9"
+    },
+    {
+      "taskId": "/games/schulte/level/10",
+      "route": "/games/schulte",
+      "gameLevel": 10,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.letters|Direction.forward|true|false|false|1",
+      "seed": "/games/schulte/level/10"
+    },
+    {
+      "taskId": "/games/schulte/level/11",
+      "route": "/games/schulte",
+      "gameLevel": 11,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.letters|Direction.backward|true|false|false|1",
+      "seed": "/games/schulte/level/11"
+    },
+    {
+      "taskId": "/games/schulte/level/12",
+      "route": "/games/schulte",
+      "gameLevel": 12,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.mixed|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/12"
+    },
+    {
+      "taskId": "/games/schulte/level/13",
+      "route": "/games/schulte",
+      "gameLevel": 13,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.mixed|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/13"
+    },
+    {
+      "taskId": "/games/schulte/level/14",
+      "route": "/games/schulte",
+      "gameLevel": 14,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.mixed|Direction.forward|true|false|false|1",
+      "seed": "/games/schulte/level/14"
+    },
+    {
+      "taskId": "/games/schulte/level/15",
+      "route": "/games/schulte",
+      "gameLevel": 15,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.mixed|Direction.forward|true|false|false|1",
+      "seed": "/games/schulte/level/15"
+    },
+    {
+      "taskId": "/games/schulte/level/16",
+      "route": "/games/schulte",
+      "gameLevel": 16,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.mixed|Direction.forward|false|true|false|1",
+      "seed": "/games/schulte/level/16"
+    },
+    {
+      "taskId": "/games/schulte/level/17",
+      "route": "/games/schulte",
+      "gameLevel": 17,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.mixed|Direction.forward|true|true|false|1",
+      "seed": "/games/schulte/level/17"
+    },
+    {
+      "taskId": "/games/schulte/level/18",
+      "route": "/games/schulte",
+      "gameLevel": 18,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.mixed|Direction.forward|true|true|true|1",
+      "seed": "/games/schulte/level/18"
     }
   ]
 }

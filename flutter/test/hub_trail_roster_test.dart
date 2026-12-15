@@ -1,0 +1,118 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
+import 'package:psygames_flutter/games/search_trail/plan.dart' as search_plan;
+import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/hub_roster.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'every native hub defaults to all real game cards except runners',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': 'nzt48',
+      });
+      final state = await SharedState.open();
+      final catalog = await HubCardRoster.loadCatalog();
+      final hubs = (catalog['hubs'] as Map).keys.cast<String>();
+      expect(hubs, hasLength(13));
+      final excluded = <String>{};
+      for (final hub in hubs) {
+        final displayed = HubCardRoster(state, hub).resolve(catalog).cards;
+        final roster = HubTrailRoster(displayed, trailRoute: '/unused');
+        final displayRoutes = displayed.map((card) => card.route).toSet();
+        final missing = displayRoutes.difference(roster.routes);
+        excluded.addAll(missing);
+        expect(roster.defaultGames, roster.routes, reason: hub);
+        expect(roster.routes, isNotEmpty, reason: hub);
+      }
+      expect(excluded, {
+        '/games/number-run',
+        '/games/search-runner',
+        '/warmup-night',
+      });
+    },
+  );
+
+  test(
+    'Search includes Schulte and treats missing guests as gaps, not exclusions',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': 'nzt48',
+      });
+      final state = await SharedState.open();
+      final catalog = await HubCardRoster.loadCatalog();
+      final search = HubCardRoster(
+        state,
+        '/games/search-hub',
+      ).resolve(catalog).cards;
+      const monsters = (id: 'monster-traits', label: 'Монстры');
+      final roster = HubTrailRoster(
+        search,
+        trailRoute: '/games/search-trail',
+        displayGroups: const {
+          '/games/monster-traits': monsters,
+          '/games/monster-traits?mode=missing': monsters,
+        },
+      );
+      expect(roster.routes, hasLength(15));
+      expect(roster.games, hasLength(14));
+      expect(roster.defaultGames, contains('/games/schulte'));
+      expect(roster.defaultGames, isNot(contains('/games/search-runner')));
+      expect(roster.gameOf('/games/monster-traits?mode=missing'), monsters.id);
+      final uncovered = roster.uncoveredBy(search_plan.sources.keys);
+      expect(uncovered, hasLength(11));
+      expect(uncovered, contains('/games/mahjong'));
+      expect(uncovered, isNot(contains('/games/schulte')));
+    },
+  );
+
+  test(
+    'the trail cannot contain itself; genuine adjacent modes are retained',
+    () {
+      HubCard card(String route) => HubCard(
+        route: route,
+        icon: 'grid',
+        nameKey: '',
+        descKey: '',
+        type: null,
+      );
+      final roster = HubTrailRoster([
+        card('/games/sudoku'),
+        card('/games/sudoku?mode=towers'),
+        card('/games/sudoku-classic'),
+        card('/games/number-run?mode=timed'),
+      ], trailRoute: '/games/sudoku');
+      expect(roster.defaultGames, {
+        '/games/sudoku?mode=towers',
+        '/games/sudoku-classic',
+      });
+    },
+  );
+  test(
+    'Sudoku uses the actual injected classic card, not its pinned trail',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      final catalog = await HubCardRoster.loadCatalog();
+      final cards = HubCardRoster(state, '/games/sudoku-hub')
+          .resolve(
+            catalog,
+            pinned: sudokuTrailCard,
+            additional: const [classicalSudokuCard],
+          )
+          .cards;
+      expect(cards.first, sudokuTrailCard);
+      expect(
+        cards.where((card) => card.route == sudokuTrailCard.route),
+        hasLength(1),
+      );
+      final roster = HubTrailRoster(cards, trailRoute: sudokuTrailCard.route);
+      expect(roster.defaultGames, contains(classicalSudokuCard.route));
+      expect(roster.defaultGames, isNot(contains(sudokuTrailCard.route)));
+    },
+  );
+}

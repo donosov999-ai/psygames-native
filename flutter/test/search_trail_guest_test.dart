@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
+import 'package:psygames_flutter/games/schulte/trail_table.dart';
 import 'package:psygames_flutter/games/search_trail/guest.dart';
 import 'package:psygames_flutter/games/search_trail/plan.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
@@ -17,6 +19,7 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 import 'package:psygames_flutter/shell/trail_step_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -113,6 +116,184 @@ Object firstFrame(WidgetTester tester) =>
     glyphs(tester).map((g) => g.shape).toList();
 
 void main() {
+  testWidgets(
+    'Schulte from Search restores taps, retries and advances with Synapse',
+    (t) async {
+      const kind = HubTrailKind.search;
+      const profile = 'nzt48';
+      final table = SchulteTrailTable.all.first;
+      final seeded = table.deal();
+      final published = readTrail(File(trailAsset).readAsStringSync());
+      final imported = <String, int>{
+        for (final step in published.takeWhile(
+          (step) => step.taskId != table.id,
+        ))
+          step.taskId: 3,
+      };
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': profile,
+        'psygames_schulte_table_level_nzt48': '8',
+        'psygames_schulte_table_stars_nzt48': '{"7":3}',
+        AuthoredTrailProgress.key(profile, kind.host): jsonEncode(imported),
+      });
+      final state = await SharedState.open();
+      await L.load('ru');
+      useFakeGameClock(t);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      final effects = LevelResult.effects;
+      LevelResult.effects = true;
+      addTearDown(() {
+        GamePreset.clear();
+        LevelResult.effects = effects;
+      });
+      final navKey = GlobalKey<NavigatorState>();
+      await t.pumpWidget(
+        MaterialApp(navigatorKey: navKey, home: const Scaffold()),
+      );
+      final nav = navKey.currentState!;
+      Future<void> ready(Finder finder) async {
+        await t.runAsync(() async {
+          for (var i = 0; i < 60 && finder.evaluate().isEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+            await t.pump(const Duration(milliseconds: 25));
+          }
+        });
+        expect(finder, findsOneWidget);
+      }
+
+      Finder cell(int index) => find.byKey(Key('клетка$index'));
+      Finder label(int index) =>
+          find.descendant(of: cell(index), matching: find.byType(Text));
+      Future<void> play(int target) async {
+        await t.tap(cell(seeded.items.indexOf(target)));
+        await t.pump();
+      }
+
+      final navChoice = nav.push<HubCardTap>(
+        MaterialPageRoute(
+          builder: (_) => HybridApp.native['/games/search-hub']!(state),
+        ),
+      );
+      final card = find.byKey(ValueKey('hub-card-${kind.route}'));
+      await ready(card);
+      await t.pumpAndSettle();
+      await t.tap(card);
+      await t.pumpAndSettle();
+      final chosen = (await navChoice)!.route;
+      expect(chosen, kind.route);
+      nav.push<void>(
+        MaterialPageRoute(builder: (_) => HybridApp.native[chosen]!(state)),
+      );
+      final start = find.byKey(const Key('authored-trail-start'));
+      final preview = find.byKey(
+        ValueKey('hub-trail-preview-task-${table.id}'),
+      );
+      await ready(preview);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('schulte-preview-cell-8')), findsOneWidget);
+      expect(cell(0), findsNothing);
+
+      Future<void> begin() async {
+        await t.tap(start);
+        await t.pump();
+        await ready(cell(0));
+        await t.pump(const Duration(milliseconds: 450));
+        expect(GamePreset.str('trailTask'), table.id);
+        expect(t.widget<Text>(label(0)).data, '${seeded.items[0]}');
+      }
+
+      final saved = TrailCheckpoint.forTask(
+        state,
+        profile: profile,
+        host: kind.host,
+        id: table.id,
+      );
+      await begin();
+      await t.pump(const Duration(milliseconds: 900));
+      await play(1);
+      final elapsed = saved.read()!['elapsedMs'] as int;
+      expect(elapsed, greaterThan(0));
+      nav.pop();
+      await t.pumpAndSettle();
+      await ready(preview);
+      await begin();
+      expect(saved.read()!['moves'], [seeded.items.indexOf(1)]);
+      expect(saved.read()!['elapsedMs'], greaterThanOrEqualTo(elapsed));
+      final goal = find.byKey(const Key('цель'));
+      expect(t.widget<Text>(goal).data, contains('2'));
+
+      for (var miss = 0; miss < 3; miss++) {
+        await play(1);
+      }
+      for (var target = 2; target <= 9; target++) {
+        await play(target);
+      }
+      final result = find.byType(LevelResult);
+      await ready(result);
+      for (
+        var i = 0;
+        i < 15 && t.widget<LevelResult>(result).report?.goalMet == null;
+        i++
+      ) {
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      expect(t.widget<LevelResult>(result).report?.goalMet, isFalse);
+      expect(AuthoredTrailProgress.read(state, profile, kind.host), imported);
+      expect(saved.read(), isNull);
+      final retry = find.byKey(const Key('level-result-next')).hitTestable();
+      await ready(retry);
+      final failedRun = GamePreset.str('ladderRun');
+      await t.tap(retry);
+      for (var frame = 0; frame < 40; frame++) {
+        await t.pump(const Duration(milliseconds: 40));
+        if (GamePreset.str('ladderRun') != failedRun &&
+            result.evaluate().isEmpty &&
+            cell(0).evaluate().length == 1) {
+          break;
+        }
+      }
+      expect(result, findsNothing);
+      expect(GamePreset.str('ladderRun'), isNot(failedRun));
+      await ready(cell(0));
+      expect(GamePreset.str('trailTask'), table.id);
+      expect(t.widget<Text>(label(0)).data, '${seeded.items[0]}');
+      expect(t.widget<Text>(goal).data, contains('1'));
+
+      for (var target = 1; target <= 9; target++) {
+        await play(target);
+      }
+      await ready(result);
+      for (
+        var i = 0;
+        i < 15 && t.widget<LevelResult>(result).report?.goalMet == null;
+        i++
+      ) {
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      expect(t.widget<LevelResult>(result).report?.goalMet, isTrue);
+      await t.pump(LevelTransition.closeDelay);
+      final cat = find.byKey(const Key('level-map-synapse'));
+      await ready(cat);
+      final before = t.getCenter(cat);
+      await t.pump(VictoryTrailTiming.departure);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(t.getCenter(cat), isNot(before));
+      for (var frame = 0; frame < 50 && cat.evaluate().isNotEmpty; frame++) {
+        await t.pump(const Duration(milliseconds: 80));
+      }
+      await ready(cell(15));
+      expect(GamePreset.str('trailTask'), SchulteTrailTable.all[1].id);
+      expect(
+        AuthoredTrailProgress.read(state, profile, kind.host)[table.id],
+        3,
+      );
+      expect(state.get('psygames_schulte_table_level_nzt48'), '8');
+      expect(state.get('psygames_schulte_table_stars_nzt48'), '{"7":3}');
+    },
+  );
+
   for (final returning in [false, true]) {
     testWidgets(
       'Pinned Search retries, auto-plays three wins and reopens (returning=$returning)',

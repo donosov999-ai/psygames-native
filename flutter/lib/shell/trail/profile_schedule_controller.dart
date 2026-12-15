@@ -48,7 +48,9 @@ class TrailProfileScheduleController<T> {
       catalog: catalog,
       idOf: idOf,
       gameOf: gameOf,
-      eligibleGames: games.map((game) => game.id),
+      // Hub cards can move when recommendations change. Default rotation
+      // keeps the authored order of first appearances, not card sort order.
+      eligibleGames: {for (final task in catalog) gameOf(task)},
       defaultGames: defaultGames,
       selectedGames: value.selectedGames,
       protectedPrefix: value.protectedPrefix,

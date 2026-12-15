@@ -4,6 +4,7 @@ import 'dart:math' show Random, min;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/aux_action.dart';
@@ -31,6 +32,7 @@ import 'progression_store.dart';
 import 'progression_text.dart';
 import 'progression_widgets.dart';
 import 'series_screen.dart';
+import 'trail_table.dart';
 
 /// «Таблица Шульте» на общем каркасе — первая перенесённая тап-игра раздела.
 ///
@@ -43,9 +45,10 @@ import 'series_screen.dart';
 /// при каждой правке шапки: любой новый ряд счётчиков уводил нижний ряд клеток
 /// за экран. Здесь высота приходит из `field: (context, h)`.
 class SchulteScreen extends StatefulWidget {
-  const SchulteScreen({super.key, required this.state});
+  const SchulteScreen({super.key, required this.state, this.trailTable});
 
   final SharedState state;
+  final SchulteTrailTable? trailTable;
 
   @override
   State<SchulteScreen> createState() => _SchulteScreenState();
@@ -124,7 +127,8 @@ enum _Phase { ready, playing, done }
 
 enum _SchulteMode { levels, free, speed }
 
-class _SchulteScreenState extends State<SchulteScreen> {
+class _SchulteScreenState extends State<SchulteScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<SchulteScreen> {
   late final _answerFeedback = AnswerFeedback(
     widget.state,
     adapter: const ContinuousAnswerFeedbackAdapter(),
@@ -142,6 +146,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
   SchulteGame? _sample;
   late final SessionLaunch _sessionLaunch;
   SchulteGame? _game;
+  final _trailMoves = <int>[];
 
   /// «Свободно» (веб `playMode == 'free'`): ручные настройки, лестница стоит. По умолчанию — «Уровни».
   _SchulteMode _mode = _SchulteMode.levels;
@@ -201,6 +206,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
       maxLevel: 999 - progressionFirstLevel + 1,
     );
     _sessionLaunch = SessionLaunch.capture();
+    if (widget.trailTable != null) watchAuthoredAttempt(widget.state);
     _cfg = SchulteFreeConfig(script: _langScript);
     _boot();
   }
@@ -222,7 +228,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
     if (!mounted) return;
     setState(_reset);
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (!showPersonalGameHome(true)) _start();
+    if (!showPersonalGameHome(true)) _start(restoreTrail: true);
   }
 
   /// Письменность по умолчанию, как в вебе: у русского языка — кириллица, иначе латиница
@@ -278,8 +284,9 @@ class _SchulteScreenState extends State<SchulteScreen> {
       rnd: random,
       multi: definition == null ? null : SequenceBoard(definition, random),
     );
-    _game = deal(Random());
-    _sample = !GamePreset.isPreset
+    _game = widget.trailTable?.deal() ?? deal(Random());
+    _trailMoves.clear();
+    _sample = !GamePreset.isPreset && widget.trailTable == null
         ? deal(Random(_previewRandom.nextInt(1 << 30)))
         : null;
     // Таблица шага — не таблица уровня: лимит времени уровня к ней не относится (у веба его нет).
@@ -383,25 +390,47 @@ class _SchulteScreenState extends State<SchulteScreen> {
     _introOpen = false;
   }
 
-  void _start() {
+  @override
+  Map<String, Object?>? authoredSnapshot() {
+    final table = widget.trailTable;
+    if (table == null || _phase != _Phase.playing) return null;
+    return {
+      'rules': table.rules,
+      'moves': List<int>.of(_trailMoves),
+      'elapsedMs': _elapsedMs,
+    };
+  }
+
+  void _start({bool restoreTrail = false}) {
     if (_phase != _Phase.ready) return;
+    final restored = restoreTrail
+        ? widget.trailTable?.restore(savedAuthoredAttempt)
+        : null;
+    if (restored != null) {
+      _game = restored.board;
+      _trailMoves.addAll(restored.moves);
+    }
     final g = _game!;
+    final elapsed = restored?.elapsedMs ?? 0;
     _ladder.startIndependentAttempt();
     setState(() {
       _phase = _Phase.playing;
-      _ruleRevealed = !g.params.surpriseStart;
+      _elapsed = Duration(milliseconds: elapsed);
+      _ruleRevealed = !g.params.surpriseStart ||
+          elapsed >= _ruleRevealDelay.inMilliseconds;
     });
-    _startedAt = gameNow();
+    _startedAt = gameNow() - elapsed;
     _frozenMs = 0;
     _ticker = gameInterval(const Duration(milliseconds: 100), () {
       if (!mounted) return;
       setState(() => _elapsed = Duration(milliseconds: _elapsedMs));
       if (!_inTime) _timeUp();
     });
-    if (!g.params.surpriseStart) return;
+    saveAuthoredAttempt();
+    if (_ruleRevealed) return;
     // Правило объявляется ПОСЛЕ показа поля: полторы секунды — столько, чтобы
     // взгляд успел пробежать таблицу и не успел построить план.
-    _reveal = gameTimeout(_ruleRevealDelay, () {
+    _reveal = gameTimeout(_ruleRevealDelay - Duration(milliseconds: elapsed), () {
       if (!mounted) return;
       setState(() => _ruleRevealed = true);
     });
@@ -417,7 +446,13 @@ class _SchulteScreenState extends State<SchulteScreen> {
       _answerFeedback.show('answer', right ? 'answer' : null, right: right),
     );
     setState(() {});
-    if (res != PressResult.finished) return;
+    if (res != PressResult.finished) {
+      if (widget.trailTable != null) {
+        _trailMoves.add(cell);
+        saveAuthoredAttempt();
+      }
+      return;
+    }
     _clockStop();
     _ticker?.cancel();
     if (_isFree) {
@@ -441,6 +476,7 @@ class _SchulteScreenState extends State<SchulteScreen> {
       _timedOut = timedOut;
       _elapsed = Duration(milliseconds: _elapsedMs);
     });
+    clearAuthoredAttempt();
     var counted = false;
     bool? boss;
     if (passed) {
@@ -854,8 +890,8 @@ class _SchulteScreenState extends State<SchulteScreen> {
           : null,
       // «Свободно» — партия не по лестнице: ни карты уровней, ни «проще / сложнее» в паузе (каркас сам
       // убирает их при `levelMap: false`) — выбор двигал бы лестницу, по которой эта партия не идёт.
-      levelMap: !_isFree && !_isSpeed,
-      playLevel: _isFree || _isSpeed
+      levelMap: !_isFree && !_isSpeed && widget.trailTable == null,
+      playLevel: _isFree || _isSpeed || widget.trailTable != null
           ? null
           : (level) async => _restart(level: level),
       // …и карточки правил уровня там не к месту.
@@ -1004,6 +1040,17 @@ class _SchulteScreenState extends State<SchulteScreen> {
       ],
     );
   }
+}
+
+/// The same table renderer as gameplay; no input and no timer on the trail map.
+class SchulteTrailPreview extends StatelessWidget {
+  const SchulteTrailPreview({super.key, required this.table});
+
+  final SchulteTrailTable table;
+
+  @override
+  Widget build(BuildContext context) =>
+      _SchulteBoard(game: table.deal(), preview: true);
 }
 
 /// Фраза целиком на каждое сочетание «что ищем × в каком порядке»: склейка

@@ -6,6 +6,8 @@ import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
 import '../visual_search/screen.dart';
 import '../find_differences/screen.dart';
+import '../schulte/screen.dart';
+import '../schulte/trail_table.dart';
 import '../set_game/screen.dart';
 import 'plan.dart';
 
@@ -32,6 +34,15 @@ Future<TransitOutcome> playStep(
       rnd: createRng(step.taskId),
       trailRounds: step.rounds,
     ),
+    SchulteTrailTable.route => (state) {
+      final table = SchulteTrailTable.byId[step.taskId];
+      if (table == null ||
+          table.level != step.gameLevel ||
+          table.rules != step.rules) {
+        throw StateError('Unrecognized Schulte trail table: ${step.taskId}');
+      }
+      return SchulteScreen(state: state, trailTable: table);
+    },
     _ => throw ArgumentError.value(step.route, 'route'),
   };
   final route = step.route;

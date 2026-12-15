@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'game_shell.dart';
+import 'hub_screen.dart' show HubCardRoster;
 import 'hub_trail_setup.dart';
 import 'l10n.dart';
 import 'level_access.dart';
@@ -11,6 +12,7 @@ import 'level_ladder.dart';
 import 'level_transition.dart';
 import 'shared_state.dart';
 import 'trail/credit_service.dart';
+import 'trail/hub_roster.dart';
 import 'trail/profile_schedule.dart';
 import 'trail/profile_schedule_controller.dart';
 import 'trail/profile_schedule_store.dart';
@@ -34,19 +36,19 @@ class AuthoredTrailStep {
 /// A hub declares playable games and defaults, not its navigation algorithm.
 class AuthoredTrailComposition {
   const AuthoredTrailComposition({
-    required this.games,
-    required this.defaultGames,
-    this.gameOf,
+    required this.hubRoute,
+    required this.trailRoute,
+    this.sourceRoute,
     this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
   });
 
-  final List<TrailSettingsGame> games;
-  final Set<String> defaultGames;
-  final String Function(AuthoredTrailStep)? gameOf;
+  final String hubRoute;
+  final String trailRoute;
+  final String Function(AuthoredTrailStep)? sourceRoute;
   final int? defaultLevelsPerGame;
 
-  String idOfGame(AuthoredTrailStep step) =>
-      gameOf?.call(step) ?? step.preview!.route;
+  String routeOf(AuthoredTrailStep step) =>
+      sourceRoute?.call(step) ?? step.preview!.route;
 }
 
 /// The visible number is a projection of a generated list, not a save key.
@@ -193,14 +195,27 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       }
     }
     if (widget.composition case final composition?) {
+      final catalog = await HubCardRoster.loadCatalog();
+      final roster = HubTrailRoster(
+        HubCardRoster(widget.state, composition.hubRoute).resolve(catalog).cards,
+        trailRoute: composition.trailRoute,
+      );
+      final playable = steps.map(composition.routeOf).toSet();
+      final missing = roster.uncoveredBy(playable);
+      if (missing.isNotEmpty || !roster.routes.containsAll(playable)) {
+        // Profile customizations must not brick the previous published route.
+        // Reject the incomplete editor, not the user's existing play entry.
+        debugPrint('Trail settings cover a different roster: ${widget.host}');
+        return steps;
+      }
       _schedule = TrailProfileScheduleController(
         store: TrailProfileScheduleStore(widget.state, hub: widget.host),
         profile: _profile,
         catalog: steps,
         idOf: (step) => step.id,
-        gameOf: composition.idOfGame,
-        games: composition.games,
-        defaultGames: composition.defaultGames,
+        gameOf: (step) => roster.gameOf(composition.routeOf(step))!,
+        games: roster.games,
+        defaultGames: roster.defaultGames,
         defaultLevelsPerGame: composition.defaultLevelsPerGame,
         legacyReached: () => _legacyReached(steps),
       );

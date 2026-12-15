@@ -27,6 +27,8 @@ import '../languages/trail/course.dart';
 import '../pause/trail_plan.dart';
 import '../scholars_mate/lesson.dart' show ScholarsLessonFrame;
 import '../scholars_mate/screen.dart';
+import '../schulte/screen.dart' show SchulteTrailPreview;
+import '../schulte/trail_table.dart';
 import '../search_trail/guest.dart' as search_guest;
 import '../search_trail/plan.dart' as search_plan;
 import '../solitaire_chess/screen.dart';
@@ -72,13 +74,9 @@ enum HubTrailKind {
     }, load: load,
     composition: this == relaxation
         ? AuthoredTrailComposition(
-            games: [
-              (id: '/games/breathing', label: L.t('breathing')),
-              (id: '/games/eye-gym', label: L.t('eyeGym')),
-              (id: '/games/pause', label: L.t('pause')),
-            ],
-            defaultGames: const {'/games/breathing', '/games/eye-gym', '/games/pause'},
-            gameOf: (step) => Uri.parse(step.preview!.route).path,
+            hubRoute: '/games/relaxation-hub',
+            trailRoute: route,
+            sourceRoute: (step) => Uri.parse(step.preview!.route).path,
           )
         : null,
     loadCredit: switch (this) {
@@ -113,6 +111,8 @@ enum HubTrailKind {
                       fit: BoxFit.scaleDown,
                       child: VisualSearchSetupField(level: step.gameLevel),
                     )
+                  : step.route == SchulteTrailTable.route
+                  ? SchulteTrailPreview(table: SchulteTrailTable.byId[step.taskId]!)
                   : null,
             )),
     ],
@@ -157,6 +157,7 @@ String _label(String route) => switch (route) {
   '/games/visual-search' => L.t('visualSearch'),
   '/games/find-differences' => L.t('findDiff'),
   '/games/set-game' => L.t('setGame'),
+  SchulteTrailTable.route => L.t('schulteTable'),
   '/games/goods-sort' => L.t('goodsSort'),
   '/games/water-sort' => L.t('waterSort'),
   '/games/ball-sort' => L.t('ballSort'),

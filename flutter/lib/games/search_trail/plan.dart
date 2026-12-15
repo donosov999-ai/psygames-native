@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../shell/trail/generator.dart';
 import '../visual_search/model.dart' as visual;
 import '../find_differences/model.dart' as diff;
+import '../schulte/trail_table.dart';
 import '../set_game/model.dart' as set_game;
 
 String visualRules(int level) {
@@ -49,6 +50,10 @@ final sources = <String, List<Step>>{
     set_game.setTimeFloorUntil,
     setRules,
   ),
+  SchulteTrailTable.route: [
+    for (final table in SchulteTrailTable.all)
+      Step(table.id, SchulteTrailTable.route, table.level, table.rules),
+  ],
 };
 
 const opening = [
