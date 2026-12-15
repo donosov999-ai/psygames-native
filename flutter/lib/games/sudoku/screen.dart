@@ -24,6 +24,7 @@ import '../../shell/session_report.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/credit_service.dart';
 import 'generator/contract.dart';
 import 'generator/engine.dart';
 import 'generator/pool.dart';
@@ -47,6 +48,8 @@ import 'roads.dart';
 import 'rules.dart';
 import 'symbols.dart';
 import 'trail_profile.dart';
+import 'trail_credit.dart';
+import 'trail_plan.dart';
 import 'variant_decor.dart';
 
 /// СУДОКУ на общем каркасе — первый экран раздела в переезде на Flutter.
@@ -148,6 +151,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
   SudokuLevels? _levels;
   SudokuLevels? _legacyLevels;
   SudokuTrailProfile? _trailProfile;
+  TrailCreditService? _trailCredit;
+  bool _openingGameStep = false;
   SudokuBoard? _board;
   bool _startedFromSetup = false;
   bool _startingFromSetup = false;
@@ -565,6 +570,16 @@ class _SudokuScreenState extends State<SudokuScreen> {
       }
     }
     final levels = trail?.levels ?? original;
+    TrailCreditService? credit;
+    if (trail != null) {
+      try {
+        credit = await sudokuCreditService(widget.state);
+        await credit.recover(sudokuCreditHub, trail.profile);
+      } catch (error) {
+        // A credit retry must never block opening the underlying trail.
+        debugPrint('Sudoku trail credit not ready: ${error.runtimeType}');
+      }
+    }
     _ladder = _ladderUpTo(levels.lastStep, levels);
     await _ladder.load();
     await WordokuWords.load();
@@ -577,6 +592,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _levels = levels;
       _legacyLevels = original;
       _trailProfile = trail;
+      _trailCredit = credit;
       final savedSkin = widget.state.get(_skinKey);
       _choice = widget.junior && savedSkin == null
           ? const SkinChoice(SudokuSkin.animals)
@@ -1694,7 +1710,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final current = _finiteCurrent;
     final last = _finiteLast;
     if (_ownedLaunch) {
-      if (GamePreset.isTransit) LevelLadder.reportOutcome(true);
+      if (GamePreset.isTransit) {
+        LevelLadder.reportOutcome(true, stars: sudokuStars(_errors), gameId: 'sudoku');
+      }
       return;
     }
     if (current == null || last == null) return;
@@ -1843,13 +1861,48 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// же, что после доски: строка `boss` файла лестницы.
   Future<void> _playGameStep() async {
     final step = _gameStep;
-    if (step == null) return;
-    final played = _ladder.level;
-    final outcome = await LevelTransition.play(context, state: widget.state, host: _ladder, step: step);
-    if (!mounted) return;
-    if (outcome == TransitOutcome.passed) await _bossAfter(played);
-    if (outcome == TransitOutcome.passedAndPaused) _startedFromSetup = false;
-    if (mounted) _deal();
+    if (step == null || _openingGameStep) return;
+    _openingGameStep = true;
+    try {
+      final played = _ladder.level;
+      final trail = _trailProfile;
+      final credit = _trailCredit;
+      if (trail != null &&
+          trail.profile == widget.state.activeProfile &&
+          credit != null &&
+          !_ladder.isReplay &&
+          _resume.peek() == null) {
+        final next = credit.nextTrailPosition(
+          hub: sudokuCreditHub,
+          profile: trail.profile,
+          from: played,
+          last: trail.levels.lastStep,
+          taskIdAt: (position) => _gameStepAt(trail.levels, position)?.taskId,
+          protected: (position) => position <= SudokuTrailPlan.fixedThrough,
+        );
+        if (next != played) {
+          await _ladder.setLevel(next);
+          if (mounted) _deal();
+          return;
+        }
+      }
+      final outcome = await LevelTransition.play(
+        context,
+        state: widget.state,
+        host: _ladder,
+        step: step,
+        credit: step.taskId == null ||
+                trail?.profile != widget.state.activeProfile
+            ? null
+            : credit?.guest(sudokuCreditHub, step.taskId!),
+      );
+      if (!mounted) return;
+      if (outcome == TransitOutcome.passed) await _bossAfter(played);
+      if (outcome == TransitOutcome.passedAndPaused) _startedFromSetup = false;
+      if (mounted) _deal();
+    } finally {
+      _openingGameStep = false;
+    }
   }
 
   /// Название игры ступени — ключ словаря по адресу: «Кошки» и режимы головоломок Тэтхэма.
@@ -2001,7 +2054,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         SideMode.unequal => L.t('sudokuUnequalTitle'),
         SideMode.killer => L.t('sudokuModeKiller'),
         SideMode.free => L.t('sudokuModeFree'),
-        SideMode.classic => L.t('sudoku'),
+        SideMode.classic => L.t('sudokuClassicStandalone'),
         SideMode.animals => L.t('sudokuJuniorTitle'),
       };
 
@@ -2418,9 +2471,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
               GameSetupPreview(
                 key: const Key('sudoku-setup-preview'),
                 art: null,
-                previewHeight: preview?.key == const Key('sudoku-transit-preview')
-                    ? GameSetupPreview.height
-                    : 224,
+                previewHeight: GameSetupPreview.trailHeight,
                 fallback: preview ?? const Icon(Icons.grid_on, size: 56),
               ),
               if (mode != null && mode != SideMode.classic && mode != SideMode.animals && _sideModes!.sizesFor(mode).isNotEmpty)

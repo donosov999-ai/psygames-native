@@ -1,0 +1,9 @@
+[
+  {"task":"/games/stroop|regular|1","game":"stroop","mode":"ink","policy":"trailOnly","reason":"mode_shared_stars_and_fixed_schedule"},
+  {"task":"/games/switching-task|regular|1","game":"switching_task","mode":"mix","policy":"trailOnly","reason":"mode_shared_stars_and_fixed_schedule"},
+  {"task":"/games/inhibition?mode=mixed|regular|1","game":"inhibition","mode":"mixed","policy":"trailOnly","reason":"mode_shared_stars_and_saved_schedule"},
+  {"task":"/games/stop-signal|regular|1","game":"stop_signal","mode":"levels","policy":"trailOnly","reason":"trail_resets_personal_ssd"},
+  {"task":"/games/iowa|regular|1","game":"iowa","mode":"levels_60","policy":"conditionalShared","reason":"requires_certified_length_and_bank_version"},
+  {"task":"/games/roll-and-bank|regular|1","game":"roll_and_bank","mode":"levels","policy":"trailOnly","reason":"saved_die_stream"},
+  {"task":"/games/roll-and-bank|regular|30","game":"roll_and_bank","mode":"levels","policy":"trailOnly","reason":"saved_die_stream"}
+]

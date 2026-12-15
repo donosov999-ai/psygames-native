@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:math';
+import 'dart:math' show Random;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -8,29 +8,48 @@ import '../../shell/authored_hub_trail.dart';
 import '../../shell/hub_screen.dart' show HubCard;
 import '../../shell/l10n.dart';
 import '../../shell/level_transition.dart';
+import '../../shell/setup_scroll.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/generator.dart';
+import '../../shell/trail/credit_service.dart';
+import '../../shell/trail_step_preview.dart';
 import '../chess_blind/screen.dart';
 import '../chess_trail/source.dart';
+import '../counter/model.dart' show counterLevelParams;
+import '../counter/screen.dart' show previewCounterField;
 import '../counting_trail/guest.dart' as count_guest;
 import '../counting_trail/plan.dart' as count_plan;
+import '../counting_trail/trail_credit.dart';
 import '../find_move/screen.dart';
 import '../knights_queens/ladder.dart' show KqMode;
 import '../knights_queens/screen.dart';
+import '../languages/trail/course.dart';
+import '../pause/trail_plan.dart';
+import '../scholars_mate/lesson.dart' show ScholarsLessonFrame;
 import '../scholars_mate/screen.dart';
 import '../search_trail/guest.dart' as search_guest;
 import '../search_trail/plan.dart' as search_plan;
 import '../solitaire_chess/screen.dart';
 import '../sorting_hub/trail_task.dart';
+import '../sorting_hub/trail_credit.dart';
+import '../visual_search/screen.dart' show VisualSearchSetupField;
 
-/// Keep the four candidates out of store builds until their per-game
-/// checkpoints and real-device verification are complete.
-const hubTrailsPreview = bool.fromEnvironment('PSYGAMES_HUB_TRAILS_PREVIEW');
+/// Existing beta flag remains an explicit rollback switch. Native builds
+/// include the hub cards unless the build explicitly opts out.
+const hubTrailsPreview = bool.fromEnvironment(
+  'PSYGAMES_HUB_TRAILS_PREVIEW',
+  defaultValue: true,
+);
 
 enum HubTrailKind {
   counting('/games/counting-trail', 'counting_hub_trail', 'authoredCountingTrail'),
   search('/games/search-trail', 'search_hub_trail', 'authoredSearchTrail'),
   chess('/games/chess-trail', 'chess_hub_trail', 'authoredChessTrail'),
-  sorting('/games/sorting-trail', 'sorting_hub_trail', 'authoredSortingTrail');
+  sorting('/games/sorting-trail', 'sorting_hub_trail', 'authoredSortingTrail'),
+  mnemonics('/games/mnemonics-trail', 'mnemonics_trail', 'mnemonicsGroup'),
+  hearing('/games/hearing-trail', 'hearing_trail', 'hearingGroup'),
+  relaxation('/games/relaxation-trail', 'relaxation_trail', 'relaxationGroup'),
+  languages('/games/languages-trail', 'languages_hub_trail', 'languagesGroup');
 
   const HubTrailKind(this.route, this.host, this.titleKey);
   final String route, host, titleKey;
@@ -46,28 +65,72 @@ enum HubTrailKind {
       search => L.t('authoredSearchTrail'),
       chess => L.t('authoredChessTrail'),
       sorting => L.t('authoredSortingTrail'),
+      mnemonics => L.t('mnemonicsGroup'),
+      hearing => L.t('hearingGroup'),
+      relaxation => L.t('relaxationGroup'),
+      languages => L.t('languagesGroup'),
     }, load: load,
+    loadCredit: switch (this) {
+      sorting => sortingCreditService,
+      counting => countingCreditService,
+      _ => null,
+    },
   );
 
   Future<List<AuthoredTrailStep>> load() async => switch (this) {
     counting => [
       for (final step in count_plan.readTrail(await _text(count_plan.trailAsset)))
         AuthoredTrailStep(step.taskId, _label(step.route),
-            (context, state, host) => count_guest.playStep(context, state, host, step)),
+            (context, state, host) => count_guest.playStep(context, state, host, step),
+            preview: TrailStepPreview(
+              taskId: step.taskId,
+              route: step.route,
+              example: step.route == '/games/counter'
+                  ? previewCounterField(counterLevelParams(step.gameLevel), step.gameLevel)
+                  : null,
+            )),
     ],
     search => [
       for (final step in search_plan.readTrail(await _text(search_plan.trailAsset)))
         AuthoredTrailStep(step.taskId, _label(step.route),
-            (context, state, host) => search_guest.playStep(context, state, host, step)),
+            (context, state, host) => search_guest.playStep(context, state, host, step),
+            preview: TrailStepPreview(
+              taskId: step.taskId,
+              route: step.route,
+              example: step.route == '/games/visual-search'
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: VisualSearchSetupField(level: step.gameLevel),
+                    )
+                  : null,
+            )),
     ],
     sorting => [
       for (final task in SortingTrailTask.decode(await _text('assets/levels/sorting-trail-candidate.json')))
         AuthoredTrailStep(task.taskId, _label(task.route),
-            (context, state, host) => LevelTransition.play(
-              context, state: state, host: host, step: task.transit, buildGuest: task.buildGuest,
-            )),
+            (context, state, host) async {
+              TrailGuestCredit? credit;
+              try {
+                credit = (await sortingCreditService(state))
+                    .guest(sortingCreditHub, task.taskId);
+              } catch (error) {
+                debugPrint('Sorting credit not ready: ${error.runtimeType}');
+              }
+              if (!context.mounted) return TransitOutcome.left;
+              return LevelTransition.play(
+                context, state: state, host: host, step: task.transit,
+                buildGuest: task.buildGuest, credit: credit,
+              );
+            }, preview: TrailStepPreview(taskId: task.taskId, route: task.route)),
     ],
     chess => await _chess(),
+    mnemonics => _standard('lib/games/mnemonics_trail/catalog.json'),
+    hearing => _standard('lib/games/hearing_trail/catalog.json'),
+    relaxation => [
+      for (final step in relaxationTrailPlan())
+        _practiceStep(step.id, step.route, step.level, L.t(step.titleKey)),
+    ],
+    languages => _languages(),
   };
 }
 
@@ -93,8 +156,80 @@ String _label(String route) => switch (route) {
   '/games/knights-queens' => L.t('knightsQueens'),
   '/games/solitaire-chess' => L.t('solitaireChess'),
   '/games/chess-blind' => L.t('chessBlind'),
+  '/games/faces-names' => L.t('facesNames'),
+  '/games/memory-palace' => L.t('memoryPalace'),
+  '/games/phoneme-pairs' => L.t('phonemePairs'),
+  '/games/rhythm-pitch' => L.t('rhythmPitch'),
   _ => throw FormatException('Unknown trail destination: $route'),
 };
+
+AuthoredTrailStep _practiceStep(String id, String route, int level, String label) {
+  final transit = LadderTransit(game: route, gameLevel: level, taskId: id, announce: false);
+  return AuthoredTrailStep(id, label, (context, state, host) => LevelTransition.play(
+    context, state: state, host: host, step: transit,
+  ), preview: TrailStepPreview(taskId: id, route: route));
+}
+
+Future<List<AuthoredTrailStep>> _standard(String asset) async {
+  final map = jsonDecode(await _text(asset)) as Map<String, Object?>;
+  if (map['version'] != 1) {
+    throw const FormatException('Unknown authored trail version');
+  }
+  return [
+    for (final row in (map['steps'] as List).cast<Map<String, Object?>>())
+      _standardStep(row),
+  ];
+}
+
+Future<List<AuthoredTrailStep>> _languages() async {
+  final words = (await LanguageTrailCourse.load()).stages;
+  final hearing = await _standard('lib/games/hearing_trail/catalog.json');
+  return TrailGenerator<AuthoredTrailStep>(
+    idOf: (step) => step.id,
+    identityOf: (step) => step.id,
+    blockSize: 1,
+    allocation: TrailAllocation.roundRobin,
+  ).generate([words.map(_wordStage).toList(), hearing]);
+}
+
+AuthoredTrailStep _wordStage(TrailStage board) => AuthoredTrailStep(
+  'language-course/${board.key}',
+  L.t(board.mode.title),
+  (context, state, host) => LevelTransition.play(
+    context,
+    state: state,
+    host: host,
+    step: LadderTransit(
+      game: '/games/language-trail-board?fixedLanguageTask=${Uri.encodeQueryComponent(board.key)}',
+      taskId: 'language-course/${board.key}',
+    ),
+  ),
+  preview: TrailStepPreview(
+    taskId: 'language-course/${board.key}',
+    route: '/games/${board.mode.id}',
+  ),
+);
+
+AuthoredTrailStep _standardStep(Map<String, Object?> row) {
+  final id = row['id'] as String;
+  final route = row['route'] as String;
+  final level = row['gameLevel'] as int;
+  if (id.isEmpty || level < 1) {
+    throw const FormatException('Invalid authored trail step');
+  }
+  final transit = LadderTransit(game: route, gameLevel: level, taskId: id);
+  return AuthoredTrailStep(
+    id,
+    _label(Uri.parse(route).path),
+    (context, state, host) => LevelTransition.play(
+      context,
+      state: state,
+      host: host,
+      step: transit,
+    ),
+    preview: TrailStepPreview(taskId: id, route: route),
+  );
+}
 
 Future<List<AuthoredTrailStep>> _chess() async {
   const asset = 'lib/games/chess_trail/chess-trail.candidate.json';
@@ -117,6 +252,8 @@ Future<List<AuthoredTrailStep>> _chess() async {
       ChessTrailTrack.solitaire => (SharedState s) => SolitaireChessScreen(state: s, seed: seed),
       ChessTrailTrack.memory => (SharedState s) => ChessBlindScreen(state: s, random: Random(seed)),
     };
+    final first = track == ChessTrailTrack.mate ? (row['round'] as List).firstOrNull : null;
+    final fen = first is List && first.length > 1 ? first[1] as String? : null;
     return AuthoredTrailStep(
       id, _label(route),
       (context, state, host) => LevelTransition.play(
@@ -124,6 +261,19 @@ Future<List<AuthoredTrailStep>> _chess() async {
         step: LadderTransit(game: intro ? '$route?chessAuthoredStarter=1' : route,
             gameLevel: level, taskId: id),
         buildGuest: guest,
+      ),
+      preview: TrailStepPreview(
+        taskId: id,
+        route: route,
+        example: fen == null ? null : CompactGameExample(
+          child: ScholarsLessonBoard(
+            frame: ScholarsLessonFrame(
+              fen: fen,
+              whiteBottom: fen.split(' ')[1] == 'w',
+            ),
+            side: 136,
+          ),
+        ),
       ),
     );
   }).toList(growable: false);

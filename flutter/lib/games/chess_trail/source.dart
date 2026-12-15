@@ -1,5 +1,4 @@
 // A chess trail task describes a replayable round from an existing game.
-import 'dart:convert';
 import 'dart:math';
 
 import '../chess_blind/game.dart';
@@ -178,70 +177,4 @@ class ChessTrailRound {
   final Map<String, Object?> data;
   final Object game;
   String get taskId => data['taskId'] as String;
-}
-
-// Publication is append-only. Keep the old ordering and reject changes to exact
-// round data, including random stimuli, solutions, controls or timing rules.
-String chessTrailManifest(
-  Iterable<ChessTrailRound> candidates, {
-  required Set<String> hubRoutes,
-  String? previous,
-}) {
-  final byId = <String, Map<String, Object?>>{};
-  for (final candidate in candidates) {
-    final route = candidate.data['route'];
-    final params = candidate.data['params'];
-    final track = params is Map
-        ? ChessTrailTrack.values
-              .where(
-                (track) => track.route == route && track.mode == params['mode'],
-              )
-              .firstOrNull
-        : null;
-    final level = params is Map ? params['level'] : null;
-    if (!hubRoutes.contains(route) ||
-        track == null ||
-        level is! int ||
-        level < 1 ||
-        level > track.levels ||
-        candidate.taskId !=
-            'chess/v1/${track.route.split('/').last}/${track.mode}/$level' ||
-        params is! Map ||
-        params['seed'] != TrailCheckpoint.seedForTask(candidate.taskId) ||
-        params['intro'] != (level == 1) ||
-        byId.containsKey(candidate.taskId)) {
-      throw StateError('Unsupported route or duplicate: ${candidate.taskId}');
-    }
-    byId[candidate.taskId] = candidate.data;
-  }
-  final opening = ChessTrailTrack.values
-      .map((track) => 'chess/v1/${track.route.split('/').last}/${track.mode}/1')
-      .toList();
-  final result = <Map<String, Object?>>[];
-  if (previous != null) {
-    final old = jsonDecode(previous) as Map<String, dynamic>;
-    if (old['version'] != 1) {
-      throw const FormatException('Unknown chess trail version');
-    }
-    for (final raw in old['steps'] as List) {
-      final data = (raw as Map).cast<String, Object?>();
-      final id = data['taskId'];
-      final candidate = byId.remove(id);
-      if (candidate == null || jsonEncode(candidate) != jsonEncode(data)) {
-        throw StateError('Published task removed, duplicated or changed: $id');
-      }
-      result.add(candidate);
-    }
-  }
-  result.addAll(byId.values);
-  if (result.length < opening.length ||
-      jsonEncode(
-            result.take(opening.length).map((r) => r['taskId']).toList(),
-          ) !=
-          jsonEncode(opening)) {
-    throw StateError('The chess introduction is fixed');
-  }
-  // Keep each round compact for code review.
-  final rows = result.map((r) => '    ${jsonEncode(r)}').join(',\n');
-  return '{\n  "version": 1,\n  "steps": [\n$rows\n  ]\n}\n';
 }

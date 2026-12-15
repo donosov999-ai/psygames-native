@@ -32,6 +32,7 @@ import 'level_ladder.dart';
 import 'level_map.dart';
 import 'lesson.dart';
 import 'reward_effects.dart';
+import 'trail_result_control.dart';
 import 'ui_kit/aurora_button.dart';
 import 'ui_kit/game_result.dart';
 import 'ui_kit/outcome_plate.dart';
@@ -484,11 +485,23 @@ class _LevelResultState extends State<LevelResult>
     if (!result.waitForWin) return true;
     return result.earnedStars != null ||
         result.recordedJourney != null ||
+        (GamePreset.isTransit && result.level != null &&
+            _advanceLadder?.lastGuestWin?.level == result.level) ||
         (result.level != null &&
             _advanceLadder?.lastSavedWin?.level == result.level);
   }
 
   bool get _pendingWin => widget.passed && !_winReady(widget);
+
+  int? get _guestAwardedStars {
+    if (!GamePreset.isTransit ||
+        (!widget.passed && widget.report?.goalMet != true)) {
+      return null;
+    }
+    final award = _advanceLadder?.lastGuestWin;
+    return award != null && (widget.level == null || award.level == widget.level)
+        ? award.stars : null;
+  }
 
   bool get _canAnnounce =>
       widget.report == null && !_ownedWarmupFrame &&
@@ -761,6 +774,16 @@ class _LevelResultState extends State<LevelResult>
   }
 
   String get _title {
+    if (GamePreset.isTransit && !GamePreset.isWarmup) {
+      final passed = widget.report == null
+          ? (_pendingWin ? null : widget.passed)
+          : widget.report!.goalMet;
+      if (passed == false) return L.t('outcomeLevelMissed');
+      if (passed == true) {
+        final level = GamePreset.num('ladderLevel', widget.level ?? 0);
+        if (level > 0) return L.t('levelDone').replaceAll('{n}', '$level');
+      }
+    }
     if (widget.report case final report?) return report.title;
     if (_pendingWin) return L.t('done');
     // Historical locale key: the text must not promise the same level,
@@ -798,11 +821,14 @@ class _LevelResultState extends State<LevelResult>
     if (_pendingWin) return const SizedBox.shrink();
     final report = widget.report;
     final journey = widget.recordedJourney;
-    if ((journey?.earnedStars ?? widget.earnedStars ?? report?.awardStars) case final award?) {
+    final guestStars = _guestAwardedStars;
+    if ((journey?.earnedStars ?? widget.earnedStars ?? report?.awardStars ??
+        guestStars) case final award?) {
       return Center(
         child: LevelAwardStars(
           key: journey?.starsKey ?? widget.starsKey ?? report?.starsKey ??
-              (widget.earnedStars == null ? null : const Key('level-result-stars')),
+              (widget.earnedStars == null && guestStars == null
+                  ? null : const Key('level-result-stars')),
           earned: award,
           color: color,
         ),
@@ -992,7 +1018,7 @@ class _LevelResultState extends State<LevelResult>
       behavior: HitTestBehavior.translucent,
       onTap: _warmup || widget.onNext == null || !_winReady(widget)
           ? null
-          : () => _go(widget.onNext),
+          : () => _goPrimary(widget.onNext),
       child: defeated ? Center(child: body) : body,
     );
   }
@@ -1182,7 +1208,7 @@ class _LevelResultState extends State<LevelResult>
   /// primary navigation still go through the same adapter and countdown.
   Widget _inline(BuildContext context, {bool centered = false}) => OutcomePlate(
     key: Key(centered ? 'game-outcome-centered-defeat' : 'game-outcome-inline'),
-    success: widget.passed && !_pendingWin,
+    success: (widget.passed && !_pendingWin) || _guestAwardedStars != null,
     padding: centered
         ? const EdgeInsets.all(20)
         : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1298,7 +1324,8 @@ class _LevelResultState extends State<LevelResult>
   Widget _aurora(BuildContext context) {
     final roles = GameColors.aurora(Theme.of(context).brightness);
     return GameResultPanel(
-      won: (widget.passed && !_pendingWin) || widget.report?.awardStars != null,
+      won: (widget.passed && !_pendingWin) || widget.report?.awardStars != null ||
+          _guestAwardedStars != null,
       profileGlass: widget.report?.goalMet == false ||
           (widget.report == null && !widget.passed),
       title: _title,
@@ -1344,7 +1371,8 @@ class _LevelResultState extends State<LevelResult>
     // next level. There is a distinct Skip action if a result was not saved.
     if (_warmup) return null;
     if (widget.report case final report?) {
-      return report.action == null ? null : _oneShot(report.action!);
+      return report.action == null
+          ? null : _oneShot(report.action!, primary: true);
     }
     if (widget.onNext == null) return null;
     return GameResultAction(
@@ -1352,17 +1380,23 @@ class _LevelResultState extends State<LevelResult>
       label: _primaryLabel,
       icon: widget.passed ? Icons.arrow_forward_rounded : Icons.replay,
       trailing: widget.passed,
-      onTap: _winReady(widget) ? () => _go(widget.onNext) : null,
+      onTap: _winReady(widget) ? () => _goPrimary(widget.onNext) : null,
     );
   }
 
-  GameResultAction _oneShot(GameResultAction action) => GameResultAction(
-    key: action.key,
-    label: action.label,
-    icon: action.icon,
-    trailing: action.trailing,
-    onTap: action.onTap == null ? null : () => _go(action.onTap),
-  );
+  void _goPrimary(VoidCallback? action) =>
+      _go(TrailResultControl.primaryOf(context) ?? action);
+
+  GameResultAction _oneShot(GameResultAction action, {bool primary = false}) =>
+      GameResultAction(
+        key: action.key,
+        label: action.label,
+        icon: action.icon,
+        trailing: action.trailing,
+        onTap: action.onTap == null
+            ? null
+            : () => primary ? _goPrimary(action.onTap) : _go(action.onTap),
+      );
 
   GameResultAction _exitAction(BuildContext context) => _oneShot(
     widget.report?.exit ??
@@ -1401,7 +1435,7 @@ class _LevelResultState extends State<LevelResult>
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         child: OutcomePlate(
-          success: widget.passed && !_pendingWin,
+          success: (widget.passed && !_pendingWin) || _guestAwardedStars != null,
           child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

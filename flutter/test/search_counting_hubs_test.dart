@@ -104,6 +104,9 @@ void main() {
   });
 
   testWidgets('🔴 нажатие ВОЗВРАЩАЕТ МАРШРУТ наверх, а не открывает игру само', (tester) async {
+    tester.view.physicalSize = const Size(430, 930);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     // Половина карточек «Счёта» ведёт туда, куда переезд ещё не дошёл: развилка
     // не знает, что перенесено, и отдаёт маршрут оболочке — иначе она стала бы
     // второй оболочкой, а неперенесённая игра — тупиком.
@@ -131,7 +134,10 @@ void main() {
       }
       // ⚠️ Нажатие и ожидание — ВНУТРИ runAsync: продолжение await push живёт в
       // настоящем асинхронном мире, выйди раньше — и оно не выполнится никогда.
-      await tester.tap(find.byKey(const ValueKey('hub-card-/games/number-run')));
+      final numberRun = find.byKey(const ValueKey('hub-card-/games/number-run'));
+      await Scrollable.ensureVisible(tester.element(numberRun), alignment: .5);
+      await tester.pumpAndSettle();
+      await tester.tap(numberRun);
       await tester.pumpAndSettle();
       expect(popped, isNull, reason: 'открытие выбора режима не запускает игру');
       expect(find.byKey(const Key('hub-mode-/games/number-run')), findsOneWidget);

@@ -36,8 +36,10 @@ class PhLevelParams {
   final int maxErrors;
 }
 
+const phonemePairsLevels = 15;
+
 PhLevelParams phLevelParams(int level) {
-  final l = min(15, max(1, level));
+  final l = min(phonemePairsLevels, max(1, level));
   final (trials, easyOnly, showWord, blind) =
       l <= 5 ? (8, true, true, false) : (l <= 10 ? (10, false, false, false) : (12, false, false, true));
   return PhLevelParams(

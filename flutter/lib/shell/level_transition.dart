@@ -13,8 +13,8 @@
 ///   2. чужая игра открывается в [RestartScope], как из оболочки, и играется ОБЫЧНОЙ
 ///      партией — её лестница стоит, сохранённый уровень не меняется;
 ///   3. первый итог — и через [closeDelay] человек сам возвращается на ступень;
-///   4. лестница-хозяин получает итог БЕЗ второй партии в статистику (`report: false`):
-///      партию уже записала чужая игра под своим типом, с меткой ступени.
+///   4. лестница-хозяин получает итог без второй партии в статистику и без
+///      повторного сигнала слушателям: их уже отправила чужая игра.
 ///
 /// Правила итога: пройдено — +1; провал — как провал хозяина; разбор подсмотрен или
 /// человек ушёл до итога — хозяин не двигается ни вверх, ни вниз. Ступень, которая не
@@ -37,6 +37,25 @@ import 'level_ladder.dart';
 import 'level_map.dart';
 import 'restart_scope.dart';
 import 'shared_state.dart';
+import 'trail/credit_service.dart';
+import 'trail/progress.dart';
+import 'trail_result_control.dart';
+
+/// A source proof is reported by the game that actually played the board.
+/// It is scoped to one launched guest route, never a global outcome listener.
+typedef GuestTrailWin = void Function(
+  TrailSourceKey source,
+  SavedLevelWin outcome,
+);
+
+class _GuestTrailWinScope extends InheritedWidget {
+  const _GuestTrailWinScope(this.report, {required super.child});
+
+  final GuestTrailWin report;
+
+  @override
+  bool updateShouldNotify(_GuestTrailWinScope oldWidget) => false;
+}
 
 /// Ступень лестницы, которая играется в чужой игре.
 class LadderTransit {
@@ -46,6 +65,7 @@ class LadderTransit {
     this.taskId,
     this.boss = false,
     this.blocks = true,
+    this.announce = true,
     this.sudokuCountingTrail = false,
     this.sudokuTrailIntro = false,
   });
@@ -67,6 +87,7 @@ class LadderTransit {
   /// награда, проиграл — следующий уровень всё равно открыт»). У «Самурая» и «Фрактала»
   /// проигрыша нет вовсе — партия кончается победой или уходом, — поэтому уход тоже +1.
   final bool blocks;
+  final bool announce;
 
   /// Game levels index the curated Sudoku Counting block on this journey.
   final bool sudokuCountingTrail;
@@ -85,6 +106,7 @@ class LadderTransit {
     return LadderTransit(
       game: game,
       gameLevel: _level(row['gameLevel']) ?? _level(row['blockStep']) ?? 1,
+      taskId: row['trailTaskId'] as String?,
       sudokuCountingTrail: row['sudokuCountingTrail'] == true || row['track'] == 'counting',
       sudokuTrailIntro: row['track'] == 'intro',
     );
@@ -124,6 +146,7 @@ enum TransitOutcome {
 
 class LevelTransition {
   LevelTransition._();
+  static int _run = 0;
 
   /// Как построить экран по адресу. Ставит `HybridApp` (`routeOf` → `native`, хвост `?mode=`
   /// разбирается там же, где у перехвата страницы):
@@ -135,6 +158,9 @@ class LevelTransition {
   /// чем кончилась партия, а не вылететь на ступень посреди анимации.
   static Duration closeDelay = const Duration(milliseconds: 1600);
 
+  static GuestTrailWin? guestWinOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_GuestTrailWinScope>()?.report;
+
   /// Сыграть ступень [step] лестницы [host]. Возвращается, когда человек снова на ступени.
   /// An authored guest can supply its fixed board explicitly via [buildGuest];
   /// the route still identifies the game to navigation, results and audio.
@@ -144,6 +170,32 @@ class LevelTransition {
     required LevelLadder host,
     required LadderTransit step,
     Widget Function(SharedState)? buildGuest,
+    TrailGuestCredit? credit,
+  }) async {
+    // A requested retry owns a fresh guest route and outcome token. It never
+    // lets the previous attempt's delayed close pop the new round.
+    while (context.mounted) {
+      final outcome = await _playOnce(
+        context,
+        state: state,
+        host: host,
+        step: step,
+        buildGuest: buildGuest,
+        credit: credit,
+      );
+      if (outcome != null) return outcome;
+    }
+    return TransitOutcome.left;
+  }
+
+  /// Null only when the player explicitly requests another attempt.
+  static Future<TransitOutcome?> _playOnce(
+    BuildContext context, {
+    required SharedState state,
+    required LevelLadder host,
+    required LadderTransit step,
+    Widget Function(SharedState)? buildGuest,
+    TrailGuestCredit? credit,
   }) async {
     final build = buildGuest ?? resolve(step.game);
     if (build == null) return TransitOutcome.unavailable;
@@ -158,8 +210,9 @@ class LevelTransition {
     // scored journey step can celebrate an unlock belonging to the host.
     final scoredJourney = step.blocks && !step.boss &&
         !GamePreset.isWarmup && !GamePreset.isTransit;
-    final voice = scoredJourney ? ArcadeAnnouncerHost.of(context) : null;
+    final voice = scoredJourney && step.announce ? ArcadeAnnouncerHost.of(context) : null;
     final q = step.game.indexOf('?');
+    final run = '${++_run}';
     GamePreset.set({
       // Хвост адреса — как у `_openNative`: экран режима читает его оттуда же.
       if (q >= 0) ...Uri.splitQueryString(step.game.substring(q + 1)),
@@ -169,39 +222,100 @@ class LevelTransition {
       if (step.sudokuTrailIntro) 'sudokuTrailIntro': '1',
       'ladderGame': host.gameId,
       'ladderLevel': '${host.level}',
+      'ladderRun': run,
       'trailTask': ?step.taskId,
     });
     GameRules.currentRoute = step.game;
 
-    final route = MaterialPageRoute<void>(builder: (_) => RestartScope(builder: (_) => build(state)));
+    final expectedSource = credit?.task.source;
+    ConfirmedTrailVictory? confirmed;
     bool? passed;
-    String? guestGameId;
     var lesson = false;
+    var retryRequested = false;
     var returnedByShell = false;
+    Timer? closeTimer;
+    late final MaterialPageRoute<void> route;
+    void handBack() {
+      if (!route.isActive) return;
+      closeTimer?.cancel();
+      // A guest may use a dialog for its result.
+      navigator.popUntil((r) => r == route);
+      if (route.isCurrent) {
+        returnedByShell = true;
+        navigator.pop();
+      }
+    }
+
+    final fixedTrail = scoredJourney && step.taskId != null;
+    route = MaterialPageRoute<void>(builder: (_) {
+      Widget guest = RestartScope(builder: (_) => build(state));
+      if (fixedTrail) {
+        guest = TrailResultControl(
+          primary: () {
+            if (!route.isActive || passed == null || returnedByShell ||
+                state.activeProfile != profile) {
+              return null;
+            }
+            return () {
+              retryRequested = passed == false && !lesson;
+              handBack();
+            };
+          },
+          child: guest,
+        );
+      }
+      if (!scoredJourney ||
+          credit == null ||
+          step.taskId != credit.task.id ||
+          expectedSource == null) {
+        return guest;
+      }
+      return _GuestTrailWinScope((source, result) {
+        if (passed != null ||
+            confirmed != null ||
+            !route.isActive ||
+            state.activeProfile != profile ||
+            source != expectedSource ||
+            (step.gameLevel != null && result.level != step.gameLevel)) {
+          return;
+        }
+        confirmed = ConfirmedTrailVictory(
+          profile: profile,
+          origin: TrailVictoryOrigin.trail,
+          stars: result.stars,
+          taskId: credit.task.id,
+          source: source,
+        );
+      }, child: guest);
+    });
+    String? guestGameId;
+    int? guestStars;
     final previous = LevelLadder.onOutcome;
-    LevelLadder.onOutcome = (p, l) {
-      if (passed != null) return;   // «Ещё раз» в чужой игре — уже не наша ступень
+    void onOutcome(bool p, bool l) {
+      if (passed != null || !route.isActive || state.activeProfile != profile ||
+          GamePreset.str('ladderRun') != run) {
+        return;
+      }
       passed = p;
       lesson = l;
-      guestGameId = LevelLadder.current?.gameId;
-      Timer(closeDelay, () {
-        if (!route.isActive) return;
-        // Поверх партии может стоять её окно итога — снимаем всё до неё и её саму.
-        navigator.popUntil((r) => r == route);
-        if (route.isCurrent) {
-          returnedByShell = true;
-          navigator.pop();
-        }
-      });
-    };
+      final result = LevelLadder.reportingOutcome;
+      guestGameId = result?.gameId ?? LevelLadder.current?.gameId;
+      guestStars = result?.stars;
+      closeTimer = Timer(closeDelay, handBack);
+    }
+    LevelLadder.onOutcome = onOutcome;
     try {
       await navigator.push(route);
     } finally {
-      LevelLadder.onOutcome = previous;
+      closeTimer?.cancel();
+      if (identical(LevelLadder.onOutcome, onOutcome)) {
+        LevelLadder.onOutcome = previous;
+      }
       GamePreset.set(hostPreset);
       GameRules.currentRoute = hostRoute;
     }
 
+    if (state.activeProfile != profile) return TransitOutcome.left;
     final outcome = passed == null
         ? TransitOutcome.left
         : lesson
@@ -212,7 +326,22 @@ class LevelTransition {
     bool canPresent() => scoredJourney && returnedByShell &&
         state.activeProfile == profile && hostPage?.isCurrent != false;
     if (!step.blocks || outcome == TransitOutcome.passed) {
-      final saved = await host.win(report: false);
+      final proof = state.activeProfile == profile ? confirmed : null;
+      if (proof != null && outcome == TransitOutcome.passed) {
+        try {
+          await credit!.record(proof);
+        } catch (error) {
+          // Preserve the original result. The ledger will retry pending writes.
+          debugPrint('[LevelTransition] Could not deliver trail credit: ${error.runtimeType}');
+        }
+      }
+      final saved = await host.win(
+        report: false, emitOutcome: false,
+        stars: scoredJourney ? proof?.stars ?? guestStars : null,
+      );
+      if (outcome == TransitOutcome.passed && scoredJourney && !returnedByShell) {
+        return TransitOutcome.passedAndPaused;
+      }
       if (context.mounted && saved && canPresent() &&
           host.lastSavedWin?.level == playedLevel) {
         voice?.win(route, playedLevel);
@@ -220,8 +349,16 @@ class LevelTransition {
         if (!arrived) return TransitOutcome.passedAndPaused;
       }
     } else if (outcome == TransitOutcome.failed) {
-      await host.fail(report: false);
+      // A scored trail is a fixed sequence, not a personal adaptive ladder.
+      // The guest already reported the defeat; keep the same trail step even
+      // after several losses. Non-trail transits retain their existing policy.
+      await host.fail(
+        report: false,
+        emitOutcome: false,
+        advance: !fixedTrail,
+      );
       if (context.mounted && canPresent()) voice?.lose(guestGameId);
+      if (retryRequested && context.mounted && canPresent()) return null;
     }
     return outcome;
   }

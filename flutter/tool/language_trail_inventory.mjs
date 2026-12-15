@@ -1,10 +1,9 @@
-import { readFileSync, writeFileSync, renameSync, existsSync, realpathSync } from 'node:fs';
+import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const source = new URL('../assets/vocab/language-trail-levels.json', import.meta.url);
 const vocabulary = new URL('../assets/vocab/translation-vocab.json', import.meta.url);
 const langNames = new URL('../assets/vocab/lang-names.json', import.meta.url);
-const output = new URL('../assets/levels/language-trail.json', import.meta.url);
 const modes = ['vocab-srs', 'semantic-sort', 'anagrams', 'lexical-decision', 'cloze'];
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -12,7 +11,8 @@ function requireValid(value, message) {
   if (!value) throw new Error(message);
 }
 
-export function buildLanguageTrail(input, vocab, previous) {
+// Locale-aware validation of game content; ordering and writes belong to Dart.
+export function languageTrailInventory(input, vocab) {
   const { targets } = input;
   requireValid(Array.isArray(targets) && targets.length >= 2 &&
     new Set(targets).size === targets.length && targets.every(lang => /^[a-z]{2}$/.test(lang)),
@@ -71,28 +71,14 @@ export function buildLanguageTrail(input, vocab, previous) {
     }
   }
   requireValid(modes.every(mode => stages.some(stage => stage.key.startsWith(`${mode}/`))), 'Every trail mode needs a regular stage');
-  for (const stage of previous?.stages ?? []) {
-    requireValid(seen.has(stage.key), `Missing previously mapped level: ${stage.key}`);
-  }
-  stages.sort((a, b) => a.block - b.block || a.order - b.order ||
-    (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  return { version: 1, stages };
+  return stages;
 }
 
 function main() {
-  const [flag] = process.argv.slice(2);
-  requireValid(process.argv.length === 3 && ['--check', '--write'].includes(flag), 'Usage: node flutter/tool/sync_language_trail.mjs --check|--write');
-  const current = existsSync(output) ? readFileSync(output, 'utf8') : null;
-  const next = buildLanguageTrail(JSON.parse(readFileSync(source, 'utf8')),
-    JSON.parse(readFileSync(vocabulary, 'utf8')), current && JSON.parse(current));
-  const rendered = JSON.stringify(next, null, 2) + '\n';
-  if (rendered !== current) {
-    requireValid(flag === '--write', 'Language trail changed. Run node flutter/tool/sync_language_trail.mjs --write');
-    const tempfile = new URL(output.href + '.tmp');
-    writeFileSync(tempfile, rendered);
-    renameSync(tempfile, output);
-  }
-  console.log(`Language trail: ${next.stages.length} stages`);
+  requireValid(process.argv.length === 2, 'Use sync_language_trail.dart to build the map');
+  process.stdout.write(JSON.stringify(languageTrailInventory(
+    JSON.parse(readFileSync(source, 'utf8')), JSON.parse(readFileSync(vocabulary, 'utf8')),
+  )));
 }
 
 if (process.argv[1] && existsSync(process.argv[1]) &&

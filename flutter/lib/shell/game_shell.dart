@@ -20,6 +20,7 @@ import 'l10n.dart';
 import 'level_rules.dart';
 import 'package:flutter/material.dart';
 import 'level_ladder.dart';
+import 'level_access.dart';
 import 'level_map.dart';
 import 'restart_scope.dart';
 import 'game_preset.dart';
@@ -693,7 +694,7 @@ class GameShell extends StatelessWidget {
       chrome(_headerProgress(context)),
       Expanded(
         key: const Key('game-field'),
-        child: ColoredBox(
+        child: Material(
           color: transparent ? Colors.transparent : Theme.of(context).scaffoldBackgroundColor,
           child: _fieldArea(),
         ),
@@ -758,17 +759,20 @@ class GameShell extends StatelessWidget {
   Future<void> _openLevelMap(BuildContext context, LevelLadder ladder, VoidCallback? restart) async {
     final stars = await ladder.stars();
     if (!context.mounted) return;
-    final open = ladder.lastLevel == null && ladder.maxLevel >= 999;
+    final window = LevelAccess.window(
+      best: ladder.best, maxLevel: ladder.maxLevel, lastLevel: ladder.lastLevel,
+    );
     final picked = await showLevelMap(
       context,
       current: ladder.level,
       best: ladder.best,
-      last: ladder.lastLevel ?? (open ? ladder.best + 3 : ladder.maxLevel),
+      last: window.last,
       stars: stars,
-      open: open,
+      open: window.open,
       sectors: ladder.sectors,
     );
     if (picked == null || !context.mounted) return;
+    if (!LevelAccess.unlocked(picked, best: ladder.best, last: window.last)) return;
     final play = playLevel;
     if (play != null) return play(picked);
     await ladder.pick(picked);

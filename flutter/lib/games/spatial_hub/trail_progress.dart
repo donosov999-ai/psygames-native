@@ -1,22 +1,28 @@
 import 'dart:convert';
 
+import '../../shell/level_access.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_state.dart';
 
 /// Projects the current map ordering into the shared ladder, but commits
 /// progress and stars by stable task ID in one profile-scoped record.
-class SpatialTrailProgress implements LevelStore, StarsStore {
+class SpatialTrailProgress
+    implements LevelStore, StarsStore, TrailJourneyStore {
   SpatialTrailProgress({
     required this.state,
     required this.profile,
     required this.taskIds,
     required this.playedLevel,
+    this.replay = false,
+    this.scored = false,
   });
 
   final SharedState state;
   final String profile;
   final List<String> taskIds;
   final int playedLevel;
+  final bool replay;
+  final bool scored;
 
   static String key(String profile) => 'psygames_spatial_trail_$profile';
 
@@ -69,8 +75,10 @@ class SpatialTrailProgress implements LevelStore, StarsStore {
     );
   }
 
-  Future<void> markCurrent() =>
-      _write(read(state, profile).stars, taskIds[playedLevel - 1]);
+  Future<void> markCurrent() async {
+    if (replay) return;
+    await _write(read(state, profile).stars, taskIds[playedLevel - 1]);
+  }
 
   Future<void> clearIfAlreadyCompleted() async {
     final saved = read(state, profile);
@@ -78,6 +86,20 @@ class SpatialTrailProgress implements LevelStore, StarsStore {
     if (saved.current == id && saved.stars.containsKey(id)) {
       await _write(saved.stars, null);
     }
+  }
+
+  @override
+  int? nextJourneyPosition(int playedLevel) {
+    if (!scored) return playedLevel < taskIds.length ? playedLevel + 1 : null;
+    if (replay) return null;
+    final saved = read(state, profile);
+    final next = TrailStepAccess.nextIndex(
+      taskIds,
+      saved.stars,
+      activeId: saved.current,
+      after: playedLevel - 1,
+    );
+    return next < 0 ? null : next + 1;
   }
 
   @override
@@ -102,10 +124,26 @@ class SpatialTrailProgress implements LevelStore, StarsStore {
 
   @override
   Future<void> writeStars(String gameId, Map<int, int> stars) async {
-    final saved = read(state, profile).stars;
+    final saved = read(state, profile);
     final id = taskIds[playedLevel - 1];
     final count = stars[playedLevel];
-    if (count != null) saved[id] = count;
-    await _write(saved, null);
+    if (count != null && count > (saved.stars[id] ?? 0)) {
+      saved.stars[id] = count;
+    }
+    final next = scored && !replay
+        ? TrailStepAccess.nextIndex(
+            taskIds,
+            saved.stars,
+            after: playedLevel - 1,
+          )
+        : -1;
+    await _write(
+      saved.stars,
+      replay && saved.current != id
+          ? saved.current
+          : next < 0
+          ? null
+          : taskIds[next],
+    );
   }
 }

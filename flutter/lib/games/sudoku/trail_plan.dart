@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../shell/trail/generator.dart';
+
 /// Positions 1–90 are the fixed tutorial and progression. Later positions can
 /// be reordered without changing the source board or guest level identifiers.
 class SudokuTrailPlan {
@@ -103,18 +105,23 @@ class SudokuTrailPlan {
       );
     }
 
-    final next = Map<String, int>.of(accountedThrough);
-    final added = <SudokuTrailStep>[];
-    while (true) {
-      final start = added.length;
-      for (final route in accountedThrough.keys) {
-        final level = next[route]! + 1;
-        if (level > available[route]!) continue;
-        next[route] = level;
-        added.add(SudokuTrailStep(route, level));
-      }
-      if (added.length == start) break;
-    }
+    final next = {
+      for (final route in accountedThrough.keys) route: available[route]!,
+    };
+    final newLevelsBySource = [
+      for (final entry in accountedThrough.entries)
+        [
+          for (var level = entry.value + 1; level <= next[entry.key]!; level++)
+            SudokuTrailStep(entry.key, level),
+        ],
+    ];
+    final generator = TrailGenerator<SudokuTrailStep>(
+      idOf: (step) => jsonEncode([step.route, step.track.name, step.level]),
+      identityOf: (step) => step.toJson(),
+      blockSize: 1,
+      allocation: TrailAllocation.roundRobin,
+    );
+    final added = generator.generate(newLevelsBySource);
     return added.isEmpty
         ? this
         : SudokuTrailPlan._(next, _weaveIntoTail(added));
@@ -137,13 +144,10 @@ class SudokuTrailPlan {
       ...steps.skip(start),
       ...added.where((step) => step.route == route),
     ];
-    final ordered = steps.take(start).toList();
-    var next = 0;
-    for (var offset = 0; offset < tail.length; offset += blockSize) {
-      ordered.addAll(tail.skip(offset).take(blockSize));
-      if (next < others.length) ordered.add(others[next++]);
-    }
-    return [...ordered, ...others.skip(next)];
+    return [
+      ...steps.take(start),
+      ...TrailGenerator.interleave([tail, others], [blockSize, 1]),
+    ];
   }
 
   String encode() {
@@ -173,6 +177,7 @@ class SudokuTrailStep {
   final Map<String, Object> boss;
 
   (String, SudokuTrailTrack, int) get identity => (route, track, level);
+  String get taskId => jsonEncode([route, track.name, level]);
 
   factory SudokuTrailStep.fromJson(Map<String, Object?> row) {
     final boss = Map<String, Object>.unmodifiable({

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/counting_trail/guest.dart' as counting_guest;
+import 'package:psygames_flutter/games/counting_trail/plan.dart' as counting_plan;
+import 'package:psygames_flutter/games/counting_trail/trail_credit.dart';
 import 'package:psygames_flutter/games/math_slider/model.dart';
 import 'package:psygames_flutter/games/math_slider/screen.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
@@ -8,6 +11,8 @@ import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
+import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -233,6 +238,68 @@ void main() {
     final result = tester.widget<LevelResult>(find.byType(LevelResult));
     expect(result.advanceLadder!.lastUnlock, (from: 1, to: 2, stars: 3));
     expect(state.get('psygames_math_slider_level_nzt48'), '2');
+    final credit = (await tester.runAsync(() => countingCreditService(state)))!;
+    expect(credit.stars(countingCreditHub, state.activeProfile), {
+      'math-slider/${sliderStepKey(1)}': 3,
+    });
+  });
+
+  testWidgets('a real full Math Slider trail round credits only its own personal deck', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_math_slider_level_nzt48': '5',
+      'psygames_math_slider_stars_nzt48': '{"4":2}',
+    });
+    state = await SharedState.open();
+    final profile = state.activeProfile;
+    final credit = (await tester.runAsync(() => countingCreditService(state)))!;
+    final step = counting_plan.sources['/games/math-slider']!.first;
+    final store = SharedLevelStore(state);
+    final host = LevelLadder(gameId: countingCreditHub, store: MemoryLevelStore(), lastLevel: 1);
+    final previous = LevelResult.effects;
+    LevelResult.effects = false;
+    addTearDown(() => LevelResult.effects = previous);
+    TransitOutcome? outcome;
+    await host.load();
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      return Scaffold(body: TextButton(
+        onPressed: () async {
+          outcome = await counting_guest.playStep(context, state, host, step);
+        },
+        child: const Text('Play fixed test deck'),
+      ));
+    })));
+    await tester.tap(find.text('Play fixed test deck'));
+    final scale = find.byKey(const Key('шкала'));
+    await tester.runAsync(() async {
+      for (var i = 0; i < 60 && scale.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+    expect(scale, findsOneWidget, reason: 'outcome so far: $outcome');
+    for (final (index, question) in [
+      generateTrainingQuestion('math-slider-1'),
+      ...generateMathSliderQuestions('math-slider-1', 1, trialsPerRound),
+    ].indexed) {
+      expect(scale, findsOneWidget, reason: 'awaiting answer to question $index, outcome $outcome');
+      await dragTo(tester, question.scale, question.answer);
+      await tester.tap(find.byKey(const Key('подтвердить')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('дальше')));
+      await tester.pump();
+    }
+    await tester.runAsync(() async {
+      for (var i = 0; i < 50 && outcome == null; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        await Future<void>.delayed(const Duration(milliseconds: 8));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(outcome, TransitOutcome.passed);
+    expect(credit.stars(countingCreditHub, profile), {step.taskId: 3});
+    expect(await store.readStars('math_slider'), {1: 3, 4: 2});
+    expect(await store.readInt('math_slider.level'), 5);
+    expect(credit.guest(countingCreditHub, 'math-slider/intro-one'), isNull);
   });
 
   testWidgets('a different level specified in a direct link cannot advance the personal ladder', (tester) async {

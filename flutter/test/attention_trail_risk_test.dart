@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/attention_trail_assertions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/games/attention_trail/plan.dart';
 import 'package:psygames_flutter/games/attention_trail/screen.dart';
@@ -10,6 +11,7 @@ import 'package:psygames_flutter/games/roll_and_bank/screen.dart';
 import 'package:psygames_flutter/games/roll_and_bank/trail_replay.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -129,7 +131,9 @@ void main() {
       expect(bankLabel(), endsWith('+2'));
       expect(checkpoint()['moves'], held['moves']);
       expect(checkpoint()['dice'], held['dice']);
-      for (var i = 0; i < 20 && screen.evaluate().isNotEmpty; i++) {
+      for (var i = 0; i < 20 &&
+          screen.evaluate().isNotEmpty &&
+          GamePreset.str('trailTask') == plan.steps[index].key; i++) {
         if (roll.evaluate().isNotEmpty &&
             tester.widget<FilledButton>(roll).onPressed != null) {
           await tester.tap(roll);
@@ -139,18 +143,13 @@ void main() {
         }
       }
       await tester.pumpAndSettle();
-      expect(screen, findsNothing);
+      await expectAttentionAdvance(tester, screen, plan, index);
       expect(state.get('psygames_attention_trail_level_nzt48'), '${index + 2}');
       expect(state.get('psygames_roll_and_bank_level_nzt48'), '8');
       expect(reports.single['details']['winner'], 'player');
       expect(reports.single['details']['banks'], 1);
       expect(reports.single['details']['player_position'], 20);
-      expect(
-        state.snapshot().keys.where(
-          (key) => key.startsWith('psygames_resume_trail_attention_trail_'),
-        ),
-        isEmpty,
-      );
+      expectAttentionAttemptCleared(state, plan.steps[index].key);
     },
   );
 
@@ -189,10 +188,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<Text>(find.byKey(const Key('attention-trail-game'))).data,
-      L.t('rollAndBank'),
-    );
+    final map = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+    expect(map.current, pos);
+    expect(find.text(L.t('rollAndBank')), findsNothing);
     await tester.tap(find.text(L.t('start')).last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));

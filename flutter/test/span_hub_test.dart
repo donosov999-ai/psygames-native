@@ -96,8 +96,8 @@ void main() {
     }
     expect(
       find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('hub-card-')),
-      findsNWidgets(exercises.length),
-      reason: 'лишних карточек нет',
+      findsNWidgets(exercises.length + 1),
+      reason: 'штатные игры плюс одна карточка тропы',
     );
   });
 

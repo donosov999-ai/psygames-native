@@ -21,6 +21,7 @@ class SudokuTrailProfile {
 
   final SudokuLevels levels;
   final String _profile;
+  String get profile => _profile;
   final String? _previous;
   final String _order;
 

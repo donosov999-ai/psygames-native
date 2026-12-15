@@ -21,7 +21,6 @@ import '../../shell/tap_latency.dart';
 import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
 import 'trail_replay.dart';
-import '../attention_trail/screen.dart';
 
 /// «Струп: цвет и слово» — первая проба раздела «Конфликт внимания» на Flutter.
 ///
@@ -411,22 +410,14 @@ class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver
         passed: _passed,
         counted: _counted,
         ladder: _ladder,
-        setupLead: home ? Column(children: [AttentionHomeLead(
+        setupLead: home ? AttentionHomeLead(
           route: '/games/stroop', state: widget.state, ladder: _ladder,
-          preview: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: _StroopWord(trial: stroopDemoTrials(g.palette)[1].trial),
-          ),
+          preview: StroopSetupPreview(palette: g.palette),
           onPick: (level) => setState(() {
             _ladder.selectForSetup(level);
             _reset();
           }),
-        ), TextButton(
-          key: const Key('attention-trail-entry'),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => AttentionTrailScreen(state: widget.state))),
-          child: Text('${L.t('attentionConflict')} · ${L.t('levelMap')}'),
-        )]) : null,
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,
@@ -476,6 +467,18 @@ String stroopWord(StroopColor c) {
 
 Color _hex(String hex) =>
     Color(int.parse(hex.substring(1), radix: 16) | 0xFF000000);
+
+class StroopSetupPreview extends StatelessWidget {
+  const StroopSetupPreview({super.key, this.palette = stroopColorsDefault});
+
+  final List<StroopColor> palette;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: _StroopWord(trial: stroopDemoTrials(palette)[1].trial),
+  );
+}
 
 class _StroopWord extends StatelessWidget {
   const _StroopWord({required this.trial, this.wordKey});

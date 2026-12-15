@@ -21,14 +21,18 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_transition.dart';
 import '../../shell/puzzle_solution_preview.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/session_report.dart';
 import '../../shell/soft_entry.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/progress.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
+import '../sudoku/trail_credit.dart';
+import '../sudoku/trail_sources.dart';
 import 'engine.dart';
 import 'fixed_task.dart';
 import 'frame.dart';
@@ -141,6 +145,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
 
   /// Ступень, на которой розданы доска и партия: после победы лестница уже шагнула.
   int _dealLevel = 1;
+  TrailSourceKey? _introSource;
   final _attemptTime = GameAttemptTime();
   late final String _profile;
   ResumeStore? _resume;
@@ -242,9 +247,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final fixed = widget.fixedTask;
     if (fixed != null && GamePreset.isTransit) {
       final id = base64Url.encode(utf8.encode(fixed.id)).replaceAll('=', '');
-      _resume = ResumeStore(widget.state, 'puzzles_spatial_$id', 1);
+      _resume = ResumeStore(widget.state, 'puzzles_spatial_$id', 1, profile: _profile);
     } else if (!GamePreset.isWarmup && !GamePreset.isTransit && widget.seed == null) {
-      _resume = ResumeStore(widget.state, 'puzzles_native_$_progressKey', 1);
+      _resume = ResumeStore(widget.state, 'puzzles_native_$_progressKey', 1, profile: _profile);
     } else {
       _resume = null;
     }
@@ -254,7 +259,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     _shadow = trailSteps.isEmpty
         ? GeneratorShadow(GeneratorStore(widget.state, gameId: _progressKey))
         : null;
-    final levelStore = SharedLevelStore(widget.state);
+    final levelStore = SharedLevelStore(widget.state, profile: _profile);
     if (sized.isEmpty && !GamePreset.isTransit) {
       await migrateLegacyLevel(_mode, levelStore);
     }
@@ -268,6 +273,27 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       sessionMode: _mode.engineName,
     );
     await _ladder.load();
+    if (_usingSizeLadder && _readResume() == null && widget.seed == null &&
+        !_ladder.isReplay && !GamePreset.isWarmup && !GamePreset.isTransit) {
+      try {
+        final credit = await sudokuCreditService(widget.state);
+        await credit.recover(sudokuCreditHub, _profile);
+        if (!mounted || widget.state.activeProfile != _profile) return;
+        final next = credit.nextSourceLevel(
+          hub: sudokuCreditHub,
+          profile: _profile,
+          from: _ladder.level,
+          sourceAt: (level) {
+            if (level < 1 || level > _steps.length) return null;
+            final step = _steps[level - 1];
+            return tathamIntroSource(_mode, step.params, step.seed);
+          },
+        ).clamp(1, _steps.length);
+        if (next > _ladder.level) await _ladder.setLevel(next);
+      } catch (error) {
+        debugPrint('[Puzzles] Could not recover trail credit: ${error.runtimeType}');
+      }
+    }
   }
 
   Future<void> _openRegularLevels() async {
@@ -397,6 +423,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       'elapsedMs': _attemptTime.elapsedMs,
       'lesson': lesson,
       'second': _second,
+      'introProof': ?_introSource?.variantKey,
     }).onError((Object _, StackTrace _) {}));
   }
 
@@ -446,6 +473,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       step.params,
       seed ?? DateTime.now().millisecondsSinceEpoch % 100000,
     );
+    final eligibleIntro = widget.fixedTask == null &&
+        (_usingSizeLadder || GamePreset.sudokuTrailIntro ||
+            (GamePreset.isTransit && GamePreset.flag('sudokuCountingTrail')));
+    final proof = ok && eligibleIntro ? tathamIntroSource(_mode, step.params, seed) : null;
+    // Older snapshots identified only the level number. Restore those intact,
+    // but don't infer that they were dealt with today's params and seed.
+    _introSource = resumed && saved?['introProof'] != proof?.variantKey ? null : proof;
     if (ok) _attemptTime.restart(elapsedMs: resumed ? time : 0);
     if (resumed) {
       _lastSavedPos = engine.statePos;
@@ -545,6 +579,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   /// Конец партии: одна запись на исход — с тем, что в вебе (`puzzles.tsx`): тип
   /// `puzzles`, режим, трудность `<режим>-<ступень>`, решатель в подробностях.
   void _finish({required bool won}) {
+    if (widget.state.activeProfile != _profile) return;
     _attemptTime.stop();
     _clearResume();
     final timeSeconds = _attemptTime.seconds;
@@ -560,7 +595,20 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final difficulty = '${_mode.engineName}-$_dealLevel';
     if (won) {
       final attempt = _eventId;
-      unawaited(_ladder.win(timeSeconds: timeSeconds, difficulty: difficulty, details: details).then((counted) {
+      final guest = LevelTransition.guestWinOf(context);
+      final proof = _introSource;
+      final ordinary = _usingSizeLadder && !GamePreset.isTransit && !GamePreset.isWarmup;
+      unawaited(_ladder.win(
+        timeSeconds: timeSeconds, difficulty: difficulty, details: details,
+        onConfirmedVictory: proof == null ? null : (result) async {
+          if (widget.state.activeProfile != _profile || attempt != _eventId) return;
+          if (guest != null) {
+            guest(proof, result);
+          } else if (ordinary && '${result.level}' == proof.sourceLevelId) {
+            await recordSudokuSourceVictory(widget.state, _profile, proof, result.stars);
+          }
+        },
+      ).then((counted) {
         if (mounted && attempt == _eventId) setState(() => _countedWin = counted);
       }));
     } else {

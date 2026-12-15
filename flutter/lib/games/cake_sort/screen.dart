@@ -15,6 +15,8 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/shared_state.dart';
+import '../sorting_hub/trail_credit.dart';
+import '../sorting_hub/trail_source_credit.dart';
 import 'board.dart';
 import 'level_bank.dart';
 import 'model.dart';
@@ -101,6 +103,10 @@ class _CakeSortScreenState extends State<CakeSortScreen>
   Future<bool>? _resultFuture;
   bool _nextPending = false;
   int _generation = 0;
+  late final _creditProfile = widget.state.activeProfile;
+  SortingTrailBank? get _creditBank =>
+      widget.gameId == 'cake_sort' && widget.skin == CakeSkin.cake
+          ? SortingTrailBank.cake : null;
   final List<_Snapshot> _history = [];
 
   @override
@@ -116,7 +122,7 @@ class _CakeSortScreenState extends State<CakeSortScreen>
   void initState() {
     super.initState();
     watchAuthoredAttempt(widget.state);
-    _ladder = LevelLadder(gameId: widget.gameId, store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(gameId: widget.gameId, store: SharedLevelStore(widget.state, profile: _creditProfile));
     _boot();
   }
 
@@ -140,6 +146,7 @@ class _CakeSortScreenState extends State<CakeSortScreen>
     }
     final bank = await loadCakeLevelBank();
     await _ladder.load();
+    await recoverSortingPersonalLevel(widget.state, _creditProfile, _creditBank, _ladder);
     if (!mounted) return;
     setState(() {
       _set = bank;
@@ -201,7 +208,12 @@ class _CakeSortScreenState extends State<CakeSortScreen>
     _cancelNext();
     final generation = _generation;
     try {
-      final counted = await (_resultFuture ??= _ladder.win());
+      final counted = await (_resultFuture ??= _ladder.win(
+        onConfirmedVictory: captureSortingVictory(
+          context, state: widget.state, profile: _creditProfile,
+          bank: _creditBank, actualLevel: _level!.level,
+        ),
+      ));
       if (!mounted || generation != _generation || !_won) return;
       clearAuthoredAttempt();
       final mayContinue = await LevelResult.presentSavedBoardWin(

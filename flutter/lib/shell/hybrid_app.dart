@@ -72,6 +72,7 @@ import '../games/navigator/screen.dart';
 import '../games/trail_making/screen.dart';
 import '../games/samurai/screen.dart';
 import '../games/spatial_hub/screen.dart' hide HubCard;
+import '../games/spatial_hub/trail.dart';
 import '../games/spatial_lab/screen.dart';
 import '../games/spatial_span/screen.dart';
 import '../games/sudoku/modes.dart';
@@ -90,6 +91,10 @@ import '../games/counting_hub/screen.dart';
 import '../games/authored_trails/registry.dart';
 import '../games/search_hub/screen.dart';
 import '../games/span_hub/screen.dart';
+import '../games/span_hub/trail_screen.dart';
+import '../games/attention_trail/screen.dart';
+import '../games/authored_trails/existing_cards.dart';
+import '../games/languages/trail/screen.dart';
 import '../games/visual_search/screen.dart';
 import '../games/set_game/screen.dart';
 import '../games/object_tracker/screen.dart';
@@ -242,6 +247,14 @@ class HybridApp extends StatefulWidget {
   static Map<String, Widget Function(SharedState)> get native => {
         if (hubTrailsPreview)
           for (final trail in HubTrailKind.values) trail.route: trail.screen,
+        spatialTrailCard.route: (s) => SpatialRotationTrail(state: s, includeTatham: true),
+        spanTrailCard.route: (s) => SpanTrailScreen(state: s),
+        attentionTrailCard.route: (s) => AttentionTrailScreen(state: s),
+        wordsTrailCard.route: (s) => LanguageTrailScreen(state: s, standalone: true),
+        '/games/language-trail-board': (s) => LanguageTrailScreen(
+              state: s,
+              fixedTask: GamePreset.str('fixedLanguageTask'),
+            ),
         /*
          * 🔴 АНАГРАММЫ — ЧЕТЫРЕ РАЗНЫЕ ИГРЫ ЗА ОДНИМ АДРЕСОМ, и каждая получает
          * свой ключ. Голый `/games/anagrams` ведёт на классику: это режим по
@@ -300,15 +313,18 @@ class HybridApp extends StatefulWidget {
         '/games/simon': (s) => SimonScreen(state: s),
         '/games/sudoku': (s) =>
             SudokuScreen(state: s, showLevelSetup: true, useAuthoredTrail: true),
+        classicalSudokuCard.route: (s) => SudokuScreen(
+          state: s, mode: SideMode.classic, showLevelSetup: true,
+        ),
         // Режимы той же доски: адрес отличается только хвостом, экран — тот же.
         '/games/sudoku?mode=classic': (s) => SoftEntryRoute(
           state: s,
-          game: 'sudoku',
+          game: 'sudoku_classic',
           intro: (completed) => SudokuScreen(
             state: s, mode: SideMode.classic, showLevelSetup: true,
             onRegularLevels: completed,
           ),
-          regular: (_) => SudokuScreen(state: s, useAuthoredTrail: true),
+          regular: (_) => SudokuScreen(state: s, mode: SideMode.classic),
         ),
         '/games/sudoku?mode=towers': (s) => SoftEntryRoute(
           state: s,
@@ -369,14 +385,16 @@ class HybridApp extends StatefulWidget {
         '/games/sudoku-hub': (s) => HubScreen(
               state: s,
               hubRoute: '/games/sudoku-hub',
+              pinnedTrail: sudokuTrailCard,
+              additionalCards: const [classicalSudokuCard],
               icon: Icons.apps,
               gradient: const [Color(0xFF3B2F7A), Color(0xFF5B4D9E)],
               isNative: native.containsKey,
               standaloneHomes: StandaloneGameHomes.sudoku,
               modeHomes: true,
               modeGroups: const [
-                HubModeGroup('sudoku', [
-                  '/games/sudoku', '/games/sudoku?mode=classic', '/games/puzzles?mode=Solo',
+                HubModeGroup('sudokuClassicStandalone', [
+                  '/games/sudoku-classic', '/games/sudoku?mode=classic', '/games/puzzles?mode=Solo',
                 ], extras: [
                   HubCard(
                     route: '/games/sudoku?mode=classic',
@@ -386,7 +404,7 @@ class HybridApp extends StatefulWidget {
                     type: null,
                     levelKey: 'sudoku_classic_growth',
                   ),
-                ], nativeHomeRoutes: {'/games/sudoku', '/games/sudoku?mode=classic'}),
+                ], nativeHomeRoutes: {'/games/sudoku-classic', '/games/sudoku?mode=classic'}),
                 HubModeGroup('sudokuJuniorTitle', [
                   '/games/sudoku?mode=junior', '/games/sudoku?mode=junior-size',
                 ], extras: [
@@ -480,6 +498,7 @@ class HybridApp extends StatefulWidget {
         '/games/relaxation-hub': (s) => HubScreen(
               state: s,
               hubRoute: '/games/relaxation-hub',
+              pinnedTrail: HubTrailKind.relaxation.previewCard,
               icon: Icons.spa_outlined,
               gradient: const [Color(0xFF0F766E), Color(0xFF36D1DC)],
               isNative: native.containsKey,
@@ -517,6 +536,7 @@ class HybridApp extends StatefulWidget {
         '/games/attention-conflict': (s) => HubScreen(
               state: s,
               hubRoute: '/games/attention-conflict',
+              pinnedTrail: attentionTrailCard,
               icon: Icons.psychology_alt,
               gradient: const [Color(0xFF7C3AED), Color(0xFFEC4899)],
               isNative: native.containsKey,
@@ -567,6 +587,7 @@ class HybridApp extends StatefulWidget {
         '/games/hearing-hub': (s) => HubScreen(
               state: s,
               hubRoute: '/games/hearing-hub',
+              pinnedTrail: HubTrailKind.hearing.previewCard,
               icon: Icons.hearing,
               gradient: const [Color(0xFF0D9488), Color(0xFF84CC16)],
               isNative: native.containsKey,
@@ -583,6 +604,7 @@ class HybridApp extends StatefulWidget {
         '/games/words-hub': (s) => HubScreen(
               state: s,
               hubRoute: '/games/words-hub',
+              pinnedTrail: wordsTrailCard,
               icon: Icons.text_fields,
               gradient: const [Color(0xFF8B5CF6), Color(0xFFEC4899)],
               header: const WarmupBridgeHeader(bridgeId: 'words', accent: Color(0xFF8B5CF6)),
@@ -592,6 +614,7 @@ class HybridApp extends StatefulWidget {
         '/games/languages-hub': (s) => HubScreen(
               state: s,
               hubRoute: '/games/languages-hub',
+              pinnedTrail: HubTrailKind.languages.previewCard,
               icon: Icons.translate,
               gradient: const [_languagesAccent, Color(0xFFA855F7)],
               header: languageLearningPilot
@@ -619,6 +642,7 @@ class HybridApp extends StatefulWidget {
         '/games/mnemonics-hub': (s) => HubScreen(
               state: s,
               hubRoute: '/games/mnemonics-hub',
+              pinnedTrail: HubTrailKind.mnemonics.previewCard,
               icon: Icons.link,
               gradient: const [Color(0xFFD946EF), Color(0xFFF59E0B)],
               isNative: native.containsKey,

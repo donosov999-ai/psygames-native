@@ -14,11 +14,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/games/stroop/model.dart';
 import 'package:psygames_flutter/games/stroop/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+
+String _attemptKey(String id) =>
+    'psygames_resume_trail_attention_trail_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}_nzt48';
 
 void main() {
   setUp(() {
@@ -55,17 +60,14 @@ void main() {
       addTearDown(() => LevelTransition.closeDelay = oldDelay);
       await tester.pumpWidget(
         MaterialApp(
-          home: StroopScreen(state: state, clock: () => clock),
+          home: HybridApp.native['/games/attention-trail']!(state),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const Key('attention-trail-entry')),
-      );
-      await tester.tap(find.byKey(const Key('attention-trail-entry')));
-      await tester.pumpAndSettle();
-      expect(find.text('1 / $count'), findsOneWidget);
-      expect(find.byKey(const Key('attention-trail-game')), findsOneWidget);
+      final map = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+      expect(map.current, 1);
+      expect(map.last, count);
+      expect(find.text(L.t('stroop')), findsNothing);
       await tester.tap(find.text(L.t('start')).last);
       await tester.pumpAndSettle();
       expect(GamePreset.isTransit, isTrue);
@@ -124,16 +126,14 @@ void main() {
       }
 
       await win(1);
-      expect(find.text('2 / $count'), findsOneWidget);
+      expect(GamePreset.num('lvl', 0), 2);
       expect(state.get('psygames_attention_trail_level_nzt48'), '2');
       expect(state.get('psygames_stroop_level_nzt48'), isNull);
       expect(reports, hasLength(1));
       expect(reports.single['game_type'], 'stroop');
-      await tester.tap(find.text(L.t('start')).last);
-      await tester.pumpAndSettle();
       expect(step, findsNothing);
       await win(2);
-      expect(find.text('3 / $count'), findsOneWidget);
+      expect(GamePreset.num('lvl', 0), 3);
       expect(state.get('psygames_attention_trail_level_nzt48'), '3');
       expect(reports, hasLength(2));
     },
@@ -275,12 +275,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(state.get('psygames_attention_trail_level_nzt48'), '2');
       expect(state.get('psygames_stroop_level_nzt48'), '9');
-      expect(
-        state.snapshot().keys.where(
-          (key) => key.startsWith('psygames_resume_trail_attention_trail_'),
-        ),
-        isEmpty,
-      );
+      expect(state.get(_attemptKey('/games/stroop|regular|1')), isNull);
+      expect(GamePreset.str('trailTask'), plan.steps[1].key);
     },
   );
 
@@ -441,12 +437,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(state.get('psygames_attention_trail_level_nzt48'), '${index + 2}');
       expect(state.get(personalKey), '8');
-      expect(
-        state.snapshot().keys.where(
-          (key) => key.startsWith('psygames_resume_trail_attention_trail_'),
-        ),
-        isEmpty,
-      );
+      expect(state.get(_attemptKey(plan.steps[index].key)), isNull);
+      expect(GamePreset.str('trailTask'), plan.steps[index + 1].key);
     });
   }
 
@@ -474,8 +466,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text(L.t('done')), findsOneWidget);
-    expect(find.byKey(const Key('game-start')), findsNothing);
+    expect(find.text(L.t('outcomeAllLevelsComplete')), findsOneWidget);
+    expect(find.byKey(const Key('attention-trail-start')), findsNothing);
     expect(state.get('psygames_attention_trail_level_nzt48'), '$last');
   });
 }

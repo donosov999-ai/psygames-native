@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../shell/trail/generator.dart';
 import 'inventory.dart';
 
 class AttentionStep {
@@ -23,36 +24,45 @@ class AttentionStep {
 class AttentionPlan {
   const AttentionPlan(this.steps);
   static const asset = 'assets/levels/attention-trail.json';
+  static const _opening = [
+    '/games/stroop|regular|1',
+    '/games/stroop|regular|2',
+    '/games/stroop|regular|3',
+  ];
   final List<AttentionStep> steps;
 
-  factory AttentionPlan.fromSources(List<AttentionSource> sources) {
+  factory AttentionPlan.fromSources(
+    List<AttentionSource> sources, {
+    AttentionPlan? previous,
+  }) {
     if (sources.isEmpty || sources.first.route != '/games/stroop') {
       throw StateError('The trail must start with classic Stroop');
     }
     final seen = <String>{};
-    final inventories = <List<int>>[];
+    final inventories = <List<AttentionStep>>[];
     for (final s in sources) {
       if (!seen.add(s.route)) throw StateError('Duplicate source ${s.route}');
-      inventories.add(s.levels);
+      inventories.add([
+        for (final level in s.levels) AttentionStep(s.route, level),
+      ]);
     }
     if (inventories.first.length < 3 ||
-        inventories.first.take(3).join(',') != '1,2,3') {
+        inventories.first.take(3).map((s) => s.level).join(',') != '1,2,3') {
       throw StateError('The first three Stroop levels must exist');
     }
-    final result = <AttentionStep>[];
-    for (
-      var start = 0;
-      inventories.any((levels) => start < levels.length);
-      start += 3
-    ) {
-      for (var i = 0; i < sources.length; i++) {
-        final levels = inventories[i];
-        for (var j = start; j < start + 3 && j < levels.length; j++) {
-          result.add(AttentionStep(sources[i].route, levels[j]));
-        }
-      }
-    }
-    return AttentionPlan(List.unmodifiable(result));
+    return AttentionPlan(
+      TrailGenerator<AttentionStep>(
+        idOf: (step) => step.key,
+        identityOf: (step) => step.toJson(),
+        blockSize: 3,
+        allocation: TrailAllocation.roundRobinBySourcePosition,
+      ).generate(
+        inventories,
+        published: previous?.steps ?? const [],
+        opening: _opening,
+        publishedOrder: TrailPublishedOrder.reflowAfterOpening,
+      ),
+    );
   }
 
   factory AttentionPlan.decode(String raw) {
@@ -64,10 +74,8 @@ class AttentionPlan {
       for (final row in data['steps'] as List)
         AttentionStep.fromJson((row as Map).cast<String, dynamic>()),
     ];
-    if (steps.length < 3 ||
-        steps[0].key != '/games/stroop|regular|1' ||
-        steps[1].key != '/games/stroop|regular|2' ||
-        steps[2].key != '/games/stroop|regular|3') {
+    if (steps.length < _opening.length ||
+        _opening.indexed.any((row) => steps[row.$1].key != row.$2)) {
       throw const FormatException('First three Stroop steps are fixed');
     }
     final keys = <String>{};
@@ -80,18 +88,6 @@ class AttentionPlan {
       }
     }
     return AttentionPlan(List.unmodifiable(steps));
-  }
-
-  /// Refuse to overwrite a previously published map after a source disappears.
-  void requireExisting(AttentionPlan previous) {
-    final keys = steps.map((step) => step.key).toSet();
-    final missing = previous.steps
-        .where((step) => !keys.contains(step.key))
-        .map((s) => s.key)
-        .toList();
-    if (missing.isNotEmpty) {
-      throw StateError('Source levels disappeared: ${missing.join(', ')}');
-    }
   }
 
   /// Preserve the reached prefix including the current step on an upgrade.

@@ -239,7 +239,7 @@ class SudokuLevels {
     final transitions = <int, Map<String, Object?>>{};
     for (final (i, step) in order.indexed) {
       final position = i + 1;
-      transitions[position] = step.toJson();
+      transitions[position] = {...step.toJson(), 'trailTaskId': step.taskId};
       if (step.route == SudokuTrailPlan.sudoku) {
         if (!_ladder.containsKey(step.level)) {
           throw FormatException('No Sudoku board at source level ${step.level}');

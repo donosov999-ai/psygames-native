@@ -182,6 +182,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 450));
     }
     expect(sent.single['details']['board_key'], 'numbers/2/4');
+    final (mode, version, fingerprint) = pairsAuthoredIdentityAt(46)!;
+    expect(sent.single['details']['source_mode'], mode);
+    expect(sent.single['details']['source_difficulty_version'], version);
+    expect(sent.single['details']['source_board_fingerprint'], fingerprint);
     expect(state.get('psygames_picture_pairs_level_nzt48'), '47');
   });
 

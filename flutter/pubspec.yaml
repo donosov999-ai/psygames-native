@@ -41,6 +41,8 @@ dependencies:
   webview_flutter_wkwebview: ^3.26.1
   shared_preferences: ^2.5.5
   ffi: ^2.1.4
+  # Verify that trail credit targets the exact published sorting board.
+  crypto: ^3.0.8
   # Шахматные правила «Детского мата»: законные ходы, SAN, мат. Чистый Dart без
   # нативной части и без зависимостей — MIT. В вебе ту же работу делает chess.js
   # (BSD-2), своего движка правил в приложении нет и писать его незачем.
@@ -158,9 +160,12 @@ flutter:
     - assets/game_sfx_pilot/
     - assets/arcade_announcer/en/
     - assets/trail_landmarks/
+    - assets/trail_cat/
     - assets/animation_pilot/
     - assets/levels/
     - lib/games/chess_trail/chess-trail.candidate.json
+    - lib/games/mnemonics_trail/catalog.json
+    - lib/games/hearing_trail/catalog.json
     - assets/mahjong_faces/
     - assets/number_run/
     - assets/number_run/env/

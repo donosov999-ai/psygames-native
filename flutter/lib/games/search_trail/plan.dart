@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../shell/trail/generator.dart';
 import '../visual_search/model.dart' as visual;
 import '../find_differences/model.dart' as diff;
 import '../set_game/model.dart' as set_game;
@@ -139,8 +140,7 @@ String generateTrail({
   List<Map<String, Object?>> published = const [],
 }) {
   final catalog = inventory ?? sources;
-  final byId = <String, Step>{};
-  void add(Step step) {
+  void validate(Step step) {
     if (!sources.containsKey(step.route) ||
         step.gameLevel < 1 ||
         step.gameLevel > 999 ||
@@ -149,54 +149,27 @@ String generateTrail({
         (step.rounds != null && !opening.contains(step))) {
       throw FormatException('Unsupported task: ${step.taskId}');
     }
-    if (byId.containsKey(step.taskId)) {
-      throw FormatException('Duplicate task: ${step.taskId}');
-    }
-    byId[step.taskId] = step;
   }
 
-  opening.forEach(add);
+  opening.forEach(validate);
   for (final entry in catalog.entries) {
     if (!sources.containsKey(entry.key) ||
         entry.value.any((s) => s.route != entry.key)) {
       throw FormatException('Unsupported source: ${entry.key}');
     }
-    entry.value.forEach(add);
+    entry.value.forEach(validate);
   }
-  final used = <String>{};
-  final ordered = <Step>[];
-  for (final row in published) {
-    final id = row['taskId'];
-    final step = byId[id];
-    if (step == null ||
-        jsonEncode(row) != jsonEncode(step.toJson()) ||
-        !used.add(step.taskId)) {
-      throw StateError('Published task missing, changed, or repeated: $id');
-    }
-    ordered.add(step);
-  }
-  if (published.isNotEmpty &&
-      (ordered.length < opening.length ||
-          !Iterable<int>.generate(opening.length)
-              .every((i) => ordered[i] == opening[i]))) {
+  if (published.isNotEmpty && published.length < opening.length) {
     throw StateError('The opening is fixed');
   }
-  if (ordered.isEmpty) {
-    ordered.addAll(opening);
-    used.addAll(opening.map((step) => step.taskId));
-  }
-
-  final queues = [
-    for (final source in catalog.values)
-      source.where((s) => !used.contains(s.taskId)).toList(),
-  ];
-  for (var i = 0; queues.any((queue) => i < queue.length); i++) {
-    for (final queue in queues) {
-      if (i < queue.length) ordered.add(queue[i]);
-    }
-  }
-  return '${const JsonEncoder.withIndent('  ').convert({
-    'version': 1,
-    'steps': [for (final step in ordered) step.toJson()],
-  })}\n';
+  final ordered = generateRoundRobinTrailRows(
+    sources: [
+      for (final list in catalog.values)
+        [for (final step in list) step.toJson()],
+    ],
+    published: published,
+    opening: [for (final step in opening) step.toJson()],
+    idField: 'taskId',
+  );
+  return '${const JsonEncoder.withIndent('  ').convert({'version': 1, 'steps': ordered})}\n';
 }

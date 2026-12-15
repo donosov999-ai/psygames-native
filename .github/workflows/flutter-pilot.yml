@@ -74,17 +74,16 @@ jobs:
       - name: Изолированные проверки облачного backend и коррекции уровней
         working-directory: .
         run: node --test scripts/cloud-support/build-defines.test.mjs scripts/cloud-support/sudoku-correction.test.mjs supabase/functions/ecosystem-account-delete/handler.test.mjs
-      - name: Карта языковых уровней
-        working-directory: .
-        run: |
-          node flutter/tool/sync_language_trail.mjs --check
-          node --test flutter/tool/sync_language_trail.test.mjs
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.5
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Карта языковых уровней
+        run: |
+          node --test tool/language_trail_inventory.test.mjs
+          dart tool/sync_language_trail.dart --check
 
       # 🔴 ДВИЖОК ТЭТХЭМА СОБИРАЕТСЯ ЗДЕСЬ, ИНАЧЕ ТРИ ПРОБЫ ПАДАЮТ НА CI.
       #
@@ -136,8 +135,8 @@ jobs:
         run: |
           node tools/embed-hubs.mjs > /dev/null
           node tools/embed-puzzle-modes.mjs > /dev/null
-          node tools/sync-spatial-trail.mjs --check
-          node --test tools/sync-spatial-trail.test.mjs
+          node --test tools/spatial-trail-inventory.test.mjs
+          dart tool/sync_spatial_trail.dart --check
           node tools/embed-puzzle-routes.mjs > /dev/null
           node tools/audit-result-frames.mjs --check
           node tools/embed-sources.mjs > /dev/null
@@ -164,12 +163,17 @@ jobs:
         run: |
           dart tool/sync_picture_pairs_progression.dart --check
           dart tool/sync_span_trail.dart --check
-      - name: Check the four authored hub trail manifests
+      - name: Check authored hub trail manifests
         run: |
           dart tool/sync_counting_trail.dart --check
           dart tool/sync_search_trail.dart --check
-          node tool/sync-sorting-trail.mjs --check
+          dart tool/sync_sorting_trail.dart --check
           bash tool/sync_chess_trail.sh --check
+          dart tool/sync_mnemonics_trail.dart --check
+          dart tool/sync_hearing_trail.dart --check
+          node --test tool/language_trail_inventory.test.mjs
+          dart tool/sync_language_trail.dart --check
+          node tool/sync_trail_cat.mjs --check
           flutter test --no-pub --dart-define=PSYGAMES_HUB_TRAILS_PREVIEW=true test/authored_hub_trail_test.dart
       - name: Анализатор — чисто
         run: flutter analyze

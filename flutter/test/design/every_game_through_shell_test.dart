@@ -28,10 +28,17 @@ void main() {
 
   int lineOf(String text, int offset) => '\n'.allMatches(text.substring(0, offset)).length + 1;
 
+  // The shared trail setup delegates its chrome to GameShell, too. Require
+  // the actual shell import; don't exempt any game directory or screen.
+  bool usesShell(String text) =>
+      text.contains('GameShell(') ||
+      (text.contains("shell/hub_trail_setup.dart'") &&
+          text.contains('HubTrailSetup('));
+
   test('каждый экран игры собран на GameShell', () {
     final missing = [
       for (final (path, text) in gameFiles())
-        if (RegExp(r'(^|/)(\w+_)?screen\.dart$').hasMatch(path) && !text.contains('GameShell(')) path,
+        if (RegExp(r'(^|/)(\w+_)?screen\.dart$').hasMatch(path) && !usesShell(text)) path,
     ];
     expect(missing, isEmpty, reason: 'экран игры без GameShell — своя рамка; собери на GameShell (CHATS_RULES.md §1в)');
   });

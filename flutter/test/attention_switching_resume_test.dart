@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/attention_trail_assertions.dart';
 import 'package:psygames_flutter/games/attention_trail/plan.dart';
 import 'package:psygames_flutter/games/attention_trail/screen.dart';
 import 'package:psygames_flutter/games/switching_task/model.dart';
@@ -201,16 +202,11 @@ void main() {
         await answer(schedule[i]);
       }
       await tester.pumpAndSettle();
-      expect(screen, findsNothing);
+      await expectAttentionAdvance(tester, screen, plan, index);
       expect(state.get(host), '${index + 2}');
       expect(state.get(personal), '8');
       expect(reports.single['details']['switch_cost_ms'], greaterThan(100));
-      expect(
-        state.snapshot().keys.where(
-          (key) => key.startsWith('psygames_resume_trail_attention_trail_'),
-        ),
-        isEmpty,
-      );
+      expectAttentionAttemptCleared(state, plan.steps[index].key);
     },
   );
 }

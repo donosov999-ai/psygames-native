@@ -7,11 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/goods_sort/board.dart';
 import 'package:psygames_flutter/games/goods_sort/screen.dart';
 import 'package:psygames_flutter/games/sort_tubes/board.dart';
+import 'package:psygames_flutter/games/sort_tubes/level_bank.dart';
 import 'package:psygames_flutter/games/sort_tubes/model.dart';
+import 'package:psygames_flutter/games/sort_tubes/screen.dart';
+import 'package:psygames_flutter/games/sorting_hub/trail_credit.dart';
 import 'package:psygames_flutter/games/sorting_hub/trail_task.dart';
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -20,6 +25,7 @@ import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _hostId = 'sorting_transit_test';
@@ -234,6 +240,151 @@ void main() {
       ),
     );
   }
+
+  test('sorting exposes 265 exact candidates and keeps layout-dependent Goods isolated', () async {
+    final service = await sortingCreditService(state);
+    final exact = steps
+        .where((step) => service.guest(sortingCreditHub, step.taskId) != null)
+        .toList();
+    expect(exact, hasLength(265));
+    expect(exact.any((step) => step.route == '/games/goods-sort'), isFalse);
+    expect(
+      service.guest(sortingCreditHub, 'water-sort/1')!.task.source,
+      isNot(service.guest(sortingCreditHub, 'ball-sort/1')!.task.source),
+    );
+  });
+
+  testWidgets(
+    'ordinary Water skips only its trail step; a real Balls guest win credits its game',
+    (t) async {
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final profile = state.activeProfile;
+      final tubes = find.byType(TubesField);
+      Future<void> solve() async {
+        final board = t.widget<TubesField>(tubes);
+        for (final move in _solution(board.field)) {
+          await _tap(t, 'tube-${move.from}', 'tube-${move.to}');
+        }
+      }
+
+      final service = (await t.runAsync(() => sortingCreditService(state)))!;
+      await t.pumpWidget(
+        MaterialApp(
+          home: SortTubesScreen(
+            state: state,
+            gameId: 'water_sort',
+            title: L.t('waterSort'),
+            skin: TubeSkin.water,
+          ),
+        ),
+      );
+      await _ready(t, tubes);
+      await solve();
+      for (
+        var i = 0;
+        i < 30 && service.stars(sortingCreditHub, profile)['water-sort/1'] != 3;
+        i++
+      ) {
+        await t.pump(const Duration(milliseconds: 100));
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 8)),
+        );
+      }
+      expect(service.stars(sortingCreditHub, profile), {'water-sort/1': 3});
+      expect(await store.readStars('ball_sort'), isEmpty);
+
+      await state.set(
+        AuthoredTrailProgress.key(profile, sortingCreditHub),
+        jsonEncode({'goods-sort/1': 3}),
+      );
+      await t.pumpWidget(MaterialApp(home: HubTrailKind.sorting.screen(state)));
+      final start = find.byKey(const Key('authored-trail-start'));
+      await _waitForResult(t, start);
+      await t.tap(start);
+      await _ready(t, tubes, taskId: 'ball-sort/1');
+      expect(t.widget<TubesField>(tubes).skin, TubeSkin.balls);
+      await solve();
+      for (
+        var i = 0;
+        i < 40 && (await store.readStars('ball_sort'))[1] != 3;
+        i++
+      ) {
+        await t.pump(const Duration(milliseconds: 100));
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 8)),
+        );
+      }
+      expect(await store.readStars('ball_sort'), {1: 3});
+      expect(service.stars(sortingCreditHub, profile), {
+        'water-sort/1': 3,
+        'ball-sort/1': 3,
+      });
+      expect(await store.readInt('ball_sort.level'), isNull);
+      await t.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'an exact ordinary credit does not replace a partial trail board',
+    (t) async {
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final profile = state.activeProfile;
+      const water = 'water-sort/1';
+      final checkpoint = TrailCheckpoint.forTask(
+        state,
+        profile: profile,
+        host: sortingCreditHub,
+        id: water,
+      );
+      final bank = (await t.runAsync(loadTubeLevelBank))!.bank;
+      final level = bank.byLevel(1);
+      final before = level.freshField();
+      final move = _solution(before).first;
+      final after = sealDone(pour(before, move.from, move.to)!).field;
+      await t.runAsync(() async {
+        final service = await sortingCreditService(state);
+        await checkpoint.save({
+          'field': {
+            'board': after.toJson(),
+            'hidden': <int>[],
+            'moves': 1,
+            'errors': 0,
+          },
+          'history': [
+            {
+              'board': before.toJson(),
+              'hidden': level.hidden.toList(),
+              'moves': 0,
+              'errors': 0,
+            },
+          ],
+        });
+        await service.recordSourceVictory(
+          profile: profile,
+          source: service.guest(sortingCreditHub, water)!.task.source!,
+          stars: 3,
+        );
+        await state.set(
+          AuthoredTrailProgress.key(profile, sortingCreditHub),
+          jsonEncode({'goods-sort/1': 3}),
+        );
+      });
+      await t.pumpWidget(MaterialApp(home: HubTrailKind.sorting.screen(state)));
+      final start = find.byKey(const Key('authored-trail-start'));
+      await _waitForResult(t, start);
+      await t.tap(start);
+      final tubes = find.byType(TubesField);
+      await _ready(t, tubes, taskId: water);
+      expect(t.widget<TubesField>(tubes).field.fieldKey(), after.fieldKey());
+      expect(checkpoint.read(), isNotNull);
+      Navigator.of(t.element(tubes)).pop();
+      await t.pumpAndSettle();
+    },
+  );
 
   testWidgets(
     'three real wins advance exactly once, then reopen at step four',

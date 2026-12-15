@@ -19,11 +19,20 @@ class TrailCheckpoint {
   static TrailCheckpoint? current(SharedState state, {required String host}) {
     final id = GamePreset.str('trailTask');
     if (GamePreset.str('ladderGame') != host || id.isEmpty) return null;
+    return forTask(state, profile: state.activeProfile, host: host, id: id);
+  }
+
+  static TrailCheckpoint forTask(
+    SharedState state, {
+    required String profile,
+    required String host,
+    required String id,
+  }) {
     final key = base64Url.encode(utf8.encode(id)).replaceAll('=', '');
     return TrailCheckpoint._(
       state,
-      state.activeProfile,
-      ResumeStore(state, 'trail_${host}_$key', 1),
+      profile,
+      ResumeStore(state, 'trail_${host}_$key', 1, profile: profile),
       seedForTask(id),
     );
   }

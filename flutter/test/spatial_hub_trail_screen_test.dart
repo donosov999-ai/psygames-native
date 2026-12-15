@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/dots_connect/board.dart';
+import 'package:psygames_flutter/games/mental_rotation/screen.dart';
 import 'package:psygames_flutter/games/navigator/generator.dart';
 import 'package:psygames_flutter/games/navigator/geometry.dart';
 import 'package:psygames_flutter/games/navigator/types.dart';
@@ -49,6 +50,84 @@ void main() {
       GamePreset.clear();
     });
   });
+
+  testWidgets(
+    'Spatial shows numbered steps without a mode filter and cannot jump ahead',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      await tester.runAsync(() => L.load('ru'));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SpatialRotationTrail(state: state, includeTatham: true),
+        ),
+      );
+      final later = find.byKey(const Key('level-node-2'));
+      await _waitFor(tester, later);
+      expect(find.byKey(const Key('level-node-1')), findsOneWidget);
+      expect(tester.widget<GestureDetector>(later).onTap, isNull);
+      expect(find.byType(ListTile), findsNothing);
+      expect(find.byKey(const Key('rotation-trail-mode')), findsNothing);
+      await tester.tap(later);
+      await tester.pumpAndSettle();
+      expect(GamePreset.isTransit, isFalse);
+
+      await tester.tap(find.byKey(const Key('rotation-trail-resume')));
+      await _waitFor(tester, find.byType(MentalRotationScreen));
+      expect(
+        tester
+            .widget<MentalRotationScreen>(find.byType(MentalRotationScreen))
+            .fixedTask
+            ?.id,
+        'mental-rotation/rotation-00',
+      );
+    },
+  );
+
+  test(
+    'Spatial saves and animates the same next unplayed task across a gap',
+    () async {
+      const profile = 'nzt48';
+      SharedPreferences.setMockInitialValues({
+        SpatialTrailProgress.key(profile): jsonEncode({
+          'current': 'first',
+          'stars': {'already-won': 2},
+        }),
+      });
+      final state = await SharedState.open();
+      const ids = ['first', 'already-won', 'next'];
+      final progress = SpatialTrailProgress(
+        state: state,
+        profile: profile,
+        taskIds: ids,
+        playedLevel: 1,
+        scored: true,
+      );
+      final host = LevelLadder(
+        gameId: 'spatial_rotation_trail',
+        store: progress,
+        maxLevel: 4,
+        lastLevel: 3,
+      );
+      await host.load();
+      await host.win(report: false);
+      expect(host.lastUnlock, (from: 1, to: 3, stars: 3));
+      expect(SpatialTrailProgress.read(state, profile).current, 'next');
+
+      final replay = SpatialTrailProgress(
+        state: state,
+        profile: profile,
+        taskIds: ids,
+        playedLevel: 2,
+        scored: true,
+        replay: true,
+      );
+      await replay.markCurrent();
+      await replay.writeStars('spatial_rotation_trail', {2: 1});
+      expect(SpatialTrailProgress.read(state, profile).current, 'next');
+      expect(SpatialTrailProgress.read(state, profile).stars['already-won'], 2);
+    },
+  );
 
   for (final (id, route, level, mode, board) in [
     (
@@ -243,10 +322,10 @@ void main() {
     final paused = find.byKey(const Key('nav-resume'));
     Future<void> answer(Cardinal direction) async {
       final key = switch (rotateCardinal(direction, round.mapRotation)) {
-          Cardinal.north => LogicalKeyboardKey.arrowUp,
-          Cardinal.east => LogicalKeyboardKey.arrowRight,
-          Cardinal.south => LogicalKeyboardKey.arrowDown,
-          Cardinal.west => LogicalKeyboardKey.arrowLeft,
+        Cardinal.north => LogicalKeyboardKey.arrowUp,
+        Cardinal.east => LogicalKeyboardKey.arrowRight,
+        Cardinal.south => LogicalKeyboardKey.arrowDown,
+        Cardinal.west => LogicalKeyboardKey.arrowLeft,
       };
       await tester.sendKeyEvent(key);
       await tester.pump();

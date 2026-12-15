@@ -30,6 +30,7 @@ import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/trail_checkpoint.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/setup_scroll.dart';
@@ -107,6 +108,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   ({MemoryPalaceSession session, String seed, int level})? _savedPreview;
   bool _savedSelected = false;
   final Random _random = Random();
+  late final _trail = TrailCheckpoint.current(widget.state, host: 'mnemonics_trail');
 
   /// Уровень текущей партии: поднятой — из снимка, новой — из адреса (шаг зарядки, вызов дня)
   /// или личный. Веб: `num('level', lvl.level)` — «уровень из адреса важнее сохранённого».
@@ -149,6 +151,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
     final saved = _personal ? _resume.peek() : null;
     if (!mounted) return;
     final live = memoryPalaceRestore(saved, _now);
+    final trailAttempt = memoryPalaceRestore(_trail?.read(), _now);
     setState(() {
       _content = content;
       _booting = false;
@@ -160,7 +163,13 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
         _savedPreview = live;
         _savedSelected = true;
       }
-      if (GamePreset.autostart) _session?.start(_now);
+      if (trailAttempt != null &&
+          trailAttempt.level == _partyLevel &&
+          trailAttempt.seed == _session?.round.seed) {
+        _session = trailAttempt.session;
+      } else if (GamePreset.autostart) {
+        _session?.start(_now);
+      }
     });
   }
 
@@ -190,13 +199,17 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
     _answerFeedback.clear();
     _partyLevel = GamePreset.num('level', _ladder.level).clamp(1, memoryPalaceLevels);
     // Зерно свежее на каждый заход (веб: makeSeed/makeNonce) — повтор раскладки мерил бы узнавание.
-    _session = MemoryPalaceSession.create(c, memoryPalaceSeed(_partyLevel, _now, _random.nextDouble()), _partyLevel);
+    final trail = _trail;
+    final seed = trail == null
+        ? memoryPalaceSeed(_partyLevel, _now, _random.nextDouble())
+        : 'mnemonics-trail-${trail.seed}';
+    _session = MemoryPalaceSession.create(c, seed, _partyLevel);
   }
 
   /// Партия изменилась — отложенная запись перезаводится (веб: createPartySaver): подряд идущие
   /// касания дают ОДНУ запись, и пишется ПОСЛЕДНЕЕ состояние, а не первое.
   void _changed() {
-    if (!_personal) return;
+    if (!_personal && _trail == null) return;
     _saveTimer?.cancel();
     // Игровые часы (храповик game_clock_discipline): на паузе запись ждёт, а уход в фон и снос
     // экрана дописывают партию сразу (`didChangeAppLifecycleState`, `dispose`).
@@ -206,9 +219,15 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   void _flush() {
     _saveTimer?.cancel();
     _saveTimer = null;
-    if (!_personal) return;
+    if (!_personal && _trail == null) return;
     final snap = memoryPalaceSnapshot(_session, _partyLevel, _now);
-    if (snap != null) _resume.save(snap);
+    if (snap == null) return;
+    final trail = _trail;
+    if (trail != null) {
+      if (!LessonUsed.inRound) unawaited(trail.save(snap));
+    } else {
+      unawaited(_resume.save(snap));
+    }
   }
 
   void _act(VoidCallback action) {
@@ -220,6 +239,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
   void _restart() {
     _saveTimer?.cancel();
     if (_personal) unawaited(_resume.clear());
+    unawaited(_trail?.clear());
     setState(() {
       _newRound();
       _session?.start(_now);
@@ -231,6 +251,7 @@ class _MemoryPalaceScreenState extends State<MemoryPalaceScreen> with WidgetsBin
     _saveTimer?.cancel();
     final s = _session;
     if (_personal) await _resume.clear();
+    await _trail?.clear();
     final seconds = (m.durationMs / 1000).round();
     var counted = false;
     if (m.passed) {

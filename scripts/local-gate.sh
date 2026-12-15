@@ -129,9 +129,28 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
   if has '^flutter/(lib/games/(span_hub|corsi|memory_matrix|n_back|picture_pairs|quick_count|spatial_span|targets)/|assets/levels/span-trail\.json|tool/sync_span_trail\.dart)'; then
     step "Flutter: карта Объёма памяти" flutter dart tool/sync_span_trail.dart --check
   fi
-  if has '^flutter/(assets/(levels/language-trail|vocab/language-trail-levels)\.json|tool/sync_language_trail)'; then
-    step "Flutter: карта языковой тропы" flutter node tool/sync_language_trail.mjs --check
-    step "Flutter: генератор языковой тропы" flutter node --test tool/sync_language_trail.test.mjs
+  if has '^flutter/(lib/shell/trail/generator\.dart|lib/games/(counting_trail|search_trail|mnemonics_trail|hearing_trail)/|assets/levels/(counting|search)-trail\.json|tool/sync_(trail_manifest|(counting|search|mnemonics|hearing)_trail)\.dart)'; then
+    step "Flutter: общий генератор четырёх троп" flutter bash -ec '
+      for hub in counting search mnemonics hearing; do
+        dart "tool/sync_${hub}_trail.dart" --check
+      done
+    '
+  fi
+  if has '^flutter/(lib/shell/trail/generator\.dart|lib/games/sorting_hub/|assets/levels/(sorting-trail-candidate|goods_sort|sort_tubes|cake_sort|tower_london)\.json|tool/sync_sorting_trail\.dart)'; then
+    step "Flutter: карта сортировок" flutter dart tool/sync_sorting_trail.dart --check
+  fi
+  if has '^flutter/(lib/shell/trail/generator\.dart|lib/games/attention_trail/|assets/levels/attention-trail\.json|tool/sync_attention_trail\.sh)'; then
+    step "Flutter: карта конфликта внимания" flutter bash tool/sync_attention_trail.sh --check
+  fi
+  if has '^flutter/(lib/games/sudoku/trail_plan\.dart|assets/levels/sudoku-trail\.json|tool/sync_sudoku_trail\.sh)'; then
+    step "Flutter: карта Судоку" flutter bash tool/sync_sudoku_trail.sh --check
+  fi
+  if has '^flutter/(lib/shell/trail/generator\.dart|assets/(puzzles/modes\.json|levels/(spatial[^/]*|dots_connect|one_line|traffic_jam)\.json)|tools/(embed-puzzle-modes|spatial-trail-inventory)|tool/sync_spatial_trail\.dart)'; then
+    step "Flutter: карта Пространства" flutter dart tool/sync_spatial_trail.dart --check
+  fi
+  if has '^flutter/(lib/shell/trail/generator\.dart|assets/(levels/language-trail|vocab/(language-trail-levels|translation-vocab|lang-names))\.json|tool/(sync_language_trail|language_trail_inventory))'; then
+    step "Flutter: источники языковой тропы" flutter node --test tool/language_trail_inventory.test.mjs
+    step "Flutter: карта языковой тропы" flutter dart tool/sync_language_trail.dart --check
   fi
   if has '^flutter/(lib/(games|shell)/|assets/levels/[^/]+-(trail|ladder-transit)\.json|test/(attention_[^/]*|span_grid_trail|spatial_(rotation|tatham|hub)_trail[^/]*|trail_shell_outcomes|language_trail|level_transition[^/]*|sudoku_resume|arcade_announcer|level_result|shared_outcome_policy|victory_style)_test\.dart|tool/check_trail_gamification\.sh)'; then
     step "Flutter: общие итоги и переходы троп" flutter bash tool/check_trail_gamification.sh

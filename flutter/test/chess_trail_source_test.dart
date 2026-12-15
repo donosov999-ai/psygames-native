@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:psygames_flutter/games/chess_trail/source.dart';
+import 'package:psygames_flutter/games/chess_trail/credit_source.dart';
 import 'package:psygames_flutter/games/chess_blind/game.dart';
 import 'package:psygames_flutter/games/chess_blind/positions.dart';
 import 'package:psygames_flutter/games/find_move/corpus.dart';
@@ -19,6 +20,7 @@ import 'package:psygames_flutter/games/scholars_mate/game.dart';
 import 'package:psygames_flutter/games/solitaire_chess/ladder.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/generator.dart';
 import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 
 String read(String name) => File('assets/$name').readAsStringSync();
@@ -61,64 +63,150 @@ void main() {
     rounds = build();
   });
 
-  String manifest(Iterable<ChessTrailRound> entries, {String? previous}) =>
-      chessTrailManifest(entries, hubRoutes: routes, previous: previous);
-
-  test('generation is byte-stable and corresponds to the checked-in map', () {
-    final file = File('lib/games/chess_trail/chess-trail.candidate.json');
-    final previous = file.existsSync() ? file.readAsStringSync() : null;
-    final result = manifest(rounds, previous: previous);
-    expect(manifest(build(), previous: previous), result);
-    if (const bool.fromEnvironment('CHESS_TRAIL_WRITE')) {
-      File('${file.path}.tmp').writeAsStringSync(result);
-      File('${file.path}.tmp').renameSync(file.path);
+  test('shared generator verifies the published chess asset and routes', () {
+    // This is the bundled file opened by the native card, not a test copy.
+    final asset = File('lib/games/chess_trail/chess-trail.candidate.json');
+    final current = asset.readAsStringSync();
+    final manifest = jsonDecode(current) as Map<String, dynamic>;
+    expect(manifest['version'], 1);
+    final published = (manifest['steps'] as List).cast<Map<String, Object?>>();
+    expect(published.length, greaterThanOrEqualTo(161));
+    final credit = ChessCreditSource(source);
+    final generator = TrailGenerator<Map<String, Object?>>(
+      idOf: (row) => row['taskId'] as String,
+      identityOf: (row) => row,
+      blockSize: 1,
+    );
+    final groups = [
+      for (final queue in credit.queues)
+        [for (final item in queue) item.round.data],
+    ];
+    final generated = generator.generate(
+      groups,
+      published: published,
+      opening: credit.opening,
+    );
+    expect(generated.take(published.length), published);
+    final withOneNew = generator.generate(
+      groups,
+      published: generated.take(generated.length - 1).toList(),
+      opening: credit.opening,
+    );
+    expect(withOneNew, generated);
+    final removed = generated.last['taskId'];
+    expect(
+      () => generator.generate(
+        groups
+            .map(
+              (group) =>
+                  group.where((row) => row['taskId'] != removed).toList(),
+            )
+            .toList(),
+        published: generated,
+        opening: credit.opening,
+      ),
+      throwsStateError,
+    );
+    final next = [
+      '{',
+      '  "version": 1,',
+      '  "steps": [',
+      generated.map((step) => '    ${jsonEncode(step)}').join(',\n'),
+      '  ]',
+      '}',
+      '',
+    ].join('\n');
+    const write = bool.fromEnvironment('CHESS_TRAIL_WRITE');
+    if (write && current != next) {
+      asset.writeAsStringSync(next);
     } else {
-      expect(previous, result, reason: 'Run tool/sync_chess_trail.sh --write');
+      expect(next, current, reason: 'Run tool/sync_chess_trail.sh --write');
+    }
+    final ids = rounds.map((round) => round.taskId).toSet();
+    expect(ids, hasLength(generated.length));
+    expect(
+      rounds.every((round) => routes.contains(round.data['route'])),
+      isTrue,
+    );
+  });
+
+  test('161 exact source correspondences and no unsafe cross-credit', () {
+    final credit = ChessCreditSource(source);
+    final entries = credit.entries.toList();
+    expect(credit.queues.map((queue) => queue.length), [
+      40,
+      24,
+      24,
+      24,
+      24,
+      25,
+    ]);
+    expect(credit.opening, entries.take(6).map(ChessCreditSource.idOf));
+    expect(ChessCreditSource.identityOf(entries.first), rounds.first.data);
+    expect(
+      entries.map((entry) => entry.trailTaskId),
+      rounds.map((round) => round.taskId),
+    );
+    expect(entries.map((entry) => entry.sourceLevelId), everyElement(isNull));
+    expect(
+      entries.map((entry) => entry.projectionTask.source),
+      everyElement(isNull),
+    );
+    expect(
+      entries.map((entry) => entry.projectionTask.id),
+      rounds.map((round) => round.taskId),
+    );
+    expect(
+      entries.map((entry) => entry.scope),
+      everyElement(ChessCreditScope.trailOnly),
+    );
+    expect(
+      entries.map((entry) => entry.difficultyVersion),
+      everyElement('chess/v1'),
+    );
+    expect(entries[1].corpusItems[2][0], 'IXYen');
+    expect(entries[2].gameId, 'knights_queens_queens');
+    expect(entries[3].gameId, 'knights_queens_tour');
+    expect(entries[2].route, entries[3].route);
+    expect(entries[5].corpusItems.first.first, 'fen');
+    expect(entries.last.sourceLevel, ChessTrailTrack.mate.levels);
+    const audit = String.fromEnvironment('CHESS_CREDIT_AUDIT_PATH');
+    if (audit.isNotEmpty) {
+      File(audit).writeAsStringSync(
+        const JsonEncoder.withIndent('  ')
+            .convert(entries.map((entry) => entry.toJson()).toList()),
+      );
     }
   });
 
   test(
-    'an ordinary source level appears once, at the end, preserving old order',
+    'tour Undo changes the clean result and repeat reconstructs the board',
     () {
-      final added = rounds[rounds.length - 2];
-      final before = manifest(rounds.where((r) => r != added));
-      final after =
-          jsonDecode(manifest(rounds, previous: before))['steps'] as List;
-      final prefix = jsonDecode(before)['steps'] as List;
-      expect(after.take(prefix.length), prefix);
-      expect(after.last['taskId'], added.taskId);
-      expect(after.where((r) => r['taskId'] == added.taskId), hasLength(1));
+      final entry = ChessCreditSource(source).at(ChessTrailTrack.tour, 1);
+      final deck = entry.round.game as List<TourPuzzle>;
+      var now = 0;
+      final attempt = TourRun(
+        level: 1,
+        deck: deck,
+        now: () => now,
+        fixedSeconds: 54,
+      );
+      final path = deck.first.reference;
+      attempt.tap(path[1]);
+      attempt.undo();
+      expect(attempt.path, [path.first]);
+      for (final cell in path.skip(1)) {
+        attempt.tap(cell);
+      }
+      expect(attempt.verdict, KqVerdict.solved);
+      expect(attempt.attempts.single.clean, isFalse);
+      now += 1700;
+      attempt.tick();
+      final repeated = ChessCreditSource(source).at(ChessTrailTrack.tour, 1);
+      expect(repeated.corpusItems, entry.corpusItems);
+      expect(repeated.scope, ChessCreditScope.trailOnly);
     },
   );
-
-  test('fail closed on duplicates, withdrawn ID, changed round and route', () {
-    final previous = manifest(rounds);
-    final changed = ChessTrailRound({
-      ...rounds.last.data,
-      'round': [],
-    }, rounds.last.game);
-    final badRoute = ChessTrailRound({
-      ...rounds.last.data,
-      'route': '/games/foreign',
-    }, rounds.last.game);
-    expect(() => manifest([...rounds, rounds.last]), throwsStateError);
-    expect(
-      () => manifest(rounds.take(rounds.length - 1), previous: previous),
-      throwsStateError,
-    );
-    expect(
-      () => manifest([
-        ...rounds.take(rounds.length - 1),
-        changed,
-      ], previous: previous),
-      throwsStateError,
-    );
-    expect(
-      () => manifest([...rounds.take(rounds.length - 1), badRoute]),
-      throwsStateError,
-    );
-    expect(() => source.round(ChessTrailTrack.find, 0), throwsRangeError);
-  });
 
   test(
     'first three authored tasks use the actual mate, tactic and queens engines',

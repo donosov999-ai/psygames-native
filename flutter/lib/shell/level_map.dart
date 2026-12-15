@@ -21,14 +21,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show AssetBundle, AssetManifest;
-
-import 'asset_server.dart';
 import 'aurora_glass.dart';
 import 'aux_action.dart';
 import 'game_shell.dart';
 import 'game_clock.dart';
 import 'game_preset.dart';
+import 'level_access.dart';
 import 'level_ladder.dart' show LevelLadder, LevelSector;
 import 'level_result.dart' show LevelResult;
 import 'chrome_art.dart';
@@ -106,14 +104,16 @@ Future<bool> presentLevelAdvance(BuildContext context, LevelLadder ladder) async
   if (_shownUnlocks[ladder] == unlock) return false;
   _shownUnlocks[ladder] = unlock;
   _presentingUnlock[ladder] = true;
-  final open = ladder.lastLevel == null && ladder.maxLevel >= 999;
+  final window = LevelAccess.window(
+    best: ladder.best, maxLevel: ladder.maxLevel, lastLevel: ladder.lastLevel,
+  );
   try {
     final arrived = await presentLevelJourney(
       context,
       unlock: unlock,
-      best: ladder.best,
-      last: ladder.lastLevel ?? (open ? ladder.best + 3 : ladder.maxLevel),
-      open: open,
+      best: math.max(ladder.best, unlock.to),
+      last: window.last,
+      open: window.open,
       stars: stars,
       sectors: ladder.sectors,
     );
@@ -712,7 +712,7 @@ class _LevelMapState extends State<_LevelMap>
     // The animation's focus moves from the played level to the next one.
     // Access already changed when the win was saved; don't draw a false lock
     // on the destination while Synapse is on its way.
-    final open = n <= widget.best;
+    final open = LevelAccess.unlocked(n, best: widget.best, last: widget.last);
     final isCurrent = n == _current;
     final size = isCurrent ? _currentNode : _node;
     final s = (widget.stars[n] ?? 0).clamp(0, 3);
@@ -728,7 +728,10 @@ class _LevelMapState extends State<_LevelMap>
           size: size,
           open: open,
           current: isCurrent,
-          onPick: open && !isCurrent && widget.advanceFrom == null
+          onPick: LevelAccess.canPick(
+              n, current: _current, best: widget.best, last: widget.last,
+              readOnly: widget.advanceFrom != null,
+          )
               ? () => Navigator.of(context).pop(n)
               : null,
         ),
@@ -839,7 +842,10 @@ class _LadderSetupTrailState extends State<LadderSetupTrail> {
   Widget build(BuildContext context) {
     final ladder = widget.ladder;
     final best = ladder.best.clamp(1, ladder.maxLevel);
-    final last = ladder.lastLevel ?? (ladder.maxLevel < 999 ? ladder.maxLevel : best + 4);
+    final last = LevelAccess.window(
+      best: best, maxLevel: ladder.maxLevel, lastLevel: ladder.lastLevel,
+      compact: true,
+    ).last;
     final content = FutureBuilder<Map<int, int>>(
       future: _stars,
       builder: (context, snapshot) => LevelSetupTrail(
@@ -862,12 +868,16 @@ class LevelSetupTrail extends StatefulWidget {
   const LevelSetupTrail({
     super.key, required this.current, required this.best, required this.last,
     required this.stars, required this.onPick, this.readOnly = false,
+    this.isUnlocked, this.canSelect, this.allowPickCurrent = false,
   });
 
   final int current, best, last;
   final Map<int, int> stars;
   final ValueChanged<int> onPick;
   final bool readOnly;
+  final bool Function(int)? isUnlocked;
+  final bool Function(int)? canSelect;
+  final bool allowPickCurrent;
 
   @override
   State<LevelSetupTrail> createState() => _LevelSetupTrailState();
@@ -923,7 +933,8 @@ class _LevelSetupTrailState extends State<LevelSetupTrail> {
             itemBuilder: (context, index) {
               final n = index + 1;
               final active = n == widget.current;
-              final open = n <= widget.best;
+              final open = widget.isUnlocked?.call(n) ??
+                  LevelAccess.unlocked(n, best: widget.best, last: widget.last);
               final stars = widget.stars[n] ?? 0;
               final rtl = Directionality.of(context) == TextDirection.rtl;
               return Stack(
@@ -950,7 +961,9 @@ class _LevelSetupTrailState extends State<LevelSetupTrail> {
                         child: Center(child: _MapGem(
                           level: n, colors: c, size: active ? 54 : 48,
                           open: open, current: active,
-                          onPick: open && !active && !widget.readOnly
+                          onPick: open && (!active || widget.allowPickCurrent) &&
+                                  !widget.readOnly &&
+                                  (widget.canSelect?.call(n) ?? true)
                               ? () => widget.onPick(n)
                               : null,
                         )),
@@ -992,10 +1005,9 @@ class _StarArc extends StatelessWidget {
       );
 }
 
-/// Cat frames bundled with the app. Resolve the exported web filenames through
-/// the asset manifest so a new export can change the hashes without breaking
-/// the trail. These images don't need the local HTTP server or a network.
-class _TrailSynapse extends StatefulWidget {
+/// The same cat as the web version, bundled directly for native transitions.
+/// `tool/sync_trail_cat.mjs --check` prevents the two source sets drifting.
+class _TrailSynapse extends StatelessWidget {
   const _TrailSynapse({
     required this.color,
     this.frame,
@@ -1009,57 +1021,30 @@ class _TrailSynapse extends StatefulWidget {
   final bool preloadWalk;
 
   @override
-  State<_TrailSynapse> createState() => _TrailSynapseState();
-}
-
-class _TrailSynapseState extends State<_TrailSynapse> {
-  AssetBundle? _bundle;
-  Future<Map<String, String>>? _frames;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final bundle = DefaultAssetBundle.of(context);
-    if (identical(bundle, _bundle)) return;
-    _bundle = bundle;
-    _frames = AssetManifest.loadFromAssetBundle(bundle).then((manifest) =>
-      AssetServer.unhashedIndex(manifest.listAssets()));
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<Map<String, String>>(
-    key: const Key('level-map-synapse'),
-    future: _frames,
-    builder: (_, snapshot) {
-      const cat = 'assets/images/pet/cat';
-      final idle = snapshot.data?['$cat/idle0.webp'];
-      Widget fallback() => Icon(Icons.pets_rounded, color: widget.color, size: 28);
-      if (idle == null) return fallback();
-      final assets = [
-        idle,
-        if (widget.preloadWalk)
-          for (var i = 0; i < 6; i++)
-            snapshot.data?['$cat/walk$i.webp'] ?? idle,
-      ];
-      return Transform.flip(
-        flipX: widget.facesLeft && widget.frame != null,
-        child: Stack(fit: StackFit.expand, children: [
-          for (var i = 0; i < assets.length; i++)
+  Widget build(BuildContext context) {
+    const path = 'assets/trail_cat';
+    return Transform.flip(
+      key: const Key('level-map-synapse'),
+      flipX: facesLeft && frame != null,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (var i = 0; i <= (preloadWalk ? 6 : 0); i++)
             Opacity(
-              opacity: i == (widget.frame ?? -1) + 1 ? 1 : 0,
+              opacity: i == (frame ?? -1) + 1 ? 1 : 0,
               child: Image.asset(
-                assets[i],
-                bundle: _bundle,
+                i == 0 ? '$path/idle0.webp' : '$path/walk${i - 1}.webp',
                 key: ValueKey('level-map-synapse-frame-$i'),
                 fit: BoxFit.contain,
                 excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => fallback(),
+                errorBuilder: (_, _, _) =>
+                    Icon(Icons.pets_rounded, color: color, size: 28),
               ),
             ),
-        ]),
-      );
-    },
-  );
+        ],
+      ),
+    );
+  }
 }
 
 (Offset, Offset) _roadControls(Offset p0, Offset p1, Offset p2, Offset p3) =>

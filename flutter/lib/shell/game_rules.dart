@@ -122,9 +122,23 @@ class GameRules {
   /// ca6f3e00) — голому адресу правило берём у неё. Только адрес БЕЗ параметров: у `?mode=<другой>`
   /// своя карточка, и подменять его правило умолчанием было бы враньём.
   static const _defaultModeRoute = {'/games/puzzles': '/games/puzzles?mode=Unruly'};
+  static const _nativeTrailRuleKeys = <String>['trailJourneyRules', 'trailPracticeRules'];
+  static const _nativeTrailRoutes = {
+    '/games/attention-trail', '/games/span-trail', '/games/spatial-trail',
+    '/games/counting-trail', '/games/search-trail', '/games/chess-trail',
+    '/games/sorting-trail', '/games/mnemonics-trail', '/games/hearing-trail',
+    '/games/languages-trail', '/games/words-trail',
+  };
+  static bool isTrailMenu(String route) =>
+      _nativeTrailRoutes.contains(route) || route == '/games/relaxation-trail';
 
   static String? keyFor(String? route) {
     if (route == null) return null;
+    final path = route.split('?').first;
+    if (_nativeTrailRoutes.contains(path)) return _nativeTrailRuleKeys[0];
+    if (path == '/games/relaxation-trail') return _nativeTrailRuleKeys[1];
+    if (path == '/games/language-trail-board') return _nativeTrailRuleKeys[0];
+    if (path == '/games/sudoku-classic') return 'sudokuDesc';
     final alias = route.contains('?') ? null : _defaultModeRoute[route];
     final direct = _byRoute[route] ?? _byRoute[route.split('?').first] ?? (alias == null ? null : _byRoute[alias]);
     if (direct != null) return direct;

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../counting_trail/trail_credit.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/authored_attempt.dart';
@@ -50,6 +51,8 @@ enum _Phase { training, trainingFeedback, playing, feedback, result }
 class _MathSliderScreenState extends State<MathSliderScreen>
     with WidgetsBindingObserver, AuthoredAttempt<MathSliderScreen> {
   late LevelLadder _ladder;
+  late final _creditProfile = widget.state.activeProfile;
+  String _playedSeed = '';
   late final _answerFeedback = AnswerFeedback(widget.state);
 
   List<MathSliderQuestion> _questions = const [];
@@ -87,7 +90,7 @@ class _MathSliderScreenState extends State<MathSliderScreen>
     watchAuthoredAttempt(widget.state);
     _ladder = LevelLadder(
       gameId: 'math_slider',
-      store: SharedLevelStore(widget.state),
+      store: SharedLevelStore(widget.state, profile: _creditProfile),
     );
     _boot();
   }
@@ -103,6 +106,7 @@ class _MathSliderScreenState extends State<MathSliderScreen>
 
   Future<void> _boot() async {
     await _ladder.load();
+    await recoverMathSliderCredit(widget.state, _creditProfile, _ladder);
     if (!mounted) return;
     setState(() {
       _home = showPersonalGameHome(true);
@@ -146,9 +150,10 @@ class _MathSliderScreenState extends State<MathSliderScreen>
     _advance?.cancel();
     _answerFeedback.clear();
     _levelPlayed = _playLevel;
-    _questions = generateMathSliderQuestions(_seed, _playLevel, _trialCount);
+    _playedSeed = _seed;
+    _questions = generateMathSliderQuestions(_playedSeed, _levelPlayed, _trialCount);
     _shadow.deal(_playLevel);
-    _training = generateTrainingQuestion(_seed);
+    _training = generateTrainingQuestion(_playedSeed);
     _trials.clear();
     _phase = _Phase.training;
     _index = 0;
@@ -311,7 +316,13 @@ class _MathSliderScreenState extends State<MathSliderScreen>
     final advance = GamePreset.isWarmup || _levelPlayed == _ladder.level;
     var counted = false;
     if (won) {
-      counted = await _ladder.win(advance: advance);
+      counted = await _ladder.win(
+        advance: advance,
+        onConfirmedVictory: captureMathSliderVictory(
+          context, state: widget.state, profile: _creditProfile,
+          level: _levelPlayed, seed: _playedSeed, questionCount: _questions.length,
+        ),
+      );
     } else {
       await _ladder.fail(advance: advance);
     }

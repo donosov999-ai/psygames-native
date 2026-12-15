@@ -85,10 +85,13 @@ void main() {
           ];
           expect(
             cardRoutes,
-            unorderedEquals(originalRoutes.difference({modes.last})),
+            unorderedEquals({
+              ...originalRoutes.difference({modes.last}),
+              if (const bool.fromEnvironment('PSYGAMES_HUB_TRAILS_PREVIEW', defaultValue: true))
+                '/games/search-trail',
+            }),
             reason: profile,
           );
-          expect(cardRoutes, hasLength(15));
           final search = find.byKey(const Key('hub-search'));
           if (route == modes.last) {
             await t.enterText(search, L.t('monsterMissing'));

@@ -17,6 +17,8 @@ import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import 'puzzle.dart';
 import '../../shell/shared_state.dart';
+import '../sorting_hub/trail_credit.dart';
+import '../sorting_hub/trail_source_credit.dart';
 import 'board.dart';
 import 'level_bank.dart';
 import 'model.dart';
@@ -68,19 +70,21 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
   bool _reviewing = false;
   int _attempt = 0;
   int _playedLevel = 1;
+  late final _creditProfile = widget.state.activeProfile;
   final List<TolState> _history = [];
 
   @override
   void initState() {
     super.initState();
     watchAuthoredAttempt(widget.state);
-    _ladder = LevelLadder(gameId: 'tower_london', store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(gameId: 'tower_london', store: SharedLevelStore(widget.state, profile: _creditProfile));
     _boot();
   }
 
   Future<void> _boot() async {
     final bank = await loadTowerLondonLevelBank();
     await _ladder.load();
+    await recoverSortingPersonalLevel(widget.state, _creditProfile, SortingTrailBank.tower, _ladder);
     if (!mounted) return;
     setState(() {
       _set = bank;
@@ -199,7 +203,12 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
     // лестница; один промах ничего не стоит.
     var counted = false;
     if (_passed) {
-      counted = await _ladder.win();
+      counted = await _ladder.win(
+        onConfirmedVictory: captureSortingVictory(
+          context, state: widget.state, profile: _creditProfile,
+          bank: SortingTrailBank.tower, actualLevel: _level!.level,
+        ),
+      );
     } else {
       await _ladder.fail();
     }

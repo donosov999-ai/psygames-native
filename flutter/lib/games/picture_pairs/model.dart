@@ -99,6 +99,24 @@ class PairsCommonStep {
       ]..shuffle(random);
 }
 
+const pairsAuthoredDifficultyVersion = 'pairs-authored-v1';
+
+String _pairsBoardFingerprint(PairsCommonStep step, List<int> deck) =>
+    '${step.faces.name}:${step.groupSize}:${step.config.previewMs}:${deck.join(',')}';
+
+(String, String, String)? pairsAuthoredIdentityAt(int level) {
+  final step = PairsCommonStep.of(level);
+  if (step.advanced) return null;
+  return (
+    '${step.faces.name}/${step.groupSize}',
+    pairsAuthoredDifficultyVersion,
+    _pairsBoardFingerprint(step, step.deck(Random(_pairsBoardSeed(step.key)))),
+  );
+}
+
+int _pairsBoardSeed(String key) =>
+    key.codeUnits.fold<int>(7, (hash, unit) => (hash * 31 + unit) & 0x7fffffff);
+
 /// Что задаёт уровень.
 class LevelCfg {
   const LevelCfg({
@@ -391,7 +409,7 @@ class PairsGame {
     final step = PairsCommonStep.of(level);
     // Authored boards have a stable initial layout. The preview is a separate
     // example, and the post-map practice deals keep their random layouts.
-    final seed = step.key.codeUnits.fold(7, (hash, unit) => (hash * 31 + unit) & 0x7fffffff);
+    final seed = _pairsBoardSeed(step.key);
     final deal = step.advanced || sample ? random : Random(seed);
     return PairsGame(level: level, cfg: step.config, deck: step.deck(deal),
         faces: step.faces, boardKey: step.key, rnd: random);
@@ -401,6 +419,25 @@ class PairsGame {
   final LevelCfg cfg;
   final PairsFaces faces;
   final String? boardKey;
+
+  /// Emits identity only for the exact authored board, including a resumed
+  /// board whose order still matches. Free boards and the random tail omit it.
+  (String, String, String)? get authoredCreditIdentity {
+    final key = boardKey;
+    if (key == null) return null;
+    final step = PairsCommonStep.of(level);
+    if (step.key != key || step.advanced || faces != step.faces ||
+        cfg.groupSize != step.groupSize || cfg.previewMs != step.config.previewMs ||
+        !cfg.photo || cfg.swapsPerMiss != 0) {
+      return null;
+    }
+    final expected = pairsAuthoredIdentityAt(level);
+    if (expected == null || _pairsBoardFingerprint(step, _startDeck) != expected.$3) {
+      return null;
+    }
+    return expected;
+  }
+
   final Random _rnd;
   late final List<PairCard> cards;
 

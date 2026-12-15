@@ -5,7 +5,18 @@ flutter test --reporter expanded \
   test/game_clock_discipline_test.dart \
   test/targets_grid_test.dart \
   test/targets_grid_screen_test.dart \
+  test/authored_hub_trail_test.dart \
+  test/search_trail_guest_test.dart \
+  test/hub_trail_memory_hearing_flow_test.dart \
   test/trail_shell_outcomes_test.dart \
+  test/shared_trail_core_test.dart \
+  test/trail_credit_service_test.dart \
+  test/span_trail_real_credit_test.dart \
+  test/sorting_trail_transit_test.dart \
+  test/sort_tubes_async_outcome_test.dart \
+  test/cake_sort_async_outcome_test.dart \
+  test/counting_trail_guest_test.dart \
+  test/math_slider_screen_test.dart \
   test/span_grid_trail_test.dart \
   test/attention_trail_screen_test.dart \
   test/attention_phased_restore_test.dart \
@@ -23,6 +34,7 @@ flutter test --reporter expanded \
   test/attention_cpt_resume_test.dart \
   test/level_transition_targets_test.dart \
   test/level_transition_test.dart \
+  test/fractal_outcome_test.dart \
   test/sudoku_resume_test.dart \
   test/spatial_rotation_trail_test.dart \
   test/spatial_tatham_trail_test.dart \
@@ -32,5 +44,7 @@ flutter test --reporter expanded \
   test/level_result_test.dart \
   test/shared_outcome_policy_test.dart \
   test/victory_style_test.dart \
+  test/design/every_game_through_shell_test.dart \
+  test/design/sudoku_aurora_pilot_test.dart \
   test/design/restart_only_in_pause_test.dart \
   test/spatial_lab_outcome_test.dart
