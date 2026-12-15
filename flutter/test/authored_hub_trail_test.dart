@@ -35,6 +35,7 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
+import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail_step_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -333,6 +334,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(map, findsOneWidget);
       expect(tester.widget<LevelSetupTrail>(map).current, 1);
+      expect(tester.getSize(find.byType(GameSetupPreview)).height,
+          GameSetupPreview.trailHeight);
       if (screen != SudokuScreen) {
         final card = find.byType(TrailStepPreviewCard);
         expect(card, findsOneWidget);

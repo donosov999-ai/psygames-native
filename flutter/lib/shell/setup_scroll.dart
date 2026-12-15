@@ -28,6 +28,8 @@ class GameSetupPreview extends StatelessWidget {
   final Widget fallback;
   final double previewHeight;
   static const double height = 146;
+  /// Same preview window for every trail, including the Sudoku reference.
+  static const double trailHeight = 224;
 
   @override
   Widget build(BuildContext context) => Card(

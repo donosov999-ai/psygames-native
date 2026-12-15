@@ -52,6 +52,7 @@ class TrailStepPreviewCard extends StatelessWidget {
       child: ExcludeFocus(
         child: GameSetupPreview(
           key: ValueKey('hub-trail-preview-task-${preview.taskId}'),
+          previewHeight: GameSetupPreview.trailHeight,
           art: preview.example != null ? null : 'assets/game_thumbs/$art.webp',
           fallback:
               preview.example ??

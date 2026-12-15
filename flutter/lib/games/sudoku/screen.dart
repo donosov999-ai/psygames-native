@@ -2471,9 +2471,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
               GameSetupPreview(
                 key: const Key('sudoku-setup-preview'),
                 art: null,
-                previewHeight: preview?.key == const Key('sudoku-transit-preview')
-                    ? GameSetupPreview.height
-                    : 224,
+                previewHeight: GameSetupPreview.trailHeight,
                 fallback: preview ?? const Icon(Icons.grid_on, size: 56),
               ),
               if (mode != null && mode != SideMode.classic && mode != SideMode.animals && _sideModes!.sizesFor(mode).isNotEmpty)
