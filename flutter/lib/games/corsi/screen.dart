@@ -11,7 +11,6 @@ import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/hub_mode_picker.dart';
-import '../../shell/hub_screen.dart' show HubCardTap;
 import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -22,8 +21,6 @@ import '../../shell/practice_run.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/suite_switch.dart';
-import '../counting_common/mode_setup.dart';
-import '../quick_count/screen.dart' show quickCountSetupPreview, quickCountSetupSummary;
 import '../span_hub/trail_seed.dart';
 import '../span_hub/trail_checkpoint.dart';
 import 'model.dart';
@@ -67,15 +64,12 @@ class CorsiScreen extends StatefulWidget {
 }
 
 class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
-  static const _quickRoute = '/games/quick-count';
   SpanTrailCheckpoint? _trail;
   int? _trailSeed;
   bool _trailLeaving = false;
   bool _finishing = false;
   final _completedRows = <List<int>>[];
   late LevelLadder _ladder;
-  LevelLadder? _quickLadder;
-  bool _quickSelected = false;
   final _ladders = <CorsiLayout, LevelLadder>{};
   CorsiLayout _layout = CorsiLayout.classic;
   bool _switchingLayout = false;
@@ -155,12 +149,6 @@ class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
       final other = _layout == CorsiLayout.grid ? CorsiLayout.classic : CorsiLayout.grid;
       final ladder = _ladders[other] = _makeLadder(other);
       await ladder.load();
-      if (!mounted) return;
-      final quick = _quickLadder = LevelLadder(
-        gameId: 'quick_count',
-        store: SharedLevelStore(widget.state),
-      );
-      await quick.load();
       if (!mounted) return;
     }
     await _ladder.load();
@@ -511,31 +499,6 @@ class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final home = showPersonalGameHome(_phase == Phase.ready);
-    final quick = _quickLadder;
-    if (home && _quickSelected && quick != null) {
-      return CountingModeSetup(
-        title: L.t('corsi'),
-        slug: 'quick-count',
-        icon: Icons.bubble_chart_outlined,
-        ladder: quick,
-        preview: quickCountSetupPreview(quick.level),
-        summary: quickCountSetupSummary(quick.level),
-        rules: L.t('qcIntro'),
-        onLesson: () => openDemoLesson(context, title: L.t('quickCount'),
-            trials: [DemoTrial(text: '', rule: L.t('teachCountGroups'))]),
-        settings: [_modeList()],
-        onPick: (level) => setState(() => quick.selectForSetup(level)),
-        onStart: () => Navigator.of(context).pop(HubCardTap(
-          _quickRoute,
-          replace: true,
-          launchParams: {
-            'auto': '1',
-            'awaitQuickCountEntrance': '1',
-            if (quick.isReplay) 'menuReplayLevel': '${quick.level}',
-          },
-        )),
-      );
-    }
     final shell = GameShell(
       allowPause: !home,
       startAction: home && !_switchingLayout ? GameStartAction(onTap: _start) : null,
@@ -645,29 +608,19 @@ class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
           art: null, icon: layout == CorsiLayout.grid ? Icons.grid_on : Icons.scatter_plot,
           level: _ladders[layout]!.level, levelKey: _ladders[layout]!.gameId,
         ),
-      (
-        route: _quickRoute, name: L.t('quickCount'), description: '', art: null,
-        icon: Icons.bubble_chart_outlined, level: _quickLadder!.level, levelKey: 'quick_count',
-      ),
     ],
-    selectedRoute: _quickSelected ? _quickRoute : _layout.name,
+    selectedRoute: _layout.name,
     onSelect: (mode) {
       if (_switchingLayout) return;
-      setState(() => _quickSelected = mode.route == _quickRoute);
-      if (_quickSelected) {
-        _quickLadder!.activateForCurrentScreen();
-      } else {
-        _ladder.activateForCurrentScreen();
-        _chooseLayout(CorsiLayout.values.byName(mode.route));
-      }
+      _chooseLayout(CorsiLayout.values.byName(mode.route));
     },
     settingsFor: (mode) => _switchingLayout ? null : () => _openModeSetup(mode.route),
   );
 
   Future<void> _openModeSetup(String route) async {
     if (_phase != Phase.ready || _switchingLayout) return;
-    final layout = route == _quickRoute ? null : CorsiLayout.values.byName(route);
-    final ladder = layout == null ? _quickLadder! : _ladders[layout]!;
+    final layout = CorsiLayout.values.byName(route);
+    final ladder = _ladders[layout]!;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -675,23 +628,16 @@ class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
       builder: (context) => SafeArea(
         child: StatefulBuilder(
           builder: (_, update) => SingleChildScrollView(
-            key: ValueKey('corsi-settings-${layout?.name ?? 'quick-count'}'),
+            key: ValueKey('corsi-settings-${layout.name}'),
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: Column(
               children: [
-                Text(layout == null ? L.t('quickCount') : _layoutLabel(layout),
+                Text(_layoutLabel(layout),
                     style: Theme.of(context).textTheme.titleLarge),
-                if (layout == null)
-                  GameSetupLead.ranked(
-                    slug: 'quick-count', icon: Icons.bubble_chart_outlined,
-                    ladder: ladder, preview: quickCountSetupPreview(ladder.level),
-                    onPick: (level) => update(() => ladder.selectForSetup(level)),
-                  )
-                else
-                  _setupLead(layout, ladder, (level) {
-                    update(() => ladder.selectForSetup(level));
-                    if (mounted && layout == _layout) setState(_reset);
-                  }),
+                _setupLead(layout, ladder, (level) {
+                  update(() => ladder.selectForSetup(level));
+                  if (mounted && layout == _layout) setState(_reset);
+                }),
               ],
             ),
           ),

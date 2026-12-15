@@ -119,13 +119,13 @@
 - **Заливка** — `/games/puzzles` `?mode=Flood`
 - **Снос групп** — `/games/puzzles` `?mode=Same Game`
 
-### Объём памяти · `/games/span` — 9 карточек · 12 экранов
+### Объём памяти · `/games/span` — 10 карточек · 12 экранов
 
 - **Запомни цифры** — `/games/digit-span`
 - **Матрица памяти** — `/games/memory-matrix` — набор:
     - Блоки Корси — `/games/corsi`
-    - Быстрый счёт — `/games/quick-count` (режим Корси)
     - Наоборот — `/games/spatial-span`
+- **Быстрый счёт** — `/games/quick-count`
 - **Слуховой охват** — `/games/listening-span`
 - **Reading Span: память** — `/games/reading-span`
 - **N-back: оперативная память** — `/games/n-back`
