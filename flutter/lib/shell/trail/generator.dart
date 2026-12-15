@@ -8,6 +8,14 @@ enum TrailAllocation {
   roundRobinBySourcePosition,
 }
 
+enum TrailPublishedOrder {
+  keep,
+
+  /// Keep the configured opening fixed, but let the new global map interleave
+  /// old and new tasks. Consumers must protect any reached prefix by task ID.
+  reflowAfterOpening,
+}
+
 /// Trailing rows may be appended. Published rows keep their order and identity.
 class TrailGenerator<T> {
   const TrailGenerator({
@@ -50,6 +58,7 @@ class TrailGenerator<T> {
     List<List<T>> sources, {
     List<T> published = const [],
     List<String> opening = const [],
+    TrailPublishedOrder publishedOrder = TrailPublishedOrder.keep,
   }) {
     if (blockSize < 1) throw ArgumentError.value(blockSize, 'blockSize');
     final entries = <String, (int, T)>{};
@@ -87,7 +96,14 @@ class TrailGenerator<T> {
       }
       pin(id, task);
     }
-    for (final id in opening.skip(published.length)) {
+    final reflow = publishedOrder == TrailPublishedOrder.reflowAfterOpening;
+    if (reflow) {
+      // All previous rows have been validated before releasing their position.
+      result.clear();
+      used.clear();
+      last = null;
+    }
+    for (final id in opening.skip(reflow ? 0 : published.length)) {
       pin(id, null);
     }
 
@@ -127,7 +143,7 @@ class TrailGenerator<T> {
       last = index;
     }
 
-    if (published.isEmpty) {
+    if (published.isEmpty || reflow) {
       for (final (index, queue) in queues.indexed) {
         if (queue.isNotEmpty) addBlock(index);
       }
