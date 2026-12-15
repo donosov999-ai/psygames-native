@@ -1,13 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Step;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/attention_trail/screen.dart';
 import 'package:psygames_flutter/games/chess_common/trail_tape.dart';
 import 'package:psygames_flutter/games/counter/screen.dart';
+import 'package:psygames_flutter/games/find_move/screen.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
 import 'package:psygames_flutter/games/languages/trail/screen.dart';
 import 'package:psygames_flutter/games/languages/trail/progress.dart';
@@ -15,11 +19,14 @@ import 'package:psygames_flutter/games/pause/eye_gym.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
 import 'package:psygames_flutter/games/pause/trail_plan.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
+import 'package:psygames_flutter/games/scholars_mate/screen.dart';
 import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/catalog_options.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -31,8 +38,44 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/game_clock_fake.dart';
 
+const _entryCaptureDir = String.fromEnvironment('TRAIL_ENTRY_CAPTURE_DIR');
+
+Future<void> _captureEntry(WidgetTester t, GlobalKey frame, String file) async {
+  if (_entryCaptureDir.isEmpty) return;
+  await t.runAsync(() async {
+    await Future.wait([
+      for (final element in find.byType(Image).evaluate())
+        if ((element.widget as Image).image is AssetImage ||
+            (element.widget as Image).image is ExactAssetImage)
+          precacheImage((element.widget as Image).image, element),
+    ]);
+    await t.pump();
+    final boundary = frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 2);
+    try {
+      final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      await Directory(_entryCaptureDir).create(recursive: true);
+      await File('$_entryCaptureDir/$file.png').writeAsBytes(png.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
+}
+
 void main() {
-  setUpAll(() async => L.load('ru'));
+  setUpAll(() async {
+    await L.load('ru');
+    if (_entryCaptureDir.isEmpty) return;
+    await (FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+    final font = File('/System/Library/Fonts/Supplemental/Arial.ttf');
+    if (font.existsSync()) {
+      final bytes = (await font.readAsBytes()).buffer.asByteData();
+      for (final family in ['Roboto', '.SF Pro Text']) {
+        await (FontLoader(family)..addFont(Future.value(bytes))).load();
+      }
+    }
+  });
   setUp(() {
     SharedPreferences.setMockInitialValues({
       'psygames_counter_level_nzt48': '12',
@@ -145,7 +188,18 @@ void main() {
       addTearDown(GamePreset.clear);
       final state = await SharedState.open();
       final nav = GlobalKey<NavigatorState>();
-      await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
+      final frame = GlobalKey();
+      final slug = Uri.parse(hub).pathSegments.last;
+      await tester.pumpWidget(RepaintBoundary(
+        key: frame,
+        child: MaterialApp(
+          navigatorKey: nav,
+          debugShowCheckedModeBanner: false,
+          theme: _entryCaptureDir.isEmpty ? null :
+              applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora),
+          home: const Scaffold(),
+        ),
+      ));
       final result = nav.currentState!.push<HubCardTap>(
         MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(state)),
       );
@@ -164,6 +218,7 @@ void main() {
             (widget.key! as ValueKey<String>).value.startsWith('hub-card-'),
       );
       expect(visibleCards.evaluate().first.widget.key, cardKey);
+      await _captureEntry(tester, frame, '$slug-01-hub');
       tester.widget<InkWell>(card).onTap!();
       await tester.pumpAndSettle();
       expect((await result)?.route, route);
@@ -173,8 +228,101 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(screen), findsOneWidget);
+      if (_entryCaptureDir.isNotEmpty) {
+        await tester.runAsync(() async {
+          for (var i = 0; i < 75 &&
+              find.byType(CircularProgressIndicator).evaluate().isNotEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 12));
+            await tester.pump(const Duration(milliseconds: 35));
+          }
+        });
+        await tester.pumpAndSettle();
+        await _captureEntry(tester, frame, '$slug-02-entry');
+      }
     });
   }
+
+  testWidgets('chess hub wins the published mate deck and walks into tactics', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final originalEffects = LevelResult.effects;
+    final originalDelay = LevelTransition.closeDelay;
+    LevelResult.effects = true;
+    LevelTransition.closeDelay = const Duration(milliseconds: 200);
+    addTearDown(() {
+      LevelResult.effects = originalEffects;
+      LevelTransition.closeDelay = originalDelay;
+      GamePreset.clear();
+    });
+    final state = await SharedState.open();
+    final profile = state.activeProfile;
+    final personal = SharedState.levelKey('scholars_mate', profile);
+    await state.set(personal, '8');
+    final map = jsonDecode(
+      File('lib/games/chess_trail/chess-trail.candidate.json').readAsStringSync(),
+    ) as Map;
+    final steps = (map['steps'] as List).cast<Map>();
+    final first = steps.first;
+    final deck = (first['round'] as List).cast<List>();
+    final kind = HubTrailKind.chess;
+    await t.pumpWidget(MaterialApp(home: kind.screen(state)));
+    Future<void> ready(Finder target) async {
+      await t.runAsync(() async {
+        for (var i = 0; i < 160 && target.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await t.pump(const Duration(milliseconds: 40));
+        }
+      });
+      expect(target, findsOneWidget);
+    }
+    final start = find.byKey(const Key('authored-trail-start'));
+    await ready(start);
+    await t.tap(start);
+    final progress = find.byKey(const Key('sm-count'));
+    await ready(progress);
+    for (final (index, board) in deck.indexed) {
+      expect(t.widget<Text>(progress).data, endsWith('${index + 1}/${deck.length}'));
+      final fen = board[1] as String;
+      final white = fen.split(' ')[1] == 'w';
+      final move = (board[3] as List).first as String;
+      for (final square in [move.substring(0, 2), move.substring(2, 4)]) {
+        final cell = scholarsSquareIndex(square, whiteBottom: white);
+        await t.tap(find.byKey(Key('sm-$cell')));
+        await t.pump();
+      }
+      final verdict = find.byKey(const Key('sm-verdict'));
+      expect(t.widget<Text>(verdict).data, contains('✓'), reason: '$index: $move');
+      // The native game measures board time with a monotonic Stopwatch.
+      // Move the real stopwatch before pumping the game's periodic ticker.
+      await t.runAsync(() async {
+        final next = '${index + 2}/${deck.length}';
+        for (var i = 0; i < 24; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+          await t.pump(const Duration(milliseconds: 100));
+          if (progress.evaluate().isEmpty ||
+              (t.widget<Text>(progress).data ?? '').endsWith(next)) {
+            break;
+          }
+        }
+      });
+    }
+    final journey = find.byKey(const Key('level-advance-trail'));
+    await ready(journey);
+    expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    final stars = AuthoredTrailProgress.read(state, profile, kind.host);
+    expect(stars.keys, [first['taskId']]);
+    expect(stars.values.single, inInclusiveRange(1, 3));
+    expect(state.get(personal), '8');
+    for (var i = 0; i < 50 && journey.evaluate().isNotEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await ready(find.byType(FindMoveScreen));
+    expect(GamePreset.str('trailTask'), steps[1]['taskId']);
+    expect(AuthoredTrailProgress.read(state, profile, kind.host), stars);
+    Navigator.of(t.element(find.byType(FindMoveScreen))).pop();
+    await t.pumpAndSettle();
+  });
 
   testWidgets('relaxation completes the real eye exercise without changing its personal level', (t) async {
     final engine = await t.runAsync(loadPauseCatalog);

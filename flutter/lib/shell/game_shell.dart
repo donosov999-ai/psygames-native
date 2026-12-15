@@ -694,7 +694,7 @@ class GameShell extends StatelessWidget {
       chrome(_headerProgress(context)),
       Expanded(
         key: const Key('game-field'),
-        child: ColoredBox(
+        child: Material(
           color: transparent ? Colors.transparent : Theme.of(context).scaffoldBackgroundColor,
           child: _fieldArea(),
         ),
