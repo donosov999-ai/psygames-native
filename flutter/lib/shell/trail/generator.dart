@@ -33,6 +33,31 @@ class TrailGenerator<T> {
   final int blockSize;
   final TrailAllocation allocation;
 
+  /// Rotate through source queues, each with its own batch size. The caller
+  /// decides which authored sources and batching policy belong in a trail.
+  static Iterable<E> interleave<E>(
+    List<List<E>> queues,
+    List<int> batchSizes,
+  ) sync* {
+    if (queues.length != batchSizes.length ||
+        batchSizes.any((size) => size < 1)) {
+      throw ArgumentError('Each source needs a positive batch size');
+    }
+    final offsets = List<int>.filled(queues.length, 0);
+    while (true) {
+      var found = false;
+      for (final (index, queue) in queues.indexed) {
+        final offset = offsets[index];
+        if (offset >= queue.length) continue;
+        final size = batchSizes[index];
+        yield* queue.skip(offset).take(size);
+        offsets[index] += size;
+        found = true;
+      }
+      if (!found) return;
+    }
+  }
+
   /// Some authored courses put a newly curated exercise between two existing
   /// ones. Validate published identities first, then require the old relative
   /// order to survive the sort. Active attempts are addressed by task ID.
@@ -114,20 +139,12 @@ class TrailGenerator<T> {
               for (final source in sources)
                 source.where((task) => !used.contains(idOf(task))).toList(),
             ];
-      for (
-        var offset = 0;
-        rounds.any((source) => offset < source.length);
-        offset += blockSize
-      ) {
-        for (final source in rounds) {
-          result.addAll(
-            source
-                .skip(offset)
-                .take(blockSize)
-                .where((task) => !used.contains(idOf(task))),
-          );
-        }
-      }
+      result.addAll(
+        interleave(
+          rounds,
+          List<int>.filled(rounds.length, blockSize),
+        ).where((task) => !used.contains(idOf(task))),
+      );
       return List.unmodifiable(result);
     }
 
