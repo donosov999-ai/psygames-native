@@ -93,6 +93,8 @@ dependencies:
   flutter_secure_storage: 11.2.0
 
 dev_dependencies:
+  # Checks the stable board fingerprints in published sorting trail maps.
+  crypto: ^3.0.8
   webview_flutter_platform_interface: ^2.15.1
   integration_test:
     sdk: flutter

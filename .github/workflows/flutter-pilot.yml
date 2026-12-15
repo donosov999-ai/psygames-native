@@ -168,7 +168,7 @@ jobs:
         run: |
           dart tool/sync_counting_trail.dart --check
           dart tool/sync_search_trail.dart --check
-          node tool/sync-sorting-trail.mjs --check
+          dart tool/sync_sorting_trail.dart --check
           bash tool/sync_chess_trail.sh --check
           dart tool/sync_mnemonics_trail.dart --check
           dart tool/sync_hearing_trail.dart --check

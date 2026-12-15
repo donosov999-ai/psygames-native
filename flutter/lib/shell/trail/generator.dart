@@ -1,6 +1,12 @@
 import 'dart:convert';
 
-enum TrailAllocation { balanced, roundRobin }
+enum TrailAllocation {
+  balanced,
+  roundRobin,
+
+  /// Pinned tasks leave an empty slot in their original source round.
+  roundRobinBySourcePosition,
+}
 
 /// Trailing rows may be appended. Published rows keep their order and identity.
 class TrailGenerator<T> {
@@ -64,6 +70,30 @@ class TrailGenerator<T> {
       pin(id, null);
     }
 
+    if (allocation != TrailAllocation.balanced) {
+      final rounds = allocation == TrailAllocation.roundRobinBySourcePosition
+          ? sources
+          : [
+              for (final source in sources)
+                source.where((task) => !used.contains(idOf(task))).toList(),
+            ];
+      for (
+        var offset = 0;
+        rounds.any((source) => offset < source.length);
+        offset += blockSize
+      ) {
+        for (final source in rounds) {
+          result.addAll(
+            source
+                .skip(offset)
+                .take(blockSize)
+                .where((task) => !used.contains(idOf(task))),
+          );
+        }
+      }
+      return List.unmodifiable(result);
+    }
+
     final queues = [
       for (final source in sources)
         source.where((task) => !used.contains(idOf(task))).toList(),
@@ -74,15 +104,6 @@ class TrailGenerator<T> {
       result.addAll(queue.take(count));
       queue.removeRange(0, count);
       last = index;
-    }
-
-    if (allocation == TrailAllocation.roundRobin) {
-      while (queues.any((queue) => queue.isNotEmpty)) {
-        for (final (index, queue) in queues.indexed) {
-          if (queue.isNotEmpty) addBlock(index);
-        }
-      }
-      return List.unmodifiable(result);
     }
 
     if (published.isEmpty) {

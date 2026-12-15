@@ -136,6 +136,9 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
       done
     '
   fi
+  if has '^flutter/(lib/shell/trail/generator\.dart|lib/games/sorting_hub/|assets/levels/(sorting-trail-candidate|goods_sort|sort_tubes|cake_sort|tower_london)\.json|tool/sync_sorting_trail\.dart)'; then
+    step "Flutter: карта сортировок" flutter dart tool/sync_sorting_trail.dart --check
+  fi
   if has '^flutter/(assets/(levels/language-trail|vocab/language-trail-levels)\.json|tool/sync_language_trail)'; then
     step "Flutter: карта языковой тропы" flutter node tool/sync_language_trail.mjs --check
     step "Flutter: генератор языковой тропы" flutter node --test tool/sync_language_trail.test.mjs
