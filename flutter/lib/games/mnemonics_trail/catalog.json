@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "faces-names/regular/l1",
+      "route": "/games/faces-names",
+      "gameLevel": 1
+    },
+    {
+      "id": "memory-palace/regular/l1",
+      "route": "/games/memory-palace",
+      "gameLevel": 1
+    },
+    {
+      "id": "faces-names/regular/l2",
+      "route": "/games/faces-names",
+      "gameLevel": 2
+    },
+    {
+      "id": "memory-palace/regular/l2",
+      "route": "/games/memory-palace",
+      "gameLevel": 2
+    },
+    {
+      "id": "faces-names/regular/l3",
+      "route": "/games/faces-names",
+      "gameLevel": 3
+    },
+    {
+      "id": "memory-palace/regular/l3",
+      "route": "/games/memory-palace",
+      "gameLevel": 3
+    },
+    {
+      "id": "faces-names/regular/l4",
+      "route": "/games/faces-names",
+      "gameLevel": 4
+    },
+    {
+      "id": "memory-palace/regular/l4",
+      "route": "/games/memory-palace",
+      "gameLevel": 4
+    },
+    {
+      "id": "faces-names/regular/l5",
+      "route": "/games/faces-names",
+      "gameLevel": 5
+    },
+    {
+      "id": "memory-palace/regular/l5",
+      "route": "/games/memory-palace",
+      "gameLevel": 5
+    },
+    {
+      "id": "faces-names/regular/l6",
+      "route": "/games/faces-names",
+      "gameLevel": 6
+    },
+    {
+      "id": "memory-palace/regular/l6",
+      "route": "/games/memory-palace",
+      "gameLevel": 6
+    },
+    {
+      "id": "faces-names/regular/l7",
+      "route": "/games/faces-names",
+      "gameLevel": 7
+    },
+    {
+      "id": "memory-palace/regular/l7",
+      "route": "/games/memory-palace",
+      "gameLevel": 7
+    },
+    {
+      "id": "faces-names/regular/l8",
+      "route": "/games/faces-names",
+      "gameLevel": 8
+    },
+    {
+      "id": "memory-palace/regular/l8",
+      "route": "/games/memory-palace",
+      "gameLevel": 8
+    },
+    {
+      "id": "faces-names/regular/l9",
+      "route": "/games/faces-names",
+      "gameLevel": 9
+    },
+    {
+      "id": "memory-palace/regular/l9",
+      "route": "/games/memory-palace",
+      "gameLevel": 9
+    },
+    {
+      "id": "faces-names/regular/l10",
+      "route": "/games/faces-names",
+      "gameLevel": 10
+    },
+    {
+      "id": "memory-palace/regular/l10",
+      "route": "/games/memory-palace",
+      "gameLevel": 10
+    },
+    {
+      "id": "faces-names/regular/l11",
+      "route": "/games/faces-names",
+      "gameLevel": 11
+    },
+    {
+      "id": "memory-palace/regular/l11",
+      "route": "/games/memory-palace",
+      "gameLevel": 11
+    },
+    {
+      "id": "faces-names/regular/l12",
+      "route": "/games/faces-names",
+      "gameLevel": 12
+    },
+    {
+      "id": "memory-palace/regular/l12",
+      "route": "/games/memory-palace",
+      "gameLevel": 12
+    },
+    {
+      "id": "faces-names/regular/l13",
+      "route": "/games/faces-names",
+      "gameLevel": 13
+    },
+    {
+      "id": "memory-palace/regular/l13",
+      "route": "/games/memory-palace",
+      "gameLevel": 13
+    },
+    {
+      "id": "faces-names/regular/l14",
+      "route": "/games/faces-names",
+      "gameLevel": 14
+    },
+    {
+      "id": "memory-palace/regular/l14",
+      "route": "/games/memory-palace",
+      "gameLevel": 14
+    },
+    {
+      "id": "faces-names/regular/l15",
+      "route": "/games/faces-names",
+      "gameLevel": 15
+    },
+    {
+      "id": "memory-palace/regular/l15",
+      "route": "/games/memory-palace",
+      "gameLevel": 15
+    },
+    {
+      "id": "faces-names/regular/l16",
+      "route": "/games/faces-names",
+      "gameLevel": 16
+    },
+    {
+      "id": "faces-names/regular/l17",
+      "route": "/games/faces-names",
+      "gameLevel": 17
+    },
+    {
+      "id": "faces-names/regular/l18",
+      "route": "/games/faces-names",
+      "gameLevel": 18
+    },
+    {
+      "id": "faces-names/regular/l19",
+      "route": "/games/faces-names",
+      "gameLevel": 19
+    },
+    {
+      "id": "faces-names/regular/l20",
+      "route": "/games/faces-names",
+      "gameLevel": 20
+    },
+    {
+      "id": "faces-names/regular/l21",
+      "route": "/games/faces-names",
+      "gameLevel": 21
+    },
+    {
+      "id": "faces-names/regular/l22",
+      "route": "/games/faces-names",
+      "gameLevel": 22
+    },
+    {
+      "id": "faces-names/regular/l23",
+      "route": "/games/faces-names",
+      "gameLevel": 23
+    },
+    {
+      "id": "faces-names/regular/l24",
+      "route": "/games/faces-names",
+      "gameLevel": 24
+    },
+    {
+      "id": "faces-names/regular/l25",
+      "route": "/games/faces-names",
+      "gameLevel": 25
+    },
+    {
+      "id": "faces-names/regular/l26",
+      "route": "/games/faces-names",
+      "gameLevel": 26
+    },
+    {
+      "id": "faces-names/regular/l27",
+      "route": "/games/faces-names",
+      "gameLevel": 27
+    },
+    {
+      "id": "faces-names/regular/l28",
+      "route": "/games/faces-names",
+      "gameLevel": 28
+    },
+    {
+      "id": "faces-names/regular/l29",
+      "route": "/games/faces-names",
+      "gameLevel": 29
+    },
+    {
+      "id": "faces-names/regular/l30",
+      "route": "/games/faces-names",
+      "gameLevel": 30
+    },
+    {
+      "id": "faces-names/regular/l31",
+      "route": "/games/faces-names",
+      "gameLevel": 31
+    },
+    {
+      "id": "faces-names/regular/l32",
+      "route": "/games/faces-names",
+      "gameLevel": 32
+    },
+    {
+      "id": "faces-names/regular/l33",
+      "route": "/games/faces-names",
+      "gameLevel": 33
+    }
+  ]
+}
