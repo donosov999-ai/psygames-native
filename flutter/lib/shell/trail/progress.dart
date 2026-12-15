@@ -104,7 +104,7 @@ class TrailCreditLedger {
   final Future<void> Function(String key, String value) write;
   final ApplySourceCredit applySourceCredit;
 
-  Future<void> _tail = Future.value();
+  Future<void>? _tail;
 
   static String storageKey(String profile, String hub) =>
       'psygames_trail_credit_v1_${base64Url.encode(utf8.encode(jsonEncode([profile, hub])))}';
@@ -180,8 +180,21 @@ class TrailCreditLedger {
   });
 
   Future<void> _serialized(Future<void> Function() operation) {
-    final result = _tail.then((_) => operation());
-    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    final previous = _tail;
+    final result = previous == null
+        ? Future<void>.sync(operation)
+        : previous.then((_) => operation());
+    late final Future<void> pending;
+    void release() {
+      if (identical(_tail, pending)) _tail = null;
+    }
+    // Serialize active writes without retaining a completed Future from the
+    // async context that originally loaded the game.
+    pending = result.then<void>(
+      (_) => release(),
+      onError: (Object _, StackTrace _) => release(),
+    );
+    _tail = pending;
     return result;
   }
 

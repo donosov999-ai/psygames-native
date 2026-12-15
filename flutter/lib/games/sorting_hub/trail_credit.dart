@@ -16,6 +16,7 @@ const sortingCreditHub = 'sorting_hub_trail';
 const sortingTrailAsset = 'assets/levels/sorting-trail-candidate.json';
 
 final _services = Expando<Future<TrailCreditService>>();
+final _catalogs = <String, Map<String, Object?>>{};
 
 TrailSourceKey _key(SortingStockRef source) => (
   gameId: source.gameId,
@@ -25,16 +26,18 @@ TrailSourceKey _key(SortingStockRef source) => (
   variantKey: source.sourceVersion,
 );
 
-Future<Map<String, Object?>> _catalog(String asset) =>
-    rootBundle.loadStructuredData(
+Future<Map<String, Object?>> _catalog(String asset) async =>
+    _catalogs[asset] ??= await rootBundle.loadStructuredData(
       asset,
       (raw) async => (jsonDecode(raw) as Map).cast<String, Object?>(),
     );
 
-Future<TrailSourceKey?> _source(SortingTrailBank bank, int level) async {
+TrailSourceKey? _source(SortingTrailBank bank, int level) {
+  final catalog = _catalogs['assets/levels/${bank.asset}'];
+  if (catalog == null) return null;
   final reference = bank.stockRef(
     actualMode: bank.modeId,
-    catalog: await _catalog('assets/levels/${bank.asset}'),
+    catalog: catalog,
     level: level,
     fingerprint: sortingBoardFingerprint,
   );
@@ -59,7 +62,8 @@ Future<TrailCreditService> _register(SharedState state) async {
         // Goods stores one star map for all of its sets and layouts.
         // Do not write a narrow Mix win into a different personal board.
         if (bank != SortingTrailBank.goods) {
-          final actual = await _source(bank, candidate.source.sourceLevelId);
+          await _catalog('assets/levels/${bank.asset}');
+          final actual = _source(bank, candidate.source.sourceLevelId);
           if (actual == _key(candidate.source)) {
             source = actual;
             allowed.add(actual!);
@@ -107,7 +111,7 @@ SortingVictory? captureSortingVictory(
   if (guest == null && !ordinary) return null;
   return (result) async {
     if (result.level != actualLevel || state.activeProfile != profile) return;
-    final source = await _source(bank, actualLevel);
+    final source = _source(bank, actualLevel);
     if (source == null || state.activeProfile != profile || !context.mounted) {
       return;
     }
@@ -133,21 +137,23 @@ Future<void> recoverSortingPersonalLevel(
   SortingTrailBank? bank,
   LevelLadder ladder,
 ) async {
-  if (bank == null ||
-      GamePreset.isPreset ||
-      GamePreset.isTransit ||
-      GamePreset.isWarmup ||
-      ladder.isReplay ||
-      state.get('psygames_resume_${bank.gameId}_$profile') != null) {
-    return;
-  }
+  if (bank == null || GamePreset.isWarmup) return;
   try {
+    // Load and validate the source with the board, never during the result.
+    // A guest or an unfinished personal round still needs this identity.
+    await _catalog('assets/levels/${bank.asset}');
+    if (GamePreset.isPreset ||
+        GamePreset.isTransit ||
+        ladder.isReplay ||
+        state.get('psygames_resume_${bank.gameId}_$profile') != null) {
+      return;
+    }
     final service = await sortingCreditService(state);
     await service.recover(sortingCreditHub, profile);
     final original = ladder.level;
     var level = original;
     while (level < ladder.maxLevel) {
-      final source = await _source(bank, level);
+      final source = _source(bank, level);
       if (source == null || !service.hasSourceVictory(profile, source)) break;
       level++;
     }

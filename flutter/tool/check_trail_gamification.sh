@@ -13,6 +13,8 @@ flutter test --reporter expanded \
   test/trail_credit_service_test.dart \
   test/span_trail_real_credit_test.dart \
   test/sorting_trail_transit_test.dart \
+  test/sort_tubes_async_outcome_test.dart \
+  test/cake_sort_async_outcome_test.dart \
   test/counting_trail_guest_test.dart \
   test/math_slider_screen_test.dart \
   test/span_grid_trail_test.dart \
@@ -42,5 +44,7 @@ flutter test --reporter expanded \
   test/level_result_test.dart \
   test/shared_outcome_policy_test.dart \
   test/victory_style_test.dart \
+  test/design/every_game_through_shell_test.dart \
+  test/design/sudoku_aurora_pilot_test.dart \
   test/design/restart_only_in_pause_test.dart \
   test/spatial_lab_outcome_test.dart

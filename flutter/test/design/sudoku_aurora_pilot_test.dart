@@ -48,8 +48,9 @@ void main() {
       await t.pump();
       expect(find.byKey(const Key('cell_0_0')), findsOneWidget);
 
-      final field = t.widget<ColoredBox>(
-          find.descendant(of: find.byKey(const Key('game-field')), matching: find.byType(ColoredBox)).first);
+      final field = t
+          .widget<Expanded>(find.byKey(const Key('game-field')))
+          .child as Material;
       expect(field.color, Colors.transparent, reason: 'фон рамки непрерывен за полем');
 
       final bar = t.getRect(find.byKey(const Key('game-bar-aurora')));
