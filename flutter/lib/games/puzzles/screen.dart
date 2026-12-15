@@ -48,6 +48,14 @@ import 'undead_glyph.dart';
 import 'zoom.dart';
 import 'board_surface.dart';
 
+// These engines draw a decorative apron beyond a fixed playing area.
+// Keep this opt-in: in other puzzles the outer area may contain live controls
+// or pieces that have not yet appeared in the first frame.
+const _tightBoardModes = {
+  'Map', 'Inertia', 'Flip', 'Fifteen', 'Net', 'Slant',
+  'Pearl', 'Loopy', 'Galaxies', 'Slide', 'Solo', 'Keen',
+};
+
 /// ГОЛОВОЛОМКИ ТЭТХЭМА на общем каркасе: один экран на все режимы.
 ///
 /// 🔴 ДВИЖОК ЧУЖОЙ И ОСТАЁТСЯ ЧУЖИМ. Доску считает C-движок автора (`engine.dart`,
@@ -558,9 +566,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     setState(() {
       _frame = frame;
       _spriteStamps = puzzleSpriteStamps(frame, _mode.engineName);
-      // Rectangles has a decorative ¾-tile C border on each side. Trim that
-      // whitespace once, keeping the outer grid and the same hit transform.
-      if (const {'Undead', 'Dominosa', 'Rectangles'}.contains(_mode.engineName)) {
+      final mode = _mode.engineName;
+      // Lock the viewport for the deal, not each move. Painting, pointer
+      // coordinates, zoom and the solved preview use the same transform.
+      if (_tightBoardModes.contains(mode)) {
+        _viewport ??= puzzleInkBounds(frame, _size, padding: 1);
+      } else if (const {'Undead', 'Dominosa', 'Rectangles'}.contains(mode)) {
         _viewport ??= puzzleInkBounds(frame, _size);
       }
       _status = engine.statusText;
@@ -1013,7 +1024,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
              * стороны.
              */
             final boxW = c.maxWidth - 8;
-            final boxH = height - 8 - (rotateUnderBoard ? rotationRowHeight : 0);
+            final availableHeight = c.hasBoundedHeight && c.maxHeight < height
+                ? c.maxHeight
+                : height;
+            final boxH = availableHeight - 8 - (rotateUnderBoard ? rotationRowHeight : 0);
             final ew = _size.w, eh = _size.h;
             final compactClues = _mode.engineName == 'Pattern';
             final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
