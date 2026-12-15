@@ -28,9 +28,10 @@ import 'model.dart';
 /// и в мелкий треугольник было почти не попасть. Теперь ищется ближайший объект,
 /// промах прощается до края плюс 16 точек.
 class FindDifferencesScreen extends StatefulWidget {
-  const FindDifferencesScreen({super.key, required this.state, this.rnd});
+  const FindDifferencesScreen({super.key, required this.state, this.rnd, this.trailRounds});
 
   final SharedState state;
+  final int? trailRounds;
 
   /// Только для проб: делает раздачу повторяемой.
   final Rng? rnd;
@@ -126,6 +127,10 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     // С 34-го раундов в среднем больше (ось без предела, model.dart). Шаг зарядки — прежние три:
     // пресет лестницу не двигает, а бюджет шага рассчитан на них.
     _rounds = _params.rounds + (GamePreset.isPreset ? 0 : fdDrawExtraRounds(_ladder.level, _rng));
+    final trailRounds = widget.trailRounds;
+    if (GamePreset.isTransit && trailRounds != null) {
+      _rounds = trailRounds;
+    }
     _round = 1;
     _roundsWon = 0;
     _won = false;

@@ -33,9 +33,10 @@ import 'model.dart';
 /// 🔴 ПОДПИСИ — ИЗ ОБЩЕГО СЛОВАРЯ (`L.t`), не зашиты. Правило приехало с main
 /// гейтом «зашитого текста не становится больше»: в приложении двенадцать языков.
 class SetGameScreen extends StatefulWidget {
-  const SetGameScreen({super.key, required this.state, this.rnd});
+  const SetGameScreen({super.key, required this.state, this.rnd, this.trailRounds});
 
   final SharedState state;
+  final int? trailRounds;
 
   /// Только для проб: делает раздачу повторяемой.
   final Rng? rnd;
@@ -112,6 +113,10 @@ class _SetGameScreenState extends State<SetGameScreen> {
     _params = GamePreset.isPreset
         ? SetParams(trials: math.max(1, GamePreset.num('trials', 6)), timeLimit: 0)
         : levelParams(_ladder.level);
+    final trailRounds = widget.trailRounds;
+    if (GamePreset.isTransit && trailRounds != null) {
+      _params = SetParams(trials: trailRounds, timeLimit: _params.timeLimit);
+    }
     _round = 1;
     _hits = 0;
     _errors = 0;
