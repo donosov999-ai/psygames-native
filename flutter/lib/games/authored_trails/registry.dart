@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:math';
+import 'dart:math' show Random;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -9,6 +9,7 @@ import '../../shell/hub_screen.dart' show HubCard;
 import '../../shell/l10n.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/generator.dart';
 import '../chess_blind/screen.dart';
 import '../chess_trail/source.dart';
 import '../counting_trail/guest.dart' as count_guest;
@@ -17,7 +18,7 @@ import '../find_move/screen.dart';
 import '../knights_queens/ladder.dart' show KqMode;
 import '../knights_queens/screen.dart';
 import '../languages/trail/course.dart';
-import '../pause/eye_gym.dart' show eyeMaxLevel;
+import '../pause/trail_plan.dart';
 import '../scholars_mate/screen.dart';
 import '../search_trail/guest.dart' as search_guest;
 import '../search_trail/plan.dart' as search_plan;
@@ -84,11 +85,8 @@ enum HubTrailKind {
     mnemonics => _standard('lib/games/mnemonics_trail/catalog.json'),
     hearing => _standard('lib/games/hearing_trail/catalog.json'),
     relaxation => [
-      _practiceStep('breathing/box/1', '/games/breathing?tech=box', 1, L.t('breathing')),
-      _practiceStep('eye-gym/full/1', '/games/eye-gym', 1, L.t('eyeGym')),
-      _practiceStep('pause/solo/1', '/games/pause', 1, L.t('pause')),
-      for (var level = 2; level <= eyeMaxLevel; level++)
-        _practiceStep('eye-gym/full/$level', '/games/eye-gym', level, L.t('eyeGym')),
+      for (final step in relaxationTrailPlan())
+        _practiceStep(step.id, step.route, step.level, L.t(step.titleKey)),
     ],
     languages => _languages(),
   };
@@ -144,12 +142,12 @@ Future<List<AuthoredTrailStep>> _standard(String asset) async {
 Future<List<AuthoredTrailStep>> _languages() async {
   final words = (await LanguageTrailCourse.load()).stages;
   final hearing = await _standard('lib/games/hearing_trail/catalog.json');
-  return [
-    for (var i = 0; i < max(words.length, hearing.length); i++) ...[
-      if (i < words.length) _wordStage(words[i]),
-      if (i < hearing.length) hearing[i],
-    ],
-  ];
+  return TrailGenerator<AuthoredTrailStep>(
+    idOf: (step) => step.id,
+    identityOf: (step) => step.id,
+    blockSize: 1,
+    allocation: TrailAllocation.roundRobin,
+  ).generate([words.map(_wordStage).toList(), hearing]);
 }
 
 AuthoredTrailStep _wordStage(TrailStage board) => AuthoredTrailStep(

@@ -5,10 +5,12 @@ import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/attention_trail/screen.dart';
 import 'package:psygames_flutter/games/chess_common/trail_tape.dart';
 import 'package:psygames_flutter/games/counter/screen.dart';
+import 'package:psygames_flutter/games/languages/trail/course.dart';
 import 'package:psygames_flutter/games/languages/trail/screen.dart';
 import 'package:psygames_flutter/games/languages/trail/progress.dart';
 import 'package:psygames_flutter/games/pause/eye_gym.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
+import 'package:psygames_flutter/games/pause/trail_plan.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
 import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail.dart';
@@ -41,6 +43,34 @@ void main() {
       expect(steps, hasLength([89, 67, 161, 325, 48, 46, 17, 54][i]));
       expect(steps.map((s) => s.id).toSet(), hasLength(steps.length));
     }
+  });
+
+  test('relaxation keeps its three openings and all published exercise IDs', () async {
+    final original = relaxationTrailPlan();
+    final live = await HubTrailKind.relaxation.load();
+    expect(live.map((step) => step.id), [
+      'breathing/box/1',
+      'eye-gym/full/1',
+      'pause/solo/1',
+      for (var level = 2; level <= 15; level++) 'eye-gym/full/$level',
+    ]);
+    expect(original.map((step) => step.id), live.map((step) => step.id));
+    final expanded = relaxationTrailPlan(eyeLevels: 16, published: original);
+    expect(expanded.take(original.length), original);
+    expect(expanded.last.id, 'eye-gym/full/16');
+    expect(() => relaxationTrailPlan(eyeLevels: 14, published: original), throwsStateError);
+  });
+
+  test('the live Languages map still alternates its two source maps by ID', () async {
+    final words = (await LanguageTrailCourse.load()).stages;
+    final hearing = await HubTrailKind.hearing.load();
+    final live = await HubTrailKind.languages.load();
+    expect(live.map((step) => step.id), [
+      for (var index = 0; index < hearing.length; index++) ...[
+        if (index < words.length) 'language-course/${words[index].key}',
+        hearing[index].id,
+      ],
+    ]);
   });
 
   test('progress follows task identities while projection order changes', () async {
