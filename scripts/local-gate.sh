@@ -145,6 +145,9 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
   if has '^flutter/(lib/games/sudoku/trail_plan\.dart|assets/levels/sudoku-trail\.json|tool/sync_sudoku_trail\.sh)'; then
     step "Flutter: карта Судоку" flutter bash tool/sync_sudoku_trail.sh --check
   fi
+  if has '^flutter/(lib/shell/trail/generator\.dart|assets/(puzzles/modes\.json|levels/(spatial[^/]*|dots_connect|one_line|traffic_jam)\.json)|tools/(embed-puzzle-modes|spatial-trail-inventory)|tool/sync_spatial_trail\.dart)'; then
+    step "Flutter: карта Пространства" flutter dart tool/sync_spatial_trail.dart --check
+  fi
   if has '^flutter/(lib/shell/trail/generator\.dart|assets/(levels/language-trail|vocab/(language-trail-levels|translation-vocab|lang-names))\.json|tool/(sync_language_trail|language_trail_inventory))'; then
     step "Flutter: источники языковой тропы" flutter node --test tool/language_trail_inventory.test.mjs
     step "Flutter: карта языковой тропы" flutter dart tool/sync_language_trail.dart --check

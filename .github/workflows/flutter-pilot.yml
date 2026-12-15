@@ -135,8 +135,8 @@ jobs:
         run: |
           node tools/embed-hubs.mjs > /dev/null
           node tools/embed-puzzle-modes.mjs > /dev/null
-          node tools/sync-spatial-trail.mjs --check
-          node --test tools/sync-spatial-trail.test.mjs
+          node --test tools/spatial-trail-inventory.test.mjs
+          dart tool/sync_spatial_trail.dart --check
           node tools/embed-puzzle-routes.mjs > /dev/null
           node tools/audit-result-frames.mjs --check
           node tools/embed-sources.mjs > /dev/null

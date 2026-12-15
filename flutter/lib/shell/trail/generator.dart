@@ -16,6 +16,15 @@ enum TrailPublishedOrder {
   reflowAfterOpening,
 }
 
+typedef BandedTrailStep<T> = ({T task, int? band, int? round});
+
+class _BandedTrailQueue<T> {
+  _BandedTrailQueue(this.family, this.tasks);
+  final int family;
+  final List<({T task, int band})> tasks;
+  int lastPlayed = -1;
+}
+
 /// Trailing rows may be appended. Published rows keep their order and identity.
 class TrailGenerator<T> {
   const TrailGenerator({
@@ -75,6 +84,99 @@ class TrailGenerator<T> {
       if (oldIds.contains(id) && id != idOf(published[index++])) {
         throw StateError('Ranking would move published trail task: $id');
       }
+    }
+    return List.unmodifiable(result);
+  }
+
+  /// Keep a fixed opening, then spread authored queues across difficulty
+  /// bands. Rotation switches families when possible, taking the largest
+  /// remaining family and its least recently used queue.
+  List<BandedTrailStep<T>> generateBanded(
+    List<List<T>> sources, {
+    required int Function(T) familyOf,
+    required int familyCount,
+    required int bandCount,
+    required int roundSize,
+    required List<String> opening,
+    List<T> published = const [],
+  }) {
+    if (familyCount < 1 || bandCount < 1 || roundSize < 1) {
+      throw ArgumentError('Invalid trail bands or rounds');
+    }
+    final validated = generate(sources, published: published, opening: opening);
+    final fixed = validated.take(opening.length).toList();
+    final fixedIds = opening.toSet();
+    int family(T task) {
+      final index = familyOf(task);
+      if (index < 0 || index >= familyCount) {
+        throw StateError('Missing trail family: ${idOf(task)}');
+      }
+      return index;
+    }
+
+    final tracks = [
+      for (final queue in sources)
+        if (queue.isNotEmpty)
+          _BandedTrailQueue<T>(family(queue.first), [
+            for (final (index, task) in queue.indexed)
+              if (!fixedIds.contains(idOf(task)))
+                (task: task, band: index * bandCount ~/ queue.length),
+          ]),
+    ];
+    final result = <BandedTrailStep<T>>[
+      for (final task in fixed) (task: task, band: null, round: null),
+    ];
+    var previousFamily = fixed.isEmpty ? -1 : family(fixed.last);
+    var nextRound = 1;
+    for (var band = 0; band < bandCount; band++) {
+      final counts = List<int>.filled(familyCount, 0);
+      for (final queue in tracks) {
+        counts[queue.family] += queue.tasks
+            .where((item) => item.band == band)
+            .length;
+      }
+      final remaining = counts.fold<int>(0, (sum, count) => sum + count);
+      final firstRoundFamilies = {
+        for (final (index, count) in counts.indexed)
+          if (count > 0) index,
+      };
+      for (var turn = 0; turn < remaining; turn++) {
+        final available = [
+          for (final (index, count) in counts.indexed)
+            if (count > 0) index,
+        ];
+        final alternatives = available
+            .where((index) => index != previousFamily)
+            .toList();
+        final eligible = alternatives.isEmpty ? available : alternatives;
+        final firstRound = nextRound == 1
+            ? eligible.where(firstRoundFamilies.contains).toList()
+            : const <int>[];
+        final best = (firstRound.isEmpty ? eligible : firstRound).reduce((
+          a,
+          b,
+        ) {
+          if (counts[a] == counts[b]) return a < b ? a : b;
+          return counts[a] > counts[b] ? a : b;
+        });
+        final track = tracks
+            .where(
+              (queue) =>
+                  queue.family == best && queue.tasks.firstOrNull?.band == band,
+            )
+            .reduce((a, b) => a.lastPlayed <= b.lastPlayed ? a : b);
+        final task = track.tasks.removeAt(0).task;
+        result.add((
+          task: task,
+          band: band + 1,
+          round: nextRound + turn ~/ roundSize,
+        ));
+        track.lastPlayed = result.length;
+        counts[best]--;
+        previousFamily = best;
+        firstRoundFamilies.remove(best);
+      }
+      nextRound += (remaining + roundSize - 1) ~/ roundSize;
     }
     return List.unmodifiable(result);
   }
