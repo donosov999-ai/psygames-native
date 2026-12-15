@@ -18,8 +18,11 @@ import 'package:psygames_flutter/games/sorting_hub/trail_credit.dart';
 import 'package:psygames_flutter/games/sorting_hub/trail_task.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -95,8 +98,8 @@ Future<void> _ready(
       (taskId == null || GamePreset.str('trailTask') == taskId);
   await t.runAsync(() async {
     if (open) await t.tap(find.byKey(_open));
-    for (var i = 0; i < 50; i++) {
-      await t.pump(const Duration(milliseconds: 100));
+    for (var i = 0; i < 80; i++) {
+      await t.pump(const Duration(milliseconds: 75));
       if (ready()) break;
       await Future<void>.delayed(const Duration(milliseconds: 15));
     }
@@ -104,7 +107,9 @@ Future<void> _ready(
   expect(
     ready(),
     isTrue,
-    reason: 'Expected the board for ${taskId ?? 'ordinary play'}',
+    reason:
+        'Expected ${taskId ?? 'ordinary play'}, active task is '
+        '${GamePreset.str('trailTask')}, visible boards: ${field.evaluate().length}',
   );
   await t.pumpAndSettle();
   final gotIt = find.text(L.t('ctaGotIt'));
@@ -192,6 +197,8 @@ void main() {
     }
   });
   setUp(() async {
+    // Do not carry loadString futures across the fake clock of a widget test.
+    rootBundle.evict('assets/levels/goods_sets.json');
     SharedPreferences.setMockInitialValues({});
     state = await SharedState.open();
     store = SharedLevelStore(state);
@@ -253,6 +260,46 @@ void main() {
       isNot(service.guest(sortingCreditHub, 'ball-sort/1')!.task.source),
     );
   });
+
+  test(
+    'a projected source best cannot suppress the actual trail win',
+    () async {
+      final profile = state.activeProfile;
+      const hub = 'projection_before_win';
+      var linked = <String, int>{};
+      final progress = AuthoredTrailProgress(
+        state,
+        profile,
+        hub,
+        ['linked-task', 'next-task'],
+        1,
+        sourceStars: () => linked,
+      );
+      final ladder = LevelLadder(
+        gameId: hub,
+        store: progress,
+        maxLevel: 3,
+        lastLevel: 2,
+      );
+      await ladder.load();
+      // The guest confirmed an exact credit as it left, before the host saves.
+      linked = {'linked-task': 3};
+      expect(
+        await ladder.win(stars: 2, report: false, emitOutcome: false),
+        isTrue,
+      );
+      expect(AuthoredTrailProgress.read(state, profile, hub), {
+        'linked-task': 2,
+      });
+      expect(await ladder.stars(), {1: 3});
+      expect(ladder.lastUnlock?.to, 2);
+      expect(state.get(SharedState.levelKey(hub, profile)), '2');
+      await progress.savePlayedStars(1, 1);
+      expect(AuthoredTrailProgress.read(state, profile, hub), {
+        'linked-task': 2,
+      });
+    },
+  );
 
   testWidgets(
     'ordinary Water skips only its trail step; a real Balls guest win credits its game',
@@ -436,6 +483,208 @@ void main() {
       expect(find.text('goods-sort/2'), findsOneWidget);
     },
   );
+
+  for (final returning in [false, true]) {
+    testWidgets(
+      'pinned Sorting plays three boards and resumes (returning=$returning)',
+      (t) async {
+        const kind = HubTrailKind.sorting;
+        final profile = state.activeProfile;
+        LevelResult.effects = true;
+        if (returning) {
+          await store.writeInt('goods_sort.level', 22);
+          await store.writeStars('goods_sort', {21: 2});
+          await state.set('psygames_goods_sort_set_$profile', 'food');
+        }
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(390, 844);
+        addTearDown(t.view.reset);
+        final key = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          MaterialApp(navigatorKey: key, home: const Scaffold()),
+        );
+        final nav = key.currentState!;
+        final start = find.byKey(const Key('authored-trail-start'));
+        final setup = find.byType(LevelSetupTrail);
+
+        Future<void> openPinnedCard() async {
+          final choice = nav.push<HubCardTap>(
+            MaterialPageRoute(
+              builder: (_) => HybridApp.native['/games/sorting-hub']!(state),
+            ),
+          );
+          final cardKey = ValueKey('hub-card-${kind.route}');
+          final card = find.byKey(cardKey);
+          await _waitForResult(t, card);
+          expect(
+            find
+                .byWidgetPredicate(
+                  (w) => w.key.toString().contains('hub-card-'),
+                )
+                .evaluate()
+                .first
+                .widget
+                .key,
+            cardKey,
+          );
+          await t.tap(card);
+          await t.pumpAndSettle();
+          final route = (await choice)!.route;
+          expect(route, kind.route);
+          nav.push<void>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[route]!(state)),
+          );
+          await _waitForResult(t, start);
+        }
+
+        final map = find.byKey(const Key('level-advance-trail'));
+        final cat = find.byKey(const Key('level-map-synapse'));
+        Future<void> checkVictory(String taskId) async {
+          // The undoable boards first show the shell's pending board result.
+          // A recorded win is separate: assert that before using the map.
+          final outcome = find.byType(LevelResult);
+          for (var i = 0; i < 70 && outcome.evaluate().isEmpty; i++) {
+            await t.pump(const Duration(milliseconds: 30));
+          }
+          expect(outcome, findsOneWidget);
+          expect(
+            AuthoredTrailProgress.read(
+              state,
+              profile,
+              kind.host,
+            ).containsKey(taskId),
+            isFalse,
+          );
+          final victory = find.byWidgetPredicate(
+            (w) => w is LevelResult && (w.report?.goalMet == true || w.passed),
+          );
+          for (var i = 0; i < 80 && victory.evaluate().isEmpty; i++) {
+            await t.pump(const Duration(milliseconds: 30));
+          }
+          expect(victory, findsOneWidget);
+          await t.pump(LevelTransition.closeDelay);
+          for (var i = 0; i < 120 && map.evaluate().isEmpty; i++) {
+            await t.pump(const Duration(milliseconds: 35));
+          }
+          expect(map, findsOneWidget);
+          expect(
+            AuthoredTrailProgress.read(state, profile, kind.host)[taskId],
+            inInclusiveRange(1, 3),
+          );
+          expect(
+            TrailCheckpoint.forTask(
+              state,
+              profile: profile,
+              host: kind.host,
+              id: taskId,
+            ).read(),
+            isNull,
+          );
+          final before = t.getCenter(cat);
+          await t.pump(VictoryTrailTiming.departure);
+          await t.pump(const Duration(milliseconds: 300));
+          expect(t.getCenter(cat), isNot(before));
+          for (var i = 0; i < 50 && map.evaluate().isNotEmpty; i++) {
+            await t.pump(const Duration(milliseconds: 85));
+          }
+          expect(map, findsNothing);
+        }
+
+        final goods = find.byType(GoodsField);
+        final tubes = find.byType(TubesField);
+        await openPinnedCard();
+        expect(t.widget<LevelSetupTrail>(setup).current, 1);
+        await t.tap(start);
+        await t.pump();
+        await _ready(t, goods, taskId: 'goods-sort/1');
+        for (final (from, index, to) in [
+          (7, 1, 0),
+          (5, 0, 2),
+          (5, 0, 3),
+          (7, 0, 9),
+        ]) {
+          await _tap(t, 'item-$from-$index', 'niche-$to');
+        }
+        await checkVictory('goods-sort/1');
+        for (final (id, skin) in [
+          ('water-sort/1', TubeSkin.water),
+          ('ball-sort/1', TubeSkin.balls),
+        ]) {
+          await _ready(t, tubes, taskId: id);
+          final board = t.widget<TubesField>(tubes);
+          expect(board.skin, skin);
+          for (final move in _solution(board.field)) {
+            await _tap(t, 'tube-${move.from}', 'tube-${move.to}');
+          }
+          expect(t.widget<TubesField>(tubes).field.isSolved, isTrue);
+          await checkVictory(id);
+        }
+        await _ready(t, goods, taskId: 'goods-sort/2');
+        nav.pop();
+        await t.pumpAndSettle();
+        nav.pop();
+        await t.pumpAndSettle();
+        state = await SharedState.open();
+        store = SharedLevelStore(state);
+        await openPinnedCard();
+        expect(t.widget<LevelSetupTrail>(setup).current, 4);
+        expect(AuthoredTrailProgress.read(state, profile, kind.host).keys, [
+          'goods-sort/1',
+          'water-sort/1',
+          'ball-sort/1',
+        ]);
+        expect(await store.readInt('goods_sort.level'), returning ? 22 : null);
+        expect(
+          await store.readStars('goods_sort'),
+          returning ? {21: 2} : <int, int>{},
+        );
+        expect(
+          state.get('psygames_goods_sort_set_$profile'),
+          returning ? 'food' : null,
+        );
+
+        if (returning) {
+          nav.pop();
+          await t.pumpAndSettle();
+          t.view.physicalSize = const Size(800, 844);
+          final index = steps.indexWhere(
+            (task) => task.taskId == 'goods-sort/16',
+          );
+          // Jump to a later board only in this fixture. In production the
+          // unfinished fourth board must take precedence over this projection.
+          await TrailCheckpoint.forTask(
+            state,
+            profile: profile,
+            host: kind.host,
+            id: 'goods-sort/2',
+          ).clear();
+          final before = {for (final task in steps.take(index)) task.taskId: 3};
+          await state.set(
+            AuthoredTrailProgress.key(profile, kind.host),
+            jsonEncode(before),
+          );
+          await openPinnedCard();
+          expect(t.widget<LevelSetupTrail>(setup).current, index + 1);
+          await t.tap(start);
+          await t.pump();
+          await _ready(t, goods, taskId: 'goods-sort/16');
+          final startingRack = [...t.widget<GoodsField>(goods).board.cells[0]];
+          expect(startingRack, [39, 14, 21]);
+          for (var i = 0; i < 13; i++) {
+            await _tap(t, 'item-0-2', 'niche-1');
+            await _tap(t, 'item-1-0', 'niche-0');
+          }
+          expect(find.text(L.t('outOfMovesRetry')), findsOneWidget);
+          expect(map, findsNothing);
+          expect(AuthoredTrailProgress.read(state, profile, kind.host), before);
+          await t.tap(find.byKey(const Key('level-result-next')));
+          await t.pump();
+          await _ready(t, goods, taskId: 'goods-sort/16');
+          expect(t.widget<GoodsField>(goods).board.cells[0], startingRack);
+        }
+      },
+    );
+  }
 
   testWidgets(
     'a real loss, reopening and leaving keep the same task and personal records',

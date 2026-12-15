@@ -211,11 +211,17 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   /// просто… заново». Головоломку перезапускают, когда зашли в тупик и хотят
   /// пройти ЭТУ доску иначе; новый расклад лишает такой возможности вовсе.
   void _restart() {
+    if (_confirmedGuestWin) return;
     _cancelNext();
     setState(() => _start(_level!));
   }
 
   String get _moveScore => '${L.t('hud_moves')}: $_moves';
+
+  bool get _authoredGuest => GamePreset.isTransit && hasAuthoredAttempt;
+
+  bool get _confirmedGuestWin => _authoredGuest && _won &&
+      _ladder.lastGuestWin?.level == _level?.level;
 
   Future<void> _next() async {
     if (!_won || _nextPending) return;
@@ -232,6 +238,9 @@ class _SortTubesScreenState extends State<SortTubesScreen>
       ));
       if (!mounted || deal != _deal || !_won) return;
       clearAuthoredAttempt();
+      // The host owns the next step. Restarting this frozen guest would turn
+      // the just-cleared win into a new unfinished checkpoint on disposal.
+      if (_authoredGuest) return;
       final mayContinue = await LevelResult.presentSavedBoardWin(
         context, _ladder, counted: counted, score: _moveScore,
       );
@@ -330,6 +339,7 @@ class _SortTubesScreenState extends State<SortTubesScreen>
   }
 
   void _undo() {
+    if (_confirmedGuestWin) return;
     _cancelNext();
     if (_history.isEmpty) return;
     final s = _history.removeLast();
@@ -501,18 +511,32 @@ class _SortTubesScreenState extends State<SortTubesScreen>
         ],
       ),
       auxRow: AuxBar(children: [
-        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty ? null : _undo),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
+        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty || _confirmedGuestWin ? null : _undo),
+        if (!_confirmedGuestWin)
+          AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _won
-          ? LevelResult.pendingBoard(
-              score: _moveScore,
-              confirm: _nextPending ? null : _next,
-            )
+          ? _confirmedGuestWin
+              ? LevelResult.rankedRound(
+                  passed: true,
+                  countedWin: false,
+                  playedLevel: _level!.level,
+                  ladder: _ladder,
+                  personal: false,
+                  layout: GameOutcomeLayout.inline,
+                  score: _moveScore,
+                  next: _next,
+                )
+              : LevelResult.pendingBoard(
+                  score: _moveScore,
+                  confirm: _nextPending ? null : _next,
+                )
           : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
-        if (_history.isNotEmpty) PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
+        if (!_confirmedGuestWin)
+          PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
+        if (_history.isNotEmpty && !_confirmedGuestWin)
+          PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
       ],
     );
   }
