@@ -1013,6 +1013,7 @@
 "gridSize":"Tamanho da grade",
 "hanoi":"Torre de Hanói",
 "hanoiDesc":"Mova todos os discos para o pino da direita",
+"hanoiHint":"Arraste um disco para outra haste — ou toque: primeiro origem, depois destino",
 "hanoiIntroDesc":"Mova a torre de discos do pino esquerdo para o direito. Um disco maior nunca pode ficar sobre um menor. Treina planejamento, recursão e resolução de problemas.",
 "hanoiRuleBig":"Um disco maior nunca pode ficar sobre um menor.",
 "hanoiStuck":"Travou? Posso mostrar o próximo movimento ou a explicação completa.",

@@ -2,6 +2,7 @@
 // 493 ключей, переведены с английской базы. Не править руками — регенерировать воркфлоу.
 // zh/hi — машинное качество, нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  "outcomeAllLevelsComplete": "Todos os níveis concluídos",
   "languageTrailLoadError": "Não foi possível abrir a trilha.",
   "languageTrailMarket": "Mercado",
   "languageTrailResume": "Continuar",

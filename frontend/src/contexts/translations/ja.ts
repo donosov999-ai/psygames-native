@@ -1,6 +1,7 @@
 // AUTO-GENERATED translation overlay (ja). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать. Нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  "outcomeAllLevelsComplete": "全レベルクリア",
   "languageTrailLoadError": "ことばの道を開けませんでした。",
   "languageTrailMarket": "市場",
   "languageTrailResume": "続ける",

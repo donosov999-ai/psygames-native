@@ -5,6 +5,7 @@
 //   Аббревиатуры тестов (Stroop/SDMT/WCST/N-back/BART/SET/Cloze...) оставлены латиницей — международные термины.
 //   ⚠️ Стилистику деванагари подтвердить носителем. При регенерации воркфлоу — НЕ затирать, мерджить через git diff.
 const t: Record<string, string> = {
+  "outcomeAllLevelsComplete": "सभी स्तर पूरे हुए",
   "languageTrailLoadError": "यात्रा नहीं खुल सकी।",
   "languageTrailMarket": "बाज़ार",
   "languageTrailResume": "जारी रखें",

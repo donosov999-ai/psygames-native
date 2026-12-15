@@ -1013,6 +1013,7 @@
 "gridSize":"Grid size",
 "hanoi":"Tower of Hanoi",
 "hanoiDesc":"Move all discs to the right peg",
+"hanoiHint":"Drag a disc to another peg — or tap: source first, then target",
 "hanoiIntroDesc":"Move the tower of discs from the left peg to the right one. A larger disc may never sit on a smaller one. Trains planning, recursion and problem solving.",
 "hanoiRuleBig":"A larger disc may never sit on a smaller one.",
 "hanoiStuck":"Stuck? I can show the next move or the full walkthrough.",
