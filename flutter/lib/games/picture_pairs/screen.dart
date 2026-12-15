@@ -732,6 +732,11 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
         'photo_memory_mode': g.cfg.photo,
         if (_personal) ...{'faces': g.faces.name, 'group_size': g.cfg.groupSize},
         'board_key': ?g.boardKey,
+        if (g.authoredCreditIdentity case (final mode, final version, final fingerprint)) ...{
+          'source_mode': mode,
+          'source_difficulty_version': version,
+          'source_board_fingerprint': fingerprint,
+        },
         ..._memoryDetails(g),
       },
     );

@@ -175,9 +175,9 @@ void main() {
     expect(hud('round', '$mmTotalRounds/$mmTotalRounds'), isTrue);
     expect(hud('level', '2'), isTrue, reason: 'без ошибок — уровень растёт');
     final s = sent.single;
-    expect('${s['game_type']} ${s['difficulty']} / ${s['mode']}', 'memory_matrix 3x3 / 10r',
+    expect('${s['game_type']} ${s['difficulty']} / ${s['mode']}', 'memory_matrix 3x3 / 10r-static',
         reason: 'метки — как пишет веб-экран');
-    expect(s['details'], {'level': 1, 'hits': taps, 'finalRound': mmTotalRounds});
+    expect(s['details'], {'level': 1, 'hits': taps, 'finalRound': mmTotalRounds, 'matrix_mode': 'static'});
     expect(s['score'], taps * 10);
     expect(s['time_seconds'] as int, inInclusiveRange(10, 120), reason: 'секунды уровня, а не отметка времени');
     expect(hud('hud_best', '$taps'), isTrue, reason: 'рекорд серии побит в этой партии и виден');

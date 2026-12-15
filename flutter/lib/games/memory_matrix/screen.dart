@@ -471,8 +471,10 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen>
     setState(() => _phase = MmPhase.done);
     // Метки и details — как пишет веб-экран (`saveSession` в memory-matrix.tsx).
     final difficulty = '${g.gridSize}x${g.gridSize}';
-    final mode = '${mmTotalRounds}r';
-    final details = <String, Object?>{'level': g.level, 'hits': g.hits, 'finalRound': g.round};
+    final mode = GamePreset.isWarmup
+        ? '${mmTotalRounds}r'
+        : '${mmTotalRounds}r-${g.mode}';
+    final details = <String, Object?>{'level': g.level, 'hits': g.hits, 'finalRound': g.round, if (!GamePreset.isWarmup) 'matrix_mode': g.mode};
     var counted = false;
     if (g.passed) {
       counted = await _ladder.win(
