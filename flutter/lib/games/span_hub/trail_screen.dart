@@ -7,6 +7,8 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_step_preview.dart';
+import '../memory_matrix/screen.dart' show MatrixSetupPreview;
 import 'trail_credit.dart';
 import 'trail_map.g.dart';
 import 'trail_sources.dart';
@@ -148,6 +150,21 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
       busy: _opening,
       canReplayAt: (step) => step <= _ladder.best,
       onStart: _open,
+      previewAt: (number) {
+        final step = spanTrailSteps[number - 1];
+        final route = Uri.parse(step.route);
+        return TrailStepPreview(
+          taskId: step.id,
+          route: step.route,
+          example: route.path == '/games/memory-matrix'
+              ? MatrixSetupPreview.trail(
+                  level: step.level,
+                  mode: route.queryParameters['mode'] ?? 'static',
+                  size: int.tryParse(route.queryParameters['size'] ?? '') ?? 3,
+                )
+              : null,
+        );
+      },
     );
   }
 }

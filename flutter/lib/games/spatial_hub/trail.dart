@@ -9,6 +9,7 @@ import '../../shell/level_access.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_step_preview.dart';
 import '../mental_rotation/fixed_task.dart';
 import '../mental_rotation/screen.dart';
 import '../mental_rotation/task.dart';
@@ -302,6 +303,16 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         },
         busy: _opening,
         onStart: (number) => _open(tasks[number - 1], tasks),
+        previewAt: (number) {
+          final step = tasks[number - 1];
+          final rotation = step.rotation;
+          return TrailStepPreview(
+            taskId: step.id,
+            route: step.route,
+            example: rotation == null || rotation.kind == TaskKind.memory
+                ? null : RotationSetupPreview(task: rotation.build()),
+          );
+        },
       );
     },
   );

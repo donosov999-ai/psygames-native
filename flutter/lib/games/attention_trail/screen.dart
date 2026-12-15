@@ -9,6 +9,8 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_step_preview.dart';
+import '../stroop/screen.dart' show StroopSetupPreview;
 import 'plan.dart';
 
 String attentionTrailOrderKey(String profile) =>
@@ -177,6 +179,15 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
       allowReplay: false,
       busy: _busy,
       onStart: (_) => _play(),
+      previewAt: (number) {
+        final step = order[number - 1];
+        return TrailStepPreview(
+          taskId: step.key,
+          route: step.route,
+          example: Uri.parse(step.route).path == '/games/stroop'
+              ? const StroopSetupPreview() : null,
+        );
+      },
     );
   }
 }

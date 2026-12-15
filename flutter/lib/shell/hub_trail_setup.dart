@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'game_shell.dart';
 import 'l10n.dart';
 import 'level_map.dart';
-import 'setup_scroll.dart';
+import 'trail_step_preview.dart';
 
 /// The numbered start screen for mixed-game trails. The shell deliberately
-/// receives no game names, modes, source levels or task labels.
+/// displays no game names, modes, source levels or task labels.
 class HubTrailSetup extends StatefulWidget {
   const HubTrailSetup({
     super.key,
@@ -16,6 +16,7 @@ class HubTrailSetup extends StatefulWidget {
     required this.current,
     required this.stars,
     required this.onStart,
+    this.previewAt,
     this.busy = false,
     this.allowReplay = true,
     this.canReplayAt,
@@ -29,6 +30,7 @@ class HubTrailSetup extends StatefulWidget {
   final int? current;
   final Map<int, int> stars;
   final ValueChanged<int> onStart;
+  final TrailStepPreview? Function(int number)? previewAt;
   final bool busy;
   final bool allowReplay;
   final bool Function(int)? canReplayAt;
@@ -63,6 +65,7 @@ class _HubTrailSetupState extends State<HubTrailSetup> {
     final selected = picked != null && _unlocked(picked) && _selectable(picked)
         ? picked
         : widget.current;
+    final preview = selected == null ? null : widget.previewAt?.call(selected);
     return GameShell(
       title: widget.title,
       allowPause: false,
@@ -96,12 +99,13 @@ class _HubTrailSetupState extends State<HubTrailSetup> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (widget.last > 0) ...[
-                const GameSetupPreview(
-                  key: Key('hub-trail-preview'),
-                  art: 'assets/trail_cat/idle0.webp',
-                  fallback: Icon(Icons.route_rounded, size: 70),
-                ),
-                const SizedBox(height: 18),
+                if (preview != null) ...[
+                  TrailStepPreviewCard(
+                    key: const Key('hub-trail-preview'),
+                    preview: preview,
+                  ),
+                  const SizedBox(height: 18),
+                ],
                 LevelSetupTrail(
                   current: selected ?? widget.last,
                   best: widget.current ?? widget.last,

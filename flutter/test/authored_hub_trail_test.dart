@@ -36,6 +36,7 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_step_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/game_clock_fake.dart';
@@ -199,24 +200,79 @@ void main() {
         current: 3,
         stars: const {1: 2},
         onStart: launched.add,
+        previewAt: (number) => TrailStepPreview(
+          taskId: 'preview/$number',
+          route: '/games/stroop',
+          example: Text('Field $number'),
+        ),
       ),
     ));
     await tester.pumpAndSettle();
     final step = find.byType(LevelSetupTrail);
     expect(tester.widget<LevelSetupTrail>(step).current, 3);
+    expect(find.text('Field 3'), findsOneWidget);
     final gap = find.byKey(const Key('level-node-2'));
     expect(tester.widget<GestureDetector>(gap).onTap, isNull);
     await tester.tap(gap);
     expect(launched, isEmpty);
+    expect(find.text('Field 3'), findsOneWidget);
     expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
     await tester.tap(find.byKey(const Key('level-node-1')));
     await tester.pumpAndSettle();
     expect(launched, isEmpty);
     expect(tester.widget<LevelSetupTrail>(step).current, 1);
+    expect(find.text('Field 3'), findsNothing);
+    expect(find.text('Field 1'), findsOneWidget);
     await tester.tap(find.byKey(start));
     expect(launched, [1]);
   });
   for (final (hub, route, screen, preview) in nativeHubTrails) {
+    testWidgets('$hub: trail stays pinned in every sort and both layouts', (
+      tester,
+    ) async {
+      if (preview && !hubTrailsPreview) return;
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(430, 930);
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(GamePreset.clear);
+      final state = await SharedState.open();
+      final before = state.snapshot();
+      final cardKey = ValueKey('hub-card-$route');
+      final trail = find.byKey(cardKey);
+      final cards = find.byWidgetPredicate(
+        (widget) => widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith('hub-card-'),
+      );
+
+      for (final order in CatalogOrder.values) {
+        GamePreset.set({CatalogOptions.orderParam: order.name});
+        // The real catalog passes sort as a launch parameter when opening a hub.
+        await tester.pumpWidget(MaterialApp(
+          key: ValueKey(order),
+          theme: applyUiTemplate(
+            classicShellTheme(Brightness.light), UiTemplate.aurora,
+          ),
+          home: HybridApp.native[hub]!(state),
+        ));
+        await tester.runAsync(() async {
+          for (var i = 0; i < 100 && trail.evaluate().isEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 12));
+            await tester.pump(const Duration(milliseconds: 30));
+          }
+        });
+        for (final (scale, columns) in [(1.0, 3), (1.75, 1)]) {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          await tester.pumpAndSettle();
+          expect(find.byKey(ValueKey('hub-grid-$columns')), findsOneWidget);
+          expect(trail, findsOneWidget, reason: '${order.name}, $columns columns');
+          expect(cards.evaluate().first.widget.key, cardKey,
+              reason: '${order.name}, $columns columns');
+        }
+      }
+      expect(state.snapshot(), before);
+    });
+
     testWidgets('$hub: first sorted card opens its one native trail', (tester) async {
       if (preview && !hubTrailsPreview) return;
       tester.view.devicePixelRatio = 1;
@@ -277,6 +333,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(map, findsOneWidget);
       expect(tester.widget<LevelSetupTrail>(map).current, 1);
+      if (screen != SudokuScreen) {
+        final card = find.byType(TrailStepPreviewCard);
+        expect(card, findsOneWidget);
+        expect(tester.widget<TrailStepPreviewCard>(card).preview.taskId,
+            isNotEmpty);
+        expect(GamePreset.isTransit, isFalse);
+      }
       final strip = find.byKey(const Key('setup-level-trail'));
       expect(tester.widget<ListView>(strip).scrollDirection, Axis.horizontal);
       expect(find.byType(ListTile), findsNothing);

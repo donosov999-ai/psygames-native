@@ -17,6 +17,7 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_step_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/game_clock_fake.dart';
@@ -224,6 +225,11 @@ void main() {
         t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
         4,
       );
+      final preview = t.widget<TrailStepPreviewCard>(
+        find.byType(TrailStepPreviewCard),
+      );
+      expect(preview.preview.taskId, steps[3].taskId);
+      expect(Uri.parse(preview.preview.route).path, '/games/find-differences');
     },
   );
 

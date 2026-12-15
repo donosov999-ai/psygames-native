@@ -8,6 +8,7 @@ import '../../../shell/l10n.dart';
 import '../../../shell/level_ladder.dart';
 import '../../../shell/level_result.dart';
 import '../../../shell/shared_state.dart';
+import '../../../shell/trail_step_preview.dart';
 import '../../../shell/voice.dart';
 import '../../../shell/voice_system.dart';
 import '../../anagrams/board.dart';
@@ -468,6 +469,13 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
     allowReplay: false,
     busy: _busy,
     onStart: (number) => _begin(course, progress, course.stages[number - 1]),
+    previewAt: (number) {
+      final stage = course.stages[number - 1];
+      return TrailStepPreview(
+        taskId: stage.key,
+        route: '/games/${stage.mode.id}',
+      );
+    },
     status: _saveFailed ? Text(L.t('languageTrailSaveError')) : null,
     settings: Column(
       children: [

@@ -12,17 +12,19 @@ import 'level_transition.dart';
 import 'shared_state.dart';
 import 'trail/credit_service.dart';
 import 'trail_checkpoint.dart';
+import 'trail_step_preview.dart';
 
 typedef AuthoredTrailPlay = Future<TransitOutcome> Function(
   BuildContext context, SharedState state, LevelLadder host,
 );
 
 class AuthoredTrailStep {
-  const AuthoredTrailStep(this.id, this.label, this.play);
+  const AuthoredTrailStep(this.id, this.label, this.play, {this.preview});
 
   final String id;
   final String label;
   final AuthoredTrailPlay play;
+  final TrailStepPreview? preview;
 }
 
 /// The visible number is a projection of a generated list, not a save key.
@@ -248,6 +250,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
           },
           busy: _running,
           onStart: (number) => _open(steps, number - 1),
+          previewAt: (number) => steps[number - 1].preview,
         );
       }
       return GameShell(

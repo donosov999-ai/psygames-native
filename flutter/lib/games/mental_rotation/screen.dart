@@ -1089,6 +1089,22 @@ class _OptionCard extends StatelessWidget {
 }
 
 /// Поле: вид задания, вопрос, эталон и — после промаха — разбор. Всё внутри высоты от каркаса.
+/// Show only the reference shape, without answer choices or round state.
+class RotationSetupPreview extends StatelessWidget {
+  const RotationSetupPreview({super.key, required this.task});
+
+  final MentalRotationTask task;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: _TaskField(
+      task: task, height: 146, studying: task is MemoryTask,
+      reviewing: false, reviewStep: 0, frames: const [],
+    )._reference(context, 110),
+  );
+}
+
 class _TaskField extends StatelessWidget {
   const _TaskField({
     required this.task,

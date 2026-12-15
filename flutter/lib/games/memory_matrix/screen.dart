@@ -558,7 +558,7 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen>
           ? _Ready(
               lead: home ? GameSetupLead.ranked(
                 slug: 'memory-matrix', icon: Icons.grid_view_rounded, ladder: _ladder,
-                preview: _MatrixSetupPreview(level: g.level, mode: g.mode, gridSize: g.gridSize),
+                preview: MatrixSetupPreview(level: g.level, mode: g.mode, gridSize: g.gridSize),
                 onPick: (level) => setState(() {
                   _ladder.selectForSetup(level);
                   _reset();
@@ -712,8 +712,21 @@ class _MemoryMatrixScreenState extends State<MemoryMatrixScreen>
 }
 
 /// One genuine flash from a separately seeded sample, not the next scored round.
-class _MatrixSetupPreview extends StatelessWidget {
-  const _MatrixSetupPreview({required this.level, required this.mode, required this.gridSize});
+/// An example made from the selected level's rules, not from its saved run.
+class MatrixSetupPreview extends StatelessWidget {
+  const MatrixSetupPreview({
+    super.key, required this.level, required this.mode, required this.gridSize,
+  });
+
+  factory MatrixSetupPreview.trail({
+    required int level, required String mode, int size = 3,
+  }) {
+    final cap = LevelParams.of(level).gridSize;
+    return MatrixSetupPreview(
+      level: level, mode: mode,
+      gridSize: capPresetByLevel(want: size, atLevel: cap, atTop: cap >= 6),
+    );
+  }
 
   final int level, gridSize;
   final String mode;
