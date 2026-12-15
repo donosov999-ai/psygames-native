@@ -281,6 +281,7 @@ class LevelLadder {
     bool report = true,
     bool advance = true,
     int? stars,
+    FutureOr<void> Function(SavedLevelWin)? onConfirmedVictory,
   }) async {
     if (_solutionReview) return false;
     if (_launchParams['wu'] == '1' && !identical(_launchParams, GamePreset.params)) return false;
@@ -309,6 +310,12 @@ class LevelLadder {
     // Переход тоже не засчитывает: уровень чужой ступени — не уровень этой игры, и босса
     // на «вехе» внутри чужой партии быть не должно ([BossRound.due] смотрит сюда).
     final counted = advance && !_frozen && !lesson;
+    final guestVictory = advance && !lesson && !_training &&
+        (_launchParams['ladderGame'] ?? '').isNotEmpty &&
+        _launchParams['wu'] != '1' &&
+        identical(_launchParams, GamePreset.params);
+    final earned = stars ?? starsForErrors(errors);
+    final result = SavedLevelWin(level: before, stars: earned.clamp(1, 3), errors: errors);
     LessonUsed.reset();
     if (counted && !replay) {
       _failStreak = 0;
@@ -347,21 +354,30 @@ class LevelLadder {
         ),
       );
     }
+    Future<void> confirm() async {
+      try {
+        await onConfirmedVictory?.call(result);
+      } catch (error) {
+        // A separate credit write must not suppress the original game result.
+        debugPrint('[LevelLadder] Could not deliver source victory ($gameId): ${error.runtimeType}');
+      }
+    }
+    if (guestVictory && onConfirmedVictory != null) await confirm();
     reportOutcome(true, lesson: lesson);
     // Keep transit reporting in its existing order, but don't publish a
     // personal victory or walk until both the level and stars are saved.
     bool stillHere() => _loadedOn == winScreen && _screen == winScreen;
     if (stillHere()) lastWin.value = null;
     if (counted && !_training) {
-      final earned = stars ?? starsForErrors(errors);
       try {
         await _saveStars(before, earned);
       } catch (error) {
         debugPrint('[LevelLadder] Stars were not saved ($gameId): ${error.runtimeType}');
         return false;
       }
+      if (onConfirmedVictory != null) await confirm();
       if (stillHere()) {
-        final saved = SavedLevelWin(level: before, stars: earned.clamp(1, 3), errors: errors);
+        final saved = result;
         _lastSavedWin = saved;
         if (unlocked != null) {
           _lastUnlock = (from: before, to: unlocked, stars: saved.stars);

@@ -37,6 +37,30 @@ import 'level_ladder.dart';
 import 'level_map.dart';
 import 'restart_scope.dart';
 import 'shared_state.dart';
+import 'trail/progress.dart';
+
+/// A source proof is reported by the game that actually played the board.
+/// It is scoped to one launched guest route, never a global outcome listener.
+typedef GuestTrailWin = void Function(
+  TrailSourceKey source,
+  SavedLevelWin outcome,
+);
+
+class _GuestTrailWinScope extends InheritedWidget {
+  const _GuestTrailWinScope(this.report, {required super.child});
+
+  final GuestTrailWin report;
+
+  @override
+  bool updateShouldNotify(_GuestTrailWinScope oldWidget) => false;
+}
+
+class TrailGuestCredit {
+  const TrailGuestCredit(this.task, this.record);
+
+  final TrailTask task;
+  final Future<void> Function(ConfirmedTrailVictory) record;
+}
 
 /// Ступень лестницы, которая играется в чужой игре.
 class LadderTransit {
@@ -137,6 +161,9 @@ class LevelTransition {
   /// чем кончилась партия, а не вылететь на ступень посреди анимации.
   static Duration closeDelay = const Duration(milliseconds: 1600);
 
+  static GuestTrailWin? guestWinOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_GuestTrailWinScope>()?.report;
+
   /// Сыграть ступень [step] лестницы [host]. Возвращается, когда человек снова на ступени.
   /// An authored guest can supply its fixed board explicitly via [buildGuest];
   /// the route still identifies the game to navigation, results and audio.
@@ -146,6 +173,7 @@ class LevelTransition {
     required LevelLadder host,
     required LadderTransit step,
     Widget Function(SharedState)? buildGuest,
+    TrailGuestCredit? credit,
   }) async {
     final build = buildGuest ?? resolve(step.game);
     if (build == null) return TransitOutcome.unavailable;
@@ -175,8 +203,36 @@ class LevelTransition {
     });
     GameRules.currentRoute = step.game;
 
-    final route = MaterialPageRoute<void>(builder: (_) => RestartScope(builder: (_) => build(state)));
+    final expectedSource = credit?.task.source;
+    ConfirmedTrailVictory? confirmed;
     bool? passed;
+    late final MaterialPageRoute<void> route;
+    route = MaterialPageRoute<void>(builder: (_) {
+      final guest = RestartScope(builder: (_) => build(state));
+      if (!scoredJourney ||
+          credit == null ||
+          step.taskId != credit.task.id ||
+          expectedSource == null) {
+        return guest;
+      }
+      return _GuestTrailWinScope((source, result) {
+        if (passed != null ||
+            confirmed != null ||
+            !route.isActive ||
+            state.activeProfile != profile ||
+            source != expectedSource ||
+            (step.gameLevel != null && result.level != step.gameLevel)) {
+          return;
+        }
+        confirmed = ConfirmedTrailVictory(
+          profile: profile,
+          origin: TrailVictoryOrigin.trail,
+          stars: result.stars,
+          taskId: credit.task.id,
+          source: source,
+        );
+      }, child: guest);
+    });
     String? guestGameId;
     var lesson = false;
     var returnedByShell = false;
@@ -219,7 +275,16 @@ class LevelTransition {
     bool canPresent() => scoredJourney && returnedByShell &&
         state.activeProfile == profile && hostPage?.isCurrent != false;
     if (!step.blocks || outcome == TransitOutcome.passed) {
-      final saved = await host.win(report: false);
+      final proof = state.activeProfile == profile ? confirmed : null;
+      if (proof != null && outcome == TransitOutcome.passed) {
+        try {
+          await credit!.record(proof);
+        } catch (error) {
+          // Preserve the original result. The ledger will retry pending writes.
+          debugPrint('[LevelTransition] Could not deliver trail credit: ${error.runtimeType}');
+        }
+      }
+      final saved = await host.win(report: false, stars: proof?.stars);
       if (outcome == TransitOutcome.passed && scoredJourney && !returnedByShell) {
         return TransitOutcome.passedAndPaused;
       }

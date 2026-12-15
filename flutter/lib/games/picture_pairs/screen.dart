@@ -17,12 +17,15 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_map.dart';
 import '../../shell/level_result.dart';
+import '../../shell/level_transition.dart';
 import '../../shell/preset_cap.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/session_report.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/progress.dart';
+import '../span_hub/trail_credit.dart';
 import 'duel.dart';
 import 'model.dart';
 import 'progression_migration.dart';
@@ -118,11 +121,12 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   late final ResumeStore _resume = ResumeStore(
     widget.state,
     _trailAttempt
-        ? 'span_grid_${GamePreset.str('spanTrailTask').replaceAll('/', '_')}'
+        ? spanPairsResumeId(GamePreset.str('spanTrailTask'))
         : pairsProgressionResumeId,
     pairsResumeVersion,
+    profile: _creditProfile,
   );
-  late final ResumeStore _legacyResume = ResumeStore(widget.state, pairsGameId, pairsResumeVersion);
+  late final ResumeStore _legacyResume = ResumeStore(widget.state, pairsGameId, pairsResumeVersion, profile: _creditProfile);
   bool _savedLegacy = false;
   bool _playingLegacy = false;
   ResumeStore get _playingResume => _playingLegacy ? _legacyResume : _resume;
@@ -196,6 +200,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   late final _answerFeedback = AnswerFeedback(widget.state);
 
   late final SessionLaunch _sessionLaunch;
+  late final String _creditProfile;
   late final bool _personal = showPersonalGameHome(true);
   bool get _keepsResume => _personal || _trailAttempt;
   bool get _usesAuthoredBoards =>
@@ -205,8 +210,9 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   void initState() {
     super.initState();
     _sessionLaunch = SessionLaunch.capture();
+    _creditProfile = widget.state.activeProfile;
     _rnd = widget.rnd ?? Random();
-    _ladder = LevelLadder(gameId: pairsGameId, store: SharedLevelStore(widget.state));
+    _ladder = LevelLadder(gameId: pairsGameId, store: SharedLevelStore(widget.state, profile: _creditProfile));
     WidgetsBinding.instance.addObserver(this);
     _boot();
   }
@@ -255,6 +261,18 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
         ? pairsRestore(_legacyResume.peek(), rnd: _rnd)
         : null;
     final live = current ?? old;
+    if (_personal && live == null && !_ladder.isReplay &&
+        widget.state.activeProfile == _creditProfile) {
+      try {
+        await recoverSpanTrailCredits(widget.state, _creditProfile);
+        if (!mounted || widget.state.activeProfile != _creditProfile) return;
+        final next = nextSpanCreditedPairsLevel(widget.state, _creditProfile, _ladder.level);
+        if (next > _ladder.level) await _ladder.setLevel(next);
+      } catch (error) {
+        debugPrint('[PicturePairs] Could not recover trail credit: ${error.runtimeType}');
+      }
+      if (!mounted || widget.state.activeProfile != _creditProfile) return;
+    }
     final stars = widget.state.get(_kidsStarsKey);
     if (stars != null) {
       try {
@@ -673,6 +691,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   }
 
   Future<void> _win() async {
+    if (widget.state.activeProfile != _creditProfile) return;
     final g = _game!;
     _stopClock();
     final elapsed = _elapsed;
@@ -718,11 +737,34 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
       );
       return;
     }
+    final trailReport = _trailAttempt ? LevelTransition.guestWinOf(context) : null;
+    final boardKey = g.boardKey;
+    final identity = g.authoredCreditIdentity;
+    final TrailSourceKey? proof = boardKey == null || identity == null
+        ? null
+        : (
+            gameId: pairsGameId,
+            modeId: identity.$1,
+            sourceLevelId: boardKey,
+            difficultyVersion: identity.$2,
+            variantKey: identity.$3,
+          );
+    // Ступень без доказанной раздачи не связывается с личным прогрессом.
     // Метки уровня — как веб `advanceLevel`: lvl<N>, game и details уровня.
     final counted = await _ladder.win(
       score: g.score(seconds),
       timeSeconds: seconds,
       errors: g.errors,
+      onConfirmedVictory: proof == null
+          ? null
+          : (outcome) async {
+              if (outcome.level != g.level || widget.state.activeProfile != _creditProfile) return;
+              if (trailReport != null) {
+                trailReport(proof, outcome);
+              } else if (_personal && !_trailAttempt && !_sessionLaunch.isWarmup) {
+                await recordSpanPersonalVictory(widget.state, _creditProfile, proof, outcome.stars);
+              }
+            },
       mode: _personal ? 'progression-${g.faces.name}-${g.cfg.groupSize}' : 'game',
       difficulty: 'lvl${g.level}',
       details: {

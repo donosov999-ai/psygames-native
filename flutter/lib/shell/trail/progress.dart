@@ -18,9 +18,17 @@ class TrailProjection {
     required List<TrailTask> tasks,
     required Map<String, int> stars,
     String? activeTaskId,
+    int fromIndex = 0,
+    bool Function(TrailTask)? hasUnfinishedAttempt,
   }) : tasks = List.unmodifiable(tasks),
        stars = Map.unmodifiable(stars),
-       nextIndex = _next(tasks, stars, activeTaskId);
+       nextIndex = _next(
+         tasks,
+         stars,
+         activeTaskId,
+         fromIndex,
+         hasUnfinishedAttempt,
+       );
 
   final List<TrailTask> tasks;
   final Map<String, int> stars;
@@ -31,10 +39,17 @@ class TrailProjection {
     List<TrailTask> tasks,
     Map<String, int> stars,
     String? activeTaskId,
+    int fromIndex,
+    bool Function(TrailTask)? hasUnfinishedAttempt,
   ) {
     final active = tasks.indexWhere((task) => task.id == activeTaskId);
     if (active >= 0) return active;
-    final first = tasks.indexWhere((task) => (stars[task.id] ?? 0) == 0);
+    final first = tasks.indexWhere(
+      (task) =>
+          (stars[task.id] ?? 0) == 0 ||
+          (hasUnfinishedAttempt?.call(task) ?? false),
+      fromIndex,
+    );
     return first < 0 ? null : first;
   }
 }

@@ -29,7 +29,7 @@ import 'shared_state.dart';
 /// ⚠️ И НЕ ПУТАТЬ С [SessionReport]: там ЗАКОНЧЕННАЯ партия (очки, время, исход),
 /// здесь ровно наоборот — то, что человек ещё не доиграл.
 class ResumeStore {
-  ResumeStore(this._state, this.gameId, this.schemaVersion);
+  ResumeStore(this._state, this.gameId, this.schemaVersion, {this.profile});
 
   final SharedState _state;
 
@@ -39,6 +39,8 @@ class ResumeStore {
   /// Версия состава состояния. Не совпала с записанной — запись выбрасывается.
   final int schemaVersion;
 
+  final String? profile;
+
   /// Тот же срок, что у веб-стороны (`RESUME_MAX_AGE_MS`).
   static const maxAge = Duration(days: 30);
 
@@ -47,7 +49,7 @@ class ResumeStore {
       DateTime.now().millisecondsSinceEpoch - savedAt > maxAge.inMilliseconds;
 
   String get _key =>
-      '${SharedState.prefix}resume_${gameId}_${_state.activeProfile}';
+      '${SharedState.prefix}resume_${gameId}_${profile ?? _state.activeProfile}';
 
   /// Сохранить незаконченную партию. Пустое состояние не пишем: запись без
   /// содержимого выглядит как «есть что продолжить», а продолжать нечего.
