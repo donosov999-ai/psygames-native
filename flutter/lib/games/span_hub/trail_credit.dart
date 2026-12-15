@@ -1,6 +1,6 @@
-import '../../shell/level_transition.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/credit_service.dart';
 import '../../shell/trail/progress.dart';
 import '../picture_pairs/model.dart';
 import 'trail_credit_source.dart';
@@ -8,77 +8,54 @@ import 'trail_credit_store.dart';
 
 const spanCreditHub = 'span_grid_trail';
 
-// The host and standalone games use the same durable per-storage queue.
-final _ledgers = Expando<TrailCreditLedger>();
+final _registrations = Expando<TrailCreditService>();
 
-TrailCreditLedger _ledger(SharedState state) =>
-    _ledgers[state] ??= TrailCreditLedger(
-      read: state.get,
-      write: state.set,
-      applySourceCredit: (profile, source, stars) =>
-          applySpanSourceCredit(state, profile, source, stars),
-    );
+TrailCreditService spanCreditService(SharedState state) =>
+    _registrations[state] ??= (TrailCreditService.of(state)
+      ..register(
+        hub: spanCreditHub,
+        tasks: spanShellTrailTasks,
+        applySourceCredit: (profile, source, stars) =>
+            applySpanSourceCredit(state, profile, source, stars),
+      ));
 
-final _bySource = {for (final task in spanShellTrailTasks) ?task.source: task};
-
-TrailGuestCredit? spanGuestCredit(SharedState state, String id) {
-  final source = spanCreditSources[id]?.shellKey;
-  if (source == null) return null;
-  final TrailTask task = (id: id, source: source);
-  return TrailGuestCredit(
-    task,
-    (victory) =>
-        _ledger(state).record(hub: spanCreditHub, task: task, victory: victory),
-  );
-}
+TrailGuestCredit? spanGuestCredit(SharedState state, String id) =>
+    spanCreditService(state).guest(spanCreditHub, id);
 
 Future<void> recordSpanPersonalVictory(
   SharedState state,
   String profile,
   TrailSourceKey source,
   int stars,
-) async {
-  final task = _bySource[source];
-  if (task == null) return;
-  await _ledger(state).record(
-    hub: spanCreditHub,
-    task: task,
-    victory: ConfirmedTrailVictory(
-      profile: profile,
-      origin: TrailVictoryOrigin.ordinaryGame,
-      stars: stars,
-      source: source,
-    ),
-  );
-}
+) =>
+    spanCreditService(state)
+        .recordSourceVictory(profile: profile, source: source, stars: stars);
 
 Future<void> recoverSpanTrailCredits(SharedState state, String profile) =>
-    _ledger(state).recover(profile, spanCreditHub);
+    spanCreditService(state).recover(spanCreditHub, profile);
 
 Map<String, int> spanCreditedTrailStars(SharedState state, String profile) =>
-    _ledger(state).stars(profile, spanCreditHub);
+    spanCreditService(state).stars(spanCreditHub, profile);
 
 /// The ordinary game reads only proven fixed boards and never closes a gap.
-int nextSpanCreditedPairsLevel(SharedState state, String profile, int from) {
-  final stars = spanCreditedTrailStars(state, profile);
-  var level = from;
-  while (true) {
-    final identity = pairsAuthoredIdentityAt(level);
-    if (identity == null) return level;
-    final (mode, version, fingerprint) = identity;
-    final id =
-        _bySource[(
-              gameId: pairsGameId,
-              modeId: mode,
-              sourceLevelId: PairsCommonStep.of(level).key,
-              difficultyVersion: version,
-              variantKey: fingerprint,
-            )]
-            ?.id;
-    if (id == null || (stars[id] ?? 0) == 0) return level;
-    level++;
-  }
-}
+int nextSpanCreditedPairsLevel(SharedState state, String profile, int from) =>
+    spanCreditService(state).nextSourceLevel(
+      hub: spanCreditHub,
+      profile: profile,
+      from: from,
+      sourceAt: (level) {
+        final identity = pairsAuthoredIdentityAt(level);
+        if (identity == null) return null;
+        final (mode, version, fingerprint) = identity;
+        return (
+          gameId: pairsGameId,
+          modeId: mode,
+          sourceLevelId: PairsCommonStep.of(level).key,
+          difficultyVersion: version,
+          variantKey: fingerprint,
+        );
+      },
+    );
 
 String spanPairsResumeId(String taskId) =>
     'span_grid_${taskId.replaceAll('/', '_')}';
@@ -87,9 +64,9 @@ TrailProjection spanCreditProjection(
   SharedState state,
   String profile, {
   required int fromIndex,
-}) => TrailProjection(
-  tasks: spanShellTrailTasks,
-  stars: spanCreditedTrailStars(state, profile),
+}) => spanCreditService(state).project(
+  spanCreditHub,
+  profile,
   fromIndex: fromIndex,
   hasUnfinishedAttempt: (task) =>
       task.source?.gameId == pairsGameId &&

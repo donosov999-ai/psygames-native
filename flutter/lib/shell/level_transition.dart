@@ -13,8 +13,8 @@
 ///   2. чужая игра открывается в [RestartScope], как из оболочки, и играется ОБЫЧНОЙ
 ///      партией — её лестница стоит, сохранённый уровень не меняется;
 ///   3. первый итог — и через [closeDelay] человек сам возвращается на ступень;
-///   4. лестница-хозяин получает итог БЕЗ второй партии в статистику (`report: false`):
-///      партию уже записала чужая игра под своим типом, с меткой ступени.
+///   4. лестница-хозяин получает итог без второй партии в статистику и без
+///      повторного сигнала слушателям: их уже отправила чужая игра.
 ///
 /// Правила итога: пройдено — +1; провал — как провал хозяина; разбор подсмотрен или
 /// человек ушёл до итога — хозяин не двигается ни вверх, ни вниз. Ступень, которая не
@@ -37,6 +37,7 @@ import 'level_ladder.dart';
 import 'level_map.dart';
 import 'restart_scope.dart';
 import 'shared_state.dart';
+import 'trail/credit_service.dart';
 import 'trail/progress.dart';
 
 /// A source proof is reported by the game that actually played the board.
@@ -53,13 +54,6 @@ class _GuestTrailWinScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(_GuestTrailWinScope oldWidget) => false;
-}
-
-class TrailGuestCredit {
-  const TrailGuestCredit(this.task, this.record);
-
-  final TrailTask task;
-  final Future<void> Function(ConfirmedTrailVictory) record;
 }
 
 /// Ступень лестницы, которая играется в чужой игре.
@@ -111,6 +105,7 @@ class LadderTransit {
     return LadderTransit(
       game: game,
       gameLevel: _level(row['gameLevel']) ?? _level(row['blockStep']) ?? 1,
+      taskId: row['trailTaskId'] as String?,
       sudokuCountingTrail: row['sudokuCountingTrail'] == true || row['track'] == 'counting',
       sudokuTrailIntro: row['track'] == 'intro',
     );
@@ -284,7 +279,7 @@ class LevelTransition {
           debugPrint('[LevelTransition] Could not deliver trail credit: ${error.runtimeType}');
         }
       }
-      final saved = await host.win(report: false, stars: proof?.stars);
+      final saved = await host.win(report: false, emitOutcome: false, stars: proof?.stars);
       if (outcome == TransitOutcome.passed && scoredJourney && !returnedByShell) {
         return TransitOutcome.passedAndPaused;
       }
@@ -295,7 +290,7 @@ class LevelTransition {
         if (!arrived) return TransitOutcome.passedAndPaused;
       }
     } else if (outcome == TransitOutcome.failed) {
-      await host.fail(report: false);
+      await host.fail(report: false, emitOutcome: false);
       if (context.mounted && canPresent()) voice?.lose(guestGameId);
     }
     return outcome;
