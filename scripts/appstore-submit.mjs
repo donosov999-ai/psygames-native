@@ -71,8 +71,8 @@ const build = builds.data.find((candidate) => {
     && String(candidate.attributes?.version) === BUILD_NUMBER;
 });
 if (!build) throw new Error(`Сборка ${VERSION} (${BUILD_NUMBER}) не найдена`);
-if (build.attributes.processingState !== 'VALID') {
-  throw new Error(`Сборка ${VERSION} (${BUILD_NUMBER}) ещё ${build.attributes.processingState}`);
+if (build.attributes.processingState !== 'VALID' || build.attributes.expired) {
+  throw new Error(`Сборка ${VERSION} (${BUILD_NUMBER}) непригодна: ${build.attributes.processingState}, expired=${build.attributes.expired}`);
 }
 console.log(`Сборка: ${VERSION} (${BUILD_NUMBER}), ${build.attributes.processingState}`);
 
@@ -104,6 +104,7 @@ if (CONFIRM !== `submit-${VERSION}`) {
   process.exit(0);
 }
 
+let readySubmission;
 if (REPLACE) {
   if (version || REPLACE === VERSION || !REPLACE_VERSION_ID || !REPLACE_SUBMISSION_ID) {
     throw new Error('Replacement requires an exact old draft and submission ID and no existing new version');
@@ -111,35 +112,41 @@ if (REPLACE) {
   version = await replaceReviewedDraft({
     ...draft, versionString: VERSION, buildId: build.id,
   });
-} else if (version?.attributes.appStoreState !== 'READY_FOR_REVIEW') {
-  for (const state of ['READY_FOR_REVIEW', 'WAITING_FOR_REVIEW']) {
-    const previous = await call('GET', `/reviewSubmissions?filter[app]=${app.id}&filter[state]=${state}&limit=10`);
-    for (const submission of previous.data.filter((candidate) => candidate.attributes.platform === 'IOS')) {
-      await call('DELETE', `/reviewSubmissions/${submission.id}`);
-      console.log(`Прежняя проверка iOS снята: ${state}`);
+} else {
+  const queue = await call('GET', `/apps/${app.id}/reviewSubmissions?filter[platform]=IOS&include=appStoreVersionForReview,items&limit=50`);
+  const active = queue.data.filter(({ attributes }) =>
+    ['READY_FOR_REVIEW', 'WAITING_FOR_REVIEW', 'IN_REVIEW'].includes(attributes.state));
+  for (const { relationships } of active) {
+    const relatedId = relationships?.appStoreVersionForReview?.data?.id;
+    if (relatedId && relatedId === version?.id) continue;
+    if (relatedId) {
+      const { data: related } = await call('GET', `/appStoreVersions/${relatedId}`);
+      if (['READY_FOR_SALE', 'READY_FOR_DISTRIBUTION'].includes(related.attributes.appStoreState)) continue;
     }
+    throw new Error('Другая заявка на версию iOS уже активна; без точного разрешения ничего не снимаем');
+  }
+  if (version?.attributes.appStoreState === 'READY_FOR_REVIEW') {
+    const candidates = active.filter(({ attributes, relationships }) =>
+      attributes.state === 'READY_FOR_REVIEW' &&
+      relationships?.appStoreVersionForReview?.data?.id === version.id &&
+      relationships?.items?.data?.length === 1);
+    if (candidates.length !== 1) throw new Error(`${VERSION}: нет однозначной заявки только на эту версию`);
+    readySubmission = candidates[0].id;
   }
 }
 
 let submissionId;
-if (!REPLACE && version?.attributes.appStoreState === 'READY_FOR_REVIEW') {
-  const submissions = await call('GET', `/reviewSubmissions?filter[app]=${app.id}&filter[state]=READY_FOR_REVIEW&limit=10`);
-  const submission = submissions.data.find((candidate) => candidate.attributes.platform === 'IOS');
-  if (!submission) throw new Error(`${VERSION}: нет открытого пакета проверки`);
-  submissionId = submission.id;
+if (readySubmission) {
+  submissionId = readySubmission;
 } else {
   if (!version) {
     const created = await call('POST', '/appStoreVersions', { data: {
       type: 'appStoreVersions',
-      attributes: { platform: 'IOS', versionString: VERSION, releaseType: 'MANUAL' },
+      attributes: { platform: 'IOS', versionString: VERSION, releaseType: 'AFTER_APPROVAL' },
       relationships: { app: { data: { type: 'apps', id: app.id } } },
     } });
     version = created.data;
-    console.log(`Создана версия ${VERSION}, выпуск после одобрения — вручную`);
-  } else if (!REPLACE) {
-    await call('PATCH', `/appStoreVersions/${version.id}`, { data: {
-      type: 'appStoreVersions', id: version.id, attributes: { releaseType: 'MANUAL' },
-    } });
+    console.log(`Создана версия ${VERSION}`);
   }
 
   if (!REPLACE) await call('PATCH', `/appStoreVersions/${version.id}/relationships/build`, { data: {
@@ -185,6 +192,21 @@ if (!REPLACE && version?.attributes.appStoreState === 'READY_FOR_REVIEW') {
   }
 }
 
+// Re-read the actual App Store version and its relationship before submitting.
+// A matching TestFlight upload or submission ID alone does not prove attachment.
+await call('PATCH', `/appStoreVersions/${version.id}`, { data: {
+  type: 'appStoreVersions', id: version.id, attributes: { releaseType: 'AFTER_APPROVAL' },
+} });
+const [release, attached] = await Promise.all([
+  call('GET', `/appStoreVersions/${version.id}`),
+  call('GET', `/appStoreVersions/${version.id}/relationships/build`),
+]);
+if (release.data.attributes.versionString !== VERSION ||
+    release.data.attributes.platform !== 'IOS' ||
+    release.data.attributes.releaseType !== 'AFTER_APPROVAL' ||
+    attached.data?.id !== build.id) {
+  throw new Error(`Отправка отменена: не подтверждены версия ${VERSION}, сборка ${BUILD_NUMBER} и автовыпуск`);
+}
 await call('PATCH', `/reviewSubmissions/${submissionId}`, { data: {
   type: 'reviewSubmissions', id: submissionId, attributes: { submitted: true },
 } });
