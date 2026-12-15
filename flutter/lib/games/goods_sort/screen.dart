@@ -48,12 +48,21 @@ import 'first_triple.dart';
 /// под полем: игра по-прежнему начинается сразу, а витрина открывается одним
 /// нажатием и закрывается выбором.
 class GoodsSortScreen extends StatefulWidget {
-  const GoodsSortScreen({super.key, required this.state, this.feedback, this.reviewAction});
+  const GoodsSortScreen({
+    super.key,
+    required this.state,
+    this.feedback,
+    this.reviewAction,
+    this.fixedTrailBoard = false,
+  });
 
   final SharedState state;
   /// Optional, session-only comparison harness. Ordinary routes pass neither.
   final GoodsFeedbackOptions? feedback;
   final PauseAction? reviewAction;
+
+  /// Use the same Mix board on every profile and viewport in a trail transit.
+  final bool fixedTrailBoard;
 
   @override
   State<GoodsSortScreen> createState() => _GoodsSortScreenState();
@@ -214,6 +223,8 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
     _boot();
   }
 
+  bool get _fixedTrailBoard => widget.fixedTrailBoard && GamePreset.isTransit;
+
   Future<void> _boot() async {
     final sets = await GoodsSets.load();
     await _ladder.load();
@@ -226,9 +237,11 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
      * переигровка лёгкого уровня не имеет права отбирать заработанное выше.
      */
     final chosen = widget.state.get(_setStoreKey);
-    final key = (chosen != null && sets.available(chosen, _ladder.best))
-        ? chosen
-        : sets.defaultFor(widget.state.activeProfile, _ladder.best);
+    final key = _fixedTrailBoard
+        ? 'mix'
+        : (chosen != null && sets.available(chosen, _ladder.best))
+            ? chosen
+            : sets.defaultFor(widget.state.activeProfile, _ladder.best);
     final raw = await loadGoodsLevelData(sets.byKey(key));
     /*
      * 🔴 РАЗДАЧА БЕРЁТСЯ ПО ШИРИНЕ ЭКРАНА, А НЕ ОДНА НА ВСЕХ. На телефоне сетка
@@ -238,7 +251,10 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
      * которых в игре нет. Порог тот же, что в вебе: 560.
      */
     if (!mounted) return;
-    final set = GoodsLevelSet.fromJsonString(raw, width: MediaQuery.of(context).size.width);
+    final set = GoodsLevelSet.fromJsonString(
+      raw,
+      width: _fixedTrailBoard ? 390 : MediaQuery.of(context).size.width,
+    );
     setState(() {
       _sets = sets;
       _setKey = key;
@@ -817,7 +833,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
         AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _undoable ? _undo : null),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
         // Витрина наборов — одним нажатием ИЗ ПАРТИИ, а не экраном перед игрой.
-        AuxAction(
+        if (!_fixedTrailBoard) AuxAction(
           key: const Key('goods-set-pick'),
           icon: Icons.shopping_basket_outlined,
           label: '${L.t('goodsSetsLabel')}: ${goodsSetTitle(_setKey, _sets)}',

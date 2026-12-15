@@ -1,0 +1,2990 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "taskId": "goods-sort/1",
+      "route": "/games/goods-sort",
+      "gameLevel": 1,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "3dd764353a812d710d958f78bdc702403ae43c980a0fce1e6752c9388032a8c6"
+    },
+    {
+      "taskId": "water-sort/1",
+      "route": "/games/water-sort",
+      "gameLevel": 1,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "081f8b742a27fca7744ff71575996e29a286d85d9eee5d1c99c1ca5b778ecbde"
+    },
+    {
+      "taskId": "ball-sort/1",
+      "route": "/games/ball-sort",
+      "gameLevel": 1,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "081f8b742a27fca7744ff71575996e29a286d85d9eee5d1c99c1ca5b778ecbde"
+    },
+    {
+      "taskId": "goods-sort/2",
+      "route": "/games/goods-sort",
+      "gameLevel": 2,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "c22024795702bee755c73030f60233ba10851158a8e64c46aa5df5fe1d343f66"
+    },
+    {
+      "taskId": "water-sort/2",
+      "route": "/games/water-sort",
+      "gameLevel": 2,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "182c33e5ed16077ee1b7fe048633dae19a46f7db74097c8f059909d4362afafc"
+    },
+    {
+      "taskId": "ball-sort/2",
+      "route": "/games/ball-sort",
+      "gameLevel": 2,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "182c33e5ed16077ee1b7fe048633dae19a46f7db74097c8f059909d4362afafc"
+    },
+    {
+      "taskId": "cake-sort/1",
+      "route": "/games/cake-sort",
+      "gameLevel": 1,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "ec76d07be389984b0a674b6e9d0809274815f265b3c9eaba8e76697f71e0cd60"
+    },
+    {
+      "taskId": "tower-london/1",
+      "route": "/games/tower-london",
+      "gameLevel": 1,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "a0d58d5429f251412bd7e24f79ccc36a07cc5efd41ad0d5a05bee3b892644290"
+    },
+    {
+      "taskId": "cake-sort/2",
+      "route": "/games/cake-sort",
+      "gameLevel": 2,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "ac763e47c8bb931f056e09ad57792aa81ea5c8b5644057966ec3e7b5f2418852"
+    },
+    {
+      "taskId": "tower-london/2",
+      "route": "/games/tower-london",
+      "gameLevel": 2,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "3614e384dc897afd43c256b3c2e8b5fc627efa1983311aa1e28fd7669e2c2076"
+    },
+    {
+      "taskId": "goods-sort/3",
+      "route": "/games/goods-sort",
+      "gameLevel": 3,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "cfe8d09a94e284c9165642f5d2d36ecd02b06d5cc2df0744267c8ca3c6cd2c11"
+    },
+    {
+      "taskId": "water-sort/3",
+      "route": "/games/water-sort",
+      "gameLevel": 3,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "2d8ca715a9fc68b6c01acb911aa288c49b32f122ac7777266d62b8d72e864f19"
+    },
+    {
+      "taskId": "ball-sort/3",
+      "route": "/games/ball-sort",
+      "gameLevel": 3,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "2d8ca715a9fc68b6c01acb911aa288c49b32f122ac7777266d62b8d72e864f19"
+    },
+    {
+      "taskId": "cake-sort/3",
+      "route": "/games/cake-sort",
+      "gameLevel": 3,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "ed383bb160a28f970c45e5ef438ad6eadcc4df9adf0f458621fff94ba8033f01"
+    },
+    {
+      "taskId": "tower-london/3",
+      "route": "/games/tower-london",
+      "gameLevel": 3,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "6cb997ff44ec48f404c3b99b518bd4fe545fb1982908cf30e82a4aee4bc63b79"
+    },
+    {
+      "taskId": "goods-sort/4",
+      "route": "/games/goods-sort",
+      "gameLevel": 4,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "734981d7b62a973be7877bf20c00170a626ef2d9d92b13b0aab4d8bb8f208ea5"
+    },
+    {
+      "taskId": "water-sort/4",
+      "route": "/games/water-sort",
+      "gameLevel": 4,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "c07fd24b88f2af612406ea1691c9e478d8bd6fdbdbd55e1d4c2db4154c8d2827"
+    },
+    {
+      "taskId": "ball-sort/4",
+      "route": "/games/ball-sort",
+      "gameLevel": 4,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "c07fd24b88f2af612406ea1691c9e478d8bd6fdbdbd55e1d4c2db4154c8d2827"
+    },
+    {
+      "taskId": "cake-sort/4",
+      "route": "/games/cake-sort",
+      "gameLevel": 4,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "49befd5d6dc4471965cab0f32be19e04e1433fa2e81b10c5f22f8f11c9a5fb6b"
+    },
+    {
+      "taskId": "tower-london/4",
+      "route": "/games/tower-london",
+      "gameLevel": 4,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "50cc2178fc58ec4e7057e2f5a15b0d5aedc4a32bc8a1f6cd687063c4ccbad11c"
+    },
+    {
+      "taskId": "goods-sort/5",
+      "route": "/games/goods-sort",
+      "gameLevel": 5,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "419f7907991b5983c78a7bd8afa4ff1fa5e6c19264155069566482bf27b29c66"
+    },
+    {
+      "taskId": "water-sort/5",
+      "route": "/games/water-sort",
+      "gameLevel": 5,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "a6369aad61308f85904db084bab8016e8380b5af10f93d54244dfe91a0bcc02b"
+    },
+    {
+      "taskId": "ball-sort/5",
+      "route": "/games/ball-sort",
+      "gameLevel": 5,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "a6369aad61308f85904db084bab8016e8380b5af10f93d54244dfe91a0bcc02b"
+    },
+    {
+      "taskId": "cake-sort/5",
+      "route": "/games/cake-sort",
+      "gameLevel": 5,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "850c7c027413be3a4b55bf2ea98d3a8b581ac3a4ee43b63039deda0b233a51a5"
+    },
+    {
+      "taskId": "tower-london/5",
+      "route": "/games/tower-london",
+      "gameLevel": 5,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "ede3b4972a782ea6cf0c91380dd6ec25fb4c8f328923fc70d979fe89637e56c6"
+    },
+    {
+      "taskId": "goods-sort/6",
+      "route": "/games/goods-sort",
+      "gameLevel": 6,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "5eb61f494f418126520723c4534e37b1efe0a019e6406d306d05a39e2908578e"
+    },
+    {
+      "taskId": "water-sort/6",
+      "route": "/games/water-sort",
+      "gameLevel": 6,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "cf39dcac659666c7d8d3ab413c671baadd198ed6a14f9e232b1f84f862b224b4"
+    },
+    {
+      "taskId": "ball-sort/6",
+      "route": "/games/ball-sort",
+      "gameLevel": 6,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "cf39dcac659666c7d8d3ab413c671baadd198ed6a14f9e232b1f84f862b224b4"
+    },
+    {
+      "taskId": "cake-sort/6",
+      "route": "/games/cake-sort",
+      "gameLevel": 6,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "4ea782a19deb1b92a00622a42008c85b911069e7cd6d122502077402fe7a77bd"
+    },
+    {
+      "taskId": "tower-london/6",
+      "route": "/games/tower-london",
+      "gameLevel": 6,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "a71b22604658393254674165d437c1ecb452a05b68e8f3e9f3bfea4116e09d09"
+    },
+    {
+      "taskId": "goods-sort/7",
+      "route": "/games/goods-sort",
+      "gameLevel": 7,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "36604b7bccd9b867cee3f2ce03137d9d2f239068cb31ae203586406a88e001ac"
+    },
+    {
+      "taskId": "water-sort/7",
+      "route": "/games/water-sort",
+      "gameLevel": 7,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "5fd2a0772a4a786753ec9fea51a0d40841343024f2d65ca287343025b5130a39"
+    },
+    {
+      "taskId": "ball-sort/7",
+      "route": "/games/ball-sort",
+      "gameLevel": 7,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "5fd2a0772a4a786753ec9fea51a0d40841343024f2d65ca287343025b5130a39"
+    },
+    {
+      "taskId": "cake-sort/7",
+      "route": "/games/cake-sort",
+      "gameLevel": 7,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "4984cc691d26ee9dff138a1517cb1e7c240e694d1a4aaa3881cd28d19cff96a0"
+    },
+    {
+      "taskId": "tower-london/7",
+      "route": "/games/tower-london",
+      "gameLevel": 7,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "a1281bb2ecf14658ee3854015be05fb335b60ab4b5c699e168a587e70c48a210"
+    },
+    {
+      "taskId": "goods-sort/8",
+      "route": "/games/goods-sort",
+      "gameLevel": 8,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "5bb4fd5abc544bd84c66918094321b0663f99394274adea3b80473e7f7711b0f"
+    },
+    {
+      "taskId": "water-sort/8",
+      "route": "/games/water-sort",
+      "gameLevel": 8,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "7a04caf112413d07ce17dda6a1960408a0f3e96b7058284fedffc20e77c35c7a"
+    },
+    {
+      "taskId": "ball-sort/8",
+      "route": "/games/ball-sort",
+      "gameLevel": 8,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "7a04caf112413d07ce17dda6a1960408a0f3e96b7058284fedffc20e77c35c7a"
+    },
+    {
+      "taskId": "cake-sort/8",
+      "route": "/games/cake-sort",
+      "gameLevel": 8,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "7caba72c474904e441de262d69f136e1eb766c9ceacda66cc7058cf79fd5b8b6"
+    },
+    {
+      "taskId": "tower-london/8",
+      "route": "/games/tower-london",
+      "gameLevel": 8,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "2e7a7fd5df146764ae8048759280915346068fc18a922badbc5601e9991b01a2"
+    },
+    {
+      "taskId": "goods-sort/9",
+      "route": "/games/goods-sort",
+      "gameLevel": 9,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "72743b8fd8f128a6fd2dbdfb9811538ea137dd31b4168154dde2721a5b24afbb"
+    },
+    {
+      "taskId": "water-sort/9",
+      "route": "/games/water-sort",
+      "gameLevel": 9,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "34041a6c83fafaf58bcb8aa94d457f6580d477befefc9b157d54ba9783caf1fb"
+    },
+    {
+      "taskId": "ball-sort/9",
+      "route": "/games/ball-sort",
+      "gameLevel": 9,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "34041a6c83fafaf58bcb8aa94d457f6580d477befefc9b157d54ba9783caf1fb"
+    },
+    {
+      "taskId": "cake-sort/9",
+      "route": "/games/cake-sort",
+      "gameLevel": 9,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "a653ffe698dd3aa6df6d5d89cf55fac7320481af383aede5583dd2334fb3e4bd"
+    },
+    {
+      "taskId": "tower-london/9",
+      "route": "/games/tower-london",
+      "gameLevel": 9,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "2726da501795933af6217c34f861610e2d0b704840ab234b34feb8c0b37dac43"
+    },
+    {
+      "taskId": "goods-sort/10",
+      "route": "/games/goods-sort",
+      "gameLevel": 10,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "72f9c4d97b50c0180583be28adec6c68e739ff942fdff53c632b4bbeb3e10e54"
+    },
+    {
+      "taskId": "water-sort/10",
+      "route": "/games/water-sort",
+      "gameLevel": 10,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "06811208d6e3aba564a2007fffbdd544cf8ea95c3fce1531c8705f1029c0474b"
+    },
+    {
+      "taskId": "ball-sort/10",
+      "route": "/games/ball-sort",
+      "gameLevel": 10,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "06811208d6e3aba564a2007fffbdd544cf8ea95c3fce1531c8705f1029c0474b"
+    },
+    {
+      "taskId": "cake-sort/10",
+      "route": "/games/cake-sort",
+      "gameLevel": 10,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "0d3581d8fdbec241f7e77ad1cb37e289832280c24b3d9a775cf269230db56c00"
+    },
+    {
+      "taskId": "tower-london/10",
+      "route": "/games/tower-london",
+      "gameLevel": 10,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "b666fb8e9869496aa3552fd108b4883fd42cae448df4b436b06dc3f6ef133a10"
+    },
+    {
+      "taskId": "goods-sort/11",
+      "route": "/games/goods-sort",
+      "gameLevel": 11,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "37de799d42a17806355618a3877b810ee797396ed15e989512b9094762234fdd"
+    },
+    {
+      "taskId": "water-sort/11",
+      "route": "/games/water-sort",
+      "gameLevel": 11,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "16c5f30cfaff19d24e34c086a0f70f3412aa58efd7df97bb042bbfcc00f0aaaf"
+    },
+    {
+      "taskId": "ball-sort/11",
+      "route": "/games/ball-sort",
+      "gameLevel": 11,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "16c5f30cfaff19d24e34c086a0f70f3412aa58efd7df97bb042bbfcc00f0aaaf"
+    },
+    {
+      "taskId": "cake-sort/11",
+      "route": "/games/cake-sort",
+      "gameLevel": 11,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "dd041674c64dfa1e77c76b57299f97b3e1db566cb7ff7322b55b21603ebc7af6"
+    },
+    {
+      "taskId": "tower-london/11",
+      "route": "/games/tower-london",
+      "gameLevel": 11,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "a2ef1084f48422eeee4af8fbcd307ee3d471e8c3da57f948e7f77ff87440ce03"
+    },
+    {
+      "taskId": "goods-sort/12",
+      "route": "/games/goods-sort",
+      "gameLevel": 12,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "97331ecc240d7811884e16ce8542ad63a1b1cc7b22a122e1efa37a903feb1f3d"
+    },
+    {
+      "taskId": "water-sort/12",
+      "route": "/games/water-sort",
+      "gameLevel": 12,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "92045600b4a2bdf504f5db000ac40e7e8e1142cbdcb96345335f05633c4ff424"
+    },
+    {
+      "taskId": "ball-sort/12",
+      "route": "/games/ball-sort",
+      "gameLevel": 12,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "92045600b4a2bdf504f5db000ac40e7e8e1142cbdcb96345335f05633c4ff424"
+    },
+    {
+      "taskId": "cake-sort/12",
+      "route": "/games/cake-sort",
+      "gameLevel": 12,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "129826459d14d10198b35870e2d806f11f73bef59f82ef0754e645ad13eeaa80"
+    },
+    {
+      "taskId": "tower-london/12",
+      "route": "/games/tower-london",
+      "gameLevel": 12,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "9b25d200ffd0f9c789fc4d10df15254a164a31f88eaf3e16fd88a3c5de9dba04"
+    },
+    {
+      "taskId": "goods-sort/13",
+      "route": "/games/goods-sort",
+      "gameLevel": 13,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "4f1f6c917e740cda19dea5c9bc59d9aac7a926d3216f61bb9f19a52f44b90108"
+    },
+    {
+      "taskId": "water-sort/13",
+      "route": "/games/water-sort",
+      "gameLevel": 13,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "6f687e9076fcfc85142542badc1328e92110b56579574a1162a6f8d5f7f0e564"
+    },
+    {
+      "taskId": "ball-sort/13",
+      "route": "/games/ball-sort",
+      "gameLevel": 13,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "6f687e9076fcfc85142542badc1328e92110b56579574a1162a6f8d5f7f0e564"
+    },
+    {
+      "taskId": "cake-sort/13",
+      "route": "/games/cake-sort",
+      "gameLevel": 13,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "877e0ba754668f0fc88f835a60005b5b56af0aedc364c1936a2d3b040361dd83"
+    },
+    {
+      "taskId": "tower-london/13",
+      "route": "/games/tower-london",
+      "gameLevel": 13,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "07daaebbd98cd3c6f2d38dddd30c2c07e790ccefd0793a3e9d95f58202b57267"
+    },
+    {
+      "taskId": "goods-sort/14",
+      "route": "/games/goods-sort",
+      "gameLevel": 14,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "bbd26e50fa3c6499cd91042aaea7ff68869205ae22537009b408f83a64eaf2bd"
+    },
+    {
+      "taskId": "water-sort/14",
+      "route": "/games/water-sort",
+      "gameLevel": 14,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "642989f072d6fd25ddb0677161596578db843db9defb2e1bcc603de44017c1da"
+    },
+    {
+      "taskId": "ball-sort/14",
+      "route": "/games/ball-sort",
+      "gameLevel": 14,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "642989f072d6fd25ddb0677161596578db843db9defb2e1bcc603de44017c1da"
+    },
+    {
+      "taskId": "cake-sort/14",
+      "route": "/games/cake-sort",
+      "gameLevel": 14,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "615b62a7d300a614625adb8031d99c540f0b26555553dd3c783f678aeb0f787e"
+    },
+    {
+      "taskId": "tower-london/14",
+      "route": "/games/tower-london",
+      "gameLevel": 14,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "388be7c3bc06b42ffb5ce02e30c9cd5d15687eee5f4bb82cf1fd5d80daac7075"
+    },
+    {
+      "taskId": "goods-sort/15",
+      "route": "/games/goods-sort",
+      "gameLevel": 15,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "b932c2fcca5388068fe3e4297810e0a9333b89d1aa7f006fe6b819ddfb673d28"
+    },
+    {
+      "taskId": "water-sort/15",
+      "route": "/games/water-sort",
+      "gameLevel": 15,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "fca371b90b59bf25eca52d73ac26b4f65b232c70d5dfbd1306385f7933a055fe"
+    },
+    {
+      "taskId": "ball-sort/15",
+      "route": "/games/ball-sort",
+      "gameLevel": 15,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "fca371b90b59bf25eca52d73ac26b4f65b232c70d5dfbd1306385f7933a055fe"
+    },
+    {
+      "taskId": "cake-sort/15",
+      "route": "/games/cake-sort",
+      "gameLevel": 15,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "39121b79ac04d6c9465cdab056690614a355635f86d7a71107758ac089f8f807"
+    },
+    {
+      "taskId": "tower-london/15",
+      "route": "/games/tower-london",
+      "gameLevel": 15,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "514e7ce220532f175b756f5fe7ddea582b7d0c040515835a240e3ede81f43836"
+    },
+    {
+      "taskId": "goods-sort/16",
+      "route": "/games/goods-sort",
+      "gameLevel": 16,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "c75e4a8a4b26a211609667085d753b531bcfc980413a42949651bdda29461d02"
+    },
+    {
+      "taskId": "water-sort/16",
+      "route": "/games/water-sort",
+      "gameLevel": 16,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "275f7def3a66670f52c63da57a02114a548a25c3e5367eae5a9b363ed8622125"
+    },
+    {
+      "taskId": "ball-sort/16",
+      "route": "/games/ball-sort",
+      "gameLevel": 16,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "275f7def3a66670f52c63da57a02114a548a25c3e5367eae5a9b363ed8622125"
+    },
+    {
+      "taskId": "cake-sort/16",
+      "route": "/games/cake-sort",
+      "gameLevel": 16,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "1c1cdb382230f7e5608022f23b1a7361c1e1ae36c5a44e7ad49d4b95c2ec9e6d"
+    },
+    {
+      "taskId": "tower-london/16",
+      "route": "/games/tower-london",
+      "gameLevel": 16,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "aac5771dac907f014306c94da2482fd909e0ca76e796688f00f00225c517a348"
+    },
+    {
+      "taskId": "goods-sort/17",
+      "route": "/games/goods-sort",
+      "gameLevel": 17,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "1cb9279f2ba99066dd5c4f068200ce9e2150903a89b0868340c89947522533eb"
+    },
+    {
+      "taskId": "water-sort/17",
+      "route": "/games/water-sort",
+      "gameLevel": 17,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "d3feb874e0498396bdaa2796638624ead3e67811e5c4191fa7dfe5a5f74d161c"
+    },
+    {
+      "taskId": "ball-sort/17",
+      "route": "/games/ball-sort",
+      "gameLevel": 17,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "d3feb874e0498396bdaa2796638624ead3e67811e5c4191fa7dfe5a5f74d161c"
+    },
+    {
+      "taskId": "cake-sort/17",
+      "route": "/games/cake-sort",
+      "gameLevel": 17,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "7dcf6e3354a67247543a27944317ae673b0c2c386865723abd2bdb4509dd53f6"
+    },
+    {
+      "taskId": "tower-london/17",
+      "route": "/games/tower-london",
+      "gameLevel": 17,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "a89067554b52d4ebb724656a3bc9bbc9ee8c15b3d9fbba45815832381fb44c7e"
+    },
+    {
+      "taskId": "goods-sort/18",
+      "route": "/games/goods-sort",
+      "gameLevel": 18,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "deb51ccf68776be130c54d546ffb418ac3b06bf783adf94b1e1a1bf927b92331"
+    },
+    {
+      "taskId": "water-sort/18",
+      "route": "/games/water-sort",
+      "gameLevel": 18,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "a57f486a50593eeac4d64b23b4b824fce27fc630676de3098a3f93572743b625"
+    },
+    {
+      "taskId": "ball-sort/18",
+      "route": "/games/ball-sort",
+      "gameLevel": 18,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "a57f486a50593eeac4d64b23b4b824fce27fc630676de3098a3f93572743b625"
+    },
+    {
+      "taskId": "cake-sort/18",
+      "route": "/games/cake-sort",
+      "gameLevel": 18,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "f1026ee1dada21374e177b478f9252eed4cb336742dfc27faef9eb473a85591e"
+    },
+    {
+      "taskId": "tower-london/18",
+      "route": "/games/tower-london",
+      "gameLevel": 18,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "7ea14bf0813f5cb6315431ad024574d84507ad74873ae931a6124239733898b2"
+    },
+    {
+      "taskId": "goods-sort/19",
+      "route": "/games/goods-sort",
+      "gameLevel": 19,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "11c6bff3ef46873811636d33da3332acca4d518890a16d68e49753683212beb8"
+    },
+    {
+      "taskId": "water-sort/19",
+      "route": "/games/water-sort",
+      "gameLevel": 19,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "6afc776f6450155e4cfef3bb1f161dc8f5be171cdc627500048eb856960960a2"
+    },
+    {
+      "taskId": "ball-sort/19",
+      "route": "/games/ball-sort",
+      "gameLevel": 19,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "6afc776f6450155e4cfef3bb1f161dc8f5be171cdc627500048eb856960960a2"
+    },
+    {
+      "taskId": "cake-sort/19",
+      "route": "/games/cake-sort",
+      "gameLevel": 19,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "3c5f22341f5ec25d064890b6a7405fcb90dcc606a3bb3c04bc19176b3ee48415"
+    },
+    {
+      "taskId": "tower-london/19",
+      "route": "/games/tower-london",
+      "gameLevel": 19,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "43445b09dcb089ea26539f9fbe41bb153ec8f317e6edf6cf3c3968f6c7ca464f"
+    },
+    {
+      "taskId": "goods-sort/20",
+      "route": "/games/goods-sort",
+      "gameLevel": 20,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "be3337bbcc31fc7b3c6ca6ade8456e1c265e2deffdb01a78d6a4e4042467e427"
+    },
+    {
+      "taskId": "water-sort/20",
+      "route": "/games/water-sort",
+      "gameLevel": 20,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "3f478e27a165b01010eafd8158efdcae18a3a8ee568e31881c9af4039a27416e"
+    },
+    {
+      "taskId": "ball-sort/20",
+      "route": "/games/ball-sort",
+      "gameLevel": 20,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "3f478e27a165b01010eafd8158efdcae18a3a8ee568e31881c9af4039a27416e"
+    },
+    {
+      "taskId": "cake-sort/20",
+      "route": "/games/cake-sort",
+      "gameLevel": 20,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "95484b7892a94ae68643fc5c120569a29261e7c6a6a601459db1d5f75130f8f5"
+    },
+    {
+      "taskId": "tower-london/20",
+      "route": "/games/tower-london",
+      "gameLevel": 20,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "61f65d2882d81bfea9e7d8c2c8f460731c96d823d5bc8849453fdefe3171d075"
+    },
+    {
+      "taskId": "goods-sort/21",
+      "route": "/games/goods-sort",
+      "gameLevel": 21,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "19f55629448a3a7d08fe9a469f4b129eb962ec4ee771ed0725954c082b2433b0"
+    },
+    {
+      "taskId": "water-sort/21",
+      "route": "/games/water-sort",
+      "gameLevel": 21,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "e3401e5bb126a92d140875c6e64bdc409cfc90b79e64ccdc18553d152b6d7ca3"
+    },
+    {
+      "taskId": "ball-sort/21",
+      "route": "/games/ball-sort",
+      "gameLevel": 21,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "e3401e5bb126a92d140875c6e64bdc409cfc90b79e64ccdc18553d152b6d7ca3"
+    },
+    {
+      "taskId": "cake-sort/21",
+      "route": "/games/cake-sort",
+      "gameLevel": 21,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "80c819646eec29a92fe2756fe28dddce8ea0abe3261b2fee3437bff8a2a0e501"
+    },
+    {
+      "taskId": "tower-london/21",
+      "route": "/games/tower-london",
+      "gameLevel": 21,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "d300a07c3b3a7ca9433c818a6d46550227f60d47a73fefe652c03b36c4b1c624"
+    },
+    {
+      "taskId": "goods-sort/22",
+      "route": "/games/goods-sort",
+      "gameLevel": 22,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "71a81cd5069ffbfd45240ad10b1d74905f02575ebefcc2a061be8c8041882ac6"
+    },
+    {
+      "taskId": "water-sort/22",
+      "route": "/games/water-sort",
+      "gameLevel": 22,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "399d04467efb463d8b586447a8c5bb9bb2e59425170f7321e739e1fe4c51bef8"
+    },
+    {
+      "taskId": "ball-sort/22",
+      "route": "/games/ball-sort",
+      "gameLevel": 22,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "399d04467efb463d8b586447a8c5bb9bb2e59425170f7321e739e1fe4c51bef8"
+    },
+    {
+      "taskId": "cake-sort/22",
+      "route": "/games/cake-sort",
+      "gameLevel": 22,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "215f64e990237d5d15bcd53231dbd6e1e23378cf87408a93a8f5b41b08064e0e"
+    },
+    {
+      "taskId": "tower-london/22",
+      "route": "/games/tower-london",
+      "gameLevel": 22,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "bc62d136fdc663ed2108a64670fef3be860ed2db9c55c1ca64fb64df2d866a22"
+    },
+    {
+      "taskId": "goods-sort/23",
+      "route": "/games/goods-sort",
+      "gameLevel": 23,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "dea42d550cb6dd7894b144087003866bdf366f4994091ce2266b90f92c9ff3df"
+    },
+    {
+      "taskId": "water-sort/23",
+      "route": "/games/water-sort",
+      "gameLevel": 23,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "b61172687e5e4b48feb3cfcac9927829aef036a4ba9c13c42bc4e291fa81ec62"
+    },
+    {
+      "taskId": "ball-sort/23",
+      "route": "/games/ball-sort",
+      "gameLevel": 23,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "b61172687e5e4b48feb3cfcac9927829aef036a4ba9c13c42bc4e291fa81ec62"
+    },
+    {
+      "taskId": "cake-sort/23",
+      "route": "/games/cake-sort",
+      "gameLevel": 23,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "ff90e39afb4d4e047c5f25b017cd3a96277cee583dfa726f65cda5754e4b56b7"
+    },
+    {
+      "taskId": "tower-london/23",
+      "route": "/games/tower-london",
+      "gameLevel": 23,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "1866a6d8893c24a1c72589c93a58362cade4829786df83cf39463b0e6eccf64a"
+    },
+    {
+      "taskId": "goods-sort/24",
+      "route": "/games/goods-sort",
+      "gameLevel": 24,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "69063a0e4d8440e4e9ecc6fb2bfa549dcdbaf0e46288228d77d74c8e9ac394b7"
+    },
+    {
+      "taskId": "water-sort/24",
+      "route": "/games/water-sort",
+      "gameLevel": 24,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "8ef67bee4ca0ec5f6cfcffc74927982c99a3943a625f76e8103a47b8a0887133"
+    },
+    {
+      "taskId": "ball-sort/24",
+      "route": "/games/ball-sort",
+      "gameLevel": 24,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "8ef67bee4ca0ec5f6cfcffc74927982c99a3943a625f76e8103a47b8a0887133"
+    },
+    {
+      "taskId": "cake-sort/24",
+      "route": "/games/cake-sort",
+      "gameLevel": 24,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "ceb07568451e2fd2ff533914e47adc8a8f45ac0ce694a6d1625a4faf764f55f5"
+    },
+    {
+      "taskId": "tower-london/24",
+      "route": "/games/tower-london",
+      "gameLevel": 24,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "da243a97796514bb3022bc2a79622e20f41ae174f6edf3d475288eeb39d25ef5"
+    },
+    {
+      "taskId": "goods-sort/25",
+      "route": "/games/goods-sort",
+      "gameLevel": 25,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "f59a733aa064acfe17c4cfb02b81c957c068f948cfb14db7d2d506dbdb08c97b"
+    },
+    {
+      "taskId": "water-sort/25",
+      "route": "/games/water-sort",
+      "gameLevel": 25,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "24890ede75ef56f749cfa2f36a4fe817c700bb3ab7f25a8b093f40080b793554"
+    },
+    {
+      "taskId": "ball-sort/25",
+      "route": "/games/ball-sort",
+      "gameLevel": 25,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "24890ede75ef56f749cfa2f36a4fe817c700bb3ab7f25a8b093f40080b793554"
+    },
+    {
+      "taskId": "cake-sort/25",
+      "route": "/games/cake-sort",
+      "gameLevel": 25,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "2a419f55873922da8550a280849febd0b11143e26daa04ceb9b8d5c3b91dcd72"
+    },
+    {
+      "taskId": "tower-london/25",
+      "route": "/games/tower-london",
+      "gameLevel": 25,
+      "params": {
+        "rounds": "stock"
+      },
+      "boardSha256": "91118738b8951e7f667e2ceebb6d306c20db8a6959785483d10e122cd6961aaa"
+    },
+    {
+      "taskId": "goods-sort/26",
+      "route": "/games/goods-sort",
+      "gameLevel": 26,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "d3318c32a54a9c123f8e87303cb43571d6514ff0ecef977b90833a9875f37933"
+    },
+    {
+      "taskId": "water-sort/26",
+      "route": "/games/water-sort",
+      "gameLevel": 26,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "9bee7e4e4372333c0ecaa3a2ccebc53c7a7d62a5e4331423dd7fa074228cc345"
+    },
+    {
+      "taskId": "ball-sort/26",
+      "route": "/games/ball-sort",
+      "gameLevel": 26,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "9bee7e4e4372333c0ecaa3a2ccebc53c7a7d62a5e4331423dd7fa074228cc345"
+    },
+    {
+      "taskId": "cake-sort/26",
+      "route": "/games/cake-sort",
+      "gameLevel": 26,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "1668804483a779a6302aa7c1389e34817fde8fa5dcf0e8727088161c0db91c18"
+    },
+    {
+      "taskId": "goods-sort/27",
+      "route": "/games/goods-sort",
+      "gameLevel": 27,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "bd09cc5b14fd08125292208318389003e418474e42cbd47c79ad6733f059fd46"
+    },
+    {
+      "taskId": "water-sort/27",
+      "route": "/games/water-sort",
+      "gameLevel": 27,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "eff8360bdb5253adabd83646605af7780e90a0111363ef0f80761b15096b9a54"
+    },
+    {
+      "taskId": "ball-sort/27",
+      "route": "/games/ball-sort",
+      "gameLevel": 27,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "eff8360bdb5253adabd83646605af7780e90a0111363ef0f80761b15096b9a54"
+    },
+    {
+      "taskId": "cake-sort/27",
+      "route": "/games/cake-sort",
+      "gameLevel": 27,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "c3753b2315264fa0278261c5318fda02acac26805e8e776c6352f52164be909c"
+    },
+    {
+      "taskId": "goods-sort/28",
+      "route": "/games/goods-sort",
+      "gameLevel": 28,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "ecd5aed848d7fd70edec36282ea1a2fe2f6c58e5b727c52654811a0da04d314c"
+    },
+    {
+      "taskId": "water-sort/28",
+      "route": "/games/water-sort",
+      "gameLevel": 28,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "97f2bfb47e9a683de08e5a7855a830854d97e0b4c03be15d1cf5b06854af115f"
+    },
+    {
+      "taskId": "ball-sort/28",
+      "route": "/games/ball-sort",
+      "gameLevel": 28,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "97f2bfb47e9a683de08e5a7855a830854d97e0b4c03be15d1cf5b06854af115f"
+    },
+    {
+      "taskId": "cake-sort/28",
+      "route": "/games/cake-sort",
+      "gameLevel": 28,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "635657c9fe5c5750af9724f86fc0f85c66940cc612b487e0dbc220b8b5c03e01"
+    },
+    {
+      "taskId": "goods-sort/29",
+      "route": "/games/goods-sort",
+      "gameLevel": 29,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "f4de1a70b9698126edbff50215c2fdf690f254059b585a21ed93364311f3eeda"
+    },
+    {
+      "taskId": "water-sort/29",
+      "route": "/games/water-sort",
+      "gameLevel": 29,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "ddce02ff18382821f7e606f9665f069ff9bd88988cbd3baed511e24fc98bbf3e"
+    },
+    {
+      "taskId": "ball-sort/29",
+      "route": "/games/ball-sort",
+      "gameLevel": 29,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "ddce02ff18382821f7e606f9665f069ff9bd88988cbd3baed511e24fc98bbf3e"
+    },
+    {
+      "taskId": "cake-sort/29",
+      "route": "/games/cake-sort",
+      "gameLevel": 29,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "ad367241ac4218e385e4427bded7cd816ea3ed4521eea873c0e290341fcc0d1a"
+    },
+    {
+      "taskId": "goods-sort/30",
+      "route": "/games/goods-sort",
+      "gameLevel": 30,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "9da64fdd5e583e96960c67edb0b080f514374bb78bf22b4783303c3dba80d1a8"
+    },
+    {
+      "taskId": "water-sort/30",
+      "route": "/games/water-sort",
+      "gameLevel": 30,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "bd3738277a24faf3701961da1ebbcdfdb6a89484fa3d7d623b6980367e26d180"
+    },
+    {
+      "taskId": "ball-sort/30",
+      "route": "/games/ball-sort",
+      "gameLevel": 30,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "bd3738277a24faf3701961da1ebbcdfdb6a89484fa3d7d623b6980367e26d180"
+    },
+    {
+      "taskId": "cake-sort/30",
+      "route": "/games/cake-sort",
+      "gameLevel": 30,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "af0e16b5bc2e0d330907b5147e6709734f457133eec79075db62d1c68e2ec289"
+    },
+    {
+      "taskId": "goods-sort/31",
+      "route": "/games/goods-sort",
+      "gameLevel": 31,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "39429c5acb99d3b4f5333e754fbe79ac44b368ec1422493f811a805d732eea07"
+    },
+    {
+      "taskId": "water-sort/31",
+      "route": "/games/water-sort",
+      "gameLevel": 31,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "5e7cee85455e6170a7782f4b86f6909465350900b8b76d5256e490d2a2070ae3"
+    },
+    {
+      "taskId": "ball-sort/31",
+      "route": "/games/ball-sort",
+      "gameLevel": 31,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "5e7cee85455e6170a7782f4b86f6909465350900b8b76d5256e490d2a2070ae3"
+    },
+    {
+      "taskId": "cake-sort/31",
+      "route": "/games/cake-sort",
+      "gameLevel": 31,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "d104bc0c06498ef2b56ce9cb6cba89867be7cb1aa2fcc52cca0989f98a696c78"
+    },
+    {
+      "taskId": "goods-sort/32",
+      "route": "/games/goods-sort",
+      "gameLevel": 32,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "042fc2c480395bf6e5e37f2cad916e2a33ef8e2a2ab58da3b4545c09cae48500"
+    },
+    {
+      "taskId": "water-sort/32",
+      "route": "/games/water-sort",
+      "gameLevel": 32,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "5826c72b1995769900c1ae2ffdd3cb4265f570495c69d764e5514f15fdf7f56e"
+    },
+    {
+      "taskId": "ball-sort/32",
+      "route": "/games/ball-sort",
+      "gameLevel": 32,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "5826c72b1995769900c1ae2ffdd3cb4265f570495c69d764e5514f15fdf7f56e"
+    },
+    {
+      "taskId": "cake-sort/32",
+      "route": "/games/cake-sort",
+      "gameLevel": 32,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "a6623dd8fc7613fa41112bec127e8be5c8c64e8f9db9cd9ff68904230a3d1a65"
+    },
+    {
+      "taskId": "goods-sort/33",
+      "route": "/games/goods-sort",
+      "gameLevel": 33,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "13d0ca8ac860f50fa4eb9f77410d7f9e897d137b59a241860e567c3fddd42304"
+    },
+    {
+      "taskId": "water-sort/33",
+      "route": "/games/water-sort",
+      "gameLevel": 33,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "de4d2c9dd05e54c44a1d0e70df41e2d9b8d9364276a4a9c0e5edbe51b4d1d242"
+    },
+    {
+      "taskId": "ball-sort/33",
+      "route": "/games/ball-sort",
+      "gameLevel": 33,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "de4d2c9dd05e54c44a1d0e70df41e2d9b8d9364276a4a9c0e5edbe51b4d1d242"
+    },
+    {
+      "taskId": "cake-sort/33",
+      "route": "/games/cake-sort",
+      "gameLevel": 33,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "04c56ae714181b7b080f4a5a68077d2546f84cf720e3e0bddce28a0b23eaea80"
+    },
+    {
+      "taskId": "goods-sort/34",
+      "route": "/games/goods-sort",
+      "gameLevel": 34,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "edc2639a51929a01ada2fb0098048a4dfa5734c722192ffac35194761193c098"
+    },
+    {
+      "taskId": "water-sort/34",
+      "route": "/games/water-sort",
+      "gameLevel": 34,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "c06e812bef12c658752daa697a74a166e15a133946dd4643844f86699ebdd396"
+    },
+    {
+      "taskId": "ball-sort/34",
+      "route": "/games/ball-sort",
+      "gameLevel": 34,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "c06e812bef12c658752daa697a74a166e15a133946dd4643844f86699ebdd396"
+    },
+    {
+      "taskId": "cake-sort/34",
+      "route": "/games/cake-sort",
+      "gameLevel": 34,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "0b9dcf4461be5fb35d4e6abc2aba5dfcd338de7714f41bd8f1e17ca0eb27c014"
+    },
+    {
+      "taskId": "goods-sort/35",
+      "route": "/games/goods-sort",
+      "gameLevel": 35,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "d4305cadc1d7530f837176a6ab16f0b0a79d00c05f5b5b77212cd0d345a64f59"
+    },
+    {
+      "taskId": "water-sort/35",
+      "route": "/games/water-sort",
+      "gameLevel": 35,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "b410e62f260dd19aea34895dfd8fd2053d21449d7459f8a5174b9b77609099b1"
+    },
+    {
+      "taskId": "ball-sort/35",
+      "route": "/games/ball-sort",
+      "gameLevel": 35,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "b410e62f260dd19aea34895dfd8fd2053d21449d7459f8a5174b9b77609099b1"
+    },
+    {
+      "taskId": "cake-sort/35",
+      "route": "/games/cake-sort",
+      "gameLevel": 35,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "69a1f4e99d713690c3364c1fb331d845f6d9e2f36308a2a90318de5999dfbca0"
+    },
+    {
+      "taskId": "goods-sort/36",
+      "route": "/games/goods-sort",
+      "gameLevel": 36,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "bbcfc9d4e1275f65907ef5c76e5f65df92f0ca3401b8a40fd8093e9c501d7ef1"
+    },
+    {
+      "taskId": "water-sort/36",
+      "route": "/games/water-sort",
+      "gameLevel": 36,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "c72e1cf7f4f91202242ad6c2e15b340e143a9c1f6f00e46320e9f589f0b0bea1"
+    },
+    {
+      "taskId": "ball-sort/36",
+      "route": "/games/ball-sort",
+      "gameLevel": 36,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "c72e1cf7f4f91202242ad6c2e15b340e143a9c1f6f00e46320e9f589f0b0bea1"
+    },
+    {
+      "taskId": "cake-sort/36",
+      "route": "/games/cake-sort",
+      "gameLevel": 36,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "acfc886890155ef207703016d0380f6406a6b2dca66a0d619a9c436f34a57d4c"
+    },
+    {
+      "taskId": "goods-sort/37",
+      "route": "/games/goods-sort",
+      "gameLevel": 37,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "99fcd58bb6ef45891b1d4887db5ca0178de73c16efa26f9f2a9b78a3f7348938"
+    },
+    {
+      "taskId": "water-sort/37",
+      "route": "/games/water-sort",
+      "gameLevel": 37,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "122c9cbd8ec009acded6ecbf01ed81f206721548238390547dc98b9d3c1fe92f"
+    },
+    {
+      "taskId": "ball-sort/37",
+      "route": "/games/ball-sort",
+      "gameLevel": 37,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "122c9cbd8ec009acded6ecbf01ed81f206721548238390547dc98b9d3c1fe92f"
+    },
+    {
+      "taskId": "cake-sort/37",
+      "route": "/games/cake-sort",
+      "gameLevel": 37,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "6d8689185fd2a1b1ea1f3edc60e72c7cab99006b0128955c8b42bf3020b4e115"
+    },
+    {
+      "taskId": "goods-sort/38",
+      "route": "/games/goods-sort",
+      "gameLevel": 38,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "111faeec3c4420391ed4e1db6427819b26fa4d3c4752aaf997cb15d33b7df4d7"
+    },
+    {
+      "taskId": "water-sort/38",
+      "route": "/games/water-sort",
+      "gameLevel": 38,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "71cbf091242e708b4ab8a808029b6625d99b81aff33648a9b62e00b85dba9882"
+    },
+    {
+      "taskId": "ball-sort/38",
+      "route": "/games/ball-sort",
+      "gameLevel": 38,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "71cbf091242e708b4ab8a808029b6625d99b81aff33648a9b62e00b85dba9882"
+    },
+    {
+      "taskId": "cake-sort/38",
+      "route": "/games/cake-sort",
+      "gameLevel": 38,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "8bbca2a5339f61721fcbcbbe19b5b185db5ea29c74ab90fd2a170595fc241c30"
+    },
+    {
+      "taskId": "goods-sort/39",
+      "route": "/games/goods-sort",
+      "gameLevel": 39,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "7a37cf68014d9d5ed6272183872725c3eed24d0a882c262a299ec4935e62a157"
+    },
+    {
+      "taskId": "water-sort/39",
+      "route": "/games/water-sort",
+      "gameLevel": 39,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "256b526c2a3d0f243bb8a0c79dfda4b1f5209a16be3ef3e72fc79981042e3488"
+    },
+    {
+      "taskId": "ball-sort/39",
+      "route": "/games/ball-sort",
+      "gameLevel": 39,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "256b526c2a3d0f243bb8a0c79dfda4b1f5209a16be3ef3e72fc79981042e3488"
+    },
+    {
+      "taskId": "cake-sort/39",
+      "route": "/games/cake-sort",
+      "gameLevel": 39,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "de1f4c41b2f254bf134c3d8352d1b8371c2cfbeb2b1085d57c984a917db853b4"
+    },
+    {
+      "taskId": "goods-sort/40",
+      "route": "/games/goods-sort",
+      "gameLevel": 40,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "e0c2182027ab54033cf33cf27a9dfebfba4b11e69c92b4e935d85fab388d1753"
+    },
+    {
+      "taskId": "water-sort/40",
+      "route": "/games/water-sort",
+      "gameLevel": 40,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "78b664a66ba7fd439919a5bdca7c41d73557f397a4c35011af0a68f54ec7915d"
+    },
+    {
+      "taskId": "ball-sort/40",
+      "route": "/games/ball-sort",
+      "gameLevel": 40,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "78b664a66ba7fd439919a5bdca7c41d73557f397a4c35011af0a68f54ec7915d"
+    },
+    {
+      "taskId": "cake-sort/40",
+      "route": "/games/cake-sort",
+      "gameLevel": 40,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "08ba3208f88b30a6b43e60a8c9641e6897a3fd5cfae251ae8f46ef4a198bbf68"
+    },
+    {
+      "taskId": "goods-sort/41",
+      "route": "/games/goods-sort",
+      "gameLevel": 41,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "3ebff3e9c8e16d25525822561f356f18ee2c61be0d1a5d040fb91f1f1cd12788"
+    },
+    {
+      "taskId": "water-sort/41",
+      "route": "/games/water-sort",
+      "gameLevel": 41,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "5e9b041086f49ed986ca753f9e0bdc43af8e41c8c376023b237fd82ab390b784"
+    },
+    {
+      "taskId": "ball-sort/41",
+      "route": "/games/ball-sort",
+      "gameLevel": 41,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "5e9b041086f49ed986ca753f9e0bdc43af8e41c8c376023b237fd82ab390b784"
+    },
+    {
+      "taskId": "cake-sort/41",
+      "route": "/games/cake-sort",
+      "gameLevel": 41,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "b095bbd5febaa5cf68246c8e07fd54c676525ca866f35219877949d6ddd3b7f4"
+    },
+    {
+      "taskId": "goods-sort/42",
+      "route": "/games/goods-sort",
+      "gameLevel": 42,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "0e55c2e8052f807095ce59c8c69c054657d96b28326689574f21e71ac6b43c0e"
+    },
+    {
+      "taskId": "water-sort/42",
+      "route": "/games/water-sort",
+      "gameLevel": 42,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "45a8c2f51c2dda7adf87d941f894caaba013fb24fe62d341610ee86cd3e4416f"
+    },
+    {
+      "taskId": "ball-sort/42",
+      "route": "/games/ball-sort",
+      "gameLevel": 42,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "45a8c2f51c2dda7adf87d941f894caaba013fb24fe62d341610ee86cd3e4416f"
+    },
+    {
+      "taskId": "cake-sort/42",
+      "route": "/games/cake-sort",
+      "gameLevel": 42,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "dbeccb84550897f5abddf2e2c91469ea06283f17c78d787c1753d1b0130ea0cb"
+    },
+    {
+      "taskId": "goods-sort/43",
+      "route": "/games/goods-sort",
+      "gameLevel": 43,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "171cd2f357a7867d8111e47989f493413f72b514f6351c34ffc2b839fb3461d5"
+    },
+    {
+      "taskId": "water-sort/43",
+      "route": "/games/water-sort",
+      "gameLevel": 43,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "aa5487f908dfe07f82b87034f6462bf5a304da69abf9790f934bb904df0fad35"
+    },
+    {
+      "taskId": "ball-sort/43",
+      "route": "/games/ball-sort",
+      "gameLevel": 43,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "aa5487f908dfe07f82b87034f6462bf5a304da69abf9790f934bb904df0fad35"
+    },
+    {
+      "taskId": "cake-sort/43",
+      "route": "/games/cake-sort",
+      "gameLevel": 43,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "b479b74d4c1b2b0b07105b92c1cfc9cf440c67f13a1cfa05ee0d18ee8893f2a3"
+    },
+    {
+      "taskId": "goods-sort/44",
+      "route": "/games/goods-sort",
+      "gameLevel": 44,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "fbb08a96d23e58c5b94b3a6c88c1eab812a35d5f453fac982657ac1c6f855b6c"
+    },
+    {
+      "taskId": "water-sort/44",
+      "route": "/games/water-sort",
+      "gameLevel": 44,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "a470bf346076cef485ef7bcc6b34f4c647b9e04581823774591aa0a30978ea35"
+    },
+    {
+      "taskId": "ball-sort/44",
+      "route": "/games/ball-sort",
+      "gameLevel": 44,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "a470bf346076cef485ef7bcc6b34f4c647b9e04581823774591aa0a30978ea35"
+    },
+    {
+      "taskId": "cake-sort/44",
+      "route": "/games/cake-sort",
+      "gameLevel": 44,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "88ecaa8197b090dad7a263639ea7414e3d4cf0db79e141f57c97c545cfd4b6aa"
+    },
+    {
+      "taskId": "goods-sort/45",
+      "route": "/games/goods-sort",
+      "gameLevel": 45,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "51a72cfd8172f11d3e3deaa99b95c8d04e4e83ba51cc794bb44d2b4b28d6f095"
+    },
+    {
+      "taskId": "water-sort/45",
+      "route": "/games/water-sort",
+      "gameLevel": 45,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "f640d2aa9f6a2493e9b0376920582e5e44fea7549b136492d5b497be8549466d"
+    },
+    {
+      "taskId": "ball-sort/45",
+      "route": "/games/ball-sort",
+      "gameLevel": 45,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "f640d2aa9f6a2493e9b0376920582e5e44fea7549b136492d5b497be8549466d"
+    },
+    {
+      "taskId": "cake-sort/45",
+      "route": "/games/cake-sort",
+      "gameLevel": 45,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "fcdf8144527308c47584e32a7dd4eb158406e413af62edab3b6168628e32cdb6"
+    },
+    {
+      "taskId": "goods-sort/46",
+      "route": "/games/goods-sort",
+      "gameLevel": 46,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "1d5110626fd1e7317b490b0177da6bb95244e83d890095fa3a2b68476f27f45d"
+    },
+    {
+      "taskId": "water-sort/46",
+      "route": "/games/water-sort",
+      "gameLevel": 46,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "a78a1a4033bd90f66fb275b2ee91f5cf72bacdaec5d50720105db3c9f7d56f2e"
+    },
+    {
+      "taskId": "ball-sort/46",
+      "route": "/games/ball-sort",
+      "gameLevel": 46,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "a78a1a4033bd90f66fb275b2ee91f5cf72bacdaec5d50720105db3c9f7d56f2e"
+    },
+    {
+      "taskId": "cake-sort/46",
+      "route": "/games/cake-sort",
+      "gameLevel": 46,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "d1791389173185b3b3efbf21e1e4f2e8de64755619187642d070f2a22f6705e1"
+    },
+    {
+      "taskId": "goods-sort/47",
+      "route": "/games/goods-sort",
+      "gameLevel": 47,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "8448c005ba53969fe15ba83447cb90ea93f51f63ea0b236d5d0359b95d1a0add"
+    },
+    {
+      "taskId": "water-sort/47",
+      "route": "/games/water-sort",
+      "gameLevel": 47,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "3cd946d7ee83e930a9e958c8f4af8877047e03fc5cf26e11e7f0a24ebab16fdc"
+    },
+    {
+      "taskId": "ball-sort/47",
+      "route": "/games/ball-sort",
+      "gameLevel": 47,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "3cd946d7ee83e930a9e958c8f4af8877047e03fc5cf26e11e7f0a24ebab16fdc"
+    },
+    {
+      "taskId": "cake-sort/47",
+      "route": "/games/cake-sort",
+      "gameLevel": 47,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "d8e9f9318e6c677efc099d5b509b4bf4ecfd3308bab366ca9f8782a8cf57c2b7"
+    },
+    {
+      "taskId": "goods-sort/48",
+      "route": "/games/goods-sort",
+      "gameLevel": 48,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "4ce441550d6c0bcadbe45c8465faa83bdecc2f06683db3f7f5697f7d730393bc"
+    },
+    {
+      "taskId": "water-sort/48",
+      "route": "/games/water-sort",
+      "gameLevel": 48,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "ae03023a4bd7839cd8c60280d54aecdbbb2ee97082558287404d1a1bef47da46"
+    },
+    {
+      "taskId": "ball-sort/48",
+      "route": "/games/ball-sort",
+      "gameLevel": 48,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "ae03023a4bd7839cd8c60280d54aecdbbb2ee97082558287404d1a1bef47da46"
+    },
+    {
+      "taskId": "cake-sort/48",
+      "route": "/games/cake-sort",
+      "gameLevel": 48,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "078f2b85ca14952b58dc445e8adc3fd59f2b6aad430af02dc04f862e36d7542f"
+    },
+    {
+      "taskId": "goods-sort/49",
+      "route": "/games/goods-sort",
+      "gameLevel": 49,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "88f19078960adcab597bb3ad612c07e339e478fb02ca784d531da53a135f17f7"
+    },
+    {
+      "taskId": "water-sort/49",
+      "route": "/games/water-sort",
+      "gameLevel": 49,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "231b2d529d00e86e03a69e4d958281155366253e8fcfb44facb3fbaaa6d85e1e"
+    },
+    {
+      "taskId": "ball-sort/49",
+      "route": "/games/ball-sort",
+      "gameLevel": 49,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "231b2d529d00e86e03a69e4d958281155366253e8fcfb44facb3fbaaa6d85e1e"
+    },
+    {
+      "taskId": "cake-sort/49",
+      "route": "/games/cake-sort",
+      "gameLevel": 49,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "50e5259c9da4d78c7d11d49c0b0e2699aecd6b4755147471151bc68a9d4711c2"
+    },
+    {
+      "taskId": "goods-sort/50",
+      "route": "/games/goods-sort",
+      "gameLevel": 50,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "cd7bfa2767c83beebe112f529e4f72b506ca975b75f8159801bd126a51e40b26"
+    },
+    {
+      "taskId": "water-sort/50",
+      "route": "/games/water-sort",
+      "gameLevel": 50,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "e5ede50c817751a09ba8507305527cefe07fa21f67760db2a6d312e97b33a53a"
+    },
+    {
+      "taskId": "ball-sort/50",
+      "route": "/games/ball-sort",
+      "gameLevel": 50,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "e5ede50c817751a09ba8507305527cefe07fa21f67760db2a6d312e97b33a53a"
+    },
+    {
+      "taskId": "cake-sort/50",
+      "route": "/games/cake-sort",
+      "gameLevel": 50,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "1ff69039bdbcdb3860dca6ceb96cb8e2da359d7327e22f32dbb2b9d6bca74888"
+    },
+    {
+      "taskId": "goods-sort/51",
+      "route": "/games/goods-sort",
+      "gameLevel": 51,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "2261534f3de83e501d470fca830053b46b9b9b29bcc6d41e90b2d8793231a810"
+    },
+    {
+      "taskId": "water-sort/51",
+      "route": "/games/water-sort",
+      "gameLevel": 51,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "df1e8953ab1275f20bb81b23117b8179fc0228cc66e5ec7f0339f031bb498649"
+    },
+    {
+      "taskId": "ball-sort/51",
+      "route": "/games/ball-sort",
+      "gameLevel": 51,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "df1e8953ab1275f20bb81b23117b8179fc0228cc66e5ec7f0339f031bb498649"
+    },
+    {
+      "taskId": "cake-sort/51",
+      "route": "/games/cake-sort",
+      "gameLevel": 51,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "b28053f013c56efef5cf52f2a45c1043a0ee9ab8e47aeb4c4c98e5cf768ebb52"
+    },
+    {
+      "taskId": "goods-sort/52",
+      "route": "/games/goods-sort",
+      "gameLevel": 52,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "71b978a965e71acc9f3eba7c7e37de2396bc2ddb99ebf628501728d8f9967dae"
+    },
+    {
+      "taskId": "water-sort/52",
+      "route": "/games/water-sort",
+      "gameLevel": 52,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "b5fba9be19c137a956d689ec5b3f0562d094ecd9be3e51cfdd939760508475e0"
+    },
+    {
+      "taskId": "ball-sort/52",
+      "route": "/games/ball-sort",
+      "gameLevel": 52,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "b5fba9be19c137a956d689ec5b3f0562d094ecd9be3e51cfdd939760508475e0"
+    },
+    {
+      "taskId": "cake-sort/52",
+      "route": "/games/cake-sort",
+      "gameLevel": 52,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "a3b7d13a6bfec9cf0d1e48d208f8ecd00e4ed96d78416b8af93e4701d32a6f38"
+    },
+    {
+      "taskId": "goods-sort/53",
+      "route": "/games/goods-sort",
+      "gameLevel": 53,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "41469b3a0ed95e9453656f938f1270fa1f40d20413d69e85d824a69a0d60f40e"
+    },
+    {
+      "taskId": "water-sort/53",
+      "route": "/games/water-sort",
+      "gameLevel": 53,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "5b207a41f3d28f5e6a05f0352e77ad66e50116e2e517d22a78893a9e7b08e743"
+    },
+    {
+      "taskId": "ball-sort/53",
+      "route": "/games/ball-sort",
+      "gameLevel": 53,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "5b207a41f3d28f5e6a05f0352e77ad66e50116e2e517d22a78893a9e7b08e743"
+    },
+    {
+      "taskId": "cake-sort/53",
+      "route": "/games/cake-sort",
+      "gameLevel": 53,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "5c25d290543f43912f542da11b1dcc5347949c11c1a7d43f1f85e0017175bf1a"
+    },
+    {
+      "taskId": "goods-sort/54",
+      "route": "/games/goods-sort",
+      "gameLevel": 54,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "6efb53d1fdf32263014ac6b69c996a1922158be887bdea5ee458d291bf143a53"
+    },
+    {
+      "taskId": "water-sort/54",
+      "route": "/games/water-sort",
+      "gameLevel": 54,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "6e6046b22e33794ad4abe847daab52c791000ad8d259fe70eae45f261ced35d6"
+    },
+    {
+      "taskId": "ball-sort/54",
+      "route": "/games/ball-sort",
+      "gameLevel": 54,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "6e6046b22e33794ad4abe847daab52c791000ad8d259fe70eae45f261ced35d6"
+    },
+    {
+      "taskId": "cake-sort/54",
+      "route": "/games/cake-sort",
+      "gameLevel": 54,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "f0568275881875da8392a4aaec95225c9f0e929f01f80c9b505c1d09b53d7a60"
+    },
+    {
+      "taskId": "goods-sort/55",
+      "route": "/games/goods-sort",
+      "gameLevel": 55,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "3f5f4885741c9eff4173ab707d2d258af7365536a0bc37b6ff32a49a347fb4d1"
+    },
+    {
+      "taskId": "water-sort/55",
+      "route": "/games/water-sort",
+      "gameLevel": 55,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "4b40c9ef1cf63f732d5ecccced6e0d87d47c52bd027409229448d5f7b4da441d"
+    },
+    {
+      "taskId": "ball-sort/55",
+      "route": "/games/ball-sort",
+      "gameLevel": 55,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "4b40c9ef1cf63f732d5ecccced6e0d87d47c52bd027409229448d5f7b4da441d"
+    },
+    {
+      "taskId": "cake-sort/55",
+      "route": "/games/cake-sort",
+      "gameLevel": 55,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "430c2fd753d100818eae1e59e60c252ddc02b55d3887980d2b4f67003a658ddd"
+    },
+    {
+      "taskId": "goods-sort/56",
+      "route": "/games/goods-sort",
+      "gameLevel": 56,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "84b74c112a50ee059c54ad3ebb91c8f8737182faad00f628f98ea556aae2f585"
+    },
+    {
+      "taskId": "water-sort/56",
+      "route": "/games/water-sort",
+      "gameLevel": 56,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "a39625b2b7a85d3973a458dc6d831a436d1e5d929931904ab968290569df1c28"
+    },
+    {
+      "taskId": "ball-sort/56",
+      "route": "/games/ball-sort",
+      "gameLevel": 56,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "a39625b2b7a85d3973a458dc6d831a436d1e5d929931904ab968290569df1c28"
+    },
+    {
+      "taskId": "cake-sort/56",
+      "route": "/games/cake-sort",
+      "gameLevel": 56,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "7c5de06b07d224c8c709230d86eaf2cc99cab3502fdefb80988e4a755cc7e304"
+    },
+    {
+      "taskId": "goods-sort/57",
+      "route": "/games/goods-sort",
+      "gameLevel": 57,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "7b434df8bd3de035bf8275e99b43f74cb2472fb4205275505178405083d34c66"
+    },
+    {
+      "taskId": "water-sort/57",
+      "route": "/games/water-sort",
+      "gameLevel": 57,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "8a967cc609cb6b19347dc6f324953ea8299755428b18aff3b1d349a1292d679f"
+    },
+    {
+      "taskId": "ball-sort/57",
+      "route": "/games/ball-sort",
+      "gameLevel": 57,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "8a967cc609cb6b19347dc6f324953ea8299755428b18aff3b1d349a1292d679f"
+    },
+    {
+      "taskId": "cake-sort/57",
+      "route": "/games/cake-sort",
+      "gameLevel": 57,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "b0d209217121b082c2362b25b65289da904abfd9fb64c5db22e1bf95be9a1b93"
+    },
+    {
+      "taskId": "goods-sort/58",
+      "route": "/games/goods-sort",
+      "gameLevel": 58,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "3165ad3c92ad66949d231ca2cc69335bbd37769123a3adb66d6bf3e34920115a"
+    },
+    {
+      "taskId": "water-sort/58",
+      "route": "/games/water-sort",
+      "gameLevel": 58,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "342b6be43af06cdf91e256f78e487cf618e688c561d3fc22c509250c099e3911"
+    },
+    {
+      "taskId": "ball-sort/58",
+      "route": "/games/ball-sort",
+      "gameLevel": 58,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "342b6be43af06cdf91e256f78e487cf618e688c561d3fc22c509250c099e3911"
+    },
+    {
+      "taskId": "cake-sort/58",
+      "route": "/games/cake-sort",
+      "gameLevel": 58,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "32f208197056aab75fc1b51e951b4888e5b3a3cd125a4c710166807aa53b2446"
+    },
+    {
+      "taskId": "goods-sort/59",
+      "route": "/games/goods-sort",
+      "gameLevel": 59,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "288fb90dd0397bc44a831008e3cf535d1485bc36ba5240d25cc1086a3e7922ae"
+    },
+    {
+      "taskId": "water-sort/59",
+      "route": "/games/water-sort",
+      "gameLevel": 59,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "c360fc06b9b0931e608e1007dfb4497d1dceda36ba8b1a502f0067643e44c1eb"
+    },
+    {
+      "taskId": "ball-sort/59",
+      "route": "/games/ball-sort",
+      "gameLevel": 59,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "c360fc06b9b0931e608e1007dfb4497d1dceda36ba8b1a502f0067643e44c1eb"
+    },
+    {
+      "taskId": "cake-sort/59",
+      "route": "/games/cake-sort",
+      "gameLevel": 59,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "85c76bf6910c2b6d03a6d5415c02cb8fc2376cb7c2c2b4508dcfd41c4f60a25b"
+    },
+    {
+      "taskId": "goods-sort/60",
+      "route": "/games/goods-sort",
+      "gameLevel": 60,
+      "params": {
+        "set": "mix",
+        "layout": "narrow"
+      },
+      "boardSha256": "aee838234f1084455a0e712fa4214d9b6a5aa850167cba928237b76e1de7fbe3"
+    },
+    {
+      "taskId": "water-sort/60",
+      "route": "/games/water-sort",
+      "gameLevel": 60,
+      "params": {
+        "skin": "water"
+      },
+      "boardSha256": "999ac8ebbbe8d48da08de9faab749a859df28d9d1ce72744240e76ab45cec463"
+    },
+    {
+      "taskId": "ball-sort/60",
+      "route": "/games/ball-sort",
+      "gameLevel": 60,
+      "params": {
+        "skin": "balls"
+      },
+      "boardSha256": "999ac8ebbbe8d48da08de9faab749a859df28d9d1ce72744240e76ab45cec463"
+    },
+    {
+      "taskId": "cake-sort/60",
+      "route": "/games/cake-sort",
+      "gameLevel": 60,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "e3e19de3659cdd7d0080016236cbdbd9f46019f55aef77d9946c369efcb53f02"
+    },
+    {
+      "taskId": "cake-sort/61",
+      "route": "/games/cake-sort",
+      "gameLevel": 61,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "5341491487ee1a922c22020a7d9d653ea718bf35f5b3e58913241814e257bf5a"
+    },
+    {
+      "taskId": "cake-sort/62",
+      "route": "/games/cake-sort",
+      "gameLevel": 62,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "0339dea159b186de3f1f9d5c74ef5cbdc954b9ada359f40fa91e1ed090c15ffd"
+    },
+    {
+      "taskId": "cake-sort/63",
+      "route": "/games/cake-sort",
+      "gameLevel": 63,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "584b09d6d17be151d97ee05ff802e5368688bfe1aeba71920063afe23168e3fd"
+    },
+    {
+      "taskId": "cake-sort/64",
+      "route": "/games/cake-sort",
+      "gameLevel": 64,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "7a1de611422f15df6252e652cfbb6483fe0d8418bcc42e892d21100d7848d8bc"
+    },
+    {
+      "taskId": "cake-sort/65",
+      "route": "/games/cake-sort",
+      "gameLevel": 65,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "3ecd15e34a3bf606e49b35d18efbb710e7b3c7f6f76b305232c8cc9a79b3b394"
+    },
+    {
+      "taskId": "cake-sort/66",
+      "route": "/games/cake-sort",
+      "gameLevel": 66,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "5a3012f79864ba1e91078fad3e373d75b853b4b0d92e47f49cd0d485734ba676"
+    },
+    {
+      "taskId": "cake-sort/67",
+      "route": "/games/cake-sort",
+      "gameLevel": 67,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "5ebd78e35cbfde6a0973fd0728604691acacbbffae11969e60fb476a660028af"
+    },
+    {
+      "taskId": "cake-sort/68",
+      "route": "/games/cake-sort",
+      "gameLevel": 68,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "36f05e60394c2ac8ac4d1e3b3eeeb6845f02b39f7be1f3e6b0b0f3701b22b5d8"
+    },
+    {
+      "taskId": "cake-sort/69",
+      "route": "/games/cake-sort",
+      "gameLevel": 69,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "5ffc0296f25af9097174e9aae498617f94ff58a69f1f8c0b8aebece92ecfeb8f"
+    },
+    {
+      "taskId": "cake-sort/70",
+      "route": "/games/cake-sort",
+      "gameLevel": 70,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "9c5f1614fb2ddda22f43005c366f91482fdeaa7489719b1d56d0d49a9978ca4e"
+    },
+    {
+      "taskId": "cake-sort/71",
+      "route": "/games/cake-sort",
+      "gameLevel": 71,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "193075c89d76109659e4a01f4b260dcac89151872aa7a47bb1a29cf0ae3f9c9b"
+    },
+    {
+      "taskId": "cake-sort/72",
+      "route": "/games/cake-sort",
+      "gameLevel": 72,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "97b7d3af0d7a197337784ce66ce0cf51716a3b1e85cfc55fd6c4bb00a396e654"
+    },
+    {
+      "taskId": "cake-sort/73",
+      "route": "/games/cake-sort",
+      "gameLevel": 73,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "63bd9d14ad4dc392f9bdff91f2c308ea9f89a024fb36991d48485e19a7b48d14"
+    },
+    {
+      "taskId": "cake-sort/74",
+      "route": "/games/cake-sort",
+      "gameLevel": 74,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "228696b71bf6357209ab325456f89647ea795bead0624e16fa9929d2c1a1d528"
+    },
+    {
+      "taskId": "cake-sort/75",
+      "route": "/games/cake-sort",
+      "gameLevel": 75,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "c0c2279f2ae747e2cd0b8ad5be9323ce1f881d752de945285fcd325552746862"
+    },
+    {
+      "taskId": "cake-sort/76",
+      "route": "/games/cake-sort",
+      "gameLevel": 76,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "7183f870d6ff2725d32c18cdbffed78a2f0cb33c94c7d342aa34b04a9a736eac"
+    },
+    {
+      "taskId": "cake-sort/77",
+      "route": "/games/cake-sort",
+      "gameLevel": 77,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "5aaa7578e38185360e36b22b26cb8bd5c2c3c89ecfa3f2987a201a5b0ca44e1c"
+    },
+    {
+      "taskId": "cake-sort/78",
+      "route": "/games/cake-sort",
+      "gameLevel": 78,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "32b04efee799b41774731f08bc6a15cb0ad8ab309cfff9174977f920ace8e625"
+    },
+    {
+      "taskId": "cake-sort/79",
+      "route": "/games/cake-sort",
+      "gameLevel": 79,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "37d0bd2d0de325e2374ea34aff64028312e988b8308c162b465690f944c12928"
+    },
+    {
+      "taskId": "cake-sort/80",
+      "route": "/games/cake-sort",
+      "gameLevel": 80,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "ce7c8cfa67ffdf080aa770dc668b820df5e69f69cd5b27be11303095939c2ffe"
+    },
+    {
+      "taskId": "cake-sort/81",
+      "route": "/games/cake-sort",
+      "gameLevel": 81,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "9c5a33bed1029136e6b117a9b9e3e0eb216b51a4cb8b2d8df7c69e32995a7a2b"
+    },
+    {
+      "taskId": "cake-sort/82",
+      "route": "/games/cake-sort",
+      "gameLevel": 82,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "032eb365901f8b85c793b69e3a75adcf6addbadc52ca0ce1c2b055a3edad34f8"
+    },
+    {
+      "taskId": "cake-sort/83",
+      "route": "/games/cake-sort",
+      "gameLevel": 83,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "7dffa100d5eee5f43ae8ab95b5812a9fba355e820d2fbb11d7bebe0fafb140be"
+    },
+    {
+      "taskId": "cake-sort/84",
+      "route": "/games/cake-sort",
+      "gameLevel": 84,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "5ceb898c0cb06e09fb7f30cc6fcdcae7af8e8549a3dfd9ddd8382367399c3ba3"
+    },
+    {
+      "taskId": "cake-sort/85",
+      "route": "/games/cake-sort",
+      "gameLevel": 85,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "4d2befcdaafd5fa6e2847046b8a02c416f739a0c00d3fd7b1245a88aad8ea21a"
+    },
+    {
+      "taskId": "cake-sort/86",
+      "route": "/games/cake-sort",
+      "gameLevel": 86,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "c9bec8c18e18622944842993386a1657f88197423b4926cdf2e2e147c43dfdcf"
+    },
+    {
+      "taskId": "cake-sort/87",
+      "route": "/games/cake-sort",
+      "gameLevel": 87,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "96510d457b558eaca96d181af1efa0f06fc18021b820a0e427c36c358059685f"
+    },
+    {
+      "taskId": "cake-sort/88",
+      "route": "/games/cake-sort",
+      "gameLevel": 88,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "9d43451a513ee51d24883e7c138dda8f5be98ca9ded6fd9889c3e4c559b5c0c6"
+    },
+    {
+      "taskId": "cake-sort/89",
+      "route": "/games/cake-sort",
+      "gameLevel": 89,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "95152d660a082ab67cde222c332c71707a4cc242c47da5f1076209c5f7a97c25"
+    },
+    {
+      "taskId": "cake-sort/90",
+      "route": "/games/cake-sort",
+      "gameLevel": 90,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "4e85378ff5df92d6840cdda99c86e54fdd76a52fefe7770b7ad0435b59785c05"
+    },
+    {
+      "taskId": "cake-sort/91",
+      "route": "/games/cake-sort",
+      "gameLevel": 91,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "bd12eaec364638ebfd53baff725cc12f976daf0ad09d69e7ceda855132627585"
+    },
+    {
+      "taskId": "cake-sort/92",
+      "route": "/games/cake-sort",
+      "gameLevel": 92,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "4eb1219db193a5d8102dfd6f18b63b78890edb0524c314f09f7eb2a1c2509ccb"
+    },
+    {
+      "taskId": "cake-sort/93",
+      "route": "/games/cake-sort",
+      "gameLevel": 93,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "96e95483c6d58db505415cbcefa2c17ad005f176fedee0ad2b045ea7ee02f06a"
+    },
+    {
+      "taskId": "cake-sort/94",
+      "route": "/games/cake-sort",
+      "gameLevel": 94,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "e9896c12f40935eb20d859502fc077ac342bf6807b2df0152a7cdb8a8e7884c1"
+    },
+    {
+      "taskId": "cake-sort/95",
+      "route": "/games/cake-sort",
+      "gameLevel": 95,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "f0a74a243ebefc95b2def6933eb0ecf2cc52a40e7102575e8ac510daf666cf47"
+    },
+    {
+      "taskId": "cake-sort/96",
+      "route": "/games/cake-sort",
+      "gameLevel": 96,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "088723844d3c730a49b8cec40970770b49774d382b6db2bc77061b1039733329"
+    },
+    {
+      "taskId": "cake-sort/97",
+      "route": "/games/cake-sort",
+      "gameLevel": 97,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "883dcdff8717c993cb50c29400fb0896742cf90f23d9628cc53c9b4a79f47d99"
+    },
+    {
+      "taskId": "cake-sort/98",
+      "route": "/games/cake-sort",
+      "gameLevel": 98,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "9ef901cc10ce8b8559dcf3a1886afa7484dcc55fdf51e6d6589df14608a5a701"
+    },
+    {
+      "taskId": "cake-sort/99",
+      "route": "/games/cake-sort",
+      "gameLevel": 99,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "1ead03aee022c0e1ff113110cf3e08ccde39afc6b1313f10af4781f39d3a898f"
+    },
+    {
+      "taskId": "cake-sort/100",
+      "route": "/games/cake-sort",
+      "gameLevel": 100,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "b4b00207478d2d8f860281259d17ea4267a69ff1fa2721989c2c285849d863eb"
+    },
+    {
+      "taskId": "cake-sort/101",
+      "route": "/games/cake-sort",
+      "gameLevel": 101,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "afdd4ae8a644e0567ef69fd62ad14f629c75d7bed14ea16850fbefa01cf0e99c"
+    },
+    {
+      "taskId": "cake-sort/102",
+      "route": "/games/cake-sort",
+      "gameLevel": 102,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "427c1eebfe5faa7c1c6cc2677583cd89c99ca1a730e8ad888af33bc34d0647d7"
+    },
+    {
+      "taskId": "cake-sort/103",
+      "route": "/games/cake-sort",
+      "gameLevel": 103,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "591983fe6e68c20764c82293ff6e744ae01ff07d9c8f5c2b2e656173c1f1e155"
+    },
+    {
+      "taskId": "cake-sort/104",
+      "route": "/games/cake-sort",
+      "gameLevel": 104,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "ebdb53daaee9728beb8f835a6de62e34a6990f8bfcbdaaa38e1e713ed3786d4e"
+    },
+    {
+      "taskId": "cake-sort/105",
+      "route": "/games/cake-sort",
+      "gameLevel": 105,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "4564dc49a702a1831cdd08648fb59022b51fcee0098a7e2766a2342240671174"
+    },
+    {
+      "taskId": "cake-sort/106",
+      "route": "/games/cake-sort",
+      "gameLevel": 106,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "f6eafc97ebc48a52669c49ca9aeecc90244be891e1ff04a8f44fccba82032412"
+    },
+    {
+      "taskId": "cake-sort/107",
+      "route": "/games/cake-sort",
+      "gameLevel": 107,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "d8f876dc6a3a49371cf23f7bbb3bb548e26c3c4851d90ed2b2a9a1d53692fbe5"
+    },
+    {
+      "taskId": "cake-sort/108",
+      "route": "/games/cake-sort",
+      "gameLevel": 108,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "5fab6828e2680c1a66beae9ca0a370c5b126dc1d5d8c83f1ee25639ee69d140b"
+    },
+    {
+      "taskId": "cake-sort/109",
+      "route": "/games/cake-sort",
+      "gameLevel": 109,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "938fe6996fe49fa18a7f9b599c8ec66902da414b88836bdb629e461adabee290"
+    },
+    {
+      "taskId": "cake-sort/110",
+      "route": "/games/cake-sort",
+      "gameLevel": 110,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "f8d95d9a873053b60e22736502f16859661bf529dd68750b474e632b2693425b"
+    },
+    {
+      "taskId": "cake-sort/111",
+      "route": "/games/cake-sort",
+      "gameLevel": 111,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "c68297f84f471624caa290df59c3067989215bdc38f22210ce1084915c97b7b4"
+    },
+    {
+      "taskId": "cake-sort/112",
+      "route": "/games/cake-sort",
+      "gameLevel": 112,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "04226886aec00cd72374632c23466f4dabb9b1b29e0d5af87967bcd83dcc94b7"
+    },
+    {
+      "taskId": "cake-sort/113",
+      "route": "/games/cake-sort",
+      "gameLevel": 113,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "95e68400631d67267e976640865655d43ed35b603cc9dd41abba66bf4af334cf"
+    },
+    {
+      "taskId": "cake-sort/114",
+      "route": "/games/cake-sort",
+      "gameLevel": 114,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "40772b52de9e16f2179094401bca927e9a7426bfbcd889ac47e9c5de28ed2458"
+    },
+    {
+      "taskId": "cake-sort/115",
+      "route": "/games/cake-sort",
+      "gameLevel": 115,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "6e259a61a6417b8a9056572b1c8c4760e1b82891be30d53fab65531749b05746"
+    },
+    {
+      "taskId": "cake-sort/116",
+      "route": "/games/cake-sort",
+      "gameLevel": 116,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "e7c8770ff4833e8ce776b4f5997cf00c00074360a48c1f03d722a01e8ebead66"
+    },
+    {
+      "taskId": "cake-sort/117",
+      "route": "/games/cake-sort",
+      "gameLevel": 117,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "96540d134418fb5e8556ff634a98b28d23ba46389b80b4a14a0b125ee77e5867"
+    },
+    {
+      "taskId": "cake-sort/118",
+      "route": "/games/cake-sort",
+      "gameLevel": 118,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "406571fd9ff109b7ccd4ce72fd3f03f1485e9fb016bcd30213d1efeb60a4a8ac"
+    },
+    {
+      "taskId": "cake-sort/119",
+      "route": "/games/cake-sort",
+      "gameLevel": 119,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "99dd43710d8235c73db09049364965ef6c8e36763824cfbd1d41e408183705ec"
+    },
+    {
+      "taskId": "cake-sort/120",
+      "route": "/games/cake-sort",
+      "gameLevel": 120,
+      "params": {
+        "skin": "cake"
+      },
+      "boardSha256": "b1c6c6beff63d60f296d3bcc8f82d7398073f9be423ba7ccddc75964f7560fbc"
+    }
+  ]
+}
