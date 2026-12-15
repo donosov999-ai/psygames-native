@@ -659,7 +659,9 @@ void main() {
         );
         if (replay) {
           await t.pump(const Duration(seconds: 4));
-          expect(overlay, findsNothing);
+          expect(overlay, findsOneWidget, reason: 'the saved replay keeps its result until Continue');
+          expect(stars, findsOneWidget);
+          expect(sparks, findsNothing);
           expect(trail, findsNothing);
           expect(engine.status, 1, reason: 'no automatic deal on a replay');
           await t.tap(find.byKey(const Key('next')).hitTestable());
