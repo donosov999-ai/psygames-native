@@ -42,26 +42,24 @@ void main() {
       expect(rows.where((row) => row.trailOnlyReason != null), hasLength(419));
       final report = Platform.environment['SPATIAL_CREDIT_TABLE'];
       if (report != null) {
-        File(report).writeAsStringSync(
-          [
-                'trailTaskId\troute\tcredit\tgameId\tmodeId\tsourceLevelId\tpersonalLevel\tparams\tseed\tversion\treason',
-                for (final row in rows)
-                  [
-                    row.trailTaskId,
-                    row.route,
-                    row.trailOnlyReason == null ? 'shared' : 'trailOnly',
-                    row.source.gameId,
-                    row.source.modeId,
-                    row.source.sourceLevelId,
-                    row.personalLevel,
-                    row.source.params,
-                    row.source.seed,
-                    row.source.version,
-                    row.trailOnlyReason,
-                  ].map((value) => value ?? '').join('\t'),
-              ].join('\n') +
-              '\n',
-        );
+        final lines = [
+          'trailTaskId\troute\tcredit\tgameId\tmodeId\tsourceLevelId\tpersonalLevel\tparams\tseed\tversion\treason',
+          for (final row in rows)
+            [
+              row.trailTaskId,
+              row.route,
+              row.trailOnlyReason == null ? 'shared' : 'trailOnly',
+              row.source.gameId,
+              row.source.modeId,
+              row.source.sourceLevelId,
+              row.personalLevel,
+              row.source.params,
+              row.source.seed,
+              row.source.version,
+              row.trailOnlyReason,
+            ].map((value) => value ?? '').join('\t'),
+        ];
+        File(report).writeAsStringSync('${lines.join('\n')}\n');
       }
     },
   );

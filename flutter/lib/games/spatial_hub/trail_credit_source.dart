@@ -102,8 +102,9 @@ SpatialCreditRow _source(
 
   if (spatialBankFiles[route.path] case final bank?) {
     final prefix = '${route.pathSegments.last}/';
-    if (!id.startsWith(prefix))
+    if (!id.startsWith(prefix)) {
       throw FormatException('Invalid bank identity: $id');
+    }
     final boardId = id.substring(prefix.length);
     final matches = banks[bank]!.indexed
         .where((e) => e.$2['id'] == boardId)
@@ -132,8 +133,9 @@ SpatialCreditRow _source(
     final matches = steps.indexed
         .where((e) => e.$2['params'] == params && e.$2['seed'] == seed)
         .toList();
-    if (matches.length > 1)
+    if (matches.length > 1) {
       throw FormatException('Ambiguous Tatham source: $id');
+    }
     final personal = row['intro'] != true && matches.length == 1;
     return entry(
       gameId: 'puzzles_${mode.toLowerCase().replaceAll(RegExp(r'\s+'), '_')}',
