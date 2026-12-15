@@ -1,5 +1,7 @@
 import 'generator.dart';
 
+typedef TrailSettingsGame = ({String id, String label});
+
 /// Builds a profile's route from the published task catalog. Task IDs, rules,
 /// and the source catalog stay unchanged; only the unreached route can move.
 abstract final class TrailProfileSchedule {

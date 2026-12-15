@@ -95,8 +95,12 @@ void main() {
     expect(t.widget<FilledButton>(find.byKey(_apply)).onPressed, isNull);
     expect(find.text('Введите целое число от 1'), findsOneWidget);
     await t.enterText(find.byKey(_cadence), '2');
+      t.view.viewInsets = const FakeViewPadding(bottom: 280);
     await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.byKey(_apply).hitTestable(), findsOneWidget);
     await t.tap(find.byKey(_apply));
+      t.view.resetViewInsets();
     await t.pumpAndSettle();
 
     expect(played, isEmpty);

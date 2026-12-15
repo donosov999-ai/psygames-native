@@ -70,6 +70,17 @@ enum HubTrailKind {
       relaxation => L.t('relaxationGroup'),
       languages => L.t('languagesGroup'),
     }, load: load,
+    composition: this == relaxation
+        ? AuthoredTrailComposition(
+            games: [
+              (id: '/games/breathing', label: L.t('breathing')),
+              (id: '/games/eye-gym', label: L.t('eyeGym')),
+              (id: '/games/pause', label: L.t('pause')),
+            ],
+            defaultGames: const {'/games/breathing', '/games/eye-gym', '/games/pause'},
+            gameOf: (step) => Uri.parse(step.preview!.route).path,
+          )
+        : null,
     loadCredit: switch (this) {
       sorting => sortingCreditService,
       counting => countingCreditService,

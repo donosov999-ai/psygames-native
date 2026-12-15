@@ -5,8 +5,6 @@ import '../l10n.dart';
 import 'profile_schedule.dart';
 import 'profile_schedule_store.dart';
 
-typedef TrailSettingsGame = ({String id, String label});
-
 /// A single editor used by trail entrances. It edits only a draft; Back,
 /// Cancel, or dismissing the sheet never changes the route or starts a game.
 Future<TrailProfileScheduleState?> showTrailSettings(

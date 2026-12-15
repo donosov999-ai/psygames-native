@@ -310,6 +310,110 @@ void main() {
     expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current, 2);
   });
 
+  testWidgets('Relaxation settings replan future tasks, not the active task', (
+    t,
+  ) async {
+    const kind = HubTrailKind.relaxation;
+    rootBundle.evict('packages/practice_kit/assets/practices.json');
+    rootBundle.evict('assets/pause/copy.json');
+    final engine = await t.runAsync(loadPauseCatalog);
+    final copy = await t.runAsync(loadPauseCopy);
+    var now = 0;
+    final fallback = LevelTransition.resolve;
+    LevelTransition.resolve = (route) {
+      final flavor = switch (Uri.parse(route).path) {
+        '/games/eye-gym' => PauseFlavor.eyeGym,
+        '/games/pause' => PauseFlavor.hub,
+        _ => null,
+      };
+      if (flavor == null) return fallback(route);
+      return (s) => PauseScreen(
+        state: s,
+        flavor: flavor,
+        engine: engine,
+        copy: copy,
+        clock: () => now,
+        breathSound: _BreathRecorder(),
+      );
+    };
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+    final navigator = GlobalKey<NavigatorState>();
+    await t.pumpWidget(
+      MaterialApp(navigatorKey: navigator, home: const Scaffold()),
+    );
+    final nav = navigator.currentState!;
+    Future<void> openCard() =>
+        _openPinnedCard(t, nav, state, '/games/relaxation-hub', kind);
+    Future<void> toggle(String route) async {
+      final game = find.byKey(ValueKey('trail-settings-game-$route'));
+      await t.ensureVisible(game);
+      await t.tap(game);
+      await t.pumpAndSettle();
+    }
+
+    final eye = find.byKey(const Key('pause-eye'));
+    final gear = find.byKey(const Key('hub-trail-settings'));
+    final apply = find.byKey(const Key('trail-settings-apply'));
+    final preview = find.byKey(
+      const ValueKey('hub-trail-preview-task-eye-gym/full/1'),
+    );
+    Future<void> choose() async {
+      await t.tap(gear);
+      await t.pumpAndSettle();
+    }
+
+    Future<void> applyChoices() async {
+      await t.tap(apply);
+      await t.pumpAndSettle();
+      await _ready(t, preview);
+    }
+
+    Future<void> startEye() async {
+      await t.tap(find.byKey(_start));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 350));
+      await _ready(t, eye);
+      expect(GamePreset.str('trailTask'), 'eye-gym/full/1');
+    }
+
+    await openCard();
+    await choose();
+    await toggle('/games/breathing');
+    await toggle('/games/pause');
+    await applyChoices();
+    expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).last, 15);
+    expect(eye, findsNothing);
+    await startEye();
+    nav.pop();
+    await t.pumpAndSettle();
+    await choose();
+    await toggle('/games/pause');
+    await toggle('/games/eye-gym');
+    await applyChoices();
+    expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).last, 2);
+    expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host), isEmpty);
+
+    nav.pop();
+    await t.pumpAndSettle();
+    state = await SharedState.open();
+    await openCard();
+    expect(preview, findsOneWidget);
+    await startEye();
+    now += const Duration(hours: 1).inMilliseconds;
+    await t.pump(const Duration(milliseconds: 16));
+    await _ready(t, find.byKey(const Key('pause-done')));
+    await _showJourney(t);
+    await _ready(t, find.byKey(const Key('pause-playing')));
+    expect(GamePreset.str('trailTask'), 'pause/solo/1');
+    expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host), {
+      'eye-gym/full/1': 3,
+    });
+    expect(state.get(SharedState.levelKey('eye_gym', 'nzt48')), isNull);
+    expect(state.get(SharedState.levelKey('pause', 'nzt48')), isNull);
+  });
+
   for (final returning in [false, true]) {
     testWidgets(
       'Languages from the pinned card: three wins, loss/retry and reopen (returning=$returning)',
