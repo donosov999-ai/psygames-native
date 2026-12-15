@@ -144,6 +144,7 @@ class GameTimer {
 
   /// Снят ли таймер (сработал однократный или позвали `cancel`).
   bool get isActive => !_done;
+  int? get remainingMs => _done ? null : (_due - gameNow()).clamp(0, _period);
 
   void _disarm() {
     _timer?.cancel();

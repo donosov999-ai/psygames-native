@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/aurora_glass.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
@@ -45,7 +47,8 @@ class MathSliderScreen extends StatefulWidget {
 
 enum _Phase { training, trainingFeedback, playing, feedback, result }
 
-class _MathSliderScreenState extends State<MathSliderScreen> {
+class _MathSliderScreenState extends State<MathSliderScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<MathSliderScreen> {
   late LevelLadder _ladder;
   late final _answerFeedback = AnswerFeedback(widget.state);
 
@@ -65,8 +68,8 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
   TrialScore? _last;
   final List<TrialScore> _trials = [];
 
-  Timer? _auto;
-  Timer? _advance;
+  GameTimer? _auto;
+  GameTimer? _advance;
 
   /// Тень генератора уровней (звено 4, задача 4e584381): раздача с новой партией, исход до лестницы.
   late final LadderShadow _shadow = LadderShadow(
@@ -74,12 +77,14 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
     gameId: 'math_slider',
     stepKeys: sliderStepKeys,
   );
-  final Stopwatch _watch = Stopwatch();
+  final _watch = GameAttemptTime();
   bool _ready = false;
+  bool _settling = false;
 
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _ladder = LevelLadder(
       gameId: 'math_slider',
       store: SharedLevelStore(widget.state),
@@ -89,6 +94,7 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _auto?.cancel();
     _advance?.cancel();
     unawaited(_answerFeedback.dispose());
@@ -100,7 +106,7 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
     if (!mounted) return;
     setState(() {
       _home = showPersonalGameHome(true);
-      if (!_home) _reset();
+      if (!_home) _reset(restore: true);
       _ready = true;
     });
   }
@@ -128,9 +134,10 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
     return want == 0 ? trialsPerRound : want;
   }
 
-  void _reset() {
+  void _reset({bool restore = false}) {
     _home = false;
     _countedWin = false;
+    _settling = false;
     // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
     // смотрели» снимает новая раздача). Отметка общая на всё приложение, и без
     // сброса один открытый разбор выключал бы рост уровня во всех играх.
@@ -148,14 +155,70 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
     _won = false;
     _last = null;
     _startTrial(_training!);
+    if (restore) _restoreAttempt();
   }
 
   void _startTrial(MathSliderQuestion q) {
     _touched = false;
     _estimate = snapValue(q.midpoint, q.scale);
-    _watch
-      ..reset()
-      ..start();
+    _watch.restart();
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() => !_ready || _home || _settling ||
+      _phase == _Phase.result ? null : {
+    'phase': _phase.name, 'index': _index, 'estimate': _estimate,
+    'elapsed': _watch.elapsedMs, 'touched': _touched,
+    'auto': ?_auto?.remainingMs, 'advance': ?_advance?.remainingMs,
+    'scored': [for (final result in _trials) [result.estimate, result.elapsedMs]],
+    if (_phase == _Phase.trainingFeedback && _last != null)
+      'training': [_last!.estimate, _last!.elapsedMs],
+  };
+
+  void _restoreAttempt() {
+    final saved = savedAuthoredAttempt;
+    if (saved == null) return;
+    final phase = _Phase.values.asNameMap()[saved['phase']];
+    final index = saved['index'];
+    final estimate = saved['estimate'];
+    final elapsed = saved['elapsed'];
+    final scored = saved['scored'];
+    if (phase == null || phase == _Phase.result ||
+        index is! int || index < 0 || index >= _questions.length ||
+        estimate is! num || !estimate.isFinite || elapsed is! int || elapsed < 0 ||
+        scored is! List || scored.length != (phase == _Phase.feedback ? index + 1 : index)) {
+      return;
+    }
+    TrialScore? decode(MathSliderQuestion q, Object? row) {
+      if (row is! List || row.length != 2) return null;
+      final v = row[0], ms = row[1];
+      if (v is! num || !v.isFinite || ms is! int || ms < 0) return null;
+      return scoreEstimate(q, snapValue(v.toDouble(), q.scale), ms);
+    }
+    final restored = <TrialScore>[];
+    for (final (i, row) in scored.indexed) {
+      final score = decode(_questions[i], row);
+      if (score == null) return;
+      restored.add(score);
+    }
+    final last = phase == _Phase.trainingFeedback
+        ? decode(_training!, saved['training'])
+        : restored.lastOrNull;
+    if ((phase == _Phase.trainingFeedback || phase == _Phase.feedback) && last == null) return;
+    _phase = phase;
+    _index = index;
+    _estimate = snapValue(estimate.toDouble(), _question.scale);
+    _touched = saved['touched'] == true;
+    _trials.addAll(restored);
+    _last = last;
+    _watch.restart(elapsedMs: elapsed);
+    if (!_answering) {
+      _watch.stop();
+      final ms = saved['advance'];
+      _armAdvance(ms is int ? Duration(milliseconds: ms.clamp(0, feedbackDelay.inMilliseconds)) : feedbackDelay);
+    } else if (saved['auto'] case final int ms) {
+      _armAuto(Duration(milliseconds: ms.clamp(0, autoConfirmDelay.inMilliseconds)));
+    }
   }
 
   MathSliderQuestion get _question =>
@@ -174,7 +237,12 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
     });
     // Отсчёт самозасчитывания идёт от ПОСЛЕДНЕГО касания, а не от показа вопроса.
     _auto?.cancel();
-    _auto = Timer(autoConfirmDelay, () {
+    _armAuto(autoConfirmDelay);
+    saveAuthoredAttempt();
+  }
+
+  void _armAuto(Duration delay) {
+    _auto = gameTimeout(delay, () {
       if (mounted && _answering) _confirm();
     });
   }
@@ -188,7 +256,7 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
     final score = scoreEstimate(
       _question,
       _estimate,
-      _watch.elapsedMilliseconds,
+      _watch.elapsedMs,
     );
     final right = !score.outsideTarget;
     unawaited(
@@ -204,7 +272,12 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
       }
     });
     _advance?.cancel();
-    _advance = Timer(feedbackDelay, () {
+    _armAdvance(feedbackDelay);
+    saveAuthoredAttempt();
+  }
+
+  void _armAdvance(Duration delay) {
+    _advance = gameTimeout(delay, () {
       if (mounted) _next();
     });
   }
@@ -217,6 +290,7 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
         _index = 0;
         _startTrial(_questions[0]);
       });
+      saveAuthoredAttempt();
       return;
     }
     if (_phase != _Phase.feedback) return;
@@ -226,9 +300,11 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
         _phase = _Phase.playing;
         _startTrial(_questions[_index]);
       });
+      saveAuthoredAttempt();
       return;
     }
     final won = _accuracy >= passAccuracy;
+    _settling = true;
     _shadow.outcome(passed: won, errors: _outside);
     // A one-off level from a deep link cannot advance a different personal
     // step. Workout results still belong to their own existing ladder.
@@ -240,6 +316,7 @@ class _MathSliderScreenState extends State<MathSliderScreen> {
       await _ladder.fail(advance: advance);
     }
     if (!mounted) return;
+    clearAuthoredAttempt();
     setState(() {
       _won = won;
       _countedWin = counted;

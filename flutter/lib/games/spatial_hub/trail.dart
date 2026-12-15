@@ -176,37 +176,50 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
     if (_opening) return;
     _opening = true;
     final profile = widget.state.activeProfile;
+    final replay = SpatialTrailProgress.read(widget.state, profile).stars.containsKey(entry.id);
+    final ids = [for (final task in visible) task.id];
     try {
-      final store = SpatialTrailProgress(
-        state: widget.state,
-        profile: profile,
-        taskIds: [for (final task in visible) task.id],
-        playedLevel: visible.indexOf(entry) + 1,
-      );
-      final host = LevelLadder(
-        gameId: 'spatial_rotation_trail',
-        store: store,
-        maxLevel: visible.length + 1,
-        lastLevel: visible.length,
-      );
-      await store.markCurrent();
-      await host.load();
-      if (!mounted || widget.state.activeProfile != profile) return;
-      final route = Uri.parse(entry.route);
-      final taskRoute = route.replace(queryParameters: {
-        ...route.queryParameters,
-        'spatialTask': entry.id,
-      }).toString();
-      final outcome = await LevelTransition.play(
-        context,
-        state: widget.state,
-        host: host,
-        step: LadderTransit(game: taskRoute, gameLevel: entry.level),
-        buildGuest: entry.guest == null ? entry.build : null,
-      );
-      if (outcome == TransitOutcome.passed ||
-          outcome == TransitOutcome.passedAndPaused) {
-        await store.clearIfAlreadyCompleted();
+      for (var index = visible.indexOf(entry); index >= 0 && index < visible.length; index++) {
+        final task = visible[index];
+        final store = SpatialTrailProgress(
+          state: widget.state,
+          profile: profile,
+          taskIds: ids,
+          playedLevel: index + 1,
+        );
+        final host = LevelLadder(
+          gameId: 'spatial_rotation_trail',
+          store: store,
+          maxLevel: visible.length + 1,
+          lastLevel: visible.length,
+        );
+        await store.markCurrent();
+        await host.load();
+        if (!mounted || widget.state.activeProfile != profile ||
+            ModalRoute.of(context)?.isCurrent == false) {
+          return;
+        }
+        final route = Uri.parse(task.route);
+        final taskRoute = route.replace(queryParameters: {
+          ...route.queryParameters,
+          'spatialTask': task.id,
+        }).toString();
+        final outcome = await LevelTransition.play(
+          context,
+          state: widget.state,
+          host: host,
+          step: LadderTransit(game: taskRoute, gameLevel: task.level),
+          buildGuest: task.guest == null ? task.build : null,
+        );
+        if (outcome == TransitOutcome.passed ||
+            outcome == TransitOutcome.passedAndPaused) {
+          await store.clearIfAlreadyCompleted();
+        }
+        if (!mounted || widget.state.activeProfile != profile || !widget.includeTatham ||
+            replay || outcome != TransitOutcome.passed ||
+            !SpatialTrailProgress.read(widget.state, profile).stars.containsKey(task.id)) {
+          break;
+        }
       }
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -283,7 +296,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                 title: Text(
                   '${marker.title} · ${L.t('level')} ${displayPosition(marker)}',
                 ),
-                onTap: () => _open(marker, visible),
+                onTap: () => _open(marker, widget.includeTatham ? tasks : visible),
               ),
             Expanded(
               child: ListView.builder(
@@ -311,7 +324,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                       ),
                       null => const Icon(Icons.play_arrow),
                     },
-                    onTap: () => _open(task, visible),
+                    onTap: () => _open(task, widget.includeTatham ? tasks : visible),
                   );
                 },
               ),

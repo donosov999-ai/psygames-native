@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
@@ -33,9 +34,10 @@ import 'model.dart';
 /// 🔴 ПОДПИСИ — ИЗ ОБЩЕГО СЛОВАРЯ (`L.t`), не зашиты. Правило приехало с main
 /// гейтом «зашитого текста не становится больше»: в приложении двенадцать языков.
 class SetGameScreen extends StatefulWidget {
-  const SetGameScreen({super.key, required this.state, this.rnd});
+  const SetGameScreen({super.key, required this.state, this.rnd, this.trailRounds});
 
   final SharedState state;
+  final int? trailRounds;
 
   /// Только для проб: делает раздачу повторяемой.
   final Rng? rnd;
@@ -46,7 +48,8 @@ class SetGameScreen extends StatefulWidget {
 
 enum _Phase { setup, playing, review, result }
 
-class _SetGameScreenState extends State<SetGameScreen> {
+class _SetGameScreenState extends State<SetGameScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<SetGameScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
   late Rng _rng;
@@ -72,10 +75,12 @@ class _SetGameScreenState extends State<SetGameScreen> {
   _Phase _phase = _Phase.setup;
   GameTimer? _tick;
   GameTimer? _betweenRounds;
+  bool _ending = false;
 
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _rng = widget.rnd ?? math.Random().nextDouble;
     _ladder = LevelLadder(gameId: 'set_game', store: SharedLevelStore(widget.state), maxLevel: 999);
     _boot();
@@ -83,6 +88,7 @@ class _SetGameScreenState extends State<SetGameScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _tick?.cancel();
     _betweenRounds?.cancel();
     unawaited(_answerFeedback.dispose());
@@ -93,12 +99,12 @@ class _SetGameScreenState extends State<SetGameScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      if (!showPersonalGameHome(true)) _begin();
+      if (!showPersonalGameHome(true)) _begin(restore: true);
       _ready = true;
     });
   }
 
-  void _begin() {
+  void _begin({bool restore = false}) {
     _attempt += 1;
     _answerFeedback.clear();
     _ladder.startIndependentAttempt();
@@ -112,6 +118,10 @@ class _SetGameScreenState extends State<SetGameScreen> {
     _params = GamePreset.isPreset
         ? SetParams(trials: math.max(1, GamePreset.num('trials', 6)), timeLimit: 0)
         : levelParams(_ladder.level);
+    final trailRounds = widget.trailRounds;
+    if (GamePreset.isTransit && trailRounds != null) {
+      _params = SetParams(trials: trailRounds, timeLimit: _params.timeLimit);
+    }
     _round = 1;
     _hits = 0;
     _errors = 0;
@@ -120,7 +130,9 @@ class _SetGameScreenState extends State<SetGameScreen> {
     _boss = null;
     _levelPlayed = _ladder.level;
     _phase = _Phase.playing;
+    _ending = false;
     _deal();
+    if (restore) _restoreAttempt();
   }
 
   void _restart({bool play = false, int? level}) {
@@ -155,6 +167,10 @@ class _SetGameScreenState extends State<SetGameScreen> {
     _right = null;
     _board = buildBoard(_rng);
     _leftMs = (_params.timeLimit * 1000).round();
+    _armTick();
+  }
+
+  void _armTick() {
     if (_params.timeLimit <= 0) return;
     // Давление временем с одиннадцатого уровня: просрочка засчитывается ошибкой.
     _tick = gameInterval(const Duration(milliseconds: 100), () {
@@ -162,6 +178,46 @@ class _SetGameScreenState extends State<SetGameScreen> {
       setState(() => _leftMs = math.max(0, _leftMs - 100));
       if (_leftMs <= 0) _judge(late: true);
     });
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() =>
+      !_ready || _ending || _phase != _Phase.playing ? null : {
+        'round': _round, 'hits': _hits, 'errors': _errors, 'left': _leftMs,
+        'picked': [..._picked], 'right': ?_right, 'gap': ?_betweenRounds?.remainingMs,
+      };
+
+  void _restoreAttempt() {
+    final saved = savedAuthoredAttempt;
+    if (saved == null) return;
+    final round = saved['round'];
+    final hits = saved['hits'], errors = saved['errors'], left = saved['left'];
+    final right = saved['right'];
+    final picked = saved['picked'];
+    if (round is! int || round < 1 || round > _params.trials ||
+        hits is! int || hits < 0 || errors is! int || errors < 0 ||
+        hits + errors != (right == null ? round - 1 : round) ||
+        left is! int || left < 0 || left > _params.timeLimit * 1000 ||
+        (right != null && right is! bool) || picked is! List ||
+        picked.length > 3 || picked.any((i) => i is! int || i < 0 || i >= _board.length)) {
+      return;
+    }
+    for (var i = 1; i < round; i++) {
+      _deal();
+    }
+    _tick?.cancel();
+    _round = round;
+    _hits = hits;
+    _errors = errors;
+    _leftMs = left;
+    _picked.addAll(picked.cast<int>());
+    _right = right as bool?;
+    if (_right == null) {
+      _armTick();
+    } else {
+      final ms = saved['gap'];
+      _scheduleNext(ms is int ? ms.clamp(0, 700) : 700);
+    }
   }
 
   void _tap(int index) {
@@ -174,6 +230,7 @@ class _SetGameScreenState extends State<SetGameScreen> {
       }
     });
     if (_picked.length == 3) _judge();
+    saveAuthoredAttempt();
   }
 
   void _judge({bool late = false}) {
@@ -188,11 +245,17 @@ class _SetGameScreenState extends State<SetGameScreen> {
         _errors += 1;
       }
     });
-    final attempt = _attempt;
     _betweenRounds?.cancel();
-    _betweenRounds = gameTimeout(const Duration(milliseconds: 700), () async {
+    _scheduleNext(700);
+    saveAuthoredAttempt();
+  }
+
+  void _scheduleNext(int delayMs) {
+    final attempt = _attempt;
+    _betweenRounds = gameTimeout(Duration(milliseconds: delayMs), () async {
       if (!mounted || attempt != _attempt || _phase != _Phase.playing) return;
       if (_round >= _params.trials) {
+        _ending = true;
         final passed = _errors <= setErrorsAllowed;
         // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «какой цифры не хватает».
         bool? boss;
@@ -209,6 +272,7 @@ class _SetGameScreenState extends State<SetGameScreen> {
           await _ladder.fail();
         }
         if (!mounted || attempt != _attempt) return;
+        clearAuthoredAttempt();
         setState(() {
           _won = passed;
           _countedWin = counted;
@@ -221,6 +285,7 @@ class _SetGameScreenState extends State<SetGameScreen> {
         _round += 1;
         _deal();
       });
+      saveAuthoredAttempt();
     });
   }
 

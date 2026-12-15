@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/aux_action.dart';
@@ -30,9 +31,10 @@ import 'model.dart';
 ///
 /// Подсказка в две ступени, как в вебе: сперва класс ряда, потом само правило.
 class PatternScreen extends StatefulWidget {
-  const PatternScreen({super.key, required this.state, this.rnd});
+  const PatternScreen({super.key, required this.state, this.rnd, this.trailRounds});
 
   final SharedState state;
+  final int? trailRounds;
 
   /// Только для проб: делает раздачу повторяемой.
   final Rng? rnd;
@@ -43,7 +45,8 @@ class PatternScreen extends StatefulWidget {
 
 enum _Phase { setup, playing, feedback, result }
 
-class _PatternScreenState extends State<PatternScreen> {
+class _PatternScreenState extends State<PatternScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<PatternScreen> {
   late LevelLadder _ladder;
   late final _answerFeedback = AnswerFeedback(widget.state);
   late Rng _rng;
@@ -67,6 +70,8 @@ class _PatternScreenState extends State<PatternScreen> {
   /// Сыгранный уровень — для общего итога: после победы лестница уже на следующем.
   int _levelPlayed = 1;
   bool _ready = false;
+  int? _pendingAnswer;
+  bool _settling = false;
 
   /// Тень генератора уровней (звено 4, задача 4e584381): раздача с новой партией, исход до лестницы.
   late final LadderShadow _shadow =
@@ -75,6 +80,7 @@ class _PatternScreenState extends State<PatternScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     final base = math.Random();
     _rng = widget.rnd ?? base.nextDouble;
     _ladder = LevelLadder(gameId: 'pattern', store: SharedLevelStore(widget.state));
@@ -83,6 +89,7 @@ class _PatternScreenState extends State<PatternScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -91,24 +98,30 @@ class _PatternScreenState extends State<PatternScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      if (!showPersonalGameHome(true)) _startRound();
+      if (!showPersonalGameHome(true)) _startRound(restore: true);
       _ready = true;
     });
   }
 
-  void _startRound() {
+  void _startRound({bool restore = false}) {
     _ladder.startIndependentAttempt();
     _answerFeedback.clear();
-    _trials = GamePreset.isPreset ? math.max(1, GamePreset.num('trials', trialsPerRound)) : trialsPerRound;
+    _trials = GamePreset.isPreset
+        ? math.max(1, GamePreset.num('trials', trialsPerRound))
+        : GamePreset.isTransit
+            ? widget.trailRounds ?? trialsPerRound
+            : trialsPerRound;
     _round = 1;
     _hits = 0;
     _errors = 0;
     _hintUsed = false;
     _won = false;
     _countedWin = false;
+    _settling = false;
     _phase = _Phase.playing;
     _shadow.deal(_ladder.level);
     _newRound();
+    if (restore) _restoreAttempt();
   }
 
   void _restart({bool play = false, int? level}) {
@@ -135,10 +148,52 @@ class _PatternScreenState extends State<PatternScreen> {
   void _newRound() {
     _hintStage = 0;
     _right = null;
+    _pendingAnswer = null;
     final s = makeSequence(_ladder.level, _rng);
     _seq = s;
     // Приманка у хвоста: «последний + последний шаг» стоит среди вариантов (задача 94f9c7c1).
     _options = makeOptions(s.answer, _rng, tail: tailLure(s.items));
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() => !_ready || _settling ||
+      (_phase != _Phase.playing && _phase != _Phase.feedback) ? null : {
+    'round': _round, 'hits': _hits, 'errors': _errors,
+    'hint': _hintStage, 'hintUsed': _hintUsed, 'pending': ?_pendingAnswer,
+  };
+
+  void _restoreAttempt() {
+    final saved = savedAuthoredAttempt;
+    if (saved == null) return;
+    final round = saved['round'];
+    final hits = saved['hits'];
+    final errors = saved['errors'];
+    final hint = saved['hint'];
+    final pending = saved['pending'];
+    if (round is! int || round < 1 || round > _trials ||
+        hits is! int || hits < 0 || errors is! int || errors < 0 ||
+        hits + errors != (pending == null ? round - 1 : round) ||
+        hint is! int || hint < 0 || hint > 2 ||
+        (pending != null && pending is! int)) {
+      return;
+    }
+    for (var i = 1; i < round; i++) {
+      _newRound();
+    }
+    _round = round;
+    _hits = hits;
+    _errors = errors;
+    _hintStage = hint;
+    _hintUsed = saved['hintUsed'] == true;
+    if (pending is int) {
+      _pendingAnswer = pending;
+      _phase = _Phase.feedback;
+      final seq = _seq!;
+      _right = pending == seq.answer;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(seq, _seq)) unawaited(_settleAnswer(seq));
+      });
+    }
   }
 
   /// 🔴 МЕТРИКА ДОМЕНА «ОЦЕНКИ» — те же поля, что `saveSession` веба (`pattern.tsx:177`).
@@ -160,15 +215,22 @@ class _PatternScreenState extends State<PatternScreen> {
     setState(() {
       _right = correct;
       _phase = _Phase.feedback;
+      _pendingAnswer = value;
       if (correct) {
         _hits += 1;
       } else {
         _errors += 1;
       }
     });
+    saveAuthoredAttempt();
     await _answerFeedback.show(value, seq.answer, right: correct);
+    await _settleAnswer(seq);
+  }
+
+  Future<void> _settleAnswer(Sequence seq) async {
     if (!mounted || !identical(seq, _seq)) return;
     if (_round >= _trials) {
+      _settling = true;
       final passed = _hits / _trials >= passHitRate;
       _shadow.outcome(passed: passed, assisted: _hintUsed, errors: _errors, hints: _hintUsed ? 1 : 0);
       final details = _details();
@@ -180,6 +242,7 @@ class _PatternScreenState extends State<PatternScreen> {
         await _ladder.fail(details: details);
       }
       if (!mounted || !identical(seq, _seq)) return;
+      clearAuthoredAttempt();
       setState(() {
         _won = passed;
         _countedWin = counted;
@@ -193,6 +256,7 @@ class _PatternScreenState extends State<PatternScreen> {
       _phase = _Phase.playing;
       _newRound();
     });
+    saveAuthoredAttempt();
   }
 
   /// Звёзды как в вебе: без ошибок — три, до двух — две, дальше одна;
@@ -279,10 +343,13 @@ class _PatternScreenState extends State<PatternScreen> {
               : (_hintStage == 1 ? L.t('hintMoreRule') : L.t('hintUsed')),
           active: _hintStage > 0,
           onPressed: _phase == _Phase.playing && _hintStage < 2
-              ? () => setState(() {
+              ? () {
+                  setState(() {
                     _hintStage = math.min(2, _hintStage + 1);
                     _hintUsed = true;   // подсказка за партию → потолок 2 звезды
-                  })
+                  });
+                  saveAuthoredAttempt();
+                }
               : null,
         ),
       ]),

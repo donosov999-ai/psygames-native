@@ -1,0 +1,480 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "taskId": "visual-search/intro-one",
+      "route": "/games/visual-search",
+      "gameLevel": 1,
+      "rules": "find-one-shape",
+      "seed": "visual-search/intro-one",
+      "rounds": 1
+    },
+    {
+      "taskId": "visual-search/intro-three",
+      "route": "/games/visual-search",
+      "gameLevel": 1,
+      "rules": "find-one-shape",
+      "seed": "visual-search/intro-three",
+      "rounds": 3
+    },
+    {
+      "taskId": "find-differences/intro-one",
+      "route": "/games/find-differences",
+      "gameLevel": 1,
+      "rules": "compare-pictures",
+      "seed": "find-differences/intro-one",
+      "rounds": 1
+    },
+    {
+      "taskId": "find-differences/intro-two",
+      "route": "/games/find-differences",
+      "gameLevel": 1,
+      "rules": "compare-pictures",
+      "seed": "find-differences/intro-two",
+      "rounds": 2
+    },
+    {
+      "taskId": "set-game/intro-one",
+      "route": "/games/set-game",
+      "gameLevel": 1,
+      "rules": "find-a-set",
+      "seed": "set-game/intro-one",
+      "rounds": 1
+    },
+    {
+      "taskId": "set-game/intro-two",
+      "route": "/games/set-game",
+      "gameLevel": 1,
+      "rules": "find-a-set",
+      "seed": "set-game/intro-two",
+      "rounds": 2
+    },
+    {
+      "taskId": "/games/visual-search/level/1",
+      "route": "/games/visual-search",
+      "gameLevel": 1,
+      "rules": "18|1|false|0",
+      "seed": "/games/visual-search/level/1"
+    },
+    {
+      "taskId": "/games/find-differences/level/1",
+      "route": "/games/find-differences",
+      "gameLevel": 1,
+      "rules": "2|12|40|3|12|1.0",
+      "seed": "/games/find-differences/level/1"
+    },
+    {
+      "taskId": "/games/set-game/level/1",
+      "route": "/games/set-game",
+      "gameLevel": 1,
+      "rules": "6|0.0",
+      "seed": "/games/set-game/level/1"
+    },
+    {
+      "taskId": "/games/visual-search/level/2",
+      "route": "/games/visual-search",
+      "gameLevel": 2,
+      "rules": "22|1|false|0",
+      "seed": "/games/visual-search/level/2"
+    },
+    {
+      "taskId": "/games/find-differences/level/2",
+      "route": "/games/find-differences",
+      "gameLevel": 2,
+      "rules": "2|12|38|3|12|1.0",
+      "seed": "/games/find-differences/level/2"
+    },
+    {
+      "taskId": "/games/set-game/level/2",
+      "route": "/games/set-game",
+      "gameLevel": 2,
+      "rules": "7|0.0",
+      "seed": "/games/set-game/level/2"
+    },
+    {
+      "taskId": "/games/visual-search/level/3",
+      "route": "/games/visual-search",
+      "gameLevel": 3,
+      "rules": "26|1|false|0",
+      "seed": "/games/visual-search/level/3"
+    },
+    {
+      "taskId": "/games/find-differences/level/3",
+      "route": "/games/find-differences",
+      "gameLevel": 3,
+      "rules": "2|13|36|3|12|1.0",
+      "seed": "/games/find-differences/level/3"
+    },
+    {
+      "taskId": "/games/set-game/level/3",
+      "route": "/games/set-game",
+      "gameLevel": 3,
+      "rules": "8|0.0",
+      "seed": "/games/set-game/level/3"
+    },
+    {
+      "taskId": "/games/visual-search/level/4",
+      "route": "/games/visual-search",
+      "gameLevel": 4,
+      "rules": "30|1|false|0",
+      "seed": "/games/visual-search/level/4"
+    },
+    {
+      "taskId": "/games/find-differences/level/4",
+      "route": "/games/find-differences",
+      "gameLevel": 4,
+      "rules": "3|13|34|3|12|1.0",
+      "seed": "/games/find-differences/level/4"
+    },
+    {
+      "taskId": "/games/set-game/level/4",
+      "route": "/games/set-game",
+      "gameLevel": 4,
+      "rules": "9|0.0",
+      "seed": "/games/set-game/level/4"
+    },
+    {
+      "taskId": "/games/visual-search/level/5",
+      "route": "/games/visual-search",
+      "gameLevel": 5,
+      "rules": "34|1|false|0",
+      "seed": "/games/visual-search/level/5"
+    },
+    {
+      "taskId": "/games/find-differences/level/5",
+      "route": "/games/find-differences",
+      "gameLevel": 5,
+      "rules": "3|14|32|3|12|1.0",
+      "seed": "/games/find-differences/level/5"
+    },
+    {
+      "taskId": "/games/set-game/level/5",
+      "route": "/games/set-game",
+      "gameLevel": 5,
+      "rules": "10|0.0",
+      "seed": "/games/set-game/level/5"
+    },
+    {
+      "taskId": "/games/visual-search/level/6",
+      "route": "/games/visual-search",
+      "gameLevel": 6,
+      "rules": "38|1|false|0",
+      "seed": "/games/visual-search/level/6"
+    },
+    {
+      "taskId": "/games/find-differences/level/6",
+      "route": "/games/find-differences",
+      "gameLevel": 6,
+      "rules": "3|14|30|3|12|1.0",
+      "seed": "/games/find-differences/level/6"
+    },
+    {
+      "taskId": "/games/set-game/level/6",
+      "route": "/games/set-game",
+      "gameLevel": 6,
+      "rules": "11|0.0",
+      "seed": "/games/set-game/level/6"
+    },
+    {
+      "taskId": "/games/visual-search/level/7",
+      "route": "/games/visual-search",
+      "gameLevel": 7,
+      "rules": "42|1|false|0",
+      "seed": "/games/visual-search/level/7"
+    },
+    {
+      "taskId": "/games/find-differences/level/7",
+      "route": "/games/find-differences",
+      "gameLevel": 7,
+      "rules": "4|15|28|3|12|1.0",
+      "seed": "/games/find-differences/level/7"
+    },
+    {
+      "taskId": "/games/set-game/level/7",
+      "route": "/games/set-game",
+      "gameLevel": 7,
+      "rules": "12|0.0",
+      "seed": "/games/set-game/level/7"
+    },
+    {
+      "taskId": "/games/visual-search/level/8",
+      "route": "/games/visual-search",
+      "gameLevel": 8,
+      "rules": "46|1|true|0",
+      "seed": "/games/visual-search/level/8"
+    },
+    {
+      "taskId": "/games/find-differences/level/8",
+      "route": "/games/find-differences",
+      "gameLevel": 8,
+      "rules": "4|15|26|3|12|1.0",
+      "seed": "/games/find-differences/level/8"
+    },
+    {
+      "taskId": "/games/set-game/level/8",
+      "route": "/games/set-game",
+      "gameLevel": 8,
+      "rules": "13|0.0",
+      "seed": "/games/set-game/level/8"
+    },
+    {
+      "taskId": "/games/visual-search/level/9",
+      "route": "/games/visual-search",
+      "gameLevel": 9,
+      "rules": "50|1|true|0",
+      "seed": "/games/visual-search/level/9"
+    },
+    {
+      "taskId": "/games/find-differences/level/9",
+      "route": "/games/find-differences",
+      "gameLevel": 9,
+      "rules": "4|16|24|3|12|1.0",
+      "seed": "/games/find-differences/level/9"
+    },
+    {
+      "taskId": "/games/set-game/level/9",
+      "route": "/games/set-game",
+      "gameLevel": 9,
+      "rules": "14|0.0",
+      "seed": "/games/set-game/level/9"
+    },
+    {
+      "taskId": "/games/visual-search/level/10",
+      "route": "/games/visual-search",
+      "gameLevel": 10,
+      "rules": "54|1|true|0",
+      "seed": "/games/visual-search/level/10"
+    },
+    {
+      "taskId": "/games/find-differences/level/10",
+      "route": "/games/find-differences",
+      "gameLevel": 10,
+      "rules": "5|16|22|3|12|1.0",
+      "seed": "/games/find-differences/level/10"
+    },
+    {
+      "taskId": "/games/set-game/level/10",
+      "route": "/games/set-game",
+      "gameLevel": 10,
+      "rules": "15|0.0",
+      "seed": "/games/set-game/level/10"
+    },
+    {
+      "taskId": "/games/visual-search/level/11",
+      "route": "/games/visual-search",
+      "gameLevel": 11,
+      "rules": "58|1|true|0",
+      "seed": "/games/visual-search/level/11"
+    },
+    {
+      "taskId": "/games/find-differences/level/11",
+      "route": "/games/find-differences",
+      "gameLevel": 11,
+      "rules": "5|17|20|3|12|1.0",
+      "seed": "/games/find-differences/level/11"
+    },
+    {
+      "taskId": "/games/set-game/level/11",
+      "route": "/games/set-game",
+      "gameLevel": 11,
+      "rules": "15|26.0",
+      "seed": "/games/set-game/level/11"
+    },
+    {
+      "taskId": "/games/visual-search/level/12",
+      "route": "/games/visual-search",
+      "gameLevel": 12,
+      "rules": "62|1|true|0",
+      "seed": "/games/visual-search/level/12"
+    },
+    {
+      "taskId": "/games/find-differences/level/12",
+      "route": "/games/find-differences",
+      "gameLevel": 12,
+      "rules": "5|17|18|3|12|1.0",
+      "seed": "/games/find-differences/level/12"
+    },
+    {
+      "taskId": "/games/set-game/level/12",
+      "route": "/games/set-game",
+      "gameLevel": 12,
+      "rules": "15|22.0",
+      "seed": "/games/set-game/level/12"
+    },
+    {
+      "taskId": "/games/visual-search/level/13",
+      "route": "/games/visual-search",
+      "gameLevel": 13,
+      "rules": "66|1|true|0",
+      "seed": "/games/visual-search/level/13"
+    },
+    {
+      "taskId": "/games/find-differences/level/13",
+      "route": "/games/find-differences",
+      "gameLevel": 13,
+      "rules": "6|18|16|3|12|1.0",
+      "seed": "/games/find-differences/level/13"
+    },
+    {
+      "taskId": "/games/set-game/level/13",
+      "route": "/games/set-game",
+      "gameLevel": 13,
+      "rules": "15|18.0",
+      "seed": "/games/set-game/level/13"
+    },
+    {
+      "taskId": "/games/visual-search/level/14",
+      "route": "/games/visual-search",
+      "gameLevel": 14,
+      "rules": "70|1|true|0",
+      "seed": "/games/visual-search/level/14"
+    },
+    {
+      "taskId": "/games/find-differences/level/14",
+      "route": "/games/find-differences",
+      "gameLevel": 14,
+      "rules": "6|18|15|3|12|1.0",
+      "seed": "/games/find-differences/level/14"
+    },
+    {
+      "taskId": "/games/set-game/level/14",
+      "route": "/games/set-game",
+      "gameLevel": 14,
+      "rules": "15|14.0",
+      "seed": "/games/set-game/level/14"
+    },
+    {
+      "taskId": "/games/visual-search/level/15",
+      "route": "/games/visual-search",
+      "gameLevel": 15,
+      "rules": "72|1|true|0",
+      "seed": "/games/visual-search/level/15"
+    },
+    {
+      "taskId": "/games/find-differences/level/15",
+      "route": "/games/find-differences",
+      "gameLevel": 15,
+      "rules": "6|19|15|3|12|1.0",
+      "seed": "/games/find-differences/level/15"
+    },
+    {
+      "taskId": "/games/set-game/level/15",
+      "route": "/games/set-game",
+      "gameLevel": 15,
+      "rules": "15|10.0",
+      "seed": "/games/set-game/level/15"
+    },
+    {
+      "taskId": "/games/visual-search/level/16",
+      "route": "/games/visual-search",
+      "gameLevel": 16,
+      "rules": "72|1|true|1",
+      "seed": "/games/visual-search/level/16"
+    },
+    {
+      "taskId": "/games/find-differences/level/17",
+      "route": "/games/find-differences",
+      "gameLevel": 17,
+      "rules": "6|19|15|3|11|1.0",
+      "seed": "/games/find-differences/level/17"
+    },
+    {
+      "taskId": "/games/set-game/level/16",
+      "route": "/games/set-game",
+      "gameLevel": 16,
+      "rules": "15|8.0",
+      "seed": "/games/set-game/level/16"
+    },
+    {
+      "taskId": "/games/visual-search/level/19",
+      "route": "/games/visual-search",
+      "gameLevel": 19,
+      "rules": "72|1|true|2",
+      "seed": "/games/visual-search/level/19"
+    },
+    {
+      "taskId": "/games/find-differences/level/19",
+      "route": "/games/find-differences",
+      "gameLevel": 19,
+      "rules": "6|19|15|3|10|1.0",
+      "seed": "/games/find-differences/level/19"
+    },
+    {
+      "taskId": "/games/visual-search/level/22",
+      "route": "/games/visual-search",
+      "gameLevel": 22,
+      "rules": "72|1|true|3",
+      "seed": "/games/visual-search/level/22"
+    },
+    {
+      "taskId": "/games/find-differences/level/21",
+      "route": "/games/find-differences",
+      "gameLevel": 21,
+      "rules": "6|19|15|3|9|1.0",
+      "seed": "/games/find-differences/level/21"
+    },
+    {
+      "taskId": "/games/visual-search/level/25",
+      "route": "/games/visual-search",
+      "gameLevel": 25,
+      "rules": "72|1|true|4",
+      "seed": "/games/visual-search/level/25"
+    },
+    {
+      "taskId": "/games/find-differences/level/23",
+      "route": "/games/find-differences",
+      "gameLevel": 23,
+      "rules": "6|19|15|3|8|1.0",
+      "seed": "/games/find-differences/level/23"
+    },
+    {
+      "taskId": "/games/visual-search/level/28",
+      "route": "/games/visual-search",
+      "gameLevel": 28,
+      "rules": "72|1|true|5",
+      "seed": "/games/visual-search/level/28"
+    },
+    {
+      "taskId": "/games/find-differences/level/25",
+      "route": "/games/find-differences",
+      "gameLevel": 25,
+      "rules": "6|19|15|3|7|1.0",
+      "seed": "/games/find-differences/level/25"
+    },
+    {
+      "taskId": "/games/visual-search/level/31",
+      "route": "/games/visual-search",
+      "gameLevel": 31,
+      "rules": "72|1|true|6",
+      "seed": "/games/visual-search/level/31"
+    },
+    {
+      "taskId": "/games/find-differences/level/27",
+      "route": "/games/find-differences",
+      "gameLevel": 27,
+      "rules": "6|19|15|3|6|1.0",
+      "seed": "/games/find-differences/level/27"
+    },
+    {
+      "taskId": "/games/find-differences/level/29",
+      "route": "/games/find-differences",
+      "gameLevel": 29,
+      "rules": "6|19|15|3|5|1.0",
+      "seed": "/games/find-differences/level/29"
+    },
+    {
+      "taskId": "/games/find-differences/level/31",
+      "route": "/games/find-differences",
+      "gameLevel": 31,
+      "rules": "6|19|15|3|4|1.0",
+      "seed": "/games/find-differences/level/31"
+    },
+    {
+      "taskId": "/games/find-differences/level/33",
+      "route": "/games/find-differences",
+      "gameLevel": 33,
+      "rules": "6|19|15|3|3|1.0",
+      "seed": "/games/find-differences/level/33"
+    }
+  ]
+}

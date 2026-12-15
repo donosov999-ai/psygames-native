@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
@@ -28,9 +29,10 @@ import 'model.dart';
 /// и в мелкий треугольник было почти не попасть. Теперь ищется ближайший объект,
 /// промах прощается до края плюс 16 точек.
 class FindDifferencesScreen extends StatefulWidget {
-  const FindDifferencesScreen({super.key, required this.state, this.rnd});
+  const FindDifferencesScreen({super.key, required this.state, this.rnd, this.trailRounds});
 
   final SharedState state;
+  final int? trailRounds;
 
   /// Только для проб: делает раздачу повторяемой.
   final Rng? rnd;
@@ -50,7 +52,8 @@ const List<IconData> _sprites = [
   Icons.spa, Icons.park, Icons.savings, Icons.rocket_launch,
 ];
 
-class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
+class _FindDifferencesScreenState extends State<FindDifferencesScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<FindDifferencesScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
   late Rng _rng;
@@ -81,11 +84,15 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
   GameTimer? _tick;
   GameTimer? _betweenRounds;
   SceneSize _scene = const SceneSize(320, 240);
+  Map<String, Object?>? _restoring;
+  bool _ending = false;
+  String get _authorId => GamePreset.str('trailTask');
   ({int level, List<Shape> left, List<Shape> right})? _setupScenes;
 
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _rng = widget.rnd ?? math.Random().nextDouble;
     _ladder = LevelLadder(gameId: 'find_differences', store: SharedLevelStore(widget.state), maxLevel: 999);
     _boot();
@@ -93,6 +100,7 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _tick?.cancel();
     _betweenRounds?.cancel();
     unawaited(_answerFeedback.dispose());
@@ -103,18 +111,20 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      if (!showPersonalGameHome(true)) _begin();
+      if (!showPersonalGameHome(true)) _begin(restore: true);
       _ready = true;
     });
   }
 
-  void _begin() {
+  void _begin({bool restore = false}) {
     _attempt += 1;
     _ladder.startIndependentAttempt();
     _answerFeedback.clear();
     _tick?.cancel();
     _betweenRounds?.cancel();
     _levelPlayed = _ladder.level;
+    _ending = false;
+    if (hasAuthoredAttempt) _rng = createRng(_authorId);
     _params = levelParams(_ladder.level);
     // Шаг зарядки задаёт число отличий сам (`?diffCount=`, профиль «Дети» шлёт 2–3) — но не выше
     // освоенного больше чем на одно: веб `find-differences.tsx:401`, `capPresetByLevel`. Без этого
@@ -126,6 +136,10 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     // С 34-го раундов в среднем больше (ось без предела, model.dart). Шаг зарядки — прежние три:
     // пресет лестницу не двигает, а бюджет шага рассчитан на них.
     _rounds = _params.rounds + (GamePreset.isPreset ? 0 : fdDrawExtraRounds(_ladder.level, _rng));
+    final trailRounds = widget.trailRounds;
+    if (GamePreset.isTransit && trailRounds != null) {
+      _rounds = trailRounds;
+    }
     _round = 1;
     _roundsWon = 0;
     _won = false;
@@ -139,6 +153,7 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     _right = const [];
     _diffIdx = const [];
     _found.clear();
+    _restoring = restore ? savedAuthoredAttempt : null;
   }
 
   void _restart({bool play = false, int? level}) {
@@ -169,15 +184,36 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
   void _deal() {
     _tick?.cancel();
     _found.clear();
+    final saved = _restoring;
+    _restoring = null;
+    final round = saved?['round'], wins = saved?['wins'];
+    final elapsed = saved?['elapsed'], found = saved?['found'];
+    final valid = round is int && round >= 1 && round <= _rounds &&
+        wins is int && wins >= 0 && wins <= round &&
+        elapsed is int && elapsed >= 0 && elapsed <= _params.roundTimeSec * 1000 &&
+        found is List && found.every((i) => i is int);
+    if (valid) {
+      _round = round;
+      _roundsWon = wins;
+    }
     // Сцена считается от РАЗМЕРА, который дал каркас: он приходит числом, и
     // объекты обязаны лечь внутрь него, а не «примерно».
-    final scene = generateScene(_scene.width, _scene.height, _params.objectCount, _params.spriteAlphabet, _rng);
-    final alt = withDifference(scene, _params.diffCount, _params.spriteAlphabet, _rng, subtlety: _params.subtlety);
-    _left = scene;
-    _right = alt.shapes;
+    final logical = hasAuthoredAttempt ? const SceneSize(320, 240) : _scene;
+    final rng = hasAuthoredAttempt ? createRng('$_authorId/scene/$_round') : _rng;
+    final scene = generateScene(logical.width, logical.height, _params.objectCount, _params.spriteAlphabet, rng);
+    final alt = withDifference(scene, _params.diffCount, _params.spriteAlphabet, rng, subtlety: _params.subtlety);
+    _left = hasAuthoredAttempt ? _resize(scene, logical, _scene) : scene;
+    _right = hasAuthoredAttempt ? _resize(alt.shapes, logical, _scene) : alt.shapes;
     _diffIdx = alt.diffIdx;
-    _elapsedMs = 0;
-    _left_ = _params.roundTimeSec.toDouble();
+    _elapsedMs = valid ? elapsed : 0;
+    if (valid) _found.addAll(found.cast<int>().where(_diffIdx.contains));
+    _left_ = math.max(0, _params.roundTimeSec - _elapsedMs / 1000);
+    if (valid && saved?['settling'] == true) {
+      _phase = _Phase.settling;
+      final ms = saved?['gap'];
+      _scheduleEnd(ms is int ? ms.clamp(0, 700) : 700);
+      return;
+    }
     // 🔴 ТИХИЙ ШАГ (вечер и ночь) — БЕЗ ТАЙМЕРА ВОВСЕ, как в вебе
     // (`find-differences.tsx`: `if (isCalm) { setTimeLeft(0); return; }`).
     // Не «много секунд», а НЕТ ограничения: тикающая цифра торопит всё равно,
@@ -191,6 +227,23 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     });
   }
 
+  List<Shape> _resize(List<Shape> shapes, SceneSize from, SceneSize to) {
+    final x = to.width / from.width, y = to.height / from.height;
+    return [
+      for (final shape in shapes)
+        Shape(sprite: shape.sprite, x: shape.x * x, y: shape.y * y,
+            size: shape.size * math.min(x, y), rot: shape.rot),
+    ];
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() => !_ready || _left.isEmpty || _ending ||
+      (_phase != _Phase.playing && _phase != _Phase.settling) ? null : {
+    'round': _round, 'wins': _roundsWon, 'elapsed': _elapsedMs,
+    'found': _found.toList(), 'settling': _phase == _Phase.settling,
+    'gap': ?_betweenRounds?.remainingMs,
+  };
+
   void _tap(double x, double y) {
     if (_phase != _Phase.playing) return;
     final idx = hitTest(_right, x, y);
@@ -202,19 +255,26 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
     setState(() => _found.add(idx));
     unawaited(_answerFeedback.show('answer', 'answer'));
     if (_found.length == _diffIdx.length) _endRound(true);
+    saveAuthoredAttempt();
   }
 
   void _endRound(bool cleared) {
     if (_phase != _Phase.playing) return;
-    final attempt = _attempt;
     setState(() => _phase = _Phase.settling);
     if (!cleared) unawaited(_answerFeedback.show('answer', null, right: false));   // время вышло
     _tick?.cancel();
     if (cleared) _roundsWon += 1;
     _betweenRounds?.cancel();
-    _betweenRounds = gameTimeout(const Duration(milliseconds: 700), () async {
+    _scheduleEnd(700);
+    saveAuthoredAttempt();
+  }
+
+  void _scheduleEnd(int delayMs) {
+    final attempt = _attempt;
+    _betweenRounds = gameTimeout(Duration(milliseconds: delayMs), () async {
       if (!mounted || attempt != _attempt) return;
       if (_round >= _rounds) {
+        _ending = true;
         // Уровень берётся, только если закрыты ВСЕ раунды: недобор — не проход.
         final passed = _roundsWon >= _rounds;
         // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
@@ -229,6 +289,7 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
           await _ladder.fail();
         }
         if (!mounted || attempt != _attempt) return;
+        clearAuthoredAttempt();
         setState(() {
           _won = passed;
           _countedWin = counted;
@@ -242,6 +303,7 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
         _round += 1;
         _deal();
       });
+      saveAuthoredAttempt();
     });
   }
 
@@ -384,6 +446,11 @@ class _FindDifferencesScreenState extends State<FindDifferencesScreen> {
           );
         }
         final s = sceneSize(c.maxWidth, h);
+        if (hasAuthoredAttempt && _left.isNotEmpty &&
+            (s.width != _scene.width || s.height != _scene.height)) {
+          _left = _resize(_left, _scene, s);
+          _right = _resize(_right, _scene, s);
+        }
         // Размер сцены нужен первой раздаче, не предпросмотру.
         _scene = s;
         if (_left.isEmpty) {

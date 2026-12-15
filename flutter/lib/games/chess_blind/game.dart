@@ -113,6 +113,43 @@ class ChessBlindGame {
 
   ChessBlindPhase get phase => _phase;
 
+  Map<String, Object?> checkpoint() => {
+    'phase': _phase.name, 'index': _index, 'answered': _answered.toList(),
+    'right': _right, 'errors': _errors,
+    'example': _example, 'exampleRight': _exampleRight,
+  };
+
+  bool restoreCheckpoint(Map<String, Object?> data) {
+    final phase = ChessBlindPhase.values.asNameMap()[data['phase']];
+    final index = data['index'], raw = data['answered'];
+    final right = data['right'], errors = data['errors'];
+    final example = data['example'], exampleRight = data['exampleRight'];
+    if (phase == null || index is! int || index < 0 ||
+        index >= (questions.isEmpty ? 1 : questions.length) ||
+        raw is! List || raw.any((i) => i is! int || i < 0 || i >= questions.length) ||
+        right is! int || errors is! int || right < 0 || errors < 0 ||
+        example is! int || example < 0 || example > examples.length ||
+        exampleRight is! int || exampleRight < 0 || exampleRight > example) {
+      return false;
+    }
+    final answered = raw.cast<int>().toSet();
+    if (answered.length != right + errors ||
+        (phase == ChessBlindPhase.quiz && (questions.isEmpty || answered.contains(index))) ||
+        (phase == ChessBlindPhase.done && answered.length != questions.length)) {
+      return false;
+    }
+    _phase = phase;
+    _index = index;
+    _answered
+      ..clear()
+      ..addAll(answered);
+    _right = right;
+    _errors = errors;
+    _example = example;
+    _exampleRight = exampleRight;
+    return true;
+  }
+
   /// Сколько вопросов уже закрыто, сколько верных и сколько промахов.
   int get asked => _answered.length;
   int get right => _right;

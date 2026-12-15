@@ -1,0 +1,634 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "taskId": "counter/intro-two",
+      "route": "/games/counter",
+      "gameLevel": 1,
+      "rules": "pair-in-grid",
+      "seed": "counter/intro-two",
+      "rounds": 2
+    },
+    {
+      "taskId": "counter/intro-four",
+      "route": "/games/counter",
+      "gameLevel": 1,
+      "rules": "pair-in-grid",
+      "seed": "counter/intro-four",
+      "rounds": 4
+    },
+    {
+      "taskId": "pattern/intro-two",
+      "route": "/games/pattern",
+      "gameLevel": 1,
+      "rules": "constant-difference",
+      "seed": "pattern/intro-two",
+      "rounds": 2
+    },
+    {
+      "taskId": "pattern/intro-four",
+      "route": "/games/pattern",
+      "gameLevel": 1,
+      "rules": "constant-difference",
+      "seed": "pattern/intro-four",
+      "rounds": 4
+    },
+    {
+      "taskId": "math-slider/intro-one",
+      "route": "/games/math-slider",
+      "gameLevel": 1,
+      "rules": "place-estimate",
+      "seed": "math-slider/intro-one",
+      "rounds": 1
+    },
+    {
+      "taskId": "math-slider/intro-three",
+      "route": "/games/math-slider",
+      "gameLevel": 1,
+      "rules": "place-estimate",
+      "seed": "math-slider/intro-three",
+      "rounds": 3
+    },
+    {
+      "taskId": "counter/g3-s150-c9",
+      "route": "/games/counter",
+      "gameLevel": 1,
+      "rules": "g3-s150-c9",
+      "seed": "counter/g3-s150-c9"
+    },
+    {
+      "taskId": "pattern/arithmetic-1",
+      "route": "/games/pattern",
+      "gameLevel": 1,
+      "rules": "patternClassArithmetic",
+      "seed": "pattern/arithmetic-1"
+    },
+    {
+      "taskId": "math-slider/addition-1",
+      "route": "/games/math-slider",
+      "gameLevel": 1,
+      "rules": "addition-1",
+      "seed": "math-slider/addition-1"
+    },
+    {
+      "taskId": "counter/g3-s120-c9",
+      "route": "/games/counter",
+      "gameLevel": 2,
+      "rules": "g3-s120-c9",
+      "seed": "counter/g3-s120-c9"
+    },
+    {
+      "taskId": "pattern/geometric-1",
+      "route": "/games/pattern",
+      "gameLevel": 3,
+      "rules": "patternClassGeometric",
+      "seed": "pattern/geometric-1"
+    },
+    {
+      "taskId": "math-slider/addition-2",
+      "route": "/games/math-slider",
+      "gameLevel": 2,
+      "rules": "addition-2",
+      "seed": "math-slider/addition-2"
+    },
+    {
+      "taskId": "counter/g3-s90-c9",
+      "route": "/games/counter",
+      "gameLevel": 3,
+      "rules": "g3-s90-c9",
+      "seed": "counter/g3-s90-c9"
+    },
+    {
+      "taskId": "pattern/squaresCubes-1",
+      "route": "/games/pattern",
+      "gameLevel": 5,
+      "rules": "patternClassSquaresCubes",
+      "seed": "pattern/squaresCubes-1"
+    },
+    {
+      "taskId": "math-slider/addition-3",
+      "route": "/games/math-slider",
+      "gameLevel": 3,
+      "rules": "addition-3",
+      "seed": "math-slider/addition-3"
+    },
+    {
+      "taskId": "counter/g4-s120-c9",
+      "route": "/games/counter",
+      "gameLevel": 4,
+      "rules": "g4-s120-c9",
+      "seed": "counter/g4-s120-c9"
+    },
+    {
+      "taskId": "pattern/fibonacci-1",
+      "route": "/games/pattern",
+      "gameLevel": 7,
+      "rules": "patternClassFibonacci",
+      "seed": "pattern/fibonacci-1"
+    },
+    {
+      "taskId": "math-slider/addition-4",
+      "route": "/games/math-slider",
+      "gameLevel": 4,
+      "rules": "addition-4",
+      "seed": "math-slider/addition-4"
+    },
+    {
+      "taskId": "counter/g4-s90-c9",
+      "route": "/games/counter",
+      "gameLevel": 5,
+      "rules": "g4-s90-c9",
+      "seed": "counter/g4-s90-c9"
+    },
+    {
+      "taskId": "pattern/growingDiff-1",
+      "route": "/games/pattern",
+      "gameLevel": 9,
+      "rules": "patternClassGrowingDiff",
+      "seed": "pattern/growingDiff-1"
+    },
+    {
+      "taskId": "math-slider/subtraction-1",
+      "route": "/games/math-slider",
+      "gameLevel": 5,
+      "rules": "subtraction-1",
+      "seed": "math-slider/subtraction-1"
+    },
+    {
+      "taskId": "counter/g5-s120-c9",
+      "route": "/games/counter",
+      "gameLevel": 6,
+      "rules": "g5-s120-c9",
+      "seed": "counter/g5-s120-c9"
+    },
+    {
+      "taskId": "pattern/lookSayHint-1",
+      "route": "/games/pattern",
+      "gameLevel": 11,
+      "rules": "patternClassLookSayHint",
+      "seed": "pattern/lookSayHint-1"
+    },
+    {
+      "taskId": "math-slider/subtraction-2",
+      "route": "/games/math-slider",
+      "gameLevel": 6,
+      "rules": "subtraction-2",
+      "seed": "math-slider/subtraction-2"
+    },
+    {
+      "taskId": "counter/g5-s90-c9",
+      "route": "/games/counter",
+      "gameLevel": 7,
+      "rules": "g5-s90-c9",
+      "seed": "counter/g5-s90-c9"
+    },
+    {
+      "taskId": "pattern/interleaved-1",
+      "route": "/games/pattern",
+      "gameLevel": 13,
+      "rules": "patternClassInterleaved",
+      "seed": "pattern/interleaved-1"
+    },
+    {
+      "taskId": "math-slider/subtraction-3",
+      "route": "/games/math-slider",
+      "gameLevel": 7,
+      "rules": "subtraction-3",
+      "seed": "math-slider/subtraction-3"
+    },
+    {
+      "taskId": "counter/g6-s110-c9",
+      "route": "/games/counter",
+      "gameLevel": 8,
+      "rules": "g6-s110-c9",
+      "seed": "counter/g6-s110-c9"
+    },
+    {
+      "taskId": "pattern/linear-1",
+      "route": "/games/pattern",
+      "gameLevel": 15,
+      "rules": "patternClassLinear",
+      "seed": "pattern/linear-1"
+    },
+    {
+      "taskId": "math-slider/subtraction-4",
+      "route": "/games/math-slider",
+      "gameLevel": 8,
+      "rules": "subtraction-4",
+      "seed": "math-slider/subtraction-4"
+    },
+    {
+      "taskId": "counter/g6-s80-c9",
+      "route": "/games/counter",
+      "gameLevel": 9,
+      "rules": "g6-s80-c9",
+      "seed": "counter/g6-s80-c9"
+    },
+    {
+      "taskId": "pattern/twoOps-1",
+      "route": "/games/pattern",
+      "gameLevel": 17,
+      "rules": "patternClassTwoOps",
+      "seed": "pattern/twoOps-1"
+    },
+    {
+      "taskId": "math-slider/multiplication-1",
+      "route": "/games/math-slider",
+      "gameLevel": 9,
+      "rules": "multiplication-1",
+      "seed": "math-slider/multiplication-1"
+    },
+    {
+      "taskId": "counter/g7-s100-c9",
+      "route": "/games/counter",
+      "gameLevel": 10,
+      "rules": "g7-s100-c9",
+      "seed": "counter/g7-s100-c9"
+    },
+    {
+      "taskId": "pattern/interMixed-1",
+      "route": "/games/pattern",
+      "gameLevel": 19,
+      "rules": "patternClassInterMixed",
+      "seed": "pattern/interMixed-1"
+    },
+    {
+      "taskId": "math-slider/multiplication-2",
+      "route": "/games/math-slider",
+      "gameLevel": 10,
+      "rules": "multiplication-2",
+      "seed": "math-slider/multiplication-2"
+    },
+    {
+      "taskId": "counter/g7-s80-c9",
+      "route": "/games/counter",
+      "gameLevel": 11,
+      "rules": "g7-s80-c9",
+      "seed": "counter/g7-s80-c9"
+    },
+    {
+      "taskId": "pattern/signFlip-1",
+      "route": "/games/pattern",
+      "gameLevel": 21,
+      "rules": "patternClassSignFlip",
+      "seed": "pattern/signFlip-1"
+    },
+    {
+      "taskId": "math-slider/multiplication-3",
+      "route": "/games/math-slider",
+      "gameLevel": 11,
+      "rules": "multiplication-3",
+      "seed": "math-slider/multiplication-3"
+    },
+    {
+      "taskId": "counter/g8-s90-c9",
+      "route": "/games/counter",
+      "gameLevel": 12,
+      "rules": "g8-s90-c9",
+      "seed": "counter/g8-s90-c9"
+    },
+    {
+      "taskId": "math-slider/multiplication-4",
+      "route": "/games/math-slider",
+      "gameLevel": 12,
+      "rules": "multiplication-4",
+      "seed": "math-slider/multiplication-4"
+    },
+    {
+      "taskId": "counter/g8-s70-c9",
+      "route": "/games/counter",
+      "gameLevel": 13,
+      "rules": "g8-s70-c9",
+      "seed": "counter/g8-s70-c9"
+    },
+    {
+      "taskId": "math-slider/division-1",
+      "route": "/games/math-slider",
+      "gameLevel": 13,
+      "rules": "division-1",
+      "seed": "math-slider/division-1"
+    },
+    {
+      "taskId": "counter/g9-s80-c9",
+      "route": "/games/counter",
+      "gameLevel": 14,
+      "rules": "g9-s80-c9",
+      "seed": "counter/g9-s80-c9"
+    },
+    {
+      "taskId": "math-slider/division-2",
+      "route": "/games/math-slider",
+      "gameLevel": 14,
+      "rules": "division-2",
+      "seed": "math-slider/division-2"
+    },
+    {
+      "taskId": "counter/g9-s60-c9",
+      "route": "/games/counter",
+      "gameLevel": 15,
+      "rules": "g9-s60-c9",
+      "seed": "counter/g9-s60-c9"
+    },
+    {
+      "taskId": "math-slider/division-3",
+      "route": "/games/math-slider",
+      "gameLevel": 15,
+      "rules": "division-3",
+      "seed": "math-slider/division-3"
+    },
+    {
+      "taskId": "counter/g9-s56-c9",
+      "route": "/games/counter",
+      "gameLevel": 16,
+      "rules": "g9-s56-c9",
+      "seed": "counter/g9-s56-c9"
+    },
+    {
+      "taskId": "math-slider/division-4",
+      "route": "/games/math-slider",
+      "gameLevel": 16,
+      "rules": "division-4",
+      "seed": "math-slider/division-4"
+    },
+    {
+      "taskId": "counter/g9-s52-c9",
+      "route": "/games/counter",
+      "gameLevel": 17,
+      "rules": "g9-s52-c9",
+      "seed": "counter/g9-s52-c9"
+    },
+    {
+      "taskId": "math-slider/decimal-1",
+      "route": "/games/math-slider",
+      "gameLevel": 17,
+      "rules": "decimal-1",
+      "seed": "math-slider/decimal-1"
+    },
+    {
+      "taskId": "counter/g9-s48-c9",
+      "route": "/games/counter",
+      "gameLevel": 18,
+      "rules": "g9-s48-c9",
+      "seed": "counter/g9-s48-c9"
+    },
+    {
+      "taskId": "math-slider/decimal-2",
+      "route": "/games/math-slider",
+      "gameLevel": 18,
+      "rules": "decimal-2",
+      "seed": "math-slider/decimal-2"
+    },
+    {
+      "taskId": "counter/g9-s44-c9",
+      "route": "/games/counter",
+      "gameLevel": 19,
+      "rules": "g9-s44-c9",
+      "seed": "counter/g9-s44-c9"
+    },
+    {
+      "taskId": "math-slider/decimal-3",
+      "route": "/games/math-slider",
+      "gameLevel": 19,
+      "rules": "decimal-3",
+      "seed": "math-slider/decimal-3"
+    },
+    {
+      "taskId": "counter/g9-s40-c9",
+      "route": "/games/counter",
+      "gameLevel": 20,
+      "rules": "g9-s40-c9",
+      "seed": "counter/g9-s40-c9"
+    },
+    {
+      "taskId": "math-slider/decimal-4",
+      "route": "/games/math-slider",
+      "gameLevel": 20,
+      "rules": "decimal-4",
+      "seed": "math-slider/decimal-4"
+    },
+    {
+      "taskId": "math-slider/square-1",
+      "route": "/games/math-slider",
+      "gameLevel": 21,
+      "rules": "square-1",
+      "seed": "math-slider/square-1"
+    },
+    {
+      "taskId": "math-slider/square-2",
+      "route": "/games/math-slider",
+      "gameLevel": 22,
+      "rules": "square-2",
+      "seed": "math-slider/square-2"
+    },
+    {
+      "taskId": "math-slider/square-3",
+      "route": "/games/math-slider",
+      "gameLevel": 23,
+      "rules": "square-3",
+      "seed": "math-slider/square-3"
+    },
+    {
+      "taskId": "math-slider/square-4",
+      "route": "/games/math-slider",
+      "gameLevel": 24,
+      "rules": "square-4",
+      "seed": "math-slider/square-4"
+    },
+    {
+      "taskId": "math-slider/percent-1",
+      "route": "/games/math-slider",
+      "gameLevel": 25,
+      "rules": "percent-1",
+      "seed": "math-slider/percent-1"
+    },
+    {
+      "taskId": "math-slider/percent-2",
+      "route": "/games/math-slider",
+      "gameLevel": 26,
+      "rules": "percent-2",
+      "seed": "math-slider/percent-2"
+    },
+    {
+      "taskId": "math-slider/percent-3",
+      "route": "/games/math-slider",
+      "gameLevel": 27,
+      "rules": "percent-3",
+      "seed": "math-slider/percent-3"
+    },
+    {
+      "taskId": "math-slider/percent-4",
+      "route": "/games/math-slider",
+      "gameLevel": 28,
+      "rules": "percent-4",
+      "seed": "math-slider/percent-4"
+    },
+    {
+      "taskId": "math-slider/discount-1",
+      "route": "/games/math-slider",
+      "gameLevel": 29,
+      "rules": "discount-1",
+      "seed": "math-slider/discount-1"
+    },
+    {
+      "taskId": "math-slider/discount-2",
+      "route": "/games/math-slider",
+      "gameLevel": 30,
+      "rules": "discount-2",
+      "seed": "math-slider/discount-2"
+    },
+    {
+      "taskId": "math-slider/discount-3",
+      "route": "/games/math-slider",
+      "gameLevel": 31,
+      "rules": "discount-3",
+      "seed": "math-slider/discount-3"
+    },
+    {
+      "taskId": "math-slider/discount-4",
+      "route": "/games/math-slider",
+      "gameLevel": 32,
+      "rules": "discount-4",
+      "seed": "math-slider/discount-4"
+    },
+    {
+      "taskId": "math-slider/proportion-1",
+      "route": "/games/math-slider",
+      "gameLevel": 33,
+      "rules": "proportion-1",
+      "seed": "math-slider/proportion-1"
+    },
+    {
+      "taskId": "math-slider/proportion-2",
+      "route": "/games/math-slider",
+      "gameLevel": 34,
+      "rules": "proportion-2",
+      "seed": "math-slider/proportion-2"
+    },
+    {
+      "taskId": "math-slider/proportion-3",
+      "route": "/games/math-slider",
+      "gameLevel": 35,
+      "rules": "proportion-3",
+      "seed": "math-slider/proportion-3"
+    },
+    {
+      "taskId": "math-slider/proportion-4",
+      "route": "/games/math-slider",
+      "gameLevel": 36,
+      "rules": "proportion-4",
+      "seed": "math-slider/proportion-4"
+    },
+    {
+      "taskId": "math-slider/cube-nested-1",
+      "route": "/games/math-slider",
+      "gameLevel": 37,
+      "rules": "cube-nested-1",
+      "seed": "math-slider/cube-nested-1"
+    },
+    {
+      "taskId": "math-slider/cube-nested-2",
+      "route": "/games/math-slider",
+      "gameLevel": 38,
+      "rules": "cube-nested-2",
+      "seed": "math-slider/cube-nested-2"
+    },
+    {
+      "taskId": "math-slider/cube-nested-3",
+      "route": "/games/math-slider",
+      "gameLevel": 39,
+      "rules": "cube-nested-3",
+      "seed": "math-slider/cube-nested-3"
+    },
+    {
+      "taskId": "math-slider/cube-nested-4",
+      "route": "/games/math-slider",
+      "gameLevel": 40,
+      "rules": "cube-nested-4",
+      "seed": "math-slider/cube-nested-4"
+    },
+    {
+      "taskId": "math-slider/linear-equation-1",
+      "route": "/games/math-slider",
+      "gameLevel": 41,
+      "rules": "linear-equation-1",
+      "seed": "math-slider/linear-equation-1"
+    },
+    {
+      "taskId": "math-slider/linear-equation-2",
+      "route": "/games/math-slider",
+      "gameLevel": 42,
+      "rules": "linear-equation-2",
+      "seed": "math-slider/linear-equation-2"
+    },
+    {
+      "taskId": "math-slider/linear-equation-3",
+      "route": "/games/math-slider",
+      "gameLevel": 43,
+      "rules": "linear-equation-3",
+      "seed": "math-slider/linear-equation-3"
+    },
+    {
+      "taskId": "math-slider/linear-equation-4",
+      "route": "/games/math-slider",
+      "gameLevel": 44,
+      "rules": "linear-equation-4",
+      "seed": "math-slider/linear-equation-4"
+    },
+    {
+      "taskId": "math-slider/root-estimation-1",
+      "route": "/games/math-slider",
+      "gameLevel": 45,
+      "rules": "root-estimation-1",
+      "seed": "math-slider/root-estimation-1"
+    },
+    {
+      "taskId": "math-slider/root-estimation-2",
+      "route": "/games/math-slider",
+      "gameLevel": 46,
+      "rules": "root-estimation-2",
+      "seed": "math-slider/root-estimation-2"
+    },
+    {
+      "taskId": "math-slider/root-estimation-3",
+      "route": "/games/math-slider",
+      "gameLevel": 47,
+      "rules": "root-estimation-3",
+      "seed": "math-slider/root-estimation-3"
+    },
+    {
+      "taskId": "math-slider/root-estimation-4",
+      "route": "/games/math-slider",
+      "gameLevel": 48,
+      "rules": "root-estimation-4",
+      "seed": "math-slider/root-estimation-4"
+    },
+    {
+      "taskId": "math-slider/quad-equation-1",
+      "route": "/games/math-slider",
+      "gameLevel": 49,
+      "rules": "quad-equation-1",
+      "seed": "math-slider/quad-equation-1"
+    },
+    {
+      "taskId": "math-slider/quad-equation-2",
+      "route": "/games/math-slider",
+      "gameLevel": 50,
+      "rules": "quad-equation-2",
+      "seed": "math-slider/quad-equation-2"
+    },
+    {
+      "taskId": "math-slider/quad-equation-3",
+      "route": "/games/math-slider",
+      "gameLevel": 51,
+      "rules": "quad-equation-3",
+      "seed": "math-slider/quad-equation-3"
+    },
+    {
+      "taskId": "math-slider/quad-equation-4",
+      "route": "/games/math-slider",
+      "gameLevel": 52,
+      "rules": "quad-equation-4",
+      "seed": "math-slider/quad-equation-4"
+    }
+  ]
+}

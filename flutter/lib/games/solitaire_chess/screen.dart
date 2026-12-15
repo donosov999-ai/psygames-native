@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
+import '../chess_common/trail_tape.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
@@ -71,7 +73,9 @@ class SolitaireChessScreen extends StatefulWidget {
 
 enum _Phase { config, playing, done }
 
-class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
+class _SolitaireChessScreenState extends State<SolitaireChessScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<SolitaireChessScreen> {
+  ChessTrailTape? _tape;
   late final _answerFeedback = AnswerFeedback(widget.state);
   late final LevelLadder _ladder = LevelLadder(
     gameId: 'solitaire_chess',
@@ -97,6 +101,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _sessionLaunch = SessionLaunch.capture();
     _boot();
   }
@@ -107,7 +112,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
       final corpus = widget.corpus ?? await SolitaireCorpus.load();
       if (!mounted) return;
       setState(() => _corpus = corpus);
-      if (GamePreset.autostart) _start();
+      if (GamePreset.autostart) _start(restore: true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = "${L.t('solitaireChess')}: $e");
@@ -116,6 +121,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _ticker?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
@@ -127,15 +133,17 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
     return widget.seed ?? wallMs % 100000 + _starts;
   }
 
-  void _start() {
+  void _start({bool restore = false}) {
     final corpus = _corpus;
     if (corpus == null) return;
     final level = _ladder.level;
+    _tape = hasAuthoredAttempt ? ChessTrailTape(_now) : null;
     final deck = solitaireDeckFor(corpus, level, seed: _seed(level));
     _starts++;
     if (deck.isEmpty) return;
     setState(() {
-      _run = SolitaireRun(level: level, deck: deck, now: _now);
+      _run = SolitaireRun(level: level, deck: deck, now: _tape?.now ?? _now);
+      if (restore) _restoreTape(_run!);
       _runLevel = level;
       _phase = _Phase.playing;
     });
@@ -143,9 +151,26 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
     _ticker = gameInterval(const Duration(milliseconds: 100), _tick);
   }
 
-  void _move(SolitaireRun run, VoidCallback action) {
+  @override
+  Map<String, Object?>? authoredSnapshot() =>
+      _phase == _Phase.playing && _run?.finished == false ? _tape?.snapshot() : null;
+
+  void _restoreTape(SolitaireRun run) {
+    _tape?.restore(savedAuthoredAttempt, (name, value) {
+      if (name == 'tick') run.tick();
+      if (name == 'hint') run.takeHint();
+      if (name == 'tap' && value is int && value >= 0 && value < 64) run.tap(value);
+      if (name == 'restart') run.restart();
+    });
+  }
+
+  void _move(SolitaireRun run, VoidCallback action, [String? name, Object? value]) {
     final before = run.verdict;
     setState(action);
+    if (name != null) {
+      _tape?.record(name, value);
+      saveAuthoredAttempt();
+    }
     final verdict = run.verdict;
     if (before == null && verdict != null) {
       final right = verdict == SolitaireVerdict.solved;
@@ -157,8 +182,14 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
     if (!mounted) return;
     final run = _run;
     if (run == null) return;
+    final before = (run.step, run.verdict, run.finished);
     run.tick();
+    if (before != (run.step, run.verdict, run.finished)) {
+      _tape?.record('tick');
+      saveAuthoredAttempt();
+    }
     if (run.finished) {
+      clearAuthoredAttempt();
       _ticker?.cancel();
       _complete(run.result!);
       return;
@@ -387,7 +418,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
           key: const Key('sol-hint'),
           icon: Icons.lightbulb_outline,
           label: L.t('btn_hint'),
-          onPressed: run.verdict == null && run.secondsLeft <= solitaireSeconds / 2 && !(run.hinted) ? () => setState(run.takeHint) : null,
+          onPressed: run.verdict == null && run.secondsLeft <= solitaireSeconds / 2 && !(run.hinted) ? () => _move(run, run.takeHint, 'hint') : null,
         ),
       ]);
 
@@ -440,7 +471,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
               board: run.board,
               side: side,
               keyPrefix: 'sol',
-              onTapSquare: (i) => _move(run, () => run.tap(i)),
+              onTapSquare: (i) => _move(run, () => run.tap(i), 'tap', i),
               selected: run.selected,
               targets: run.targets.toSet(),
               hinted: run.hintSquare,
@@ -460,7 +491,7 @@ class _SolitaireChessScreenState extends State<SolitaireChessScreen> {
                 if (verdict == SolitaireVerdict.stuck)
                   FilledButton.icon(
                     key: const Key('sol-restart'),
-                    onPressed: () => setState(run.restart),
+                    onPressed: () => _move(run, run.restart, 'restart'),
                     icon: const Icon(Icons.refresh),
                     label: Text(L.t('restart')),
                     style: FilledButton.styleFrom(

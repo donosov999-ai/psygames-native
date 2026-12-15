@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/mental_rotation/screen.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/lesson.dart';
@@ -21,6 +22,7 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _id = 'tatham/Slant/12x10dh#36';
+const _nextId = 'mental-rotation/same-09';
 const _mode = 'Slant';
 const _profile = 'tatham-trail';
 const _personalSave = 'psygames_resume_puzzles_native_puzzles_slant_$_profile';
@@ -255,6 +257,14 @@ void main() {
     expect(state.get(_personalSave), personalRaw);
     expect(state.get(_personalLevel), '1');
     expect(state.get(_personalStars), '{"1":2}');
+
+    final next = find.byType(MentalRotationScreen);
+    await _pumpUntil(tester, next);
+    expect(SpatialTrailProgress.read(state, _profile).current, _nextId);
+    expect(tester.widget<MentalRotationScreen>(next).fixedTask?.id, _nextId);
+    Navigator.of(tester.element(next)).pop();
+    await _pumpUntil(tester, resume);
+    expect(SpatialTrailProgress.read(state, _profile).current, _nextId);
 
     home.value = 'personal';
     await _pumpUntil(tester, _board);

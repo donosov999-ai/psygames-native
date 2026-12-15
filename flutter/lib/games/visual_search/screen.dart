@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
@@ -53,7 +55,8 @@ class VisualSearchScreen extends StatefulWidget {
 
 enum _Phase { playing, wrong, right, result }
 
-class _VisualSearchScreenState extends State<VisualSearchScreen> {
+class _VisualSearchScreenState extends State<VisualSearchScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<VisualSearchScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   static const _rightDelay = Duration(milliseconds: 500);
   static const _wrongDelay = Duration(milliseconds: 450);
@@ -83,11 +86,15 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   bool _ready = false;
   _Phase _phase = _Phase.playing;
   double _side = 0;
-  Timer? _next;
+  GameTimer? _next;
+  Set<int>? _restoredFound;
+  bool _ending = false;
+  String get _authorId => GamePreset.str('trailTask');
 
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _rng = widget.rnd ?? math.Random().nextDouble;
     _ladder = LevelLadder(
       gameId: 'visual_search',
@@ -99,6 +106,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _next?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
@@ -108,12 +116,12 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      _reset();
+      _reset(restore: true);
       _ready = true;
     });
   }
 
-  void _reset() {
+  void _reset({bool restore = false}) {
     // Новая партия — снова зачётная. Отметку «разбор смотрели» ставит плеер, а
     // снимать её обязана новая раздача (договор shell/lesson.dart): без этого
     // один открытый разбор навсегда выключал бы рост уровня — отметка общая.
@@ -126,6 +134,9 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
     _countedWin = false;
     _run += 1;
     _phase = _Phase.playing;
+    _ending = false;
+    _restoredFound = null;
+    if (hasAuthoredAttempt) _rng = createRng(_authorId);
     // С 32-го раундов в среднем больше (ось без предела, model.dart). Шаг зарядки — прежняя
     // длина: пресет лестницу не двигает, а бюджет шага рассчитан на неё.
     // Раундов — из адреса (`?trials=`), как веб (`visual-search.tsx:242`, читает всегда); иначе — свои.
@@ -133,6 +144,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
     _trials = math.max(1, GamePreset.num('trials', widget.trials)) +
         (GamePreset.isPreset ? 0 : vsDrawExtraTrials(_ladder.level, _rng));
     _newRound(1);
+    if (restore) _restoreAttempt();
   }
 
   void _newRound(int r) {
@@ -140,7 +152,8 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
     _cfg = vsLevelParams(_ladder.level, r);
     _found = 0;
     _phase = _Phase.playing;
-    _target = vsPickTarget(_cfg.conjunction, vsPaletteFor(_ladder.level), _rng);
+    _target = vsPickTarget(_cfg.conjunction, vsPaletteFor(_ladder.level),
+        hasAuthoredAttempt ? createRng('$_authorId/target/$r') : _rng);
     _items = const []; // доска раздаётся, когда известна сторона поля
   }
 
@@ -152,8 +165,61 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   /// на 360×640, L12 предмет торчал из поля на 1,24 точки — а обрезать его нельзя,
   /// целью может оказаться именно он, и нажать стало бы не по чему.
   void _deal(double side) {
+    final previous = _restoredFound ?? {
+      for (final (i, item) in _items.indexed)
+        if (item.found) i,
+    };
     _side = side;
-    _items = _searchItems(_ladder.level, _cfg, _target, side, _rng);
+    if (hasAuthoredAttempt) {
+      const logicalSide = 320.0;
+      final scale = math.max(vsItemSize, side - vsItemSize) / (logicalSide - vsItemSize);
+      final items = _searchItems(_ladder.level, _cfg, _target, logicalSide,
+          createRng('$_authorId/board/$_round'));
+      _items = [
+        for (final (i, item) in items.indexed)
+          VsItem(x: item.x * scale, y: item.y * scale, rot: item.rot,
+              isTarget: item.isTarget, shape: item.shape, color: item.color,
+              decoy: item.decoy, found: item.isTarget && previous.contains(i)),
+      ];
+      _found = _items.where((item) => item.found).length;
+    } else {
+      _items = _searchItems(_ladder.level, _cfg, _target, side, _rng);
+    }
+    _restoredFound = null;
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() =>
+      !_ready || _ending || _phase == _Phase.result ? null : {
+    'round': _round, 'hits': _hits, 'errors': _errors, 'phase': _phase.name,
+    'found': (_restoredFound ?? {
+      for (final (i, item) in _items.indexed) if (item.found) i,
+    }).toList(), 'gap': ?_next?.remainingMs,
+  };
+
+  void _restoreAttempt() {
+    final saved = savedAuthoredAttempt;
+    if (saved == null) return;
+    final round = saved['round'], hits = saved['hits'], errors = saved['errors'];
+    final phase = _Phase.values.asNameMap()[saved['phase']];
+    final found = saved['found'];
+    if (round is! int || round < 1 || round > _trials ||
+        hits is! int || hits < 0 || hits > round || errors is! int || errors < 0 ||
+        phase == null || phase == _Phase.result ||
+        found is! List || found.any((i) => i is! int || i < 0)) {
+      return;
+    }
+    _newRound(round);
+    _hits = hits;
+    _errors = errors;
+    _phase = phase;
+    _restoredFound = found.cast<int>().toSet();
+    final gap = saved['gap'];
+    if (phase == _Phase.right) {
+      _next = gameTimeout(Duration(milliseconds: gap is int ? gap.clamp(0, 500) : 500), _advance);
+    } else if (phase == _Phase.wrong) {
+      _armWrong(Duration(milliseconds: gap is int ? gap.clamp(0, 450) : 450));
+    }
   }
 
   void _pick(int index) {
@@ -172,8 +238,9 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
           _phase = _Phase.right;
         });
         _next?.cancel();
-        _next = Timer(_rightDelay, _advance);
+        _next = gameTimeout(_rightDelay, _advance);
       }
+      saveAuthoredAttempt();
       return;
     }
     // Промах — в том числе по ПРИМАНКЕ: она выглядит как цель, и отличить её
@@ -184,15 +251,22 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
       _phase = _Phase.wrong;
     });
     _next?.cancel();
-    _next = Timer(_wrongDelay, () {
+    _armWrong(_wrongDelay);
+    saveAuthoredAttempt();
+  }
+
+  void _armWrong(Duration delay) {
+    _next = gameTimeout(delay, () {
       if (!mounted) return;
       setState(() => _phase = _Phase.playing);
+      saveAuthoredAttempt();
     });
   }
 
   Future<void> _advance() async {
     if (!mounted) return;
     if (_round >= _trials) {
+      _ending = true;
       final run = _run;
       final passed = _errors <= vsErrorsAllowed;
       _levelPlayed = _ladder.level;
@@ -208,6 +282,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
         await _ladder.fail();
       }
       if (!mounted || _run != run) return;
+      clearAuthoredAttempt();
       setState(() {
         _won = passed;
         _countedWin = counted;
@@ -217,6 +292,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
       return;
     }
     setState(() => _newRound(_round + 1));
+    saveAuthoredAttempt();
   }
 
   /// РАЗБОР ПОКАЗЫВАЕТ СТИМУЛ ТЕМ ЖЕ ВИДЖЕТОМ, ЧТО РИСУЕТ ПАРТИЯ.

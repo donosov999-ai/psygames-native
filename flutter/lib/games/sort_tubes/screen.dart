@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -62,7 +63,8 @@ class _Snapshot {
   final int errors;
 }
 
-class _SortTubesScreenState extends State<SortTubesScreen> {
+class _SortTubesScreenState extends State<SortTubesScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<SortTubesScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   /// 🔴 СЛЕДУЮЩИЙ УРОВЕНЬ ЕДЕТ САМ (Денис 24.09.2026: «не переходит на
   /// следующий уровень сам»).
@@ -107,12 +109,14 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _ladder = LevelLadder(gameId: widget.gameId, store: SharedLevelStore(widget.state));
     _boot();
   }
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _cancelNext();
     // ⚠️ Открытый таймер после ухода с экрана валит весь прогон проб молча —
     // записано в памяти раздела отдельным уроком.
@@ -129,6 +133,7 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
       _palette = assets.palette;
       _set = assets.bank;
       _start(_set!.byLevel(_ladder.level));
+      _restoreAttempt();
     });
   }
 
@@ -147,6 +152,48 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
     _won = false;
     _refusal = null;
     _history.clear();
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() => _field == null || _won ? null : {
+    'field': _encodeTube(_Snapshot(_field!, _hidden, _moves, _errors)),
+    'history': _history.map(_encodeTube).toList(),
+    'selected': ?_sel,
+  };
+
+  Map<String, Object?> _encodeTube(_Snapshot s) => {
+    'board': s.field.toJson(), 'hidden': s.hidden.toList(),
+    'moves': s.moves, 'errors': s.errors,
+  };
+
+  _Snapshot _decodeTube(Object? raw) {
+    final data = raw as Map;
+    final field = TubeField.fromJson((data['board'] as Map).cast<String, dynamic>());
+    final moves = data['moves'] as int, errors = data['errors'] as int;
+    if (moves < 0 || errors < 0 ||
+        field.tubes.indexed.any((e) => e.$2.length > field.capOf(e.$1))) {
+      throw const FormatException('Invalid tube checkpoint');
+    }
+    return _Snapshot(field, (data['hidden'] as List).cast<int>().toSet(), moves, errors);
+  }
+
+  void _restoreAttempt() {
+    final data = savedAuthoredAttempt;
+    if (data == null) return;
+    try {
+      final s = _decodeTube(data['field']);
+      final history = (data['history'] as List).map(_decodeTube).toList();
+      if (history.length != s.moves || s.field.isSolved) return;
+      _field = s.field;
+      _history.addAll(history);
+      _hidden = s.hidden;
+      _moves = s.moves;
+      _errors = s.errors;
+      final sel = data['selected'];
+      if (sel is int && sel >= 0 && sel < s.field.length) _sel = sel;
+    } on Object {
+      clearAuthoredAttempt();
+    }
   }
 
   /// «Заново» возвращает ТУ ЖЕ доску, а не раздаёт новую.
@@ -170,6 +217,7 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
       // Undo may review the same board; only _start creates a fresh claim.
       final counted = await (_resultFuture ??= _ladder.win());
       if (!mounted || deal != _deal || !_won) return;
+      clearAuthoredAttempt();
       final mayContinue = await LevelResult.presentSavedBoardWin(
         context, _ladder, counted: counted, score: _moveScore,
       );
@@ -225,6 +273,7 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
       unawaited(_answerFeedback.show('board', null, right: false));
       _errors += 1;
       _showRefusal(refusalReason(field, from, to));
+      saveAuthoredAttempt();
       return;
     }
     _history.add(_Snapshot(field.copyWith(), {..._hidden}, _moves, _errors));
@@ -240,6 +289,7 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
       _won = true;
       _scheduleNext();
     }
+    saveAuthoredAttempt();
   }
 
   /// Ключи скрытых слоёв после отъезда: номера сосудов СЪЕЗЖАЮТ.
@@ -278,6 +328,7 @@ class _SortTubesScreenState extends State<SortTubesScreen> {
       _won = false;
       _refusal = null;
     });
+    saveAuthoredAttempt();
   }
 
   /// Высота строки причины. Постоянная: см. разбор в `field`.

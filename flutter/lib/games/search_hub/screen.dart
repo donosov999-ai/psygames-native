@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../authored_trails/registry.dart';
 import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
 import 'groups.dart';
@@ -24,6 +25,7 @@ class SearchHubScreen extends StatelessWidget {
   Widget build(BuildContext context) => HubScreen(
     state: state,
     hubRoute: '/games/search-hub',
+    pinnedTrail: HubTrailKind.search.previewCard,
     icon: Icons.search,
     gradient: const [Color(0xFFF59E0B), Color(0xFFEF4444)],
     isNative: isNative,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/game_preset.dart';
@@ -38,11 +39,13 @@ class TowerLondonScreen extends StatefulWidget {
   State<TowerLondonScreen> createState() => _TowerLondonScreenState();
 }
 
-class _TowerLondonScreenState extends State<TowerLondonScreen> {
+class _TowerLondonScreenState extends State<TowerLondonScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<TowerLondonScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -70,6 +73,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _ladder = LevelLadder(gameId: 'tower_london', store: SharedLevelStore(widget.state));
     _boot();
   }
@@ -81,6 +85,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
     setState(() {
       _set = bank;
       _startGame();
+      _restoreAttempt();
     });
   }
 
@@ -141,11 +146,55 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
     setState(_startGame);
   }
 
+  @override
+  Map<String, Object?>? authoredSnapshot() => _state == null || _done ? null : {
+    'round': _round, 'extra': _extra, 'errors': _errors, 'board': _state!.pegs,
+    'history': [for (final s in _history) s.pegs],
+    'selected': ?_sel,
+  };
+
+  void _restoreAttempt() {
+    final data = savedAuthoredAttempt;
+    final level = _level;
+    if (data == null || level == null) return;
+    try {
+      final round = data['round'] as int;
+      final extra = data['extra'] as int, errors = data['errors'] as int;
+      if (round < 1 || round > _rounds || extra < 0 || errors < 0) return;
+      final puzzle = level.puzzles[(round - 1) % level.puzzles.length];
+      TolState decode(Object? raw) {
+        final s = TolState.fromJson(raw as List, puzzle.start.caps);
+        if (s.pegs.length != s.caps.length ||
+            s.pegs.indexed.any((e) => e.$2.length > s.caps[e.$1]) ||
+            ((s.pegs.expand((p) => p).toList()..sort()).join() !=
+             (puzzle.start.pegs.expand((p) => p).toList()..sort()).join())) {
+          throw const FormatException('Invalid Tower checkpoint');
+        }
+        return s;
+      }
+      final board = decode(data['board']);
+      final history = (data['history'] as List).map(decode).toList();
+      if (board.key == puzzle.goal.key) return;
+      _round = round;
+      _extra = extra;
+      _errors = errors;
+      _puzzle = puzzle;
+      _state = board;
+      _moves = history.length;
+      _history.addAll(history);
+      final sel = data['selected'];
+      if (sel is int && sel >= 0 && sel < board.pegs.length) _sel = sel;
+    } on Object {
+      clearAuthoredAttempt();
+    }
+  }
+
   Future<void> _finish() async {
     final attempt = _attempt;
     final rounds = _rounds;
     _passed = tolPassed(_extra, rounds);
     _done = true;
+    clearAuthoredAttempt();
     // Провал опускает уровень только на третий подряд — так работает общая
     // лестница; один промах ничего не стоит.
     var counted = false;
@@ -188,6 +237,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
       // Ход запрещён вместимостью стержня — это ошибка, и она идёт в счёт.
       unawaited(_answerFeedback.show('board', null, right: false));
       _errors += 1;
+      saveAuthoredAttempt();
       return;
     }
     unawaited(_answerFeedback.show('board', 'board'));
@@ -204,6 +254,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
         _startRound();
       }
     }
+    saveAuthoredAttempt();
   }
 
   void _undo() {
@@ -214,6 +265,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen> {
       _moves = _moves > 0 ? _moves - 1 : 0;
       _sel = null;
     });
+    saveAuthoredAttempt();
   }
 
   /*

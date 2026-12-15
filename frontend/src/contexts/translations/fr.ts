@@ -1,6 +1,11 @@
 // AUTO-GENERATED translation overlay (fr). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать.
 const t: Record<string, string> = {
+  "outcomeAllLevelsComplete": "Tous les niveaux terminés",
+  "authoredCountingTrail": "Parcours de calcul",
+  "authoredSearchTrail": "Parcours de recherche visuelle",
+  "authoredChessTrail": "Parcours d’échecs",
+  "authoredSortingTrail": "Parcours de tri",
   "languageTrailLoadError": "Impossible d’ouvrir le parcours.",
   "languageTrailMarket": "Marché",
   "languageTrailResume": "Continuer",

@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
+import '../../shell/trail_checkpoint.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -165,7 +167,8 @@ class ChessBlindScreen extends StatefulWidget {
   State<ChessBlindScreen> createState() => _ChessBlindScreenState();
 }
 
-class _ChessBlindScreenState extends State<ChessBlindScreen> {
+class _ChessBlindScreenState extends State<ChessBlindScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<ChessBlindScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late final LevelLadder _ladder = LevelLadder(
     gameId: 'chess_blind',
@@ -204,6 +207,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _boot();
   }
 
@@ -217,7 +221,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
         _openSeries(replace: true);
         return;
       }
-      if (GamePreset.autostart) _start();
+      if (GamePreset.autostart) _start(restore: true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = "${L.t('chessBlind')}: $e");
@@ -226,6 +230,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _ticker?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
@@ -243,7 +248,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
     replace ? nav.pushReplacement(route) : nav.push(route);
   }
 
-  void _start() {
+  void _start({bool restore = false}) {
     final corpus = _corpus;
     if (corpus == null) return;
     if (showPersonalGameHome(_stage == _Stage.config)) {
@@ -255,7 +260,9 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
     final game = ChessBlindGame.start(
       level: level,
       corpus: corpus,
-      random: widget.random,
+      random: hasAuthoredAttempt
+          ? Random(TrailCheckpoint.seedForTask(GamePreset.str('trailTask')))
+          : widget.random,
     );
     _pausedTotal = 0;
     _pausedSince = null;
@@ -273,9 +280,59 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
       _hlTo = null;
       _reveal = null;
       _completing = false;
+      if (restore) _restoreAttempt(game);
     });
     _ticker?.cancel();
     _ticker = gameInterval(const Duration(milliseconds: 50), _tick);
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() {
+    final game = _game;
+    if (game == null || _stage != _Stage.play || _completing) return null;
+    final now = _now();
+    final reveal = _reveal;
+    return {
+      'game': game.checkpoint(), 'elapsed': now - _startedAt, 'phaseMs': now - _phaseStart,
+      'shown': _shownMoves, 'number': _moveNum, 'from': ?_hlFrom, 'to': ?_hlTo,
+      if (reveal != null) 'reveal': {
+        'question': game.questions.indexOf(reveal.question), 'right': reveal.right,
+        'remaining': max(0, reveal.until - now), 'wrong': ?reveal.wrongSq,
+        if (reveal.picked case final picked?) 'picked': [picked.type, picked.white],
+      },
+    };
+  }
+
+  void _restoreAttempt(ChessBlindGame game) {
+    final data = savedAuthoredAttempt;
+    if (data == null) return;
+    final elapsed = data['elapsed'], phaseMs = data['phaseMs'];
+    final model = data['game'];
+    if (elapsed is! int || phaseMs is! int || phaseMs < 0 || elapsed < phaseMs ||
+        model is! Map || !game.restoreCheckpoint(model.cast<String, Object?>())) {
+      return;
+    }
+    final now = _now();
+    _startedAt = now - elapsed;
+    _phaseStart = now - phaseMs;
+    _shownMoves = (data['shown'] as int? ?? 0).clamp(0, game.moves.length);
+    _moveNum = (data['number'] as int? ?? 0).clamp(0, game.moves.length);
+    _hlFrom = data['from'] is int ? data['from'] as int : null;
+    _hlTo = data['to'] is int ? data['to'] as int : null;
+    if (data['reveal'] case final Map v) {
+      final i = v['question'], remaining = v['remaining'];
+      final picked = v['picked'];
+      if (i is int && i >= 0 && i < game.questions.length && remaining is int) {
+        _reveal = _Reveal(
+          question: game.questions[i], right: v['right'] == true,
+          until: now + remaining.clamp(0, 4000),
+          wrongSq: v['wrong'] is int ? v['wrong'] as int : null,
+          picked: picked is List && picked.length == 2 && picked[0] is String && picked[1] is bool
+              ? (type: picked[0] as String, white: picked[1] as bool)
+              : null,
+        );
+      }
+    }
   }
 
   void _tick() {
@@ -294,6 +351,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
     if (g == null || _stage != _Stage.play) return;
     final now = _now();
     final t = now - _phaseStart;
+    final phaseBefore = g.phase;
     switch (g.phase) {
       case ChessBlindPhase.expose:
         if (t >= g.params.exposeSec * 1000) {
@@ -337,6 +395,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
           return;
         }
     }
+    if (phaseBefore != g.phase) saveAuthoredAttempt();
     setState(() {});
   }
 
@@ -353,6 +412,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
     if (g == null || _reveal != null) return;
     if (g.params.quizType == PuzzleQuizType.pick) {
       setState(() => g.select(sq));
+      saveAuthoredAttempt();
       return;
     }
     final q = g.current;
@@ -367,6 +427,7 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
         wrongSq: ok ? null : sq,
       );
     });
+    saveAuthoredAttempt();
   }
 
   void _pick(Combo c) {
@@ -384,10 +445,12 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
         until: _now() + (ok ? revealPickRightMs : revealPickWrongMs),
       );
     });
+    saveAuthoredAttempt();
   }
 
   Future<void> _complete(ChessBlindGame g) async {
     _ticker?.cancel();
+    clearAuthoredAttempt();
     final seconds = ((_now() - _startedAt) / 1000).round();
     final score = g.right * 150 - g.errors * 50;
     final details = <String, Object?>{
@@ -822,7 +885,10 @@ class _ChessBlindScreenState extends State<ChessBlindScreen> {
     if (e == null) return const SizedBox.shrink();
     Widget button(bool yes) => FilledButton(
       key: Key(yes ? 'cb-interf-yes' : 'cb-interf-no'),
-      onPressed: () => setState(() => g.answerExample(yes)),
+      onPressed: () {
+        setState(() => g.answerExample(yes));
+        saveAuthoredAttempt();
+      },
       style: FilledButton.styleFrom(
         minimumSize: const Size(96, 56),
         backgroundColor: yes

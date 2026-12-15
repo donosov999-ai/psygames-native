@@ -164,6 +164,13 @@ jobs:
         run: |
           dart tool/sync_picture_pairs_progression.dart --check
           dart tool/sync_span_trail.dart --check
+      - name: Check the four authored hub trail manifests
+        run: |
+          dart tool/sync_counting_trail.dart --check
+          dart tool/sync_search_trail.dart --check
+          node tool/sync-sorting-trail.mjs --check
+          bash tool/sync_chess_trail.sh --check
+          flutter test --no-pub --dart-define=PSYGAMES_HUB_TRAILS_PREVIEW=true test/authored_hub_trail_test.dart
       - name: Анализатор — чисто
         run: flutter analyze
       - name: Тропы — общий итог, диктор и переход

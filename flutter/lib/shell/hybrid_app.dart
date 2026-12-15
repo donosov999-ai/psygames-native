@@ -87,6 +87,7 @@ import '../games/counter/screen.dart';
 import '../games/sum_mixed/screen.dart';
 import '../games/find_differences/screen.dart';
 import '../games/counting_hub/screen.dart';
+import '../games/authored_trails/registry.dart';
 import '../games/search_hub/screen.dart';
 import '../games/span_hub/screen.dart';
 import '../games/visual_search/screen.dart';
@@ -239,6 +240,8 @@ class HybridApp extends StatefulWidget {
 
   /// Игра перенесена → строится нативно. Ключ — путь маршрута веб-сборки.
   static Map<String, Widget Function(SharedState)> get native => {
+        if (hubTrailsPreview)
+          for (final trail in HubTrailKind.values) trail.route: trail.screen,
         /*
          * 🔴 АНАГРАММЫ — ЧЕТЫРЕ РАЗНЫЕ ИГРЫ ЗА ОДНИМ АДРЕСОМ, и каждая получает
          * свой ключ. Голый `/games/anagrams` ведёт на классику: это режим по

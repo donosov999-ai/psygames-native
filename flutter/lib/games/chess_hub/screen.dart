@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../authored_trails/registry.dart';
 import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/warmup_bridge.dart';
@@ -33,6 +34,7 @@ HubScreen chessHubScreen({
 }) => HubScreen(
   state: state,
   hubRoute: '/games/chess-hub',
+  pinnedTrail: HubTrailKind.chess.previewCard,
   icon: Icons.grid_on_outlined,
   // Акцент раздела — тот же, что в вебе (АКЦЕНТ_ШАХМАТЫ), чтобы развилка
   // не сменила цвет на переезде.
