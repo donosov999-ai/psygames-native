@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../authored_trails/registry.dart';
 import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
 import 'groups.dart';
@@ -24,6 +25,7 @@ class CountingHubScreen extends StatelessWidget {
   Widget build(BuildContext context) => HubScreen(
     state: state,
     hubRoute: '/games/counting-hub',
+    pinnedTrail: HubTrailKind.counting.previewCard,
     icon: Icons.calculate_outlined,
     gradient: const [Color(0xFFFA709A), Color(0xFFFEE140)],
     isNative: isNative,

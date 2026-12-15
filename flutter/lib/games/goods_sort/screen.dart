@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
@@ -75,11 +76,12 @@ const Duration _lessonDeadline = Duration(milliseconds: 700);
 /// Снимок партии для отмены: ход необратим по частям — каскад троек, закрытие
 /// полок и приход из очереди случаются разом.
 class _Snapshot {
-  _Snapshot(this.board, this.obstacles, this.covered, this.frozenRow, this.moves, this.score, this.move);
+  _Snapshot(this.board, this.obstacles, this.covered, this.frozenRow, this.frozenType, this.moves, this.score, this.move);
   final GoodsBoard board;
   final List<Obstacle?> obstacles;
   final Set<String> covered;
   final int? frozenRow;
+  final int? frozenType;
   final int moves;
   final int score;
 
@@ -88,7 +90,8 @@ class _Snapshot {
   final GoodsMove move;
 }
 
-class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingObserver {
+class _GoodsSortScreenState extends State<GoodsSortScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<GoodsSortScreen> {
   final _motion = GoodsMotion();
   late final _answerFeedback = AnswerFeedback(widget.state);
   late GameEffectAudio _audio;
@@ -136,6 +139,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
     _background = state != AppLifecycleState.resumed;
     _syncEffects();
   }
@@ -193,6 +197,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     // Открытый таймер после ухода с экрана валит весь прогон проб молча.
     _cancelCommit();
     _releaseHoldListener();
@@ -210,6 +215,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _feedback = widget.feedback ?? GoodsFeedbackOptions();
     _activeEngine = _feedback.engine;
     _audio = GameEffectAudio(backend: _feedback.createBackend(), enabled: () => _soundEnabled,
@@ -217,7 +223,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       ..volume = _soundVolume;
     _feedback.addListener(_feedbackChanged);
     widget.state.writes.addListener(_preferencesChanged);
-    WidgetsBinding.instance.addObserver(this);
+    if (!hasAuthoredAttempt) WidgetsBinding.instance.addObserver(this);
     _releaseHoldListener = onGameHold((_) => _syncEffects());
     _ladder = LevelLadder(gameId: 'goods_sort', store: SharedLevelStore(widget.state));
     _boot();
@@ -260,6 +266,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       _setKey = key;
       _set = set;
       _start(set.byLevel(_ladder.level));
+      _restoreAttempt();
     });
   }
 
@@ -361,6 +368,74 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
     _history.clear();
   }
 
+  Map<String, Object?> _encodeGoods(_Snapshot s) {
+    final board = s.board;
+    return {
+      'cells': board.cells, 'caps': board.caps, 'jokers': ?board.jokers,
+      'ids': ?board.ids, 'col': ?board.col, 'back': ?board.back,
+      'queue': [for (final q in board.queue) {'cell': q.cell, 'cap': q.cap, 'joker': q.joker}],
+      'obstacles': [
+        for (final o in s.obstacles)
+          o == null ? null : {'kind': o.kind, 'movesLeft': o.movesLeft},
+      ],
+      'covered': s.covered.toList(), 'row': ?s.frozenRow, 'type': ?s.frozenType,
+      'moves': s.moves, 'score': s.score, 'from': s.move.from, 'to': s.move.to,
+    };
+  }
+
+  _Snapshot _decodeGoods(Object? raw) {
+    final v = raw as Map;
+    List<List<int>> rows(Object? list) => (list as List)
+        .map((r) => (r as List).cast<int>()).toList();
+    final board = GoodsBoard(
+      cells: rows(v['cells']), caps: (v['caps'] as List).cast<int>(),
+      jokers: (v['jokers'] as List?)?.cast<bool>(),
+      ids: (v['ids'] as List?)?.cast<int>(), col: (v['col'] as List?)?.cast<int>(),
+      back: v['back'] == null ? null : rows(v['back']),
+      queue: [
+        for (final q in v['queue'] as List)
+          Shelf.fromJson((q as Map).cast<String, dynamic>()),
+      ],
+    );
+    final obstacles = (v['obstacles'] as List).map(Obstacle.fromJson).toList();
+    final moves = v['moves'] as int, score = v['score'] as int;
+    if (moves < 0 || score < 0 || obstacles.length != board.cells.length ||
+        board.cells.indexed.any((e) => e.$2.length > board.caps[e.$1])) {
+      throw const FormatException('Invalid Goods checkpoint');
+    }
+    return _Snapshot(board, obstacles, (v['covered'] as List).cast<String>().toSet(),
+        v['row'] as int?, v['type'] as int?, moves, score,
+        (from: v['from'] as int, to: v['to'] as int));
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() => _board == null || _won || _lost ||
+      _resultFuture != null ? null : {
+    'board': _encodeGoods(_Snapshot(_board!, _obstacles, _covered,
+        _frozenRow, _frozenType, _moves, _score, (from: 0, to: 0))),
+    'history': _history.map(_encodeGoods).toList(),
+  };
+
+  void _restoreAttempt() {
+    final saved = savedAuthoredAttempt;
+    if (saved == null) return;
+    try {
+      final s = _decodeGoods(saved['board']);
+      final history = (saved['history'] as List).map(_decodeGoods).toList();
+      if (history.length != s.moves) return;
+      _board = s.board;
+      _obstacles = s.obstacles;
+      _covered = s.covered;
+      _frozenRow = s.frozenRow;
+      _frozenType = s.frozenType;
+      _moves = s.moves;
+      _score = s.score;
+      _history.addAll(history);
+    } on Object {
+      clearAuthoredAttempt();
+    }
+  }
+
   void _restart() {
     _ladder.restoreAttemptLevel(_playedLevel);
     setState(() => _start(_level!));
@@ -399,6 +474,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
   Future<bool> _recordResult(bool passed) {
     final recorded = _resultFuture;
     if (recorded != null) return recorded;
+    clearAuthoredAttempt();
     _recordedLoss = !passed;
     final level = _level!;
     final details = <String, Object?>{'moves': _moves, 'moveLimit': level.moveLimit};
@@ -505,6 +581,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       [..._obstacles],
       {..._covered},
       _frozenRow,
+      _frozenType,
       _moves,
       _score,
       (from: pick.cell, to: to),
@@ -539,6 +616,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       unawaited(_recordResult(false));
     }
     if (!animated) landed();
+    saveAuthoredAttempt();
   }
 
   // ⚠️ СОСЕДИ НИШИ ПЕРЕЕХАЛИ В `GoodsPlay.neighbours`: по ним снимается заслон,
@@ -556,6 +634,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       _obstacles = s.obstacles;
       _covered = s.covered;
       _frozenRow = s.frozenRow;
+      _frozenType = s.frozenType;
       _moves = s.moves;
       _score = s.score;
       _sel = null;
@@ -563,6 +642,7 @@ class _GoodsSortScreenState extends State<GoodsSortScreen> with WidgetsBindingOb
       _lost = false;
       _reviewAfterLoss = _recordedLoss;
     });
+    saveAuthoredAttempt();
   }
 
   Widget? _outcome() {

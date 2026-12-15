@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
+import '../chess_common/trail_tape.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -120,7 +122,9 @@ class ScholarsMateScreen extends StatefulWidget {
 
 enum _Phase { config, playing, done }
 
-class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
+class _ScholarsMateScreenState extends State<ScholarsMateScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<ScholarsMateScreen> {
+  ChessTrailTape? _tape;
   late final _answerFeedback = AnswerFeedback(widget.state);
   late final LevelLadder _ladder = LevelLadder(
     gameId: 'scholars_mate',
@@ -164,6 +168,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _sessionLaunch = SessionLaunch.capture();
     _boot();
   }
@@ -174,7 +179,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
       final corpus = widget.corpus ?? await ScholarsCorpus.load();
       if (!mounted) return;
       setState(() => _corpus = corpus);
-      if (GamePreset.autostart) _start();
+      if (GamePreset.autostart) _start(restore: true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = "${L.t('scholarsMate')}: $e");
@@ -183,6 +188,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _ticker?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
@@ -223,11 +229,10 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
       level == 1 &&
       _mode == 'levels' &&
       !_flow &&
-      !GamePreset.autostart &&
-      !GamePreset.isTransit &&
-      GamePreset.flag('chessStartPilot');
+      (GamePreset.isTransit && GamePreset.flag('chessAuthoredStarter') ||
+          !GamePreset.autostart && !GamePreset.isTransit && GamePreset.flag('chessStartPilot'));
 
-  void _start() {
+  void _start({bool restore = false}) {
     final corpus = _corpus;
     if (corpus == null) return;
     final level = _ladder.level;
@@ -242,13 +247,15 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
       ..start();
     _pausedTotal = 0;
     _pausedSince = null;
+    _tape = hasAuthoredAttempt ? ChessTrailTape(_now) : null;
     setState(() {
       _run = ScholarsRun(
         level: level,
         deck: deck,
-        now: _now,
+        now: _tape?.now ?? _now,
         flowMs: _flow ? scholarsFlowMs : null,
       );
+      if (restore) _restoreTape(_run!);
       _runLevel = level;
       _phase = _Phase.playing;
     });
@@ -256,9 +263,27 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
   }
 
-  void _move(ScholarsRun run, VoidCallback action) {
+  @override
+  Map<String, Object?>? authoredSnapshot() =>
+      _phase == _Phase.playing && _run?.finished == false ? _tape?.snapshot() : null;
+
+  void _restoreTape(ScholarsRun run) {
+    final square = RegExp(r'^[a-h][1-8]$');
+    _tape?.restore(savedAuthoredAttempt, (name, value) {
+      if (name == 'tick') run.tick();
+      if (name == 'hint') run.takeHint();
+      if (name == 'tap' && value is String && square.hasMatch(value)) run.tap(value);
+      if (name == 'threat' && value is bool) run.answerThreat(value);
+    });
+  }
+
+  void _move(ScholarsRun run, VoidCallback action, [String? name, Object? value]) {
     final before = run.verdict;
     setState(action);
+    if (name != null) {
+      _tape?.record(name, value);
+      saveAuthoredAttempt();
+    }
     final verdict = run.verdict;
     if (before == null && verdict != null) {
       unawaited(_answerFeedback.show('answer', verdict.ok ? 'answer' : null, right: verdict.ok));
@@ -279,8 +304,14 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
     }
     final run = _run;
     if (run == null) return;
+    final before = (run.step, run.verdict, run.finished);
     run.tick();
+    if (before != (run.step, run.verdict, run.finished)) {
+      _tape?.record('tick');
+      saveAuthoredAttempt();
+    }
     if (run.finished) {
+      clearAuthoredAttempt();
       _ticker?.cancel();
       _complete(run.result!);
       return;
@@ -291,7 +322,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
   Future<void> _complete(ScholarsResult r) async {
     final level = _runLevel;
     final run = _run;
-    if (!r.touched) {
+    if (!r.touched && !hasAuthoredAttempt) {
       // Подход без единого касания не считается вовсе: назад в настройку.
       setState(() => _phase = _Phase.config);
       return;
@@ -645,7 +676,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
           key: const Key('sm-hint'),
           icon: Icons.lightbulb_outline,
           label: '${L.t('btn_hint')} −1⭐',
-          onPressed: run.verdict == null && run.puzzle.kind != ScholarsKind.threat && run.secondsLeft <= run.seconds / 2 && !(run.hintSquare != null) ? () => setState(run.takeHint) : null,
+          onPressed: run.verdict == null && run.puzzle.kind != ScholarsKind.threat && run.secondsLeft <= run.seconds / 2 && !(run.hintSquare != null) ? () => _move(run, run.takeHint, 'hint') : null,
         ),
       ]);
 
@@ -727,6 +758,8 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
                   : (i) => _move(
                       run,
                       () => run.tap(scholarsSquareName(i, whiteBottom: white)),
+                      'tap',
+                      scholarsSquareName(i, whiteBottom: white),
                     ),
               selected: run.selected == null
                   ? null
@@ -748,7 +781,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
                 children: [
                   OutlinedButton(
                     key: const Key('sm-yes'),
-                    onPressed: () => _move(run, () => run.answerThreat(true)),
+                    onPressed: () => _move(run, () => run.answerThreat(true), 'threat', true),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(110, 48),
                     ),
@@ -757,7 +790,7 @@ class _ScholarsMateScreenState extends State<ScholarsMateScreen> {
                   const SizedBox(width: 12),
                   OutlinedButton(
                     key: const Key('sm-no'),
-                    onPressed: () => _move(run, () => run.answerThreat(false)),
+                    onPressed: () => _move(run, () => run.answerThreat(false), 'threat', false),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(110, 48),
                     ),

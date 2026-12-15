@@ -5,6 +5,8 @@ import 'package:bishop/bishop.dart' as bishop;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
+import '../chess_common/trail_tape.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
@@ -78,7 +80,9 @@ class FindMoveScreen extends StatefulWidget {
 
 enum _Phase { config, playing, done }
 
-class _FindMoveScreenState extends State<FindMoveScreen> {
+class _FindMoveScreenState extends State<FindMoveScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<FindMoveScreen> {
+  ChessTrailTape? _tape;
   late final _answerFeedback = AnswerFeedback(widget.state);
   late final LevelLadder _ladder = LevelLadder(
     gameId: 'find_move',
@@ -111,6 +115,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _sessionLaunch = SessionLaunch.capture();
     _boot();
   }
@@ -121,7 +126,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
       final corpus = widget.corpus ?? await FindMoveCorpus.load();
       if (!mounted) return;
       setState(() => _corpus = corpus);
-      if (GamePreset.autostart) _start();
+      if (GamePreset.autostart) _start(restore: true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = "${L.t('findMove')}: $e");
@@ -130,6 +135,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _ticker?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
@@ -143,11 +149,10 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
 
   bool _starter(int level) =>
       level == 1 &&
-      !GamePreset.autostart &&
-      !GamePreset.isTransit &&
-      GamePreset.flag('chessStartPilot');
+      (GamePreset.isTransit && GamePreset.flag('chessAuthoredStarter') ||
+          !GamePreset.autostart && !GamePreset.isTransit && GamePreset.flag('chessStartPilot'));
 
-  void _start() {
+  void _start({bool restore = false}) {
     final corpus = _corpus;
     if (corpus == null) return;
     final level = _ladder.level;
@@ -157,8 +162,10 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     final runDeck = _starter(level) ? findMoveStarterDeck(corpus, deck) : deck;
     _pausedTotal = 0;
     _pausedSince = null;
+    _tape = hasAuthoredAttempt ? ChessTrailTape(_now) : null;
     setState(() {
-      _run = FindMoveRun(level: level, deck: runDeck, now: _now);
+      _run = FindMoveRun(level: level, deck: runDeck, now: _tape?.now ?? _now);
+      if (restore) _restoreTape(_run!);
       _runLevel = level;
       _phase = _Phase.playing;
     });
@@ -166,9 +173,27 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     _ticker = gameInterval(const Duration(milliseconds: 100), _tick);
   }
 
-  void _move(FindMoveRun run, VoidCallback action) {
+  @override
+  Map<String, Object?>? authoredSnapshot() =>
+      _phase == _Phase.playing && _run?.finished == false ? _tape?.snapshot() : null;
+
+  void _restoreTape(FindMoveRun run) {
+    final square = RegExp(r'^[a-h][1-8]$');
+    _tape?.restore(savedAuthoredAttempt, (name, value) {
+      if (name == 'tick') run.tick();
+      if (name == 'hint') run.takeHint();
+      if (name == 'tap' && value is String && square.hasMatch(value)) run.tap(value);
+      if (name == 'promote' && value is String && run.promotion.contains(value)) run.play(value);
+    });
+  }
+
+  void _move(FindMoveRun run, VoidCallback action, [String? name, Object? value]) {
     final before = run.verdict;
     setState(action);
+    if (name != null) {
+      _tape?.record(name, value);
+      saveAuthoredAttempt();
+    }
     final verdict = run.verdict;
     if (before == null && verdict != null) {
       unawaited(_answerFeedback.show('answer', verdict.ok ? 'answer' : null, right: verdict.ok));
@@ -189,8 +214,14 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
     }
     final run = _run;
     if (run == null) return;
+    final before = (run.step, run.verdict, run.finished);
     run.tick();
+    if (before != (run.step, run.verdict, run.finished)) {
+      _tape?.record('tick');
+      saveAuthoredAttempt();
+    }
     if (run.finished) {
+      clearAuthoredAttempt();
       _ticker?.cancel();
       _complete(run.result!);
       return;
@@ -200,7 +231,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
 
   Future<void> _complete(FindMoveResult r) async {
     final level = _runLevel;
-    if (!r.touched) {
+    if (!r.touched && !hasAuthoredAttempt) {
       // Подход без единого касания не считается: назад в настройку.
       setState(() => _phase = _Phase.config);
       return;
@@ -443,7 +474,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
           key: const Key('fm-hint'),
           icon: Icons.lightbulb_outline,
           label: L.t('btn_hint'),
-          onPressed: run.verdict == null && run.secondsLeft <= findMoveSeconds / 2 && !(run.hintSquare != null) ? () => setState(run.takeHint) : null,
+          onPressed: run.verdict == null && run.secondsLeft <= findMoveSeconds / 2 && !(run.hintSquare != null) ? () => _move(run, run.takeHint, 'hint') : null,
         ),
       ]);
 
@@ -505,6 +536,8 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
               onTapSquare: (i) => _move(
                 run,
                 () => run.tap(scholarsSquareName(i, whiteBottom: white)),
+                'tap',
+                scholarsSquareName(i, whiteBottom: white),
               ),
               selected: at(run.selected),
               targets: {for (final t in run.targets) ?at(t)},
@@ -525,7 +558,7 @@ class _FindMoveScreenState extends State<FindMoveScreen> {
                     IconButton(
                       key: Key('fm-promote-${uci.substring(4)}'),
                       iconSize: 40,
-                      onPressed: () => setState(() => run.play(uci)),
+                      onPressed: () => _move(run, () => run.play(uci), 'promote', uci),
                       icon: ChessPieceImage(
                         type: uci.substring(4).toUpperCase(),
                         white: white,

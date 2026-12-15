@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -52,7 +53,8 @@ class _Snapshot {
   final int moves;
 }
 
-class _CakeSortScreenState extends State<CakeSortScreen> {
+class _CakeSortScreenState extends State<CakeSortScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<CakeSortScreen> {
   late final _feedback = AnswerFeedback(widget.state);
   /// 🔴 СЛЕДУЮЩИЙ УРОВЕНЬ ЕДЕТ САМ (Денис 24.09.2026: «не переходит на
   /// следующий уровень сам»).
@@ -103,6 +105,7 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     // Открытый таймер после ухода с экрана валит весь прогон проб молча.
     _cancelNext();
     unawaited(_feedback.dispose());
@@ -112,6 +115,7 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _ladder = LevelLadder(gameId: widget.gameId, store: SharedLevelStore(widget.state));
     _boot();
   }
@@ -140,6 +144,7 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
     setState(() {
       _set = bank;
       _start(_set!.byLevel(_ladder.level));
+      _restoreAttempt();
     });
   }
 
@@ -158,6 +163,31 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
     _history.clear();
   }
 
+  @override
+  Map<String, Object?>? authoredSnapshot() => _board == null || _won ? null : {
+    'board': _board!.toJson(),
+    'history': [for (final s in _history) s.board.toJson()],
+  };
+
+  void _restoreAttempt() {
+    final data = savedAuthoredAttempt;
+    if (data == null) return;
+    CakeBoard decode(Object? raw) =>
+        CakeBoard.fromJson((raw as Map).cast<String, dynamic>());
+    try {
+      final board = decode(data['board']);
+      final history = (data['history'] as List).map(decode).toList();
+      if (board.isCleared) return;
+      _board = board;
+      _moves = history.length;
+      _history.addAll([
+        for (final (i, prior) in history.indexed) _Snapshot(prior, i),
+      ]);
+    } on Object {
+      clearAuthoredAttempt();
+    }
+  }
+
   void _restart() {
     _cancelNext();
     setState(() => _start(_level!));
@@ -173,6 +203,7 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
     try {
       final counted = await (_resultFuture ??= _ladder.win());
       if (!mounted || generation != _generation || !_won) return;
+      clearAuthoredAttempt();
       final mayContinue = await LevelResult.presentSavedBoardWin(
         context, _ladder, counted: counted, score: _moveScore,
       );
@@ -244,6 +275,7 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
       _won = true;
       _scheduleNext();
     }
+    saveAuthoredAttempt();
   }
 
   void _undo() {
@@ -259,6 +291,7 @@ class _CakeSortScreenState extends State<CakeSortScreen> {
       _selType = null;
       _won = false;
     });
+    saveAuthoredAttempt();
   }
 
   Future<void> _openLesson() async {

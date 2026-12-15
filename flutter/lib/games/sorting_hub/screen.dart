@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/hub_screen.dart';
+import '../authored_trails/registry.dart';
 import '../../shell/standalone_game_homes.dart';
 import '../../shell/shared_state.dart';
 
@@ -26,6 +27,7 @@ class SortingHubScreen extends StatelessWidget {
   Widget build(BuildContext context) => HubScreen(
         state: state,
         hubRoute: '/games/sorting-hub',
+        pinnedTrail: HubTrailKind.sorting.previewCard,
         icon: Icons.filter_alt_outlined,
         gradient: const [Color(0xFFF7971E), Color(0xFF0EA5E9)],
         isNative: isNative,

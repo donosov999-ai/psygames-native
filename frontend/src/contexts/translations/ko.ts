@@ -1,6 +1,11 @@
 // AUTO-GENERATED translation overlay (ko). Источник: транскреация с EN-базы (856 ключей).
 // Не править руками — регенерировать. Нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
+  "outcomeAllLevelsComplete": "모든 레벨 완료",
+  "authoredCountingTrail": "계산 트레일",
+  "authoredSearchTrail": "시각 탐색 트레일",
+  "authoredChessTrail": "체스 트레일",
+  "authoredSortingTrail": "분류 트레일",
   "languageTrailLoadError": "단어 여정을 열 수 없습니다.",
   "languageTrailMarket": "시장",
   "languageTrailResume": "계속하기",

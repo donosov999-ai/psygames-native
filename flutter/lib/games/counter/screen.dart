@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
@@ -49,7 +50,8 @@ class CounterScreen extends StatefulWidget {
 
 enum _Phase { playing, success, timeout, result }
 
-class _CounterScreenState extends State<CounterScreen> {
+class _CounterScreenState extends State<CounterScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<CounterScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   /// Задержки веб-версии: успех показывается дольше промаха.
   static const _successDelay = Duration(milliseconds: 800);
@@ -86,6 +88,7 @@ class _CounterScreenState extends State<CounterScreen> {
   GameTimer? _tick;
   GameTimer? _next;
   GameTimer? _clear;
+  bool _ending = false;
 
   /// Тень генератора уровней (звено 4, задача 4e584381): раздача с новой партией, исход до лестницы.
   late final LadderShadow _shadow =
@@ -94,6 +97,7 @@ class _CounterScreenState extends State<CounterScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _rng = widget.rnd ?? math.Random().nextDouble;
     _ladder = LevelLadder(
       gameId: 'counter',
@@ -105,6 +109,7 @@ class _CounterScreenState extends State<CounterScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _tick?.cancel();
     _next?.cancel();
     _clear?.cancel();
@@ -117,12 +122,12 @@ class _CounterScreenState extends State<CounterScreen> {
     if (!mounted) return;
     setState(() {
       _home = showPersonalGameHome(true);
-      if (!_home) _reset();
+      if (!_home) _reset(restore: true);
       _ready = true;
     });
   }
 
-  void _reset() {
+  void _reset({bool restore = false}) {
     _home = false;
     _countedWin = false;
     // Новая партия — снова зачётная. Отметку «разбор смотрели» ставит плеер, а
@@ -140,9 +145,11 @@ class _CounterScreenState extends State<CounterScreen> {
     _hits = 0;
     _errors = 0;
     _timeouts = 0;
+    _ending = false;
     _won = false;
     _phase = _Phase.playing;
     _beginRound();
+    if (restore) _restoreAttempt();
   }
 
   void _beginRound() {
@@ -158,12 +165,73 @@ class _CounterScreenState extends State<CounterScreen> {
     _numbers = deal.numbers;
     _target = deal.target;
     _leftMs = _cfg.roundLimitMs;
+    _armTick();
+  }
+
+  void _armTick([int? untilTick]) {
+    if (untilTick != null && untilTick < _tickMs) {
+      _tick = gameTimeout(Duration(milliseconds: untilTick), () {
+        _tickOnce();
+        if (mounted && _phase == _Phase.playing) _armTick();
+      });
+      return;
+    }
     // Окно раунда: не собрал сумму до нуля — раунд провален, как в вебе.
-    _tick = gameInterval(const Duration(milliseconds: _tickMs), () {
-      if (!mounted) return;
-      setState(() => _leftMs = math.max(0, _leftMs - _tickMs));
-      if (_leftMs <= 0) _onTimeout();
-    });
+    _tick = gameInterval(const Duration(milliseconds: _tickMs), _tickOnce);
+  }
+
+  void _tickOnce() {
+    if (!mounted) return;
+    setState(() => _leftMs = math.max(0, _leftMs - _tickMs));
+    if (_leftMs <= 0) _onTimeout();
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() => !_ready || _home || _ending ||
+      _phase == _Phase.result ? null : {
+    'round': _round, 'hits': _hits, 'errors': _errors, 'timeouts': _timeouts,
+    'phase': _phase.name, 'picked': _picked.toList(),
+    'left': _leftMs, 'tick': ?_tick?.remainingMs, 'next': ?_next?.remainingMs,
+    'clear': ?_clear?.remainingMs,
+  };
+
+  void _restoreAttempt() {
+    final saved = savedAuthoredAttempt;
+    if (saved == null) return;
+    final round = saved['round'];
+    final hits = saved['hits'];
+    final errors = saved['errors'];
+    final timeouts = saved['timeouts'];
+    final phase = _Phase.values.asNameMap()[saved['phase']];
+    final left = saved['left'];
+    final picked = saved['picked'];
+    if (round is! int || round < 1 || round > _roundCount ||
+        hits is! int || hits < 0 || hits > round ||
+        errors is! int || errors < 0 || timeouts is! int || timeouts < 0 ||
+        phase == null || phase == _Phase.result ||
+        left is! int || left < 0 || left > _cfg.roundLimitMs ||
+        picked is! List || picked.any((i) => i is! int || i < 0 || i >= _numbers.length)) {
+      return;
+    }
+    for (var i = 1; i < round; i++) {
+      _beginRound();
+    }
+    _tick?.cancel();
+    _round = round;
+    _hits = hits;
+    _errors = errors;
+    _timeouts = timeouts;
+    _leftMs = left;
+    _phase = phase;
+    _picked.addAll(picked.cast<int>());
+    if (_phase == _Phase.playing) {
+      _armTick(saved['tick'] is int ? (saved['tick'] as int).clamp(0, _tickMs) : null);
+      if (saved['clear'] case final int ms) _armClear(ms.clamp(0, _resetDelay.inMilliseconds));
+    } else {
+      final delay = _phase == _Phase.success ? _successDelay : _timeoutDelay;
+      final ms = saved['next'];
+      _next = gameTimeout(ms is int ? Duration(milliseconds: ms.clamp(0, delay.inMilliseconds)) : delay, _advance);
+    }
   }
 
   int get _sum => _picked.fold(0, (s, i) => s + _numbers[i]);
@@ -178,6 +246,7 @@ class _CounterScreenState extends State<CounterScreen> {
     } else if (_sum > _target) {
       _overshoot();
     }
+    saveAuthoredAttempt();
   }
 
   /// Протяжка по плиткам (общий жест каркаса, `shell/swipe_select.dart`): берёт плитку, не
@@ -211,9 +280,14 @@ class _CounterScreenState extends State<CounterScreen> {
     unawaited(_answerFeedback.show('board', null, right: false));
     setState(() => _errors += 1);
     _clear?.cancel();
-    _clear = gameTimeout(_resetDelay, () {
+    _armClear(_resetDelay.inMilliseconds);
+  }
+
+  void _armClear(int ms) {
+    _clear = gameTimeout(Duration(milliseconds: ms), () {
       if (!mounted) return;
       setState(_picked.clear);
+      saveAuthoredAttempt();
     });
   }
 
@@ -227,11 +301,13 @@ class _CounterScreenState extends State<CounterScreen> {
     });
     _next?.cancel();
     _next = gameTimeout(_timeoutDelay, _advance);
+    saveAuthoredAttempt();
   }
 
   Future<void> _advance() async {
     if (!mounted) return;
     if (_round >= _roundCount) {
+      _ending = true;
       final passed = _hits / _roundCount >= counterPassAccuracy;
       _shadow.outcome(passed: passed, errors: _errors);
       // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
@@ -246,6 +322,7 @@ class _CounterScreenState extends State<CounterScreen> {
         await _ladder.fail();
       }
       if (!mounted) return;
+      clearAuthoredAttempt();
       setState(() {
         _won = passed;
         _countedWin = counted;
@@ -259,6 +336,7 @@ class _CounterScreenState extends State<CounterScreen> {
       _phase = _Phase.playing;
       _beginRound();
     });
+    saveAuthoredAttempt();
   }
 
   /// РАЗБОР — НА НАСТОЯЩЕЙ РАЗДАЧЕ, А НЕ НА ПРИДУМАННЫХ ЧИСЛАХ.

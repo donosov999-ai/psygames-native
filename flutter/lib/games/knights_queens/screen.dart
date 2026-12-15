@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
+import '../chess_common/trail_tape.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_preset.dart';
@@ -59,7 +61,9 @@ class KnightsQueensScreen extends StatefulWidget {
 
 enum _Phase { config, playing, done }
 
-class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
+class _KnightsQueensScreenState extends State<KnightsQueensScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<KnightsQueensScreen> {
+  ChessTrailTape? _tape;
   late final _answerFeedback = AnswerFeedback(widget.state);
   late KqMode _mode = widget.initialMode;
   late final Map<KqMode, LevelLadder> _ladders = {
@@ -93,6 +97,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _sessionLaunch = SessionLaunch.capture();
     _boot();
   }
@@ -106,7 +111,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
       if (!mounted) return;
       _ladder.activateForCurrentScreen();
       setState(() => _corpus = corpus);
-      if (GamePreset.autostart) _start();
+      if (GamePreset.autostart) _start(restore: true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = "${L.t('knightsQueens')}: $e");
@@ -115,6 +120,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _ticker?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
@@ -128,14 +134,14 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
 
   bool _starter(int level) =>
       level == 1 &&
-      !GamePreset.autostart &&
-      !GamePreset.isTransit &&
-      GamePreset.flag('chessStartPilot');
+      (GamePreset.isTransit && GamePreset.flag('chessAuthoredStarter') ||
+          !GamePreset.autostart && !GamePreset.isTransit && GamePreset.flag('chessStartPilot'));
 
-  void _start() {
+  void _start({bool restore = false}) {
     final corpus = _corpus;
     if (corpus == null) return;
     final level = _ladder.level;
+    _tape = hasAuthoredAttempt ? ChessTrailTape(_now) : null;
     final seed = _seed(level);
     _starts++;
     final KqRun run;
@@ -145,7 +151,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
       run = QueensRun(
         level: level,
         deck: _starter(level) ? queensStarterDeck(deck) : deck,
-        now: _now,
+        now: _tape?.now ?? _now,
       );
     } else {
       final deck = toursDeckFor(corpus, level, seed: seed);
@@ -154,11 +160,12 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
         level: level,
         deck: _starter(level) ? tourStarterDeck(deck) : deck,
         fixedSeconds: _starter(level) ? kqSeconds(KqMode.tour, free: 12) : null,
-        now: _now,
+        now: _tape?.now ?? _now,
       );
     }
     setState(() {
       _run = run;
+      if (restore) _restoreTape(run);
       _runLevel = level;
       _phase = _Phase.playing;
     });
@@ -166,9 +173,30 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     _ticker = gameInterval(const Duration(milliseconds: 100), _tick);
   }
 
-  void _move(KqRun run, VoidCallback action) {
+  @override
+  Map<String, Object?>? authoredSnapshot() =>
+      _phase == _Phase.playing && _run?.finished == false ? _tape?.snapshot() : null;
+
+  void _restoreTape(KqRun run) {
+    _tape?.restore(savedAuthoredAttempt, (name, value) {
+      if (name == 'tick') run.tick();
+      if (name == 'hint') run.takeHint();
+      if (name == 'tap' && value is int && value >= 0 && value < 256) {
+        if (run is QueensRun) run.tap(value);
+        if (run is TourRun) run.tap(value);
+      }
+      if (name == 'restart') run.restart();
+      if (name == 'mistake') run.whereMistake();
+    });
+  }
+
+  void _move(KqRun run, VoidCallback action, [String? name, Object? value]) {
     final before = run.verdict;
     setState(action);
+    if (name != null) {
+      _tape?.record(name, value);
+      saveAuthoredAttempt();
+    }
     final verdict = run.verdict;
     if (before == null && verdict != null) {
       final right = verdict == KqVerdict.solved;
@@ -180,8 +208,14 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
     if (!mounted) return;
     final run = _run;
     if (run == null) return;
+    final before = (run.step, run.verdict, run.finished);
     run.tick();
+    if (before != (run.step, run.verdict, run.finished)) {
+      _tape?.record('tick');
+      saveAuthoredAttempt();
+    }
     if (run.finished) {
+      clearAuthoredAttempt();
       _ticker?.cancel();
       _complete(run.result!);
       return;
@@ -378,7 +412,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
         label: L.t('puzzleWhereError'),
         onPressed: (verdict == null || verdict == KqVerdict.stuck) &&
                 (queens?.board.placed.isNotEmpty ?? (tour!.path.length > 1))
-            ? () => setState(run.whereMistake)
+            ? () => _move(run, run.whereMistake, 'mistake')
             : null,
       ),
       AuxAction(
@@ -386,7 +420,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
         icon: Icons.lightbulb_outline,
         label: L.t('btn_hint'),
         onPressed: verdict == null && run.secondsLeft <= run.seconds / 2 && !run.hinted
-            ? () => setState(run.takeHint)
+            ? () => _move(run, run.takeHint, 'hint')
             : null,
       ),
     ]);
@@ -554,7 +588,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
                 highlight: queens.highlight,
                 hint: queens.hintCell,
                 mistake: queens.mistakeCell,
-                onTap: (c) => _move(queens, () => queens.tap(c)),
+                onTap: (c) => _move(queens, () => queens.tap(c), 'tap', c),
               )
             else
               KqBoardView.tour(
@@ -564,7 +598,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
                 targets: tour.targets.toSet(),
                 hint: tour.hintCell,
                 mistake: tour.mistakeCell,
-                onTap: (c) => _move(tour, () => tour.tap(c)),
+                onTap: (c) => _move(tour, () => tour.tap(c), 'tap', c),
               ),
             SizedBox(height: compact ? 4 : 8),
             Wrap(
@@ -575,7 +609,7 @@ class _KnightsQueensScreenState extends State<KnightsQueensScreen> {
                 if (verdict == KqVerdict.stuck)
                   FilledButton.icon(
                     key: const Key('kq-restart'),
-                    onPressed: () => setState(run.restart),
+                    onPressed: () => _move(run, run.restart, 'restart'),
                     icon: const Icon(Icons.refresh),
                     label: Text(L.t('restart')),
                     style: FilledButton.styleFrom(

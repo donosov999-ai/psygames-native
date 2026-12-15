@@ -2,6 +2,11 @@
 // 493 ключей, переведены с английской базы. Не править руками — регенерировать воркфлоу.
 // Вычитка: Claude 12.06.2026 (skillAttention/skillFocus swap, 序列记忆, 主访问码). При регенерации воркфлоу — НЕ затирать, мерджить через git diff.
 const t: Record<string, string> = {
+  "outcomeAllLevelsComplete": "已完成所有关卡",
+  "authoredCountingTrail": "计算路线",
+  "authoredSearchTrail": "视觉搜索路线",
+  "authoredChessTrail": "国际象棋路线",
+  "authoredSortingTrail": "分类路线",
   "languageTrailLoadError": "无法打开词汇之路。",
   "languageTrailMarket": "市场",
   "languageTrailResume": "继续",
