@@ -26,6 +26,7 @@ import 'aux_action.dart';
 import 'game_shell.dart';
 import 'game_clock.dart';
 import 'game_preset.dart';
+import 'level_access.dart';
 import 'level_ladder.dart' show LevelLadder, LevelSector;
 import 'level_result.dart' show LevelResult;
 import 'chrome_art.dart';
@@ -103,14 +104,16 @@ Future<bool> presentLevelAdvance(BuildContext context, LevelLadder ladder) async
   if (_shownUnlocks[ladder] == unlock) return false;
   _shownUnlocks[ladder] = unlock;
   _presentingUnlock[ladder] = true;
-  final open = ladder.lastLevel == null && ladder.maxLevel >= 999;
+  final window = LevelAccess.window(
+    best: ladder.best, maxLevel: ladder.maxLevel, lastLevel: ladder.lastLevel,
+  );
   try {
     final arrived = await presentLevelJourney(
       context,
       unlock: unlock,
       best: ladder.best,
-      last: ladder.lastLevel ?? (open ? ladder.best + 3 : ladder.maxLevel),
-      open: open,
+      last: window.last,
+      open: window.open,
       stars: stars,
       sectors: ladder.sectors,
     );
@@ -709,7 +712,7 @@ class _LevelMapState extends State<_LevelMap>
     // The animation's focus moves from the played level to the next one.
     // Access already changed when the win was saved; don't draw a false lock
     // on the destination while Synapse is on its way.
-    final open = n <= widget.best;
+    final open = LevelAccess.unlocked(n, best: widget.best, last: widget.last);
     final isCurrent = n == _current;
     final size = isCurrent ? _currentNode : _node;
     final s = (widget.stars[n] ?? 0).clamp(0, 3);
@@ -725,7 +728,10 @@ class _LevelMapState extends State<_LevelMap>
           size: size,
           open: open,
           current: isCurrent,
-          onPick: open && !isCurrent && widget.advanceFrom == null
+          onPick: LevelAccess.canPick(
+              n, current: _current, best: widget.best, last: widget.last,
+              readOnly: widget.advanceFrom != null,
+          )
               ? () => Navigator.of(context).pop(n)
               : null,
         ),
@@ -836,7 +842,10 @@ class _LadderSetupTrailState extends State<LadderSetupTrail> {
   Widget build(BuildContext context) {
     final ladder = widget.ladder;
     final best = ladder.best.clamp(1, ladder.maxLevel);
-    final last = ladder.lastLevel ?? (ladder.maxLevel < 999 ? ladder.maxLevel : best + 4);
+    final last = LevelAccess.window(
+      best: best, maxLevel: ladder.maxLevel, lastLevel: ladder.lastLevel,
+      compact: true,
+    ).last;
     final content = FutureBuilder<Map<int, int>>(
       future: _stars,
       builder: (context, snapshot) => LevelSetupTrail(
@@ -920,7 +929,7 @@ class _LevelSetupTrailState extends State<LevelSetupTrail> {
             itemBuilder: (context, index) {
               final n = index + 1;
               final active = n == widget.current;
-              final open = n <= widget.best;
+              final open = LevelAccess.unlocked(n, best: widget.best, last: widget.last);
               final stars = widget.stars[n] ?? 0;
               final rtl = Directionality.of(context) == TextDirection.rtl;
               return Stack(
@@ -947,7 +956,10 @@ class _LevelSetupTrailState extends State<LevelSetupTrail> {
                         child: Center(child: _MapGem(
                           level: n, colors: c, size: active ? 54 : 48,
                           open: open, current: active,
-                          onPick: open && !active && !widget.readOnly
+                          onPick: LevelAccess.canPick(
+                              n, current: widget.current, best: widget.best,
+                              last: widget.last, readOnly: widget.readOnly,
+                          )
                               ? () => widget.onPick(n)
                               : null,
                         )),

@@ -6,6 +6,7 @@ import 'package:synapse_advisor/synapse_advisor.dart' show Outcome;
 
 import 'game_preset.dart';
 import 'lesson.dart';
+import 'level_access.dart';
 import 'session_report.dart';
 import '../synapse/synapse_feed.dart';
 
@@ -494,7 +495,10 @@ class LevelLadder {
   /// Select an already unlocked start level in memory only. Returning to the
   /// actual personal level cancels the replay so the next win can advance it.
   void selectForSetup(int level) {
-    if (_training || _frozen || level < 1 || level > _best || level > maxLevel) return;
+    if (_training || _frozen ||
+        !LevelAccess.unlocked(level, best: _best, last: maxLevel)) {
+      return;
+    }
     _picked = level == _level ? null : level;
     _picks.remove(_levelId);
   }
