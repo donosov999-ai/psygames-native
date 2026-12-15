@@ -378,7 +378,12 @@ void main() {
       }
 
       await open();
-      await t.tap(find.byKey(const ValueKey('trail-language-en')));
+      final languagePicker = find.byKey(const ValueKey('trail-language-en'));
+      // The shared preview can push settings below the fold on short screens.
+      await t.ensureVisible(languagePicker);
+      await t.pumpAndSettle();
+      expect(languagePicker.hitTestable(), findsOneWidget);
+      await t.tap(languagePicker);
       await t.pumpAndSettle();
       await t.tap(find.text('Deutsch').last);
       await t.pumpAndSettle();
