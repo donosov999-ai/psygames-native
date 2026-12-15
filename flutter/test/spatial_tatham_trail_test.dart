@@ -54,10 +54,13 @@ Future<void> _tapBoard(
   bool secondary = false,
 }) async {
   final box = tester.getRect(_board);
-  final size = PuzzlesScreen.debugEngine!.size;
-  final scale = math.min(box.width / size.w, box.height / size.h);
-  final center =
-      box.center + Offset((x - size.w / 2) * scale, (y - size.h / 2) * scale);
+  final painters = tester.widgetList<CustomPaint>(find.descendant(
+    of: _board,
+    matching: find.byType(CustomPaint),
+  ));
+  final painter = painters.map((paint) => paint.painter).whereType<PuzzlePainter>().single;
+  final fit = PuzzleViewport.fit(box.size, painter.engineSize, painter.viewport);
+  final center = box.topLeft + fit.origin + Offset(x.toDouble(), y.toDouble()) * fit.scale;
   final pointer = await tester.startGesture(
     center,
     kind: PointerDeviceKind.mouse,
