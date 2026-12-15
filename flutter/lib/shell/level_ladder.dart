@@ -381,8 +381,14 @@ class LevelLadder {
       if (stillHere()) {
         final saved = result;
         _lastSavedWin = saved;
-        if (unlocked != null) {
-          _lastUnlock = (from: before, to: unlocked, stars: saved.stars);
+        final store = _store;
+        final destination = !replay && !_training && before >= bestBefore &&
+                store is TrailJourneyStore
+            ? (store as TrailJourneyStore).nextJourneyPosition(before)
+            : unlocked;
+        if (destination != null && destination != before &&
+            destination >= 1 && destination <= (lastLevel ?? maxLevel)) {
+          _lastUnlock = (from: before, to: destination, stars: saved.stars);
         }
         lastWin.value = (gameId: gameId, level: saved.level, stars: saved.stars);
       }
@@ -605,6 +611,12 @@ abstract class LevelStore {
 abstract class StarsStore {
   Future<Map<int, int>> readStars(String gameId);
   Future<void> writeStars(String gameId, Map<int, int> stars);
+}
+
+/// If a trail has a saved or already credited step, its legal continuation
+/// can differ from the temporary ladder's arithmetic next level.
+abstract class TrailJourneyStore {
+  int? nextJourneyPosition(int playedLevel);
 }
 
 class MemoryLevelStore implements LevelStore, StarsStore {

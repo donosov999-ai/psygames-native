@@ -111,7 +111,7 @@ Future<bool> presentLevelAdvance(BuildContext context, LevelLadder ladder) async
     final arrived = await presentLevelJourney(
       context,
       unlock: unlock,
-      best: ladder.best,
+      best: math.max(ladder.best, unlock.to),
       last: window.last,
       open: window.open,
       stars: stars,

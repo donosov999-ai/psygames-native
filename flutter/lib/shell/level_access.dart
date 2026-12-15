@@ -11,7 +11,8 @@ abstract final class LevelAccess {
     required int best,
     required int last,
     required bool readOnly,
-  }) => !readOnly && level != current && unlocked(level, best: best, last: last);
+  }) =>
+      !readOnly && level != current && unlocked(level, best: best, last: last);
 
   static ({bool open, int last}) window({
     required int best,
@@ -25,4 +26,31 @@ abstract final class LevelAccess {
       last: lastLevel ?? (open ? best + (compact ? 4 : 3) : maxLevel),
     );
   }
+}
+
+/// A mixed-game trail is unlocked by its own verified results, not by the
+/// guest game's level or by the filter currently shown on the screen.
+abstract final class TrailStepAccess {
+  /// Keep a saved attempt available even if the authored order changed.
+  /// With no active attempt, continue at the first unfinished position.
+  static int nextIndex(
+    List<String> ids,
+    Map<String, int> stars, {
+    String? activeId,
+    int after = -1,
+  }) {
+    if (activeId != null) {
+      final active = ids.indexOf(activeId);
+      if (active >= 0) return active;
+    }
+    final forward = ids.indexWhere((id) => (stars[id] ?? 0) == 0, after + 1);
+    if (forward >= 0 || after < 0) return forward;
+    return ids.indexWhere((id) => (stars[id] ?? 0) == 0);
+  }
+
+  static bool canOpen(
+    String id, {
+    required String? nextId,
+    required Map<String, int> stars,
+  }) => id == nextId || (stars[id] ?? 0) > 0;
 }

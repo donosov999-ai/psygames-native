@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../shell/l10n.dart';
+import '../../shell/level_access.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
@@ -172,38 +173,61 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
   late String? _group = widget.initialKind?.name;
   bool _opening = false;
 
-  Future<void> _open(_SpatialTask entry, List<_SpatialTask> visible) async {
+  Future<void> _open(_SpatialTask entry, List<_SpatialTask> tasks) async {
     if (_opening) return;
-    _opening = true;
     final profile = widget.state.activeProfile;
-    final replay = SpatialTrailProgress.read(widget.state, profile).stars.containsKey(entry.id);
-    final ids = [for (final task in visible) task.id];
+    final saved = SpatialTrailProgress.read(widget.state, profile);
+    final scored = widget.includeTatham;
+    final ids = [for (final task in tasks) task.id];
+    final next = TrailStepAccess.nextIndex(
+      ids,
+      saved.stars,
+      activeId: saved.current,
+    );
+    if (scored &&
+        !TrailStepAccess.canOpen(
+          entry.id,
+          nextId: next < 0 ? null : ids[next],
+          stars: saved.stars,
+        )) {
+      return;
+    }
+    _opening = true;
+    final replay = saved.stars.containsKey(entry.id);
     try {
-      for (var index = visible.indexOf(entry); index >= 0 && index < visible.length; index++) {
-        final task = visible[index];
+      var index = tasks.indexOf(entry);
+      while (index >= 0 && index < tasks.length) {
+        final task = tasks[index];
         final store = SpatialTrailProgress(
           state: widget.state,
           profile: profile,
           taskIds: ids,
           playedLevel: index + 1,
+          replay: scored && replay,
+          scored: scored,
         );
         final host = LevelLadder(
           gameId: 'spatial_rotation_trail',
           store: store,
-          maxLevel: visible.length + 1,
-          lastLevel: visible.length,
+          maxLevel: tasks.length + 1,
+          lastLevel: tasks.length,
         );
         await store.markCurrent();
         await host.load();
-        if (!mounted || widget.state.activeProfile != profile ||
+        if (!mounted ||
+            widget.state.activeProfile != profile ||
             ModalRoute.of(context)?.isCurrent == false) {
           return;
         }
         final route = Uri.parse(task.route);
-        final taskRoute = route.replace(queryParameters: {
-          ...route.queryParameters,
-          'spatialTask': task.id,
-        }).toString();
+        final taskRoute = route
+            .replace(
+              queryParameters: {
+                ...route.queryParameters,
+                'spatialTask': task.id,
+              },
+            )
+            .toString();
         final outcome = await LevelTransition.play(
           context,
           state: widget.state,
@@ -215,11 +239,20 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
             outcome == TransitOutcome.passedAndPaused) {
           await store.clearIfAlreadyCompleted();
         }
-        if (!mounted || widget.state.activeProfile != profile || !widget.includeTatham ||
-            replay || outcome != TransitOutcome.passed ||
-            !SpatialTrailProgress.read(widget.state, profile).stars.containsKey(task.id)) {
+        final fresh = SpatialTrailProgress.read(widget.state, profile);
+        if (!mounted ||
+            widget.state.activeProfile != profile ||
+            !scored ||
+            replay ||
+            outcome != TransitOutcome.passed ||
+            !fresh.stars.containsKey(task.id)) {
           break;
         }
+        index = TrailStepAccess.nextIndex(
+          ids,
+          fresh.stars,
+          activeId: fresh.current,
+        );
       }
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -267,9 +300,14 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
             widget.includeTatham && _group == null
             ? (visible.indexOf(task) + 1)
             : positions[task.id]!;
-        final marker =
-            visible.where((task) => task.id == current).firstOrNull ??
-            visible.where((task) => !done.containsKey(task.id)).firstOrNull;
+        final scored = widget.includeTatham;
+        final playOrder = scored ? tasks : visible;
+        final next = TrailStepAccess.nextIndex(
+          [for (final task in playOrder) task.id],
+          done,
+          activeId: current,
+        );
+        final marker = next < 0 ? null : playOrder[next];
         return Column(
           children: [
             Padding(
@@ -296,7 +334,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                 title: Text(
                   '${marker.title} · ${L.t('level')} ${displayPosition(marker)}',
                 ),
-                onTap: () => _open(marker, widget.includeTatham ? tasks : visible),
+                onTap: () => _open(marker, playOrder),
               ),
             Expanded(
               child: ListView.builder(
@@ -305,6 +343,13 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                 itemBuilder: (context, index) {
                   final task = visible[index];
                   final cubes = task.cubeCount;
+                  final open =
+                      !scored ||
+                      TrailStepAccess.canOpen(
+                        task.id,
+                        nextId: marker?.id,
+                        stars: done,
+                      );
                   return ListTile(
                     key: ValueKey(task.id),
                     title: Text(
@@ -322,9 +367,11 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                           (_) => const Icon(Icons.star),
                         ),
                       ),
-                      null => const Icon(Icons.play_arrow),
+                      null => Icon(
+                        open ? Icons.play_arrow : Icons.lock_outline,
+                      ),
                     },
-                    onTap: () => _open(task, widget.includeTatham ? tasks : visible),
+                    onTap: open ? () => _open(task, playOrder) : null,
                   );
                 },
               ),

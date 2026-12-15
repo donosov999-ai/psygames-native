@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'game_shell.dart';
 import 'l10n.dart';
+import 'level_access.dart';
 import 'level_ladder.dart';
 import 'level_transition.dart';
 import 'shared_state.dart';
@@ -22,7 +23,7 @@ class AuthoredTrailStep {
 
 /// The visible number is a projection of a generated list, not a save key.
 /// Only a confirmed win writes stars; a loss or exit can't move the cursor.
-class AuthoredTrailProgress implements LevelStore, StarsStore {
+class AuthoredTrailProgress implements LevelStore, StarsStore, TrailJourneyStore {
   AuthoredTrailProgress(this.state, this.profile, this.host, this.ids, this.played)
       : assert(played >= 1 && played <= ids.length);
 
@@ -54,7 +55,13 @@ class AuthoredTrailProgress implements LevelStore, StarsStore {
   }
 
   static int firstUnfinished(List<String> ids, Map<String, int> stars) =>
-      ids.indexWhere((id) => !stars.containsKey(id));
+      TrailStepAccess.nextIndex(ids, stars);
+
+  @override
+  int? nextJourneyPosition(int playedLevel) {
+    final next = firstUnfinished(ids, read(state, profile, host));
+    return next < 0 ? null : next + 1;
+  }
 
   @override
   Future<int?> readInt(String key) async =>
@@ -129,11 +136,21 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
 
   Future<void> _open(List<AuthoredTrailStep> steps, int position) async {
     if (_running || !_ownsRoute) return;
-    setState(() => _running = true);
     final ids = steps.map((s) => s.id).toList(growable: false);
-    final replay = _stars().containsKey(ids[position]);
+    final stars = _stars();
+    final next = TrailStepAccess.nextIndex(ids, stars);
+    if (!TrailStepAccess.canOpen(
+      ids[position],
+      nextId: next < 0 ? null : ids[next],
+      stars: stars,
+    )) {
+      return;
+    }
+    setState(() => _running = true);
+    final replay = stars.containsKey(ids[position]);
     try {
-      for (var at = position; at < steps.length && _ownsRoute; at++) {
+      var at = position;
+      while (at >= 0 && _ownsRoute) {
         final host = LevelLadder(
           gameId: widget.host,
           store: AuthoredTrailProgress(widget.state, _profile, widget.host, ids, at + 1),
@@ -153,6 +170,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
             !_stars().containsKey(ids[at])) {
           break;
         }
+        at = TrailStepAccess.nextIndex(ids, _stars());
       }
     } finally {
       if (mounted) setState(() => _running = false);
@@ -200,7 +218,11 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
                     final position = next < 0 ? row - 1 : row;
                     final step = steps[position];
                     final earned = stars[step.id];
-                    final open = earned != null || position == next;
+                    final open = TrailStepAccess.canOpen(
+                      step.id,
+                      nextId: next < 0 ? null : steps[next].id,
+                      stars: stars,
+                    );
                     return ListTile(
                       key: ValueKey(step.id),
                       leading: Text('${position + 1}'),

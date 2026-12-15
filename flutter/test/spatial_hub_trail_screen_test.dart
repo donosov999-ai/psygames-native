@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/dots_connect/board.dart';
+import 'package:psygames_flutter/games/mental_rotation/screen.dart';
 import 'package:psygames_flutter/games/navigator/generator.dart';
 import 'package:psygames_flutter/games/navigator/geometry.dart';
 import 'package:psygames_flutter/games/navigator/types.dart';
@@ -49,6 +50,92 @@ void main() {
       GamePreset.clear();
     });
   });
+
+  testWidgets(
+    'fresh Spatial trail cannot jump ahead, even with a mode filter',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      await tester.runAsync(() => L.load('ru'));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SpatialRotationTrail(state: state, includeTatham: true),
+        ),
+      );
+      const first = ValueKey('mental-rotation/rotation-00');
+      const second = ValueKey('dots-connect/flutter-pilot:1');
+      final later = find.byKey(second);
+      await _waitFor(tester, later);
+      expect(tester.widget<ListTile>(find.byKey(first)).onTap, isNotNull);
+      expect(tester.widget<ListTile>(later).onTap, isNull);
+      await tester.tap(later);
+      await tester.pumpAndSettle();
+      expect(GamePreset.isTransit, isFalse);
+
+      final filter = find.byKey(const Key('rotation-trail-mode'));
+      final picker = tester.widget<DropdownButton<String>>(filter);
+      picker.onChanged!(
+      picker.items!.firstWhere((entry) => entry.value == 'dots-connect').value,
+      );
+      await tester.pumpAndSettle();
+    expect(find.byKey(first), findsNothing);
+    expect(tester.widget<ListTile>(later).onTap, isNull);
+      await tester.tap(find.byKey(const Key('rotation-trail-resume')));
+      await _waitFor(tester, find.byType(MentalRotationScreen));
+      expect(
+        tester
+            .widget<MentalRotationScreen>(find.byType(MentalRotationScreen))
+            .fixedTask
+            ?.id,
+        first.value,
+      );
+    },
+  );
+
+  test(
+    'Spatial saves and animates the same next unplayed task across a gap',
+    () async {
+      const profile = 'nzt48';
+      SharedPreferences.setMockInitialValues({
+        SpatialTrailProgress.key(profile): jsonEncode({
+          'current': 'first',
+          'stars': {'already-won': 2},
+        }),
+      });
+      final state = await SharedState.open();
+      const ids = ['first', 'already-won', 'next'];
+      final progress = SpatialTrailProgress(
+        state: state,
+        profile: profile,
+        taskIds: ids,
+        playedLevel: 1,
+        scored: true,
+      );
+      final host = LevelLadder(
+        gameId: 'spatial_rotation_trail',
+        store: progress,
+        maxLevel: 4,
+        lastLevel: 3,
+      );
+      await host.load();
+      await host.win(report: false);
+      expect(host.lastUnlock, (from: 1, to: 3, stars: 3));
+      expect(SpatialTrailProgress.read(state, profile).current, 'next');
+
+      final replay = SpatialTrailProgress(
+        state: state,
+        profile: profile,
+        taskIds: ids,
+        playedLevel: 2,
+        scored: true,
+        replay: true,
+      );
+      await replay.markCurrent();
+      await replay.writeStars('spatial_rotation_trail', {2: 1});
+      expect(SpatialTrailProgress.read(state, profile).current, 'next');
+      expect(SpatialTrailProgress.read(state, profile).stars['already-won'], 2);
+    },
+  );
 
   for (final (id, route, level, mode, board) in [
     (
@@ -243,10 +330,10 @@ void main() {
     final paused = find.byKey(const Key('nav-resume'));
     Future<void> answer(Cardinal direction) async {
       final key = switch (rotateCardinal(direction, round.mapRotation)) {
-          Cardinal.north => LogicalKeyboardKey.arrowUp,
-          Cardinal.east => LogicalKeyboardKey.arrowRight,
-          Cardinal.south => LogicalKeyboardKey.arrowDown,
-          Cardinal.west => LogicalKeyboardKey.arrowLeft,
+        Cardinal.north => LogicalKeyboardKey.arrowUp,
+        Cardinal.east => LogicalKeyboardKey.arrowRight,
+        Cardinal.south => LogicalKeyboardKey.arrowDown,
+        Cardinal.west => LogicalKeyboardKey.arrowLeft,
       };
       await tester.sendKeyEvent(key);
       await tester.pump();
