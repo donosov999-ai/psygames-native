@@ -596,7 +596,9 @@ class LevelLadder {
   }
 
   Future<void> _saveStars(int level, int stars) async {
-    if (_store case final StarsStore s) {
+    if (_store case final PlayedStarsStore s) {
+      await s.savePlayedStars(level, stars.clamp(1, 3));
+    } else if (_store case final StarsStore s) {
       await _writeBest(s, level, stars);
     }
   }
@@ -651,6 +653,12 @@ abstract class LevelStore {
 abstract class StarsStore {
   Future<Map<int, int>> readStars(String gameId);
   Future<void> writeStars(String gameId, Map<int, int> stars);
+}
+
+/// A projected best can include an already credited source win. It must not
+/// stand in for saving the win that was just played on the host trail.
+abstract interface class PlayedStarsStore implements StarsStore {
+  Future<void> savePlayedStars(int level, int earnedStars);
 }
 
 /// If a trail has a saved or already credited step, its legal continuation

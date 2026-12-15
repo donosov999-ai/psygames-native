@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/sudoku/mode_board.dart';
 import 'package:psygames_flutter/games/sudoku/resume.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
@@ -72,6 +73,148 @@ void main() {
     expect(f.hitTestable(), findsOneWidget);
     await t.tap(f);
     await t.pump();
+  }
+
+  for (final returning in [false, true]) {
+    testWidgets(
+      'pinned Sudoku trail: loss, retry, and three native wins (returning=$returning)',
+      (t) async {
+        const hub = '/games/sudoku-hub';
+        const route = '/games/sudoku';
+        const levelKey = 'psygames_sudoku_level_$profile';
+        const starsKey = 'psygames_sudoku_stars_$profile';
+        const classic = 'psygames_sudoku_classic_step_$profile';
+        final first = returning ? 5 : 1;
+        SharedPreferences.setMockInitialValues({
+          'psygames_active_profile': profile,
+          if (returning) levelKey: '$first',
+          if (returning) starsKey: '{"4":2}',
+          if (returning) classic: '9',
+        });
+        var state = await SharedState.open();
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(390, 844);
+        addTearDown(t.view.reset);
+        final effects = LevelResult.effects;
+        LevelResult.effects = true;
+        addTearDown(() => LevelResult.effects = effects);
+        final key = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          MaterialApp(navigatorKey: key, home: const Scaffold()),
+        );
+        final nav = key.currentState!;
+
+        Future<void> openTrail() async {
+          final selected = nav.push<HubCardTap>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(state)),
+          );
+          final card = find.byKey(const Key('hub-card-$route'));
+          await waitFor(t, card);
+          await t.pumpAndSettle();
+          final cards = find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('hub-card-'),
+          );
+          expect(
+            cards.evaluate().first.widget.key,
+            const Key('hub-card-$route'),
+          );
+          await t.tap(card);
+          await t.pumpAndSettle();
+          expect((await selected)?.route, route);
+          LevelLadder.newScreen();
+          nav.push<void>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[route]!(state)),
+          );
+          await waitFor(t, find.byKey(homeKey));
+          await t.pumpAndSettle();
+        }
+
+        Finder boardAt(int level) => find.byWidgetPredicate(
+          (w) =>
+              w is SudokuBoardView &&
+              w.board.level == level &&
+              w.key != const Key('sudoku-sample-preview'),
+        );
+        final result = find.byType(LevelResult);
+        final journey = find.byKey(const Key('level-advance-trail'));
+        final cat = find.byKey(const Key('level-map-synapse'));
+        await openTrail();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          first,
+        );
+        await tap(t, homeKey);
+        await waitFor(t, boardAt(first));
+        final lossBoard = t.widget<SudokuBoardView>(boardAt(first)).board;
+        for (var r = 0; r < lossBoard.n && result.evaluate().isEmpty; r++) {
+          for (var c = 0; c < lossBoard.n && result.evaluate().isEmpty; c++) {
+            if (lossBoard.puzzle[r][c] != 0) continue;
+            final wrong = lossBoard.solution[r][c] % lossBoard.n + 1;
+            await tap(t, Key('cell_${r}_$c'));
+            await tap(t, Key('digit$wrong'));
+          }
+        }
+        await waitFor(t, result);
+        expect(t.widget<LevelResult>(result).passed, false);
+        expect(state.get(levelKey) ?? '1', '$first');
+        expect(state.get(starsKey), returning ? '{"4":2}' : null);
+        expect(journey, findsNothing);
+        await tap(t, const Key('next'));
+        await waitFor(t, boardAt(first));
+        expect(result, findsNothing);
+
+        final stars = <String, int>{if (returning) '4': 2};
+        for (var level = first; level < first + 3; level++) {
+          final board = t.widget<SudokuBoardView>(boardAt(level)).board;
+          for (var r = 0; r < board.n; r++) {
+            for (var c = 0; c < board.n; c++) {
+              if (board.puzzle[r][c] != 0) continue;
+              await tap(t, Key('cell_${r}_$c'));
+              await tap(t, Key('digit${board.solution[r][c]}'));
+            }
+          }
+          await waitFor(t, result);
+          expect(t.widget<LevelResult>(result).passed, true);
+          await t.pump();
+          await t.pump(VictoryTrailTiming.result);
+          // Create the animated map in the fake clock's zone. A runAsync
+          // pump here can schedule its departure/arrival timers on wall time.
+          for (var tick = 0; tick < 30 && journey.evaluate().isEmpty; tick++) {
+            await t.pump(const Duration(milliseconds: 100));
+          }
+          expect(journey, findsOneWidget);
+          final before = t.getCenter(cat);
+          await t.pump(VictoryTrailTiming.departure);
+          await t.pump(const Duration(milliseconds: 300));
+          expect(t.getCenter(cat), isNot(before));
+          for (
+            var tick = 0;
+            tick < 45 && journey.evaluate().isNotEmpty;
+            tick++
+          ) {
+            await t.pump(const Duration(milliseconds: 100));
+          }
+          expect(journey, findsNothing);
+          await waitFor(t, boardAt(level + 1));
+          expect(state.get(levelKey), '${level + 1}');
+          stars['$level'] = 3;
+          expect(jsonDecode(state.get(starsKey)!), stars);
+        }
+
+        nav.pop();
+        await t.pumpAndSettle();
+        state = await SharedState.open();
+        await openTrail();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          first + 3,
+        );
+        expect(jsonDecode(state.get(starsKey)!), stars);
+        expect(state.get(classic), returning ? '9' : null);
+      },
+    );
   }
 
   const entries = [

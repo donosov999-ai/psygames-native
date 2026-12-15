@@ -16,6 +16,18 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.0',
+    date: '2026-12-15',
+    en: [
+      'Discover a level trail at the top of each of the 13 game hubs. The regular games are still there.',
+      'Preview your current challenge before you start. Win to watch the cat move and unlock the next level, or retry the same challenge.',
+    ],
+    ru: [
+      'Во всех 13 хабах первая карточка открывает общую тропу уровней. Обычные игры остались на месте.',
+      'Перед стартом можно посмотреть текущее задание. После победы котик ведёт к следующей ступени, а после поражения можно повторить ту же задачу.',
+    ],
+  },
+  {
     version: '2.74.24',
     date: '2026-12-13',
     en: [

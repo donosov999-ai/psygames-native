@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/dots_connect/board.dart';
 import 'package:psygames_flutter/games/mental_rotation/screen.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
@@ -13,11 +14,16 @@ import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/slide_fixed_boards.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail_progress.dart';
+import 'package:psygames_flutter/games/trail_making/screen.dart';
 import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -83,6 +89,244 @@ void main() {
     TathamEngine.debugLibraryPath = null;
     GamePreset.clear();
   });
+
+  for (final returning in [false, true]) {
+    testWidgets(
+      'pinned Spatial trail: retry and native Rotation, Dots, Slide wins (returning=$returning)',
+      (t) async {
+        const profile = 'nzt48';
+        const hub = '/games/spatial-hub';
+        const trail = '/games/spatial-trail';
+        const rotation = 'mental-rotation/rotation-00';
+        const dotsId = 'dots-connect/flutter-pilot:1';
+        const slide = 'tatham/Slide/7x6m5#1';
+        const following = 'trail-making/A/1';
+        const personal = 'psygames_mental_rotation_level_$profile';
+        const personalStars = 'psygames_mental_rotation_stars_$profile';
+        SharedPreferences.setMockInitialValues({
+          'psygames_active_profile': profile,
+          'psygames_sound_enabled': 'false',
+          if (returning) personal: '7',
+          if (returning) personalStars: '{"6":2}',
+        });
+        var state = await SharedState.open();
+        // Get the two drags from the native solver on a separate probe,
+        // before opening a trail screen. The player attempt only receives
+        // actual pointer gestures, never solve or direct completion calls.
+        final probe = TathamEngine.open(testPath);
+        final slideIndex = probe.indexOf('Slide');
+        expect(
+          probe.restoreGame(slideIndex, authoredSlideSnapshot('7x6m5', 1)!),
+          isTrue,
+        );
+        expect(probe.solve(), isTrue);
+        final solved = probe.saveGame()!;
+        final moveList = RegExp(r':S(\d+-\d+(?:,\d+-\d+)*)\b')
+            .firstMatch(solved)
+            ?.group(1);
+        expect(moveList, isNotNull);
+        final drags = moveList!
+            .split(',')
+            .map((move) => move.split('-').map(int.parse).toList())
+            .toList();
+        expect(drags, hasLength(2));
+
+        final delay = LevelTransition.closeDelay;
+        final resolve = LevelTransition.resolve;
+        final effects = LevelResult.effects;
+        LevelTransition.closeDelay = const Duration(seconds: 2);
+        LevelTransition.resolve = (path) =>
+            HybridApp.native[HybridApp.routeOf(path)];
+        LevelResult.effects = true;
+        addTearDown(() {
+          LevelTransition.closeDelay = delay;
+          LevelTransition.resolve = resolve;
+          LevelResult.effects = effects;
+        });
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(430, 920);
+        addTearDown(t.view.reset);
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        final key = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          MaterialApp(navigatorKey: key, home: const Scaffold()),
+        );
+        final nav = key.currentState!;
+        final begin = find.byKey(const Key('rotation-trail-resume'));
+        final map = find.byKey(const Key('level-advance-trail'));
+        final cat = find.byKey(const Key('level-map-synapse'));
+        final rotationScreen = find.byType(MentalRotationScreen);
+        final dots = find.byType(DotsBoard);
+        final result = find.byType(LevelResult);
+        final expected = <String, int>{};
+        ({String? current, Map<String, int> stars}) progress() =>
+            SpatialTrailProgress.read(state, profile);
+
+        Future<void> frames(bool Function() condition) async {
+          for (var i = 0; i < 180 && !condition(); i++) {
+            await t.pump(const Duration(milliseconds: 40));
+          }
+          expect(condition(), isTrue);
+        }
+
+        Future<void> open() async {
+          final choice = nav.push<HubCardTap>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(state)),
+          );
+          final card = find.byKey(const Key('hub-card-$trail'));
+          await _pumpUntil(t, card);
+          final cards = find.byWidgetPredicate(
+            (v) =>
+                v.key is ValueKey<String> &&
+                (v.key! as ValueKey<String>).value.startsWith('hub-card-'),
+          );
+          expect(
+            cards.evaluate().first.widget.key,
+            const Key('hub-card-$trail'),
+          );
+          await t.tap(card);
+          await t.pumpAndSettle();
+          expect((await choice)?.route, trail);
+          nav.push<void>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[trail]!(state)),
+          );
+          await _pumpUntil(t, begin);
+        }
+
+        Future<void> answerRotation(bool correct) async {
+          await frames(
+            () =>
+                rotationScreen.evaluate().length == 1 &&
+                result.evaluate().isEmpty,
+          );
+          final task = t
+              .widget<MentalRotationScreen>(rotationScreen)
+              .fixedTask!;
+          expect(task.id, rotation);
+          final valid = task.build().correctIdx;
+          final answer = find.byKey(
+            Key('вариант${correct ? valid : 1 - valid}'),
+          );
+          await frames(() => answer.hitTestable().evaluate().isNotEmpty);
+          await t.tap(answer);
+          await t.pump();
+          if (!correct) {
+            final finish = find.byKey(const Key('следующий-раунд'));
+            await frames(() => finish.hitTestable().evaluate().isNotEmpty);
+            await t.tap(finish);
+            await t.pump();
+          }
+          await frames(
+            () =>
+                result.evaluate().isNotEmpty &&
+                t.widget<LevelResult>(result.first).report?.goalMet != null,
+          );
+          expect(t.widget<LevelResult>(result.first).report?.goalMet, correct);
+        }
+
+        Future<void> journey(String id) async {
+          await frames(() => map.evaluate().isNotEmpty);
+          final old = t.getCenter(cat);
+          await t.pump(VictoryTrailTiming.departure);
+          await t.pump(const Duration(milliseconds: 300));
+          expect(t.getCenter(cat), isNot(old));
+          await frames(() => map.evaluate().isEmpty);
+          await t.pumpAndSettle();
+          expected[id] = 3;
+          expect(progress().stars, expected);
+        }
+
+        await open();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          1,
+        );
+        await t.tap(begin);
+        await _pumpUntil(t, rotationScreen);
+        final run = GamePreset.str('ladderRun');
+        await answerRotation(false);
+        expect(progress().stars, isEmpty);
+        expect(map, findsNothing);
+        final retry = find.byKey(const Key('level-result-next'));
+        await frames(() => retry.hitTestable().evaluate().isNotEmpty);
+        await t.tap(retry);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 350));
+        expect(GamePreset.str('ladderRun'), isNot(run));
+        await answerRotation(true);
+        await journey(rotation);
+
+        await _pumpUntil(t, dots);
+        expect(GamePreset.str('spatialTask'), dotsId);
+        final view = t.widget<DotsBoard>(dots);
+        final rect = t.getRect(dots);
+        final size = math.min(rect.width, rect.height) - 16;
+        final cell = size / view.level.size;
+        final origin = rect.center - Offset(size / 2, size / 2);
+        for (final pair in view.level.solution.values) {
+          final points = [
+            for (final point in pair)
+              origin + Offset((point.col + .5) * cell, (point.row + .5) * cell),
+          ];
+          final gesture = await t.startGesture(points.first);
+          await gesture.moveBy(Offset(cell * .30, 0));
+          for (final point in points.skip(1)) {
+            await gesture.moveTo(point);
+          }
+          await gesture.up();
+          await t.pump();
+        }
+        await journey(dotsId);
+
+        await _pumpUntil(t, _board);
+        expect(GamePreset.str('spatialTask'), slide);
+        final engine = PuzzlesScreen.debugEngine!;
+        final box = t.getRect(_board);
+        final dimensions = engine.size;
+        final tile = dimensions.w ~/ 8;
+        final zoom = math.min(
+          box.width / dimensions.w,
+          box.height / dimensions.h,
+        );
+        Offset anchor(int i) =>
+            box.center +
+            Offset(
+              ((i % 7 + 1) * tile - dimensions.w / 2) * zoom,
+              ((i ~/ 7 + 1) * tile - dimensions.h / 2) * zoom,
+            );
+        expect(engine.status, 0);
+        for (final [from, to] in drags) {
+          final drag = await t.startGesture(
+            anchor(from),
+            kind: PointerDeviceKind.mouse,
+            buttons: kPrimaryMouseButton,
+          );
+          await drag.moveTo(anchor(to));
+          await drag.up();
+          await t.pump();
+        }
+        expect(engine.status, 1);
+        await journey(slide);
+
+        await _pumpUntil(t, find.byType(TrailMakingScreen));
+        expect(GamePreset.str('spatialTask'), following);
+        expect(progress().current, following);
+        nav.pop();
+        await t.pumpAndSettle();
+        nav.pop();
+        await t.pumpAndSettle();
+        state = await SharedState.open();
+        await open();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          4,
+        );
+        expect(progress().stars, expected);
+        expect(state.get(personal), returning ? '7' : null);
+        expect(state.get(personalStars), returning ? '{"6":2}' : null);
+      },
+    );
+  }
 
   test(
     'every published spatial Tatham record opens its exact native board',

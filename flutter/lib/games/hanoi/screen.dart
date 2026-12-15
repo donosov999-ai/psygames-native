@@ -188,12 +188,15 @@ class _HanoiScreenState extends State<HanoiScreen> {
   }
 
   void _restart() {
+    if (_guestBoardWin != null) return;
     _cancelNext();
     setState(() => _start(level: _playedLevel));
   }
 
   String _moveScore(HanoiState board) =>
       '${L.t('hud_moves')}: $_moves / ${frameStewart(board.discs, board.pegs.length)}';
+
+  SavedLevelWin? get _guestBoardWin => _won ? LevelResult.authoredBoardWin(context, _ladder) : null;
 
   Future<void> _next() async {
     if (!_won || _nextPending) return;
@@ -264,6 +267,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
   }
 
   void _undo() {
+    if (_guestBoardWin != null) return;
     _cancelNext();
     if (_history.isEmpty) return;
     setState(() {
@@ -454,19 +458,23 @@ class _HanoiScreenState extends State<HanoiScreen> {
         );
       },
       auxRow: AuxBar(children: [
-        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty ? null : _undo),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
+        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty || _guestBoardWin != null ? null : _undo),
+        if (_guestBoardWin == null)
+          AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _won
           ? LevelResult.pendingBoard(
               score: _moveScore(board),
+              authoredWin: _guestBoardWin,
               titleKey: const ValueKey('hanoi-result'),
               confirm: _nextPending ? null : _next,
             )
           : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
-        if (_history.isNotEmpty) PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
+        if (_guestBoardWin == null)
+          PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
+        if (_history.isNotEmpty && _guestBoardWin == null)
+          PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
       ],
     );
   }

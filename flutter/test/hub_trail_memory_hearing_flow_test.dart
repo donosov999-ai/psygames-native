@@ -1,15 +1,24 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/faces_names/model.dart';
+import 'package:psygames_flutter/games/languages/trail/progress.dart';
+import 'package:psygames_flutter/games/languages/trail/screen.dart';
 import 'package:psygames_flutter/games/memory_palace/screen.dart';
+import 'package:psygames_flutter/games/pause/breath_cues.dart';
+import 'package:psygames_flutter/games/pause/screen.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/model.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
+import 'package:psygames_flutter/games/rhythm_pitch/core.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/screen.dart';
+import 'package:psygames_flutter/games/rhythm_pitch/tones.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
@@ -18,8 +27,17 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// The only fake is the audio device: the actual phoneme round picks and
-// speaks the stimulus, and the test answers the word it received.
+class _BreathRecorder implements BreathSound {
+  final played = <BreathCue>[];
+
+  @override
+  Future<void> play(BreathCue cue) async => played.add(cue);
+
+  @override
+  Future<void> dispose() async {}
+}
+
+// The game picks the stimulus, and the test answers the word sent to audio.
 class _VoiceRecorder implements VoiceBackend {
   final words = <String>[];
 
@@ -37,6 +55,28 @@ class _VoiceRecorder implements VoiceBackend {
 
   @override
   Future<bool> playUrl(String url, double rate) async => false;
+}
+
+class _RhythmPlayback implements RpToneBackend {
+  Completer<void>? pending;
+
+  @override
+  Future<void> load(Uint8List wav, double volume) async {}
+
+  @override
+  Future<void> start() => (pending = Completer<void>()).future;
+
+  void finish() {
+    final playing = pending;
+    pending = null;
+    playing?.complete();
+  }
+
+  @override
+  Future<void> stop() async => finish();
+
+  @override
+  Future<void> dispose() async => finish();
 }
 
 const _start = Key('authored-trail-start');
@@ -72,10 +112,132 @@ Future<void> _showJourney(WidgetTester t) async {
   expect(find.byKey(_journey), findsNothing);
 }
 
+Future<void> _openPinnedCard(
+  WidgetTester t,
+  NavigatorState nav,
+  SharedState state,
+  String hub,
+  HubTrailKind kind,
+) async {
+  final chosen = nav.push<HubCardTap>(
+    MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(state)),
+  );
+  final card = find.byKey(ValueKey('hub-card-${kind.route}'));
+  await _ready(t, card);
+  await t.pumpAndSettle();
+  final cards = find.byWidgetPredicate(
+    (w) => (w.key?.toString() ?? '').contains('hub-card-'),
+  );
+  expect(cards.evaluate().first.widget.key, ValueKey('hub-card-${kind.route}'));
+  await t.tap(card);
+  await t.pumpAndSettle();
+  final route = (await chosen)!.route;
+  expect(route, kind.route);
+  nav.push<void>(
+    MaterialPageRoute(builder: (_) => HybridApp.native[route]!(state)),
+  );
+  await _ready(t, find.byKey(_start));
+  await t.pumpAndSettle();
+}
+
+Future<void> _checkOutcome(WidgetTester t, bool passed) async {
+  final outcome = find.byType(LevelResult);
+  await _ready(t, outcome);
+  expect(t.widget<LevelResult>(outcome).report?.goalMet, passed);
+}
+
+Future<void> _playPhonemes(
+  WidgetTester t,
+  _VoiceRecorder voice,
+  int level, {
+  required bool win,
+}) async {
+  var previous = 0;
+  for (var round = 0; round < phLevelParams(level).trials; round++) {
+    final first = find.byKey(const Key('ph-word-0'));
+    await _ready(
+      t,
+      find
+          .byWidgetPredicate(
+            (w) =>
+                w is FilledButton &&
+                w.key == const Key('ph-word-0') &&
+                w.onPressed != null,
+          )
+          .hitTestable(),
+    );
+    await t.pump(const Duration(milliseconds: 450));
+    if (round > 0) expect(voice.words, hasLength(previous + 1));
+    previous = voice.words.length;
+    final label = t
+        .widgetList<Text>(
+          find.descendant(of: first, matching: find.byType(Text)),
+        )
+        .first
+        .data;
+    final correct = label == voice.words.last ? 0 : 1;
+    await _tap(t, 'ph-word-${win ? correct : 1 - correct}');
+    await t.pump(const Duration(milliseconds: 1200));
+  }
+}
+
+Future<void> _playFaces(WidgetTester t, int level) async {
+  await _ready(t, find.byKey(const Key('fn-next')));
+  await t.pumpAndSettle();
+  final library = FacesNamesLibrary.fromJsonString(
+    File('assets/faces-names.json').readAsStringSync(),
+  );
+  final board = generateFacesNamesPuzzle(library, 'faces-names-$level', level);
+  for (final _ in board.studiedPersonIds) {
+    await _tap(t, 'fn-next');
+  }
+  for (final problem in board.interferencePrompts) {
+    await _tap(t, 'sum-${problem.answer}');
+  }
+  for (final trial in board.trials) {
+    await _tap(t, 'face-${trial.targetPersonId}');
+    await _tap(t, 'name-${trial.targetPersonId}');
+  }
+}
+
+Future<void> _playPalace(WidgetTester t, {required bool win}) async {
+  await _ready(t, find.byKey(const Key('mp-to-place')));
+  await t.pumpAndSettle();
+  await _tap(t, 'mp-to-place');
+  final items = t.allWidgets
+      .map((w) => w.key)
+      .whereType<ValueKey<String>>()
+      .map((k) => k.value)
+      .where((key) => key.startsWith('item-'))
+      .map((key) => key.substring('item-'.length))
+      .toSet()
+      .toList();
+  expect(items.length, greaterThan(1));
+  for (final (i, id) in items.indexed) {
+    await t.ensureVisible(find.byKey(ValueKey('item-$id')));
+    await t.pump();
+    await _tap(t, 'item-$id');
+    await _tap(t, 'locus-$i');
+  }
+  await _tap(t, 'mp-confirm');
+  await _tap(t, 'mp-to-recall');
+  final recalled = win ? items : [...items.skip(1), items.first];
+  for (final id in recalled) {
+    await _tap(t, 'candidate-$id');
+  }
+  await _tap(t, 'mp-to-reverse');
+  for (final id in recalled.reversed) {
+    await _tap(t, 'candidate-$id');
+  }
+}
+
 void main() {
   late SharedState state;
 
   setUp(() async {
+    rootBundle.evict('assets/faces-names.json');
+    rootBundle.evict('assets/memory-palace.json');
+    rootBundle.evict('assets/vocab/phoneme-pairs.json');
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'nzt48',
       'psygames_faces_names_level_nzt48': '8',
@@ -148,48 +310,475 @@ void main() {
     expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current, 2);
   });
 
-  testWidgets('Hearing recognizes phonemes then walks the cat to Rhythm', (
-    t,
-  ) async {
-    final voice = _VoiceRecorder();
-    LevelTransition.resolve = (route) =>
-        Uri.parse(route).path == '/games/phoneme-pairs'
-        ? (s) => PhonemePairsScreen(
+  for (final returning in [false, true]) {
+    testWidgets(
+      'Languages from the pinned card: three wins, loss/retry and reopen (returning=$returning)',
+      (t) async {
+        const kind = HubTrailKind.languages;
+        const profile = 'nzt48';
+        final wordsKey = LanguageTrailProgress.keyFor(profile, 'ru', 'en');
+        SharedPreferences.setMockInitialValues({
+          'language': 'ru',
+          'psygames_active_profile': profile,
+          if (returning) 'psygames_phoneme_pairs_level_nzt48': '6',
+        });
+        state = await SharedState.open();
+        if (returning) {
+          await const LanguageTrailProgress(
+            stars: {'vocab-srs/regular/market-intro': 2},
+          ).save(state, wordsKey);
+        }
+        final personalWords = state.get(wordsKey);
+        final voice = _VoiceRecorder();
+        LevelTransition.resolve = (route) =>
+            Uri.parse(route).path == '/games/phoneme-pairs'
+            ? (s) => PhonemePairsScreen(
+                state: s,
+                voice: VoiceLayer(backend: voice, soundOn: () => true),
+              )
+            : HybridApp.native[HybridApp.routeOf(route)];
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(390, 844);
+        addTearDown(t.view.reset);
+        final key = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          MaterialApp(navigatorKey: key, home: const Scaffold()),
+        );
+        final nav = key.currentState!;
+        Future<void> openCard() =>
+            _openPinnedCard(t, nav, state, '/games/languages-hub', kind);
+        final steps = await kind.load();
+        final ids = steps.take(4).map((step) => step.id).toList();
+        const stimulus = Key('trail-stimulus');
+        TrailAttempt attemptFor(String id) {
+          final suffix =
+              '_guest_${kind.host}_${Uri.encodeComponent(id.split('/').skip(1).join('/'))}';
+          final key = state.snapshot().keys.singleWhere(
+            (key) => key.endsWith(suffix),
+          );
+          return LanguageTrailProgress.read(state, key).attempt!;
+        }
+
+        Future<void> playWords(String id, {required bool win}) async {
+          final question = find.byKey(stimulus);
+          await _ready(t, question);
+          final answers = win ? attemptFor(id).prompts.length : 3;
+          for (var i = 0; i < answers; i++) {
+            final prompt = attemptFor(id).current;
+            expect(t.widget<Text>(question).data, prompt.text);
+            final index = prompt.options.indexWhere(
+              (option) => (option == prompt.answer) == win,
+            );
+            final answer = find.byKey(ValueKey('trail-answer-$index'));
+            await t.ensureVisible(answer);
+            await t.tap(answer);
+            await t.pump();
+          }
+          final result = find.descendant(
+            of: find.byType(LanguageTrailScreen),
+            matching: find.byType(LevelResult),
+          );
+          await _ready(t, result);
+          expect(t.widget<LevelResult>(result).passed, win);
+        }
+
+        await openCard();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          1,
+        );
+        await t.tap(find.byKey(_start));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 350));
+        await _ready(t, find.byKey(stimulus));
+        expect(GamePreset.str('trailTask'), ids[0]);
+        final initial = attemptFor(ids[0]).prompts
+            .map((p) => p.toJson())
+            .toList();
+        await playWords(ids[0], win: false);
+        expect(find.byKey(_journey), findsNothing);
+        expect(AuthoredTrailProgress.read(state, profile, kind.host), isEmpty);
+        await _tap(t, 'level-result-next');
+        await _ready(t, find.byKey(stimulus));
+        await t.pumpAndSettle();
+        expect(GamePreset.str('trailTask'), ids[0]);
+        expect(attemptFor(ids[0]).prompts.map((p) => p.toJson()), initial);
+        await playWords(ids[0], win: true);
+        await _showJourney(t);
+
+        await _ready(t, find.byType(PhonemePairsScreen));
+        expect(GamePreset.str('trailTask'), ids[1]);
+        await _playPhonemes(t, voice, 1, win: true);
+        await _checkOutcome(t, true);
+        await _showJourney(t);
+
+        await _ready(t, find.byKey(stimulus));
+        expect(GamePreset.str('trailTask'), ids[2]);
+        await playWords(ids[2], win: true);
+        await _showJourney(t);
+        await _ready(t, find.byType(RhythmPitchScreen));
+        expect(GamePreset.str('trailTask'), ids[3]);
+
+        nav.pop();
+        await t.pumpAndSettle();
+        nav.pop();
+        await t.pumpAndSettle();
+        state = await SharedState.open();
+        await openCard();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          4,
+        );
+        expect(AuthoredTrailProgress.read(state, profile, kind.host), {
+          for (final id in ids.take(3)) id: 3,
+        });
+        expect(state.get(wordsKey), personalWords);
+        expect(
+          state.get(SharedState.levelKey('phoneme_pairs', profile)),
+          returning ? '6' : null,
+        );
+      },
+    );
+
+    testWidgets(
+      'Relaxation from the pinned card: early exit and three practices (returning=$returning)',
+      (t) async {
+        const kind = HubTrailKind.relaxation;
+        const profile = 'nzt48';
+        const personal = {'breathing': '6', 'eye_gym': '8', 'pause': '7'};
+        SharedPreferences.setMockInitialValues({
+          'psygames_active_profile': profile,
+          if (returning)
+            for (final entry in personal.entries)
+              SharedState.levelKey(entry.key, profile): entry.value,
+        });
+        state = await SharedState.open();
+        rootBundle.evict('packages/practice_kit/assets/practices.json');
+        rootBundle.evict('assets/pause/copy.json');
+        final engine = await t.runAsync(loadPauseCatalog);
+        final copy = await t.runAsync(loadPauseCopy);
+        final sound = _BreathRecorder();
+        var now = 0;
+        final fallback = LevelTransition.resolve;
+        LevelTransition.resolve = (route) {
+          final flavor = switch (Uri.parse(route).path) {
+            '/games/breathing' => PauseFlavor.breathing,
+            '/games/eye-gym' => PauseFlavor.eyeGym,
+            '/games/pause' => PauseFlavor.hub,
+            _ => null,
+          };
+          if (flavor == null) return fallback(route);
+          return (s) => PauseScreen(
+            state: s,
+            flavor: flavor,
+            engine: engine,
+            copy: copy,
+            clock: () => now,
+            breathSound: sound,
+          );
+        };
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(390, 844);
+        addTearDown(t.view.reset);
+        final navigator = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          MaterialApp(navigatorKey: navigator, home: const Scaffold()),
+        );
+        final nav = navigator.currentState!;
+        Future<void> openCard() =>
+            _openPinnedCard(t, nav, state, '/games/relaxation-hub', kind);
+        Future<void> start() async {
+          await t.tap(find.byKey(_start));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 350));
+        }
+
+        final outcome = find.byKey(const Key('pause-done'));
+        final eye = find.byKey(const Key('pause-eye'));
+        final lead = find.byKey(const Key('pause-lead'));
+        final playing = find.byKey(const Key('pause-playing'));
+        final progress = <String, int>{};
+        void expectCredit() => expect(
+          AuthoredTrailProgress.read(state, profile, kind.host),
+          progress,
+        );
+        Future<void> complete(String task, Finder field) async {
+          await _ready(t, field);
+          expect(GamePreset.str('trailTask'), task);
+          expect(outcome, findsNothing);
+          expectCredit();
+          // Advance the injected clock, not the game state: real exercise
+          // completion still has to publish the result and report the win.
+          now += const Duration(hours: 1).inMilliseconds;
+          await t.pump(const Duration(milliseconds: 16));
+          await _ready(t, outcome);
+          expect(t.widget(outcome), isA<LevelResult>());
+          await _showJourney(t);
+          progress[task] = 3;
+          expectCredit();
+        }
+
+        await openCard();
+        await start();
+        await _ready(t, lead);
+        now += const Duration(seconds: 5).inMilliseconds;
+        await t.pump(const Duration(milliseconds: 16));
+        await _ready(t, playing);
+        nav.pop();
+        await t.pumpAndSettle();
+        expectCredit();
+        await _ready(t, find.byKey(_start));
+        expect(sound.played, isNot(contains(BreathCue.win)));
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          1,
+        );
+
+        await start();
+        await complete('breathing/box/1', lead);
+        await complete('eye-gym/full/1', eye);
+        await complete('pause/solo/1', playing);
+        await _ready(t, eye);
+        expect(GamePreset.str('trailTask'), 'eye-gym/full/2');
+        expect(sound.played.where((cue) => cue == BreathCue.win), hasLength(2));
+
+        nav.pop();
+        await t.pumpAndSettle();
+        nav.pop();
+        await t.pumpAndSettle();
+        state = await SharedState.open();
+        await openCard();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          4,
+        );
+        expectCredit();
+        for (final entry in personal.entries) {
+          expect(
+            state.get(SharedState.levelKey(entry.key, profile)),
+            returning ? entry.value : null,
+          );
+        }
+      },
+    );
+
+    testWidgets(
+      'Hearing from the pinned card: three wins, loss/retry and reopen (returning=$returning)',
+      (t) async {
+        const kind = HubTrailKind.hearing;
+        SharedPreferences.setMockInitialValues({
+          'psygames_active_profile': 'nzt48',
+          if (returning) 'psygames_phoneme_pairs_level_nzt48': '6',
+          if (returning) 'psygames_rhythm_pitch_level_nzt48': '7',
+        });
+        state = await SharedState.open();
+        final voice = _VoiceRecorder();
+        final audio = _RhythmPlayback();
+        var now = 0.0;
+        LevelTransition.resolve = (route) => switch (Uri.parse(route).path) {
+          '/games/phoneme-pairs' => (s) => PhonemePairsScreen(
             state: s,
             voice: VoiceLayer(backend: voice, soundOn: () => true),
-          )
-        : HybridApp.native[HybridApp.routeOf(route)];
-    const kind = HubTrailKind.hearing;
-    await enter(t, kind);
-    for (var round = 0; round < phLevelParams(1).trials; round++) {
-      final first = find.byKey(const Key('ph-word-0'));
-      await _ready(t, first);
-      await t.pump(const Duration(milliseconds: 450));
-      expect(voice.words, hasLength(round + 1));
-      final label = t
-          .widgetList<Text>(
-            find.descendant(of: first, matching: find.byType(Text)),
-          )
-          .first
-          .data;
-      final pick = label == voice.words.last ? 0 : 1;
-      await _tap(t, 'ph-word-$pick');
-      await t.pump(const Duration(milliseconds: 1200));
-    }
-    final result = find.byType(LevelResult);
-    await _ready(t, result);
-    expect(t.widget<LevelResult>(result).report?.goalMet, true);
-    await _showJourney(t);
-    final rhythm = find.byType(RhythmPitchScreen);
-    await _ready(t, rhythm);
-    await _ready(t, find.byKey(const Key('rp-play-calibration')));
-    expect(GamePreset.str('trailTask'), 'rhythm-pitch/regular/l1');
-    expect(state.get(SharedState.levelKey('phoneme_pairs', 'nzt48')), '6');
-    expect(state.get(SharedState.levelKey('rhythm_pitch', 'nzt48')), '7');
-    expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host), {
-      'phoneme-pairs/regular/l1': 3,
-    });
-    Navigator.of(t.element(rhythm)).pop();
-    await t.pumpAndSettle();
-  });
+          ),
+          '/games/rhythm-pitch' => (s) => RhythmPitchScreen(
+            state: s,
+            clock: () => now,
+            backend: audio,
+          ),
+          _ => HybridApp.native[HybridApp.routeOf(route)],
+        };
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(390, 844);
+        addTearDown(t.view.reset);
+        final key = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          MaterialApp(navigatorKey: key, home: const Scaffold()),
+        );
+        final nav = key.currentState!;
+        Future<void> openCard() =>
+            _openPinnedCard(t, nav, state, '/games/hearing-hub', kind);
+
+        await openCard();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          1,
+        );
+        await t.tap(find.byKey(_start));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 350));
+        expect(GamePreset.str('trailTask'), 'phoneme-pairs/regular/l1');
+        await _playPhonemes(t, voice, 1, win: true);
+        await _checkOutcome(t, true);
+        await _showJourney(t);
+
+        await _ready(t, find.byKey(const Key('rp-play-calibration')));
+        await t.pumpAndSettle();
+        expect(GamePreset.str('trailTask'), 'rhythm-pitch/regular/l1');
+        now = 1000;
+        await _tap(t, 'rp-play-calibration');
+        expect(audio.pending, isNotNull);
+        for (final time in [1100.0, 1550.0, 2000.0, 2450.0]) {
+          now = time;
+          await _tap(t, 'rp-calibration-tap');
+        }
+        audio.finish();
+        await t.pump();
+        await _tap(t, 'rp-continue');
+        await _tap(t, 'rp-play');
+        expect(find.byKey(const Key('rp-listening')), findsOneWidget);
+        now = 5000;
+        audio.finish();
+        await t.pump();
+        final rhythm = generateRhythmPitchRound(
+          'rhythm-pitch-1',
+          1,
+          'rhythm-echo',
+        ) as RhythmEchoRound;
+        for (final beat in rhythm.beats) {
+          now = 5000 + beat.onsetMs + 40;
+          await _tap(t, 'rp-tap');
+        }
+        now = 9000;
+        await _tap(t, 'rp-submit');
+        await _checkOutcome(t, true);
+        await _showJourney(t);
+
+        await _ready(t, find.byKey(const Key('ph-word-0')));
+        expect(GamePreset.str('trailTask'), 'phoneme-pairs/regular/l2');
+        final failedRun = GamePreset.str('ladderRun');
+        await _playPhonemes(t, voice, 2, win: false);
+        await _checkOutcome(t, false);
+        expect(find.byKey(_journey), findsNothing);
+        expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host), {
+          'phoneme-pairs/regular/l1': 3,
+          'rhythm-pitch/regular/l1': 3,
+        });
+        await _tap(t, 'level-result-next');
+        await _ready(t, find.byKey(const Key('ph-word-0')));
+        expect(GamePreset.str('trailTask'), 'phoneme-pairs/regular/l2');
+        expect(GamePreset.str('ladderRun'), isNot(failedRun));
+        await _playPhonemes(t, voice, 2, win: true);
+        await _checkOutcome(t, true);
+        await _showJourney(t);
+        await _ready(t, find.byType(RhythmPitchScreen));
+        expect(GamePreset.str('trailTask'), 'rhythm-pitch/regular/l2');
+
+        nav.pop();
+        await t.pumpAndSettle();
+        nav.pop();
+        await t.pumpAndSettle();
+        state = await SharedState.open();
+        await openCard();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          4,
+        );
+        expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host), {
+          'phoneme-pairs/regular/l1': 3,
+          'rhythm-pitch/regular/l1': 3,
+          'phoneme-pairs/regular/l2': 3,
+        });
+        expect(
+          state.get(SharedState.levelKey('phoneme_pairs', 'nzt48')),
+          returning ? '6' : null,
+        );
+        expect(
+          state.get(SharedState.levelKey('rhythm_pitch', 'nzt48')),
+          returning ? '7' : null,
+        );
+      },
+    );
+
+    testWidgets(
+      'Mnemonics from the pinned card: three wins, loss/retry and reopen (returning=$returning)',
+      (t) async {
+        const kind = HubTrailKind.mnemonics;
+        SharedPreferences.setMockInitialValues({
+          'psygames_active_profile': 'nzt48',
+          if (returning) 'psygames_faces_names_level_nzt48': '8',
+          if (returning) 'psygames_memory_palace_level_nzt48': '4',
+        });
+        state = await SharedState.open();
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(390, 844);
+        addTearDown(t.view.reset);
+        final nav = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          MaterialApp(navigatorKey: nav, home: const Scaffold()),
+        );
+
+        Future<void> openCard() => _openPinnedCard(
+          t,
+          nav.currentState!,
+          state,
+          '/games/mnemonics-hub',
+          kind,
+        );
+
+        await openCard();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          1,
+        );
+        await t.tap(find.byKey(_start));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 350));
+        expect(
+          GamePreset.str('trailTask'),
+          'faces-names/regular/l1',
+          reason: 'the pinned route starts the first authored guest',
+        );
+        await _playFaces(t, 1);
+        await _checkOutcome(t, true);
+        await _showJourney(t);
+        await _ready(t, find.byType(MemoryPalaceScreen));
+        expect(GamePreset.str('trailTask'), 'memory-palace/regular/l1');
+        final failedRun = GamePreset.str('ladderRun');
+        await _playPalace(t, win: false);
+        await _checkOutcome(t, false);
+        expect(find.byKey(_journey), findsNothing);
+        expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host), {
+          'faces-names/regular/l1': 3,
+        });
+        await _tap(t, 'level-result-next');
+        await _ready(t, find.byKey(const Key('mp-to-place')));
+        expect(GamePreset.str('trailTask'), 'memory-palace/regular/l1');
+        expect(GamePreset.str('ladderRun'), isNot(failedRun));
+        await _playPalace(t, win: true);
+        await _checkOutcome(t, true);
+        await _showJourney(t);
+        await _ready(t, find.byKey(const Key('fn-next')));
+        expect(GamePreset.str('trailTask'), 'faces-names/regular/l2');
+        await _playFaces(t, 2);
+        await _checkOutcome(t, true);
+        await _showJourney(t);
+        await _ready(t, find.byType(MemoryPalaceScreen));
+        expect(GamePreset.str('trailTask'), 'memory-palace/regular/l2');
+        expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host).keys, [
+          'faces-names/regular/l1',
+          'memory-palace/regular/l1',
+          'faces-names/regular/l2',
+        ]);
+        final navigator = nav.currentState!;
+        navigator.pop();
+        await t.pumpAndSettle();
+        navigator.pop();
+        await t.pumpAndSettle();
+        state = await SharedState.open();
+        await openCard();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          4,
+        );
+        expect(
+          state.get(SharedState.levelKey('faces_names', 'nzt48')),
+          returning ? '8' : null,
+        );
+        expect(
+          state.get(SharedState.levelKey('memory_palace', 'nzt48')),
+          returning ? '4' : null,
+        );
+      },
+    );
+  }
 }

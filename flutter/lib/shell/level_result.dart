@@ -75,6 +75,10 @@ class LevelResult extends StatefulWidget {
     required bool counted,
     String? score,
   }) async {
+    // The scored trail owns the continuation after a confirmed guest win.
+    // Letting the board advance here can save a new, unfinished attempt in
+    // the same task slot before the host finishes closing the route.
+    if (authoredBoardWin(context, ladder) != null) return false;
     if (!counted ||
         !effects ||
         GamePreset.isWarmup ||
@@ -129,23 +133,32 @@ class LevelResult extends StatefulWidget {
 
   static final _presentedByBoard = Expando<SavedLevelWin>('board-victory');
 
-  /// Solved shape, not yet a recorded win: no level, reward or unlock claim.
+  static SavedLevelWin? authoredBoardWin(BuildContext context, LevelLadder ladder) =>
+      GamePreset.isTransit && context.getInheritedWidgetOfExactType<TrailResultControl>() != null
+          ? ladder.lastGuestWin
+          : null;
+
+  /// Board footer before confirmation, or the shared result after the host
+  /// has received a verified victory. The host still owns its Next button.
   factory LevelResult.pendingBoard({
     String? score,
     Key? titleKey,
     Key? confirmKey,
     VoidCallback? confirm,
     bool showAction = true,
+    SavedLevelWin? authoredWin,
   }) => LevelResult.adapt(ReportOutcomeAdapter(
     layout: GameOutcomeLayout.inline,
     title: L.t('done'),
     hideWhenCovered: true,
     titleKey: titleKey,
     score: score,
+    goalMet: authoredWin == null ? null : true,
+    awardStars: authoredWin?.stars,
     action: showAction ? GameResultAction(
-      key: confirmKey,
-      icon: Icons.arrow_forward,
-      label: L.t('exitConfirmStay'),
+      key: authoredWin != null ? const Key('level-result-next') : confirmKey,
+      icon: authoredWin != null ? Icons.arrow_forward_rounded : Icons.arrow_forward,
+      label: L.t(authoredWin != null ? 'nextLabel' : 'exitConfirmStay'),
       onTap: confirm,
     ) : null,
   ));
@@ -1371,8 +1384,17 @@ class _LevelResultState extends State<LevelResult>
     // next level. There is a distinct Skip action if a result was not saved.
     if (_warmup) return null;
     if (widget.report case final report?) {
-      return report.action == null
-          ? null : _oneShot(report.action!, primary: true);
+      if (report.action case final action?) return _oneShot(action, primary: true);
+      final continueTrail = TrailResultControl.primaryOf(context);
+      if (report.goalMet case final bool passed when continueTrail != null) {
+        return _oneShot(GameResultAction(
+          key: const Key('level-result-next'),
+          label: L.t(passed ? 'nextLabel' : 'retry'),
+          icon: passed ? Icons.arrow_forward_rounded : Icons.replay,
+          onTap: continueTrail,
+        ), primary: true);
+      }
+      return null;
     }
     if (widget.onNext == null) return null;
     return GameResultAction(

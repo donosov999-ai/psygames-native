@@ -16,6 +16,11 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.0] — 2026-12-15
+
+- All 13 hubs now have a pinned, native level trail with a preview of the current challenge.
+- Scored challenges use the shared results, retry and animated next-level flow; standalone games stay available separately.
+
 ## [2.74.24] — 2026-12-13
 
 - В «Конфликте внимания», «Пространстве» и «Объёме памяти» появились общие карты уровней с заданиями из разных игр.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/languages/json_asset.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
 import 'package:psygames_flutter/games/languages/trail/progress.dart';
@@ -7,7 +8,10 @@ import 'package:psygames_flutter/games/languages/trail/screen.dart';
 import 'package:psygames_flutter/games/vocab_srs/model.dart';
 import 'package:psygames_flutter/games/vocab_srs/screen.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -207,73 +211,191 @@ void main() {
     },
   );
 
-  testWidgets(
-    'standalone words trail loses, retries the same task and walks into the next task',
-    (t) async {
-      await t.binding.setSurfaceSize(const Size(430, 930));
-      addTearDown(() => t.binding.setSurfaceSize(null));
-      SharedPreferences.setMockInitialValues({
-        'language': 'ru',
-        'psygames_active_profile': 'nzt48',
-      });
-      final state = await SharedState.open();
-      final course = await LanguageTrailCourse.load();
-      final key = LanguageTrailProgress.keyFor('nzt48', 'ru', 'en');
-      final effects = LevelResult.effects;
-      final auto = LevelResult.autoAdvance;
-      LevelResult.effects = true;
-      LevelResult.autoAdvance = true;
-      addTearDown(() {
-        LevelResult.effects = effects;
-        LevelResult.autoAdvance = auto;
-      });
-      await t.pumpWidget(MaterialApp(
-        home: LanguageTrailScreen(
-          state: state,
-          course: course,
-          standalone: true,
-          initialTarget: 'en',
-          initialBase: 'ru',
-        ),
-      ));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('language-trail-start')));
-      await t.pumpAndSettle();
-      LanguageTrailProgress read() => LanguageTrailProgress.read(state, key);
-      final first = read().attempt!;
-      final wrong = first.current.options.indexWhere((c) => c != first.current.answer);
-      for (var i = 0; i < 3; i++) {
-        await t.tap(find.byKey(ValueKey('trail-answer-$wrong')));
+  for (final returning in [false, true]) {
+    testWidgets(
+      'pinned Words retries, walks three times and resumes (returning=$returning)',
+      (t) async {
+        await t.binding.setSurfaceSize(const Size(430, 930));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        SharedPreferences.setMockInitialValues({
+          'language': 'ru',
+          'psygames_active_profile': 'nzt48',
+          if (returning) 'psygames_anagrams_level_nzt48': '8',
+          if (returning) 'psygames_cloze_stars_nzt48': '{"2":3}',
+        });
+        var state = await SharedState.open();
+        final course = await LanguageTrailCourse.load();
+        final key = LanguageTrailProgress.keyFor('nzt48', 'ru', 'en');
+        final effects = LevelResult.effects;
+        final auto = LevelResult.autoAdvance;
+        LevelResult.effects = true;
+        LevelResult.autoAdvance = true;
+        addTearDown(() {
+          LevelResult.effects = effects;
+          LevelResult.autoAdvance = auto;
+        });
+        final narrator = _TrailVoice();
+        final navigator = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          ArcadeAnnouncerHost(
+            state: state,
+            player: narrator,
+            child: MaterialApp(navigatorKey: navigator, home: const Scaffold()),
+          ),
+        );
+        final nav = navigator.currentState!;
+        final start = find.byKey(const Key('language-trail-start'));
+        final levelMap = find.byType(LevelSetupTrail);
+        Future<void> waitFor(Finder finder) async {
+          for (var i = 0; i < 80 && finder.evaluate().isEmpty; i++) {
+            await t.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 12)),
+            );
+            await t.pump(const Duration(milliseconds: 25));
+          }
+          expect(finder, findsOneWidget);
+        }
+
+        Future<void> openPinnedCard() async {
+          final selected = nav.push<HubCardTap>(
+            MaterialPageRoute(
+              builder: (_) => HybridApp.native['/games/words-hub']!(state),
+            ),
+          );
+          final cardKey = ValueKey('hub-card-${wordsTrailCard.route}');
+          final card = find.byKey(cardKey);
+          await waitFor(card);
+          await t.pumpAndSettle();
+          expect(
+            find
+                .byWidgetPredicate(
+                  (w) => w.key.toString().contains('hub-card-'),
+                )
+                .evaluate()
+                .first
+                .widget
+                .key,
+            cardKey,
+          );
+          await t.tap(card);
+          await t.pumpAndSettle();
+          final route = (await selected)!.route;
+          expect(route, wordsTrailCard.route);
+          nav.push<void>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[route]!(state)),
+          );
+          await waitFor(start);
+          await t.pumpAndSettle();
+        }
+
+        await openPinnedCard();
+        expect(t.widget<LevelSetupTrail>(levelMap).current, 1);
+        await t.tap(start);
         await t.pumpAndSettle();
-      }
-      final result = find.byType(LevelResult);
-      expect(t.widget<LevelResult>(result).passed, false);
-      expect(read().stars, isEmpty);
-      await t.tap(find.byKey(const Key('level-result-next')));
-      await t.pumpAndSettle();
-      expect(read().attempt?.key, first.key);
-      expect(read().attempt?.prompts.map((p) => p.toJson()),
-          first.prompts.map((p) => p.toJson()));
-      while (read().attempt?.key == first.key) {
-        final prompt = read().attempt!.current;
-        await t.tap(find.byKey(ValueKey('trail-answer-${prompt.options.indexOf(prompt.answer)}')));
-        await t.pump();
-      }
-      await t.pump();
-      expect(t.widget<LevelResult>(result).passed, true);
-      final map = find.byKey(const Key('level-advance-trail'));
-      for (var i = 0; i < 120 && map.evaluate().isEmpty; i++) {
-        await t.pump(const Duration(milliseconds: 50));
-      }
-      expect(map, findsOneWidget);
-      for (var i = 0; i < 110 && map.evaluate().isNotEmpty; i++) {
-        await t.pump(const Duration(milliseconds: 50));
-      }
-      await t.pumpAndSettle();
-      expect(read().stars, {first.key: 3});
-      expect(read().attempt?.key, course.stages[1].key);
-    },
-  );
+        LanguageTrailProgress read() => LanguageTrailProgress.read(state, key);
+        final first = read().attempt!;
+        final wrong = first.current.options.indexWhere(
+          (c) => c != first.current.answer,
+        );
+        for (var i = 0; i < 3; i++) {
+          await t.tap(find.byKey(ValueKey('trail-answer-$wrong')));
+          await t.pumpAndSettle();
+        }
+        final result = find.byType(LevelResult);
+        expect(t.widget<LevelResult>(result).passed, false);
+        expect(read().stars, isEmpty);
+        await t.tap(find.byKey(const Key('level-result-next')));
+        await t.pumpAndSettle();
+        expect(read().attempt?.key, first.key);
+        expect(
+          read().attempt?.prompts.map((p) => p.toJson()),
+          first.prompts.map((p) => p.toJson()),
+        );
+        final map = find.byKey(const Key('level-advance-trail'));
+        for (final (i, stage) in course.stages.take(3).indexed) {
+          expect(read().attempt?.key, stage.key);
+          while (read().attempt?.key == stage.key) {
+            final prompt = read().attempt!.current;
+            if (stage.mode == TrailMode.anagrams) {
+              final used = <int>{};
+              for (final letter in prompt.answer.characters) {
+                final tile = prompt.options
+                    .asMap()
+                    .entries
+                    .firstWhere(
+                      (item) =>
+                          item.value == letter && !used.contains(item.key),
+                    )
+                    .key;
+                used.add(tile);
+                await t.tap(find.byKey(ValueKey('letter-$tile')));
+                await t.pump();
+              }
+              await t.tap(find.byKey(const Key('trail-submit')));
+            } else {
+              await t.tap(
+                find.byKey(
+                  ValueKey(
+                    'trail-answer-${prompt.options.indexOf(prompt.answer)}',
+                  ),
+                ),
+              );
+            }
+            await t.pump();
+          }
+          final victory = t.widget<LevelResult>(result);
+          expect(victory.passed, true);
+          expect(victory.recordedJourney?.to, i + 2);
+          for (var tick = 0; tick < 120 && map.evaluate().isEmpty; tick++) {
+            await t.pump(const Duration(milliseconds: 50));
+          }
+          expect(map, findsOneWidget);
+          final cat = find.byKey(const Key('level-map-synapse'));
+          final before = t.getCenter(cat);
+          await t.pump(VictoryTrailTiming.departure);
+          await t.pump(const Duration(milliseconds: 300));
+          expect(t.getCenter(cat), isNot(before));
+          for (var tick = 0; tick < 110 && map.evaluate().isNotEmpty; tick++) {
+            await t.pump(const Duration(milliseconds: 50));
+          }
+          await t.pumpAndSettle();
+          expect(result, findsNothing);
+        }
+        expect(
+          narrator.cues,
+          containsAllInOrder([
+            ArcadeCue.roundLost,
+            ArcadeCue.roundTwo,
+            ArcadeCue.comeback,
+            ArcadeCue.playerWins,
+            ArcadeCue.playerWins,
+          ]),
+        );
+        final fourth = course.stages[3].key;
+        expect(read().attempt?.key, fourth);
+        final partial = read().attempt!.toJson();
+        nav.pop();
+        await t.pumpAndSettle();
+        state = await SharedState.open();
+        await openPinnedCard();
+        expect(t.widget<LevelSetupTrail>(levelMap).current, 4);
+        expect(read().stars, {
+          for (final stage in course.stages.take(3)) stage.key: 3,
+        });
+        await t.tap(start);
+        await t.pumpAndSettle();
+        expect(read().attempt?.toJson(), partial);
+        expect(
+          state.get('psygames_anagrams_level_nzt48'),
+          returning ? '8' : null,
+        );
+        expect(
+          state.get('psygames_cloze_stars_nzt48'),
+          returning ? '{"2":3}' : null,
+        );
+      },
+    );
+  }
 
   testWidgets(
     'added level changes position while the old wheel and stars resume by key',

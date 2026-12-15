@@ -13,10 +13,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/games/stroop/model.dart';
 import 'package:psygames_flutter/games/stroop/screen.dart';
+import 'package:psygames_flutter/games/stroop_emotional/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -29,6 +32,7 @@ void main() {
   setUp(() {
     GamePreset.clear();
     LevelRules.debugSetTable({});
+    rootBundle.evict(AttentionPlan.asset);
   });
   tearDown(() {
     GamePreset.clear();
@@ -138,6 +142,185 @@ void main() {
       expect(reports, hasLength(2));
     },
   );
+
+  for (final returning in [false, true]) {
+    testWidgets(
+      'pinned Attention trail retries Stroop and goes from three wins to Emotional Stroop (returning=$returning)',
+      (t) async {
+        const hub = '/games/attention-conflict';
+        const trail = '/games/attention-trail';
+        const levelKey = 'psygames_attention_trail_level_nzt48';
+        const starsKey = 'psygames_attention_trail_stars_nzt48';
+        const personal = 'psygames_stroop_level_nzt48';
+        const personalStars = 'psygames_stroop_stars_nzt48';
+        SharedPreferences.setMockInitialValues({
+          'psygames_active_profile': 'nzt48',
+          'psygames_sound_enabled': 'false',
+          if (returning) personal: '6',
+          if (returning) personalStars: '{"5":2}',
+        });
+        var state = await SharedState.open();
+        await L.load('ru');
+        final delay = LevelTransition.closeDelay;
+        final effects = LevelResult.effects;
+        final resolve = LevelTransition.resolve;
+        addTearDown(() {
+          LevelTransition.closeDelay = delay;
+          LevelResult.effects = effects;
+          LevelTransition.resolve = resolve;
+        });
+        LevelTransition.closeDelay = const Duration(seconds: 2);
+        LevelResult.effects = true;
+        var clock = 0;
+        LevelTransition.resolve = (path) => path == '/games/stroop'
+            ? (state) => StroopScreen(state: state, clock: () => clock)
+            : HybridApp.native[HybridApp.routeOf(path)];
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(390, 844);
+        addTearDown(t.view.reset);
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        final key = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          MaterialApp(navigatorKey: key, home: const Scaffold()),
+        );
+        final nav = key.currentState!;
+        final start = find.byKey(const Key('attention-trail-start'));
+        final stimulus = find.byKey(const Key('stroop-stimulus'));
+        final result = find.byType(LevelResult);
+        final journey = find.byKey(const Key('level-advance-trail'));
+        final cat = find.byKey(const Key('level-map-synapse'));
+        Future<void> frames(bool Function() condition) async {
+          for (var i = 0; i < 150 && !condition(); i++) {
+            await t.pump(const Duration(milliseconds: 50));
+          }
+          expect(condition(), isTrue);
+        }
+
+        Future<void> ready(Finder f) async {
+          await t.runAsync(() async {
+            for (var i = 0; i < 85 && f.evaluate().isEmpty; i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 12));
+              await t.pump(const Duration(milliseconds: 25));
+            }
+          });
+          expect(f, findsOneWidget);
+        }
+
+        Future<void> open() async {
+          final chosen = nav.push<HubCardTap>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(state)),
+          );
+          final card = find.byKey(const Key('hub-card-$trail'));
+          await ready(card);
+          await t.pumpAndSettle();
+          final cards = find.byWidgetPredicate(
+            (v) =>
+                v.key is ValueKey<String> &&
+                (v.key! as ValueKey<String>).value.startsWith('hub-card-'),
+          );
+          expect(
+            cards.evaluate().first.widget.key,
+            const Key('hub-card-$trail'),
+          );
+          await t.tap(card);
+          await t.pumpAndSettle();
+          expect((await chosen)?.route, trail);
+          nav.push<void>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[trail]!(state)),
+          );
+          await ready(start);
+          await t.pumpAndSettle();
+        }
+
+        ({String? word, int ink}) readStimulus() {
+          final frame = t.widget<Text>(stimulus);
+          return (
+            word: frame.data,
+            ink: frame.style!.color!.toARGB32() & 0xFFFFFF,
+          );
+        }
+
+        Future<void> play(int level, {required bool correct}) async {
+          expect(GamePreset.str('trailTask'), '/games/stroop|regular|$level');
+          expect(GamePreset.num('lvl', 0), level);
+          for (var i = 0; i < StroopLevel.of(level).trials; i++) {
+            final ink = readStimulus().ink;
+            final answer = stroopColorsDefault.firstWhere(
+              (c) =>
+                  (int.parse(c.hex.substring(1), radix: 16) == ink) == correct,
+            );
+            clock += 300;
+            await t.tap(find.byKey(Key('stroop-answer-${answer.name}')));
+            await t.pump();
+            await t.pump(const Duration(milliseconds: stroopFeedbackMs + 30));
+          }
+          await frames(() => result.evaluate().isNotEmpty);
+          expect(t.widget<LevelResult>(result).report?.goalMet, correct);
+        }
+
+        await open();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          1,
+        );
+        await t.tap(start);
+        await t.pumpAndSettle();
+        final skip = find.byKey(const Key('stroop-intro-skip'));
+        if (returning) {
+          expect(skip, findsNothing);
+        } else {
+          await t.tap(skip);
+          await t.pumpAndSettle();
+        }
+        final opening = readStimulus();
+        final attempt = GamePreset.str('ladderRun');
+        await play(1, correct: false);
+        expect(state.get(levelKey) ?? '1', '1');
+        expect(state.get(starsKey), isNull);
+        expect(journey, findsNothing);
+        final retry = find.byKey(const Key('level-result-next'));
+        await frames(() => retry.hitTestable().evaluate().isNotEmpty);
+        await t.tap(retry);
+        await t.pumpAndSettle();
+        expect(GamePreset.str('ladderRun'), isNot(attempt));
+        expect(readStimulus(), opening);
+
+        final won = <String, int>{};
+        for (var level = 1; level <= 3; level++) {
+          await play(level, correct: true);
+          await frames(() => journey.evaluate().isNotEmpty);
+          final from = t.getCenter(cat);
+          await t.pump(VictoryTrailTiming.departure);
+          await t.pump(const Duration(milliseconds: 300));
+          expect(t.getCenter(cat), isNot(from));
+          await frames(() => journey.evaluate().isEmpty);
+          await t.pumpAndSettle();
+          won['$level'] = 3;
+          expect(jsonDecode(state.get(starsKey)!), won);
+          expect(state.get(levelKey), '${level + 1}');
+        }
+
+        await ready(find.byType(EmoStroopScreen));
+        expect(
+          GamePreset.str('trailTask'),
+          '/games/stroop-emotional|regular|1',
+        );
+        nav.pop();
+        await t.pumpAndSettle();
+        nav.pop();
+        await t.pumpAndSettle();
+        state = await SharedState.open();
+        await open();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          4,
+        );
+        expect(jsonDecode(state.get(starsKey)!), won);
+        expect(state.get(personal), returning ? '6' : null);
+        expect(state.get(personalStars), returning ? '{"5":2}' : null);
+      },
+    );
+  }
 
   testWidgets('closing practice leaves the trail untouched; skip is explicit', (
     tester,

@@ -29,7 +29,7 @@ class AuthoredTrailStep {
 
 /// The visible number is a projection of a generated list, not a save key.
 /// Only a confirmed win writes stars; a loss or exit can't move the cursor.
-class AuthoredTrailProgress implements LevelStore, StarsStore, TrailJourneyStore {
+class AuthoredTrailProgress implements LevelStore, PlayedStarsStore, TrailJourneyStore {
   AuthoredTrailProgress(this.state, this.profile, this.host, this.ids, this.played, {
     this.sourceStars,
     this.hasUnfinishedAttempt,
@@ -105,12 +105,17 @@ class AuthoredTrailProgress implements LevelStore, StarsStore, TrailJourneyStore
 
   @override
   Future<void> writeStars(String gameId, Map<int, int> stars) async {
-    if (state.activeProfile != profile) return;
     final earned = stars[played];
     if (earned == null) return;
+    await savePlayedStars(played, earned);
+  }
+
+  @override
+  Future<void> savePlayedStars(int level, int earnedStars) async {
+    if (level != played || state.activeProfile != profile) return;
     final id = ids[played - 1];
     final saved = read(state, profile, host);
-    if (earned > (saved[id] ?? 0)) saved[id] = earned;
+    if (earnedStars > (saved[id] ?? 0)) saved[id] = earnedStars;
     await state.set(key(profile, host), jsonEncode(saved));
     if (state.activeProfile != profile) return;
     final next = _next(_project(saved));
