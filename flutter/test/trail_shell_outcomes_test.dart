@@ -225,6 +225,8 @@ void main() {
           reason: 'guest must not announce a personal unlock',
         );
         if (route == cats) {
+          await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+          await t.pump();
           final award = find.byKey(const Key('level-result-stars'));
           expect(t.widget<LevelAwardStars>(award).earned, 2);
           expect(
@@ -399,6 +401,8 @@ void main() {
   ) async {
     await open(t, stroop, taskId: 'stroop/regular/l1');
     await stroopRound(t, correct: true);
+    await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+    await t.pump();
     final next = find.byKey(const Key('level-result-next'));
     expect(next, findsOneWidget);
     await t.tap(next);

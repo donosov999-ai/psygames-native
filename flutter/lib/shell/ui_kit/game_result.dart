@@ -5,6 +5,18 @@ import '../game_colors.dart';
 import 'aurora_button.dart';
 import 'outcome_plate.dart';
 
+/// A non-interactive snapshot of the just-played field. Unlike arbitrary
+/// result details (which may contain rewards), this can sit under the effect.
+class VictoryReviewBoard extends StatelessWidget {
+  const VictoryReviewBoard({super.key, required this.child, this.animationField});
+
+  final Widget child;
+  final Widget? animationField;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
 /// Действие экрана итога: подпись, значок, нажатие. Ключ — для проб и отчёта.
 class GameResultAction {
   const GameResultAction({
@@ -74,11 +86,13 @@ class GameResultPanel extends StatelessWidget {
     this.pair = const [],
     this.extra = const [],
     this.profileGlass = false,
+    this.transparent = false,
   });
 
   /// Исход партии.
   final bool won;
   final bool profileGlass;
+  final bool transparent;
   final String title;
   final Key? titleKey;
 
@@ -126,21 +140,20 @@ class GameResultPanel extends StatelessWidget {
       compact: compact,
       trailing: a.trailing,
       profileGlass: profileGlass,
-      wrapLabel: profileGlass,
+      wrapLabel: true,
     );
 
     return ColoredBox(
-      color: auroraToken('background', dark: dark)!,
+      color: transparent ? Colors.transparent : auroraToken('background', dark: dark)!,
       child: SafeArea(
-        child: SingleChildScrollView(
+        child: Padding(
           key: const Key('game-result'),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: OutcomePlate(
             success: won,
             profileGlass: profileGlass,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+            child: ResultSections(
+              content: [
                 if (kicker != null)
                   Text(
                     kicker!,
@@ -203,10 +216,9 @@ class GameResultPanel extends StatelessWidget {
                   const SizedBox(height: 14),
                   Center(child: board!),
                 ],
-                if (primary case final action?) ...[
-                  const SizedBox(height: 16),
-                  button(action, primary: true),
-                ],
+              ],
+              primary: primary == null ? null : button(primary!, primary: true),
+              secondary: [
                 if (pair.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Row(
@@ -229,6 +241,49 @@ class GameResultPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The review may exceed the space left after the header and game controls.
+/// Scroll it independently so the primary outcome action remains reachable.
+class ResultSections extends StatelessWidget {
+  const ResultSections({
+    super.key,
+    required this.content,
+    this.primary,
+    this.secondary = const [],
+  });
+
+  final List<Widget> content;
+  final Widget? primary;
+  final List<Widget> secondary;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final pinSecondary = box.maxHeight >= 275 && secondary.length <= 2 &&
+          MediaQuery.textScalerOf(context).scale(16) <= 24;
+      Widget column(List<Widget> children) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      );
+      if (!box.hasBoundedHeight) {
+        return column([...content, ?primary, ...secondary]);
+      }
+      return column([
+        Flexible(
+          child: SingleChildScrollView(
+            child: column([
+              ...content,
+              if (!pinSecondary) ...secondary,
+            ]),
+          ),
+        ),
+        if (primary != null) ...[const SizedBox(height: 8), primary!],
+        if (pinSecondary) ...secondary,
+      ]);
+    },
+  );
 }
 
 class _StatsCard extends StatelessWidget {

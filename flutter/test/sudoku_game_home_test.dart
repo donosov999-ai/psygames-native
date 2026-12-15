@@ -569,6 +569,7 @@ void main() {
       expect(jsonDecode(state.get(stars)!), {'1': 3});
       expect(state.get('psygames_sudoku_level_$profile'), isNull);
       final victory = find.byKey(const Key('level-victory-overlay'));
+      await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
       await t.pump();
       expect(victory, findsOneWidget);
       await t.pump(const Duration(seconds: 1));
