@@ -25,7 +25,10 @@ import 'package:psygames_flutter/shell/arcade_announcer.dart';
 import 'package:psygames_flutter/shell/answer_feedback.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -121,6 +124,188 @@ void main() {
       );
     },
   );
+
+  for (final returning in [false, true]) {
+    testWidgets(
+      'pinned Span trail retries Matrix and opens Corsi after three wins (returning=$returning)',
+      (t) async {
+        const hub = '/games/span';
+        const route = '/games/span-trail';
+        const progress = 'psygames_span_grid_trail_level_nzt48';
+        const stars = 'psygames_span_grid_trail_stars_nzt48';
+        const personalLevel = 'psygames_memory_matrix_level_nzt48';
+        const personalStars = 'psygames_memory_matrix_stars_nzt48';
+        SharedPreferences.setMockInitialValues({
+          'psygames_active_profile': 'nzt48',
+          if (returning) personalLevel: '21',
+          if (returning) personalStars: '{"20":2}',
+        });
+        var state = await SharedState.open();
+        final effects = LevelResult.effects;
+        final delay = LevelTransition.closeDelay;
+        final resolve = LevelTransition.resolve;
+        final clock = gameWallMs;
+        addTearDown(() {
+          GamePreset.clear();
+          LevelResult.effects = effects;
+          LevelTransition.closeDelay = delay;
+          LevelTransition.resolve = resolve;
+          gameWallMs = clock;
+        });
+        LevelResult.effects = true;
+        LevelTransition.closeDelay = const Duration(seconds: 2);
+        LevelTransition.resolve = (path) =>
+            HybridApp.native[HybridApp.routeOf(path)];
+        gameWallMs = () => t.binding.clock.now().millisecondsSinceEpoch;
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(390, 844);
+        addTearDown(t.view.reset);
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        final navigation = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          MaterialApp(navigatorKey: navigation, home: const Scaffold()),
+        );
+        final nav = navigation.currentState!;
+        final start = find.byKey(const Key('span-trail-start'));
+        final journey = find.byKey(const Key('level-advance-trail'));
+        final cat = find.byKey(const Key('level-map-synapse'));
+        final result = find.byType(LevelResult);
+
+        Future<void> waitFrames(bool Function() condition) async {
+          for (var frame = 0; frame < 160 && !condition(); frame++) {
+            await t.pump(const Duration(milliseconds: 50));
+          }
+          expect(condition(), isTrue);
+        }
+
+        Future<void> ready(Finder finder) async {
+          await t.runAsync(() async {
+            for (var i = 0; i < 80 && finder.evaluate().isEmpty; i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 12));
+              await t.pump(const Duration(milliseconds: 25));
+            }
+          });
+          expect(finder, findsOneWidget);
+        }
+
+        Future<void> open() async {
+          final selected = nav.push<HubCardTap>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(state)),
+          );
+          final card = find.byKey(const Key('hub-card-$route'));
+          await ready(card);
+          await t.pumpAndSettle();
+          final cards = find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('hub-card-'),
+          );
+          expect(
+            cards.evaluate().first.widget.key,
+            const Key('hub-card-$route'),
+          );
+          await t.tap(card);
+          await t.pumpAndSettle();
+          expect((await selected)?.route, route);
+          nav.push<void>(
+            MaterialPageRoute(builder: (_) => HybridApp.native[route]!(state)),
+          );
+          await ready(start);
+          await t.pumpAndSettle();
+        }
+
+        Iterable<MatrixCellView> cells() => t
+            .widgetList<MatrixCellView>(find.byType(MatrixCellView))
+            .where((cell) => cell.keyPrefix == 'mm-cell-');
+        Set<int> lit() => {
+          for (final cell in cells())
+            if (cell.state == MmCellState.lit) cell.index,
+        };
+        final caption = find.byKey(const Key('mm-caption'));
+        Future<void> runMatrix({
+          required bool pass,
+          Set<int>? sameOpening,
+        }) async {
+          for (var round = 0; round < mmTotalRounds; round++) {
+            await waitFrames(() => lit().isNotEmpty);
+            final visible = lit();
+            if (round == 0 && sameOpening != null) expect(visible, sameOpening);
+            await waitFrames(
+              () =>
+                  caption.evaluate().isNotEmpty &&
+                  t.widget<Text>(caption).data == L.t('matrixRecall'),
+            );
+            final clicks = pass
+                ? visible
+                : {cells().firstWhere((c) => !visible.contains(c.index)).index};
+            for (final i in clicks) {
+              await t.tap(find.byKey(Key('mm-cell-$i')));
+              await t.pump();
+            }
+            await t.pump(const Duration(milliseconds: mmFeedbackMs + 20));
+          }
+          await waitFrames(() => result.evaluate().isNotEmpty);
+          expect(t.widget<LevelResult>(result).report?.goalMet, pass);
+        }
+
+        await open();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          1,
+        );
+        await t.tap(start);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 350));
+        expect(GamePreset.str('spanTrailTask'), 'matrix/static/1');
+        final failedRun = GamePreset.str('ladderRun');
+        await waitFrames(() => lit().isNotEmpty);
+        final opening = lit();
+        await runMatrix(pass: false);
+        expect(state.get(progress) ?? '1', '1');
+        expect(state.get(stars), isNull);
+        expect(journey, findsNothing);
+        final retry = find.byKey(const Key('level-result-next'));
+        await waitFrames(() => retry.hitTestable().evaluate().isNotEmpty);
+        await t.tap(retry);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 350));
+        expect(GamePreset.str('ladderRun'), isNot(failedRun));
+
+        final won = <String, int>{};
+        for (var level = 1; level <= 3; level++) {
+          expect(GamePreset.str('spanTrailTask'), 'matrix/static/$level');
+          await runMatrix(pass: true, sameOpening: level == 1 ? opening : null);
+          await waitFrames(() => journey.evaluate().isNotEmpty);
+          final before = t.getCenter(cat);
+          await t.pump(VictoryTrailTiming.departure);
+          await t.pump(const Duration(milliseconds: 300));
+          expect(t.getCenter(cat), isNot(before));
+          await waitFrames(() => journey.evaluate().isEmpty);
+          await t.pumpAndSettle();
+          won['$level'] = 3;
+          expect(jsonDecode(state.get(stars)!), won);
+          expect(state.get(progress), '${level + 1}');
+        }
+
+        await ready(find.byType(CorsiScreen));
+        expect(GamePreset.str('spanTrailTask'), 'corsi/grid/1');
+        expect(GamePreset.str('layout'), 'grid');
+        nav.pop();
+        await t.pumpAndSettle();
+        nav.pop();
+        await t.pumpAndSettle();
+        state = await SharedState.open();
+        await open();
+        expect(
+          t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+          4,
+        );
+        expect(jsonDecode(state.get(stars)!), won);
+        expect(state.get(personalLevel), returning ? '21' : null);
+        expect(state.get(personalStars), returning ? '{"20":2}' : null);
+      },
+    );
+  }
 
   testWidgets('a partial Matrix answer resumes and advances only the trail', (
     tester,

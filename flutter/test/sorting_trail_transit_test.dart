@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
+import 'package:psygames_flutter/games/cake_sort/board.dart';
 import 'package:psygames_flutter/games/goods_sort/board.dart';
 import 'package:psygames_flutter/games/goods_sort/screen.dart';
 import 'package:psygames_flutter/games/sort_tubes/board.dart';
@@ -16,7 +17,11 @@ import 'package:psygames_flutter/games/sort_tubes/model.dart';
 import 'package:psygames_flutter/games/sort_tubes/screen.dart';
 import 'package:psygames_flutter/games/sorting_hub/trail_credit.dart';
 import 'package:psygames_flutter/games/sorting_hub/trail_task.dart';
+import 'package:psygames_flutter/games/tower_london/board.dart';
+import 'package:psygames_flutter/games/tower_london/model.dart';
+import 'package:psygames_flutter/games/tower_london/puzzle.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
+import 'package:psygames_flutter/shell/board_solver.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -733,6 +738,129 @@ void main() {
       );
       expect(reports, hasLength(1));
       await ordinary();
+    },
+  );
+
+  testWidgets(
+    'Cake keeps its win; London Tower retries then advances the sorting trail',
+    (t) async {
+      const kind = HubTrailKind.sorting;
+      final profile = state.activeProfile;
+      final index = steps.indexWhere((task) => task.taskId == 'cake-sort/1');
+      expect(steps[index + 1].taskId, 'tower-london/1');
+      final prefix = {for (final task in steps.take(index)) task.taskId: 3};
+      await state.set(
+        AuthoredTrailProgress.key(profile, kind.host),
+        jsonEncode(prefix),
+      );
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(home: kind.screen(state)));
+      final start = find.byKey(const Key('authored-trail-start'));
+      await _waitForResult(t, start);
+      await t.tap(start);
+      await t.pump();
+      final table = find.byType(CakeTable);
+      await _ready(t, table, taskId: 'cake-sort/1');
+      final data = jsonDecode(
+        File('assets/levels/cake_solutions.json').readAsStringSync(),
+      ) as Map;
+      final moves = ((data['moves'] as Map)['1'] as List).cast<int>();
+      for (var i = 0; i < moves.length; i += 3) {
+        final board = t.widget<CakeTable>(table).board;
+        final slice = board.plates[moves[i]].indexOf(moves[i + 1]);
+        expect(slice, isNonNegative);
+        await _tap(t, 'plate-${moves[i]}', 'slice-$slice');
+        await t.tap(find.byKey(ValueKey('plate-${moves[i + 2]}')));
+        await t.pump();
+      }
+      expect(t.widget<CakeTable>(table).board.isCleared, isTrue);
+      await t.pump(const Duration(milliseconds: 1450));
+      await t.pump();
+      final outcome = find.byWidgetPredicate(
+        (w) => w is LevelResult && w.report?.goalMet == true,
+      );
+      expect(outcome, findsOneWidget);
+      expect(t.widget<CakeTable>(table).board.isCleared, isTrue);
+      await t.pump(LevelTransition.closeDelay);
+      for (
+        var i = 0;
+        i < 70 && GamePreset.str('trailTask') != 'tower-london/1';
+        i++
+      ) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      expect(GamePreset.str('trailTask'), 'tower-london/1');
+      expect(
+        AuthoredTrailProgress.read(state, profile, kind.host)['cake-sort/1'],
+        3,
+      );
+      expect(
+        TrailCheckpoint.forTask(
+          state,
+          profile: profile,
+          host: kind.host,
+          id: 'cake-sort/1',
+        ).read(),
+        isNull,
+      );
+
+      final tower = find.byType(TolBoard);
+      await _ready(t, tower, taskId: 'tower-london/1');
+      final startBoard = t.widget<TolBoard>(tower);
+      final rounds = TolLevelSet.fromJsonString(
+        File('assets/levels/tower_london.json').readAsStringSync(),
+      ).rounds;
+      Future<void> playTower() async {
+        for (var round = 0; round < rounds; round++) {
+          final board = t.widget<TolBoard>(tower);
+          final solution = BoardSolver.solve(
+            TolPuzzleAdapter(board.goal.key),
+            board.state,
+          );
+          expect(solution, isNotEmpty);
+          for (final move in solution) {
+            await _tap(t, 'peg-${move.from}', 'peg-${move.to}');
+          }
+        }
+      }
+
+      // Add enough reversible detours to exceed the ordinary game's move
+      // budget before finishing all puzzles through its real tap handlers.
+      final detour = startBoard.state.legalMoves().firstWhere(
+        (move) =>
+            startBoard.state.move(move.from, move.to)!.key !=
+            startBoard.goal.key,
+      );
+      for (var i = 0; i <= rounds ~/ 2; i++) {
+        await _tap(t, 'peg-${detour.from}', 'peg-${detour.to}');
+        await _tap(t, 'peg-${detour.to}', 'peg-${detour.from}');
+      }
+      await playTower();
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is LevelResult && w.report?.goalMet == false,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        AuthoredTrailProgress.read(state, profile, kind.host)['tower-london/1'],
+        isNull,
+      );
+      await t.tap(find.byKey(const Key('level-result-next')));
+      await t.pump();
+      await _ready(t, tower, taskId: 'tower-london/1');
+      expect(t.widget<TolBoard>(tower).state.key, startBoard.state.key);
+      expect(t.widget<TolBoard>(tower).goal.key, startBoard.goal.key);
+      await playTower();
+      expect(outcome, findsOneWidget);
+      await t.pump(LevelTransition.closeDelay);
+      await _ready(t, table, taskId: 'cake-sort/2');
+      expect(
+        AuthoredTrailProgress.read(state, profile, kind.host)['tower-london/1'],
+        3,
+      );
     },
   );
 }

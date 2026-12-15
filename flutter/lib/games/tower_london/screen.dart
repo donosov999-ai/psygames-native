@@ -17,6 +17,7 @@ import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import 'puzzle.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_result_control.dart';
 import '../sorting_hub/trail_credit.dart';
 import '../sorting_hub/trail_source_credit.dart';
 import 'board.dart';
@@ -147,6 +148,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
   }
 
   void _restart() {
+    if (_trailOwnsOutcome) return;
     setState(_startGame);
   }
 
@@ -266,7 +268,10 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
     saveAuthoredAttempt();
   }
 
+  bool get _trailOwnsOutcome => _done && TrailResultControl.primaryOf(context) != null;
+
   void _undo() {
+    if (_trailOwnsOutcome) return;
     if (_history.isEmpty) return;
     setState(() {
       if (_done) _reviewing = true;
@@ -383,13 +388,16 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
         ),
       ),
       auxRow: AuxBar(children: [
-        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty ? null : _undo),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
+        AuxAction(icon: Icons.undo, label: L.t('btn_undo'), onPressed: _history.isEmpty || _trailOwnsOutcome ? null : _undo),
+        if (!_trailOwnsOutcome)
+          AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _done ? _outcome(rounds) : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
-        if (_history.isNotEmpty) PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
+        if (!_trailOwnsOutcome)
+          PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
+        if (_history.isNotEmpty && !_trailOwnsOutcome)
+          PauseAction(label: L.t('btn_undo'), icon: Icons.undo, onPressed: _undo),
       ],
     );
   }
@@ -404,6 +412,7 @@ class _TowerLondonScreenState extends State<TowerLondonScreen>
         title: L.t('done'),
         titleKey: metricKey,
         layout: GameOutcomeLayout.inline,
+        goalMet: _outcomeReady && owned && !_reviewing ? _passed : null,
         score: '${L.t('mtExtra')}: $_extra/$rounds',
         action: !_outcomeReady || owned ? null : GameResultAction(
           key: const Key('level-result-next'),

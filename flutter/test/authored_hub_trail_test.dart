@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:bishop/bishop.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +12,10 @@ import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/attention_trail/screen.dart';
 import 'package:psygames_flutter/games/chess_common/trail_tape.dart';
 import 'package:psygames_flutter/games/counter/screen.dart';
+import 'package:psygames_flutter/games/find_move/corpus.dart';
 import 'package:psygames_flutter/games/find_move/screen.dart';
+import 'package:psygames_flutter/games/knights_queens/queens.dart';
+import 'package:psygames_flutter/games/knights_queens/screen.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
 import 'package:psygames_flutter/games/languages/trail/screen.dart';
 import 'package:psygames_flutter/games/languages/trail/progress.dart';
@@ -393,6 +397,9 @@ void main() {
     await t.tap(start);
     final progress = find.byKey(const Key('sm-count'));
     await ready(progress);
+    // The board exists during the incoming route animation, before its
+    // hit-test coordinates are in their final positions.
+    await t.pumpAndSettle();
     for (final (index, board) in deck.indexed) {
       expect(t.widget<Text>(progress).data, endsWith('${index + 1}/${deck.length}'));
       final fen = board[1] as String;
@@ -400,7 +407,9 @@ void main() {
       final move = (board[3] as List).first as String;
       for (final square in [move.substring(0, 2), move.substring(2, 4)]) {
         final cell = scholarsSquareIndex(square, whiteBottom: white);
-        await t.tap(find.byKey(Key('sm-$cell')));
+        final target = find.byKey(Key('sm-$cell')).hitTestable();
+        expect(target, findsOneWidget, reason: 'visible chess square $square');
+        await t.tap(target);
         await t.pump();
       }
       final verdict = find.byKey(const Key('sm-verdict'));
@@ -435,6 +444,194 @@ void main() {
     Navigator.of(t.element(find.byType(FindMoveScreen))).pop();
     await t.pumpAndSettle();
   });
+
+  for (final returning in [false, true]) {
+    testWidgets('pinned Chess trail retries and crosses three native games (returning=$returning)', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      useFakeGameClock(t);
+      final effects = LevelResult.effects;
+      final delay = LevelTransition.closeDelay;
+      LevelResult.effects = true;
+      LevelTransition.closeDelay = const Duration(seconds: 2);
+      addTearDown(() {
+        LevelResult.effects = effects;
+        LevelTransition.closeDelay = delay;
+        GamePreset.clear();
+      });
+      const kind = HubTrailKind.chess;
+      const hub = '/games/chess-hub';
+      const profile = 'nzt48';
+      final mateKey = SharedState.levelKey('scholars_mate', profile);
+      final findKey = SharedState.levelKey('find_move', profile);
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': profile,
+        if (returning) mateKey: '8',
+        if (returning) findKey: '5',
+      });
+      var state = await SharedState.open();
+      final map = jsonDecode(
+        File('lib/games/chess_trail/chess-trail.candidate.json').readAsStringSync(),
+      ) as Map;
+      final steps = (map['steps'] as List).cast<Map>();
+      String id(int i) => steps[i]['taskId'] as String;
+      List<List> round(int i) => (steps[i]['round'] as List).cast<List>();
+      final key = GlobalKey<NavigatorState>();
+      await t.pumpWidget(MaterialApp(navigatorKey: key, home: const Scaffold()));
+      final nav = key.currentState!;
+
+      Future<void> ready(Finder target) async {
+        for (var i = 0; i < 80 && target.evaluate().isEmpty; i++) {
+          await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+          await t.pump(const Duration(milliseconds: 25));
+        }
+        expect(target, findsOneWidget);
+      }
+
+      final start = find.byKey(const Key('authored-trail-start'));
+      Future<void> openCard() async {
+        final selected = nav.push<HubCardTap>(
+          MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(state)),
+        );
+        final card = find.byKey(ValueKey('hub-card-${kind.route}'));
+        await ready(card);
+        await t.pumpAndSettle();
+        expect(find.byWidgetPredicate((w) => w.key.toString().contains('hub-card-')).evaluate().first.widget.key,
+            ValueKey('hub-card-${kind.route}'));
+        await t.tap(card);
+        await t.pumpAndSettle();
+        expect((await selected)?.route, kind.route);
+        nav.push<void>(MaterialPageRoute(builder: (_) => HybridApp.native[kind.route]!(state)));
+        await ready(start);
+        await t.pumpAndSettle();
+      }
+
+      Future<void> press(String control) async {
+        await t.tap(find.byKey(Key(control)));
+        await t.pump();
+      }
+
+      Future<void> move(String prefix, String uci, String fen, {bool afterOpponent = false}) async {
+        final white = (fen.split(' ')[1] == 'w') != afterOpponent;
+        for (final sq in [uci.substring(0, 2), uci.substring(2, 4)]) {
+          await press('$prefix-${scholarsSquareIndex(sq, whiteBottom: white)}');
+        }
+        if (uci.length > 4) await press('$prefix-promote-${uci.substring(4)}');
+      }
+
+      String label(String control) => t.widget<Text>(find.byKey(Key(control))).data ?? '';
+      final journey = find.byKey(const Key('level-advance-trail'));
+      final result = find.byType(LevelResult);
+      Finder settled(bool won) => find.byWidgetPredicate((w) =>
+          w is LevelResult && w.report?.goalMet == won);
+
+      Future<void> victory() async {
+        await ready(settled(true));
+        await t.pump(LevelTransition.closeDelay);
+        await ready(journey);
+        final cat = find.byKey(const Key('level-map-synapse'));
+        final before = t.getCenter(cat);
+        await t.pump(VictoryTrailTiming.departure);
+        await t.pump(const Duration(milliseconds: 300));
+        expect(t.getCenter(cat), isNot(before));
+        for (var i = 0; i < 45 && journey.evaluate().isNotEmpty; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        expect(journey, findsNothing);
+      }
+
+      await openCard();
+      expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current, 1);
+      await t.tap(start);
+      await t.pump();
+      final mate = find.byKey(const Key('sm-count'));
+      await ready(mate);
+      await t.pumpAndSettle();
+      expect(GamePreset.str('trailTask'), id(0));
+      for (final (i, puzzle) in round(0).indexed) {
+        expect(label('sm-count'), endsWith('${i + 1}/${round(0).length}'));
+        await move('sm', (puzzle[3] as List).first as String, puzzle[1] as String);
+        expect(label('sm-verdict'), contains('✓'));
+        // This guest deliberately uses the real monotonic Stopwatch.
+        await t.runAsync(() async {
+          for (var poll = 0; poll < 24; poll++) {
+            await Future<void>.delayed(const Duration(milliseconds: 80));
+            await t.pump(const Duration(milliseconds: 100));
+            if (mate.evaluate().isEmpty ||
+                label('sm-count').endsWith('${i + 2}/${round(0).length}')) {
+              break;
+            }
+          }
+        });
+      }
+      await victory();
+
+      final tactics = find.byKey(const Key('fm-count'));
+      await ready(tactics);
+      expect(GamePreset.str('trailTask'), id(1));
+      final retryRun = GamePreset.str('ladderRun');
+      final firstTactic = label('fm-question');
+      for (final row in round(1)) {
+        final puzzle = FindMovePuzzle(
+          id: row[0] as String, fen: row[1] as String,
+          opponent: row[2] as String, line: (row[3] as List).cast<String>(),
+          rating: 0, theme: row[4] as int, band: 0,
+        );
+        final board = findMovePosition(puzzle, 0);
+        final wrong = board.generateLegalMoves().map(board.toAlgebraic)
+            .firstWhere((uci) => !findMoveAccepts(puzzle, 0, uci));
+        await move('fm', wrong, board.fen);
+        expect(label('fm-verdict'), contains('✕'));
+        await t.pump(const Duration(milliseconds: 1750));
+      }
+      await ready(settled(false));
+      expect(journey, findsNothing);
+      expect(AuthoredTrailProgress.read(state, profile, kind.host).keys, [id(0)]);
+      await press('level-result-next');
+      await ready(tactics);
+      await t.pumpAndSettle();
+      expect(result, findsNothing);
+      expect(GamePreset.str('trailTask'), id(1));
+      expect(label('fm-question'), firstTactic);
+      expect(GamePreset.str('ladderRun'), isNot(retryRun));
+      for (final puzzle in round(1)) {
+        final line = (puzzle[3] as List).cast<String>();
+        for (var ply = 0; ply < line.length; ply += 2) {
+          await move('fm', line[ply], puzzle[1] as String, afterOpponent: true);
+        }
+        expect(label('fm-verdict'), contains('✓'));
+        await t.pump(const Duration(milliseconds: 850));
+      }
+      await victory();
+
+      await ready(find.byKey(const Key('kq-rule')));
+      expect(GamePreset.str('trailTask'), id(2));
+      for (final puzzle in round(2)) {
+        final board = QueensBoard.parse(puzzle[1] as int, puzzle[2] as String);
+        for (final cell in board.solutions.first.difference(board.givens)) {
+          await press('kq-$cell');
+        }
+        expect(label('kq-verdict'), '✓');
+        await t.pump(const Duration(milliseconds: 1050));
+      }
+      await victory();
+      await ready(find.byType(KnightsQueensScreen));
+      expect(GamePreset.str('trailTask'), id(3));
+      nav.pop();
+      await t.pumpAndSettle();
+      nav.pop();
+      await t.pumpAndSettle();
+      state = await SharedState.open();
+      await openCard();
+      expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current, 4);
+      final stars = AuthoredTrailProgress.read(state, profile, kind.host);
+      expect(stars.keys, [id(0), id(1), id(2)]);
+      expect(stars.values, everyElement(inInclusiveRange(1, 3)));
+      expect(state.get(mateKey), returning ? '8' : null);
+      expect(state.get(findKey), returning ? '5' : null);
+    });
+  }
 
   testWidgets('relaxation completes the real eye exercise without changing its personal level', (t) async {
     final engine = await t.runAsync(loadPauseCatalog);

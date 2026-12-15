@@ -218,10 +218,8 @@ class _SortTubesScreenState extends State<SortTubesScreen>
 
   String get _moveScore => '${L.t('hud_moves')}: $_moves';
 
-  bool get _authoredGuest => GamePreset.isTransit && hasAuthoredAttempt;
-
-  bool get _confirmedGuestWin => _authoredGuest && _won &&
-      _ladder.lastGuestWin?.level == _level?.level;
+  SavedLevelWin? get _guestBoardWin => _won ? LevelResult.authoredBoardWin(context, _ladder) : null;
+  bool get _confirmedGuestWin => _guestBoardWin != null;
 
   Future<void> _next() async {
     if (!_won || _nextPending) return;
@@ -238,9 +236,6 @@ class _SortTubesScreenState extends State<SortTubesScreen>
       ));
       if (!mounted || deal != _deal || !_won) return;
       clearAuthoredAttempt();
-      // The host owns the next step. Restarting this frozen guest would turn
-      // the just-cleared win into a new unfinished checkpoint on disposal.
-      if (_authoredGuest) return;
       final mayContinue = await LevelResult.presentSavedBoardWin(
         context, _ladder, counted: counted, score: _moveScore,
       );
@@ -516,21 +511,11 @@ class _SortTubesScreenState extends State<SortTubesScreen>
           AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       toolbar: _won
-          ? _confirmedGuestWin
-              ? LevelResult.rankedRound(
-                  passed: true,
-                  countedWin: false,
-                  playedLevel: _level!.level,
-                  ladder: _ladder,
-                  personal: false,
-                  layout: GameOutcomeLayout.inline,
-                  score: _moveScore,
-                  next: _next,
-                )
-              : LevelResult.pendingBoard(
-                  score: _moveScore,
-                  confirm: _nextPending ? null : _next,
-                )
+          ? LevelResult.pendingBoard(
+              score: _moveScore,
+              confirm: _nextPending ? null : _next,
+              authoredWin: _guestBoardWin,
+            )
           : null,
       pauseActions: [
         if (!_confirmedGuestWin)
