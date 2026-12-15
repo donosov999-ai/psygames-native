@@ -48,7 +48,7 @@ void main() {
           route: [...stock, stock.first],
         },
       ),
-      throwsFormatException,
+      throwsStateError,
     );
     expect(
       () => generateTrail(

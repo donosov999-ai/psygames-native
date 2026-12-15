@@ -1,11 +1,14 @@
 import 'dart:convert';
 
+enum TrailAllocation { balanced, roundRobin }
+
 /// Trailing rows may be appended. Published rows keep their order and identity.
 class TrailGenerator<T> {
   const TrailGenerator({
     required this.idOf,
     required this.identityOf,
     required this.blockSize,
+    this.allocation = TrailAllocation.balanced,
   });
 
   final String Function(T) idOf;
@@ -14,6 +17,7 @@ class TrailGenerator<T> {
   /// including route, source version and any fixed parameters.
   final Object Function(T) identityOf;
   final int blockSize;
+  final TrailAllocation allocation;
 
   List<T> generate(
     List<List<T>> sources, {
@@ -72,6 +76,15 @@ class TrailGenerator<T> {
       last = index;
     }
 
+    if (allocation == TrailAllocation.roundRobin) {
+      while (queues.any((queue) => queue.isNotEmpty)) {
+        for (final (index, queue) in queues.indexed) {
+          if (queue.isNotEmpty) addBlock(index);
+        }
+      }
+      return List.unmodifiable(result);
+    }
+
     if (published.isEmpty) {
       for (final (index, queue) in queues.indexed) {
         if (queue.isNotEmpty) addBlock(index);
@@ -93,4 +106,32 @@ class TrailGenerator<T> {
       );
     }
   }
+}
+
+/// The JSON adapter for section-owned inventories. Game-specific identity is
+/// part of the published row, not reconstructed from a display position.
+List<Map<String, Object?>> generateRoundRobinTrailRows({
+  required List<List<Map<String, Object?>>> sources,
+  required List<Map<String, Object?>> published,
+  List<Map<String, Object?>> opening = const [],
+  String idField = 'id',
+}) {
+  String idOf(Map<String, Object?> row) {
+    final id = row[idField];
+    if (id is! String || id.isEmpty) {
+      throw const FormatException('Missing trail task ID');
+    }
+    return id;
+  }
+
+  return TrailGenerator<Map<String, Object?>>(
+    idOf: idOf,
+    identityOf: (row) => row,
+    blockSize: 1,
+    allocation: TrailAllocation.roundRobin,
+  ).generate(
+    [if (opening.isNotEmpty) opening, ...sources],
+    published: published,
+    opening: opening.map(idOf).toList(growable: false),
+  );
 }

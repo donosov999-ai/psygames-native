@@ -129,6 +129,13 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
   if has '^flutter/(lib/games/(span_hub|corsi|memory_matrix|n_back|picture_pairs|quick_count|spatial_span|targets)/|assets/levels/span-trail\.json|tool/sync_span_trail\.dart)'; then
     step "Flutter: карта Объёма памяти" flutter dart tool/sync_span_trail.dart --check
   fi
+  if has '^flutter/(lib/shell/trail/generator\.dart|lib/games/(counting_trail|search_trail|mnemonics_trail|hearing_trail)/|assets/levels/(counting|search)-trail\.json|tool/sync_(trail_manifest|(counting|search|mnemonics|hearing)_trail)\.dart)'; then
+    step "Flutter: общий генератор четырёх троп" flutter bash -ec '
+      for hub in counting search mnemonics hearing; do
+        dart "tool/sync_${hub}_trail.dart" --check
+      done
+    '
+  fi
   if has '^flutter/(assets/(levels/language-trail|vocab/language-trail-levels)\.json|tool/sync_language_trail)'; then
     step "Flutter: карта языковой тропы" flutter node tool/sync_language_trail.mjs --check
     step "Flutter: генератор языковой тропы" flutter node --test tool/sync_language_trail.test.mjs
