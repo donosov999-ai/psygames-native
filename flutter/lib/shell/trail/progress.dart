@@ -112,6 +112,35 @@ class TrailCreditLedger {
   Map<String, int> stars(String profile, String hub) =>
       Map.unmodifiable(_load(storageKey(profile, hub)).stars);
 
+  /// Exact source victories outlive the set of loaded hub screens. A hub
+  /// registered tomorrow can project a victory already confirmed today.
+  Map<String, int> sourceStarsByTask(
+    String profile,
+    Iterable<TrailTask> tasks,
+  ) {
+    final byMode = <(String, String), Map<String, int>>{};
+    final result = <String, int>{};
+    for (final task in tasks) {
+      final source = task.source;
+      if (source == null) continue;
+      final stars = byMode.putIfAbsent((
+        source.gameId,
+        source.modeId,
+      ), () => _loadSourceStars(profile, source))[_sourceTaskId(source)];
+      if (stars != null) result[task.id] = stars;
+    }
+    return result;
+  }
+
+  Future<void> recordSourceVictory(ConfirmedTrailVictory victory) {
+    if (victory.origin != TrailVictoryOrigin.ordinaryGame) {
+      throw ArgumentError('Only an ordinary game can submit a source victory');
+    }
+    return _serialized(
+      () => _saveSourceStars(victory.profile, victory.source!, victory.stars),
+    );
+  }
+
   Future<void> record({
     required String hub,
     required TrailTask task,
@@ -157,10 +186,37 @@ class TrailCreditLedger {
     for (final id in data.pending.keys.toList()) {
       final entry = data.pending[id]!;
       await applySourceCredit(profile, entry.source, entry.stars);
+      await _saveSourceStars(profile, entry.source, entry.stars);
       data.pending.remove(id);
       data.delivered[id] = entry.stars;
       await _save(key, data);
     }
+  }
+
+  static String _sourceStorageKey(String profile, TrailSourceKey source) =>
+      'psygames_trail_source_credit_v1_${base64Url.encode(utf8.encode(jsonEncode([profile, source.gameId, source.modeId])))}';
+
+  static String _sourceTaskId(TrailSourceKey source) => jsonEncode([
+    source.sourceLevelId,
+    source.difficultyVersion,
+    source.variantKey,
+  ]);
+
+  Map<String, int> _loadSourceStars(String profile, TrailSourceKey source) {
+    final raw = read(_sourceStorageKey(profile, source));
+    return raw == null ? {} : Map<String, int>.from(jsonDecode(raw) as Map);
+  }
+
+  Future<void> _saveSourceStars(
+    String profile,
+    TrailSourceKey source,
+    int stars,
+  ) async {
+    final known = _loadSourceStars(profile, source);
+    final task = _sourceTaskId(source);
+    if ((known[task] ?? 0) >= stars) return;
+    known[task] = stars;
+    await write(_sourceStorageKey(profile, source), jsonEncode(known));
   }
 
   _Ledger _load(String key) {

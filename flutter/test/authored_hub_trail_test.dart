@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
@@ -107,7 +110,7 @@ void main() {
     expect(restored.snapshot()['events'], saved['events']);
   });
 
-  for (final (hub, route, screen, preview) in [
+  final nativeHubTrails = [
     ('/games/counting-hub', HubTrailKind.counting.route, AuthoredHubTrail, true),
     ('/games/search-hub', HubTrailKind.search.route, AuthoredHubTrail, true),
     ('/games/chess-hub', HubTrailKind.chess.route, AuthoredHubTrail, true),
@@ -121,7 +124,18 @@ void main() {
     ('/games/hearing-hub', HubTrailKind.hearing.route, AuthoredHubTrail, true),
     ('/games/relaxation-hub', HubTrailKind.relaxation.route, AuthoredHubTrail, true),
     ('/games/languages-hub', HubTrailKind.languages.route, AuthoredHubTrail, true),
-  ]) {
+  ];
+  test('every catalog hub has exactly one tested native trail route', () {
+    final manifest = jsonDecode(File('assets/hubs.json').readAsStringSync()) as Map;
+    final hubs = (manifest['hubs'] as Map).keys;
+    expect(nativeHubTrails.map((row) => row.$1), unorderedEquals(hubs));
+    expect(nativeHubTrails.map((row) => row.$2).toSet(), hasLength(hubs.length));
+    for (final (hub, trail, _, preview) in nativeHubTrails) {
+      expect(HybridApp.routeOf(hub), hub);
+      if (!preview || hubTrailsPreview) expect(HybridApp.routeOf(trail), trail);
+    }
+  });
+  for (final (hub, route, screen, preview) in nativeHubTrails) {
     testWidgets('$hub: first sorted card opens its one native trail', (tester) async {
       if (preview && !hubTrailsPreview) return;
       tester.view.devicePixelRatio = 1;

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../shared_state.dart';
 import 'progress.dart';
 
@@ -65,12 +67,6 @@ class TrailCreditService {
         return;
       }
       await _ledger.record(hub: hub, task: task, victory: victory);
-      await recordSourceVictory(
-        profile: victory.profile,
-        source: task.source!,
-        stars: victory.stars,
-        exceptHub: hub,
-      );
     });
   }
 
@@ -78,29 +74,29 @@ class TrailCreditService {
     required String profile,
     required TrailSourceKey source,
     required int stars,
-    String? exceptHub,
-  }) async {
-    final event = ConfirmedTrailVictory(
+  }) => _ledger.recordSourceVictory(
+    ConfirmedTrailVictory(
       profile: profile,
       origin: TrailVictoryOrigin.ordinaryGame,
       stars: stars,
       source: source,
-    );
-    for (final entry in _tasks.entries) {
-      if (entry.key == exceptHub) continue;
-      for (final task in entry.value.values) {
-        if (task.source == source) {
-          await _ledger.record(hub: entry.key, task: task, victory: event);
-        }
-      }
-    }
-  }
+    ),
+  );
 
   Future<void> recover(String hub, String profile) =>
       _ledger.recover(profile, hub);
 
-  Map<String, int> stars(String hub, String profile) =>
-      _ledger.stars(profile, hub);
+  Map<String, int> stars(String hub, String profile) {
+    final recorded = {..._ledger.stars(profile, hub)};
+    final sources = _ledger.sourceStarsByTask(
+      profile,
+      _tasks[hub]?.values ?? <TrailTask>[],
+    );
+    for (final entry in sources.entries) {
+      recorded[entry.key] = math.max(recorded[entry.key] ?? 0, entry.value);
+    }
+    return Map.unmodifiable(recorded);
+  }
 
   /// Find the next position without rewriting the published map or skipping
   /// a protected position, a live attempt, or any unproved result.

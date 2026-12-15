@@ -17,6 +17,58 @@ void main() {
   const second = (id: 'b', source: board);
 
   test(
+    'hub loaded after restart still sees the matching source victory',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      final service = TrailCreditService.of(state);
+      await Future.wait([
+        for (final stars in [2, 3, 1])
+          service.recordSourceVictory(
+            profile: 'kid',
+            source: board,
+            stars: stars,
+          ),
+      ]);
+      final reopened = TrailCreditService.of(await SharedState.open());
+      reopened.register(
+        hub: 'new',
+        tasks: [
+          first,
+          (
+            id: 'new-version',
+            source: (
+              gameId: board.gameId,
+              modeId: board.modeId,
+              sourceLevelId: board.sourceLevelId,
+              difficultyVersion: 'v2',
+              variantKey: board.variantKey,
+            ),
+          ),
+          (id: 'trail-only', source: null),
+        ],
+        applySourceCredit: (_, _, _) async => fail('Personal win was echoed'),
+      );
+      expect(reopened.stars('new', 'kid'), {first.id: 3});
+      expect(reopened.stars('new', 'other'), isEmpty);
+      const positions = {1: 'a', 2: 'new-version', 3: 'trail-only'};
+      for (final (protected, next) in [(true, 1), (false, 2)]) {
+        expect(
+          reopened.nextTrailPosition(
+            hub: 'new',
+            profile: 'kid',
+            from: 1,
+            last: 3,
+            taskIdAt: (n) => positions[n],
+            protected: (_) => protected,
+          ),
+          next,
+        );
+      }
+    },
+  );
+
+  test(
     'one actual result updates both hub projections and one ordinary record',
     () async {
       SharedPreferences.setMockInitialValues({});
