@@ -3378,6 +3378,7 @@ const translations: Translations = {
   outcomeGoalMet: { ru: 'Цель выполнена', en: 'Goal reached' },
   outcomeGoalMissed: { ru: 'Цель пока не достигнута', en: 'Goal not reached yet' },
   outcomeLevelMissed: { ru: 'Уровень не пройден', en: 'Level not completed' },
+  outcomeAllLevelsComplete: { ru: 'Все уровни пройдены', en: 'All levels complete', de: 'Alle Level abgeschlossen', fr: 'Tous les niveaux terminés', es: 'Todos los niveles completados', it: 'Tutti i livelli completati', pt: 'Todos os níveis concluídos', ja: '全レベルクリア', ko: '모든 레벨 완료', zh: '已完成所有关卡', ar: 'اكتملت جميع المستويات', hi: 'सभी स्तर पूरे हुए' },
   outcomeStepCompleted: { ru: 'Этап завершён', en: 'Step complete' },
   outcomeStepNumber: { ru: 'Этап {n} из {total}', en: 'Step {n} of {total}' },
   outcomeToSummary: { ru: 'К итогам', en: 'See results' },

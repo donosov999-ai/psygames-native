@@ -10,6 +10,19 @@ import 'package:psygames_flutter/games/sdmt/model.dart';
 /// 20 уровней, по четыре легенды на шести уровнях с одним зерном и раскладка
 /// стимула и пада цифр на шести экранах.
 void main() {
+  test('SDMT rearranges the legend from level 16 without changing any answers', () {
+    expect(sdmtLegendBlock(15), isNull);
+    expect(sdmtLegendBlock(16), 18);
+    expect(sdmtLegendBlock(29), 5);
+    expect(sdmtLegendBlock(30), 4);
+    expect(sdmtLegendBlock(150), 4);
+    final rng = createRng('layout');
+    final original = buildKeymap(9, rng);
+    final shuffled = rearrangeSdmtLegend(original, rng);
+    expect(shuffled.first, isNot(original.first));
+    expect(shuffled, unorderedEquals(original));
+  });
+
   late Map<String, dynamic> ref;
 
   setUpAll(() {

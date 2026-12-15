@@ -362,11 +362,12 @@ class _HanoiScreenState extends State<HanoiScreen> {
       // 14.10.2026: «what i had to do»). Ключ тот же, что у карточки игры.
       field: (context, h) {
         final helpH = _help && !_won ? _helpLineH : 0.0;
+        final goalH = _goalLineH + (_playedLevel == 1 && !_won ? 36 : 0);
         final text = Theme.of(context).textTheme;
         return Column(
           children: [
             SizedBox(
-              height: _goalLineH,
+              height: goalH,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -388,6 +389,18 @@ class _HanoiScreenState extends State<HanoiScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: text.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
+                  if (_playedLevel == 1 && !_won)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        L.t('hanoiHint'),
+                        key: const ValueKey('hanoi-move-hint'),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -440,7 +453,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
               value: 'board',
               child: HanoiBoard(
                 state: board,
-                fieldHeight: h - _goalLineH - helpH,
+                fieldHeight: h - goalH - helpH,
                 selected: _sel,
                 hint: _hint,
                 onTapPeg: _tapPeg,

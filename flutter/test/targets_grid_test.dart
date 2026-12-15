@@ -3,6 +3,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/targets/model.dart';
 
 void main() {
+  test('grid does not pass on indiscriminate taps with spare lives', () {
+    final blind = TargetsGame(startLevel: 30, rnd: Random(4));
+    final careful = TargetsGame(startLevel: 30, rnd: Random(4));
+    for (var i = 0; i < roundsPerLevel; i++) {
+      for (final game in [blind, careful]) {
+        expect(game.nextRound(), isTrue);
+        if (identical(game, blind) || game.current!.isTarget) {
+          game.tap();
+        } else {
+          game.timeout();
+        }
+        game.advance();
+      }
+    }
+    expect(blind.lives, greaterThan(0));
+    expect(blind.over, isTrue);
+    expect(blind.passed, isFalse);
+    expect(careful.passed, isTrue);
+  });
+
   test('лестница до 9×9 и расширенная палитра', () {
     expect(targetGridColors.toSet().length, 12);
     expect(targetGridColors.length * targetGridSymbolCount, greaterThanOrEqualTo(81));

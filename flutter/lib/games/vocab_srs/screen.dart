@@ -295,7 +295,9 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
     final names = await LangNames.load();
     final ipa = await loadWordPronunciations();
     if (!mounted) return;
-    final saved = _temporarySettings
+    // Preview/deep-link options override only the fields they specify.
+    // They are not saved back, but must not turn off the player's voice setting.
+    final saved = _autostart
         ? const <String, Object?>{}
         : _loadSettings();
     setState(() {
@@ -406,7 +408,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   }
 
   void _scheduleAutoVoice(CardRef card) {
-    if (!_autoPronounce || _temporarySettings || !appSoundOn(widget.state)) {
+    if (!_autoPronounce || _autostart || GamePreset.isWarmup ||
+        GamePreset.isTransit || GamePreset.flag('quiet') || !appSoundOn(widget.state)) {
       return;
     }
     final first = _langOf(card);
