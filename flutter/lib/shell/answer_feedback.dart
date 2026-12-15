@@ -80,6 +80,36 @@ class StandardAnswerFeedbackAdapter implements AnswerFeedbackAdapter {
 /// uses the same visual and haptic channels.
 const spokenAnswerFeedback = StandardAnswerFeedbackAdapter(sound: false);
 
+/// Timed reaction games already own a persistent feedback slot that survives
+/// restoring the stimulus. Deliver sound and haptics, but don't draw a second
+/// central or HUD badge on top of that slot.
+class InlineAnswerFeedbackAdapter implements AnswerFeedbackAdapter {
+  const InlineAnswerFeedbackAdapter();
+
+  @override
+  AnswerFeedbackDelivery adapt(AnswerMarkState signal) =>
+      const AnswerFeedbackDelivery(haptic: true, sound: true);
+}
+
+/// The single cue in a reaction game's timed feedback slot.
+class InlineAnswerCue extends StatelessWidget {
+  const InlineAnswerCue({
+    super.key, required this.right, this.missed = false,
+  });
+
+  final bool right;
+  final bool missed;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = GameColors.of(context);
+    return Icon(
+      right ? Icons.check_circle : missed ? Icons.timer_off : Icons.cancel,
+      color: right ? roles.correct : roles.wrong,
+    );
+  }
+}
+
 /// For tables that accept a continuous stream of answers. Keep the board
 /// unobstructed and do not serialize input behind a decoration timer.
 class ContinuousAnswerFeedbackAdapter implements AnswerFeedbackAdapter {

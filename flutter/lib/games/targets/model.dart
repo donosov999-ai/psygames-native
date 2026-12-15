@@ -341,6 +341,7 @@ class TargetsGame {
   bool over = false;
   bool _accuracyFailed = false;
   int _stageHits = 0, _stageRejections = 0;
+  int _stageTargets = 0;
 
   bool get passed => over && lives > 0 && !_accuracyFailed;
 
@@ -355,10 +356,16 @@ class TargetsGame {
   /// Новый раунд. false — партия кончилась.
   bool nextRound({int elapsedMs = 0}) {
     if (over) return false;
+    final drawnTarget = _next() < targetRate;
+    // A scored grid must offer both responses. On the last draw only, correct
+    // a one-class deal rather than fail someone for a response they never saw.
+    final wantTarget = params.isGrid && round == roundsPerLevel - 1
+        ? (_stageTargets == 0 ? true : _stageTargets == round ? false : drawnTarget)
+        : drawnTarget;
     final r = buildRoundColors(
       numSquares: params.numSquares,
       mode: mode,
-      wantTarget: _next() < targetRate,
+      wantTarget: wantTarget,
       prevColor: _prevColor,
       prevSymbol: _prevSymbol,
       gridMode: params.isGrid,
@@ -373,6 +380,7 @@ class TargetsGame {
     current = r.withJitter([for (var i = 0; i <= r.squares.length; i++) shift()]);
     if (r.isTarget) {
       shownTargets += 1;
+      _stageTargets++;
     } else {
       shownNonTargets += 1;
     }
@@ -443,6 +451,7 @@ class TargetsGame {
     level += 1;
     round = 0;
     _stageHits = _stageRejections = 0;
+    _stageTargets = 0;
     lives += params.lifeBonus;
     return true;
   }

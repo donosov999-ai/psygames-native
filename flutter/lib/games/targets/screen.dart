@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/preset_cap.dart';
 import '../../shell/setup_scroll.dart';
@@ -70,7 +71,9 @@ class TargetsScreen extends StatefulWidget {
 }
 
 class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserver {
-  late final _answerFeedback = AnswerFeedback(widget.state);
+  late final _answerFeedback = AnswerFeedback(
+    widget.state, adapter: const InlineAnswerFeedbackAdapter(),
+  );
   late LevelLadder _ladder;
   TargetsGame? _game;
   TargetsPhase _phase = TargetsPhase.ready;
@@ -491,7 +494,10 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
         HudItem(label: L.t('label_lives'), value: '${g.lives}', icon: Icons.favorite_outline),
       ],
       onLesson: () => openDemoLesson(context, title: L.t('targets'), trials: _demoTrials()),
-      field: (context, h) => _Field(
+      field: (context, h) => AnswerMark(
+        feedback: _answerFeedback,
+        value: 'answer',
+        child: _Field(
         game: g,
         mode: _mode,
         phase: _phase,
@@ -515,6 +521,7 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
         onContinue: _resumeRun,
         onMode: _pickMode,
       ),
+        ),
       toolbar: _phase == TargetsPhase.playing ? _TargetButton(onTap: _tap) : null,
       ),
     );
@@ -568,13 +575,13 @@ class TargetsGrid extends StatelessWidget {
         crossAxisCount: side, crossAxisSpacing: 2, mainAxisSpacing: 2,
         physics: const NeverScrollableScrollPhysics(),
         children: [for (var pos = 0; pos < count; pos++)
-          _shape(pos, cell),
+          _shape(context, pos, cell),
         ],
       ),
     ));
   });
 
-  Widget _shape(int position, double size) {
+  Widget _shape(BuildContext context, int position, double size) {
     final circle = position == round.circleIndex;
     final index = position < round.circleIndex ? position : position - 1;
     final shape = TargetsShape(
@@ -586,12 +593,12 @@ class TargetsGrid extends StatelessWidget {
       symbol: circle ? round.circleSymbol : round.squareSymbols[index],
     );
     if (!highlighted.contains(position)) return shape;
+    final roles = GameColors.of(context);
     return Container(
       key: ValueKey('targets-match-$position'),
       foregroundDecoration: BoxDecoration(
-        border: Border.all(color: Colors.white, width: 2),
+        border: Border.all(color: roles.onStrong, width: 2),
         borderRadius: BorderRadius.circular(size / 5),
-        boxShadow: const [BoxShadow(color: Color(0xAA111827), blurRadius: 3, spreadRadius: -2)],
       ),
       child: shape,
     );
@@ -617,7 +624,7 @@ class _PreviousCircle extends StatelessWidget {
         width: symbol == null ? 18 : 24,
         height: symbol == null ? 18 : 24,
         decoration: BoxDecoration(color: _hex(color), shape: BoxShape.circle,
-          border: highlighted ? Border.all(color: Colors.white, width: 2) : null),
+          border: highlighted ? Border.all(color: GameColors.of(context).onStrong, width: 2) : null),
         child: symbol == null ? null : Center(child: FittedBox(child: Text('$symbol', style: TextStyle(fontWeight: FontWeight.bold, color: _labelColor(color))))),
       ),
     ],
@@ -746,9 +753,9 @@ class _Field extends StatelessWidget {
               SizedBox(
                 height: game.params.isGrid ? 68 : 32,
                 child: switch (flash) {
-                  TargetsOutcome.hit => const Icon(Icons.check_circle, color: Color(0xFF22C55E), key: Key('targets-hit')),
-                  TargetsOutcome.commission => const Icon(Icons.cancel, color: Color(0xFFEF4444), key: Key('targets-wrong')),
-                  TargetsOutcome.omission => const Icon(Icons.timer_off, color: Color(0xFFEF4444), key: Key('targets-miss')),
+                  TargetsOutcome.hit => const InlineAnswerCue(right: true, key: Key('targets-hit')),
+                  TargetsOutcome.commission => const InlineAnswerCue(right: false, key: Key('targets-wrong')),
+                  TargetsOutcome.omission => const InlineAnswerCue(right: false, missed: true, key: Key('targets-miss')),
                   _ => const SizedBox.shrink(),
                 },
               ),
