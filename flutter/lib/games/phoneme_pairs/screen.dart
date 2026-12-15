@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/audio_host.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/trail_checkpoint.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -103,6 +104,9 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
   VoiceBlock? _block;
   late final double Function() _rng = widget.random ?? Random().nextDouble;
 
+  late final _trail = TrailCheckpoint.current(widget.state, host: 'hearing_trail');
+  bool get _usesCourse => languageLearningPilot && _trail == null;
+
   PhPhase _phase = PhPhase.config;
   String _targetLang = 'en';
   bool _draftLanguage = false;
@@ -131,7 +135,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
       ? learningAnchor(widget.state)
       : widget.state.language;
   String get _target {
-    if (languageLearningPilot || _targetLang != _base) return _targetLang;
+    if (_trail != null || languageLearningPilot || _targetLang != _base) return _targetLang;
     return _base == 'en' ? 'es' : 'en';
   }
 
@@ -160,10 +164,10 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
     final original = PhData.fromJson(
       await loadJsonAsset('assets/vocab/phoneme-pairs.json') as Map,
     );
-    final data = languageLearningPilot
+    final data = _usesCourse
         ? await extendLearningPhonemePairs(original)
         : original;
-    if (languageLearningPilot) {
+    if (_usesCourse) {
       _vocabulary = await loadLearningVocabulary();
       await _learning.loadCourse();
     }
@@ -230,7 +234,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
       if (!mounted || target != _target || _phase == PhPhase.playing) return;
       setState(() => _block = block);
       if (block != null) return;
-      if (languageLearningPilot) {
+      if (_usesCourse) {
         final ready = await prepareLearning(
           context: context,
           store: _learning,
@@ -257,10 +261,10 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
     final target = _target;
     final all = data.pairs[target] ?? data.pairs['en']!;
     final pool = phPool(all, p.easyOnly);
-    _runId = languageLearningPilot
+    _runId = _usesCourse
         ? learningWorkoutId(GamePreset.flag('bilingual'))
         : null;
-    final trials = languageLearningPilot
+    final trials = _usesCourse
         ? buildLearningPhTrials(
             pool: pool,
             count: p.trials,
@@ -270,14 +274,28 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
             random: _rng,
             runId: _runId,
           )
-        : buildPhTrials(pool, p.trials, _rng);
+        : buildPhTrials(
+            pool,
+            p.trials,
+            _trail == null ? _rng : Random(_trail.seed).nextDouble,
+          );
+    final saved = _trail?.read();
+    final hits = saved?['hits'];
+    final errors = saved?['errors'];
+    final canResume = hits is int &&
+        errors is int &&
+        hits >= 0 &&
+        errors >= 0 &&
+        hits + errors < trials.length;
     setState(() {
       _params = p;
       _trials = trials;
       _learningWrites.clear();
-      _idx = 0;
+      _hits = canResume ? hits : 0;
+      _errors = canResume ? errors : 0;
+      _idx = _hits + _errors;
       _answered = null;
-      _hits = _errors = _replays = 0;
+      _replays = 0;
       _levelPlayed = _ladder.level;
       _startMs = _now;
       _phase = PhPhase.playing;
@@ -327,6 +345,10 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
         _errors += 1;
       }
     });
+    final trail = _trail;
+    if (trail != null && !LessonUsed.inRound && _idx + 1 < _trials.length) {
+      unawaited(trail.save({'hits': _hits, 'errors': _errors}));
+    }
     final delay = _params.showWord ? 1100 : (_params.blind ? 450 : 700);
     _advance = Timer(Duration(milliseconds: delay), () {
       if (!mounted) return;
@@ -350,6 +372,7 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
 
   Future<void> _finish() async {
     await Future.wait(_learningWrites);
+    await _trail?.clear();
     if (!mounted) return;
     final passed = _errors <= _params.maxErrors;
     final details = <String, Object?>{

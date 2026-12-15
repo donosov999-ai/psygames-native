@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "phoneme-pairs/regular/l1",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 1
+    },
+    {
+      "id": "rhythm-pitch/regular/l1",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 1
+    },
+    {
+      "id": "phoneme-pairs/regular/l2",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 2
+    },
+    {
+      "id": "rhythm-pitch/regular/l2",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 2
+    },
+    {
+      "id": "phoneme-pairs/regular/l3",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 3
+    },
+    {
+      "id": "rhythm-pitch/regular/l3",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 3
+    },
+    {
+      "id": "phoneme-pairs/regular/l4",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 4
+    },
+    {
+      "id": "rhythm-pitch/regular/l4",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 4
+    },
+    {
+      "id": "phoneme-pairs/regular/l5",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 5
+    },
+    {
+      "id": "rhythm-pitch/regular/l5",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 5
+    },
+    {
+      "id": "phoneme-pairs/regular/l6",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 6
+    },
+    {
+      "id": "rhythm-pitch/regular/l6",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 6
+    },
+    {
+      "id": "phoneme-pairs/regular/l7",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 7
+    },
+    {
+      "id": "rhythm-pitch/regular/l7",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 7
+    },
+    {
+      "id": "phoneme-pairs/regular/l8",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 8
+    },
+    {
+      "id": "rhythm-pitch/regular/l8",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 8
+    },
+    {
+      "id": "phoneme-pairs/regular/l9",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 9
+    },
+    {
+      "id": "rhythm-pitch/regular/l9",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 9
+    },
+    {
+      "id": "phoneme-pairs/regular/l10",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 10
+    },
+    {
+      "id": "rhythm-pitch/regular/l10",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 10
+    },
+    {
+      "id": "phoneme-pairs/regular/l11",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 11
+    },
+    {
+      "id": "rhythm-pitch/regular/l11",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 11
+    },
+    {
+      "id": "phoneme-pairs/regular/l12",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 12
+    },
+    {
+      "id": "rhythm-pitch/regular/l12",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 12
+    },
+    {
+      "id": "phoneme-pairs/regular/l13",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 13
+    },
+    {
+      "id": "rhythm-pitch/regular/l13",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 13
+    },
+    {
+      "id": "phoneme-pairs/regular/l14",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 14
+    },
+    {
+      "id": "rhythm-pitch/regular/l14",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 14
+    },
+    {
+      "id": "phoneme-pairs/regular/l15",
+      "route": "/games/phoneme-pairs?targetLang=en",
+      "gameLevel": 15
+    },
+    {
+      "id": "rhythm-pitch/regular/l15",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 15
+    },
+    {
+      "id": "rhythm-pitch/regular/l16",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 16
+    },
+    {
+      "id": "rhythm-pitch/regular/l17",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 17
+    },
+    {
+      "id": "rhythm-pitch/regular/l18",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 18
+    },
+    {
+      "id": "rhythm-pitch/regular/l19",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 19
+    },
+    {
+      "id": "rhythm-pitch/regular/l20",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 20
+    },
+    {
+      "id": "rhythm-pitch/regular/l21",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 21
+    },
+    {
+      "id": "rhythm-pitch/regular/l22",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 22
+    },
+    {
+      "id": "rhythm-pitch/regular/l23",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 23
+    },
+    {
+      "id": "rhythm-pitch/regular/l24",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 24
+    },
+    {
+      "id": "rhythm-pitch/regular/l25",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 25
+    },
+    {
+      "id": "rhythm-pitch/regular/l26",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 26
+    },
+    {
+      "id": "rhythm-pitch/regular/l27",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 27
+    },
+    {
+      "id": "rhythm-pitch/regular/l28",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 28
+    },
+    {
+      "id": "rhythm-pitch/regular/l29",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 29
+    },
+    {
+      "id": "rhythm-pitch/regular/l30",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 30
+    },
+    {
+      "id": "rhythm-pitch/regular/l31",
+      "route": "/games/rhythm-pitch",
+      "gameLevel": 31
+    }
+  ]
+}
