@@ -38,7 +38,7 @@ class SudokuTrailBinding {
 
   /// The released map used this tuple as its identity. Display position is
   /// intentionally absent, including for the two aliases of the intro track.
-  String get taskId => jsonEncode([step.route, step.track.name, step.level]);
+  String get taskId => step.taskId;
   SudokuTrailSourceKey? get source => progressId == null ? null : definition;
 
   ({String id, SudokuTrailSourceKey? source}) get task =>
@@ -259,12 +259,28 @@ class SudokuTrailSources {
   }
 
   SudokuTrailBinding _puzzleBoard(SudokuTrailStep step, PuzzleMode mode) {
+    return describeTatham(
+      step,
+      mode,
+      regular: step.track == SudokuTrailTrack.regular
+          ? _regularPuzzleSteps(mode)
+          : const [],
+    );
+  }
+
+  /// The fixed intro and counting catalogues don't need a live engine to
+  /// establish the expected identity of a guest task.
+  static SudokuTrailBinding describeTatham(
+    SudokuTrailStep step,
+    PuzzleMode mode, {
+    List<PuzzleStep> regular = const [],
+  }) {
     final name = mode.engineName;
     final track = step.track;
-    final regular = track == SudokuTrailTrack.regular;
+    final isRegular = track == SudokuTrailTrack.regular;
     final sizes = puzzleSizeLadder(name);
     final catalog = switch (track) {
-      SudokuTrailTrack.regular => _regularPuzzleSteps(mode),
+      SudokuTrailTrack.regular => regular,
       SudokuTrailTrack.intro => sizes,
       SudokuTrailTrack.counting => sudokuCountingTrailSteps(name),
     };
@@ -281,7 +297,7 @@ class SudokuTrailSources {
       step,
       gameId: 'puzzles',
       modeId:
-          '$name/${regular
+          '$name/${isRegular
               ? 'regular'
               : shared
               ? 'intro'
@@ -291,14 +307,14 @@ class SudokuTrailSources {
       sourceLevel: introMatch == null ? null : introMatch.$1 + 1,
       progressId: !shared
           ? null
-          : regular
+          : isRegular
           ? mode.levelKey
           : puzzleSizeLevelKey(mode.levelKey),
       trailOnly: shared ? null : 'countingBoardHasNoStandaloneEquivalent',
     );
   }
 
-  SudokuTrailBinding _binding(
+  static SudokuTrailBinding _binding(
     SudokuTrailStep step, {
     required String gameId,
     required String modeId,
@@ -319,6 +335,24 @@ class SudokuTrailSources {
     progressId: progressId,
     trailOnlyReason: trailOnly,
   );
+}
+
+/// Proof for a freshly opened, seeded introductory puzzle. A preset's name or
+/// level alone doesn't prove the deal opened by the engine.
+SudokuTrailSourceKey? tathamIntroSource(
+  PuzzleMode mode,
+  String params,
+  int? seed,
+) {
+  if (seed == null) return null;
+  final matched = puzzleSizeLadder(mode.engineName).indexed
+      .where((entry) => entry.$2.params == params && entry.$2.seed == seed)
+      .singleOrNull;
+  if (matched == null) return null;
+  return SudokuTrailSources.describeTatham(
+    SudokuTrailStep('/games/puzzles', matched.$1 + 1, SudokuTrailTrack.intro),
+    mode,
+  ).source;
 }
 
 /// Source-side endpoint for the shell ledger. It accepts only exact verified

@@ -102,6 +102,27 @@ class TrailCreditService {
   Map<String, int> stars(String hub, String profile) =>
       _ledger.stars(profile, hub);
 
+  /// Find the next position without rewriting the published map or skipping
+  /// a protected position, a live attempt, or any unproved result.
+  int nextTrailPosition({
+    required String hub,
+    required String profile,
+    required int from,
+    required int last,
+    required String? Function(int position) taskIdAt,
+    bool Function(int position)? protected,
+  }) {
+    final recorded = stars(hub, profile);
+    var position = from;
+    // The last win still goes through the host, which owns completion.
+    while (position < last &&
+        !(protected?.call(position) ?? false) &&
+        (recorded[taskIdAt(position)] ?? 0) > 0) {
+      position++;
+    }
+    return position;
+  }
+
   /// Walk only a contiguous run of proven wins. A later credited board never
   /// unlocks over an unfinished earlier board of the ordinary game.
   int nextSourceLevel({

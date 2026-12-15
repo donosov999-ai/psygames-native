@@ -177,6 +177,7 @@ class SudokuTrailStep {
   final Map<String, Object> boss;
 
   (String, SudokuTrailTrack, int) get identity => (route, track, level);
+  String get taskId => jsonEncode([route, track.name, level]);
 
   factory SudokuTrailStep.fromJson(Map<String, Object?> row) {
     final boss = Map<String, Object>.unmodifiable({

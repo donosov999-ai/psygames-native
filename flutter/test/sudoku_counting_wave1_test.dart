@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -9,7 +10,10 @@ import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
 import 'package:psygames_flutter/games/puzzles/sprite_atlas.dart';
+import 'package:psygames_flutter/games/sudoku/trail_credit.dart';
+import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
+import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
 import 'package:psygames_flutter/games/sudoku/trail_sources.dart';
 import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -696,6 +700,7 @@ void main() {
             ),
         ];
         final sourceProgress = SudokuTrailSourceProgress(state, bindings);
+        final credit = await t.runAsync(() => sudokuCreditService(state));
         final host = LevelLadder(
           gameId: 'sudoku',
           store: SharedLevelStore(state),
@@ -726,6 +731,7 @@ void main() {
             'game': route,
             'gameLevel': index + 1,
             'sudokuCountingTrail': true,
+            'trailTaskId': bindings[index].taskId,
           })!;
           await t.pumpWidget(
             MaterialApp(
@@ -739,6 +745,10 @@ void main() {
                           state: state,
                           host: host,
                           step: step,
+                          credit: credit!.guest(
+                            sudokuCreditHub,
+                            bindings[index].taskId,
+                          ),
                         );
                       },
                       child: const Text('Play trail step'),
@@ -771,12 +781,14 @@ void main() {
           final binding = bindings[index];
           if (binding.source case final source?) {
             expect(index, lessThan(2));
-            // A real native win at this exact board. The shell ledger will
-            // invoke this same source-side endpoint for its confirmed receipt.
-            await sourceProgress.applySourceCredit(_profile, source, 3);
             expect(sourceProgress.starsFor(_profile, source), 3);
+            expect(credit!.stars(sudokuCreditHub, _profile)[binding.taskId], 3);
           } else {
             expect(index, greaterThanOrEqualTo(2));
+            expect(
+              credit!.stars(sudokuCreditHub, _profile)[binding.taskId],
+              isNull,
+            );
           }
           expect(state.get('${personal}_level_$_profile'), '2');
           expect(state.get('${personal}_best_$_profile'), '2');
@@ -865,6 +877,7 @@ void main() {
         const SudokuTrailStep(route, 1, SudokuTrailTrack.counting),
       );
       final adapter = SudokuTrailSourceProgress(state, [binding]);
+      final credit = await t.runAsync(() => sudokuCreditService(state));
       final first = puzzleSizeLadder('Mosaic').first;
       final moves = _solveAsMoves(oracle, 'Mosaic', first.params, first.seed!);
       expect(adapter.starsFor(_profile, binding.source!), 0);
@@ -872,6 +885,91 @@ void main() {
       await _play(t, 'Mosaic', moves);
       expect(PuzzlesScreen.debugEngine!.status, 1);
       expect(adapter.starsFor(_profile, binding.source!), 3);
+      await _waitFor(
+        t,
+        () => credit!.stars(sudokuCreditHub, _profile)[binding.taskId] == 3,
+      );
+      final plan = SudokuTrailPlan.decode(
+        File(SudokuTrailPlan.asset).readAsStringSync(),
+      );
+      final position =
+          1 + plan.steps.indexWhere((s) => s.taskId == binding.taskId);
+      expect(position, greaterThan(SudokuTrailPlan.fixedThrough));
+      final order = jsonEncode(
+        plan.steps.map((step) => step.toJson()).toList(),
+      );
+      await state.set(sudokuTrailOrderKey(_profile), order);
+      const level = 'psygames_sudoku_level_$_profile';
+      await state.set(level, '$position');
+      GamePreset.clear();
+      final resolve = LevelTransition.resolve;
+      addTearDown(() => LevelTransition.resolve = resolve);
+      LevelTransition.resolve = (target) => target == route
+          ? (_) => fail('The game already won must not reopen')
+          : null;
+      await t.pumpWidget(
+        MaterialApp(home: SudokuScreen(state: state, useAuthoredTrail: true)),
+      );
+      final play = find.byKey(const Key('ladderstep-go'));
+      await _waitFor(t, () => play.evaluate().isNotEmpty);
+      await t.tap(play);
+      await _waitFor(t, () => state.get(level) == '${position + 1}');
+      expect(state.get(sudokuTrailOrderKey(_profile)), order);
+    },
+    skip: !enabled,
+  );
+
+  testWidgets(
+    'the Sudoku trail credits a real Mosaic win to the ordinary intro',
+    (t) async {
+      t.view.physicalSize = const Size(430, 932);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      const route = '/games/puzzles?mode=Mosaic';
+      final binding = trailSources.describe(
+        const SudokuTrailStep(route, 1, SudokuTrailTrack.counting),
+      );
+      final plan = SudokuTrailPlan.decode(
+        File(SudokuTrailPlan.asset).readAsStringSync(),
+      );
+      final position =
+          1 + plan.steps.indexWhere((s) => s.taskId == binding.taskId);
+      final order = jsonEncode(
+        plan.steps.map((step) => step.toJson()).toList(),
+      );
+      const level = 'psygames_sudoku_level_$_profile';
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': _profile,
+        level: '$position',
+        sudokuTrailOrderKey(_profile): order,
+      });
+      final state = await SharedState.open();
+      final adapter = SudokuTrailSourceProgress(state, [binding]);
+      final resolve = LevelTransition.resolve;
+      addTearDown(() => LevelTransition.resolve = resolve);
+      LevelTransition.resolve = (target) => target == route
+          ? (state) => PuzzlesScreen(
+              state: state,
+              mode: 'Mosaic',
+              libraryPath: library.path,
+            )
+          : null;
+      final first = sudokuCountingTrailSteps('Mosaic').first;
+      final moves = _solveAsMoves(oracle, 'Mosaic', first.params, first.seed!);
+      await t.pumpWidget(
+        MaterialApp(home: SudokuScreen(state: state, useAuthoredTrail: true)),
+      );
+      final play = find.byKey(const Key('ladderstep-go'));
+      await _waitFor(t, () => play.evaluate().isNotEmpty);
+      await t.tap(play);
+      await _waitFor(t, () => find.byKey(_boardKey).evaluate().isNotEmpty);
+      await t.pumpAndSettle();
+      await _play(t, 'Mosaic', moves);
+      expect(PuzzlesScreen.debugEngine!.status, 1);
+      await t.pump(LevelTransition.closeDelay);
+      await _waitFor(t, () => state.get(level) == '${position + 1}');
+      expect(adapter.starsFor(_profile, binding.source!), 3);
+      expect(state.get(sudokuTrailOrderKey(_profile)), order);
     },
     skip: !enabled,
   );
