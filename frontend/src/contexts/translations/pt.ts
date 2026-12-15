@@ -3,6 +3,11 @@
 // zh/hi — машинное качество, нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
   "outcomeAllLevelsComplete": "Todos os níveis concluídos",
+  "trailSettingsGames": "Jogos da trilha",
+  "trailSettingsCadence": "Níveis antes de trocar de jogo",
+  "trailSettingsAuthoredOrder": "Ordem da trilha",
+  "trailSettingsDefaults": "Configurações padrão",
+  "trailSettingsPositiveLevels": "Insira um número inteiro maior que zero",
   "authoredCountingTrail": "Trilha de cálculo",
   "authoredSearchTrail": "Trilha de busca visual",
   "authoredChessTrail": "Trilha de xadrez",

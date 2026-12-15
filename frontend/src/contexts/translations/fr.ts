@@ -2,6 +2,11 @@
 // Не править руками — регенерировать.
 const t: Record<string, string> = {
   "outcomeAllLevelsComplete": "Tous les niveaux terminés",
+  "trailSettingsGames": "Jeux du parcours",
+  "trailSettingsCadence": "Niveaux avant de changer de jeu",
+  "trailSettingsAuthoredOrder": "Ordre du parcours",
+  "trailSettingsDefaults": "Réglages par défaut",
+  "trailSettingsPositiveLevels": "Saisis un entier supérieur à zéro",
   "authoredCountingTrail": "Parcours de calcul",
   "authoredSearchTrail": "Parcours de recherche visuelle",
   "authoredChessTrail": "Parcours d’échecs",

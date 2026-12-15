@@ -3,6 +3,11 @@
 // Вычитка: Claude 12.06.2026 (skillAttention/skillFocus swap, 序列记忆, 主访问码). При регенерации воркфлоу — НЕ затирать, мерджить через git diff.
 const t: Record<string, string> = {
   "outcomeAllLevelsComplete": "已完成所有关卡",
+  "trailSettingsGames": "路线中的游戏",
+  "trailSettingsCadence": "切换游戏前的关卡数",
+  "trailSettingsAuthoredOrder": "路线顺序",
+  "trailSettingsDefaults": "默认设置",
+  "trailSettingsPositiveLevels": "请输入大于零的整数",
   "authoredCountingTrail": "计算路线",
   "authoredSearchTrail": "视觉搜索路线",
   "authoredChessTrail": "国际象棋路线",

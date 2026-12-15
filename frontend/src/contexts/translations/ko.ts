@@ -2,6 +2,11 @@
 // Не править руками — регенерировать. Нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
   "outcomeAllLevelsComplete": "모든 레벨 완료",
+  "trailSettingsGames": "트레일에 포함할 게임",
+  "trailSettingsCadence": "게임을 바꾸기 전 레벨 수",
+  "trailSettingsAuthoredOrder": "트레일 순서",
+  "trailSettingsDefaults": "기본 설정",
+  "trailSettingsPositiveLevels": "1 이상의 정수를 입력하세요",
   "authoredCountingTrail": "계산 트레일",
   "authoredSearchTrail": "시각 탐색 트레일",
   "authoredChessTrail": "체스 트레일",

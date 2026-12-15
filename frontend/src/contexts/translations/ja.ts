@@ -2,6 +2,11 @@
 // Не править руками — регенерировать. Нужна вычитка нативом до сторов.
 const t: Record<string, string> = {
   "outcomeAllLevelsComplete": "全レベルクリア",
+  "trailSettingsGames": "トレイルに含めるゲーム",
+  "trailSettingsCadence": "ゲームを切り替えるまでのレベル数",
+  "trailSettingsAuthoredOrder": "トレイルの順序",
+  "trailSettingsDefaults": "既定の設定",
+  "trailSettingsPositiveLevels": "1以上の整数を入力してください",
   "authoredCountingTrail": "数のトレイル",
   "authoredSearchTrail": "視覚探索トレイル",
   "authoredChessTrail": "チェストレイル",

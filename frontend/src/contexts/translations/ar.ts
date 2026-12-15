@@ -2,6 +2,11 @@
 // ⚠️ НЕ ПОДКЛЮЧЁН в LANGUAGES — ждёт RTL-захода (I18nManager). Не править руками.
 const t: Record<string, string> = {
   "outcomeAllLevelsComplete": "اكتملت جميع المستويات",
+  "trailSettingsGames": "الألعاب في المسار",
+  "trailSettingsCadence": "عدد المستويات قبل تبديل اللعبة",
+  "trailSettingsAuthoredOrder": "ترتيب المسار",
+  "trailSettingsDefaults": "الإعدادات الافتراضية",
+  "trailSettingsPositiveLevels": "أدخل عددًا صحيحًا أكبر من صفر",
   "authoredCountingTrail": "مسار الحساب",
   "authoredSearchTrail": "مسار البحث البصري",
   "authoredChessTrail": "مسار الشطرنج",

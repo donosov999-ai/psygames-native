@@ -6,6 +6,11 @@
 //   ⚠️ Стилистику деванагари подтвердить носителем. При регенерации воркфлоу — НЕ затирать, мерджить через git diff.
 const t: Record<string, string> = {
   "outcomeAllLevelsComplete": "सभी स्तर पूरे हुए",
+  "trailSettingsGames": "पथ में खेल",
+  "trailSettingsCadence": "खेल बदलने से पहले स्तरों की संख्या",
+  "trailSettingsAuthoredOrder": "पथ का क्रम",
+  "trailSettingsDefaults": "डिफ़ॉल्ट सेटिंग",
+  "trailSettingsPositiveLevels": "शून्य से बड़ी पूर्ण संख्या दर्ज करें",
   "authoredCountingTrail": "गणना पथ",
   "authoredSearchTrail": "दृश्य खोज पथ",
   "authoredChessTrail": "शतरंज पथ",
