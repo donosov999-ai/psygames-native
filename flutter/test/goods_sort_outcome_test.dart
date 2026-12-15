@@ -189,11 +189,17 @@ void main() {
     await boot(tester, state);
     await solveRound(tester);
     await tester.tap(find.byKey(const Key('goods-confirm-win')));
+    final sparks = find.byKey(const Key('level-result-sparks'));
+    for (var i = 0; i < 7 && sparks.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(sparks, findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
     await tester.pumpAndSettle();
     expect(state.get('psygames_goods_sort_best_nzt48'), '16');
     expect(state.get('psygames_goods_sort_level_nzt48'), '2');
     expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
-    expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+    expect(sparks, findsNothing);
     expect(find.byKey(const Key('level-result-open-map')), findsNothing);
     expect(find.byKey(const Key('level-advance-trail')), findsNothing);
     await tester.tap(find.byKey(const Key('level-result-next')));

@@ -40,10 +40,12 @@ import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/hub_mode_home.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart' show LevelAwardStars;
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/native_tabs.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/ui_kit/outcome_plate.dart' show OutcomePlate;
 import 'package:psygames_flutter/shell/warmup_progress.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1335,8 +1337,9 @@ void main() {
     if (_captureVictorySparks) {
       await tester.pump();
       expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
-      for (final (step, delay) in [(1, 200), (2, 220), (3, 220)]) {
+      for (final (step, delay) in [(1, 50), (2, 65), (3, 65)]) {
         await tester.pump(Duration(milliseconds: delay));
+        expect(find.byKey(const Key('level-result-stars')), findsNothing);
         await frame(tester, table, 'schulte-victory-sparks-$step');
       }
     }
@@ -1412,25 +1415,38 @@ void main() {
         await tester.pump();
       }
       final confirm = find.widgetWithIcon(FilledButton, Icons.arrow_forward).hitTestable();
-      expect(find.byKey(const Key('level-victory-banner')), findsNothing);
+      final result = find.byKey(const Key('level-victory-overlay'));
+      final sparks = find.byKey(const Key('level-result-sparks'));
+      expect(result, findsNothing);
       await tester.tap(confirm);
-      final banner = find.byKey(const Key('level-victory-banner'));
-      for (var i = 0; i < 12 && banner.evaluate().isEmpty; i++) {
+      for (var i = 0; i < 12 && sparks.evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 60));
       }
-      await tester.pump(const Duration(milliseconds: 460));
-      expect(banner, findsOneWidget);
-      expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
-      expect(find.byKey(const Key('level-victory-score')), findsOneWidget);
+      expect(sparks, findsOneWidget);
+      expect(find.byType(LevelAwardStars), findsNothing);
+      expect(result, findsNothing);
+      for (var i = 0; i < 10 && result.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      expect(result, findsOneWidget);
+      expect(sparks, findsNothing);
+      expect(find.byType(LevelAwardStars), findsOneWidget);
       expect(tester.widget<Visibility>(
         find.byKey(const Key('level-pending-board-visibility')),
       ).visible, isFalse, reason: 'the old confirmation cannot overlap the win');
-      final bg = tester.widget<Material>(banner).color!.computeLuminance();
-      final labels = find.descendant(of: banner, matching: find.byType(Text));
-      expect(labels, findsNWidgets(3));
-      for (final text in tester.widgetList<Text>(labels)) {
+      final surface = find.descendant(of: result, matching: find.byType(OutcomePlate));
+      final decoration = tester.widget<DecoratedBox>(
+        find.descendant(of: surface, matching: find.byType(DecoratedBox)).first,
+      ).decoration as BoxDecoration;
+      for (final key in ['level-result-title', 'game-result-subtitle']) {
+        final text = tester.widget<Text>(find.descendant(
+          of: result, matching: find.byKey(Key(key)),
+        ));
         final fg = text.style!.color!.computeLuminance();
-        expect((max(fg, bg) + .05) / (min(fg, bg) + .05), greaterThanOrEqualTo(4.5));
+        for (final color in decoration.gradient!.colors) {
+          final bg = color.computeLuminance();
+          expect((max(fg, bg) + .05) / (min(fg, bg) + .05), greaterThanOrEqualTo(4.5));
+        }
       }
       await frame(tester, board, 'hanoi-victory-${brightness.name}');
       await tester.pumpWidget(const SizedBox());

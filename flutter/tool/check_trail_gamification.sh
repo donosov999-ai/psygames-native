@@ -35,6 +35,7 @@ flutter test --reporter expanded \
   test/level_transition_targets_test.dart \
   test/level_transition_test.dart \
   test/fractal_outcome_test.dart \
+  test/sudoku_game_home_test.dart \
   test/sudoku_resume_test.dart \
   test/spatial_rotation_trail_test.dart \
   test/spatial_tatham_trail_test.dart \
@@ -42,6 +43,12 @@ flutter test --reporter expanded \
   test/language_trail_test.dart \
   test/arcade_announcer_test.dart \
   test/level_result_test.dart \
+  test/level_trail_test.dart \
+  test/hanoi_async_outcome_test.dart \
+  test/goods_feedback_test.dart \
+  test/goods_sort_outcome_test.dart \
+  test/picture_pairs_kids_screen_test.dart \
+  test/generator_pilot_test.dart \
   test/shared_outcome_policy_test.dart \
   test/victory_style_test.dart \
   test/design/every_game_through_shell_test.dart \

@@ -195,6 +195,10 @@ void main() {
           final card = find.byKey(const Key('hub-card-$route'));
           await waitFor(t, card);
           await t.pumpAndSettle();
+          expect(find.text('Судоку и логика'), findsWidgets);
+          expect(find.text('Общая тропа и логические игры'), findsOneWidget);
+          expect(find.text('Выбери игру'), findsOneWidget);
+          expect(find.text('Судоку: три доски'), findsNothing);
           final cards = find.byWidgetPredicate(
             (w) =>
                 w.key is ValueKey<String> &&

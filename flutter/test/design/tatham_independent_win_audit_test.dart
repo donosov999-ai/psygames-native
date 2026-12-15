@@ -638,11 +638,15 @@ void main() {
         expect(trail, findsNothing);
         expect(state.get(starsKey), isNull);
         saved.complete();
+        final sparks = find.byKey(const Key('level-result-sparks'));
+        await _eventually(t, () => sparks.evaluate().isNotEmpty);
+        expect(stars, findsNothing);
+        expect(overlay, findsNothing);
         await _eventually(
           t,
           () => (replay ? stars : overlay).evaluate().isNotEmpty,
         );
-        expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+        expect(sparks, findsNothing);
         expect(state.get(levelKey), '2');
         expect(jsonDecode(state.get(starsKey)!), {'1': 3});
         final reopenedState = await SharedState.open();
