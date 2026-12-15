@@ -104,7 +104,11 @@ class _PhonemePairsScreenState extends State<PhonemePairsScreen> {
   VoiceBlock? _block;
   late final double Function() _rng = widget.random ?? Random().nextDouble;
 
-  late final _trail = TrailCheckpoint.current(widget.state, host: 'hearing_trail');
+  late final _trail = switch (GamePreset.str('ladderGame')) {
+    'hearing_trail' || 'languages_hub_trail' =>
+      TrailCheckpoint.current(widget.state, host: GamePreset.str('ladderGame')),
+    _ => null,
+  };
   bool get _usesCourse => languageLearningPilot && _trail == null;
 
   PhPhase _phase = PhPhase.config;

@@ -16,21 +16,30 @@ import '../counting_trail/plan.dart' as count_plan;
 import '../find_move/screen.dart';
 import '../knights_queens/ladder.dart' show KqMode;
 import '../knights_queens/screen.dart';
+import '../languages/trail/course.dart';
+import '../pause/eye_gym.dart' show eyeMaxLevel;
 import '../scholars_mate/screen.dart';
 import '../search_trail/guest.dart' as search_guest;
 import '../search_trail/plan.dart' as search_plan;
 import '../solitaire_chess/screen.dart';
 import '../sorting_hub/trail_task.dart';
 
-/// Keep the four candidates out of store builds until their per-game
-/// checkpoints and real-device verification are complete.
-const hubTrailsPreview = bool.fromEnvironment('PSYGAMES_HUB_TRAILS_PREVIEW');
+/// Existing beta flag remains an explicit rollback switch. Native builds
+/// include the hub cards unless the build explicitly opts out.
+const hubTrailsPreview = bool.fromEnvironment(
+  'PSYGAMES_HUB_TRAILS_PREVIEW',
+  defaultValue: true,
+);
 
 enum HubTrailKind {
   counting('/games/counting-trail', 'counting_hub_trail', 'authoredCountingTrail'),
   search('/games/search-trail', 'search_hub_trail', 'authoredSearchTrail'),
   chess('/games/chess-trail', 'chess_hub_trail', 'authoredChessTrail'),
-  sorting('/games/sorting-trail', 'sorting_hub_trail', 'authoredSortingTrail');
+  sorting('/games/sorting-trail', 'sorting_hub_trail', 'authoredSortingTrail'),
+  mnemonics('/games/mnemonics-trail', 'mnemonics_trail', 'mnemonicsGroup'),
+  hearing('/games/hearing-trail', 'hearing_trail', 'hearingGroup'),
+  relaxation('/games/relaxation-trail', 'relaxation_trail', 'relaxationGroup'),
+  languages('/games/languages-trail', 'languages_hub_trail', 'languagesGroup');
 
   const HubTrailKind(this.route, this.host, this.titleKey);
   final String route, host, titleKey;
@@ -46,6 +55,10 @@ enum HubTrailKind {
       search => L.t('authoredSearchTrail'),
       chess => L.t('authoredChessTrail'),
       sorting => L.t('authoredSortingTrail'),
+      mnemonics => L.t('mnemonicsGroup'),
+      hearing => L.t('hearingGroup'),
+      relaxation => L.t('relaxationGroup'),
+      languages => L.t('languagesGroup'),
     }, load: load,
   );
 
@@ -68,6 +81,16 @@ enum HubTrailKind {
             )),
     ],
     chess => await _chess(),
+    mnemonics => _standard('lib/games/mnemonics_trail/catalog.json'),
+    hearing => _standard('lib/games/hearing_trail/catalog.json'),
+    relaxation => [
+      _practiceStep('breathing/box/1', '/games/breathing?tech=box', 1, L.t('breathing')),
+      _practiceStep('eye-gym/full/1', '/games/eye-gym', 1, L.t('eyeGym')),
+      _practiceStep('pause/solo/1', '/games/pause', 1, L.t('pause')),
+      for (var level = 2; level <= eyeMaxLevel; level++)
+        _practiceStep('eye-gym/full/$level', '/games/eye-gym', level, L.t('eyeGym')),
+    ],
+    languages => _languages(),
   };
 }
 
@@ -93,8 +116,75 @@ String _label(String route) => switch (route) {
   '/games/knights-queens' => L.t('knightsQueens'),
   '/games/solitaire-chess' => L.t('solitaireChess'),
   '/games/chess-blind' => L.t('chessBlind'),
+  '/games/faces-names' => L.t('facesNames'),
+  '/games/memory-palace' => L.t('memoryPalace'),
+  '/games/phoneme-pairs' => L.t('phonemePairs'),
+  '/games/rhythm-pitch' => L.t('rhythmPitch'),
   _ => throw FormatException('Unknown trail destination: $route'),
 };
+
+AuthoredTrailStep _practiceStep(String id, String route, int level, String label) {
+  final transit = LadderTransit(game: route, gameLevel: level, taskId: id, announce: false);
+  return AuthoredTrailStep(id, label, (context, state, host) => LevelTransition.play(
+    context, state: state, host: host, step: transit,
+  ));
+}
+
+Future<List<AuthoredTrailStep>> _standard(String asset) async {
+  final map = jsonDecode(await _text(asset)) as Map<String, Object?>;
+  if (map['version'] != 1) {
+    throw const FormatException('Unknown authored trail version');
+  }
+  return [
+    for (final row in (map['steps'] as List).cast<Map<String, Object?>>())
+      _standardStep(row),
+  ];
+}
+
+Future<List<AuthoredTrailStep>> _languages() async {
+  final words = (await LanguageTrailCourse.load()).stages;
+  final hearing = await _standard('lib/games/hearing_trail/catalog.json');
+  return [
+    for (var i = 0; i < max(words.length, hearing.length); i++) ...[
+      if (i < words.length) _wordStage(words[i]),
+      if (i < hearing.length) hearing[i],
+    ],
+  ];
+}
+
+AuthoredTrailStep _wordStage(TrailStage board) => AuthoredTrailStep(
+  'language-course/${board.key}',
+  L.t(board.mode.title),
+  (context, state, host) => LevelTransition.play(
+    context,
+    state: state,
+    host: host,
+    step: LadderTransit(
+      game: '/games/language-trail-board?fixedLanguageTask=${Uri.encodeQueryComponent(board.key)}',
+      taskId: 'language-course/${board.key}',
+    ),
+  ),
+);
+
+AuthoredTrailStep _standardStep(Map<String, Object?> row) {
+  final id = row['id'] as String;
+  final route = row['route'] as String;
+  final level = row['gameLevel'] as int;
+  if (id.isEmpty || level < 1) {
+    throw const FormatException('Invalid authored trail step');
+  }
+  final transit = LadderTransit(game: route, gameLevel: level, taskId: id);
+  return AuthoredTrailStep(
+    id,
+    _label(Uri.parse(route).path),
+    (context, state, host) => LevelTransition.play(
+      context,
+      state: state,
+      host: host,
+      step: transit,
+    ),
+  );
+}
 
 Future<List<AuthoredTrailStep>> _chess() async {
   const asset = 'lib/games/chess_trail/chess-trail.candidate.json';

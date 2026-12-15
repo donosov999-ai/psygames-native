@@ -7,6 +7,7 @@ const t: Record<string, string> = {
   "authoredSearchTrail": "视觉搜索路线",
   "authoredChessTrail": "国际象棋路线",
   "authoredSortingTrail": "分类路线",
+  "sudokuClassicStandalone": "经典数独",
   "languageTrailLoadError": "无法打开词汇之路。",
   "languageTrailMarket": "市场",
   "languageTrailResume": "继续",

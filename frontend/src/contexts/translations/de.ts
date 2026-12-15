@@ -7,6 +7,7 @@ const t: Record<string, string> = {
   "authoredSearchTrail": "Suchpfad",
   "authoredChessTrail": "Schachpfad",
   "authoredSortingTrail": "Sortierpfad",
+  "sudokuClassicStandalone": "Klassisches Sudoku",
   "languageTrailLoadError": "Der Pfad konnte nicht geöffnet werden.",
   "languageTrailMarket": "Markt",
   "languageTrailResume": "Fortsetzen",

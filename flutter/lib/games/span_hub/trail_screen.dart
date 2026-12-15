@@ -55,24 +55,36 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
 
   Future<void> _open(int position) async {
     if (_opening || widget.state.activeProfile != _profile) return;
-    final step = spanTrailSteps[position - 1];
     _ladder.selectForSetup(position);
     setState(() => _opening = true);
     try {
-      final result = await LevelTransition.play(
-        context,
-        state: widget.state,
-        host: _ladder,
-        step: LadderTransit(
-          game:
-              '${step.route}&spanTrailTask=${Uri.encodeQueryComponent(step.id)}',
-          gameLevel: step.level,
-        ),
-      );
-      if (!mounted) return;
-      if (result == TransitOutcome.unavailable) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(L.t('retry'))));
+      var played = position;
+      while (mounted &&
+          widget.state.activeProfile == _profile &&
+          ModalRoute.of(context)?.isCurrent != false &&
+          played <= spanTrailSteps.length) {
+        final step = spanTrailSteps[played - 1];
+        final result = await LevelTransition.play(
+          context,
+          state: widget.state,
+          host: _ladder,
+          step: LadderTransit(
+            game:
+                '${step.route}&spanTrailTask=${Uri.encodeQueryComponent(step.id)}',
+            gameLevel: step.level,
+          ),
+        );
+        if (!mounted || widget.state.activeProfile != _profile) return;
+        if (result == TransitOutcome.unavailable) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(L.t('retry'))));
+        }
+        if (_stars.containsKey(position) ||
+            result != TransitOutcome.passed ||
+            _ladder.level != played + 1) {
+          break;
+        }
+        played = _ladder.level;
       }
       final stars = await _ladder.stars();
       if (mounted) setState(() => _stars = stars);

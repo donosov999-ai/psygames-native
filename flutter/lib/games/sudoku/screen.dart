@@ -2001,7 +2001,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
         SideMode.unequal => L.t('sudokuUnequalTitle'),
         SideMode.killer => L.t('sudokuModeKiller'),
         SideMode.free => L.t('sudokuModeFree'),
-        SideMode.classic => L.t('sudoku'),
+        SideMode.classic => L.t('sudokuClassicStandalone'),
         SideMode.animals => L.t('sudokuJuniorTitle'),
       };
 

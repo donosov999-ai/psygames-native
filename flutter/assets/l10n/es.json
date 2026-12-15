@@ -2875,6 +2875,7 @@
 "submarinesDesc":"Hunde la flota antes de quedarte sin disparos. Toca una casilla para disparar: un círculo indica un fallo, una cruz roja un acierto y una silueta un barco hundido. Los barcos son rectos y pueden tocarse, pero no superponerse.",
 "sudoku":"Sudoku 6×6",
 "sudokuBaseRule":"Base: cada dígito 1–{n} exactamente una vez por fila, columna y bloque.",
+"sudokuClassicStandalone":"Sudoku clásico",
 "sudokuColorMode":"Color",
 "sudokuDesc":"Dígitos 1–6 en cada fila, columna y bloque",
 "sudokuEx_antiking":"El 3 azul está. Las celdas rojas en diagonal contigua no admiten otro 3.",

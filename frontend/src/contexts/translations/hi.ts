@@ -10,6 +10,7 @@ const t: Record<string, string> = {
   "authoredSearchTrail": "दृश्य खोज पथ",
   "authoredChessTrail": "शतरंज पथ",
   "authoredSortingTrail": "छँटाई पथ",
+  "sudokuClassicStandalone": "क्लासिक सुडोकू",
   "languageTrailLoadError": "यात्रा नहीं खुल सकी।",
   "languageTrailMarket": "बाज़ार",
   "languageTrailResume": "जारी रखें",

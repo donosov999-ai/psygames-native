@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../shell/audio_host.dart';
 import '../../../shell/game_shell.dart';
+import '../../../shell/game_preset.dart';
 import '../../../shell/l10n.dart';
+import '../../../shell/level_ladder.dart';
 import '../../../shell/level_result.dart';
 import '../../../shell/shared_state.dart';
 import '../../../shell/voice.dart';
@@ -15,6 +17,12 @@ import '../learning_profile.dart';
 import 'course.dart';
 import 'progress.dart';
 
+typedef _TrailResult = ({
+  int level,
+  int stars,
+  RecordedLevelJourney? journey,
+});
+
 class LanguageTrailScreen extends StatefulWidget {
   const LanguageTrailScreen({
     super.key,
@@ -24,6 +32,8 @@ class LanguageTrailScreen extends StatefulWidget {
     this.initialTarget,
     this.initialBase,
     this.modePicker,
+    this.standalone = false,
+    this.fixedTask,
   });
   final SharedState state;
   final LanguageTrailCourse? course;
@@ -31,6 +41,8 @@ class LanguageTrailScreen extends StatefulWidget {
   final String? initialTarget;
   final String? initialBase;
   final Widget? modePicker;
+  final bool standalone;
+  final String? fixedTask;
 
   @override
   State<LanguageTrailScreen> createState() => _LanguageTrailScreenState();
@@ -55,7 +67,9 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
   late List<String> _selection =
       widget.state.get(_selectionKey)?.split(':') ?? const [];
   LanguageTrailProgress? _progress;
-  ({int level, int stars, RecordedLevelJourney? journey})? _result;
+  _TrailResult? _result;
+  String get _title => widget.standalone ? L.t('wordsGroup') : L.t('vocabSrs');
+  bool get _graded => widget.standalone || widget.fixedTask != null;
   bool _playing = false;
   bool _busy = false;
   bool _saveFailed = false;
@@ -113,8 +127,30 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
     }
   }
 
-  String _storageKey(LanguageTrailCourse course) =>
-      LanguageTrailProgress.keyFor(_profile, _base(course), _target(course));
+  String _storageKey(LanguageTrailCourse course) {
+    final personal = LanguageTrailProgress.keyFor(_profile, _base(course), _target(course));
+    final task = widget.fixedTask;
+    return task == null
+        ? personal
+        : '${personal}_guest_${GamePreset.str('ladderGame')}_${Uri.encodeComponent(task)}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.fixedTask != null) _openFixed();
+  }
+
+  Future<void> _openFixed() async {
+    try {
+      final course = await _loaded;
+      if (!mounted || widget.state.activeProfile != _profile) return;
+      final stage = course.stages.firstWhere((s) => s.key == widget.fixedTask);
+      await _begin(course, _read(course), stage);
+    } on StateError {
+      if (mounted) setState(() => _saveFailed = true);
+    }
+  }
 
   LanguageTrailProgress _read(LanguageTrailCourse course) =>
       _progress ??
@@ -125,7 +161,7 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
     LanguageTrailProgress next, {
     required bool playing,
     Future<void> Function()? beforeSave,
-    ({int level, int stars, RecordedLevelJourney? journey})? result,
+    _TrailResult? result,
   }) async {
     if (_busy || widget.state.activeProfile != _profile) return;
     final storage = _storageKey(course);
@@ -145,6 +181,9 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
         _playing = playing;
         _result = result;
       });
+      if (widget.fixedTask != null && result != null) {
+        LevelLadder.reportOutcome(result.stars > 0, lesson: false);
+      }
     } catch (error, stack) {
       debugPrint('Language trail save: $error\n$stack');
       if (mounted) setState(() => _saveFailed = true);
@@ -171,7 +210,7 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
         ),
       ),
       playing: true,
-      beforeSave: () => widget.state.set(
+      beforeSave: widget.fixedTask != null ? null : () => widget.state.set(
         _selectionKey,
         '${_base(course)}:${_target(course)}',
       ),
@@ -185,6 +224,16 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
     String choice,
   ) async {
     final correct = choice == attempt.current.answer;
+    if (_graded && !correct && attempt.misses >= 2) {
+      final index = course.stages.indexWhere((stage) => stage.key == attempt.key);
+      await _save(
+        course,
+        LanguageTrailProgress(stars: progress.stars),
+        playing: false,
+        result: (level: index + 1, stars: 0, journey: null),
+      );
+      return;
+    }
     final next = progress.withAttempt(attempt.answer(correct));
     final card = attempt.current.cardId;
     final result = next.attempt == null
@@ -192,16 +241,16 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
         : null;
     await _save(
       course,
-      next,
+      widget.fixedTask != null && result != null ? const LanguageTrailProgress() : next,
       playing: next.attempt != null,
       result: result,
-      beforeSave: correct && card != null
+      beforeSave: widget.fixedTask == null && correct && card != null
           ? () => _registerFirstAnswer(course, card)
           : null,
     );
   }
 
-  ({int level, int stars, RecordedLevelJourney? journey}) _completed(
+  _TrailResult _completed(
     LanguageTrailCourse course,
     LanguageTrailProgress progress,
     TrailAttempt played,
@@ -280,6 +329,10 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
 
   void _back() {
     if (_busy) return;
+    if (widget.fixedTask != null) {
+      Navigator.of(context).pop();
+      return;
+    }
     if (!_playing) {
       Navigator.of(context).maybePop();
       return;
@@ -306,18 +359,27 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
       if (snapshot.hasError) return _broken();
       if (course == null) {
         return GameShell(
-          title: L.t('vocabSrs'),
+          title: _title,
           allowPause: false,
           field: (_, _) => const Center(child: CircularProgressIndicator()),
         );
       }
       try {
         final progress = _read(course);
-        if (_result case final result?) return _outcome(result);
-        final current = progress.nextIn(course);
+        if (_result case final result?) return _outcome(course, progress, result);
+        final current = widget.fixedTask == null
+            ? progress.nextIn(course)
+            : course.stages.where((s) => s.key == widget.fixedTask).firstOrNull;
         final attempt = progress.attempt;
         if (_playing && current != null && attempt != null) {
           return _game(course, progress, current, attempt);
+        }
+        if (widget.fixedTask != null) {
+          return _saveFailed || current == null ? _broken() : GameShell(
+            title: _title,
+            allowPause: false,
+            field: (_, _) => const Center(child: CircularProgressIndicator()),
+          );
         }
         return _map(course, progress, current);
       } on FormatException {
@@ -331,25 +393,52 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
   );
 
   Widget _outcome(
-    ({int level, int stars, RecordedLevelJourney? journey}) result,
-  ) => GameShell(
-    title: L.t('vocabSrs'),
-    allowPause: false,
-    onBack: _returnToMap,
-    field: (_, _) => LevelResult.adapt(
-      LevelOutcomeAdapter(
-        passed: true,
-        playedLevel: result.level,
-        earnedStars: result.stars,
-        recordedJourney: result.journey,
-        playNext: _returnToMap,
-        leave: _returnToMap,
+    LanguageTrailCourse course,
+    LanguageTrailProgress progress,
+    _TrailResult result,
+  ) {
+    final passed = result.stars > 0;
+    if (widget.fixedTask != null) {
+      return GameShell(
+        title: L.t(course.stages[result.level - 1].mode.title),
+        allowPause: false,
+        onBack: _back,
+        field: (_, _) => LevelResult.adapt(
+          LevelOutcomeAdapter(
+            passed: passed,
+            playedLevel: result.level,
+            playNext: _back,
+            auto: false,
+          ),
+        ),
+      );
+    }
+    final next = passed ? progress.nextIn(course) : course.stages[result.level - 1];
+    final finished = widget.standalone && next == null;
+    return GameShell(
+      title: _title,
+      allowPause: false,
+      onBack: _returnToMap,
+      field: (_, _) => LevelResult.adapt(
+        LevelOutcomeAdapter(
+          passed: passed,
+          playedLevel: result.level,
+          earnedStars: passed ? result.stars : null,
+          recordedJourney: result.journey,
+          playNext: finished ? null : widget.standalone
+              ? () => _begin(course, progress, next!)
+              : _returnToMap,
+          unavailable: finished
+              ? (message: L.t('outcomeAllLevelsComplete'), detail: null)
+              : null,
+          leave: _returnToMap,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _broken() => GameShell(
-    title: L.t('vocabSrs'),
+    title: _title,
     allowPause: false,
     field: (_, _) => Column(
       children: [
@@ -364,7 +453,7 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
     LanguageTrailProgress progress,
     TrailStage? current,
   ) => GameShell(
-    title: L.t('vocabSrs'),
+    title: _title,
     allowPause: false,
     startAction: current == null
         ? null
@@ -483,6 +572,12 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
             value: '${attempt.index + 1}/${attempt.prompts.length}',
             icon: Icons.tag,
           ),
+          if (_graded)
+            HudItem(
+              label: L.t('errors'),
+              value: '${attempt.misses}/3',
+              icon: Icons.error_outline,
+            ),
         ],
         field: (context, h) => SizedBox(
           height: h,

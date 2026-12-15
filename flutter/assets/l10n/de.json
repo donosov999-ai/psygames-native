@@ -2875,6 +2875,7 @@
 "submarinesDesc":"Versenke die Flotte, bevor dir die Schüsse ausgehen. Tippe zum Schießen auf ein Feld: Ring = daneben, rotes Kreuz = Treffer, Silhouette = versenkt. Die Schiffe sind gerade und dürfen sich berühren, aber nicht überlappen.",
 "sudoku":"Sudoku 6×6",
 "sudokuBaseRule":"Basis: Jede Ziffer 1–{n} genau einmal pro Zeile, Spalte und Block.",
+"sudokuClassicStandalone":"Klassisches Sudoku",
 "sudokuColorMode":"Farbe",
 "sudokuDesc":"Ziffern 1–6 in jeder Zeile, Spalte und jedem Block",
 "sudokuEx_antiking":"Die blaue 3 steht. Diagonal angrenzende rote Zellen dürfen keine weitere 3 tragen.",

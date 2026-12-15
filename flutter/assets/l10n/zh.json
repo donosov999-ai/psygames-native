@@ -2875,6 +2875,7 @@
 "submarinesDesc":"在炮弹用完前击沉舰队。点击格子开火：圆圈表示未命中，红叉表示命中，舰船轮廓表示已击沉。舰船呈直线，可以相邻，但不能重叠。",
 "sudoku":"数独 6×6",
 "sudokuBaseRule":"基本规则：数字 1–{n} 在每行、每列、每宫恰好出现一次。",
+"sudokuClassicStandalone":"经典数独",
 "sudokuColorMode":"颜色",
 "sudokuDesc":"每行、每列、每个宫格填入数字 1–6",
 "sudokuEx_antiking":"蓝色 3 已放好。斜向紧邻的红色格不能再放 3。",

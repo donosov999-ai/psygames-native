@@ -3383,6 +3383,7 @@ const translations: Translations = {
   authoredSearchTrail: { ru: 'Тропа поиска', en: 'Visual Search Trail' },
   authoredChessTrail: { ru: 'Шахматная тропа', en: 'Chess Trail' },
   authoredSortingTrail: { ru: 'Тропа сортировок', en: 'Sorting Trail' },
+  sudokuClassicStandalone: { ru: 'Классическое судоку', en: 'Classic Sudoku' },
   outcomeStepCompleted: { ru: 'Этап завершён', en: 'Step complete' },
   outcomeStepNumber: { ru: 'Этап {n} из {total}', en: 'Step {n} of {total}' },
   outcomeToSummary: { ru: 'К итогам', en: 'See results' },

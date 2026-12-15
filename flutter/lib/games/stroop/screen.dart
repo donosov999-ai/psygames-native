@@ -21,7 +21,6 @@ import '../../shell/tap_latency.dart';
 import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
 import 'trail_replay.dart';
-import '../attention_trail/screen.dart';
 
 /// «Струп: цвет и слово» — первая проба раздела «Конфликт внимания» на Flutter.
 ///
@@ -411,7 +410,7 @@ class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver
         passed: _passed,
         counted: _counted,
         ladder: _ladder,
-        setupLead: home ? Column(children: [AttentionHomeLead(
+        setupLead: home ? AttentionHomeLead(
           route: '/games/stroop', state: widget.state, ladder: _ladder,
           preview: FittedBox(
             fit: BoxFit.scaleDown,
@@ -421,12 +420,7 @@ class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver
             _ladder.selectForSetup(level);
             _reset();
           }),
-        ), TextButton(
-          key: const Key('attention-trail-entry'),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => AttentionTrailScreen(state: widget.state))),
-          child: Text('${L.t('attentionConflict')} · ${L.t('levelMap')}'),
-        )]) : null,
+        ) : null,
         boss: _boss,
         height: h,
         onStart: _start,

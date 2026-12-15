@@ -6,6 +6,7 @@ const t: Record<string, string> = {
   "authoredSearchTrail": "مسار البحث البصري",
   "authoredChessTrail": "مسار الشطرنج",
   "authoredSortingTrail": "مسار الفرز",
+  "sudokuClassicStandalone": "سودوكو كلاسيكية",
   "languageTrailLoadError": "تعذر فتح المسار.",
   "languageTrailMarket": "السوق",
   "languageTrailResume": "متابعة",

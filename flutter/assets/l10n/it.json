@@ -2875,6 +2875,7 @@
 "submarinesDesc":"Affonda la flotta prima di esaurire i colpi. Tocca una casella per sparare: un cerchio indica un colpo a vuoto, una croce rossa un colpo a segno e una sagoma una nave affondata. Le navi sono dritte e possono toccarsi, ma non sovrapporsi.",
 "sudoku":"Sudoku",
 "sudokuBaseRule":"Base: ogni cifra 1–{n} esattamente una volta per riga, colonna e blocco.",
+"sudokuClassicStandalone":"Sudoku classico",
 "sudokuColorMode":"Colore",
 "sudokuDesc":"Cifre senza ripetizioni in riga, colonna e blocco (6×6 e 9×9)",
 "sudokuEx_antiking":"Il 3 blu è piazzato. Le celle rosse a contatto diagonale non ammettono un altro 3.",

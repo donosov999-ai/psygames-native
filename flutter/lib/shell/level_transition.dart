@@ -46,6 +46,7 @@ class LadderTransit {
     this.taskId,
     this.boss = false,
     this.blocks = true,
+    this.announce = true,
     this.sudokuCountingTrail = false,
     this.sudokuTrailIntro = false,
   });
@@ -67,6 +68,7 @@ class LadderTransit {
   /// награда, проиграл — следующий уровень всё равно открыт»). У «Самурая» и «Фрактала»
   /// проигрыша нет вовсе — партия кончается победой или уходом, — поэтому уход тоже +1.
   final bool blocks;
+  final bool announce;
 
   /// Game levels index the curated Sudoku Counting block on this journey.
   final bool sudokuCountingTrail;
@@ -158,7 +160,7 @@ class LevelTransition {
     // scored journey step can celebrate an unlock belonging to the host.
     final scoredJourney = step.blocks && !step.boss &&
         !GamePreset.isWarmup && !GamePreset.isTransit;
-    final voice = scoredJourney ? ArcadeAnnouncerHost.of(context) : null;
+    final voice = scoredJourney && step.announce ? ArcadeAnnouncerHost.of(context) : null;
     final q = step.game.indexOf('?');
     GamePreset.set({
       // Хвост адреса — как у `_openNative`: экран режима читает его оттуда же.
@@ -178,13 +180,14 @@ class LevelTransition {
     String? guestGameId;
     var lesson = false;
     var returnedByShell = false;
+    Timer? closeTimer;
     final previous = LevelLadder.onOutcome;
-    LevelLadder.onOutcome = (p, l) {
-      if (passed != null) return;   // «Ещё раз» в чужой игре — уже не наша ступень
+    void onOutcome(bool p, bool l) {
+      if (passed != null || !route.isActive) return;
       passed = p;
       lesson = l;
       guestGameId = LevelLadder.current?.gameId;
-      Timer(closeDelay, () {
+      closeTimer = Timer(closeDelay, () {
         if (!route.isActive) return;
         // Поверх партии может стоять её окно итога — снимаем всё до неё и её саму.
         navigator.popUntil((r) => r == route);
@@ -193,11 +196,15 @@ class LevelTransition {
           navigator.pop();
         }
       });
-    };
+    }
+    LevelLadder.onOutcome = onOutcome;
     try {
       await navigator.push(route);
     } finally {
-      LevelLadder.onOutcome = previous;
+      closeTimer?.cancel();
+      if (identical(LevelLadder.onOutcome, onOutcome)) {
+        LevelLadder.onOutcome = previous;
+      }
       GamePreset.set(hostPreset);
       GameRules.currentRoute = hostRoute;
     }
@@ -213,6 +220,9 @@ class LevelTransition {
         state.activeProfile == profile && hostPage?.isCurrent != false;
     if (!step.blocks || outcome == TransitOutcome.passed) {
       final saved = await host.win(report: false);
+      if (outcome == TransitOutcome.passed && scoredJourney && !returnedByShell) {
+        return TransitOutcome.passedAndPaused;
+      }
       if (context.mounted && saved && canPresent() &&
           host.lastSavedWin?.level == playedLevel) {
         voice?.win(route, playedLevel);

@@ -2875,6 +2875,7 @@
 "submarinesDesc":"Coule la flotte avant d’épuiser tes tirs. Touche une case pour tirer : un cercle indique un tir manqué, une croix rouge un tir réussi et une silhouette un navire coulé. Les navires sont droits et peuvent se toucher sans se chevaucher.",
 "sudoku":"Sudoku",
 "sudokuBaseRule":"Base : chaque chiffre 1–{n} exactement une fois par ligne, colonne et bloc.",
+"sudokuClassicStandalone":"Sudoku classique",
 "sudokuColorMode":"Couleur",
 "sudokuDesc":"Des chiffres sans répétition par ligne, colonne et bloc (6×6 et 9×9)",
 "sudokuEx_antiking":"Le 3 bleu est posé. Les cases rouges en diagonale immédiate refusent un autre 3.",

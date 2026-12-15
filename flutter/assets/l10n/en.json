@@ -2875,6 +2875,7 @@
 "submarinesDesc":"Sink the fleet before you run out of shots. Tap a cell to fire: a ring is a miss, a red cross is a hit, and a silhouette marks a sunk ship. Ships are straight and may touch without overlapping. As you level up, the board grows and the shot limit gets tighter.",
 "sudoku":"Sudoku",
 "sudokuBaseRule":"Base: each digit 1–{n} exactly once per row, column and box.",
+"sudokuClassicStandalone":"Classic Sudoku",
 "sudokuColorMode":"Color",
 "sudokuDesc":"Digits with no repeats in each row, column and box (6×6 and 9×9)",
 "sudokuEx_antiking":"The blue 3 is placed. Diagonally touching red cells cannot hold another 3.",

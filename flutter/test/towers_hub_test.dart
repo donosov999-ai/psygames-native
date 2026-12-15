@@ -71,7 +71,7 @@ void main() {
   );
 
   for (final (card, intro) in [
-    ('/games/sudoku', '/games/sudoku?mode=classic'),
+    ('/games/sudoku-classic', '/games/sudoku?mode=classic'),
     ('/games/sudoku?mode=junior', '/games/sudoku?mode=junior-size'),
     ('/games/cats', '/games/cats?mode=sizes'),
   ]) {

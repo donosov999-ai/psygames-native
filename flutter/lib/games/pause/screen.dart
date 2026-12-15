@@ -736,11 +736,13 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
       return;
     }
     final done = List<String>.from(result['completedSetIds']);
-    final mastery = _mastery();
-    for (final id in done) {
-      mastery[id] = (mastery[id] ?? 0) + 1;
+    if (!GamePreset.isTransit) {
+      final mastery = _mastery();
+      for (final id in done) {
+        mastery[id] = (mastery[id] ?? 0) + 1;
+      }
+      unawaited(widget.state.set(_masteryKey, jsonEncode(mastery)));
     }
-    unawaited(widget.state.set(_masteryKey, jsonEncode(mastery)));
     // Сеанс — ступень лестницы «Глаз и дыхания» (уровень = пройденные сеансы, Денис 12.11).
     _finishLadder(_playLadder);
     final int duration = result['durationMs'];
@@ -767,7 +769,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     if (ladder != null) {
       // Подход — ступень общей лестницы (партию пишет отчёт ниже, лестница — уровень и звёзды).
       _finishLadder(ladder);
-      unawaited(_ledger.bumpStreak(today));
+      if (!GamePreset.isTransit) unawaited(_ledger.bumpStreak(today));
     } else {
       unawaited(_ledger.complete(today));
       // Без лестницы звёзды подхода — общая запись с вебом (`levelStars.ts`): их показывает тропинка.

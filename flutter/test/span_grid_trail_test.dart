@@ -33,6 +33,9 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+String _attemptKey(String id) =>
+    'psygames_resume_span_timed_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}_nzt48';
+
 class _VoiceSpy implements ArcadeVoicePlayer {
   final cues = <ArcadeCue>[];
 
@@ -194,16 +197,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: mmFeedbackMs + 20));
     }
     await tester.pumpAndSettle();
-    expect(find.byType(SpanTrailScreen), findsOneWidget);
+    expect(find.byType(MemoryMatrixScreen), findsOneWidget);
+    expect(GamePreset.str('spanTrailTask'), spanTrailMap[1]);
     expect(state.get('psygames_span_grid_trail_level_nzt48'), '2');
     expect(state.get('psygames_memory_matrix_level_nzt48'), '21');
     expect(state.get(mmBestStreakKey), isNull);
-    expect(
-      state.snapshot().keys.where(
-        (key) => key.startsWith('psygames_resume_span_timed_'),
-      ),
-      isEmpty,
-    );
+    expect(state.get(_attemptKey(spanTrailMap.first)), isNull);
   });
 
   testWidgets(
@@ -475,12 +474,8 @@ void main() {
       expect(state.get(personal), '21');
       expect(state.get('psygames_quick_count_stars_nzt48'), isNull);
       expect(reports, hasLength(1));
-      expect(
-        state.snapshot().keys.where(
-          (k) => k.startsWith('psygames_resume_span_timed_'),
-        ),
-        isEmpty,
-      );
+      expect(state.get(_attemptKey(spanTrailMap[position - 1])), isNull);
+      expect(GamePreset.str('spanTrailTask'), spanTrailMap[position]);
     },
   );
 
@@ -652,12 +647,8 @@ void main() {
       expect(reports, hasLength(1));
       expect((reports.single['details'] as Map)['span'], 3);
       expect(reports.single['errors'], 2);
-      expect(
-        state.snapshot().keys.where(
-          (key) => key.startsWith('psygames_resume_span_timed_'),
-        ),
-        isEmpty,
-      );
+      expect(state.get(_attemptKey(spanTrailMap[position - 1])), isNull);
+      expect(GamePreset.str('spanTrailTask'), spanTrailMap[position]);
     },
   );
 
@@ -766,12 +757,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.get(map), '${position + 1}');
     expect(state.get(personal), '9');
-    expect(
-      state.snapshot().keys.where(
-        (k) => k.startsWith('psygames_resume_span_timed_'),
-      ),
-      isEmpty,
-    );
+    expect(state.get(_attemptKey(spanTrailMap[position - 1])), isNull);
+    expect(GamePreset.str('spanTrailTask'), spanTrailMap[position]);
   });
 
   for (final (level, dual) in [(1, false), (9, true)]) {
@@ -916,12 +903,8 @@ void main() {
       expect(reports, hasLength(1));
       expect(reports.single['errors'], 0);
       expect(reports.single['time_seconds'], inInclusiveRange(20, 85));
-      expect(
-        state.snapshot().keys.where(
-          (k) => k.startsWith('psygames_resume_span_timed_'),
-        ),
-        isEmpty,
-      );
+      expect(state.get(_attemptKey(id)), isNull);
+      expect(GamePreset.str('spanTrailTask'), spanTrailMap[position]);
     });
   }
 
@@ -1041,13 +1024,14 @@ void main() {
     expect(
       find.byKey(map),
       findsNothing,
-      reason: 'arrival returns to the hub trail',
+      reason: 'arrival proceeds from the shared map into the next round',
     );
     await t.pumpAndSettle();
     expect(state.get(level), '${position + 1}');
     expect(state.get(stars), contains('"$position":3'));
 
-    await start('joker');
+    expect(GamePreset.str('mode'), 'joker');
+    expect(GamePreset.num('lvl', 0), 1);
     await play(joker: true, correct: true);
     await t.pump(const Duration(milliseconds: 940));
     await t.pumpAndSettle();

@@ -208,6 +208,74 @@ void main() {
   );
 
   testWidgets(
+    'standalone words trail loses, retries the same task and walks into the next task',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(430, 930));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      SharedPreferences.setMockInitialValues({
+        'language': 'ru',
+        'psygames_active_profile': 'nzt48',
+      });
+      final state = await SharedState.open();
+      final course = await LanguageTrailCourse.load();
+      final key = LanguageTrailProgress.keyFor('nzt48', 'ru', 'en');
+      final effects = LevelResult.effects;
+      final auto = LevelResult.autoAdvance;
+      LevelResult.effects = true;
+      LevelResult.autoAdvance = true;
+      addTearDown(() {
+        LevelResult.effects = effects;
+        LevelResult.autoAdvance = auto;
+      });
+      await t.pumpWidget(MaterialApp(
+        home: LanguageTrailScreen(
+          state: state,
+          course: course,
+          standalone: true,
+          initialTarget: 'en',
+          initialBase: 'ru',
+        ),
+      ));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('language-trail-start')));
+      await t.pumpAndSettle();
+      LanguageTrailProgress read() => LanguageTrailProgress.read(state, key);
+      final first = read().attempt!;
+      final wrong = first.current.options.indexWhere((c) => c != first.current.answer);
+      for (var i = 0; i < 3; i++) {
+        await t.tap(find.byKey(ValueKey('trail-answer-$wrong')));
+        await t.pumpAndSettle();
+      }
+      final result = find.byType(LevelResult);
+      expect(t.widget<LevelResult>(result).passed, false);
+      expect(read().stars, isEmpty);
+      await t.tap(find.byKey(const Key('level-result-next')));
+      await t.pumpAndSettle();
+      expect(read().attempt?.key, first.key);
+      expect(read().attempt?.prompts.map((p) => p.toJson()),
+          first.prompts.map((p) => p.toJson()));
+      while (read().attempt?.key == first.key) {
+        final prompt = read().attempt!.current;
+        await t.tap(find.byKey(ValueKey('trail-answer-${prompt.options.indexOf(prompt.answer)}')));
+        await t.pump();
+      }
+      await t.pump();
+      expect(t.widget<LevelResult>(result).passed, true);
+      final map = find.byKey(const Key('level-advance-trail'));
+      for (var i = 0; i < 120 && map.evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      expect(map, findsOneWidget);
+      for (var i = 0; i < 110 && map.evaluate().isNotEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await t.pumpAndSettle();
+      expect(read().stars, {first.key: 3});
+      expect(read().attempt?.key, course.stages[1].key);
+    },
+  );
+
+  testWidgets(
     'added level changes position while the old wheel and stars resume by key',
     (t) async {
       SharedPreferences.setMockInitialValues({

@@ -125,17 +125,26 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
         if (!mounted || widget.state.activeProfile != profile) return;
         _advanceCompletedTail = false;
       }
-      final step = order[ladder.level - 1];
-      await LevelTransition.play(
-        context,
-        state: widget.state,
-        host: ladder,
-        step: LadderTransit(
-          game: step.route,
-          gameLevel: step.level,
-          taskId: step.key,
-        ),
-      );
+      while (mounted &&
+          widget.state.activeProfile == profile &&
+          ModalRoute.of(context)?.isCurrent != false &&
+          ladder.level <= order.length) {
+        final played = ladder.level;
+        final step = order[played - 1];
+        final outcome = await LevelTransition.play(
+          context,
+          state: widget.state,
+          host: ladder,
+          step: LadderTransit(
+            game: step.route,
+            gameLevel: step.level,
+            taskId: step.key,
+          ),
+        );
+        if (outcome != TransitOutcome.passed || ladder.level != played + 1) {
+          break;
+        }
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {

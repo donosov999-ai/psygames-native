@@ -1,8 +1,18 @@
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
+import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
+import 'package:psygames_flutter/games/attention_trail/screen.dart';
 import 'package:psygames_flutter/games/chess_common/trail_tape.dart';
 import 'package:psygames_flutter/games/counter/screen.dart';
+import 'package:psygames_flutter/games/languages/trail/screen.dart';
+import 'package:psygames_flutter/games/languages/trail/progress.dart';
+import 'package:psygames_flutter/games/pause/eye_gym.dart';
+import 'package:psygames_flutter/games/pause/screen.dart';
+import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
+import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
+import 'package:psygames_flutter/games/spatial_hub/trail.dart';
+import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/catalog_options.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -25,10 +35,10 @@ void main() {
     });
   });
 
-  test('all four maps load with the expected sizes and unique IDs', () async {
+  test('all eight maps load with the expected sizes and unique IDs', () async {
     for (final (i, trail) in HubTrailKind.values.indexed) {
       final steps = await trail.load();
-      expect(steps, hasLength([89, 67, 161, 325][i]));
+      expect(steps, hasLength([89, 67, 161, 325, 48, 46, 17, 54][i]));
       expect(steps.map((s) => s.id).toSet(), hasLength(steps.length));
     }
   });
@@ -65,6 +75,165 @@ void main() {
     clock += 200;
     expect(restored.now(), 1151);
     expect(restored.snapshot()['events'], saved['events']);
+  });
+
+  for (final (hub, route, screen, preview) in [
+    ('/games/sudoku-hub', sudokuTrailCard.route, SudokuScreen, false),
+    ('/games/attention-conflict', attentionTrailCard.route, AttentionTrailScreen, false),
+    ('/games/span', spanTrailCard.route, SpanTrailScreen, false),
+    ('/games/spatial-hub', spatialTrailCard.route, SpatialRotationTrail, false),
+    ('/games/words-hub', wordsTrailCard.route, LanguageTrailScreen, false),
+    ('/games/mnemonics-hub', HubTrailKind.mnemonics.route, AuthoredHubTrail, true),
+    ('/games/hearing-hub', HubTrailKind.hearing.route, AuthoredHubTrail, true),
+    ('/games/relaxation-hub', HubTrailKind.relaxation.route, AuthoredHubTrail, true),
+    ('/games/languages-hub', HubTrailKind.languages.route, AuthoredHubTrail, true),
+  ]) {
+    testWidgets('$hub: first sorted card opens its one native trail', (tester) async {
+      if (preview && !hubTrailsPreview) return;
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(430, 930);
+      addTearDown(tester.view.reset);
+      GamePreset.set({CatalogOptions.orderParam: 'alphabet'});
+      addTearDown(GamePreset.clear);
+      final state = await SharedState.open();
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
+      final result = nav.currentState!.push<HubCardTap>(
+        MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(state)),
+      );
+      final cardKey = ValueKey('hub-card-$route');
+      final card = find.byKey(cardKey);
+      await tester.runAsync(() async {
+        for (var i = 0; i < 70 && card.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await tester.pump(const Duration(milliseconds: 25));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+      final visibleCards = find.byWidgetPredicate(
+        (widget) => widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith('hub-card-'),
+      );
+      expect(visibleCards.evaluate().first.widget.key, cardKey);
+      tester.widget<InkWell>(card).onTap!();
+      await tester.pumpAndSettle();
+      expect((await result)?.route, route);
+      nav.currentState!.push<void>(
+        MaterialPageRoute(builder: (_) => HybridApp.native[route]!(state)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(screen), findsOneWidget);
+    });
+  }
+
+  testWidgets('relaxation completes the real eye exercise without changing its personal level', (t) async {
+    final engine = await t.runAsync(loadPauseCatalog);
+    final copy = await t.runAsync(loadPauseCopy);
+    final prior = LevelTransition.resolve;
+    final oldEffects = LevelResult.effects;
+    LevelResult.effects = false;
+    var now = 0;
+    addTearDown(() {
+      LevelTransition.resolve = prior;
+      LevelResult.effects = oldEffects;
+      GamePreset.clear();
+    });
+    final state = await SharedState.open();
+    final host = HubTrailKind.relaxation;
+    final levelKey = SharedState.levelKey('eye_gym', state.activeProfile);
+    await state.set(levelKey, '8');
+    await state.set(AuthoredTrailProgress.key(state.activeProfile, host.host),
+        '{"breathing/box/1":3}');
+    LevelTransition.resolve = (route) {
+      if (route != '/games/eye-gym' && route != '/games/pause') return null;
+      return (s) => PauseScreen(
+        state: s,
+        flavor: route == '/games/eye-gym' ? PauseFlavor.eyeGym : PauseFlavor.hub,
+        engine: engine,
+        copy: copy,
+        clock: () => now,
+      );
+    };
+    await t.pumpWidget(MaterialApp(home: host.screen(state)));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('authored-trail-start')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 350));
+    expect(find.byKey(const Key('pause-eye')), findsOneWidget);
+    expect(GamePreset.str('trailTask'), 'eye-gym/full/1');
+    now = eyeSteps('full', eyeGymLevel(1).scale).fold(0, (n, s) => n + s.dur) * 1000;
+    await t.pump(const Duration(milliseconds: 16));
+    await t.pump();
+    expect(find.byKey(const Key('pause-done')), findsOneWidget);
+    await t.pump(LevelTransition.closeDelay);
+    for (var i = 0; i < 25 && GamePreset.str('trailTask') != 'pause/solo/1'; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    await t.pump(const Duration(milliseconds: 350));
+    expect(GamePreset.str('trailTask'), 'pause/solo/1');
+    expect(state.get(levelKey), '8');
+    expect(
+      AuthoredTrailProgress.read(state, state.activeProfile, host.host),
+      {'breathing/box/1': 3, 'eye-gym/full/1': 3},
+    );
+    final nextPractice = find.byWidgetPredicate(
+      (w) => w is PauseScreen && w.flavor == PauseFlavor.hub,
+    );
+    Navigator.of(t.element(nextPractice)).pop();
+    await t.pumpAndSettle();
+    expect(AuthoredTrailProgress.read(state, state.activeProfile, host.host),
+        {'breathing/box/1': 3, 'eye-gym/full/1': 3});
+  });
+
+  testWidgets('languages wins the actual word board and enters phonemes without touching Words', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(430, 930);
+    addTearDown(t.view.reset);
+    final resolve = LevelTransition.resolve;
+    final effects = LevelResult.effects;
+    LevelResult.effects = false;
+    LevelTransition.resolve = (route) => HybridApp.native[HybridApp.routeOf(route)];
+    addTearDown(() {
+      LevelTransition.resolve = resolve;
+      LevelResult.effects = effects;
+      GamePreset.clear();
+    });
+    final state = await SharedState.open();
+    final kind = HubTrailKind.languages;
+    await t.pumpWidget(MaterialApp(home: HybridApp.native[kind.route]!(state)));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('authored-trail-start')));
+    final question = find.byKey(const Key('trail-stimulus'));
+    await t.runAsync(() async {
+      for (var i = 0; i < 60 && question.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        await t.pump(const Duration(milliseconds: 25));
+      }
+    });
+    await t.pumpAndSettle();
+    expect(question, findsOneWidget);
+    final guestKey = state.snapshot().keys.singleWhere(
+      (key) => key.contains('_guest_languages_hub_trail_'),
+    );
+    final first = GamePreset.str('trailTask');
+    TrailAttempt? round() => LanguageTrailProgress.read(state, guestKey).attempt;
+    for (var attempt = round(); attempt != null; attempt = round()) {
+      final prompt = attempt.current;
+      await t.tap(find.byKey(ValueKey('trail-answer-${prompt.options.indexOf(prompt.answer)}')));
+      await t.pump();
+    }
+    expect(t.widget<LevelResult>(find.byType(LevelResult)).passed, true);
+    await t.pump(LevelTransition.closeDelay + const Duration(milliseconds: 50));
+    await t.pumpAndSettle();
+    final phonemes = find.byType(PhonemePairsScreen);
+    expect(phonemes, findsOneWidget);
+    expect(GamePreset.str('trailTask'), 'phoneme-pairs/regular/l1');
+    expect(AuthoredTrailProgress.read(state, state.activeProfile, kind.host), {first: 3});
+    expect(state.get(LanguageTrailProgress.keyFor(state.activeProfile, 'ru', 'en')), isNull);
+    Navigator.of(t.element(phonemes)).pop();
+    await t.pumpAndSettle();
   });
 
   testWidgets('real hub card opens its own trail, restores a partial board and advances once', (
