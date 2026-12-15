@@ -23,6 +23,7 @@ flutter test --reporter expanded \
   test/attention_cpt_resume_test.dart \
   test/level_transition_targets_test.dart \
   test/level_transition_test.dart \
+  test/fractal_outcome_test.dart \
   test/sudoku_resume_test.dart \
   test/spatial_rotation_trail_test.dart \
   test/spatial_tatham_trail_test.dart \

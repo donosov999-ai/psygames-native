@@ -279,6 +279,7 @@ class LevelLadder {
     String? difficulty,
     Map<String, Object?>? details,
     bool report = true,
+    bool emitOutcome = true,
     bool advance = true,
     int? stars,
   }) async {
@@ -347,7 +348,7 @@ class LevelLadder {
         ),
       );
     }
-    reportOutcome(true, lesson: lesson);
+    if (emitOutcome) reportOutcome(true, lesson: lesson);
     // Keep transit reporting in its existing order, but don't publish a
     // personal victory or walk until both the level and stars are saved.
     bool stillHere() => _loadedOn == winScreen && _screen == winScreen;
@@ -399,6 +400,7 @@ class LevelLadder {
     String? difficulty,
     Map<String, Object?>? details,
     bool report = true,
+    bool emitOutcome = true,
     bool advance = true,
   }) async {
     if (_solutionReview) return;
@@ -437,7 +439,7 @@ class LevelLadder {
           ),
         );
       }
-      reportOutcome(false, lesson: lesson);
+      if (emitOutcome) reportOutcome(false, lesson: lesson);
       return;
     }
     _failStreak += 1;
@@ -463,7 +465,7 @@ class LevelLadder {
         details: details,
       );
     }
-    reportOutcome(false);
+    if (emitOutcome) reportOutcome(false);
   }
 
   /// Restore an unfinished attempt without changing personal progress.

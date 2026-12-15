@@ -13,8 +13,8 @@
 ///   2. чужая игра открывается в [RestartScope], как из оболочки, и играется ОБЫЧНОЙ
 ///      партией — её лестница стоит, сохранённый уровень не меняется;
 ///   3. первый итог — и через [closeDelay] человек сам возвращается на ступень;
-///   4. лестница-хозяин получает итог БЕЗ второй партии в статистику (`report: false`):
-///      партию уже записала чужая игра под своим типом, с меткой ступени.
+///   4. лестница-хозяин получает итог без второй партии в статистику и без
+///      повторного сигнала слушателям: их уже отправила чужая игра.
 ///
 /// Правила итога: пройдено — +1; провал — как провал хозяина; разбор подсмотрен или
 /// человек ушёл до итога — хозяин не двигается ни вверх, ни вниз. Ступень, которая не
@@ -219,7 +219,7 @@ class LevelTransition {
     bool canPresent() => scoredJourney && returnedByShell &&
         state.activeProfile == profile && hostPage?.isCurrent != false;
     if (!step.blocks || outcome == TransitOutcome.passed) {
-      final saved = await host.win(report: false);
+      final saved = await host.win(report: false, emitOutcome: false);
       if (outcome == TransitOutcome.passed && scoredJourney && !returnedByShell) {
         return TransitOutcome.passedAndPaused;
       }
@@ -230,7 +230,7 @@ class LevelTransition {
         if (!arrived) return TransitOutcome.passedAndPaused;
       }
     } else if (outcome == TransitOutcome.failed) {
-      await host.fail(report: false);
+      await host.fail(report: false, emitOutcome: false);
       if (context.mounted && canPresent()) voice?.lose(guestGameId);
     }
     return outcome;
