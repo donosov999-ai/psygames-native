@@ -20,6 +20,7 @@ import 'package:psygames_flutter/games/scholars_mate/game.dart';
 import 'package:psygames_flutter/games/solitaire_chess/ladder.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/generator.dart';
 import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 
 String read(String name) => File('assets/$name').readAsStringSync();
@@ -62,14 +63,67 @@ void main() {
     rounds = build();
   });
 
-  test('all 161 rounds still replay the frozen source fixture exactly', () {
-    final fixture = jsonDecode(
-      File('test/fixtures/chess-trail-161.json').readAsStringSync(),
-    ) as Map<String, dynamic>;
-    expect(rounds, hasLength(161));
-    expect(rounds.map((round) => round.data).toList(), fixture['steps']);
+  test('shared generator verifies the published chess asset and routes', () {
+    // This is the bundled file opened by the native card, not a test copy.
+    final asset = File('lib/games/chess_trail/chess-trail.candidate.json');
+    final current = asset.readAsStringSync();
+    final manifest = jsonDecode(current) as Map<String, dynamic>;
+    expect(manifest['version'], 1);
+    final published = (manifest['steps'] as List).cast<Map<String, Object?>>();
+    expect(published.length, greaterThanOrEqualTo(161));
+    final credit = ChessCreditSource(source);
+    final generator = TrailGenerator<Map<String, Object?>>(
+      idOf: (row) => row['taskId'] as String,
+      identityOf: (row) => row,
+      blockSize: 1,
+    );
+    final groups = [
+      for (final queue in credit.queues)
+        [for (final item in queue) item.round.data],
+    ];
+    final generated = generator.generate(
+      groups,
+      published: published,
+      opening: credit.opening,
+    );
+    expect(generated.take(published.length), published);
+    final withOneNew = generator.generate(
+      groups,
+      published: generated.take(generated.length - 1).toList(),
+      opening: credit.opening,
+    );
+    expect(withOneNew, generated);
+    final removed = generated.last['taskId'];
+    expect(
+      () => generator.generate(
+        groups
+            .map(
+              (group) =>
+                  group.where((row) => row['taskId'] != removed).toList(),
+            )
+            .toList(),
+        published: generated,
+        opening: credit.opening,
+      ),
+      throwsStateError,
+    );
+    final next = [
+      '{',
+      '  "version": 1,',
+      '  "steps": [',
+      generated.map((step) => '    ${jsonEncode(step)}').join(',\n'),
+      '  ]',
+      '}',
+      '',
+    ].join('\n');
+    const write = bool.fromEnvironment('CHESS_TRAIL_WRITE');
+    if (write && current != next) {
+      asset.writeAsStringSync(next);
+    } else {
+      expect(next, current, reason: 'Run tool/sync_chess_trail.sh --write');
+    }
     final ids = rounds.map((round) => round.taskId).toSet();
-    expect(ids, hasLength(161));
+    expect(ids, hasLength(generated.length));
     expect(
       rounds.every((round) => routes.contains(round.data['route'])),
       isTrue,
