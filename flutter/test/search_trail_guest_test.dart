@@ -2,11 +2,17 @@ import 'dart:io';
 
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/search_trail/guest.dart';
 import 'package:psygames_flutter/games/search_trail/plan.dart';
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
+import 'package:psygames_flutter/shell/catalog_options.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
@@ -50,7 +56,11 @@ Future<void> pick(WidgetTester tester, {required bool correct}) async {
   await tester.pump(const Duration(milliseconds: 620));
 }
 
-Future<void> solve(WidgetTester tester, Step step) async {
+Future<void> solve(
+  WidgetTester tester,
+  Step step, {
+  bool authored = false,
+}) async {
   if (step.route == '/games/visual-search') {
     for (var round = 1; round <= step.rounds!; round++) {
       final targets = vsLevelParams(step.gameLevel, round).targetCount;
@@ -62,10 +72,11 @@ Future<void> solve(WidgetTester tester, Step step) async {
   }
   final surface = tester.getRect(find.byKey(const Key('сцена-право')));
   final params = diff.levelParams(step.gameLevel);
-  final rng = diff.createRng(step.taskId);
+  final logical = authored ? const Size(320, 240) : surface.size;
+  final rng = diff.createRng(authored ? '${step.taskId}/scene/1' : step.taskId);
   final original = diff.generateScene(
-    surface.width,
-    surface.height,
+    logical.width,
+    logical.height,
     params.objectCount,
     params.spriteAlphabet,
     rng,
@@ -75,10 +86,17 @@ Future<void> solve(WidgetTester tester, Step step) async {
     params.diffCount,
     params.spriteAlphabet,
     rng,
+    subtlety: params.subtlety,
   );
   for (final index in alternate.diffIdx) {
     final dot = alternate.shapes[index];
-    await tester.tapAt(surface.topLeft + Offset(dot.x, dot.y));
+    await tester.tapAt(
+      surface.topLeft +
+          Offset(
+            dot.x * surface.width / logical.width,
+            dot.y * surface.height / logical.height,
+          ),
+    );
     await tester.pump();
   }
   await tester.pump(const Duration(milliseconds: 805));
@@ -94,6 +112,121 @@ Object firstFrame(WidgetTester tester) =>
     glyphs(tester).map((g) => g.shape).toList();
 
 void main() {
+  testWidgets(
+    'Search from the pinned card auto-plays three wins across two games',
+    (t) async {
+      const kind = HubTrailKind.search;
+      const hub = '/games/search-hub';
+      const start = Key('authored-trail-start');
+      const map = Key('level-advance-trail');
+      const cat = Key('level-map-synapse');
+      await L.load('ru');
+      useFakeGameClock(t);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      final effects = LevelResult.effects;
+      LevelResult.effects = true;
+      GamePreset.set({CatalogOptions.orderParam: 'recent'});
+      addTearDown(() {
+        LevelResult.effects = effects;
+        GamePreset.clear();
+      });
+      SharedPreferences.setMockInitialValues({
+        'psygames_visual_search_level_nzt48': '12',
+        'psygames_visual_search_stars_nzt48': '{"11":3}',
+        'psygames_find_differences_level_nzt48': '7',
+      });
+      final state = await SharedState.open();
+      final nav = GlobalKey<NavigatorState>();
+      await t.pumpWidget(
+        MaterialApp(navigatorKey: nav, home: const Scaffold()),
+      );
+
+      Future<void> ready(Finder finder) async {
+        await t.runAsync(() async {
+          for (var i = 0; i < 80 && finder.evaluate().isEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 12));
+            await t.pump(const Duration(milliseconds: 35));
+          }
+        });
+        expect(finder, findsOneWidget);
+      }
+
+      final chosen = nav.currentState!.push<HubCardTap>(
+        MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(state)),
+      );
+      final key = ValueKey('hub-card-${kind.route}');
+      await ready(find.byKey(key));
+      await t.pumpAndSettle();
+      final cards = find.byWidgetPredicate(
+        (widget) => (widget.key?.toString() ?? '').contains('hub-card-'),
+      );
+      expect(cards.evaluate().first.widget.key, key);
+      await t.tap(find.byKey(key));
+      await t.pumpAndSettle();
+      expect((await chosen)?.route, kind.route);
+      nav.currentState!.push<void>(
+        MaterialPageRoute(builder: (_) => kind.screen(state)),
+      );
+      await ready(find.byKey(start));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(start));
+      final steps = readTrail(File(trailAsset).readAsStringSync());
+      for (var i = 0; i < 3; i++) {
+        await ready(find.byKey(Key(i < 2 ? 'board' : 'сцена-право')));
+        // The scene can be built during the incoming route animation, before
+        // its screen-space coordinates are ready for real pointer taps.
+        await t.pumpAndSettle();
+        expect(GamePreset.str('trailTask'), steps[i].taskId);
+        expect(GamePreset.num('ladderLevel', 0), i + 1);
+        await solve(t, steps[i], authored: true);
+        final result = find.byType(LevelResult);
+        for (var wait = 0; wait < 30 && result.evaluate().isEmpty; wait++) {
+          await t.pump(const Duration(milliseconds: 25));
+        }
+        expect(result, findsOneWidget, reason: 'result after step ${i + 1}');
+        // Mount the result journey in the same fake clock zone as its timers.
+        await t.pump(LevelTransition.closeDelay);
+        for (
+          var wait = 0;
+          wait < 20 && find.byKey(map).evaluate().isEmpty;
+          wait++
+        ) {
+          await t.pump(const Duration(milliseconds: 25));
+        }
+        expect(find.byKey(map), findsOneWidget);
+        final initial = t.getCenter(find.byKey(cat));
+        await t.pump(VictoryTrailTiming.departure);
+        await t.pump(const Duration(milliseconds: 300));
+        expect(t.getCenter(find.byKey(cat)), isNot(initial));
+        for (
+          var frame = 0;
+          frame < 50 && find.byKey(map).evaluate().isNotEmpty;
+          frame++
+        ) {
+          await t.pump(const Duration(milliseconds: 80));
+        }
+        expect(find.byKey(map), findsNothing);
+      }
+      await ready(find.byKey(const Key('сцена-право')));
+      expect(GamePreset.str('trailTask'), steps[3].taskId);
+      expect(
+        AuthoredTrailProgress.read(state, 'nzt48', kind.host).keys,
+        steps.take(3).map((s) => s.taskId),
+      );
+      expect(state.get('psygames_visual_search_level_nzt48'), '12');
+      expect(state.get('psygames_visual_search_stars_nzt48'), '{"11":3}');
+      expect(state.get('psygames_find_differences_level_nzt48'), '7');
+      nav.currentState!.pop();
+      await t.pumpAndSettle();
+      expect(
+        t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
+        4,
+      );
+    },
+  );
+
   testWidgets(
     'three authored guest wins, defeat, exit and deterministic reopen',
     (tester) async {
