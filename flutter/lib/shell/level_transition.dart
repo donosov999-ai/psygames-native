@@ -39,6 +39,7 @@ import 'restart_scope.dart';
 import 'shared_state.dart';
 import 'trail/credit_service.dart';
 import 'trail/progress.dart';
+import 'trail_result_control.dart';
 
 /// A source proof is reported by the game that actually played the board.
 /// It is scoped to one launched guest route, never a global outcome listener.
@@ -171,6 +172,31 @@ class LevelTransition {
     Widget Function(SharedState)? buildGuest,
     TrailGuestCredit? credit,
   }) async {
+    // A requested retry owns a fresh guest route and outcome token. It never
+    // lets the previous attempt's delayed close pop the new round.
+    while (context.mounted) {
+      final outcome = await _playOnce(
+        context,
+        state: state,
+        host: host,
+        step: step,
+        buildGuest: buildGuest,
+        credit: credit,
+      );
+      if (outcome != null) return outcome;
+    }
+    return TransitOutcome.left;
+  }
+
+  /// Null only when the player explicitly requests another attempt.
+  static Future<TransitOutcome?> _playOnce(
+    BuildContext context, {
+    required SharedState state,
+    required LevelLadder host,
+    required LadderTransit step,
+    Widget Function(SharedState)? buildGuest,
+    TrailGuestCredit? credit,
+  }) async {
     final build = buildGuest ?? resolve(step.game);
     if (build == null) return TransitOutcome.unavailable;
     final navigator = Navigator.of(context);
@@ -204,9 +230,40 @@ class LevelTransition {
     final expectedSource = credit?.task.source;
     ConfirmedTrailVictory? confirmed;
     bool? passed;
+    var lesson = false;
+    var retryRequested = false;
+    var returnedByShell = false;
+    Timer? closeTimer;
     late final MaterialPageRoute<void> route;
+    void handBack() {
+      if (!route.isActive) return;
+      closeTimer?.cancel();
+      // A guest may use a dialog for its result.
+      navigator.popUntil((r) => r == route);
+      if (route.isCurrent) {
+        returnedByShell = true;
+        navigator.pop();
+      }
+    }
+
+    final fixedTrail = scoredJourney && step.taskId != null;
     route = MaterialPageRoute<void>(builder: (_) {
-      final guest = RestartScope(builder: (_) => build(state));
+      Widget guest = RestartScope(builder: (_) => build(state));
+      if (fixedTrail) {
+        guest = TrailResultControl(
+          primary: () {
+            if (!route.isActive || passed == null || returnedByShell ||
+                state.activeProfile != profile) {
+              return null;
+            }
+            return () {
+              retryRequested = passed == false && !lesson;
+              handBack();
+            };
+          },
+          child: guest,
+        );
+      }
       if (!scoredJourney ||
           credit == null ||
           step.taskId != credit.task.id ||
@@ -233,9 +290,6 @@ class LevelTransition {
     });
     String? guestGameId;
     int? guestStars;
-    var lesson = false;
-    var returnedByShell = false;
-    Timer? closeTimer;
     final previous = LevelLadder.onOutcome;
     void onOutcome(bool p, bool l) {
       if (passed != null || !route.isActive || state.activeProfile != profile ||
@@ -247,15 +301,7 @@ class LevelTransition {
       final result = LevelLadder.reportingOutcome;
       guestGameId = result?.gameId ?? LevelLadder.current?.gameId;
       guestStars = result?.stars;
-      closeTimer = Timer(closeDelay, () {
-        if (!route.isActive) return;
-        // Поверх партии может стоять её окно итога — снимаем всё до неё и её саму.
-        navigator.popUntil((r) => r == route);
-        if (route.isCurrent) {
-          returnedByShell = true;
-          navigator.pop();
-        }
-      });
+      closeTimer = Timer(closeDelay, handBack);
     }
     LevelLadder.onOutcome = onOutcome;
     try {
@@ -309,9 +355,10 @@ class LevelTransition {
       await host.fail(
         report: false,
         emitOutcome: false,
-        advance: !(scoredJourney && step.taskId != null),
+        advance: !fixedTrail,
       );
       if (context.mounted && canPresent()) voice?.lose(guestGameId);
+      if (retryRequested && context.mounted && canPresent()) return null;
     }
     return outcome;
   }

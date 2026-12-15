@@ -32,6 +32,7 @@ import 'level_ladder.dart';
 import 'level_map.dart';
 import 'lesson.dart';
 import 'reward_effects.dart';
+import 'trail_result_control.dart';
 import 'ui_kit/aurora_button.dart';
 import 'ui_kit/game_result.dart';
 import 'ui_kit/outcome_plate.dart';
@@ -1017,7 +1018,7 @@ class _LevelResultState extends State<LevelResult>
       behavior: HitTestBehavior.translucent,
       onTap: _warmup || widget.onNext == null || !_winReady(widget)
           ? null
-          : () => _go(widget.onNext),
+          : () => _goPrimary(widget.onNext),
       child: defeated ? Center(child: body) : body,
     );
   }
@@ -1370,7 +1371,8 @@ class _LevelResultState extends State<LevelResult>
     // next level. There is a distinct Skip action if a result was not saved.
     if (_warmup) return null;
     if (widget.report case final report?) {
-      return report.action == null ? null : _oneShot(report.action!);
+      return report.action == null
+          ? null : _oneShot(report.action!, primary: true);
     }
     if (widget.onNext == null) return null;
     return GameResultAction(
@@ -1378,17 +1380,23 @@ class _LevelResultState extends State<LevelResult>
       label: _primaryLabel,
       icon: widget.passed ? Icons.arrow_forward_rounded : Icons.replay,
       trailing: widget.passed,
-      onTap: _winReady(widget) ? () => _go(widget.onNext) : null,
+      onTap: _winReady(widget) ? () => _goPrimary(widget.onNext) : null,
     );
   }
 
-  GameResultAction _oneShot(GameResultAction action) => GameResultAction(
-    key: action.key,
-    label: action.label,
-    icon: action.icon,
-    trailing: action.trailing,
-    onTap: action.onTap == null ? null : () => _go(action.onTap),
-  );
+  void _goPrimary(VoidCallback? action) =>
+      _go(TrailResultControl.primaryOf(context) ?? action);
+
+  GameResultAction _oneShot(GameResultAction action, {bool primary = false}) =>
+      GameResultAction(
+        key: action.key,
+        label: action.label,
+        icon: action.icon,
+        trailing: action.trailing,
+        onTap: action.onTap == null
+            ? null
+            : () => primary ? _goPrimary(action.onTap) : _go(action.onTap),
+      );
 
   GameResultAction _exitAction(BuildContext context) => _oneShot(
     widget.report?.exit ??

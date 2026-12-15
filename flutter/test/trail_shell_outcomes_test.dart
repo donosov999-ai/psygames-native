@@ -17,6 +17,7 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_result_control.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -359,6 +360,77 @@ void main() {
     expect(await restored.stars(), {1: 3});
     expect(voice.cues, List.filled(3, ArcadeCue.stroopWins));
     expect(reports, hasLength(3));
+  });
+
+  testWidgets('the trail retry starts the same task with a new live attempt', (
+    t,
+  ) async {
+    const taskId = 'stroop/regular/l1';
+    await open(t, stroop, taskId: taskId);
+    final firstRun = GamePreset.str('ladderRun');
+    await stroopRound(t, correct: false);
+    final retry = find.byKey(const Key('level-result-next'));
+    expect(retry, findsOneWidget);
+    await t.tap(retry);
+    await t.pumpAndSettle();
+    expect(GamePreset.str('ladderRun'), isNot(firstRun));
+    expect(GamePreset.str('trailTask'), taskId);
+    expect(find.byKey(const Key('stroop-stimulus')), findsOneWidget);
+    // An old close timer must not pop the new attempt.
+    await t.pump(LevelTransition.closeDelay);
+    expect(find.byKey(const Key('stroop-stimulus')), findsOneWidget);
+    expect(find.byKey(map), findsNothing);
+    expect(host.level, 1);
+    expect(await host.stars(), isEmpty);
+    expect(voice.cues, [ArcadeCue.stroopWins]);
+    await stroopRound(t, correct: true);
+    await returnFromGuest(t);
+    expect(find.byKey(map), findsOneWidget);
+    await finishJourney(t);
+    expect(outcome, TransitOutcome.passed);
+    expect(host.level, 2);
+    expect((await host.stars()).keys, [1]);
+    expect(voice.cues, [ArcadeCue.stroopWins, ArcadeCue.playerWins]);
+    expect(reports, hasLength(2));
+  });
+
+  testWidgets('the guest Next button keeps the shared cat journey and one win', (
+    t,
+  ) async {
+    await open(t, stroop, taskId: 'stroop/regular/l1');
+    await stroopRound(t, correct: true);
+    final next = find.byKey(const Key('level-result-next'));
+    expect(next, findsOneWidget);
+    await t.tap(next);
+    // The original delay has not elapsed; the manual action owns the handoff.
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 350));
+    expect(find.byKey(map), findsOneWidget);
+    expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
+    await finishJourney(t);
+    expect(outcome, TransitOutcome.passed);
+    expect(host.level, 2);
+    expect((await host.stars()).keys, [1]);
+    expect(voice.cues, [ArcadeCue.playerWins]);
+    expect(reports, hasLength(1));
+  });
+
+  testWidgets('unconfirmed board can still submit through its own button', (t) async {
+    var confirmed = false;
+    const key = Key('confirm-trail-board');
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TrailResultControl(
+          primary: () => null,
+          child: LevelResult.pendingBoard(
+            confirmKey: key,
+            confirm: () => confirmed = true,
+          ),
+        ),
+      ),
+    ));
+    await t.tap(find.byKey(key));
+    expect(confirmed, isTrue);
   });
 
   testWidgets(
