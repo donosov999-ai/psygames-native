@@ -357,6 +357,7 @@ Rect? puzzleInkBounds(
   ({int w, int h}) engine, {
   bool compactRowClues = false,
   String? fontFamily,
+  double padding = 4,
 }) {
   Rect? ink;
   void add(Rect rect) => ink = ink?.expandToInclude(rect) ?? rect;
@@ -400,7 +401,11 @@ Rect? puzzleInkBounds(
         break;
     }
   }
-  return ink?.inflate(4).intersect(Rect.fromLTWH(0, 0, engine.w.toDouble(), engine.h.toDouble()));
+  if (ink == null) return null;
+  final crop = ink!.inflate(padding).intersect(
+    Rect.fromLTWH(0, 0, engine.w.toDouble(), engine.h.toDouble()),
+  );
+  return crop.isEmpty ? null : crop;
 }
 
 /// Перевод точки экрана в координаты движка — тем же множителем, каким рисовали.
