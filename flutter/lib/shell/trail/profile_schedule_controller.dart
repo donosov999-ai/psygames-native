@@ -12,6 +12,7 @@ class TrailProfileScheduleController<T> {
     required this.gameOf,
     required Iterable<TrailSettingsGame> games,
     required Iterable<String> defaultGames,
+    this.preferredFirst,
     this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
     List<String> Function()? legacyReached,
   }) : catalog = List.unmodifiable(catalog),
@@ -37,6 +38,7 @@ class TrailProfileScheduleController<T> {
   final String Function(T) gameOf;
   final List<TrailSettingsGame> games;
   final Set<String> defaultGames;
+  final String? preferredFirst;
   final int? defaultLevelsPerGame;
   TrailProfileScheduleState _saved;
 
@@ -50,7 +52,10 @@ class TrailProfileScheduleController<T> {
       gameOf: gameOf,
       // Hub cards can move when recommendations change. Default rotation
       // keeps the authored order of first appearances, not card sort order.
-      eligibleGames: {for (final task in catalog) gameOf(task)},
+      eligibleGames: {
+        ?preferredFirst,
+        for (final task in catalog) gameOf(task),
+      },
       defaultGames: defaultGames,
       selectedGames: value.selectedGames,
       protectedPrefix: value.protectedPrefix,

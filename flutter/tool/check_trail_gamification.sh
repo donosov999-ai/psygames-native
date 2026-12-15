@@ -7,6 +7,12 @@ flutter test --reporter expanded \
   test/targets_grid_screen_test.dart \
   test/authored_hub_trail_test.dart \
   test/search_trail_guest_test.dart \
+  test/search_trail_plan_test.dart \
+  test/search_trail_new_guests_test.dart \
+  test/search_trail_settings_flow_test.dart \
+  test/search_tatham_trail_test.dart \
+  test/schulte_trail_table_test.dart \
+  test/hub_trail_roster_test.dart \
   test/hub_trail_memory_hearing_flow_test.dart \
   test/trail_shell_outcomes_test.dart \
   test/shared_trail_core_test.dart \

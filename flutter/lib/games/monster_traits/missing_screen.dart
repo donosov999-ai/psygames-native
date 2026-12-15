@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/app_haptics.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
@@ -17,6 +18,7 @@ import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
+import '../../shell/trail/seeded_random.dart';
 import 'model.dart';
 import 'screen.dart' show MonsterPainter, traitLabel;
 
@@ -41,7 +43,8 @@ class MonsterMissingScreen extends StatefulWidget {
 
 enum _Phase { study, recall, feedback, result }
 
-class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
+class _MonsterMissingScreenState extends State<MonsterMissingScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<MonsterMissingScreen> {
   /// Отклик хода — через общий выключатель «Вибрация» (образец «Матрицы памяти», задача 792432f8).
   late final AppHaptics _haptics = AppHaptics(widget.state);
   late final LevelLadder _ladder;
@@ -55,6 +58,7 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
   bool _won = false;
   bool _ready = false;
   bool _countedWin = false;
+  bool _finishing = false;
   int _attempt = 0;
   int _levelNo = 1;
   // Часы партии (lib/shell/game_clock.dart): стоят под паузой, разбором и в фоне.
@@ -64,6 +68,7 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _rnd = math.Random(widget.seed);
     _ladder = LevelLadder(
       gameId: missingLadderKey,
@@ -79,17 +84,18 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
     if (!mounted) return;
     setState(() {
       _ready = true;
-      if (!showPersonalGameHome(true)) _newLevel();
+      if (!showPersonalGameHome(true)) _newLevel(restoreTrail: true);
     });
   }
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _timer?.cancel();
     super.dispose();
   }
 
-  void _newLevel() {
+  void _newLevel({bool restoreTrail = false}) {
     _attempt += 1;
     _ladder.startIndependentAttempt();
     _levelNo = _ladder.level;
@@ -97,8 +103,13 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
     _correct = 0;
     _won = false;
     _countedWin = false;
+    _finishing = false;
     _startedMs = gameNow();
-    _deal();
+    if (restoreTrail && _restoreTrail()) {
+      saveAuthoredAttempt();
+    } else {
+      _deal();
+    }
   }
 
   void _restart({bool play = false, int? level}) => setState(() {
@@ -120,13 +131,99 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
 
   void _deal() {
     _timer?.cancel();
-    _round = MissingRound.deal(_levelNo, _rnd);
+    _round = _boardAt(_trial);
     _picked.clear();
     _lastOk = null;
     _phase = _Phase.study;
-    _timer = gameTimeout(Duration(milliseconds: missingLevelFor(_levelNo).studyMs), () {
-      if (mounted) setState(() => _phase = _Phase.recall);
+    _armStudy(missingLevelFor(_levelNo).studyMs);
+    saveAuthoredAttempt();
+  }
+
+  MissingRound _boardAt(int trial) {
+    final task = authoredTaskId;
+    return MissingRound.deal(
+      _levelNo,
+      task == null ? _rnd : TrailSeededRandom('$task/board/$trial'),
+    );
+  }
+
+  void _armStudy(int remainingMs) {
+    _timer = gameTimeout(Duration(milliseconds: remainingMs), () {
+      if (!mounted) return;
+      setState(() => _phase = _Phase.recall);
+      saveAuthoredAttempt();
     });
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() {
+    final board = _round;
+    if (board == null || _finishing || _phase == _Phase.result) return null;
+    return {
+      'v': 1,
+      'level': _levelNo,
+      'trial': _trial,
+      'correct': _correct,
+      'phase': _phase.name,
+      'lastOk': _lastOk,
+      'picked': [for (final item in _picked) board.options.indexOf(item)],
+      'remainingMs': _timer?.remainingMs,
+      'elapsedMs': gameNow() - _startedMs,
+    };
+  }
+
+  bool _restoreTrail() {
+    final saved = savedAuthoredAttempt;
+    if (saved?['v'] != 1 || saved?['level'] != _levelNo) return false;
+    final trial = saved?['trial'];
+    final correct = saved?['correct'];
+    final phase = _Phase.values.asNameMap()[saved?['phase']];
+    final elapsed = saved?['elapsedMs'];
+    final remaining = saved?['remainingMs'];
+    final lastOk = saved?['lastOk'];
+    final picked = saved?['picked'];
+    if (trial is! int || trial < 0 || trial >= missingTrials ||
+        phase == null || phase == _Phase.result ||
+        elapsed is! int || elapsed < 0 ||
+        correct is! int || correct < 0 ||
+        correct > trial + (phase == _Phase.feedback && lastOk == true ? 1 : 0) ||
+        (phase == _Phase.feedback ? lastOk is! bool : lastOk != null) ||
+        picked is! List ||
+        (phase == _Phase.study && picked.isNotEmpty)) {
+      return false;
+    }
+    final maximum = switch (phase) {
+      _Phase.study => missingLevelFor(_levelNo).studyMs,
+      _Phase.feedback => 1100,
+      _ => null,
+    };
+    if (maximum != null && (remaining is! int || remaining < 0 || remaining > maximum)) {
+      return false;
+    }
+    final round = _boardAt(trial);
+    if (picked.any((i) => i is! int || i < 0 || i >= round.options.length) ||
+        picked.toSet().length != picked.length ||
+        picked.length > round.gone.length) {
+      return false;
+    }
+    final selection = {for (final i in picked.cast<int>()) round.options[i]};
+    if (phase == _Phase.feedback &&
+        (selection.length != round.gone.length || round.check(selection) != lastOk)) {
+      return false;
+    }
+    _timer?.cancel();
+    _trial = trial;
+    _round = round;
+    _correct = correct;
+    _phase = phase;
+    _lastOk = lastOk as bool?;
+    _picked
+      ..clear()
+      ..addAll(selection);
+    _startedMs -= elapsed;
+    if (phase == _Phase.study) _armStudy(remaining as int);
+    if (phase == _Phase.feedback) _armFeedback(remaining as int);
+    return true;
   }
 
   void _toggle(Monster m) {
@@ -134,6 +231,7 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
     setState(() {
       if (!_picked.remove(m)) _picked.add(m);
     });
+    saveAuthoredAttempt();
   }
 
   Future<void> _check() async {
@@ -146,7 +244,12 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
       if (ok) _correct += 1;
       _phase = _Phase.feedback;
     });
-    _timer = gameTimeout(const Duration(milliseconds: 1100), () async {
+    _armFeedback(1100);
+    saveAuthoredAttempt();
+  }
+
+  void _armFeedback(int remainingMs) {
+    _timer = gameTimeout(Duration(milliseconds: remainingMs), () async {
       if (!mounted) return;
       if (_trial + 1 < missingTrials) {
         setState(() {
@@ -160,6 +263,8 @@ class _MonsterMissingScreenState extends State<MonsterMissingScreen> {
   }
 
   Future<void> _finish() async {
+    _finishing = true;
+    clearAuthoredAttempt();
     final passed = _correct >= missingPassAt;
     final seconds = (gameNow() - _startedMs) ~/ 1000;
     final lv = missingLevelFor(_levelNo);

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/aux_action.dart';
@@ -43,7 +44,8 @@ class ObjectTrackerScreen extends StatefulWidget {
 
 enum _Phase { setup, preview, moving, selection, result }
 
-class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTickerProviderStateMixin {
+class _ObjectTrackerScreenState extends State<ObjectTrackerScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver, AuthoredAttempt<ObjectTrackerScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   static const double _minBall = 48;
   static const double _fieldMax = 640;
@@ -69,10 +71,12 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
   bool _ranked = false;
   bool _useLaunchLevel = true;
   int _attempt = 0;
+  double _carryMs = 0;
 
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     // Потолка нет (правило Дениса 06.09): выше 41-го растёт скорость — см. model.dart.
     _ladder = LevelLadder(gameId: 'object_tracker', store: SharedLevelStore(widget.state), maxLevel: 999);
     _ticker = createTicker(_onTick);
@@ -84,6 +88,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _ticker.dispose();
     _stopListeningToHold();
     unawaited(_answerFeedback.dispose());
@@ -94,7 +99,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      if (!showPersonalGameHome(true)) _preview();
+      if (!showPersonalGameHome(true)) _preview(restoreTrail: true);
       _ready = true;
     });
   }
@@ -111,9 +116,9 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
       ? GamePreset.num('level', _ladder.level).clamp(1, _ladder.maxLevel)
       : _ladder.level;
 
-  String get _seed => 'object-tracker-$_playLevel';
+  String get _seed => authoredTaskId ?? 'object-tracker-$_playLevel';
 
-  void _preview() {
+  void _preview({bool restoreTrail = false}) {
     _attempt += 1;
     _submitted = false;
     _countedWin = false;
@@ -123,12 +128,82 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
     _answerFeedback.clear();
     _ticker.stop();
     _lastTick = Duration.zero;
+    _carryMs = 0;
     final round = generateObjectTrackerRound(_seed, _playLevel);
     _round = round;
     _world = round.initialWorld.copy();
     _phase = _Phase.preview;
     _selected.clear();
     _result = null;
+    if (restoreTrail && hasAuthoredAttempt) _restoreTrail(round);
+    if (_phase == _Phase.moving && !_reduced) _ticker.start();
+    saveAuthoredAttempt();
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() {
+    final world = _world;
+    if (world == null || _phase == _Phase.setup || _phase == _Phase.result || _submitted) return null;
+    return {
+      'v': 1,
+      'level': _levelPlayed,
+      'phase': _phase.name,
+      'selected': List<String>.of(_selected),
+      'gentle': _reduced,
+      'timeMs': world.timeMs,
+      'carryMs': _carryMs,
+      'close': world.closeApproaches,
+      'pairs': world.closePairs,
+      'objects': world.objects.map((item) => item.toJson()).toList(),
+    };
+  }
+
+  void _restoreTrail(ObjectTrackerRound round) {
+    final saved = savedAuthoredAttempt;
+    if (saved?['v'] != 1 || saved?['level'] != round.level) return;
+    final phase = _Phase.values.asNameMap()[saved?['phase']];
+    final time = saved?['timeMs'];
+    final carry = saved?['carryMs'];
+    final close = saved?['close'];
+    final pairs = saved?['pairs'];
+    final data = saved?['objects'];
+    final gentle = saved?['gentle'];
+    final selected = saved?['selected'];
+    if (phase == null || phase == _Phase.setup || phase == _Phase.result ||
+        time is! num || !time.isFinite || time < 0 || time > round.durationMs ||
+        (phase == _Phase.preview && time != 0) ||
+        ((phase == _Phase.selection) != (time == round.durationMs)) ||
+        carry is! num || !carry.isFinite || carry < 0 || carry >= 16 ||
+        close is! int || close < 0 ||
+        pairs is! List || pairs.any((pair) => pair is! String) ||
+        gentle is! bool ||
+        data is! List || data.length != round.objectCount ||
+        selected is! List || selected.length > round.targetCount ||
+        selected.toSet().length != selected.length ||
+        (phase != _Phase.selection && selected.isNotEmpty)) {
+      return;
+    }
+    final initial = round.initialWorld.objects;
+    final ids = initial.map((item) => item.id).toSet();
+    if (!ids.containsAll(selected)) return;
+    final objects = <TrackerObjectState>[];
+    for (final (index, item) in data.indexed) {
+      if (item is! Map || item['id'] != initial[index].id) return;
+      final coordinates = [item['x'], item['y'], item['vx'], item['vy']];
+      if (coordinates.any((value) => value is! num || !value.isFinite)) return;
+      final [x, y, vx, vy] = coordinates.cast<num>().map((v) => v.toDouble()).toList();
+      objects.add(TrackerObjectState(id: initial[index].id, x: x, y: y, vx: vx, vy: vy));
+    }
+    final world = TrackerWorld(
+      timeMs: time.toDouble(), objects: objects,
+      closeApproaches: close, closePairs: pairs.cast<String>().toList(),
+    );
+    if (!validateTrackerWorld(round, world).insideField) return;
+    _world = world;
+    _phase = phase;
+    _reduced = gentle;
+    _carryMs = carry.toDouble();
+    _selected.addAll(selected.cast<String>());
   }
 
   void _pick(int level) {
@@ -162,6 +237,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
   void _begin() {
     if (_phase != _Phase.preview || isGameHeld()) return;
     setState(() => _phase = _Phase.moving);
+    saveAuthoredAttempt();
     if (_reduced) return;   // в щадящем режиме мир двигают нажатием, а не кадрами
     _lastTick = Duration.zero;
     _ticker.start();
@@ -174,11 +250,22 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
     final delta = _lastTick == Duration.zero ? 16.0 : (elapsed - _lastTick).inMicroseconds / 1000.0;
     _lastTick = elapsed;
     if (isGameHeld()) return;
-    final next = advanceTrackerWorld(round, _world!, delta);
+    final before = _world!;
+    var step = delta;
+    if (hasAuthoredAttempt) {
+      _carryMs += delta;
+      step = (_carryMs / 16).floorToDouble() * 16;
+      _carryMs -= step;
+      if (step == 0) return;
+    }
+    final next = advanceTrackerWorld(round, before, step);
     setState(() => _world = next);
     if (next.timeMs >= round.durationMs) {
       _ticker.stop();
       setState(() => _phase = _Phase.selection);
+    }
+    if (_phase == _Phase.selection || next.timeMs ~/ 1000 != before.timeMs ~/ 1000) {
+      saveAuthoredAttempt();
     }
   }
 
@@ -188,6 +275,7 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
     final next = advanceTrackerWorld(round, _world!, _reducedStepMs);
     setState(() => _world = next);
     if (next.timeMs >= round.durationMs) setState(() => _phase = _Phase.selection);
+    saveAuthoredAttempt();
   }
 
   void _toggle(String id) {
@@ -199,12 +287,14 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
         _selected.add(id);
       }
     });
+    saveAuthoredAttempt();
   }
 
   Future<void> _submit() async {
     if (_phase != _Phase.selection || _submitted || _selected.isEmpty) return;
     // Claim before awaiting storage: even a second tap before rebuild is inert.
     setState(() => _submitted = true);
+    clearAuthoredAttempt();
     final attempt = _attempt;
     final round = _round!;
     final metrics = scoreObjectTrackerCompletion(
@@ -392,10 +482,14 @@ class _ObjectTrackerScreenState extends State<ObjectTrackerScreen> with SingleTi
       auxRow: inPlay ? AuxBar(children: [
         if (_phase == _Phase.preview)
           AuxAction(
+            key: const Key('tracker-gentle-action'),
             icon: Icons.slow_motion_video,
             label: L.t('trkGentle'),
             active: _reduced,
-            onPressed: () => setState(() => _reduced = !_reduced),
+            onPressed: () {
+              setState(() => _reduced = !_reduced);
+              saveAuthoredAttempt();
+            },
           ),
         AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'),
           onPressed: () => _restart(play: true)),

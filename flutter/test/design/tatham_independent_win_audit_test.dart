@@ -78,6 +78,20 @@ const _modes = [
 
 typedef _Move = ({Offset at, int? digit, bool secondary, Offset? to});
 
+/// Same control-board oracle for the independent native and Search trails.
+List<({Offset at, Offset? to})> searchPuzzlePointerMoves(
+  String mode,
+  PuzzleFrame before,
+  PuzzleFrame answer,
+) => [
+  for (final move in switch (mode) {
+    'Map' => _mapMoves(before, answer),
+    'Dominosa' => _dominoes(before, answer),
+    _ => throw ArgumentError.value(mode, 'mode'),
+  })
+    (at: move.at, to: move.to),
+];
+
 _Move _tap(double x, double y, {bool secondary = false}) =>
     (at: Offset(x, y), digit: null, secondary: secondary, to: null);
 

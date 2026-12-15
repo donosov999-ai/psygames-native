@@ -1,6 +1,4 @@
-import 'dart:math' show Random;
-
-import '../../shell/js_compat.dart';
+import '../../shell/trail/seeded_random.dart';
 import 'model.dart';
 
 /// Fixed classic tables for the Search trail. The normal single-game ladder
@@ -41,7 +39,7 @@ class SchulteTrailTable {
     level: level,
     alphabet: _alphabet,
     override: params,
-    rnd: _TableRandom(id),
+    rnd: TrailSeededRandom(id),
   );
 
   /// Replaying accepted taps also restores the RNG position on moving tables.
@@ -65,20 +63,4 @@ class SchulteTrailTable {
     }
     return (board: board, moves: accepted, elapsedMs: elapsed);
   }
-}
-
-/// Use the app's explicit seeded algorithm, not dart:math's SDK-dependent
-/// seeded sequence. A runtime upgrade cannot change a published table.
-class _TableRandom implements Random {
-  _TableRandom(String seed) : _rng = createRng(seed);
-  final Rng _rng;
-
-  @override
-  double nextDouble() => _rng();
-
-  @override
-  int nextInt(int max) => (_rng() * max).floor();
-
-  @override
-  bool nextBool() => _rng() < .5;
 }

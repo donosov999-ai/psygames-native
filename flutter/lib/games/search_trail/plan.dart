@@ -3,8 +3,17 @@ import 'dart:convert';
 import '../../shell/trail/generator.dart';
 import '../visual_search/model.dart' as visual;
 import '../find_differences/model.dart' as diff;
+import '../hidden_character/model.dart' as hidden;
+import '../kids_find/model.dart' as kids;
+import '../mahjong/model.dart' as mahjong;
+import '../monster_traits/model.dart' as monsters;
+import '../object_tracker/model.dart' as tracker;
+import '../proofreading/level_rules.dart' as proof;
 import '../schulte/trail_table.dart';
+import '../sdmt/model.dart' as sdmt;
 import '../set_game/model.dart' as set_game;
+import '../submarines/model.dart' as sea;
+import 'tatham_tasks.dart';
 
 String visualRules(int level) {
   final p = visual.vsLevelParams(level, 1);
@@ -54,6 +63,80 @@ final sources = <String, List<Step>>{
     for (final table in SchulteTrailTable.all)
       Step(table.id, SchulteTrailTable.route, table.level, table.rules),
   ],
+  '/games/submarines': distinct(
+    '/games/submarines',
+    19, // the standard model's budget floor
+    (level) => 'sea-v1|${sea.subLevelFor(level).signature}',
+  ),
+  '/games/monster-traits': distinct(
+    '/games/monster-traits',
+    37, // include both forms at the timing floor
+    (level) => 'traits-v1|${monsters.traitLevelFor(level).signature}',
+  ),
+  '/games/monster-traits?mode=missing': distinct(
+    '/games/monster-traits?mode=missing',
+    19, // the last new rule (two missing monsters)
+    (level) => 'missing-v1|${monsters.missingLevelFor(level).signature}',
+  ),
+  '/games/hidden-character': distinct(
+    '/games/hidden-character',
+    hidden.hiddenStepCount,
+    (level) {
+      final row = hidden.hiddenStep(level);
+      return [
+        'hidden-v1',
+        row.suspects,
+        row.features,
+        row.minTraps,
+        row.maxTraps,
+        row.or,
+      ].join('|');
+    },
+  ),
+  '/games/kids-find': distinct(
+    '/games/kids-find',
+    35, // cover the complete six-step axis cycle at the timing floor
+    (level) => 'odd-one-v1|${kids.findLevelFor(level).signature}',
+  ),
+  '/games/sdmt': distinct(
+    '/games/sdmt',
+    15, // the ordinary five-to-nine symbol ladder, before open rate practice
+    (level) {
+      final p = sdmt.levelParams(level);
+      return 'sdmt-v1|${p.durationSec}|${p.symbolCount}|${p.targetHits}';
+    },
+  ),
+  for (final entry in searchTathamByRoute.entries)
+    entry.key: [
+      for (final table in entry.value)
+        Step(table.id, entry.key, table.level, searchTathamRules(table)),
+    ],
+  '/games/mahjong': distinct(
+    '/games/mahjong',
+    mahjong.mahjongLevels,
+    (level) => 'mahjong-v1|${mahjong.mahjongLevel(level).signature}',
+  ),
+  '/games/proofreading': distinct('/games/proofreading', proof.proofMaxLevel, (
+    level,
+  ) {
+    final p = proof.ProofLevel.of(level);
+    return 'proof-latin-v1|${p.rows}|${p.cols}|${p.timeLimitSec}|${p.minFoundPct}';
+  }),
+  '/games/object-tracker': distinct(
+    '/games/object-tracker',
+    tracker.trackerLevels,
+    (level) {
+      final round = tracker.generateObjectTrackerRound('search-rules', level);
+      return [
+        'tracker-v${tracker.trackerGeneratorVersion}',
+        round.objectCount,
+        round.targetCount,
+        round.speed,
+        round.durationMs,
+        round.closeApproachTier,
+      ].join('|');
+    },
+  ),
 };
 
 const opening = [

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/aux_action.dart';
@@ -18,6 +19,7 @@ import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
+import '../../shell/trail/seeded_random.dart';
 import 'model.dart';
 
 /// ЭКРАН «КТО СПРЯТАЛСЯ?» — развилка «Головоломки», движок MindLab (решение Дениса
@@ -72,7 +74,8 @@ String questionText(Question q) {
   return fs.length == 1 ? featureQuestion(fs.single) : eitherText(fs[0], fs[1]);
 }
 
-class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
+class _HiddenCharacterScreenState extends State<HiddenCharacterScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<HiddenCharacterScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late final LevelLadder _ladder;
   late final math.Random _rnd;
@@ -93,6 +96,7 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _rnd = math.Random(widget.seed);
     _ladder = LevelLadder(gameId: 'hidden_character', store: SharedLevelStore(widget.state));
     _boot();
@@ -103,15 +107,23 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
     if (!mounted) return;
     setState(() {
       _ready = true;
-      if (!showPersonalGameHome(true)) _deal();
+      if (!showPersonalGameHome(true)) _deal(restoreTrail: true);
     });
   }
 
-  void _deal() {
+  HiddenRound _board() {
+    final task = authoredTaskId;
+    return HiddenRound.deal(
+      _levelNo,
+      task == null ? _rnd : TrailSeededRandom(task),
+    );
+  }
+
+  void _deal({bool restoreTrail = false}) {
     _ladder.startIndependentAttempt();
     _answerFeedback.clear();
     _levelNo = _ladder.level;
-    _round = HiddenRound.deal(_levelNo, _rnd);
+    _round = _board();
     _chosen = null;
     _picked = null;
     _orMode = false;
@@ -120,6 +132,53 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
     _countedWin = false;
     _settled = false;
     _started = gameNow();
+    if (restoreTrail && hasAuthoredAttempt) _restoreTrail();
+    saveAuthoredAttempt();
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() {
+    final board = _round;
+    if (board == null || _over) return null;
+    return {
+      'v': 1,
+      'level': _levelNo,
+      'questions': [for (final (question, _) in board.asked) question],
+      'chosen': _chosen,
+      'orMode': _orMode,
+      'orFirst': _orFirst?.name,
+      'elapsedMs': gameNow() - _started,
+    };
+  }
+
+  void _restoreTrail() {
+    final saved = savedAuthoredAttempt;
+    if (saved?['v'] != 1 || saved?['level'] != _levelNo) return;
+    final questions = saved?['questions'];
+    final chosen = saved?['chosen'];
+    final orMode = saved?['orMode'];
+    final orName = saved?['orFirst'];
+    final elapsed = saved?['elapsedMs'];
+    final board = _round!;
+    final orFirst = Feature.values.asNameMap()[orName];
+    if (questions is! List || questions.length > board.questions.length ||
+        questions.toSet().length != questions.length ||
+        questions.any((q) => q is! int || !board.questions.contains(q)) ||
+        (chosen != null && (chosen is! int || chosen < 0 || chosen >= board.suspects.length)) ||
+        orMode is! bool ||
+        (orMode && !board.withOr) ||
+        (orName != null && (!orMode || !board.features.contains(orFirst))) ||
+        elapsed is! int || elapsed < 0) {
+      return;
+    }
+    for (final q in questions.cast<int>()) {
+      final yes = board.askQuestion(q);
+      _note = '${questionText(q)} — ${yes ? L.t('hcYes') : L.t('hcNo')}';
+    }
+    _chosen = board.remaining.contains(chosen) ? chosen as int? : null;
+    _orMode = orMode;
+    _orFirst = orFirst;
+    _started -= elapsed;
   }
 
   bool get _over => _round?.won != null;
@@ -134,6 +193,7 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
     final first = _orFirst;
     if (first == null || first == f) {
       setState(() => _orFirst = first == f ? null : f);   // выбрать или снять первый
+      saveAuthoredAttempt();
       return;
     }
     _askQuestion(askEither(first, f));
@@ -149,6 +209,7 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
       _orFirst = null;
       if (_chosen != null && !r.remaining.contains(_chosen)) _chosen = null;
     });
+    saveAuthoredAttempt();
   }
 
   /// Можно ли ещё задать хоть одну пару с признаком [f].
@@ -167,6 +228,7 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
     final r = _round;
     if (r == null || _over || !r.remaining.contains(i)) return;
     setState(() => _chosen = _chosen == i ? null : i);
+    saveAuthoredAttempt();
   }
 
   Future<void> _confirm() async {
@@ -175,6 +237,7 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
     if (r == null || i == null || _over) return;
     final candidates = r.remaining.length;
     final won = r.pick(i);
+    clearAuthoredAttempt();
     unawaited(_answerFeedback.show('answer', won ? 'answer' : null, right: won));
     setState(() {
       _picked = i;
@@ -467,10 +530,13 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen> {
                     OutlinedButton(
                       key: const ValueKey('hc-or'),
                       style: _orMode ? _compactPicked(GameColors.of(context)) : _compact,
-                      onPressed: () => setState(() {
-                        _orMode = !_orMode;
-                        _orFirst = null;
-                      }),
+                      onPressed: () {
+                        setState(() {
+                          _orMode = !_orMode;
+                          _orFirst = null;
+                        });
+                        saveAuthoredAttempt();
+                      },
                       child: Text(_orFirst == null ? L.t('hcOrMode') : eitherText(_orFirst!, null)),
                     ),
                   FilledButton.icon(

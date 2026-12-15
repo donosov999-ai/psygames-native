@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_colors.dart';
@@ -14,6 +15,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/seeded_random.dart';
 import 'model.dart';
 
 part 'sea_board.dart';
@@ -35,7 +37,8 @@ class SubmarinesScreen extends StatefulWidget {
   State<SubmarinesScreen> createState() => _SubmarinesScreenState();
 }
 
-class _SubmarinesScreenState extends State<SubmarinesScreen> {
+class _SubmarinesScreenState extends State<SubmarinesScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<SubmarinesScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late final LevelLadder _ladder;
   late final math.Random _rnd;
@@ -53,6 +56,7 @@ class _SubmarinesScreenState extends State<SubmarinesScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _rnd = math.Random(widget.seed);
     _ladder = LevelLadder(
       gameId: 'submarines',
@@ -70,19 +74,62 @@ class _SubmarinesScreenState extends State<SubmarinesScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    setState(_newLevel);
+    setState(() => _newLevel(restoreTrail: true));
   }
 
-  void _newLevel() {
+  void _newLevel({bool restoreTrail = false}) {
     // Новая партия — снова зачётная: отметку разбора снимает новая раздача.
     LessonUsed.reset();
     _levelNo = _ladder.level;
-    _board = SubBoard.deal(_levelNo, _rnd);
+    final task = authoredTaskId;
+    _board = SubBoard.deal(
+      _levelNo,
+      task == null ? _rnd : TrailSeededRandom(task),
+    );
     _over = false;
     _won = false;
     _countedWin = false;
     _settled = false;
     _startedMs = gameNow();
+    if (restoreTrail && task != null) _restoreTrail();
+    saveAuthoredAttempt();
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() {
+    final board = _board;
+    if (board == null || _over) return null;
+    return {
+      'v': 1,
+      'level': _levelNo,
+      'elapsedMs': gameNow() - _startedMs,
+      'shots': [
+        for (final (row, col) in board.sea.shots.keys) row * board.level.size + col,
+      ],
+    };
+  }
+
+  void _restoreTrail() {
+    final saved = savedAuthoredAttempt;
+    if (saved?['v'] != 1 || saved?['level'] != _levelNo) return;
+    final elapsed = saved?['elapsedMs'];
+    final shots = saved?['shots'];
+    final board = _board!;
+    final size = board.level.size;
+    if (elapsed is! int || elapsed < 0 ||
+        shots is! List || shots.length >= board.budget ||
+        shots.any((n) => n is! int || n < 0 || n >= size * size) ||
+        shots.toSet().length != shots.length) {
+      return;
+    }
+    final hitCells = board.sea.ships.values
+        .expand((ship) => ship)
+        .map((cell) => cell.$1 * size + cell.$2);
+    if (shots.toSet().containsAll(hitCells)) return;
+    for (final n in shots.cast<int>()) {
+      board.sea.fire(n ~/ size, n % size);
+    }
+    _startedMs -= elapsed;
   }
 
   Future<void> _fire(int r, int c) async {
@@ -94,7 +141,11 @@ class _SubmarinesScreenState extends State<SubmarinesScreen> {
       unawaited(_answerFeedback.show('answer', 'answer'));
     }
     final used = b.sea.shots.length;
-    if (b.sea.done || used >= b.budget) await _finish();
+    if (b.sea.done || used >= b.budget) {
+      await _finish();
+    } else {
+      saveAuthoredAttempt();
+    }
   }
 
   Future<void> _finish() async {
@@ -115,6 +166,7 @@ class _SubmarinesScreenState extends State<SubmarinesScreen> {
         ? math.max(0, (b.budget - b.sea.shots.length) * 10 + 100)
         : b.sea.sunk.length * 20;
     setState(() => _over = true);
+    clearAuthoredAttempt();
     unawaited(
       _answerFeedback.show('answer', passed ? 'answer' : null, right: passed),
     );

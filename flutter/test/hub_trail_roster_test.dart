@@ -38,7 +38,7 @@ void main() {
   );
 
   test(
-    'Search includes Schulte and treats missing guests as gaps, not exclusions',
+    'Search includes Schulte and covers every real game except the runner',
     () async {
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
@@ -64,9 +64,8 @@ void main() {
       expect(roster.defaultGames, isNot(contains('/games/search-runner')));
       expect(roster.gameOf('/games/monster-traits?mode=missing'), monsters.id);
       final uncovered = roster.uncoveredBy(search_plan.sources.keys);
-      expect(uncovered, hasLength(11));
-      expect(uncovered, contains('/games/mahjong'));
-      expect(uncovered, isNot(contains('/games/schulte')));
+      expect(uncovered, isEmpty);
+      expect(roster.routes, search_plan.sources.keys.toSet());
     },
   );
 

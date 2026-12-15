@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
@@ -17,6 +18,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/seeded_random.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/swipe_select.dart';
 import 'model.dart';
@@ -55,7 +57,8 @@ String traitLabel(Trait t, int v) => switch ((t, v)) {
       (Trait.eyes, _) => L.t('mtEyes3'),
     };
 
-class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
+class _MonsterTraitsScreenState extends State<MonsterTraitsScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<MonsterTraitsScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late final LevelLadder _ladder;
   late final math.Random _rnd;
@@ -81,6 +84,7 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _rnd = math.Random(widget.seed);
     _ladder = LevelLadder(gameId: 'monster_traits', store: SharedLevelStore(widget.state));
     _boot();
@@ -91,37 +95,90 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
     if (!mounted) return;
     setState(() {
       _ready = true;
-      if (!showPersonalGameHome(true)) _deal();
+      if (!showPersonalGameHome(true)) _deal(restoreTrail: true);
     });
   }
 
-  void _deal() {
+  void _deal({bool restoreTrail = false}) {
     _ladder.startIndependentAttempt();
     _answerFeedback.clear();
     _tick?.cancel();
     _levelNo = _ladder.level;
-    _round = TraitRound.deal(_levelNo, _rnd);
+    final task = authoredTaskId;
+    final round = TraitRound.deal(
+      _levelNo,
+      task == null ? _rnd : TrailSeededRandom(task),
+    );
+    _round = round;
     _selected.clear();
     _graded = null;
     _settled = false;
     _countedWin = false;
     _startedMs = gameNow();
     _left = traitLevelFor(_levelNo).seconds;
-    if (_left != null) {
-      _tick = gameInterval(const Duration(seconds: 1), () {
+    final firstTick = restoreTrail && task != null ? _restoreTrail(round) : 1000;
+    if (_left != null) _armTick(firstTick);
+    saveAuthoredAttempt();
+  }
+
+  void _armTick(int firstTick) {
+    void tick() {
+      if (!mounted || _checked) return;
+      if (_left! <= 1) {
+        setState(() => _left = 0);
+        _check(timeUp: true);
+      } else {
+        setState(() => _left = _left! - 1);
+      }
+    }
+    const second = Duration(seconds: 1);
+    if (firstTick == 1000) {
+      _tick = gameInterval(second, tick);
+    } else {
+      _tick = gameTimeout(Duration(milliseconds: firstTick), () {
         if (!mounted || _checked) return;
-        if (_left! <= 1) {
-          setState(() => _left = 0);
-          _check(timeUp: true);
-        } else {
-          setState(() => _left = _left! - 1);
-        }
+        tick();
+        if (!_checked) _tick = gameInterval(second, tick);
       });
     }
   }
 
   @override
+  Map<String, Object?>? authoredSnapshot() =>
+      _round == null || _checked ? null : {
+        'v': 1,
+        'level': _levelNo,
+        'elapsedMs': gameNow() - _startedMs,
+        'selected': _selected.toList(),
+        'seconds': _left,
+        'tickMs': _tick?.remainingMs,
+      };
+
+  int _restoreTrail(TraitRound round) {
+    final saved = savedAuthoredAttempt;
+    if (saved?['v'] != 1 || saved?['level'] != _levelNo) return 1000;
+    final elapsed = saved?['elapsedMs'];
+    final selected = saved?['selected'];
+    final seconds = saved?['seconds'];
+    final tick = saved?['tickMs'];
+    final original = _left;
+    if (elapsed is! int || elapsed < 0 ||
+        selected is! List ||
+        selected.any((i) => i is! int || i < 0 || i >= round.cards.length) ||
+        (original == null && seconds != null) ||
+        (original != null && (seconds is! int || seconds < 1 || seconds > original)) ||
+        (tick != null && (tick is! int || tick < 0 || tick > 1000))) {
+      return 1000;
+    }
+    _selected.addAll(selected.cast<int>());
+    _startedMs -= elapsed;
+    _left = seconds as int?;
+    return tick as int? ?? 1000;
+  }
+
+  @override
   void dispose() {
+    closeAuthoredAttempt();
     _tick?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
@@ -132,6 +189,7 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
     setState(() {
       if (!_selected.remove(i)) _selected.add(i);
     });
+    saveAuthoredAttempt();
   }
 
   /// Протяжка по карточкам (общий жест каркаса, `shell/swipe_select.dart`): берёт карточку, не
@@ -151,6 +209,7 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen> {
     _tick?.cancel();
     final g = round.grade(_selected);
     setState(() => _graded = g);
+    clearAuthoredAttempt();
     final errors = g.missed.length + g.extras.length;
     unawaited(_answerFeedback.show('answer', errors == 0 ? 'answer' : null, right: errors == 0));
     final seconds = (gameNow() - _startedMs) ~/ 1000;

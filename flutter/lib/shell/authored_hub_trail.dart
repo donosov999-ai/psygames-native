@@ -39,12 +39,16 @@ class AuthoredTrailComposition {
     required this.hubRoute,
     required this.trailRoute,
     this.sourceRoute,
+    this.displayGroups = const {},
+    this.preferredFirst,
     this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
   });
 
   final String hubRoute;
   final String trailRoute;
   final String Function(AuthoredTrailStep)? sourceRoute;
+  final Map<String, TrailSettingsGame> displayGroups;
+  final String? preferredFirst;
   final int? defaultLevelsPerGame;
 
   String routeOf(AuthoredTrailStep step) =>
@@ -199,6 +203,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       final roster = HubTrailRoster(
         HubCardRoster(widget.state, composition.hubRoute).resolve(catalog).cards,
         trailRoute: composition.trailRoute,
+        displayGroups: composition.displayGroups,
       );
       final playable = steps.map(composition.routeOf).toSet();
       final missing = roster.uncoveredBy(playable);
@@ -216,6 +221,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         gameOf: (step) => roster.gameOf(composition.routeOf(step))!,
         games: roster.games,
         defaultGames: roster.defaultGames,
+        preferredFirst: composition.preferredFirst,
         defaultLevelsPerGame: composition.defaultLevelsPerGame,
         legacyReached: () => _legacyReached(steps),
       );

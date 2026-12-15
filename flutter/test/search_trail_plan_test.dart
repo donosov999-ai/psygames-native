@@ -38,18 +38,31 @@ void main() {
   );
 
   test(
-    'Schulte appends fixed tables without moving published Search tasks',
+    'new guests append without moving published Search or Schulte tasks',
     () {
       final live = rows(File(trailAsset).readAsStringSync());
-      final old = live
-          .where((row) => row['route'] != '/games/schulte')
-          .toList();
-      expect(old, hasLength(67));
-      expect(live.take(old.length), old);
+      final old = live.take(67).toList();
+      expect(old.map((row) => row['route']).toSet(), {
+        '/games/visual-search',
+        '/games/find-differences',
+        '/games/set-game',
+      });
       final tables = sources['/games/schulte']!;
       expect(tables, hasLength(20));
-      expect(live.skip(old.length), tables.map((table) => table.toJson()));
-      expect(rows(generateTrail(published: old)), live);
+      expect(
+        live.skip(old.length).take(tables.length),
+        tables.map((table) => table.toJson()),
+      );
+      final preTatham = live.take(225).toList();
+      expect(
+        preTatham.any(
+          (row) => (row['route'] as String).startsWith('/games/puzzles?'),
+        ),
+        isFalse,
+      );
+      final withTatham = live.take(245).toList();
+      expect(rows(generateTrail(published: withTatham)), live);
+      expect(live, hasLength(311));
     },
   );
 

@@ -72,13 +72,26 @@ enum HubTrailKind {
       relaxation => L.t('relaxationGroup'),
       languages => L.t('languagesGroup'),
     }, load: load,
-    composition: this == relaxation
-        ? AuthoredTrailComposition(
-            hubRoute: '/games/relaxation-hub',
-            trailRoute: route,
-            sourceRoute: (step) => Uri.parse(step.preview!.route).path,
-          )
-        : null,
+    composition: switch (this) {
+      relaxation => AuthoredTrailComposition(
+        hubRoute: '/games/relaxation-hub',
+        trailRoute: route,
+        sourceRoute: (step) => Uri.parse(step.preview!.route).path,
+      ),
+      search => AuthoredTrailComposition(
+        hubRoute: '/games/search-hub',
+        trailRoute: route,
+        preferredFirst: SchulteTrailTable.route,
+        displayGroups: {
+          for (final address in [
+            '/games/monster-traits',
+            '/games/monster-traits?mode=missing',
+          ])
+            address: (id: '/games/monster-traits', label: L.t('searchGroupMonsters')),
+        },
+      ),
+      _ => null,
+    },
     loadCredit: switch (this) {
       sorting => sortingCreditService,
       counting => countingCreditService,
@@ -158,6 +171,17 @@ String _label(String route) => switch (route) {
   '/games/find-differences' => L.t('findDiff'),
   '/games/set-game' => L.t('setGame'),
   SchulteTrailTable.route => L.t('schulteTable'),
+  '/games/submarines' => L.t('submarines'),
+  '/games/monster-traits' => L.t('monsterTraits'),
+  '/games/monster-traits?mode=missing' => L.t('monsterMissing'),
+  '/games/hidden-character' => L.t('hiddenCharacter'),
+  '/games/kids-find' => L.t('kidsFind'),
+  '/games/sdmt' => L.t('sdmt'),
+  '/games/puzzles?mode=Map' => L.t('puzzlesMap'),
+  '/games/puzzles?mode=Dominosa' => L.t('puzzlesDominosa'),
+  '/games/mahjong' => L.t('mahjong'),
+  '/games/proofreading' => L.t('proofreading'),
+  '/games/object-tracker' => L.t('objectTracker'),
   '/games/goods-sort' => L.t('goodsSort'),
   '/games/water-sort' => L.t('waterSort'),
   '/games/ball-sort' => L.t('ballSort'),

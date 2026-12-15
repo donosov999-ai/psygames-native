@@ -19,6 +19,7 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 import 'package:psygames_flutter/shell/trail_step_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -137,6 +138,15 @@ void main() {
         AuthoredTrailProgress.key(profile, kind.host): jsonEncode(imported),
       });
       final state = await SharedState.open();
+      // This probe follows both Schulte intro boards. The settings flow
+      // separately proves that a fresh profile rotates after one board.
+      await TrailProfileScheduleStore(state, hub: kind.host).save(
+        profile,
+        TrailProfileScheduleState(
+          levelsPerGame: 2,
+          protectedPrefix: [...imported.keys, table.id],
+        ),
+      );
       await L.load('ru');
       useFakeGameClock(t);
       t.view.devicePixelRatio = 1;
@@ -322,6 +332,13 @@ void main() {
           if (returning) 'psygames_find_differences_level_nzt48': '7',
         });
         var state = await SharedState.open();
+        final steps = readTrail(File(trailAsset).readAsStringSync());
+        await TrailProfileScheduleStore(state, hub: kind.host).save(
+          'nzt48',
+          TrailProfileScheduleState(
+            protectedPrefix: steps.take(4).map((s) => s.taskId),
+          ),
+        );
         final nav = GlobalKey<NavigatorState>();
         await t.pumpWidget(
           MaterialApp(navigatorKey: nav, home: const Scaffold()),
@@ -365,7 +382,6 @@ void main() {
           1,
         );
         await t.tap(find.byKey(start));
-        final steps = readTrail(File(trailAsset).readAsStringSync());
         final board = find.byKey(const Key('board'));
         await ready(board);
         await t.pumpAndSettle();

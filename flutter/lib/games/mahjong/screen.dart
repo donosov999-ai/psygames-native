@@ -24,6 +24,8 @@ import '../../shell/resume_store.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/seeded_random.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
 import 'resume.dart';
 
@@ -69,6 +71,8 @@ class _MahjongScreenState extends State<MahjongScreen>
     mahjongResumeVersion,
   );
   late final bool _personal = !GamePreset.autostart && !GamePreset.isTransit;
+  TrailCheckpoint? _trail;
+  String? _trailId;
   MahjongLayouts? _layouts;
   LevelLayout? _picked;
   String? _tileArt;
@@ -117,6 +121,7 @@ class _MahjongScreenState extends State<MahjongScreen>
   int? _endedAt;
   GameTimer? _clock;
   bool _timedOut = false;
+  bool _bootStarted = false;
 
   int get _elapsedMs =>
       _startedAt == null ? 0 : max(0, (_endedAt ?? gameNow()) - _startedAt!);
@@ -131,13 +136,22 @@ class _MahjongScreenState extends State<MahjongScreen>
       failStreakThreshold: 5,
       persistFailStreak: true,
     );
-    if (_personal) WidgetsBinding.instance.addObserver(this);
-    _boot();
+    _trail = TrailCheckpoint.current(widget.state, host: 'search_hub_trail');
+    if (_trail != null) _trailId = GamePreset.str('trailTask');
+    if (_personal || _trail != null) WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_bootStarted) return;
+    _bootStarted = true;
+    unawaited(_boot(DefaultAssetBundle.of(context)));
   }
 
   @override
   void dispose() {
-    if (_personal) WidgetsBinding.instance.removeObserver(this);
+    if (_personal || _trail != null) WidgetsBinding.instance.removeObserver(this);
     _flush();
     _blockersTimer?.cancel();
     _clock?.cancel();
@@ -150,19 +164,32 @@ class _MahjongScreenState extends State<MahjongScreen>
     if (state != AppLifecycleState.resumed) _flush();
   }
 
-  Future<void> _boot() async {
+  Future<void> _boot(AssetBundle bundle) async {
     await _ladder.load();
-    final raw = await rootBundle.loadString(
+    final raw = await bundle.loadString(
       'assets/levels/mahjong_layouts.json',
     );
-    final tileArt = await _loadTileArt();
     if (_personal) await _readSetupSnapshot();
     if (!mounted) return;
-    _tileArt = tileArt;
     _layouts = MahjongLayouts.fromJson(raw);
     setState(() {
-      if (!_personal) _deal();
+      if (!_personal) {
+        _deal();
+        _restoreTrail();
+      }
     });
+    // A cosmetic texture is optional and must not block opening or
+    // restoring a real board while the platform manifest is still loading.
+    unawaited(_loadOptionalTileArt());
+  }
+
+  Future<void> _loadOptionalTileArt() async {
+    try {
+      final art = await _loadTileArt();
+      if (mounted && art != null) setState(() => _tileArt = art);
+    } catch (error) {
+      debugPrint('Mahjong tile art unavailable: ${error.runtimeType}');
+    }
   }
 
   String get _resumeKey =>
@@ -284,7 +311,7 @@ class _MahjongScreenState extends State<MahjongScreen>
     final places = _picked?.places ?? const <Place>[];
     _tiles = generate
         ? prepared ??
-            dealSolvable(places, _symbolCount, rnd: widget.rnd?.nextDouble).tiles
+            dealSolvable(places, _symbolCount, rnd: _trailRandom()).tiles
         : const [];
     _alive = List<bool>.filled(_tiles.length, true);
     _frame = mahjongExtent(_tiles);
@@ -341,8 +368,68 @@ class _MahjongScreenState extends State<MahjongScreen>
     _startCountdown();
   }
 
+  double Function()? _trailRandom([String suffix = '']) {
+    final id = _trailId;
+    return id == null ? widget.rnd?.nextDouble : TrailSeededRandom('$id$suffix').nextDouble;
+  }
+
+  void _restoreTrail() {
+    final json = _trail?.read();
+    if (json?['trailVersion'] != 1) return;
+    final saved = MahjongResume.read(json);
+    if (saved == null ||
+        saved.level != _levelPlayed ||
+        saved.pairsTotal != _pairsTotal) {
+      return;
+    }
+    final full = MahjongResume.read({
+      ...json!,
+      'tiles': json['trailTiles'],
+      'matched': 0,
+    });
+    if (full == null) return;
+    final aliveIds = saved.tiles.map((tile) => tile.id).toSet();
+    final fresh = {for (final tile in _tiles) tile.id: (tile.x, tile.y, tile.layer)};
+    if (full.tiles.any((tile) => fresh[tile.id] != (tile.x, tile.y, tile.layer)) ||
+        !full.tiles.map((tile) => tile.id).toSet().containsAll(aliveIds)) {
+      return;
+    }
+    final alive = [for (final tile in full.tiles) aliveIds.contains(tile.id)];
+    final rawHistory = json['trailHistory'];
+    if (rawHistory is! List || rawHistory.length > saved.matched) return;
+    final history = <List<bool>>[];
+    for (final row in rawHistory) {
+      if (row is! List || row.length != alive.length || row.any((v) => v is! bool)) {
+        return;
+      }
+      history.add(row.cast<bool>().toList());
+    }
+    for (var n = 0; n < history.length; n++) {
+      final before = history[n];
+      final after = n + 1 == history.length ? alive : history[n + 1];
+      var removed = 0;
+      for (var i = 0; i < alive.length; i++) {
+        if (!before[i] && after[i]) return;
+        if (before[i] && !after[i]) removed++;
+      }
+      if (removed != 2) return;
+    }
+    final selected = json['trailSelected'];
+    if (selected != null &&
+        (selected is! int || selected < 0 || selected >= alive.length ||
+            !alive[selected] || !isFree(full.tiles, alive, selected))) {
+      return;
+    }
+    _restore(saved);
+    _tiles = full.tiles;
+    _alive = alive;
+    _history = history;
+    _selected = selected as int?;
+  }
+
   void _flush() {
-    if (!_personal || _settingUp || !_dirty || _won || _timedOut || _settling) {
+    if ((!_personal && _trail == null) ||
+        _settingUp || !_dirty || _won || _timedOut || _settling) {
       return;
     }
     final remaining = [
@@ -350,9 +437,7 @@ class _MahjongScreenState extends State<MahjongScreen>
         if (_alive[i]) _tiles[i],
     ];
     if (remaining.isEmpty) return;
-    _resume
-        .save(
-          MahjongResume(
+    final snapshot = MahjongResume(
             level: _levelPlayed,
             tiles: remaining,
             pairsTotal: _pairsTotal,
@@ -369,9 +454,21 @@ class _MahjongScreenState extends State<MahjongScreen>
             planRevisions: _planRevisions,
             movesBeforeFirstReveal: _movesBeforeFirstReveal,
             moves: _hiddenMoves,
-          ).toJson(),
-        )
-        .ignore();
+    ).toJson();
+    if (_trail case final trail?) {
+      trail.save({
+        ...snapshot,
+        'trailVersion': 1,
+        'trailTiles': [
+          for (final t in _tiles)
+            {'id': t.id, 'x': t.x, 'y': t.y, 'layer': t.layer, 'symbol': t.symbol},
+        ],
+        'trailHistory': _history,
+        'trailSelected': _selected,
+      }).ignore();
+    } else {
+      _resume.save(snapshot).ignore();
+    }
   }
 
   void _recordMove() {
@@ -380,7 +477,11 @@ class _MahjongScreenState extends State<MahjongScreen>
   }
 
   Future<void> _clearResume() async {
-    if (_personal && !_settingUp) await _resume.clear();
+    if (_trail case final trail?) {
+      await trail.clear();
+    } else if (_personal && !_settingUp) {
+      await _resume.clear();
+    }
   }
 
   /// First touch starts the clock. Only timed levels need to repaint each tick.
@@ -493,7 +594,7 @@ class _MahjongScreenState extends State<MahjongScreen>
       _shufflePlan = dealSolvable(
         places,
         _symbolCount,
-        rnd: widget.rnd?.nextDouble,
+        rnd: _trailRandom('/shuffle/$_shufflesUsed'),
       ).tiles;
     }
     return _shufflePlan ?? const [];
@@ -536,6 +637,7 @@ class _MahjongScreenState extends State<MahjongScreen>
     }
     if (_selected == i) {
       setState(() => _selected = null);
+      if (_trail != null) _recordMove();
       return;
     }
     if (_tiles[_selected!].symbol == _tiles[i].symbol) {
@@ -798,11 +900,13 @@ class _MahjongScreenState extends State<MahjongScreen>
         (_won &&
             (_countedWin != true ||
                 GamePreset.isWarmup ||
-                GamePreset.isTransit))) {
+                GamePreset.isTransit)) ||
+        GamePreset.isTransit) {
       final owned = GamePreset.isWarmup || GamePreset.isTransit;
       return LevelResult.adapt(
         ReportOutcomeAdapter(
           title: L.t('done'),
+          goalMet: _settling || !owned ? null : _won,
           score: score,
           action: _settling || owned
               ? null
@@ -980,6 +1084,7 @@ class _MahjongScreenState extends State<MahjongScreen>
             onPressed: !_won && !_timedOut && _shuffleDeals ? _shuffle : null,
           ),
           AuxAction(
+            key: const Key('mahjong-undo'),
             icon: Icons.undo,
             label: '${L.t('btn_undo')} (${undosPerLevel - _undosUsed})',
             onPressed:

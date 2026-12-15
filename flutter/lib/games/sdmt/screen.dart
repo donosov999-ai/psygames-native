@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/l10n.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
@@ -58,7 +59,8 @@ const Map<String, IconData> _icons = {
   'moon': Icons.nightlight_round,
 };
 
-class _SdmtScreenState extends State<SdmtScreen> {
+class _SdmtScreenState extends State<SdmtScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<SdmtScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
   late Rng _rng;
@@ -86,6 +88,7 @@ class _SdmtScreenState extends State<SdmtScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _rng = widget.rnd ?? math.Random().nextDouble;
     _ladder = LevelLadder(
       gameId: 'sdmt',
@@ -97,6 +100,7 @@ class _SdmtScreenState extends State<SdmtScreen> {
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _tick?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
@@ -114,7 +118,7 @@ class _SdmtScreenState extends State<SdmtScreen> {
     // (`sdmt.tsx`: `useAutostartWhenReady(() => autostart && lvl.loaded, …)`):
     // запуск только ПОСЛЕ загрузки уровня, иначе партия ушла бы с первого.
     // Один раз, при открытии: «Начать заново» после этого — снова ручное.
-    if (!showPersonalGameHome(true)) _start();
+    if (!showPersonalGameHome(true)) _start(restoreTrail: true);
   }
 
   int get _duration => widget.seconds ?? _params.durationSec;
@@ -160,22 +164,78 @@ class _SdmtScreenState extends State<SdmtScreen> {
     _restart(play: true, level: newlyUnlocked ? null : _levelPlayed);
   }
 
-  void _start() {
+  String _nextSymbol() {
+    final task = authoredTaskId;
+    final r = task == null ? _rng : createRng('$task/stimulus/${_hits + _errors}');
+    return _keymap[(r() * _keymap.length).floor()].sym;
+  }
+
+  void _start({bool restoreTrail = false}) {
     if (_phase != _Phase.ready) return;
     _ladder.startIndependentAttempt();
+    final task = authoredTaskId;
+    var firstTick = 100;
     setState(() {
       // A fresh legend only after Start; no time to memorize this mapping
       // before the timed processing-speed task starts.
-      _keymap = buildKeymap(_params.symbolCount, _rng);
-      _stim = _keymap[(_rng() * _keymap.length).floor()].sym;
+      _keymap = buildKeymap(
+        _params.symbolCount, task == null ? _rng : createRng('$task/legend'),
+      );
+      if (restoreTrail && task != null) firstTick = _restoreTrail();
+      _stim = _nextSymbol();
       _phase = _Phase.playing;
     });
-    _tick = gameInterval(const Duration(milliseconds: 100), () {
+    _armTick(firstTick);
+    saveAuthoredAttempt();
+  }
+
+  void _armTick(int firstTick) {
+    void tick() {
       if (!mounted || _phase != _Phase.playing) return;
       _elapsedMs += 100;
       setState(() => _left = math.max(0, _duration - _elapsedMs / 1000));
       if (_left <= 0) _finish();
-    });
+    }
+    const period = Duration(milliseconds: 100);
+    if (firstTick == 100) {
+      _tick = gameInterval(period, tick);
+    } else {
+      _tick = gameTimeout(Duration(milliseconds: firstTick), () {
+        if (!mounted || _phase != _Phase.playing) return;
+        tick();
+        if (_phase == _Phase.playing) _tick = gameInterval(period, tick);
+      });
+    }
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() => _phase != _Phase.playing ? null : {
+    'v': 1,
+    'level': _ladder.level,
+    'hits': _hits,
+    'errors': _errors,
+    'elapsedMs': _elapsedMs,
+    'tickMs': _tick?.remainingMs,
+  };
+
+  int _restoreTrail() {
+    final saved = savedAuthoredAttempt;
+    if (saved?['v'] != 1 || saved?['level'] != _ladder.level) return 100;
+    final hits = saved?['hits'];
+    final errors = saved?['errors'];
+    final elapsed = saved?['elapsedMs'];
+    final first = saved?['tickMs'];
+    if (hits is! int || hits < 0 || errors is! int || errors < 0 ||
+        elapsed is! int || elapsed < 0 || elapsed >= _duration * 1000 ||
+        elapsed % 100 != 0 ||
+        (first != null && (first is! int || first < 0 || first > 100))) {
+      return 100;
+    }
+    _hits = hits;
+    _errors = errors;
+    _elapsedMs = elapsed;
+    _left = _duration - elapsed / 1000;
+    return first as int? ?? 100;
   }
 
   void _press(int digit) {
@@ -189,8 +249,9 @@ class _SdmtScreenState extends State<SdmtScreen> {
       } else {
         _errors += 1;
       }
-      _stim = _keymap[(_rng() * _keymap.length).floor()].sym;
+      _stim = _nextSymbol();
     });
+    saveAuthoredAttempt();
   }
 
   /// 🔴 МЕТРИКА ДОМЕНА «ОЦЕНКИ» — те же поля, что `saveSession` веба (`sdmt.tsx:262`).
@@ -203,12 +264,14 @@ class _SdmtScreenState extends State<SdmtScreen> {
         'hits': _hits,
         'target_hits': _params.targetHits,
         'n_symbols': _params.symbolCount,
+        if (hasAuthoredAttempt) 'fixed_trail': true,
       };
 
   Future<void> _finish() async {
     if (_phase != _Phase.playing) return;
     final attempt = _attempt;
     setState(() => _phase = _Phase.settling);
+    clearAuthoredAttempt();
     _tick?.cancel();
     final total = _hits + _errors;
     final accuracy = total > 0 ? _hits / total : 0.0;
