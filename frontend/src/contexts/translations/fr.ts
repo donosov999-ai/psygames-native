@@ -7,6 +7,8 @@ const t: Record<string, string> = {
   "authoredChessTrail": "Parcours d’échecs",
   "authoredSortingTrail": "Parcours de tri",
   "sudokuClassicStandalone": "Sudoku classique",
+  "trailJourneyRules": "Termine la tâche de l’étape ouverte. Une victoire débloque la suivante. En cas de défaite, reprends la même tâche. Les niveaux des jeux individuels restent séparés.",
+  "trailPracticeRules": "Fais les exercices à ton rythme. Terminer ouvre l’étape suivante. Tu peux quitter sans pénalité.",
   "languageTrailLoadError": "Impossible d’ouvrir le parcours.",
   "languageTrailMarket": "Marché",
   "languageTrailResume": "Continuer",

@@ -263,6 +263,22 @@ void main() {
     // означают, что кто-то проверяет устаревший, и проба краснеет на любой
     // следующей игре. Набор пересобирается из карты перехвата при вливании.
     expect(HybridApp.native.keys.toSet(), {
+      if (const bool.fromEnvironment('PSYGAMES_HUB_TRAILS_PREVIEW', defaultValue: true)) ...{
+        '/games/counting-trail',
+        '/games/search-trail',
+        '/games/chess-trail',
+        '/games/sorting-trail',
+        '/games/mnemonics-trail',
+        '/games/hearing-trail',
+        '/games/relaxation-trail',
+        '/games/languages-trail',
+      },
+      '/games/attention-trail',
+      '/games/spatial-trail',
+      '/games/span-trail',
+      '/games/words-trail',
+      '/games/language-trail-board',
+      '/games/sudoku-classic',
       // 🔴 Анаграммы — ЧЕТЫРЕ игры за одним адресом; голый адрес ведёт на
       // классику, как и на экране настройки. Все пять ключей появились одним
       // заходом: один ключ без хвоста накрыл бы все режимы разом.

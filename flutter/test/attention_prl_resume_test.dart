@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/attention_trail_assertions.dart';
 import 'package:psygames_flutter/games/attention_trail/plan.dart';
 import 'package:psygames_flutter/games/attention_trail/screen.dart';
 import 'package:psygames_flutter/games/prl/model.dart';
@@ -171,16 +172,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: prlFeedbackMs + 10));
     }
     await tester.pumpAndSettle();
-    expect(screen, findsNothing);
+    await expectAttentionAdvance(tester, screen, plan, index);
     expect(reports.single['score'], oracle.bank);
     expect(reports.single['errors'], 0);
     expect(state.get(host), '${index + 2}');
     expect(state.get(personal), '8');
-    expect(
-      state.snapshot().keys.where(
-        (key) => key.startsWith('psygames_resume_trail_attention_trail_'),
-      ),
-      isEmpty,
-    );
+    expectAttentionAttemptCleared(state, plan.steps[index].key);
   });
 }

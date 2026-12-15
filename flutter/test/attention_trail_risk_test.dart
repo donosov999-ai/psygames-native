@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/attention_trail_assertions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:psygames_flutter/games/attention_trail/plan.dart';
 import 'package:psygames_flutter/games/attention_trail/screen.dart';
@@ -129,7 +130,9 @@ void main() {
       expect(bankLabel(), endsWith('+2'));
       expect(checkpoint()['moves'], held['moves']);
       expect(checkpoint()['dice'], held['dice']);
-      for (var i = 0; i < 20 && screen.evaluate().isNotEmpty; i++) {
+      for (var i = 0; i < 20 &&
+          screen.evaluate().isNotEmpty &&
+          GamePreset.str('trailTask') == plan.steps[index].key; i++) {
         if (roll.evaluate().isNotEmpty &&
             tester.widget<FilledButton>(roll).onPressed != null) {
           await tester.tap(roll);
@@ -139,18 +142,13 @@ void main() {
         }
       }
       await tester.pumpAndSettle();
-      expect(screen, findsNothing);
+      await expectAttentionAdvance(tester, screen, plan, index);
       expect(state.get('psygames_attention_trail_level_nzt48'), '${index + 2}');
       expect(state.get('psygames_roll_and_bank_level_nzt48'), '8');
       expect(reports.single['details']['winner'], 'player');
       expect(reports.single['details']['banks'], 1);
       expect(reports.single['details']['player_position'], 20);
-      expect(
-        state.snapshot().keys.where(
-          (key) => key.startsWith('psygames_resume_trail_attention_trail_'),
-        ),
-        isEmpty,
-      );
+      expectAttentionAttemptCleared(state, plan.steps[index].key);
     },
   );
 

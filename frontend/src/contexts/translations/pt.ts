@@ -8,6 +8,8 @@ const t: Record<string, string> = {
   "authoredChessTrail": "Trilha de xadrez",
   "authoredSortingTrail": "Trilha de ordenação",
   "sudokuClassicStandalone": "Sudoku clássico",
+  "trailJourneyRules": "Conclua a tarefa da etapa desbloqueada. Uma vitória libera a etapa seguinte. Se perder, tente a mesma tarefa de novo. Os níveis dos jogos individuais são salvos separadamente.",
+  "trailPracticeRules": "Faça os exercícios no seu ritmo. Ao concluir, a próxima etapa é liberada. Você pode sair sem penalidade.",
   "languageTrailLoadError": "Não foi possível abrir a trilha.",
   "languageTrailMarket": "Mercado",
   "languageTrailResume": "Continuar",

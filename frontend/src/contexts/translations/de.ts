@@ -8,6 +8,8 @@ const t: Record<string, string> = {
   "authoredChessTrail": "Schachpfad",
   "authoredSortingTrail": "Sortierpfad",
   "sudokuClassicStandalone": "Klassisches Sudoku",
+  "trailJourneyRules": "Starte bei der offenen Stufe und löse ihre Aufgabe. Ein Sieg öffnet die nächste Stufe. Bei einer Niederlage wiederholst du dieselbe Aufgabe. Die Level der Einzelspiele bleiben getrennt.",
+  "trailPracticeRules": "Mache jede Übung in deinem Tempo. Nach Abschluss öffnet sich die nächste Stufe. Du kannst ohne Nachteil aufhören.",
   "languageTrailLoadError": "Der Pfad konnte nicht geöffnet werden.",
   "languageTrailMarket": "Markt",
   "languageTrailResume": "Fortsetzen",

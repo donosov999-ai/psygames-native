@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/attention_trail_assertions.dart';
 import 'package:psygames_flutter/games/attention_trail/plan.dart';
 import 'package:psygames_flutter/games/attention_trail/screen.dart';
 import 'package:psygames_flutter/games/choice_rt/model.dart';
@@ -186,15 +187,10 @@ void main() {
         await answerCorrectly();
       }
       await tester.pumpAndSettle();
-      expect(screen, findsNothing);
+      await expectAttentionAdvance(tester, screen, plan, step);
       expect(state.get('psygames_attention_trail_level_nzt48'), '${step + 2}');
       expect(state.get(personal), '8');
-      expect(
-        state.snapshot().keys.where(
-          (key) => key.startsWith('psygames_resume_trail_attention_trail_'),
-        ),
-        isEmpty,
-      );
+      expectAttentionAttemptCleared(state, plan.steps[step].key);
     });
   }
 }

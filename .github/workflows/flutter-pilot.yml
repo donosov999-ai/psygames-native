@@ -172,6 +172,7 @@ jobs:
           bash tool/sync_chess_trail.sh --check
           dart tool/sync_mnemonics_trail.dart --check
           dart tool/sync_hearing_trail.dart --check
+          node tool/sync_trail_cat.mjs --check
           flutter test --no-pub --dart-define=PSYGAMES_HUB_TRAILS_PREVIEW=true test/authored_hub_trail_test.dart
       - name: Анализатор — чисто
         run: flutter analyze

@@ -109,14 +109,15 @@ void main() {
     expect(find.byWidgetPredicate((w) =>
         w is InkWell && w.key is ValueKey<String> &&
         (w.key as ValueKey<String>).value.startsWith('hub-card-')),
-        findsNWidgets(18));
+        findsNWidgets(19));
     final expected = <String>[];
     for (final group in spatialModeGroups) {
       final card = find.byKey(Key('hub-card-${group.routes.first}'));
       for (final route in group.routes) {
         expect(HybridApp.native.containsKey(HybridApp.routeOf(route)), isTrue,
             reason: 'the picker must hand off a real Flutter route: $route');
-        await tester.ensureVisible(card);
+        await Scrollable.ensureVisible(tester.element(card), alignment: .5);
+        await tester.pumpAndSettle();
         await tester.tap(card);
         await tester.pumpAndSettle();
         final mode = find.byKey(Key('hub-mode-$route'));
@@ -146,6 +147,9 @@ void main() {
   });
 
   testWidgets('native gear opens its own mode and restores a checked Tatham mode', (tester) async {
+    tester.view.physicalSize = const Size(430, 930);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final nav = GlobalKey<NavigatorState>();
     await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold()));
     final launch = nav.currentState!.push<HubCardTap>(

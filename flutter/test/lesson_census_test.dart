@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/shell/demo_lesson.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
+import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
@@ -143,6 +144,9 @@ void main() {
       // определение на все пробы: `test/support/hub_routes.dart` (по реестру, а не
       // по имени на `-hub`: две развилки из 13 называются иначе).
       if (isHubRoute(e.key)) continue;
+      // Trail menus hand off to their own guest games. Those games are
+      // already checked individually below, not as unfinished nested routes.
+      if (GameRules.isTrailMenu(e.key) || e.key == '/games/language-trail-board') continue;
       // Головоломки Тэтхэма считает свой гейт: их разбор держит движок через ffi,
       // а он в `flutter test` не поднимается.
       //

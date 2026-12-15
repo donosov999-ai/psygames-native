@@ -466,21 +466,12 @@ void main() {
     expect(next, findsNothing);
     final marker = find.byKey(const Key('level-map-synapse'));
     expect(marker, findsOneWidget);
-    // Кадры Синапса едут из веб-сборки (assets/web, embed-web.sh). В CI-пробах её
-    // нет — тогда карта честно рисует запасной значок, и проверять нужно его.
+    // The standard cat is bundled independently of the web build.
     final frame0 = find.byKey(const ValueKey('level-map-synapse-frame-0'));
-    if (frame0.evaluate().isNotEmpty) {
-      expect(
-        (t.widget<Image>(frame0).image as AssetImage).assetName,
-        contains('/pet/cat/idle0.'),
-      );
-    } else {
-      expect(
-        find.descendant(of: marker, matching: find.byIcon(Icons.pets_rounded)),
-        findsOneWidget,
-        reason: 'без веб-сборки — запасной значок, а не пустота',
-      );
-    }
+    expect(
+      (t.widget<Image>(frame0).image as AssetImage).assetName,
+      'assets/trail_cat/idle0.webp',
+    );
     final destination = find.byKey(const Key('level-node-86'));
     expect(t.getSize(destination).width, 58);
     final markerStart = t.getCenter(marker);

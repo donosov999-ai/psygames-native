@@ -21,9 +21,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show AssetBundle, AssetManifest;
-
-import 'asset_server.dart';
 import 'aurora_glass.dart';
 import 'aux_action.dart';
 import 'game_shell.dart';
@@ -992,10 +989,9 @@ class _StarArc extends StatelessWidget {
       );
 }
 
-/// Cat frames bundled with the app. Resolve the exported web filenames through
-/// the asset manifest so a new export can change the hashes without breaking
-/// the trail. These images don't need the local HTTP server or a network.
-class _TrailSynapse extends StatefulWidget {
+/// The same cat as the web version, bundled directly for native transitions.
+/// `tool/sync_trail_cat.mjs --check` prevents the two source sets drifting.
+class _TrailSynapse extends StatelessWidget {
   const _TrailSynapse({
     required this.color,
     this.frame,
@@ -1009,57 +1005,30 @@ class _TrailSynapse extends StatefulWidget {
   final bool preloadWalk;
 
   @override
-  State<_TrailSynapse> createState() => _TrailSynapseState();
-}
-
-class _TrailSynapseState extends State<_TrailSynapse> {
-  AssetBundle? _bundle;
-  Future<Map<String, String>>? _frames;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final bundle = DefaultAssetBundle.of(context);
-    if (identical(bundle, _bundle)) return;
-    _bundle = bundle;
-    _frames = AssetManifest.loadFromAssetBundle(bundle).then((manifest) =>
-      AssetServer.unhashedIndex(manifest.listAssets()));
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<Map<String, String>>(
-    key: const Key('level-map-synapse'),
-    future: _frames,
-    builder: (_, snapshot) {
-      const cat = 'assets/images/pet/cat';
-      final idle = snapshot.data?['$cat/idle0.webp'];
-      Widget fallback() => Icon(Icons.pets_rounded, color: widget.color, size: 28);
-      if (idle == null) return fallback();
-      final assets = [
-        idle,
-        if (widget.preloadWalk)
-          for (var i = 0; i < 6; i++)
-            snapshot.data?['$cat/walk$i.webp'] ?? idle,
-      ];
-      return Transform.flip(
-        flipX: widget.facesLeft && widget.frame != null,
-        child: Stack(fit: StackFit.expand, children: [
-          for (var i = 0; i < assets.length; i++)
+  Widget build(BuildContext context) {
+    const path = 'assets/trail_cat';
+    return Transform.flip(
+      key: const Key('level-map-synapse'),
+      flipX: facesLeft && frame != null,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (var i = 0; i <= (preloadWalk ? 6 : 0); i++)
             Opacity(
-              opacity: i == (widget.frame ?? -1) + 1 ? 1 : 0,
+              opacity: i == (frame ?? -1) + 1 ? 1 : 0,
               child: Image.asset(
-                assets[i],
-                bundle: _bundle,
+                i == 0 ? '$path/idle0.webp' : '$path/walk${i - 1}.webp',
                 key: ValueKey('level-map-synapse-frame-$i'),
                 fit: BoxFit.contain,
                 excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => fallback(),
+                errorBuilder: (_, _, _) =>
+                    Icon(Icons.pets_rounded, color: color, size: 28),
               ),
             ),
-        ]),
-      );
-    },
-  );
+        ],
+      ),
+    );
+  }
 }
 
 (Offset, Offset) _roadControls(Offset p0, Offset p1, Offset p2, Offset p3) =>

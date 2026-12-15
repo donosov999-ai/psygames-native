@@ -78,6 +78,10 @@ void main() {
   });
 
   for (final (hub, route, screen, preview) in [
+    ('/games/counting-hub', HubTrailKind.counting.route, AuthoredHubTrail, true),
+    ('/games/search-hub', HubTrailKind.search.route, AuthoredHubTrail, true),
+    ('/games/chess-hub', HubTrailKind.chess.route, AuthoredHubTrail, true),
+    ('/games/sorting-hub', HubTrailKind.sorting.route, AuthoredHubTrail, true),
     ('/games/sudoku-hub', sudokuTrailCard.route, SudokuScreen, false),
     ('/games/attention-conflict', attentionTrailCard.route, AttentionTrailScreen, false),
     ('/games/span', spanTrailCard.route, SpanTrailScreen, false),
@@ -156,7 +160,10 @@ void main() {
         clock: () => now,
       );
     };
-    await t.pumpWidget(MaterialApp(home: host.screen(state)));
+    await t.pumpWidget(MaterialApp(
+      theme: ThemeData(splashFactory: NoSplash.splashFactory),
+      home: host.screen(state),
+    ));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('authored-trail-start')));
     await t.pump();
@@ -202,9 +209,19 @@ void main() {
     });
     final state = await SharedState.open();
     final kind = HubTrailKind.languages;
-    await t.pumpWidget(MaterialApp(home: HybridApp.native[kind.route]!(state)));
+    await t.pumpWidget(MaterialApp(
+      theme: ThemeData(splashFactory: NoSplash.splashFactory),
+      home: HybridApp.native[kind.route]!(state),
+    ));
+    final start = find.byKey(const Key('authored-trail-start'));
+    await t.runAsync(() async {
+      for (var i = 0; i < 60 && start.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        await t.pump(const Duration(milliseconds: 25));
+      }
+    });
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('authored-trail-start')));
+    await t.tap(start);
     final question = find.byKey(const Key('trail-stimulus'));
     await t.runAsync(() async {
       for (var i = 0; i < 60 && question.evaluate().isEmpty; i++) {
@@ -219,7 +236,9 @@ void main() {
     );
     final first = GamePreset.str('trailTask');
     TrailAttempt? round() => LanguageTrailProgress.read(state, guestKey).attempt;
-    for (var attempt = round(); attempt != null; attempt = round()) {
+    final promptCount = round()!.prompts.length;
+    for (var i = 0; i < promptCount; i++) {
+      final attempt = round()!;
       final prompt = attempt.current;
       await t.tap(find.byKey(ValueKey('trail-answer-${prompt.options.indexOf(prompt.answer)}')));
       await t.pump();

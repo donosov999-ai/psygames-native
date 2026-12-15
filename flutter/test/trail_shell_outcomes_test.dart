@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/cats/ladder.dart';
 import 'package:psygames_flutter/games/cats/screen.dart';
@@ -227,6 +228,24 @@ void main() {
         expect(reports.single['game_type'], route.split('/').last);
         expect(reports.single['details']['ladderGame'], 'trail_gate');
         expect(reports.single['details']['ladderLevel'], 1);
+        final cat = find.byKey(const Key('level-map-synapse'));
+        final initial = t.getCenter(cat);
+        final lastFrame = find.byKey(const Key('level-map-synapse-frame-6'));
+        expect((t.widget<Image>(lastFrame).image as AssetImage).assetName,
+            'assets/trail_cat/walk5.webp');
+        await t.runAsync(() async {
+          await Future.wait([
+            for (var i = 0; i < 7; i++)
+              rootBundle.load(i == 0
+                  ? 'assets/trail_cat/idle0.webp'
+                  : 'assets/trail_cat/walk${i - 1}.webp'),
+          ]);
+        });
+        await t.pump(VictoryTrailTiming.departure + const Duration(milliseconds: 60));
+        await t.pump(const Duration(milliseconds: 300));
+        expect(t.getCenter(cat), isNot(initial));
+        expect(find.descendant(of: cat, matching: find.byIcon(Icons.pets_rounded)),
+            findsNothing);
         await finishJourney(t);
         expect(outcome, TransitOutcome.passed);
         expect(find.byKey(map), findsNothing);

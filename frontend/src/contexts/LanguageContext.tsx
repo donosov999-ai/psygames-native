@@ -3384,6 +3384,8 @@ const translations: Translations = {
   authoredChessTrail: { ru: 'Шахматная тропа', en: 'Chess Trail' },
   authoredSortingTrail: { ru: 'Тропа сортировок', en: 'Sorting Trail' },
   sudokuClassicStandalone: { ru: 'Классическое судоку', en: 'Classic Sudoku' },
+  trailJourneyRules: { ru: 'Начни с открытой ступени и выполни задание. Победа открывает следующую ступень. Если не получилось, повтори ту же задачу. Самостоятельные уровни игр сохраняются отдельно.', en: 'Start at the unlocked step and complete its task. A win opens the next step. If you lose, retry the same task. Standalone game levels are saved separately.' },
+  trailPracticeRules: { ru: 'Завершай упражнения в своём темпе. После завершения открывается следующая ступень. Если нужно остановиться, выйди: штрафа нет.', en: 'Complete each exercise at your own pace. Finishing opens the next step. If you need to stop, leave without a penalty.' },
   outcomeStepCompleted: { ru: 'Этап завершён', en: 'Step complete' },
   outcomeStepNumber: { ru: 'Этап {n} из {total}', en: 'Step {n} of {total}' },
   outcomeToSummary: { ru: 'К итогам', en: 'See results' },

@@ -7,6 +7,8 @@ const t: Record<string, string> = {
   "authoredChessTrail": "체스 트레일",
   "authoredSortingTrail": "분류 트레일",
   "sudokuClassicStandalone": "클래식 스도쿠",
+  "trailJourneyRules": "열린 단계의 과제를 완료하세요. 승리하면 다음 단계가 열리고, 실패하면 같은 과제를 다시 시도합니다. 개별 게임의 레벨은 별도로 저장됩니다.",
+  "trailPracticeRules": "자신의 속도로 연습하세요. 완료하면 다음 단계가 열립니다. 중단해도 불이익이 없습니다.",
   "languageTrailLoadError": "단어 여정을 열 수 없습니다.",
   "languageTrailMarket": "시장",
   "languageTrailResume": "계속하기",

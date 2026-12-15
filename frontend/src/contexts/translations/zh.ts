@@ -8,6 +8,8 @@ const t: Record<string, string> = {
   "authoredChessTrail": "国际象棋路线",
   "authoredSortingTrail": "分类路线",
   "sudokuClassicStandalone": "经典数独",
+  "trailJourneyRules": "从已解锁的关卡开始并完成任务。获胜后解锁下一关。失败后可重试同一任务。各游戏的等级独立保存。",
+  "trailPracticeRules": "按自己的节奏完成练习。完成后进入下一关。中途退出不会受罚。",
   "languageTrailLoadError": "无法打开词汇之路。",
   "languageTrailMarket": "市场",
   "languageTrailResume": "继续",

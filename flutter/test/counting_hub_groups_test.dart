@@ -67,7 +67,7 @@ void main() {
   }
 
   testWidgets(
-    '6 cards; all 7 mode choices launch, plus three standalone games',
+    'Counting trail has its own card; all seven grouped modes still launch',
     (t) async {
       final launch = await mount(t);
       final before = state.snapshot();
@@ -84,7 +84,7 @@ void main() {
                   w.key is ValueKey<String> &&
                   (w.key as ValueKey<String>).value.startsWith('hub-card-'),
             ),
-            findsNWidgets(6),
+            findsNWidgets(const bool.fromEnvironment('PSYGAMES_HUB_TRAILS_PREVIEW', defaultValue: true) ? 7 : 6),
           );
           for (final other in [
             '/games/counter',

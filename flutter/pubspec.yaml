@@ -158,6 +158,7 @@ flutter:
     - assets/game_sfx_pilot/
     - assets/arcade_announcer/en/
     - assets/trail_landmarks/
+    - assets/trail_cat/
     - assets/animation_pilot/
     - assets/levels/
     - lib/games/chess_trail/chess-trail.candidate.json

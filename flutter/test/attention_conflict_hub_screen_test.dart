@@ -59,9 +59,9 @@ void main() {
     await tester.runAsync(() => tester.pumpWidget(MaterialApp(home: HybridApp.native[hub]!(state))));
     await settle(find.byType(ListView));
 
-    // ⚠️ Название встречается ДВАЖДЫ — в строке приложения и в градиентном
-    // заголовке. Это не дубль: проба обязана это знать, иначе краснеет исправное.
-    expect(find.text('Конфликт внимания'), findsNWidgets(2), reason: 'развилка загрузилась');
+    // Шапка и заголовок плюс ровно одна игровая карточка тропы.
+    expect(find.text('Конфликт внимания'), findsNWidgets(3), reason: 'развилка загрузилась');
+    expect(find.byKey(const ValueKey('hub-card-/games/attention-trail')), findsOneWidget);
 
     // НАЗВАНИЯ, А НЕ КЛЮЧИ: ключ — тоже строка и проходит любую проверку
     // «карточка на месте». Сверка с переводом из того же словаря, что у экрана.
