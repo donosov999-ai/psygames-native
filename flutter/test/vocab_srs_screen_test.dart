@@ -1411,6 +1411,15 @@ void main() {
       }
 
       backend.words.clear();
+      GamePreset.set({'targetLang': 'en', 'lang2': 'es', 'bilingual': '1'});
+      await reopen();
+      await tap('vocab-start');
+      expect(backend.words, [
+        (word('vocab-word'), 'en-US'),
+        (word('vocab-word-second'), 'es-ES'),
+      ]);
+
+      backend.words.clear();
       GamePreset.set({'wu': '1', 'quiet': '1', 'bilingual': '1'});
       await reopen();
       expect(find.byKey(const Key('vocab-start')), findsNothing);

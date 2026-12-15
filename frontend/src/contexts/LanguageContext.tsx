@@ -3378,6 +3378,7 @@ const translations: Translations = {
   outcomeGoalMet: { ru: 'Цель выполнена', en: 'Goal reached' },
   outcomeGoalMissed: { ru: 'Цель пока не достигнута', en: 'Goal not reached yet' },
   outcomeLevelMissed: { ru: 'Уровень не пройден', en: 'Level not completed' },
+  outcomeAllLevelsComplete: { ru: 'Все уровни пройдены', en: 'All levels complete' },
   outcomeStepCompleted: { ru: 'Этап завершён', en: 'Step complete' },
   outcomeStepNumber: { ru: 'Этап {n} из {total}', en: 'Step {n} of {total}' },
   outcomeToSummary: { ru: 'К итогам', en: 'See results' },

@@ -189,6 +189,12 @@ class _SdmtScreenState extends State<SdmtScreen> {
       } else {
         _errors += 1;
       }
+      final legendBlock = GamePreset.isPreset || GamePreset.isTransit
+          ? null
+          : sdmtLegendBlock(_ladder.level);
+      if (legendBlock != null && (_hits + _errors) % legendBlock == 0) {
+        _keymap = rearrangeSdmtLegend(_keymap, _rng);
+      }
       _stim = _keymap[(_rng() * _keymap.length).floor()].sym;
     });
   }

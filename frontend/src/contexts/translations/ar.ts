@@ -1,6 +1,7 @@
 // AUTO-GENERATED translation overlay (ar). Источник: транскреация с EN-базы (856 ключей).
 // ⚠️ НЕ ПОДКЛЮЧЁН в LANGUAGES — ждёт RTL-захода (I18nManager). Не править руками.
 const t: Record<string, string> = {
+  "outcomeAllLevelsComplete": "اكتملت جميع المستويات",
   "languageTrailLoadError": "تعذر فتح المسار.",
   "languageTrailMarket": "السوق",
   "languageTrailResume": "متابعة",

@@ -55,6 +55,16 @@ List<KeyMap> buildKeymap(int count, Rng rnd) {
   return [for (var i = 0; i < syms.length; i += 1) KeyMap(syms[i], digits[i])];
 }
 
+/// Beyond the original ladder, finding the symbol in the visible legend
+/// gets harder without changing its digit or the timed assessment protocol.
+int? sdmtLegendBlock(int level) => level < 16 ? null : math.max(4, 34 - level);
+
+List<KeyMap> rearrangeSdmtLegend(List<KeyMap> entries, Rng rnd) {
+  if (entries.length < 2) return entries;
+  final offset = 1 + (rnd() * (entries.length - 1)).floor();
+  return [...entries.skip(offset), ...entries.take(offset)];
+}
+
 class SdmtParams {
   const SdmtParams({required this.durationSec, required this.symbolCount, required this.targetHits});
   final int durationSec, symbolCount, targetHits;

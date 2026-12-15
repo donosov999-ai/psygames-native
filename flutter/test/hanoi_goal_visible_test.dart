@@ -43,6 +43,9 @@ void main() {
       expect(goal, findsOneWidget);
       expect(tester.widget<Text>(goal).data, 'Move all discs to the right peg');
       expect(tester.getRect(goal).bottom, lessThanOrEqualTo(size.height), reason: 'строка цели за краем экрана');
+      final move = find.byKey(const ValueKey('hanoi-move-hint'));
+      expect(move, findsOneWidget);
+      expect(tester.getRect(move).bottom, lessThanOrEqualTo(tester.getTopLeft(find.byType(HanoiBoard)).dy));
 
       final flag = find.byKey(const ValueKey('hanoi-goal-flag'));
       expect(flag, findsOneWidget, reason: 'флажок цели один');

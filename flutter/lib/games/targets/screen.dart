@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/attention_game_flow.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_colors.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/preset_cap.dart';
 import '../../shell/setup_scroll.dart';
@@ -28,6 +29,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/level_result.dart';
 import '../../shell/resume_store.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
@@ -69,7 +71,9 @@ class TargetsScreen extends StatefulWidget {
 }
 
 class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserver {
-  late final _answerFeedback = AnswerFeedback(widget.state);
+  late final _answerFeedback = AnswerFeedback(
+    widget.state, adapter: const InlineAnswerFeedbackAdapter(),
+  );
   late LevelLadder _ladder;
   TargetsGame? _game;
   TargetsPhase _phase = TargetsPhase.ready;
@@ -397,7 +401,7 @@ class _TargetsScreenState extends State<TargetsScreen> with WidgetsBindingObserv
     final seconds = ((_now() - _startedAt) / 1000).round();
     // В своём режиме это финиш всей сессии, в тропе — одной заданной ступени.
     var counted = false;
-    if (g.lives > 0) {
+    if (g.passed) {
       counted = await _ladder.win(
         score: g.score, timeSeconds: seconds, errors: g.errors, mode: _mode.name,
         stars: LevelLadder.starsForErrors(g.errors - _levelErrorsAtStart),
@@ -552,9 +556,10 @@ Color _labelColor(String color) => _hex(color).computeLuminance() > .35 ? Colors
 
 /// Игровые элементы не нажимаются: сетка масштабируется под оставшееся поле.
 class TargetsGrid extends StatelessWidget {
-  const TargetsGrid({super.key, required this.round, this.keyPrefix = ''});
+  const TargetsGrid({super.key, required this.round, this.keyPrefix = '', this.highlighted = const {}});
   final TargetsRound round;
   final String keyPrefix;
+  final Set<int> highlighted;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
@@ -566,27 +571,47 @@ class TargetsGrid extends StatelessWidget {
       dimension: available,
       child: GridView.count(
         key: Key('${keyPrefix}targets-grid-$side'),
+        padding: EdgeInsets.zero,
         crossAxisCount: side, crossAxisSpacing: 2, mainAxisSpacing: 2,
         physics: const NeverScrollableScrollPhysics(),
         children: [for (var pos = 0; pos < count; pos++)
-          if (pos == round.circleIndex)
-            TargetsShape(color: round.circle, round: true, id: '${keyPrefix}circle', dy: 0, size: cell, symbol: round.circleSymbol)
-          else
-            TargetsShape(color: round.squares[pos < round.circleIndex ? pos : pos - 1], round: false,
-              id: '$keyPrefix${pos < round.circleIndex ? pos : pos - 1}', dy: 0, size: cell,
-              symbol: round.squareSymbols[pos < round.circleIndex ? pos : pos - 1]),
+          _shape(context, pos, cell),
         ],
       ),
     ));
   });
+
+  Widget _shape(BuildContext context, int position, double size) {
+    final circle = position == round.circleIndex;
+    final index = position < round.circleIndex ? position : position - 1;
+    final shape = TargetsShape(
+      color: circle ? round.circle : round.squares[index],
+      round: circle,
+      id: circle ? '${keyPrefix}circle' : '$keyPrefix$index',
+      dy: 0,
+      size: size,
+      symbol: circle ? round.circleSymbol : round.squareSymbols[index],
+    );
+    if (!highlighted.contains(position)) return shape;
+    final roles = GameColors.of(context);
+    return Container(
+      key: ValueKey('targets-match-$position'),
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(color: roles.onStrong, width: 2),
+        borderRadius: BorderRadius.circular(size / 5),
+      ),
+      child: shape,
+    );
+  }
 }
 
 class _PreviousCircle extends StatelessWidget {
-  const _PreviousCircle({required this.color, this.symbol, this.preview = false});
+  const _PreviousCircle({required this.color, this.symbol, this.preview = false, this.highlighted = false});
 
   final String color;
   final int? symbol;
   final bool preview;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -598,7 +623,8 @@ class _PreviousCircle extends StatelessWidget {
         key: Key(preview ? 'targets-setup-prev-circle' : 'targets-prev-circle'),
         width: symbol == null ? 18 : 24,
         height: symbol == null ? 18 : 24,
-        decoration: BoxDecoration(color: _hex(color), shape: BoxShape.circle),
+        decoration: BoxDecoration(color: _hex(color), shape: BoxShape.circle,
+          border: highlighted ? Border.all(color: GameColors.of(context).onStrong, width: 2) : null),
         child: symbol == null ? null : Center(child: FittedBox(child: Text('$symbol', style: TextStyle(fontWeight: FontWeight.bold, color: _labelColor(color))))),
       ),
     ],
@@ -689,11 +715,24 @@ class _Field extends StatelessWidget {
             ),
           ],
         );
+        if (!checkpoint && game.passed && counted && game.level == targetsMaxLevel &&
+            !GamePreset.isPreset && !GamePreset.isTransit) {
+          return SizedBox(
+            height: height,
+            child: LevelResult.adapt(LevelOutcomeAdapter(
+              passed: true, playedLevel: game.level, advanceLadder: ladder,
+              earnedStars: ladder.lastSavedWin?.stars,
+              unavailable: (message: L.t('outcomeAllLevelsComplete'), detail: null),
+              details: details,
+              leave: () => Navigator.of(context).maybePop(),
+            )),
+          );
+        }
         return SizedBox(
           height: height,
           child: attentionRoundResult(
               ladder: ladder,
-              passed: checkpoint || game.lives > 0,
+              passed: checkpoint || game.passed,
               played: checkpoint ? completedLevel : game.level,
               counted: counted,
               titleKey: const Key('targets-verdict'),
@@ -705,23 +744,29 @@ class _Field extends StatelessWidget {
         );
       case TargetsPhase.playing:
         final r = game.current;
+        final hit = flash == TargetsOutcome.hit;
         return SizedBox(
           height: height,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               SizedBox(
-                height: 32,
+                height: game.params.isGrid ? 68 : 32,
                 child: switch (flash) {
-                  TargetsOutcome.hit => const Icon(Icons.check_circle, color: Color(0xFF22C55E), key: Key('targets-hit')),
-                  TargetsOutcome.commission => const Icon(Icons.cancel, color: Color(0xFFEF4444), key: Key('targets-wrong')),
-                  TargetsOutcome.omission => const Icon(Icons.timer_off, color: Color(0xFFEF4444), key: Key('targets-miss')),
+                  TargetsOutcome.hit => const InlineAnswerCue(right: true, key: Key('targets-hit')),
+                  TargetsOutcome.commission => const InlineAnswerCue(right: false, key: Key('targets-wrong')),
+                  TargetsOutcome.omission => const InlineAnswerCue(right: false, missed: true, key: Key('targets-miss')),
                   _ => const SizedBox.shrink(),
                 },
               ),
               const SizedBox(height: 12),
               if (r != null && game.params.isGrid)
-                Flexible(child: TargetsGrid(round: r))
+                Flexible(child: TargetsGrid(
+                  round: r,
+                  highlighted: hit
+                      ? r.matchingPositions(mode, previousColor: prevCircle, previousSymbol: prevSymbol)
+                      : const {},
+                ))
               else if (r != null)
                 // Высота ряда с запасом на разброс (±26 px): без него фигуры
                 // верхних уровней вылезали бы за поле и резались.
@@ -741,7 +786,7 @@ class _Field extends StatelessWidget {
               SizedBox(
                 height: 28,
                 child: mode == TargetsMode.joker && prevCircle != null
-                    ? _PreviousCircle(color: prevCircle!, symbol: prevSymbol)
+                    ? _PreviousCircle(color: prevCircle!, symbol: prevSymbol, highlighted: hit)
                     : const SizedBox.shrink(),
               ),
               // Правило не пропадает, пока идёт партия: на уровне 1 человек видит три фигуры и
