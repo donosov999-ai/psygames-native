@@ -602,8 +602,11 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _genStore = store;
       _shadow = GeneratorShadow(store);
       _levelsOfTemplate = levelsByTemplate(original);
-      // Флаг действует только на лестницу: у «Небоскрёбов» и «Неравенств» своя.
-      _pilot = widget.mode == null && !widget.junior && store.enabled;
+      // Карточка авторской тропы всегда открывает карту. Старый флаг пилота
+      // остаётся в профиле, но не выбирает маршрут вместо игрока.
+      // Войти в генератор по-прежнему можно явным действием из паузы.
+      _pilot = !widget.useAuthoredTrail && widget.mode == null &&
+          !widget.junior && store.enabled;
       if (_pilot) _pilotWins = store.load().adaptiveWins;
       _sideModes = modes;
       if (widget.mode case final mode?) {
