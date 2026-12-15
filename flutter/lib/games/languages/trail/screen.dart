@@ -182,7 +182,9 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
         _result = result;
       });
       if (widget.fixedTask != null && result != null) {
-        LevelLadder.reportOutcome(result.stars > 0, lesson: false);
+        LevelLadder.reportOutcome(
+          result.stars > 0, stars: result.stars, gameId: 'language_trail',
+        );
       }
     } catch (error, stack) {
       debugPrint('Language trail save: $error\n$stack');
@@ -407,6 +409,7 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
           LevelOutcomeAdapter(
             passed: passed,
             playedLevel: result.level,
+            earnedStars: passed ? result.stars : null,
             playNext: _back,
             auto: false,
           ),

@@ -697,7 +697,9 @@ class _DeepScreenState extends State<DeepScreen> {
         }
       }));
     } else {
-      LevelLadder.reportOutcome(true, lesson: lesson);
+      LevelLadder.reportOutcome(
+        true, lesson: lesson, stars: LevelLadder.starsForErrors(_errors), gameId: 'deep',
+      );
     }
   }
 

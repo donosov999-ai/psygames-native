@@ -195,6 +195,14 @@ void main() {
             }
           });
           final board = dealCatsLevel(1, 'cats|L1|A0')!.puzzle.board;
+          final miss = List.generate(
+            board.n * board.n,
+            (i) => i,
+          ).firstWhere((cell) => !board.solutionCells.contains(cell));
+          await t.longPress(
+            find.byKey(Key('cell_${miss ~/ board.n}_${miss % board.n}')),
+          );
+          await t.pump();
           for (var r = 0; r < board.solution.length; r++) {
             await t.longPress(
               find.byKey(Key('cell_${r}_${board.solution[r]}')),
@@ -213,9 +221,18 @@ void main() {
           isEmpty,
           reason: 'guest must not announce a personal unlock',
         );
+        if (route == cats) {
+          final award = find.byKey(const Key('level-result-stars'));
+          expect(t.widget<LevelAwardStars>(award).earned, 2);
+          expect(
+            find.text(L.t('levelDone').replaceAll('{n}', '1')),
+            findsOneWidget,
+          );
+        }
         await returnFromGuest(t);
         expect(host.level, 2);
-        expect((await host.stars())[1], greaterThan(0));
+        expect((await host.stars())[1], route == cats ? 2 : 3);
+        expect(host.lastUnlock?.stars, route == cats ? 2 : 3);
         expect(host.lastUnlock?.to, 2, reason: 'saved on the host ladder');
         expect(voice.cues, [ArcadeCue.playerWins]);
         expect(
@@ -231,21 +248,29 @@ void main() {
         final cat = find.byKey(const Key('level-map-synapse'));
         final initial = t.getCenter(cat);
         final lastFrame = find.byKey(const Key('level-map-synapse-frame-6'));
-        expect((t.widget<Image>(lastFrame).image as AssetImage).assetName,
-            'assets/trail_cat/walk5.webp');
+        expect(
+          (t.widget<Image>(lastFrame).image as AssetImage).assetName,
+          'assets/trail_cat/walk5.webp',
+        );
         await t.runAsync(() async {
           await Future.wait([
             for (var i = 0; i < 7; i++)
-              rootBundle.load(i == 0
-                  ? 'assets/trail_cat/idle0.webp'
-                  : 'assets/trail_cat/walk${i - 1}.webp'),
+              rootBundle.load(
+                i == 0
+                    ? 'assets/trail_cat/idle0.webp'
+                    : 'assets/trail_cat/walk${i - 1}.webp',
+              ),
           ]);
         });
-        await t.pump(VictoryTrailTiming.departure + const Duration(milliseconds: 60));
+        await t.pump(
+          VictoryTrailTiming.departure + const Duration(milliseconds: 60),
+        );
         await t.pump(const Duration(milliseconds: 300));
         expect(t.getCenter(cat), isNot(initial));
-        expect(find.descendant(of: cat, matching: find.byIcon(Icons.pets_rounded)),
-            findsNothing);
+        expect(
+          find.descendant(of: cat, matching: find.byIcon(Icons.pets_rounded)),
+          findsNothing,
+        );
         await finishJourney(t);
         expect(outcome, TransitOutcome.passed);
         expect(find.byKey(map), findsNothing);
@@ -253,6 +278,45 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'changing profiles before the guest closes never writes host credit',
+    (t) async {
+      await open(t, stroop);
+      await stroopRound(t, correct: true);
+      await state.set('psygames_active_profile', 'free');
+      expect(state.activeProfile, 'free');
+      await returnFromGuest(t);
+      expect(outcome, TransitOutcome.left);
+      expect(host.level, 1);
+      expect(await host.stars(), isEmpty);
+      expect(voice.cues, isEmpty);
+      expect(find.byKey(map), findsNothing);
+    },
+  );
+
+  testWidgets('an old guest cannot report a victory into the next launch', (
+    t,
+  ) async {
+    await open(t, stroop);
+    final guest = find.byType(StroopScreen);
+    final old = LevelLadder.current!;
+    Navigator.of(t.element(guest)).pop();
+    await t.pumpAndSettle();
+    expect(outcome, TransitOutcome.left);
+    outcome = null;
+    await t.tap(find.byKey(start));
+    await t.pumpAndSettle();
+    expect(LevelLadder.current, isNot(same(old)));
+    await old.win(report: false, errors: 1);
+    await t.pump(LevelTransition.closeDelay + const Duration(milliseconds: 30));
+    expect(guest, findsOneWidget);
+    expect(outcome, isNull);
+    expect(await host.stars(), isEmpty);
+    expect(voice.cues, isEmpty);
+    Navigator.of(t.element(guest)).pop();
+    await t.pumpAndSettle();
+  });
 
   testWidgets(
     'defeat keeps the shared result, announces once and never walks',
@@ -287,18 +351,21 @@ void main() {
     },
   );
 
-  testWidgets('Back during the walk keeps the saved unlock and pauses continuation', (t) async {
-    await open(t, stroop);
-    await stroopRound(t, correct: true);
-    await returnFromGuest(t);
-    expect(find.byKey(map), findsOneWidget);
-    t.state<NavigatorState>(find.byType(Navigator)).pop();
-    await t.pumpAndSettle();
-    expect(outcome, TransitOutcome.passedAndPaused);
-    expect(host.level, 2);
-    expect((await host.stars())[1], greaterThan(0));
-    expect(voice.cues, [ArcadeCue.playerWins]);
-  });
+  testWidgets(
+    'Back during the walk keeps the saved unlock and pauses continuation',
+    (t) async {
+      await open(t, stroop);
+      await stroopRound(t, correct: true);
+      await returnFromGuest(t);
+      expect(find.byKey(map), findsOneWidget);
+      t.state<NavigatorState>(find.byType(Navigator)).pop();
+      await t.pumpAndSettle();
+      expect(outcome, TransitOutcome.passedAndPaused);
+      expect(host.level, 2);
+      expect((await host.stars())[1], greaterThan(0));
+      expect(voice.cues, [ArcadeCue.playerWins]);
+    },
+  );
 
   testWidgets(
     'Back before outcome never produces a result cue, stars or journey',

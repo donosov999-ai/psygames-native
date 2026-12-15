@@ -145,6 +145,7 @@ enum TransitOutcome {
 
 class LevelTransition {
   LevelTransition._();
+  static int _run = 0;
 
   /// Как построить экран по адресу. Ставит `HybridApp` (`routeOf` → `native`, хвост `?mode=`
   /// разбирается там же, где у перехвата страницы):
@@ -185,6 +186,7 @@ class LevelTransition {
         !GamePreset.isWarmup && !GamePreset.isTransit;
     final voice = scoredJourney && step.announce ? ArcadeAnnouncerHost.of(context) : null;
     final q = step.game.indexOf('?');
+    final run = '${++_run}';
     GamePreset.set({
       // Хвост адреса — как у `_openNative`: экран режима читает его оттуда же.
       if (q >= 0) ...Uri.splitQueryString(step.game.substring(q + 1)),
@@ -194,6 +196,7 @@ class LevelTransition {
       if (step.sudokuTrailIntro) 'sudokuTrailIntro': '1',
       'ladderGame': host.gameId,
       'ladderLevel': '${host.level}',
+      'ladderRun': run,
       'trailTask': ?step.taskId,
     });
     GameRules.currentRoute = step.game;
@@ -229,15 +232,21 @@ class LevelTransition {
       }, child: guest);
     });
     String? guestGameId;
+    int? guestStars;
     var lesson = false;
     var returnedByShell = false;
     Timer? closeTimer;
     final previous = LevelLadder.onOutcome;
     void onOutcome(bool p, bool l) {
-      if (passed != null || !route.isActive) return;
+      if (passed != null || !route.isActive || state.activeProfile != profile ||
+          GamePreset.str('ladderRun') != run) {
+        return;
+      }
       passed = p;
       lesson = l;
-      guestGameId = LevelLadder.current?.gameId;
+      final result = LevelLadder.reportingOutcome;
+      guestGameId = result?.gameId ?? LevelLadder.current?.gameId;
+      guestStars = result?.stars;
       closeTimer = Timer(closeDelay, () {
         if (!route.isActive) return;
         // Поверх партии может стоять её окно итога — снимаем всё до неё и её саму.
@@ -260,6 +269,7 @@ class LevelTransition {
       GameRules.currentRoute = hostRoute;
     }
 
+    if (state.activeProfile != profile) return TransitOutcome.left;
     final outcome = passed == null
         ? TransitOutcome.left
         : lesson
@@ -279,7 +289,10 @@ class LevelTransition {
           debugPrint('[LevelTransition] Could not deliver trail credit: ${error.runtimeType}');
         }
       }
-      final saved = await host.win(report: false, emitOutcome: false, stars: proof?.stars);
+      final saved = await host.win(
+        report: false, emitOutcome: false,
+        stars: scoredJourney ? proof?.stars ?? guestStars : null,
+      );
       if (outcome == TransitOutcome.passed && scoredJourney && !returnedByShell) {
         return TransitOutcome.passedAndPaused;
       }

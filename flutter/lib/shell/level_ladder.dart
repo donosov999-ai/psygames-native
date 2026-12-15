@@ -103,6 +103,16 @@ class LevelLadder {
   SavedLevelWin? _lastSavedWin;
   SavedLevelWin? get lastSavedWin =>
       _loadedOn == _screen ? _lastSavedWin : null;
+  SavedLevelWin? _lastGuestWin;
+  SavedLevelWin? get lastGuestWin =>
+      _loadedOn == _screen && _activeGuestLaunch ? _lastGuestWin : null;
+
+  String? get _trailRun => _launchParams['ladderRun'];
+  bool get _activeGuestLaunch =>
+      (_launchParams['ladderGame'] ?? '').isNotEmpty &&
+      (_trailRun == null
+          ? identical(_launchParams, GamePreset.params)
+          : _trailRun == GamePreset.str('ladderRun'));
 
   /*
    * 🔴 ПЕРЕИГРОВКА НЕ ПИШЕТ ЛИЧНЫЙ УРОВЕНЬ (задача c3f27cd6, 12.11.2026).
@@ -159,11 +169,33 @@ class LevelLadder {
   /// `lesson` — партия шла с подсмотренным разбором: такую не засчитывает ни своя
   /// лестница, ни чужая, ни победой, ни провалом.
   static void Function(bool passed, bool lesson)? onOutcome;
+  static ({int? stars, String? gameId})? _reporting;
+
+  /// Only available during the synchronous outcome callback. An award on the
+  /// guest's screen is not proof of an equivalent stand-alone board.
+  static ({int? stars, String? gameId})? get reportingOutcome => _reporting;
 
   /// Итог для экрана БЕЗ своей лестницы («Бездна»): иначе ступень-переход на нём не
   /// узнает, чем кончилась партия. Экраны с лестницей сюда не зовут — это делают [win]/[fail].
-  static void reportOutcome(bool passed, {bool lesson = false}) =>
+  static void reportOutcome(
+    bool passed, {
+    bool lesson = false,
+    int? stars,
+    String? gameId,
+    String? trailRun,
+  }) {
+    if (trailRun != null && trailRun != GamePreset.str('ladderRun')) return;
+    final previous = _reporting;
+    _reporting = (
+      stars: passed && !lesson ? stars?.clamp(1, 3) : null,
+      gameId: gameId,
+    );
+    try {
       onOutcome?.call(passed, lesson);
+    } finally {
+      _reporting = previous;
+    }
+  }
 
   /// Фиксированный замер/пресет и чужая ступень не двигают лестницу.
   /// Полная тренировка `wu=1&progress=1` двигает отдельный ключ `_warmup`.
@@ -172,6 +204,7 @@ class LevelLadder {
 
   Future<void> load() async {
     _lastUnlock = null;
+    _lastGuestWin = null;
     _lastSavedWin = null;
     _active = this;
     _loadedOn = _screen;
@@ -302,6 +335,7 @@ class LevelLadder {
     final bestBefore = _best;
     _lastUnlock = null;
     _lastSavedWin = null;
+    _lastGuestWin = null;
     // Переигровка пройденного: звёзды за сыгранный уровень пишутся, достигнутое не двигается — следующая
     // ступень после выбранной всё равно не выше достигнутой. Раунд кончился — выбор снимается.
     final replay = _picked != null;
@@ -313,9 +347,7 @@ class LevelLadder {
     // на «вехе» внутри чужой партии быть не должно ([BossRound.due] смотрит сюда).
     final counted = advance && !_frozen && !lesson;
     final guestVictory = advance && !lesson && !_training &&
-        (_launchParams['ladderGame'] ?? '').isNotEmpty &&
-        _launchParams['wu'] != '1' &&
-        identical(_launchParams, GamePreset.params);
+        _launchParams['wu'] != '1' && _activeGuestLaunch;
     final earned = stars ?? starsForErrors(errors);
     final result = SavedLevelWin(level: before, stars: earned.clamp(1, 3), errors: errors);
     LessonUsed.reset();
@@ -365,7 +397,13 @@ class LevelLadder {
       }
     }
     if (guestVictory && onConfirmedVictory != null) await confirm();
-    if (emitOutcome) reportOutcome(true, lesson: lesson);
+    if (guestVictory && _activeGuestLaunch) _lastGuestWin = result;
+    if (emitOutcome) {
+      reportOutcome(
+        true, lesson: lesson, stars: guestVictory ? result.stars : null,
+        gameId: gameId, trailRun: _trailRun,
+      );
+    }
     // Keep transit reporting in its existing order, but don't publish a
     // personal victory or walk until both the level and stars are saved.
     bool stillHere() => _loadedOn == winScreen && _screen == winScreen;
@@ -462,7 +500,9 @@ class LevelLadder {
           ),
         );
       }
-      if (emitOutcome) reportOutcome(false, lesson: lesson);
+      if (emitOutcome) {
+        reportOutcome(false, lesson: lesson, gameId: gameId, trailRun: _trailRun);
+      }
       return;
     }
     _failStreak += 1;
@@ -488,7 +528,7 @@ class LevelLadder {
         details: details,
       );
     }
-    if (emitOutcome) reportOutcome(false);
+    if (emitOutcome) reportOutcome(false, gameId: gameId, trailRun: _trailRun);
   }
 
   /// Restore an unfinished attempt without changing personal progress.

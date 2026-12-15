@@ -1710,7 +1710,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final current = _finiteCurrent;
     final last = _finiteLast;
     if (_ownedLaunch) {
-      if (GamePreset.isTransit) LevelLadder.reportOutcome(true);
+      if (GamePreset.isTransit) {
+        LevelLadder.reportOutcome(true, stars: sudokuStars(_errors), gameId: 'sudoku');
+      }
       return;
     }
     if (current == null || last == null) return;
