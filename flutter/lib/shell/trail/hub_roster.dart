@@ -15,6 +15,7 @@ class HubTrailRoster {
     required String trailRoute,
     Iterable<HubCard> additional = const [],
     Set<String> suiteIds = const {},
+    Iterable<HubModeGroup> modeGroups = const [],
     Map<String, TrailSettingsGame> displayGroups = const {},
   }) async {
     final catalog = await HubCardRoster.loadCatalog();
@@ -39,6 +40,16 @@ class HubTrailRoster {
     }
 
     collect(hubRoute);
+    for (final group in modeGroups) {
+      final byRoute = {
+        for (final card in group.extras) card.route: card,
+        ...cards,
+      };
+      if (!group.routes.every(byRoute.containsKey)) continue;
+      for (final route in group.routes) {
+        cards.putIfAbsent(route, () => byRoute[route]!);
+      }
+    }
     final groups = <String, TrailSettingsGame>{};
     if (suiteIds.isNotEmpty) {
       final suites = await GameSuites.load();

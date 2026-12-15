@@ -248,7 +248,9 @@ class HybridApp extends StatefulWidget {
   static Map<String, Widget Function(SharedState)> get native => {
         if (hubTrailsPreview)
           for (final trail in HubTrailKind.values) trail.route: trail.screen,
-        spatialTrailCard.route: (s) => SpatialRotationTrail(state: s, includeTatham: true),
+        spatialTrailCard.route: (s) => SpatialRotationTrail(
+          state: s, includeTatham: true, configureHubTrail: true,
+        ),
         spanTrailCard.route: (s) => SpanTrailScreen(state: s),
         attentionTrailCard.route: (s) => AttentionTrailScreen(state: s),
         wordsTrailCard.route: (s) => LanguageTrailScreen(state: s, standalone: true),

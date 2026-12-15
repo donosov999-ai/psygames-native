@@ -7,6 +7,7 @@ import 'package:psygames_flutter/games/attention_trail/plan.dart';
 import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
+import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -127,6 +128,9 @@ void main() {
             '/games/span' => const {'suite_positions'},
             _ => const {},
           },
+          modeGroups: hub == '/games/spatial-hub'
+              ? spatialModeGroups
+              : const [],
         );
         final routes = roster.routes.map(_game).toSet();
         final missing = routes.difference(published).toList()..sort();
@@ -134,6 +138,7 @@ void main() {
           '/games/search-hub',
           '/games/attention-conflict',
           '/games/relaxation-hub',
+          '/games/spatial-hub',
         }.contains(hub)) {
           expect(missing, isEmpty, reason: hub);
         }

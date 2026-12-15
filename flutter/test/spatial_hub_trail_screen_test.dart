@@ -19,6 +19,7 @@ import 'package:psygames_flutter/games/traffic_jam/parking_art.dart';
 import 'package:psygames_flutter/games/traffic_jam/screen.dart';
 import 'package:psygames_flutter/games/trail_making/screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/hub_trail_setup.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
@@ -26,6 +27,7 @@ import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _waitFor(WidgetTester tester, Finder finder) async {
@@ -81,6 +83,87 @@ void main() {
             ?.id,
         'mental-rotation/rotation-00',
       );
+    },
+  );
+
+  testWidgets(
+    'Spatial settings use all playable modes and the real next board',
+    (t) async {
+      const host = 'spatial_rotation_trail';
+      const first = 'mental-rotation/rotation-00';
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': 'nzt48',
+        'psygames_mental_rotation_level_nzt48': '8',
+        'psygames_sound_enabled': 'false',
+      });
+      final state = await SharedState.open();
+      await t.runAsync(() => L.load('ru'));
+      final resolver = LevelTransition.resolve;
+      LevelTransition.resolve = (url) =>
+          HybridApp.native[HybridApp.routeOf(url)];
+      addTearDown(() => LevelTransition.resolve = resolver);
+      await t.pumpWidget(
+        MaterialApp(home: HybridApp.native['/games/spatial-trail']!(state)),
+      );
+      final gear = find.byKey(const Key('hub-trail-settings'));
+      await _waitFor(t, gear);
+      await t.pumpAndSettle();
+      HubTrailSetup setup() =>
+          t.widget<HubTrailSetup>(find.byType(HubTrailSetup));
+      expect(setup().previewAt!(1)!.taskId, first);
+      expect(setup().previewAt!(2)!.route, startsWith('/games/dots-connect'));
+      await t.tap(gear);
+      await t.pumpAndSettle();
+      final cadence = find.byKey(const Key('trail-settings-cadence'));
+      final list = t.widget<ListView>(
+        find.ancestor(of: cadence, matching: find.byType(ListView)),
+      );
+      final games = (list.childrenDelegate as SliverChildListDelegate).children
+          .whereType<CheckboxListTile>()
+          .toList();
+      expect(games, hasLength(27));
+      expect(games.every((game) => game.value == true), isTrue);
+      expect(
+        games.map((game) => game.key),
+        containsAll(const [
+          ValueKey('trail-settings-game-/games/spatial-lab?mode=netslide'),
+          ValueKey('trail-settings-game-/games/spatial-lab?mode=sixteen'),
+        ]),
+      );
+      await t.enterText(cadence, '2');
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('trail-settings-apply')));
+      await t.pumpAndSettle();
+      final next = setup().previewAt!(2)!.taskId;
+      expect(next, isNot(first));
+      expect(setup().previewAt!(2)!.route, '/games/mental-rotation');
+      await t.tap(find.byKey(const Key('rotation-trail-resume')));
+      final round = find.byType(MentalRotationScreen);
+      await _waitFor(t, round);
+      await t.pumpAndSettle();
+      final task = t.widget<MentalRotationScreen>(round).fixedTask!;
+      expect(task.id, first);
+      final answer = find.byKey(Key('вариант${task.build().correctIdx}'));
+      await _waitFor(t, answer);
+      await t.tap(answer);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 700));
+      await t.pump();
+      expect(find.byType(LevelResult), findsOneWidget);
+      await t.pump(LevelTransition.closeDelay);
+      final cat = find.byKey(const Key('level-map-synapse'));
+      await _waitFor(t, cat);
+      for (var i = 0; i < 90 && GamePreset.str('trailTask') != next; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(GamePreset.str('trailTask'), next);
+      expect(SpatialTrailProgress.read(state, 'nzt48').stars[first], 3);
+      expect(state.get('psygames_mental_rotation_level_nzt48'), '8');
+      final schedule = TrailProfileScheduleStore(
+        state,
+        hub: host,
+      ).read('nzt48')!;
+      expect(schedule.protectedPrefix, [first, next]);
     },
   );
 
