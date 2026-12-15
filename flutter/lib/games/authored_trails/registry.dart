@@ -15,6 +15,7 @@ import '../chess_blind/screen.dart';
 import '../chess_trail/source.dart';
 import '../counting_trail/guest.dart' as count_guest;
 import '../counting_trail/plan.dart' as count_plan;
+import '../counting_trail/trail_credit.dart';
 import '../find_move/screen.dart';
 import '../knights_queens/ladder.dart' show KqMode;
 import '../knights_queens/screen.dart';
@@ -63,7 +64,11 @@ enum HubTrailKind {
       relaxation => L.t('relaxationGroup'),
       languages => L.t('languagesGroup'),
     }, load: load,
-    loadCredit: this == sorting ? sortingCreditService : null,
+    loadCredit: switch (this) {
+      sorting => sortingCreditService,
+      counting => countingCreditService,
+      _ => null,
+    },
   );
 
   Future<List<AuthoredTrailStep>> load() async => switch (this) {

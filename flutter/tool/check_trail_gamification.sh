@@ -11,6 +11,8 @@ flutter test --reporter expanded \
   test/trail_credit_service_test.dart \
   test/span_trail_real_credit_test.dart \
   test/sorting_trail_transit_test.dart \
+  test/counting_trail_guest_test.dart \
+  test/math_slider_screen_test.dart \
   test/span_grid_trail_test.dart \
   test/attention_trail_screen_test.dart \
   test/attention_phased_restore_test.dart \
