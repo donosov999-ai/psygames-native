@@ -52,7 +52,7 @@ void main() {
   });
 
   testWidgets(
-    'fresh Spatial trail cannot jump ahead, even with a mode filter',
+    'Spatial shows numbered steps without a mode filter and cannot jump ahead',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final state = await SharedState.open();
@@ -62,24 +62,16 @@ void main() {
           home: SpatialRotationTrail(state: state, includeTatham: true),
         ),
       );
-      const first = ValueKey('mental-rotation/rotation-00');
-      const second = ValueKey('dots-connect/flutter-pilot:1');
-      final later = find.byKey(second);
+      final later = find.byKey(const Key('level-node-2'));
       await _waitFor(tester, later);
-      expect(tester.widget<ListTile>(find.byKey(first)).onTap, isNotNull);
-      expect(tester.widget<ListTile>(later).onTap, isNull);
+      expect(find.byKey(const Key('level-node-1')), findsOneWidget);
+      expect(tester.widget<GestureDetector>(later).onTap, isNull);
+      expect(find.byType(ListTile), findsNothing);
+      expect(find.byKey(const Key('rotation-trail-mode')), findsNothing);
       await tester.tap(later);
       await tester.pumpAndSettle();
       expect(GamePreset.isTransit, isFalse);
 
-      final filter = find.byKey(const Key('rotation-trail-mode'));
-      final picker = tester.widget<DropdownButton<String>>(filter);
-      picker.onChanged!(
-      picker.items!.firstWhere((entry) => entry.value == 'dots-connect').value,
-      );
-      await tester.pumpAndSettle();
-    expect(find.byKey(first), findsNothing);
-    expect(tester.widget<ListTile>(later).onTap, isNull);
       await tester.tap(find.byKey(const Key('rotation-trail-resume')));
       await _waitFor(tester, find.byType(MentalRotationScreen));
       expect(
@@ -87,7 +79,7 @@ void main() {
             .widget<MentalRotationScreen>(find.byType(MentalRotationScreen))
             .fixedTask
             ?.id,
-        first.value,
+        'mental-rotation/rotation-00',
       );
     },
   );

@@ -11,6 +11,7 @@ import 'package:psygames_flutter/games/roll_and_bank/screen.dart';
 import 'package:psygames_flutter/games/roll_and_bank/trail_replay.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -187,10 +188,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<Text>(find.byKey(const Key('attention-trail-game'))).data,
-      L.t('rollAndBank'),
-    );
+    final map = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+    expect(map.current, pos);
+    expect(find.text(L.t('rollAndBank')), findsNothing);
     await tester.tap(find.text(L.t('start')).last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));

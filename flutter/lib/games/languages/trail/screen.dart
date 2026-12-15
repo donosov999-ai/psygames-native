@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../shell/audio_host.dart';
 import '../../../shell/game_shell.dart';
 import '../../../shell/game_preset.dart';
+import '../../../shell/hub_trail_setup.dart';
 import '../../../shell/l10n.dart';
 import '../../../shell/level_ladder.dart';
 import '../../../shell/level_result.dart';
@@ -455,84 +456,46 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
     LanguageTrailCourse course,
     LanguageTrailProgress progress,
     TrailStage? current,
-  ) => GameShell(
+  ) => HubTrailSetup(
     title: _title,
-    allowPause: false,
-    startAction: current == null
-        ? null
-        : GameStartAction(
-            key: const Key('language-trail-start'),
-            onTap: () => _begin(course, progress, current),
-            label: progress.attempt == null
-                ? L.t('start')
-                : L.t('languageTrailResume'),
-          ),
-    field: (context, h) => SizedBox(
-      height: h,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          ?widget.modePicker,
-          FutureBuilder(
-            future: _names,
-            builder: (_, snapshot) {
-              final names = snapshot.data ?? LangNames.empty;
-              return DropdownButtonFormField<String>(
-                key: ValueKey('trail-language-${_target(course)}'),
-                initialValue: _target(course),
-                decoration: InputDecoration(labelText: L.t('language')),
-                items: [
-                  for (final lang in course.targets)
-                    DropdownMenuItem(
-                      value: lang,
-                      child: Text(names.name(lang)),
-                    ),
-                ],
-                onChanged: _busy
-                    ? null
-                    : (value) {
-                        if (value != null) _select(course, value);
-                      },
-              );
-            },
-          ),
-          if (_saveFailed) Text(L.t('languageTrailSaveError')),
-          for (final (index, stage) in course.stages.indexed) ...[
-            if (index == 0 || course.stages[index - 1].block != stage.block)
-              Padding(
-                padding: const EdgeInsets.only(top: 18, bottom: 8),
-                child: Text(
-                  stage.block == 1
-                      ? L.t('languageTrailMarket')
-                      : '${L.t('level')} ${stage.block}',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ListTile(
-              key: ValueKey(stage.key),
-              selected: current?.key == stage.key,
-              leading: CircleAvatar(child: Text('${index + 1}')),
-              title: Text(L.t(stage.mode.title)),
-              trailing: switch (progress.stars[stage.key]) {
-                final int count => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.star_rounded, size: 18),
-                    Text(' $count'),
-                  ],
-                ),
-                _ when current?.key == stage.key => const Icon(
-                  Icons.play_arrow_rounded,
-                ),
-                _ => null,
-              },
-              onTap: current?.key == stage.key && !_busy
-                  ? () => _begin(course, progress, stage)
-                  : null,
-            ),
-          ],
-        ],
-      ),
+    startKey: const Key('language-trail-start'),
+    last: course.stages.length,
+    current: current == null ? null : course.stages.indexOf(current) + 1,
+    stars: {
+      for (final (index, stage) in course.stages.indexed)
+        index + 1: ?progress.stars[stage.key],
+    },
+    allowReplay: false,
+    busy: _busy,
+    onStart: (number) => _begin(course, progress, course.stages[number - 1]),
+    status: _saveFailed ? Text(L.t('languageTrailSaveError')) : null,
+    settings: Column(
+      children: [
+        ?widget.modePicker,
+        FutureBuilder(
+          future: _names,
+          builder: (_, snapshot) {
+            final names = snapshot.data ?? LangNames.empty;
+            return DropdownButtonFormField<String>(
+              key: ValueKey('trail-language-${_target(course)}'),
+              initialValue: _target(course),
+              decoration: InputDecoration(labelText: L.t('language')),
+              items: [
+                for (final lang in course.targets)
+                  DropdownMenuItem(
+                    value: lang,
+                    child: Text(names.name(lang)),
+                  ),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (value) {
+                      if (value != null) _select(course, value);
+                    },
+            );
+          },
+        ),
+      ],
     ),
   );
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../shell/hub_trail_setup.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_access.dart';
 import '../../shell/level_ladder.dart';
@@ -192,7 +193,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         )) {
       return;
     }
-    _opening = true;
+    setState(() => _opening = true);
     final replay = saved.stars.containsKey(entry.id);
     try {
       var index = tasks.indexOf(entry);
@@ -260,11 +261,50 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) =>
+      widget.includeTatham ? _hubSetup() : _personalMap();
+
+  Widget _hubSetup() => FutureBuilder(
+    future: _entries,
+    builder: (context, snapshot) {
+      final tasks = snapshot.data;
+      if (snapshot.hasError || tasks == null) {
+        return Scaffold(
+          appBar: AppBar(title: Text(L.t('spatialGroup'))),
+          body: Center(
+            child: snapshot.hasError
+                ? Text(L.t('puzzleErrUnknownMode'))
+                : const CircularProgressIndicator(),
+          ),
+        );
+      }
+      final saved = SpatialTrailProgress.read(
+        widget.state,
+        widget.state.activeProfile,
+      );
+      final next = TrailStepAccess.nextIndex(
+        [for (final task in tasks) task.id],
+        saved.stars,
+        activeId: saved.current,
+      );
+      return HubTrailSetup(
+        title: L.t('spatialGroup'),
+        startKey: const Key('rotation-trail-resume'),
+        last: tasks.length,
+        current: next < 0 ? null : next + 1,
+        stars: {
+          for (final (index, task) in tasks.indexed)
+            index + 1: ?saved.stars[task.id],
+        },
+        busy: _opening,
+        onStart: (number) => _open(tasks[number - 1], tasks),
+      );
+    },
+  );
+
+  Widget _personalMap() => Scaffold(
     appBar: AppBar(
-      title: Text(
-        widget.includeTatham ? L.t('levelMap') : L.t('mentalRotation'),
-      ),
+      title: Text(L.t('mentalRotation')),
     ),
     body: FutureBuilder(
       future: _entries,
@@ -296,12 +336,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
             ifAbsent: () => 1,
           );
         }
-        int displayPosition(_SpatialTask task) =>
-            widget.includeTatham && _group == null
-            ? (visible.indexOf(task) + 1)
-            : positions[task.id]!;
-        final scored = widget.includeTatham;
-        final playOrder = scored ? tasks : visible;
+        int displayPosition(_SpatialTask task) => positions[task.id]!;
+        final playOrder = visible;
         final next = TrailStepAccess.nextIndex(
           [for (final task in playOrder) task.id],
           done,
@@ -343,13 +379,6 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                 itemBuilder: (context, index) {
                   final task = visible[index];
                   final cubes = task.cubeCount;
-                  final open =
-                      !scored ||
-                      TrailStepAccess.canOpen(
-                        task.id,
-                        nextId: marker?.id,
-                        stars: done,
-                      );
                   return ListTile(
                     key: ValueKey(task.id),
                     title: Text(
@@ -367,11 +396,9 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
                           (_) => const Icon(Icons.star),
                         ),
                       ),
-                      null => Icon(
-                        open ? Icons.play_arrow : Icons.lock_outline,
-                      ),
+                      null => const Icon(Icons.play_arrow),
                     },
-                    onTap: open ? () => _open(task, playOrder) : null,
+                    onTap: () => _open(task, playOrder),
                   );
                 },
               ),

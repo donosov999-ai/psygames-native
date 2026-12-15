@@ -3,13 +3,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../shell/game_shell.dart';
+import '../../shell/hub_trail_setup.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
-import 'inventory.dart';
 import 'plan.dart';
 
 String attentionTrailOrderKey(String profile) =>
@@ -33,6 +32,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
   bool _busy = false;
   bool _advanceCompletedTail = false;
   bool _completedLegacyTail = false;
+  Map<int, int> _stars = const {};
 
   @override
   void initState() {
@@ -86,6 +86,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
         _profile = profile;
         _advanceCompletedTail = advanceCompletedTail;
         _completedLegacyTail = completedLegacyTail;
+        _stars = stars;
       });
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -145,6 +146,10 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
           break;
         }
       }
+      final stars = await ladder.stars();
+      if (mounted && widget.state.activeProfile == profile) {
+        setState(() => _stars = stars);
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -163,69 +168,15 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final complete = _completedLegacyTail || ladder.level > order.length;
-    final displayLevel = complete
-        ? order.length
-        : ladder.level + (_advanceCompletedTail ? 1 : 0);
-    final current = complete ? null : order[displayLevel - 1];
-    final source = current == null
-        ? null
-        : attentionSources.firstWhere((s) => s.route == current.route);
-    return GameShell(
+    return HubTrailSetup(
       title: L.t('attentionConflict'),
-      allowPause: false,
-      startAction: complete
-          ? null
-          : GameStartAction(onTap: _busy ? null : _play),
-      hud: [
-        HudItem(
-          label: L.t('level'),
-          value: '$displayLevel',
-          icon: Icons.flag_outlined,
-        ),
-      ],
-      field: (context, h) => SizedBox(
-        height: h,
-        child: Column(
-          children: [
-            Text(
-              L.t('levelMap'),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            Text('$displayLevel / ${order.length}'),
-            const SizedBox(height: 12),
-            Text(
-              complete ? L.t('done') : L.t(source!.labelKey),
-              key: const Key('attention-trail-game'),
-              textAlign: TextAlign.center,
-            ),
-            if (current != null)
-              Text(
-                '${L.t('level')} ${current.level}',
-                key: const Key('attention-trail-source-level'),
-              ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: ListView.builder(
-                key: const Key('attention-trail-list'),
-                itemCount: order.length,
-                itemBuilder: (context, index) {
-                  final step = order[index];
-                  final source = attentionSources.firstWhere(
-                    (s) => s.route == step.route,
-                  );
-                  return ListTile(
-                    dense: true,
-                    selected: index == displayLevel - 1,
-                    title: Text('${index + 1}. ${L.t(source.labelKey)}'),
-                    trailing: Text('${L.t('level')} ${step.level}'),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
+      startKey: const Key('attention-trail-start'),
+      last: order.length,
+      current: complete ? null : ladder.level + (_advanceCompletedTail ? 1 : 0),
+      stars: _stars,
+      allowReplay: false,
+      busy: _busy,
+      onStart: (_) => _play(),
     );
   }
 }

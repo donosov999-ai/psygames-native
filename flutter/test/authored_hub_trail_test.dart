@@ -30,8 +30,10 @@ import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/hub_trail_setup.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -178,6 +180,42 @@ void main() {
       if (!preview || hubTrailsPreview) expect(HybridApp.routeOf(trail), trail);
     }
   });
+  testWidgets('the common trail picks a number, but only Start launches it', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(312, 568);
+    addTearDown(tester.view.reset);
+    final launched = <int>[];
+    const start = Key('test-hub-trail-start');
+    await tester.pumpWidget(MaterialApp(
+      theme: applyUiTemplate(
+        classicShellTheme(Brightness.light), UiTemplate.aurora,
+      ),
+      home: HubTrailSetup(
+        title: 'Тропа',
+        startKey: start,
+        last: 9,
+        current: 3,
+        stars: const {1: 2},
+        onStart: launched.add,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final step = find.byType(LevelSetupTrail);
+    expect(tester.widget<LevelSetupTrail>(step).current, 3);
+    final gap = find.byKey(const Key('level-node-2'));
+    expect(tester.widget<GestureDetector>(gap).onTap, isNull);
+    await tester.tap(gap);
+    expect(launched, isEmpty);
+    expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('level-node-1')));
+    await tester.pumpAndSettle();
+    expect(launched, isEmpty);
+    expect(tester.widget<LevelSetupTrail>(step).current, 1);
+    await tester.tap(find.byKey(start));
+    expect(launched, [1]);
+  });
   for (final (hub, route, screen, preview) in nativeHubTrails) {
     testWidgets('$hub: first sorted card opens its one native trail', (tester) async {
       if (preview && !hubTrailsPreview) return;
@@ -195,8 +233,9 @@ void main() {
         child: MaterialApp(
           navigatorKey: nav,
           debugShowCheckedModeBanner: false,
-          theme: _entryCaptureDir.isEmpty ? null :
-              applyUiTemplate(classicShellTheme(Brightness.light), UiTemplate.aurora),
+          theme: applyUiTemplate(
+            classicShellTheme(Brightness.light), UiTemplate.aurora,
+          ),
           home: const Scaffold(),
         ),
       ));
@@ -228,17 +267,24 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(screen), findsOneWidget);
-      if (_entryCaptureDir.isNotEmpty) {
-        await tester.runAsync(() async {
-          for (var i = 0; i < 75 &&
-              find.byType(CircularProgressIndicator).evaluate().isNotEmpty; i++) {
-            await Future<void>.delayed(const Duration(milliseconds: 12));
-            await tester.pump(const Duration(milliseconds: 35));
-          }
-        });
-        await tester.pumpAndSettle();
-        await _captureEntry(tester, frame, '$slug-02-entry');
-      }
+      final map = find.byType(LevelSetupTrail);
+      await tester.runAsync(() async {
+        for (var i = 0; i < 100 && map.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await tester.pump(const Duration(milliseconds: 35));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(map, findsOneWidget);
+      expect(tester.widget<LevelSetupTrail>(map).current, 1);
+      final strip = find.byKey(const Key('setup-level-trail'));
+      expect(tester.widget<ListView>(strip).scrollDirection, Axis.horizontal);
+      expect(find.byType(ListTile), findsNothing);
+      expect(find.text(L.t('start')), findsOneWidget);
+      expect(tester.widget<GestureDetector>(
+        find.byKey(const Key('level-node-2')),
+      ).onTap, isNull);
+      await _captureEntry(tester, frame, '$slug-02-entry');
     });
   }
 

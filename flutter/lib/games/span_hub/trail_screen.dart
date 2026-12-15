@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
+import '../../shell/hub_trail_setup.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
@@ -127,51 +128,26 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
     }
   }
 
-  String _title(SpanTrailStep step) => [
-    L.t(step.name),
-    if (step.modeLabel case final label?) L.t(label),
-  ].join(' · ');
-
   @override
-  Widget build(BuildContext context) => GameShell(
-    title: '${L.t('spanGroup')} · ${L.t('levelMap')}',
-    allowPause: false,
-    levelMap: false,
-    startAction: _ready && _next <= spanTrailSteps.length
-        ? GameStartAction(
-            key: const Key('span-trail-start'),
-            onTap: _opening ? null : () => _open(_next),
-            label:
-                '${L.t('level')} $_next · '
-                '${_title(spanTrailSteps[_next - 1])}',
-          )
-        : null,
-    field: (_, height) => _ready
-        ? SizedBox(
-            height: height,
-            child: ListView.builder(
-              itemCount: spanTrailSteps.length,
-              itemBuilder: (_, index) {
-                final position = index + 1;
-                final unlocked = position <= _ladder.best || position == _next;
-                final step = spanTrailSteps[index];
-                return ListTile(
-                  key: ValueKey(step.id),
-                  leading: Text('$position'),
-                  title: Text(_title(step)),
-                  subtitle: Text('${L.t('level')} ${step.level}'),
-                  trailing: Icon(
-                    _stars.containsKey(position)
-                        ? Icons.check_circle_outline
-                        : unlocked
-                        ? Icons.play_arrow
-                        : Icons.lock_outline,
-                  ),
-                  onTap: unlocked && !_opening ? () => _open(position) : null,
-                );
-              },
-            ),
-          )
-        : const Center(child: CircularProgressIndicator()),
-  );
+  Widget build(BuildContext context) {
+    final title = L.t('spanGroup');
+    if (!_ready) {
+      return GameShell(
+        title: title,
+        allowPause: false,
+        field: (_, _) => const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final next = _next;
+    return HubTrailSetup(
+      title: title,
+      startKey: const Key('span-trail-start'),
+      last: spanTrailSteps.length,
+      current: next <= spanTrailSteps.length ? next : null,
+      stars: _stars,
+      busy: _opening,
+      canReplayAt: (step) => step <= _ladder.best,
+      onStart: _open,
+    );
+  }
 }

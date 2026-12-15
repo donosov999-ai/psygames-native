@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'game_shell.dart';
+import 'hub_trail_setup.dart';
 import 'l10n.dart';
 import 'level_access.dart';
 import 'level_ladder.dart';
@@ -235,56 +236,30 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       final stars = _stars();
       final next = steps == null ? -1 :
           _next(steps.map((s) => s.id).toList(), stars);
+      if (steps != null) {
+        return HubTrailSetup(
+          title: widget.title,
+          startKey: const Key('authored-trail-start'),
+          last: steps.length,
+          current: next < 0 ? null : next + 1,
+          stars: {
+            for (final (index, step) in steps.indexed)
+              index + 1: ?stars[step.id],
+          },
+          busy: _running,
+          onStart: (number) => _open(steps, number - 1),
+        );
+      }
       return GameShell(
         title: widget.title,
         allowPause: false,
         levelMap: false,
-        startAction: steps != null && !_running && next >= 0
-            ? GameStartAction(
-                key: const Key('authored-trail-start'),
-                label: '${L.t('level')} ${next + 1} · ${steps[next].label}',
-                onTap: () => _open(steps, next),
-              )
-            : null,
-        field: (_, height) => SizedBox(
-          height: height,
-          child: snapshot.hasError
-              ? Center(child: TextButton(
-                  onPressed: () => setState(() => _loading = _readMap()),
-                  child: Text(L.t('retry')),
-                ))
-              : steps == null
-              ? const Center(child: CircularProgressIndicator())
-              : ListView.builder(
-                  itemCount: steps.length + (next < 0 ? 1 : 0),
-                  itemBuilder: (_, row) {
-                    if (next < 0 && row == 0) {
-                      return ListTile(
-                        key: const Key('authored-trail-complete'),
-                        leading: const Icon(Icons.emoji_events_outlined),
-                        title: Text(L.t('outcomeAllLevelsComplete')),
-                      );
-                    }
-                    final position = next < 0 ? row - 1 : row;
-                    final step = steps[position];
-                    final earned = stars[step.id];
-                    final open = TrailStepAccess.canOpen(
-                      step.id,
-                      nextId: next < 0 ? null : steps[next].id,
-                      stars: stars,
-                    );
-                    return ListTile(
-                      key: ValueKey(step.id),
-                      leading: Text('${position + 1}'),
-                      title: Text(step.label),
-                      trailing: earned != null
-                          ? Text('★' * earned)
-                          : Icon(open ? Icons.play_arrow : Icons.lock_outline),
-                      onTap: !_running && open ? () => _open(steps, position) : null,
-                    );
-                  },
-                ),
-        ),
+        field: (_, _) => snapshot.hasError
+            ? Center(child: TextButton(
+                onPressed: () => setState(() => _loading = _readMap()),
+                child: Text(L.t('retry')),
+              ))
+            : const Center(child: CircularProgressIndicator()),
       );
     },
   );

@@ -1198,8 +1198,6 @@
 "langToTrain":"训练哪种语言",
 "language":"语言",
 "languageTrailLoadError":"无法打开词汇之路。",
-"languageTrailMarket":"市场",
-"languageTrailResume":"继续",
 "languageTrailSaveError":"无法保存进度，请重试。",
 "languageTrailSortHint":"选择单词所属的类别。",
 "languageTrailTranslation":"提示：译文",

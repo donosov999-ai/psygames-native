@@ -868,12 +868,16 @@ class LevelSetupTrail extends StatefulWidget {
   const LevelSetupTrail({
     super.key, required this.current, required this.best, required this.last,
     required this.stars, required this.onPick, this.readOnly = false,
+    this.isUnlocked, this.canSelect, this.allowPickCurrent = false,
   });
 
   final int current, best, last;
   final Map<int, int> stars;
   final ValueChanged<int> onPick;
   final bool readOnly;
+  final bool Function(int)? isUnlocked;
+  final bool Function(int)? canSelect;
+  final bool allowPickCurrent;
 
   @override
   State<LevelSetupTrail> createState() => _LevelSetupTrailState();
@@ -929,7 +933,8 @@ class _LevelSetupTrailState extends State<LevelSetupTrail> {
             itemBuilder: (context, index) {
               final n = index + 1;
               final active = n == widget.current;
-              final open = LevelAccess.unlocked(n, best: widget.best, last: widget.last);
+              final open = widget.isUnlocked?.call(n) ??
+                  LevelAccess.unlocked(n, best: widget.best, last: widget.last);
               final stars = widget.stars[n] ?? 0;
               final rtl = Directionality.of(context) == TextDirection.rtl;
               return Stack(
@@ -956,10 +961,9 @@ class _LevelSetupTrailState extends State<LevelSetupTrail> {
                         child: Center(child: _MapGem(
                           level: n, colors: c, size: active ? 54 : 48,
                           open: open, current: active,
-                          onPick: LevelAccess.canPick(
-                              n, current: widget.current, best: widget.best,
-                              last: widget.last, readOnly: widget.readOnly,
-                          )
+                          onPick: open && (!active || widget.allowPickCurrent) &&
+                                  !widget.readOnly &&
+                                  (widget.canSelect?.call(n) ?? true)
                               ? () => widget.onPick(n)
                               : null,
                         )),

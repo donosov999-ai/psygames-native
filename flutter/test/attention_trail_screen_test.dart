@@ -16,6 +16,7 @@ import 'package:psygames_flutter/games/stroop/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
@@ -63,8 +64,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1 / $count'), findsOneWidget);
-      expect(find.byKey(const Key('attention-trail-game')), findsOneWidget);
+      final map = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+      expect(map.current, 1);
+      expect(map.last, count);
+      expect(find.text(L.t('stroop')), findsNothing);
       await tester.tap(find.text(L.t('start')).last);
       await tester.pumpAndSettle();
       expect(GamePreset.isTransit, isTrue);
@@ -463,8 +466,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text(L.t('done')), findsOneWidget);
-    expect(find.byKey(const Key('game-start')), findsNothing);
+    expect(find.text(L.t('outcomeAllLevelsComplete')), findsOneWidget);
+    expect(find.byKey(const Key('attention-trail-start')), findsNothing);
     expect(state.get('psygames_attention_trail_level_nzt48'), '$last');
   });
 }
