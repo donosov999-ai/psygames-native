@@ -1,3 +1,4 @@
+import '../../shell/trail/generator.dart';
 import '../memory_matrix/model.dart'
     show matrixPictureTrailLevels, matrixOrderTrailLevels;
 import '../corsi/model.dart' show corsiTrailLevels;
@@ -95,57 +96,28 @@ Map<String, List<SpanTrailStep>> spanTrailSources() => {
 List<String> planSpanTrail(
   Map<String, List<SpanTrailStep>> sources, {
   List<String> published = const [],
+  Map<String, (String, int)> publishedRoutes = const {},
 }) {
-  final available = <String>{
+  final current = {
     for (final steps in sources.values)
-      for (final step in steps) step.id,
+      for (final step in steps) step.id: step,
   };
-  if (available.length !=
-          sources.values.fold(0, (n, steps) => n + steps.length) ||
-      published.toSet().length != published.length) {
-    throw StateError('Duplicate task in the grid trail');
-  }
-  final missing = published.toSet().difference(available);
-  if (missing.isNotEmpty) {
-    throw StateError('Missing published tasks: ${missing.join(', ')}');
-  }
-  final result = [...published];
-  final known = published.toSet();
-  final queues = [
-    for (final steps in sources.values)
-      steps.where((step) => !known.contains(step.id)).toList(),
+  final rows = [
+    for (final id in published)
+      SpanTrailStep(
+        id,
+        publishedRoutes[id]?.$1 ?? current[id]?.route ?? '',
+        publishedRoutes[id]?.$2 ?? current[id]?.level ?? 0,
+        '',
+        null,
+      ),
   ];
-  int? last;
-  void addBlock(int i) {
-    final block = queues[i].take(3).toList();
-    result.addAll(block.map((step) => step.id));
-    queues[i].removeRange(0, block.length);
-    last = i;
-  }
-
-  // Introduce each mode once in the agreed order. Then alternate the fullest
-  // queues so a mode with a large catalog doesn't occupy the final stretch.
-  if (published.isEmpty) {
-    for (var i = 0; i < queues.length; i++) {
-      if (queues[i].isNotEmpty) addBlock(i);
-    }
-  } else {
-    last = sources.values.toList().indexWhere(
-      (steps) => steps.any((step) => step.id == published.last),
-    );
-  }
-  while (queues.any((queue) => queue.isNotEmpty)) {
-    final candidates = [
-      for (var i = 0; i < queues.length; i++)
-        if (queues[i].isNotEmpty) i,
-    ];
-    candidates.sort((a, b) {
-      final difference = queues[b].length.compareTo(queues[a].length);
-      return difference != 0 ? difference : a.compareTo(b);
-    });
-    addBlock(
-      candidates.where((i) => i != last).firstOrNull ?? candidates.first,
-    );
-  }
-  return result;
+  return const TrailGenerator<SpanTrailStep>(
+    idOf: _spanId,
+    identityOf: _spanIdentity,
+    blockSize: 3,
+  ).generate(sources.values.toList(), published: rows).map(_spanId).toList();
 }
+
+String _spanId(SpanTrailStep step) => step.id;
+Object _spanIdentity(SpanTrailStep step) => [step.route, step.level];

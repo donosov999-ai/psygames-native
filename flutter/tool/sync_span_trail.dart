@@ -24,7 +24,28 @@ void main(List<String> args) {
       multiLine: true,
     ).allMatches(current).map((match) => match[1]!).toList();
     final sources = spanTrailSources();
-    final planned = planSpanTrail(sources, published: prior);
+    final publishedRoutes = <String, (String, int)>{};
+    if (manifest.existsSync()) {
+      final decoded = jsonDecode(manifest.readAsStringSync()) as Map;
+      final rows = decoded['steps'] as List;
+      for (final row in rows.cast<Map>()) {
+        final id = row['id'] as String;
+        if (publishedRoutes.containsKey(id)) {
+          throw StateError('Duplicate published memory task: $id');
+        }
+        publishedRoutes[id] = (row['route'] as String, row['gameLevel'] as int);
+      }
+      if (publishedRoutes.keys.join('\n') != prior.join('\n')) {
+        throw StateError('Published memory map and manifest disagree');
+      }
+    } else if (prior.isNotEmpty) {
+      throw StateError('Published memory manifest is missing');
+    }
+    final planned = planSpanTrail(
+      sources,
+      published: prior,
+      publishedRoutes: publishedRoutes,
+    );
     final steps = {
       for (final group in sources.values)
         for (final step in group) step.id: step,

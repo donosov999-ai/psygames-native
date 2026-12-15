@@ -1,0 +1,96 @@
+import 'dart:convert';
+
+/// Trailing rows may be appended. Published rows keep their order and identity.
+class TrailGenerator<T> {
+  const TrailGenerator({
+    required this.idOf,
+    required this.identityOf,
+    required this.blockSize,
+  });
+
+  final String Function(T) idOf;
+
+  /// Stable, deterministically ordered JSON data for the full published task,
+  /// including route, source version and any fixed parameters.
+  final Object Function(T) identityOf;
+  final int blockSize;
+
+  List<T> generate(
+    List<List<T>> sources, {
+    List<T> published = const [],
+    List<String> opening = const [],
+  }) {
+    if (blockSize < 1) throw ArgumentError.value(blockSize, 'blockSize');
+    final entries = <String, (int, T)>{};
+    for (final (index, queue) in sources.indexed) {
+      for (final task in queue) {
+        final id = idOf(task);
+        if (id.isEmpty || entries.containsKey(id)) {
+          throw StateError('Empty or duplicate trail task: $id');
+        }
+        entries[id] = (index, task);
+      }
+    }
+
+    final result = <T>[];
+    final used = <String>{};
+    int? last;
+    void pin(String id, T? previous) {
+      final entry = entries[id];
+      if (entry == null || !used.add(id)) {
+        throw StateError('Missing or duplicate pinned trail task: $id');
+      }
+      if (previous != null &&
+          jsonEncode(identityOf(previous)) !=
+              jsonEncode(identityOf(entry.$2))) {
+        throw StateError('Published trail task changed: $id');
+      }
+      result.add(entry.$2);
+      last = entry.$1;
+    }
+
+    for (final (index, task) in published.indexed) {
+      final id = idOf(task);
+      if (index < opening.length && opening[index] != id) {
+        throw StateError('Opening would move published trail task: $id');
+      }
+      pin(id, task);
+    }
+    for (final id in opening.skip(published.length)) {
+      pin(id, null);
+    }
+
+    final queues = [
+      for (final source in sources)
+        source.where((task) => !used.contains(idOf(task))).toList(),
+    ];
+    void addBlock(int index) {
+      final queue = queues[index];
+      final count = queue.length < blockSize ? queue.length : blockSize;
+      result.addAll(queue.take(count));
+      queue.removeRange(0, count);
+      last = index;
+    }
+
+    if (published.isEmpty) {
+      for (final (index, queue) in queues.indexed) {
+        if (queue.isNotEmpty) addBlock(index);
+      }
+    }
+    while (true) {
+      final candidates =
+          [
+            for (final (index, queue) in queues.indexed)
+              if (queue.isNotEmpty) index,
+          ]..sort((a, b) {
+            final byCount = queues[b].length.compareTo(queues[a].length);
+            return byCount == 0 ? a.compareTo(b) : byCount;
+          });
+      if (candidates.isEmpty) return List.unmodifiable(result);
+      addBlock(
+        candidates.where((index) => index != last).firstOrNull ??
+            candidates.first,
+      );
+    }
+  }
+}
