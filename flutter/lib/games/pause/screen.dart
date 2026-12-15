@@ -50,6 +50,7 @@ import '../../shell/voice_system.dart';
 import 'breath_cues.dart';
 import 'breathing.dart';
 import 'eye_gym.dart';
+import 'trail_source.dart';
 import '../sudoku/level_map.dart' show saveLevelStars;
 import '../../shell/level_map.dart' show LadderSetupTrail;
 import '../../shell/setup_scroll.dart';
@@ -95,10 +96,12 @@ class PauseScreen extends StatefulWidget {
     this.voice,
     this.breathSound,
     this.today,
+    this.trailObserver,
   });
 
   final SharedState state;
   final PauseFlavor flavor;
+  final RelaxationTrailObserver? trailObserver;
 
   /// Сегодняшняя дата для серии дней дыхания. Пробы подают свою.
   final DateTime Function()? today;
@@ -218,6 +221,61 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
   int get _now => widget.clock?.call() ?? _watch.elapsedMilliseconds;
   String get _locale => L.locales.contains(L.locale) ? L.locale : 'en';
   String get _masteryKey => '${SharedState.prefix}pause_solo_${widget.state.activeProfile}';
+
+  RelaxationAttempt? _trailAttempt;
+  RelaxationSource? _trailSource;
+  bool _trailEdited = false;
+
+  String _practiceSignature(Json plan) {
+    final modeId = _breath
+        ? '${_tech.web}:$_breathFormat:${_breathFormat == 'cycles' ? _breathCycles : _breathMinutes}'
+        : '${plan['mode']}:${plan['context']}:${plan['guideMode']}:${plan['durationMs']}';
+    return practiceTrailSignature(plan, modeId: modeId);
+  }
+
+  void _startTrailObservation(String Function() signatureForRun) {
+    _trailAttempt = null;
+    _trailSource = null;
+    _trailEdited = false;
+    final observer = widget.trailObserver;
+    final engine = _engine;
+    if (observer == null || engine == null || _sessionLaunch.isWarmup) return;
+    // Guest starts need the core's isolated launch/credit contract. The
+    // existing transit screen can still write its normal practice report.
+    if (observer.launch != RelaxationLaunch.standalone ||
+        _sessionLaunch.params.isNotEmpty) {
+      return;
+    }
+    final signature = signatureForRun();
+    final gameId = _eyes ? 'eye_gym' : (_breath ? 'breathing' : 'pause');
+    for (final source in relaxationTrailSources(engine)) {
+      if (source.gameId != gameId || source.signature != signature) continue;
+      _trailSource = source;
+      _trailAttempt = RelaxationAttempt(
+        launch: observer.launch,
+        profileId: widget.state.activeProfile,
+        attemptId: observer.nextAttemptId(),
+        initialSignature: signature,
+      );
+      return;
+    }
+  }
+
+  void _observeNaturalCompletion(String Function() signatureForRun) {
+    final attempt = _trailAttempt;
+    final source = _trailSource;
+    _trailAttempt = null;
+    _trailSource = null;
+    if (attempt == null || source == null) return;
+    final event = attempt.admit(
+      source: source,
+      activeProfileId: widget.state.activeProfile,
+      finalSignature: signatureForRun(),
+      naturallyCompleted: true,
+      editedOrSkipped: _trailEdited,
+    );
+    if (event != null) widget.trailObserver?.onCompletion(event);
+  }
 
   late final SessionLaunch _sessionLaunch;
 
@@ -532,6 +590,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     }
     try {
       final plan = engine.plan(_request());
+      _startTrailObservation(() => _practiceSignature(plan));
       setState(() {
         if (_breath) {
           // Три секунды «устройся поудобнее» — первый вдох не уходит в никуда.
@@ -579,6 +638,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
       _eyeStep = 0;
       phase = PausePhase.playing;
     });
+    _startTrailObservation(() => eyeTrailSignature(_eye!));
     // Отклик вместо взгляда на экран (отчёт тестировщицы 05.09): глаза заняты точкой.
     unawaited(_buzz.medium());
     _syncTicker();
@@ -611,7 +671,10 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
         _eyeStep = idx;
         unawaited(_buzz.selection());
       }
-      if (e.done) _completeEye(e);
+      if (e.done) {
+        _completeEye(e);
+        _observeNaturalCompletion(() => eyeTrailSignature(e));
+      }
       return;
     }
     final w = _wim;
@@ -640,6 +703,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
     setState(() => _session = next);
     if (next['phase'] == 'completed') {
       _complete(next);
+      _observeNaturalCompletion(() => _practiceSignature(next['plan']));
     } else {
       // «Дыхание» подаёт фазы своими сигналами (тон + вибрация веба); общее
       // вибросопровождение практик тут молчит, иначе на вдох вибрировало бы дважды.
@@ -695,6 +759,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
       _syncTicker();
       return;
     }
+    if (action == 'skip' || action == 'extend') _trailEdited = true;
     final next = sessionAction(s, action, _now);
     setState(() => _session = next);
     _syncTicker();
