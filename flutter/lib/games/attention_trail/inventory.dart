@@ -18,6 +18,14 @@ import '../iowa/model.dart' as iowa;
 import '../bart/model.dart' as bart;
 import '../roll_and_bank/model.dart' as risk;
 
+const attentionHubModeSuites = {
+  'suite_stroop',
+  'suite_arrows',
+  'suite_stream',
+  'suite_inhibition',
+  'suite_decisions',
+};
+
 /// The stock level comes directly from the game model; no trial is generated.
 class AttentionSource {
   const AttentionSource(

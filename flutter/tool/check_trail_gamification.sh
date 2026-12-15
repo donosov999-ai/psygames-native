@@ -13,6 +13,7 @@ flutter test --reporter expanded \
   test/search_tatham_trail_test.dart \
   test/schulte_trail_table_test.dart \
   test/hub_trail_roster_test.dart \
+  test/hub_trail_catalog_coverage_test.dart \
   test/hub_trail_memory_hearing_flow_test.dart \
   test/trail_shell_outcomes_test.dart \
   test/shared_trail_core_test.dart \

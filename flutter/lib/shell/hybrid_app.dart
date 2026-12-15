@@ -93,6 +93,7 @@ import '../games/search_hub/screen.dart';
 import '../games/span_hub/screen.dart';
 import '../games/span_hub/trail_screen.dart';
 import '../games/attention_trail/screen.dart';
+import '../games/attention_trail/inventory.dart' show attentionHubModeSuites;
 import '../games/authored_trails/existing_cards.dart';
 import '../games/languages/trail/screen.dart';
 import '../games/visual_search/screen.dart';
@@ -540,10 +541,7 @@ class HybridApp extends StatefulWidget {
               icon: Icons.psychology_alt,
               gradient: const [Color(0xFF7C3AED), Color(0xFFEC4899)],
               isNative: native.containsKey,
-              nativeModeSuites: const {
-                'suite_stroop', 'suite_arrows', 'suite_stream',
-                'suite_inhibition', 'suite_decisions',
-              },
+              nativeModeSuites: attentionHubModeSuites,
             ),
         '/games/iowa': (s) => IowaScreen(state: s),
         '/games/prl': (s) => PrlScreen(state: s),

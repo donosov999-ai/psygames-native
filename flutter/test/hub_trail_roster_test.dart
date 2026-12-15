@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/attention_trail/inventory.dart';
 import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/search_trail/plan.dart' as search_plan;
 import 'package:psygames_flutter/shell/hub_screen.dart';
@@ -34,6 +35,55 @@ void main() {
         '/games/search-runner',
         '/warmup-night',
       });
+    },
+  );
+
+  test(
+    'combined Languages selects real child games, not the two hub tiles',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': 'nzt48',
+      });
+      final state = await SharedState.open();
+      final roster = await HubTrailRoster.forHub(
+        state: state,
+        hubRoute: '/games/languages-hub',
+        trailRoute: '/games/languages-trail',
+      );
+      expect(
+        roster.routes,
+        containsAll(['/games/vocab-srs', '/games/phoneme-pairs']),
+      );
+      expect(roster.routes, isNot(contains('/games/words-hub')));
+      expect(roster.routes, isNot(contains('/games/hearing-hub')));
+    },
+  );
+
+  test(
+    'Attention resolves every catalogued guest through the same native suites',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': 'nzt48',
+      });
+      final state = await SharedState.open();
+      final roster = await HubTrailRoster.forHub(
+        state: state,
+        hubRoute: '/games/attention-conflict',
+        trailRoute: '/games/attention-trail',
+        suiteIds: const {
+          'suite_stroop',
+          'suite_arrows',
+          'suite_stream',
+          'suite_inhibition',
+          'suite_decisions',
+        },
+      );
+      expect(
+        roster.routes,
+        attentionSources.map((source) => Uri.parse(source.route).path).toSet(),
+      );
+      expect(roster.gameOf('/games/iowa'), roster.gameOf('/games/prl'));
+      expect(roster.defaultGames, contains('/games/roll-and-bank'));
     },
   );
 

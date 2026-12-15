@@ -9,8 +9,13 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/hub_roster.dart';
+import '../../shell/trail/profile_schedule_controller.dart';
+import '../../shell/trail/profile_schedule_store.dart';
+import '../../shell/trail/settings_sheet.dart';
 import '../../shell/trail_step_preview.dart';
 import '../stroop/screen.dart' show StroopSetupPreview;
+import 'inventory.dart';
 import 'plan.dart';
 
 String attentionTrailOrderKey(String profile) =>
@@ -20,6 +25,9 @@ String attentionTrailOrderKey(String profile) =>
 class AttentionTrailScreen extends StatefulWidget {
   const AttentionTrailScreen({super.key, required this.state, this.plan});
   final SharedState state;
+
+  /// An explicitly supplied authored plan keeps its exact order. The standard
+  /// hub route loads its full catalogue and allows per-profile scheduling.
   final AttentionPlan? plan;
   @override
   State<AttentionTrailScreen> createState() => _AttentionTrailScreenState();
@@ -32,9 +40,28 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
   String? _profile;
   Object? _error;
   bool _busy = false;
+  bool _editing = false;
   bool _advanceCompletedTail = false;
   bool _completedLegacyTail = false;
   Map<int, int> _stars = const {};
+  TrailProfileScheduleController<AttentionStep>? _schedule;
+
+  static const _host = 'attention_trail';
+  bool get _ownsRoute =>
+      mounted &&
+      widget.state.activeProfile == _profile &&
+      ModalRoute.of(context)?.isCurrent != false;
+
+  Future<LevelLadder> _loadLadder(String profile, int length) async {
+    final ladder = LevelLadder(
+      gameId: _host,
+      store: SharedLevelStore(widget.state, profile: profile),
+      maxLevel: length + 1,
+      lastLevel: length,
+    );
+    await ladder.load();
+    return ladder;
+  }
 
   @override
   void initState() {
@@ -51,13 +78,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
           AttentionPlan.decode(
             await rootBundle.loadString(AttentionPlan.asset),
           );
-      final ladder = LevelLadder(
-        gameId: 'attention_trail',
-        store: SharedLevelStore(state, profile: profile),
-        maxLevel: plan.steps.length + 1,
-        lastLevel: plan.steps.length,
-      );
-      await ladder.load();
+      var ladder = await _loadLadder(profile, plan.steps.length);
       final raw = state.get(attentionTrailOrderKey(profile));
       final previous = raw == null
           ? plan.steps
@@ -65,11 +86,22 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
               for (final row in jsonDecode(raw) as List)
                 AttentionStep.fromJson((row as Map).cast<String, dynamic>()),
             ];
-      final order = plan.orderForProfile(
-        previous,
-        ladder.best > ladder.level ? ladder.best : ladder.level,
-      );
+      final reached = ladder.best > ladder.level ? ladder.best : ladder.level;
+      final legacyOrder = plan.orderForProfile(previous, reached);
       final stars = await ladder.stars();
+      final schedule = widget.plan != null
+          ? null
+          : await _loadSchedule(
+              plan,
+              profile,
+              legacyReached: raw != null || reached > 1 || stars.isNotEmpty
+                  ? previous.take(reached).map((step) => step.key).toList()
+                  : const [],
+            );
+      final order = schedule?.route ?? legacyOrder;
+      if (order.length != plan.steps.length) {
+        ladder = await _loadLadder(profile, order.length);
+      }
       final advanceCompletedTail =
           raw != null &&
           previous.length < order.length &&
@@ -86,6 +118,7 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
         _order = order;
         _saved = raw;
         _profile = profile;
+        _schedule = schedule;
         _advanceCompletedTail = advanceCompletedTail;
         _completedLegacyTail = completedLegacyTail;
         _stars = stars;
@@ -95,11 +128,82 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
     }
   }
 
+  Future<TrailProfileScheduleController<AttentionStep>?> _loadSchedule(
+    AttentionPlan plan,
+    String profile, {
+    required List<String> legacyReached,
+  }) async {
+    final roster = await HubTrailRoster.forHub(
+      state: widget.state,
+      hubRoute: '/games/attention-conflict',
+      trailRoute: '/games/attention-trail',
+      suiteIds: attentionHubModeSuites,
+    );
+    String route(AttentionStep step) => Uri.parse(step.route).path;
+    final playable = plan.steps.map(route).toSet();
+    if (roster.uncoveredBy(playable).isNotEmpty ||
+        !roster.routes.containsAll(playable)) {
+      return null;
+    }
+    return TrailProfileScheduleController(
+      store: TrailProfileScheduleStore(widget.state, hub: _host),
+      profile: profile,
+      catalog: plan.steps,
+      idOf: (step) => step.key,
+      gameOf: (step) => roster.gameOf(route(step))!,
+      games: roster.games,
+      defaultGames: roster.defaultGames,
+      preferredFirst: roster.gameOf('/games/stroop'),
+      legacyReached: () => legacyReached,
+    );
+  }
+
+  Future<void> _editSchedule() async {
+    final schedule = _schedule;
+    final profile = _profile;
+    if (schedule == null || profile == null || _busy || _editing || !_ownsRoute) {
+      return;
+    }
+    setState(() => _editing = true);
+    try {
+      final choices = await showTrailSettings(
+        context,
+        games: schedule.games,
+        defaultGames: schedule.defaultGames,
+        current: schedule.saved,
+        defaultLevelsPerGame: schedule.defaultLevelsPerGame,
+      );
+      if (choices == null || !_ownsRoute || !await schedule.apply(choices)) {
+        return;
+      }
+      final order = schedule.route;
+      final ladder = await _loadLadder(profile, order.length);
+      if (!_ownsRoute) return;
+      final oldTail = _order!.length;
+      if (_completedLegacyTail && order.length > oldTail) {
+        _advanceCompletedTail = true;
+        _completedLegacyTail = false;
+      }
+      setState(() {
+        _order = order;
+        _ladder = ladder;
+      });
+    } on StateError {
+      if (mounted && _ownsRoute) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(L.t('retry'))));
+      }
+    } finally {
+      if (mounted) setState(() => _editing = false);
+    }
+  }
+
   Future<void> _play() async {
     final ladder = _ladder;
     final order = _order;
     final profile = _profile;
     if (_busy ||
+        _editing ||
         ladder == null ||
         order == null ||
         profile == null ||
@@ -122,8 +226,8 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
       if (_advanceCompletedTail) {
         final store = SharedLevelStore(widget.state, profile: profile);
         final next = ladder.level + 1;
-        await store.writeInt('attention_trail.level', next);
-        await store.writeInt('attention_trail.best', next);
+        await store.writeInt('$_host.level', next);
+        await store.writeInt('$_host.best', next);
         await ladder.load();
         if (!mounted || widget.state.activeProfile != profile) return;
         _advanceCompletedTail = false;
@@ -134,6 +238,10 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
           ladder.level <= order.length) {
         final played = ladder.level;
         final step = order[played - 1];
+        if (_schedule case final schedule?) {
+          if (!await schedule.reach(order, played - 1) || !_ownsRoute) break;
+        }
+        if (!mounted) break;
         final outcome = await LevelTransition.play(
           context,
           state: widget.state,
@@ -177,7 +285,8 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
       current: complete ? null : ladder.level + (_advanceCompletedTail ? 1 : 0),
       stars: _stars,
       allowReplay: false,
-      busy: _busy,
+      busy: _busy || _editing,
+      onTrailSettings: _schedule == null ? null : _editSchedule,
       onStart: (_) => _play(),
       previewAt: (number) {
         final step = order[number - 1];
@@ -185,7 +294,8 @@ class _AttentionTrailScreenState extends State<AttentionTrailScreen> {
           taskId: step.key,
           route: step.route,
           example: Uri.parse(step.route).path == '/games/stroop'
-              ? const StroopSetupPreview() : null,
+              ? const StroopSetupPreview()
+              : null,
         );
       },
     );

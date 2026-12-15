@@ -1,9 +1,81 @@
 import '../hub_screen.dart';
+import '../profiles.dart';
+import '../shared_state.dart';
+import '../suite_switch.dart';
 import 'profile_schedule.dart';
 
 /// Default membership is the hub's game roster, not its current list of
 /// implemented guests. The latter is audited against [routes].
 class HubTrailRoster {
+  /// Resolve the same catalogue as the actual hub, including games inside
+  /// its child hubs and its native mode suites. A child hub is not a game.
+  static Future<HubTrailRoster> forHub({
+    required SharedState state,
+    required String hubRoute,
+    required String trailRoute,
+    Iterable<HubCard> additional = const [],
+    Set<String> suiteIds = const {},
+    Map<String, TrailSettingsGame> displayGroups = const {},
+  }) async {
+    final catalog = await HubCardRoster.loadCatalog();
+    final hubs = (catalog['hubs'] as Map).keys.cast<String>().toSet();
+    final visitedHubs = <String>{};
+    final cards = <String, HubCard>{};
+    void collect(String route) {
+      if (!visitedHubs.add(route)) return;
+      final children = HubCardRoster(state, route)
+          .resolve(
+            catalog,
+            additional: route == hubRoute ? additional.toList() : const [],
+          )
+          .cards;
+      for (final card in children) {
+        if (hubs.contains(card.route)) {
+          collect(card.route);
+        } else {
+          cards.putIfAbsent(card.route, () => card);
+        }
+      }
+    }
+
+    collect(hubRoute);
+    final groups = <String, TrailSettingsGame>{};
+    if (suiteIds.isNotEmpty) {
+      final suites = await GameSuites.load();
+      for (final suite in suites.where(
+        (suite) => suiteIds.contains(suite.id),
+      )) {
+        final modes = Profiles.allProfilesAllGames
+            ? suite.modes
+            : GameSuites.openModes(state, suite);
+        final representative = modes
+            .map((mode) => cards[mode.route])
+            .whereType<HubCard>()
+            .firstOrNull;
+        if (representative == null || modes.length < 2) continue;
+        final group = (id: representative.route, label: representative.name);
+        for (final mode in modes) {
+          groups[mode.route] = group;
+          cards.putIfAbsent(
+            mode.route,
+            () => HubCard(
+              route: mode.route,
+              icon: representative.icon,
+              nameKey: mode.labelKey,
+              descKey: '',
+              type: null,
+            ),
+          );
+        }
+      }
+    }
+    return HubTrailRoster(
+      cards.values,
+      trailRoute: trailRoute,
+      displayGroups: {...groups, ...displayGroups},
+    );
+  }
+
   HubTrailRoster(
     Iterable<HubCard> cards, {
     required String trailRoute,

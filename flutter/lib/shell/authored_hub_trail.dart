@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'game_shell.dart';
-import 'hub_screen.dart' show HubCardRoster;
 import 'hub_trail_setup.dart';
 import 'l10n.dart';
 import 'level_access.dart';
@@ -199,9 +198,9 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       }
     }
     if (widget.composition case final composition?) {
-      final catalog = await HubCardRoster.loadCatalog();
-      final roster = HubTrailRoster(
-        HubCardRoster(widget.state, composition.hubRoute).resolve(catalog).cards,
+      final roster = await HubTrailRoster.forHub(
+        state: widget.state,
+        hubRoute: composition.hubRoute,
         trailRoute: composition.trailRoute,
         displayGroups: composition.displayGroups,
       );
