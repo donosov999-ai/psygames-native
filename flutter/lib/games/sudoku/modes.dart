@@ -138,6 +138,10 @@ class SideModes {
 
   Iterable<int> sizesFor(SideMode mode) => _sizedBoards[mode]?.keys ?? const [];
 
+  Iterable<SideBoard> sizedBoardsFor(SideMode mode, int size) sync* {
+    yield* _sizedBoards[mode]?[size] ?? const <SideBoard>[];
+  }
+
   SideBoard? sizedBoard(SideMode mode, int size, {required int seed, int step = 1}) {
     final pool = _sizedBoards[mode]?[size];
     if (pool == null || pool.isEmpty) return null;

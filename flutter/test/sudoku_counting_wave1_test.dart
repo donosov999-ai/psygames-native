@@ -9,6 +9,8 @@ import 'package:psygames_flutter/games/puzzles/ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
 import 'package:psygames_flutter/games/puzzles/sprite_atlas.dart';
+import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
+import 'package:psygames_flutter/games/sudoku/trail_sources.dart';
 import 'package:psygames_flutter/shell/aux_action.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_mode_home.dart';
@@ -406,6 +408,7 @@ void main() {
   final enabled = const bool.fromEnvironment('PSYGAMES_RUN_TATHAM_SOFT_ENTRY');
 
   late TathamEngine oracle;
+  late SudokuTrailSources trailSources;
   setUpAll(() async {
     if (!enabled) return;
     expect(
@@ -416,6 +419,7 @@ void main() {
     oracle = TathamEngine.open(library.path);
     await L.load('ru');
     await PuzzleModes.load();
+    trailSources = await SudokuTrailSources.load(oracle);
   });
   setUp(() {
     LevelResult.effects = false;
@@ -665,7 +669,7 @@ void main() {
     });
 
     testWidgets(
-      '$mode: six trail wins leave the personal ladder intact',
+      '$mode: real trail wins credit only identical personal intro boards',
       skip: !enabled,
       (t) async {
         t.view.physicalSize = const Size(430, 932);
@@ -685,6 +689,13 @@ void main() {
           '${personal}_stars_$_profile': stars,
         });
         final state = await SharedState.open();
+        final bindings = [
+          for (var level = 1; level <= 6; level++)
+            trailSources.describe(
+              SudokuTrailStep(route, level, SudokuTrailTrack.counting),
+            ),
+        ];
+        final sourceProgress = SudokuTrailSourceProgress(state, bindings);
         final host = LevelLadder(
           gameId: 'sudoku',
           store: SharedLevelStore(state),
@@ -757,10 +768,25 @@ void main() {
           );
           expect(outcome, TransitOutcome.passed);
           expect(host.level, first + index + 1);
+          final binding = bindings[index];
+          if (binding.source case final source?) {
+            expect(index, lessThan(2));
+            // A real native win at this exact board. The shell ledger will
+            // invoke this same source-side endpoint for its confirmed receipt.
+            await sourceProgress.applySourceCredit(_profile, source, 3);
+            expect(sourceProgress.starsFor(_profile, source), 3);
+          } else {
+            expect(index, greaterThanOrEqualTo(2));
+          }
           expect(state.get('${personal}_level_$_profile'), '2');
           expect(state.get('${personal}_best_$_profile'), '2');
           expect(state.get('${personal}_stars_$_profile'), stars);
         }
+        expect(
+          await SharedLevelStore(state)
+              .readStars(puzzleSizeLevelKey(config.levelKey)),
+          {1: 3, 2: 3},
+        );
       },
     );
 
@@ -823,4 +849,30 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'a real standalone Mosaic win is visible for the same trail deal',
+    (t) async {
+      t.view.physicalSize = const Size(430, 932);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': _profile,
+      });
+      final state = await SharedState.open();
+      const route = '/games/puzzles?mode=Mosaic';
+      final binding = trailSources.describe(
+        const SudokuTrailStep(route, 1, SudokuTrailTrack.counting),
+      );
+      final adapter = SudokuTrailSourceProgress(state, [binding]);
+      final first = puzzleSizeLadder('Mosaic').first;
+      final moves = _solveAsMoves(oracle, 'Mosaic', first.params, first.seed!);
+      expect(adapter.starsFor(_profile, binding.source!), 0);
+      await _open(t, state, 'Mosaic', library.path, seed: null);
+      await _play(t, 'Mosaic', moves);
+      expect(PuzzlesScreen.debugEngine!.status, 1);
+      expect(adapter.starsFor(_profile, binding.source!), 3);
+    },
+    skip: !enabled,
+  );
 }

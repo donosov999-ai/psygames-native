@@ -165,6 +165,41 @@ void main() {
     expect(find.byType(SudokuScreen), findsOneWidget);
   });
 
+  testWidgets('winning the last authored guest finishes the Sudoku trail', (tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final plan = SudokuTrailPlan.decode(File(SudokuTrailPlan.asset).readAsStringSync());
+    final last = plan.steps.last;
+    expect(last.identity, ('/games/cats', SudokuTrailTrack.regular, 150));
+    final resolve = LevelTransition.resolve;
+    final effects = LevelResult.effects;
+    addTearDown(() {
+      LevelTransition.resolve = resolve;
+      LevelResult.effects = effects;
+    });
+    LevelResult.effects = false;
+    LevelTransition.resolve = (route) =>
+        route == last.route ? (state) => CatsScreen(state: state) : null;
+    await boot(tester, {
+      sudokuTrailOrderKey('nzt48'): jsonEncode(plan.steps.map((step) => step.toJson()).toList()),
+      'psygames_sudoku_level_nzt48': '${plan.steps.length}',
+    }, useTrail: true);
+
+    await tester.tap(find.byKey(const Key('ladderstep-go')));
+    await tester.pumpAndSettle();
+    final board = dealCatsLevel(last.level, 'cats|L150|A0')!.puzzle.board;
+    for (var row = 0; row < board.n; row++) {
+      await tester.longPress(find.byKey(Key('cell_${row}_${board.solution[row]}')));
+      await tester.pump();
+    }
+    await tester.pump(LevelTransition.closeDelay);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ladderdone-card')), findsOneWidget);
+    expect(find.byKey(const Key('ladderstep-go')), findsNothing);
+    expect(state.get('psygames_sudoku_level_nzt48'), '${plan.steps.length + 1}');
+  });
+
   testWidgets('🔴 цифра и пометка → уход → вход: обе на месте, отмена работает; снимок v4 лестницы', (tester) async {
     await boot(tester, {'psygames_sudoku_level_nzt48': '5'});
     final d = firstEmpty(tester, 9);
