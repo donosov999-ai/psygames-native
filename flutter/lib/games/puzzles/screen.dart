@@ -130,6 +130,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   Map<PuzzlePiece, ui.Image> _sprites = const {};
   Map<int, PuzzleSpriteStamp> _spriteStamps = const {};
   Rect? _viewport;
+  SlideArt? _slideArt;
   List<List<int>> _palette = const [];
   ({int w, int h}) _size = (w: 0, h: 0);
   String _status = '';
@@ -203,7 +204,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   Future<void> _boot() async {
     await _prepareMode();
     if (!mounted || _failure != null) return;
-    if (_mode.engineName == 'Tents' || _mode.engineName == 'Undead') {
+    if (const {'Tents', 'Undead', 'Slide'}.contains(_mode.engineName)) {
       unawaited(_loadSprites());
     }
     try {
@@ -569,7 +570,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       final mode = _mode.engineName;
       // Lock the viewport for the deal, not each move. Painting, pointer
       // coordinates, zoom and the solved preview use the same transform.
-      if (_tightBoardModes.contains(mode)) {
+      if (mode == 'Slide') {
+        _slideArt = _solverUsed ? null : SlideArt.parse(frame, _size);
+        // The native gesture transform and the custom paint use one crop.
+        _viewport = _slideArt?.viewport ?? _viewport ??
+            puzzleInkBounds(frame, _size, padding: 1);
+      } else if (_tightBoardModes.contains(mode)) {
         _viewport ??= puzzleInkBounds(frame, _size, padding: 1);
       } else if (const {'Undead', 'Dominosa', 'Rectangles'}.contains(mode)) {
         _viewport ??= puzzleInkBounds(frame, _size);
@@ -1023,7 +1029,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
              * СОВПАДАЕТ с вписанным холстом, и пустых полей нет ни с одной
              * стороны.
              */
-            final boxW = c.maxWidth - 8;
+            final sideInset = _slideArt == null ? 4.0 : 2.0;
+            final boxW = c.maxWidth - 2 * sideInset;
             final availableHeight = c.hasBoundedHeight && c.maxHeight < height
                 ? c.maxHeight
                 : height;
@@ -1081,6 +1088,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
                             palette: _palette,
                             sprites: _sprites,
                             spriteStamps: _spriteStamps,
+                            slideArt: _slideArt,
                             surfaceColours: surface,
                             numberedTileMode: _numberedTileMode,
                             numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),

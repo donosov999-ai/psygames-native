@@ -207,7 +207,7 @@ void main() {
           paint.engineSize,
         );
         expect(fit.scale, greaterThan(old.scale * 1.03));
-        expect(box.width, closeTo(field.width - 8, 1));
+        expect(box.width, closeTo(field.width - (mode == 'Slide' ? 4 : 8), 1));
         final ink = puzzleInkBounds(paint.frame, paint.engineSize, padding: 0)!;
         final left = box.left + fit.origin.dx + ink.left * fit.scale;
         final right = box.left + fit.origin.dx + ink.right * fit.scale;

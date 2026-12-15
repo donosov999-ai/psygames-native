@@ -44,6 +44,15 @@ flutter test --reporter expanded \
   test/arcade_announcer_test.dart \
   test/level_result_test.dart \
   test/level_trail_test.dart \
+  test/hud_shows_played_level_test.dart \
+  test/pause_eye_gym_test.dart \
+  test/math_sprint_generator_test.dart \
+  test/math_sprint_screen_test.dart \
+  test/switching_task_screen_test.dart \
+  test/anagram_native_home_test.dart \
+  test/onboarding_model_test.dart \
+  test/number_run_screen_test.dart \
+  test/klotski_industrial_test.dart \
   test/hanoi_async_outcome_test.dart \
   test/goods_feedback_test.dart \
   test/goods_sort_outcome_test.dart \

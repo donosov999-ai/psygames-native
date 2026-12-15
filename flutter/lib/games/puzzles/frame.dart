@@ -28,6 +28,7 @@ import '../../shell/board_tile_style.dart';
 import 'sprite_atlas.dart';
 
 part 'sprite_stamps.dart';
+part 'slide_art.dart';
 
 sealed class PuzzleOp {
   const PuzzleOp();
@@ -146,6 +147,7 @@ class PuzzlePainter extends CustomPainter {
     this.numberedTiles,
     this.sprites = const {},
     this.spriteStamps = const {},
+    this.slideArt,
   });
 
   final PuzzleFrame frame;
@@ -160,6 +162,7 @@ class PuzzlePainter extends CustomPainter {
   final BoardTileStyle? numberedTiles;
   final Map<PuzzlePiece, ui.Image> sprites;
   final Map<int, PuzzleSpriteStamp> spriteStamps;
+  final SlideArt? slideArt;
 
   Color _colour(int i) => surfaceColours[i] ?? engineColour(palette, i) ?? background;
 
@@ -172,6 +175,11 @@ class PuzzlePainter extends CustomPainter {
     canvas.translate(view.origin.dx, view.origin.dy);
     canvas.scale(view.scale);
 
+    if (slideArt case final art?) {
+      art.paint(canvas, sprites[PuzzlePiece.slideWood]);
+      canvas.restore();
+      return;
+    }
     var clips = 0;
     var bevels = 0;
     var cursor = false;
@@ -321,7 +329,7 @@ class PuzzlePainter extends CustomPainter {
       old.compactRowClues != compactRowClues ||
       old.numberedTileMode != numberedTileMode ||
       old.numberedTiles?.colors != numberedTiles?.colors ||
-      old.sprites != sprites || old.spriteStamps != spriteStamps ||
+      old.slideArt != slideArt || old.sprites != sprites || old.spriteStamps != spriteStamps ||
       !mapEquals(old.surfaceColours, surfaceColours);
 }
 

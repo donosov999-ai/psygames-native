@@ -314,8 +314,9 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
     final shell = GameShell(
       allowPause: !home,
       startAction: home ? GameStartAction(onTap: _start) : null,
-      // Правило уровня объявляет каркас — в спокойный момент, не поверх партии (задача e371fd3a).
-      levelRule: LevelRuleSpot(gameId: 'switching_task', level: _ladder.level, state: widget.state, calm: _phase != SwitchPhase.playing),
+      // Пока показан итог, на экране ещё сыгранный уровень. Правило нового
+      // уровня не должно перекрывать победу, в том числе после боя с боссом.
+      levelRule: LevelRuleSpot(gameId: 'switching_task', level: g.level, state: widget.state, calm: _phase == SwitchPhase.ready),
       title: L.t('switchingTask'),
       // ⚠️ Счётчика ошибок здесь нет намеренно: при подстройке сложности ошибки —
       // норма по построению, и красный счётчик наказывает ровно за то, чего
@@ -374,7 +375,9 @@ class _SwitchingTaskScreenState extends State<SwitchingTaskScreen> {
         },
         onContinue: () {
           setState(_reset);
-          _start();
+          if (!LevelRules.cardDue(widget.state, 'switching_task', _ladder.level)) {
+            _start();
+          }
         },
         onMode: _pickMode,
       ),

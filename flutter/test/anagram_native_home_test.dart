@@ -21,6 +21,8 @@ import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+
+import 'support/victory_probe.dart';
 import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -402,10 +404,8 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
             jsonDecode(state.get('psygames_anagrams_square_stars_kids')!)['2'],
             greaterThan(0),
           );
-          expect(
-            find.byKey(const Key('level-victory-overlay')),
-            findsOneWidget,
-          );
+          await finishVictoryCelebration(tester);
+          expect(find.byKey(const Key('level-victory-overlay')), findsOneWidget);
           await tester.pump(const Duration(seconds: 1));
           expect(
             find.byKey(const Key('level-victory-overlay')),

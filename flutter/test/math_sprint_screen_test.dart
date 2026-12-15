@@ -15,6 +15,7 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/boss_probe.dart';
+import 'support/victory_probe.dart';
 
 /// ПАРТИЯ ИГРАЕТСЯ НАЖАТИЯМИ ПО КЛАВИШАМ. Что за задача на экране, проба читает
 /// с экрана — и набирает ответ цифрами, как человек.
@@ -181,6 +182,7 @@ void main() {
       await type(tester, generateSprintProblem(1, rnd).answer);
     }
     await tester.pump(const Duration(seconds: 61));
+    await finishVictoryCelebration(tester);
     expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
     expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
     expect(state.get(SharedState.levelKey('math_sprint', state.activeProfile)), '2');
