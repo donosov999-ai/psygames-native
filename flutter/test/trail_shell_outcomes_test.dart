@@ -92,7 +92,7 @@ void main() {
     LevelTransition.resolve = (_) => null;
   });
 
-  Future<void> open(WidgetTester t, String route) async {
+  Future<void> open(WidgetTester t, String route, {String? taskId}) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -111,7 +111,9 @@ void main() {
                       context,
                       state: state,
                       host: host,
-                      step: LadderTransit(game: route, gameLevel: 1),
+                      step: LadderTransit(
+                        game: route, gameLevel: 1, taskId: taskId,
+                      ),
                     );
                   },
                   child: const Text('Play trail'),
@@ -334,6 +336,30 @@ void main() {
       expect(voice.cues, [ArcadeCue.stroopWins]);
     },
   );
+
+  testWidgets('three real guest defeats never move a scored trail backwards', (
+    t,
+  ) async {
+    await store.writeStars(host.gameId, {1: 3});
+    await host.setLevel(2);
+    for (var attempt = 0; attempt < 3; attempt++) {
+      outcome = null;
+      await open(t, stroop, taskId: 'stroop/regular/l1');
+      expect(GamePreset.str('ladderLevel'), '2');
+      await stroopRound(t, correct: false);
+      final result = t.widget<LevelResult>(find.byType(LevelResult).first);
+      expect(result.report?.goalMet, isFalse);
+      await returnFromGuest(t);
+      expect(outcome, TransitOutcome.failed);
+      expect(find.byKey(map), findsNothing);
+    }
+    final restored = LevelLadder(gameId: host.gameId, store: store, maxLevel: 3);
+    await restored.load();
+    expect(restored.level, 2);
+    expect(await restored.stars(), {1: 3});
+    expect(voice.cues, List.filled(3, ArcadeCue.stroopWins));
+    expect(reports, hasLength(3));
+  });
 
   testWidgets(
     'voice setting mutes the cue without cancelling the recorded walk',

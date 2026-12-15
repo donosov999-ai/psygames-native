@@ -233,7 +233,11 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
           context,
           state: widget.state,
           host: host,
-          step: LadderTransit(game: taskRoute, gameLevel: task.level),
+          step: LadderTransit(
+            game: taskRoute,
+            gameLevel: task.level,
+            taskId: scored ? task.id : null,
+          ),
           buildGuest: task.guest == null ? task.build : null,
         );
         if (outcome == TransitOutcome.passed ||

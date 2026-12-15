@@ -303,7 +303,14 @@ class LevelTransition {
         if (!arrived) return TransitOutcome.passedAndPaused;
       }
     } else if (outcome == TransitOutcome.failed) {
-      await host.fail(report: false, emitOutcome: false);
+      // A scored trail is a fixed sequence, not a personal adaptive ladder.
+      // The guest already reported the defeat; keep the same trail step even
+      // after several losses. Non-trail transits retain their existing policy.
+      await host.fail(
+        report: false,
+        emitOutcome: false,
+        advance: !(scoredJourney && step.taskId != null),
+      );
       if (context.mounted && canPresent()) voice?.lose(guestGameId);
     }
     return outcome;

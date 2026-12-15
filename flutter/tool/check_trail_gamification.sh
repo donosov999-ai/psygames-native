@@ -6,6 +6,7 @@ flutter test --reporter expanded \
   test/targets_grid_test.dart \
   test/targets_grid_screen_test.dart \
   test/authored_hub_trail_test.dart \
+  test/hub_trail_memory_hearing_flow_test.dart \
   test/trail_shell_outcomes_test.dart \
   test/shared_trail_core_test.dart \
   test/trail_credit_service_test.dart \
