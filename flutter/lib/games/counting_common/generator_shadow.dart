@@ -48,7 +48,9 @@ class LadderShadow {
   /// Раздача партии уровня [level]: что выбрал бы генератор вместо выданной ступени.
   void deal(int level) {
     final at = level - 1;
-    _given = !GamePreset.isPreset && at >= 0 && at < pool.length ? pool[at] : null;
+    _given = !GamePreset.isPreset && !GamePreset.isTransit && at >= 0 && at < pool.length
+        ? pool[at]
+        : null;
     // Id раздачи — для идемпотентности исхода (D1), а не замер времени. Часы — игровые: храповик
     // game_clock_discipline запрещает настенные; случайный хвост разводит две раздачи одной мс.
     _eventId = '$gameId-${gameNow()}-${_idTail.nextInt(1 << 30)}';

@@ -30,9 +30,10 @@ import 'model.dart';
 ///
 /// Подсказка в две ступени, как в вебе: сперва класс ряда, потом само правило.
 class PatternScreen extends StatefulWidget {
-  const PatternScreen({super.key, required this.state, this.rnd});
+  const PatternScreen({super.key, required this.state, this.rnd, this.trailRounds});
 
   final SharedState state;
+  final int? trailRounds;
 
   /// Только для проб: делает раздачу повторяемой.
   final Rng? rnd;
@@ -99,7 +100,11 @@ class _PatternScreenState extends State<PatternScreen> {
   void _startRound() {
     _ladder.startIndependentAttempt();
     _answerFeedback.clear();
-    _trials = GamePreset.isPreset ? math.max(1, GamePreset.num('trials', trialsPerRound)) : trialsPerRound;
+    _trials = GamePreset.isPreset
+        ? math.max(1, GamePreset.num('trials', trialsPerRound))
+        : GamePreset.isTransit
+            ? widget.trailRounds ?? trialsPerRound
+            : trialsPerRound;
     _round = 1;
     _hits = 0;
     _errors = 0;

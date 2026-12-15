@@ -8,6 +8,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/game_time_strip.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
@@ -34,9 +35,10 @@ import 'model.dart';
 /// 🔴 ПЕРЕБОР — ОШИБКА С ЗАДЕРЖКОЙ СБРОСА (300 мс), а не мгновенная очистка:
 /// в вебе на этом обожглись — нажатие, попавшее в окно сброса, терялось.
 class CounterScreen extends StatefulWidget {
-  const CounterScreen({super.key, required this.state, this.rnd});
+  const CounterScreen({super.key, required this.state, this.rnd, this.trailRounds});
 
   final SharedState state;
+  final int? trailRounds;
 
   /// Только для проб: делает раздачу повторяемой.
   final Rng? rnd;
@@ -75,6 +77,9 @@ class _CounterScreenState extends State<CounterScreen> {
   bool? _boss;
   bool _ready = false;
   bool _home = false;
+  int get _roundCount => GamePreset.isTransit
+      ? widget.trailRounds ?? _cfg.rounds
+      : _cfg.rounds;
   bool _countedWin = false;
   _Phase _phase = _Phase.playing;
   int _leftMs = 0;
@@ -226,8 +231,8 @@ class _CounterScreenState extends State<CounterScreen> {
 
   Future<void> _advance() async {
     if (!mounted) return;
-    if (_round >= _cfg.rounds) {
-      final passed = _hits / _cfg.rounds >= counterPassAccuracy;
+    if (_round >= _roundCount) {
+      final passed = _hits / _roundCount >= counterPassAccuracy;
       _shadow.outcome(passed: passed, errors: _errors);
       // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «сложи подсвеченные».
       bool? boss;
@@ -336,7 +341,7 @@ class _CounterScreenState extends State<CounterScreen> {
         ),
         HudItem(
           label: L.t('round'),
-          value: '$_round/${_cfg.rounds}',
+          value: '$_round/$_roundCount',
           icon: Icons.repeat,
         ),
         HudItem(
@@ -416,7 +421,7 @@ class _CounterScreenState extends State<CounterScreen> {
         countedWin: _countedWin,
         playedLevel: _levelPlayed,
         ladder: _ladder,
-        score: '$_hits/${_cfg.rounds} · ${L.t('errors')} $_errors · ${L.t('hud_missed')} $_timeouts',
+        score: '$_hits/$_roundCount · ${L.t('errors')} $_errors · ${L.t('hud_missed')} $_timeouts',
         details: BossOutcomeLine(_boss),
         next: () => setState(() {
           if (!_countedWin || _ladder.lastUnlock?.from != _levelPlayed) {
