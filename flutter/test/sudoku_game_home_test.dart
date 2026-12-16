@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/cats/screen.dart';
+import 'package:psygames_flutter/games/sudoku/generator/store.dart';
 import 'package:psygames_flutter/games/sudoku/levels.dart';
 import 'package:psygames_flutter/games/sudoku/mode_board.dart';
 import 'package:psygames_flutter/games/sudoku/resume.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/generator/contract.dart' show AdaptiveState;
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -75,6 +77,88 @@ void main() {
     await t.pump();
   }
 
+  testWidgets('Sudoku trail card ignores a saved pilot selection, not pilot progress', (t) async {
+    const route = '/games/sudoku';
+    const ladderKey = 'psygames_sudoku_level_$profile';
+    const starsKey = 'psygames_sudoku_stars_$profile';
+    const resumeKey = 'psygames_resume_sudoku_$profile';
+    final pilot = AdaptiveState(adaptiveWins: 1, skillRating: 1540).encode();
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': profile,
+      ladderKey: '5',
+      starsKey: '{"4":2}',
+      'psygames_sudoku_adaptive_on_$profile': '1',
+      'psygames_sudoku_adaptive_pilot_$profile': '1',
+      'psygames_sudoku_adaptive_$profile': pilot,
+    });
+    final state = await SharedState.open();
+    final generator = GeneratorStore(state);
+    final levels = (await t.runAsync(SudokuLevels.load))!;
+    final board = levels.boardFor(5, seed: 104)!;
+    final grid = [for (final row in board.puzzle) [...row]];
+    final r = grid.indexWhere((row) => row.contains(0));
+    final c = grid[r].indexOf(0);
+    final given = [for (final row in grid) [for (final digit in row) digit != 0]];
+    grid[r][c] = board.solution[r][c];
+    await ResumeStore(state, 'sudoku', sudokuResumeVersion).save(sudokuSnapshot(
+      level: 5,
+      road: 'normal',
+      variant: board.variant,
+      n: board.n,
+      br: board.br,
+      bc: board.bc,
+      puzzle: board.puzzle,
+      solution: board.solution,
+      grid: grid,
+      given: given,
+      colors: List.generate(board.n, (_) => List.filled(board.n, 0)),
+      marks: List.generate(board.n, (_) => List.filled(board.n, 0)),
+      geometry: board.geometryJson,
+      errors: 0,
+      hintUses: 0,
+      hintMax: 1,
+      backtracks: 0,
+      elapsed: 23,
+      moves: const [],
+    ));
+    final saved = state.get(resumeKey);
+    expect(saved, isNotNull);
+    await open(t, state, route, find.byKey(homeKey));
+    final map = find.byType(LevelSetupTrail);
+    expect(map, findsOneWidget);
+    expect(t.widget<LevelSetupTrail>(map).current, 5);
+    await waitFor(t, find.byWidgetPredicate(
+      (widget) => widget is LevelSetupTrail && widget.stars[4] == 2,
+    ));
+    expect(t.widget<LevelSetupTrail>(map).stars[4], 2);
+    expect(find.byKey(const Key('sudoku-resume-preview')), findsOneWidget);
+    expect(generator.enabled, isTrue, reason: 'opening the trail is not a profile migration');
+    expect(state.get(generator.stateKey), pilot);
+    expect(state.get(resumeKey), saved);
+
+    await tap(t, homeKey);
+    await waitFor(t, find.byKey(const Key('cell_0_0')));
+    expect(t.widget<SudokuBoardView>(find.byType(SudokuBoardView)).grid, grid);
+    await t.tap(find.byTooltip(L.t('teachPause')));
+    await t.pumpAndSettle();
+    final generated = find.text(L.t('sudokuPilotOn'));
+    await t.ensureVisible(generated);
+    await t.tap(generated);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip(L.t('teachPause')));
+    await t.pumpAndSettle();
+    expect(find.text(L.t('sudokuPilotOff')), findsOneWidget);
+    expect(state.get(generator.stateKey), pilot);
+    expect(generator.load().adaptiveWins, 1);
+    expect(state.get(ladderKey), '5');
+    expect(state.get(starsKey), '{"4":2}');
+    expect(state.get(resumeKey), saved);
+
+    await open(t, await SharedState.open(), route, find.byKey(homeKey));
+    expect(t.widget<LevelSetupTrail>(map).current, 5);
+    expect(find.byKey(const Key('sudoku-resume-preview')), findsOneWidget);
+  });
+
   for (final returning in [false, true]) {
     testWidgets(
       'pinned Sudoku trail: loss, retry, and three native wins (returning=$returning)',
@@ -111,6 +195,10 @@ void main() {
           final card = find.byKey(const Key('hub-card-$route'));
           await waitFor(t, card);
           await t.pumpAndSettle();
+          expect(find.text('Судоку и логика'), findsWidgets);
+          expect(find.text('Общая тропа и логические игры'), findsOneWidget);
+          expect(find.text('Выбери игру'), findsOneWidget);
+          expect(find.text('Судоку: три доски'), findsNothing);
           final cards = find.byWidgetPredicate(
             (w) =>
                 w.key is ValueKey<String> &&
@@ -569,6 +657,7 @@ void main() {
       expect(jsonDecode(state.get(stars)!), {'1': 3});
       expect(state.get('psygames_sudoku_level_$profile'), isNull);
       final victory = find.byKey(const Key('level-victory-overlay'));
+      await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
       await t.pump();
       expect(victory, findsOneWidget);
       await t.pump(const Duration(seconds: 1));

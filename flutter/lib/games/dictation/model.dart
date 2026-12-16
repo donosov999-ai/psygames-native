@@ -13,6 +13,7 @@ library;
 import 'dart:math';
 
 import '../cloze/model.dart';
+import 'levels.dart';
 
 class DictationPhrase {
   const DictationPhrase(this.text, this.answer, this.length, {this.answerEn});
@@ -74,7 +75,7 @@ class DictationLevelParams {
 }
 
 DictationLevelParams dictationLevelParams(int level) {
-  final l = min(15, max(1, level));
+  final l = min(dictationLevels, max(1, level));
   return DictationLevelParams(
     dictationLevelCount(l),
     ((0.95 - (l - 1) * 0.015) * 1000).round() / 1000,

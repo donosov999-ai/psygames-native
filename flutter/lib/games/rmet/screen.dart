@@ -25,6 +25,7 @@ import '../../shell/level_result.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/level_ladder.dart';
+import '../../shell/trail_checkpoint.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import 'lesson.dart';
@@ -50,6 +51,12 @@ class _RmetScreenState extends State<RmetScreen> {
   RmetSession? _session;
   bool _booting = true;
   int _shownAt = 0;
+  final _guestAnswers = <Map<String, Object?>>[];
+  final _trialClock = GameAttemptTime();
+  TrailCheckpoint? _guestResume;
+  int? _guestSeed;
+  bool _settled = false;
+  bool _counted = false;
 
   /// 🔴 ПЕРЕХОД САМ ЧЕРЕЗ 800 мс ПОСЛЕ ОТВЕТА — как в вебе (`rmet.tsx`, `fbTimerRef`).
   /// При переносе на Flutter его потеряли: экран держал разбор, пока не нажмут
@@ -71,6 +78,11 @@ class _RmetScreenState extends State<RmetScreen> {
     // Уровня у игры нет намеренно: материал один и тот же, и только поэтому
     // результаты сопоставимы между собой. Считаем ПРОХОЖДЕНИЯ.
     _runs = LevelLadder(gameId: 'rmet', store: SharedLevelStore(widget.state));
+    _guestResume = TrailCheckpoint.current(widget.state, host: 'mnemonics_trail');
+    if (_guestResume != null) {
+      _guestSeed = int.tryParse(GamePreset.str('mnemonicsSeed'));
+      if (_guestSeed == null) _guestResume = null;
+    }
     _boot();
   }
 
@@ -84,27 +96,72 @@ class _RmetScreenState extends State<RmetScreen> {
       _booting = false;
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (GamePreset.autostart) _start();
+    if (GamePreset.autostart) _start(restore: true);
   }
 
-  void _start() {
+  void _start({bool restore = false}) {
     final c = _content;
     if (c == null) return;
     _advance?.cancel();
     _advance = null;
     _answerFeedback.clear();
+    final saved = restore ? _guestResume?.read() : null;
+    final locale = saved?['locale'] as String? ?? _locale;
+    final trials = _guestSeed == null
+        ? widget.trials : GamePreset.num('mnemonicsTrials', 9);
+    final session = RmetSession.start(c, locale, trials, seed: _guestSeed);
+    _guestAnswers.clear();
+    for (final item in saved?['answers'] as List? ?? const []) {
+      if (item is! Map || session.finished) break;
+      final choice = item['choice'];
+      final elapsed = item['elapsed'];
+      if (choice is! String || elapsed is! int || !session.options.contains(choice)) break;
+      session.answer(choice, elapsed);
+      _guestAnswers.add({'choice': choice, 'elapsed': elapsed});
+      if (item['advanced'] != false) {
+        session.next();
+      } else {
+        break;
+      }
+    }
+    _trialClock.restart(elapsedMs: saved?['elapsed'] as int? ?? 0);
     setState(() {
-      _session = RmetSession.start(c, _locale, widget.trials);
+      _session = session;
       _shownAt = _now;
+      _settled = false;
+      _counted = false;
     });
+    if (session.feedback != null) _queueNext();
+    _saveGuest();
+  }
+
+  void _saveGuest() {
+    final s = _session;
+    final resume = _guestResume;
+    if (resume == null || s == null || s.finished) return;
+    unawaited(resume.save({
+      'locale': s.locale,
+      'answers': _guestAnswers,
+      'elapsed': _trialClock.elapsedMs,
+    }));
   }
 
   void _answer(String choice) {
     final s = _session;
     if (s == null || s.feedback != null) return;
-    setState(() => s.answer(choice, _now - _shownAt));
+    final elapsed = _guestSeed == null ? _now - _shownAt : _trialClock.elapsedMs;
+    setState(() => s.answer(choice, elapsed));
+    if (_guestResume != null) {
+      _trialClock.stop();
+      _guestAnswers.add({'choice': choice, 'elapsed': elapsed, 'advanced': false});
+      _saveGuest();
+    }
     final right = s.feedback!.correct;
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
+    _queueNext();
+  }
+
+  void _queueNext() {
     _advance?.cancel();
     _advance = gameTimeout(advanceAfter, () {
       _advance = null;
@@ -115,6 +172,7 @@ class _RmetScreenState extends State<RmetScreen> {
   @override
   void dispose() {
     _advance?.cancel();
+    _saveGuest();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -128,15 +186,26 @@ class _RmetScreenState extends State<RmetScreen> {
       s.next();
       _shownAt = _now;
     });
+    if (_guestAnswers.isNotEmpty) _guestAnswers.last['advanced'] = true;
+    _trialClock.restart();
     if (s.finished) {
+      if (_guestResume case final resume?) await resume.clear();
       final m = s.metrics;
       final seconds = (m.meanRtMs * m.total / 1000).round();
+      var counted = false;
       if (m.passed) {
-        await _runs.win(score: (m.accuracy * 100).round(), timeSeconds: seconds, errors: m.errors);
+        counted = await _runs.win(score: (m.accuracy * 100).round(), timeSeconds: seconds, errors: m.errors);
       } else {
         await _runs.fail(score: (m.accuracy * 100).round(), timeSeconds: seconds, errors: m.errors);
       }
-      if (mounted) setState(() {});
+      if (mounted && identical(s, _session)) {
+        setState(() {
+          _settled = true;
+          _counted = counted;
+        });
+      }
+    } else {
+      _saveGuest();
     }
   }
 
@@ -308,6 +377,20 @@ class _RmetScreenState extends State<RmetScreen> {
     }
     if (s.finished) {
       final m = s.metrics;
+      if (_guestSeed != null) {
+        return SizedBox(
+          height: h,
+          child: LevelResult.rankedRound(
+            passed: m.passed,
+            playedLevel: _runs.level,
+            ladder: _runs,
+            countedWin: _counted,
+            settled: _settled,
+            score: '${m.hits}/${m.total}',
+            next: _start,
+          ),
+        );
+      }
       // The material is constant; a run counter is not a new difficulty.
       return SizedBox(
         height: h,

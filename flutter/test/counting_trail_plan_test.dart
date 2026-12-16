@@ -10,15 +10,32 @@ void main() {
   test(
     'fixed opening, deterministic bytes, and a new stock level exactly once',
     () {
-      final previous = rows(generateTrail());
+      final raw = File(trailAsset).readAsStringSync();
+      final previous = rows(raw);
+      // Keep the already shipped sequence even after adding new sources. A
+      // clean generation interleaves all sources immediately and is not a
+      // migration from the published trail.
+      final shipped = rows(
+        File('test/fixtures/search_counting_credit/counting.json')
+            .readAsStringSync(),
+      );
+      expect(shipped, hasLength(89));
+      expect(
+        previous.take(shipped.length),
+        shipped,
+        reason: 'the published tasks must not move or change',
+      );
       expect(
         previous.take(opening.length).map((r) => r['taskId']),
         opening.map((s) => s.taskId),
       );
-      expect(
-        generateTrail(published: previous),
-        File(trailAsset).readAsStringSync(),
-      );
+      final migrated = rows(generateTrail(published: shipped));
+      expect(migrated.take(shipped.length), shipped);
+      expect(migrated, unorderedEquals(previous));
+      expect(generateTrail(published: previous), raw);
+      final fresh = generateTrail();
+      expect(generateTrail(published: rows(fresh)), fresh);
+      expect(rows(fresh), unorderedEquals(previous));
       final route = sources.keys.first;
       final stock = sources[route]!;
       final extra = Step(
@@ -38,7 +55,7 @@ void main() {
   );
 
   test('duplicates, deleted and changed published tasks, and foreign routes stop generation', () {
-    final previous = rows(generateTrail());
+    final previous = rows(File(trailAsset).readAsStringSync());
     final route = sources.keys.first;
     final stock = sources[route]!;
     expect(

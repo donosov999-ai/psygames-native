@@ -27,7 +27,7 @@ const targets = <String, String>{
 };
 
 final _files = Directory('assets/levels').listSync().whereType<File>().where(
-  (file) => RegExp(r'-(trail|ladder-transit)\.json$').hasMatch(file.path),
+  (file) => RegExp(r'-(trail|trail-siblings|ladder-transit)\.json$').hasMatch(file.path),
 ).toList();
 
 Map<String, String> _declaredTargets() {
@@ -37,6 +37,8 @@ Map<String, String> _declaredTargets() {
     'sudoku-fractal': 'fractal',
     'sudoku-fractal-deep': 'deep',
     'go-no-go': 'gonogo',
+    'nut-sort': 'sort_tubes',
+    'pizza-sort': 'cake_sort',
   };
   for (final file in _files) {
     final doc = jsonDecode(file.readAsStringSync());
@@ -49,8 +51,15 @@ Map<String, String> _declaredTargets() {
       throw StateError('${file.path}: expected a non-empty steps list');
     }
     for (final row in steps.cast<Map>()) {
-      for (final key in ['route', 'game', 'bossGame']) {
-        final route = row[key];
+      final supplemental = const {
+        'chess-puzzle-trail.json', 'sorting-trail-siblings.json',
+      }.contains(file.uri.pathSegments.last);
+      for (final route in [
+        row['route'], row['game'], row['bossGame'],
+        if (row['slug'] case final String slug when supplemental) '/games/$slug',
+        if (row['mode'] case final String mode when supplemental)
+          '/games/puzzles?mode=${Uri.encodeComponent(mode)}',
+      ]) {
         if (route is! String || !route.startsWith('/games/')) continue;
         final slug = Uri.parse(route).pathSegments.last;
         routes[route] = aliases[slug] ?? slug.replaceAll('-', '_');
@@ -69,7 +78,10 @@ void main() {
     final host = switch (name) {
       'span-trail.json' => 'span_hub',
       'language-trail.json' => 'languages/trail',
+      'word-games-trail.json' => 'languages/trail',
       'spatial-trail.json' => 'spatial_hub',
+      'chess-puzzle-trail.json' => 'authored_trails',
+      'sorting-trail-siblings.json' => 'sorting_hub',
       _ when name.startsWith('sudoku-') => 'sudoku',
       _ => name.replaceAll('.json', '').replaceAll('-', '_'),
     };

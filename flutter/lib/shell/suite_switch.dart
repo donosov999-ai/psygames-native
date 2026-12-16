@@ -11,13 +11,9 @@ import 'hub_screen.dart' show HubCardTap, HubScreen;
 import 'l10n.dart';
 import 'profiles.dart';
 import 'shared_state.dart';
+import 'suite_mode.dart';
 
-/// Режим набора: игра (маршрут) и подпись плашки.
-class SuiteMode {
-  const SuiteMode(this.route, this.labelKey);
-  final String route;
-  final String labelKey;
-}
+export 'suite_mode.dart';
 
 /// Набор игр — ЯРЛЫК НАД МАРШРУТАМИ (веб `frontend/src/constants/gameSuites.ts`): в развилке одна
 /// карточка, а на экране настройки плашки переключают маршрут. Каждая игра живёт там, где жила,

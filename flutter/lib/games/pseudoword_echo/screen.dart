@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -33,6 +34,7 @@ import '../lexical_decision/model.dart';
 import '../hearing_common/lesson_cue.dart';
 import '../hearing_common/setup_example.dart';
 import '../hearing_common/setup_notice.dart';
+import '../hearing_common/trail_attempt.dart';
 import 'lesson.dart';
 import 'model.dart';
 
@@ -74,7 +76,12 @@ class PseudowordEchoScreen extends StatefulWidget {
 class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
-  bool get _study => languageLearningPilot && widget.vocabOverride == null;
+  late final _trail = hearingTrailCheckpoint(widget.state);
+  bool get _study => languageLearningPilot && widget.vocabOverride == null &&
+      _trail == null;
+  String get _stimulus => jsonEncode([
+    _target, for (final round in _rounds) [round.speech, round.word, round.options],
+  ]);
   late final _learning = LearningStore(
     widget.state,
     now: () => DateTime.fromMillisecondsSinceEpoch(_now),
@@ -231,7 +238,10 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
   }
 
   Future<void> _start() async {
-    if (_starting || (_study && (_block != null || _checkingVoice))) return;
+    if (_starting ||
+        ((_study || _trail != null) && (_block != null || _checkingVoice))) {
+      return;
+    }
     _starting = true;
     try {
       if (_study) {
@@ -307,7 +317,9 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
     _advance?.cancel();
     LessonUsed.reset();
     final p = echoLevelParams(_ladder.level);
-    final rounds = _makeRounds(p, _rng);
+    final rounds = _makeRounds(
+      p, _trail == null ? _rng : Random(_trail.seed).nextDouble,
+    );
     if (rounds.isEmpty) {
       if (_study) {
         setState(() {
@@ -321,12 +333,15 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
       _params = p;
       _noWords = false;
       _rounds = rounds;
-      _idx = 0;
+      final saved = HearingTrailAnswers.read(
+        _trail, length: rounds.length, stimulus: _stimulus,
+      );
+      _idx = saved.answered;
       _answered = null;
-      _hits = 0;
-      _errors = 0;
+      _hits = saved.hits;
+      _errors = saved.errors;
       _levelPlayed = _ladder.level;
-      _startMs = _now;
+      _startMs = _now - saved.elapsedMs;
       _phase = EchoPhase.playing;
     });
     _present();
@@ -351,6 +366,14 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
     if (_phase == EchoPhase.playing && _answered == null) _sound.replay();
   }
 
+  void _saveTrail() {
+    if (_trail == null) return;
+    unawaited(HearingTrailAnswers(
+      hits: _hits, errors: _errors,
+      elapsedMs: max(0, _now - _startMs),
+    ).save(_trail, length: _rounds.length, stimulus: _stimulus));
+  }
+
   void _pick(String option) {
     if (_answered != null || _phase != EchoPhase.playing || !_sound.canAnswer) {
       return;
@@ -365,6 +388,7 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
         _errors += 1;
       }
     });
+    _saveTrail();
     _advance = Timer(Duration(milliseconds: ok ? 600 : 1300), () {
       if (!mounted) return;
       final next = _idx + 1;
@@ -382,6 +406,8 @@ class _PseudowordEchoScreenState extends State<PseudowordEchoScreen> {
 
   Future<void> _finish() async {
     await _voice?.cancel();
+    await _trail?.clear();
+    if (!mounted) return;
     final passed = echoPassed(_errors);
     final details = <String, Object?>{
       'level': _levelPlayed,

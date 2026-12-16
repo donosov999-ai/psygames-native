@@ -78,6 +78,59 @@ const _modes = [
 
 typedef _Move = ({Offset at, int? digit, bool secondary, Offset? to});
 
+List<({Offset at, bool secondary, Offset? to})> countingPuzzlePointerMoves(
+  String mode,
+  PuzzleFrame before,
+  PuzzleFrame answer,
+) => [
+  for (final move in switch (mode) {
+    'Mines' => _mineMoves(answer),
+    'Guess' => _guessMoves(before, answer),
+    _ => throw ArgumentError.value(mode, 'mode'),
+  })
+    (at: move.at, secondary: move.secondary, to: move.to),
+];
+
+({List<({Offset at, Offset to})> drags, List<String> directions})
+    chessPuzzleControls(String mode, TathamEngine oracle) {
+  final before = PuzzleFrame.parse(oracle.draw());
+  final directions = mode == 'Inertia' ? _inertiaDirections(oracle) : <String>[];
+  final moves = switch (mode) {
+    'Inertia' => <_Move>[],
+    'Pegs' => _pegMoves(before),
+    'Signpost' => () {
+      expect(oracle.solve(), isTrue);
+      return _other(mode, PuzzleFrame.parse(oracle.draw()));
+    }(),
+    _ => throw ArgumentError.value(mode, 'mode'),
+  };
+  return (drags: [for (final move in moves) (at: move.at, to: move.to!)],
+      directions: directions);
+}
+
+/// Same control-board oracle for the independent native and Search trails.
+List<({Offset at, Offset? to})> searchPuzzlePointerMoves(
+  String mode,
+  PuzzleFrame before,
+  PuzzleFrame answer,
+) => [
+  for (final move in switch (mode) {
+    'Map' => _mapMoves(before, answer),
+    'Dominosa' => _dominoes(before, answer),
+    _ => throw ArgumentError.value(mode, 'mode'),
+  })
+    (at: move.at, to: move.to),
+];
+
+List<Offset> sortingPuzzleTaps(String mode, PuzzleFrame before) => [
+  for (final move in switch (mode) {
+    'Flood' => _floodMoves(before),
+    'Same Game' => _sameGameMoves(before),
+    _ => throw ArgumentError.value(mode, 'mode'),
+  })
+    move.at,
+];
+
 _Move _tap(double x, double y, {bool secondary = false}) =>
     (at: Offset(x, y), digit: null, secondary: secondary, to: null);
 
@@ -638,11 +691,15 @@ void main() {
         expect(trail, findsNothing);
         expect(state.get(starsKey), isNull);
         saved.complete();
+        final sparks = find.byKey(const Key('level-result-sparks'));
+        await _eventually(t, () => sparks.evaluate().isNotEmpty);
+        expect(stars, findsNothing);
+        expect(overlay, findsNothing);
         await _eventually(
           t,
           () => (replay ? stars : overlay).evaluate().isNotEmpty,
         );
-        expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+        expect(sparks, findsNothing);
         expect(state.get(levelKey), '2');
         expect(jsonDecode(state.get(starsKey)!), {'1': 3});
         final reopenedState = await SharedState.open();
@@ -655,7 +712,9 @@ void main() {
         );
         if (replay) {
           await t.pump(const Duration(seconds: 4));
-          expect(overlay, findsNothing);
+          expect(overlay, findsOneWidget, reason: 'the saved replay keeps its result until Continue');
+          expect(stars, findsOneWidget);
+          expect(sparks, findsNothing);
           expect(trail, findsNothing);
           expect(engine.status, 1, reason: 'no automatic deal on a replay');
           await t.tap(find.byKey(const Key('next')).hitTestable());

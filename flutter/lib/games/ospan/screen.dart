@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/demo_lesson.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
@@ -17,6 +18,8 @@ import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../counting_common/generator_shadow.dart';
+import '../span_hub/trail_checkpoint.dart';
+import '../span_hub/trail_seed.dart';
 import 'model.dart';
 
 /// OSpan на общем каркасе: равенство → буква → равенство → буква, потом назвать
@@ -44,6 +47,9 @@ class _OspanScreenState extends State<OspanScreen> {
   late LevelLadder _ladder;
   late Rng _rng;
   late OspanParams _params;
+  late final _trail = SpanTrailCheckpoint.capture(widget.state);
+  late final _seed = spanTrailSeed();
+  List<({Equation eq, String letter})>? _fixed;
 
   Equation? _eq;
   final List<String> _letters = [];
@@ -62,7 +68,9 @@ class _OspanScreenState extends State<OspanScreen> {
   int _attempt = 0;
   _Phase _phase = _Phase.equation;
   final TextEditingController _input = TextEditingController();
-  Timer? _letterTimer;
+  GameTimer? _letterTimer;
+  int? _letterUntil;
+  bool _restoring = false;
 
   /// Тень генератора уровней (звено 4, задача 4e584381): раздача с новой партией, исход до лестницы.
   late final LadderShadow _shadow = LadderShadow(
@@ -74,6 +82,7 @@ class _OspanScreenState extends State<OspanScreen> {
   @override
   void initState() {
     super.initState();
+    _input.addListener(_writeTrail);
     _rng = widget.rnd ?? math.Random().nextDouble;
     _ladder = LevelLadder(
       gameId: 'ospan',
@@ -85,6 +94,7 @@ class _OspanScreenState extends State<OspanScreen> {
 
   @override
   void dispose() {
+    _writeTrail();
     _letterTimer?.cancel();
     _input.dispose();
     unawaited(_answerFeedback.dispose());
@@ -95,7 +105,7 @@ class _OspanScreenState extends State<OspanScreen> {
     await _ladder.load();
     if (!mounted) return;
     setState(() {
-      if (!_showHome) _reset();
+      if (!_showHome) _reset(restore: true);
       _ready = true;
     });
   }
@@ -141,7 +151,10 @@ class _OspanScreenState extends State<OspanScreen> {
     return lang.startsWith('ru') ? lettersRu : lettersEn;
   }
 
-  void _reset() {
+  void _reset({bool restore = false}) {
+    _restoring = true;
+    final saved = restore ? _trail?.read() : null;
+    if (!restore) _trail?.clear();
     _attempt += 1;
     _answerFeedback.clear();
     _submitted = false;
@@ -150,6 +163,7 @@ class _OspanScreenState extends State<OspanScreen> {
     // сброса один открытый разбор выключал бы рост уровня во всех играх.
     LessonUsed.reset();
     _letterTimer?.cancel();
+    _letterUntil = null;
     _params = levelParams(_ladder.level);
     _shadow.deal(_ladder.level);
     _letters.clear();
@@ -161,7 +175,80 @@ class _OspanScreenState extends State<OspanScreen> {
     _won = false;
     _counted = false;
     _phase = _Phase.equation;
-    _eq = makeEquation(_params.mathLoad, _params.hardMath, _rng);
+    final seed = _seed;
+    if (seed != null) {
+      final random = math.Random(seed).nextDouble;
+      final pool = _pool;
+      _fixed = [
+        for (var i = 0; i < _params.setSize; i++)
+          (
+            eq: makeEquation(_params.mathLoad, _params.hardMath, random),
+            letter: pool[(random() * pool.length).floor()],
+          ),
+      ];
+    }
+    _eq = _equationAt(0);
+    _restore(saved);
+    _restoring = false;
+    _writeTrail();
+  }
+
+  Equation _equationAt(int index) => _fixed?[index].eq ??
+      makeEquation(_params.mathLoad, _params.hardMath, _rng);
+
+  String get _boardKey =>
+      _fixed?.map((pair) => '${pair.eq.left}=${pair.eq.right}/${pair.letter}').join('|') ?? '';
+
+  void _restore(Map<String, Object?>? saved) {
+    final fixed = _fixed;
+    if (fixed == null || saved?['board'] != _boardKey) return;
+    final hits = saved?['hits'];
+    final errors = saved?['errors'];
+    final phase = saved?['phase'];
+    final step = saved?['step'];
+    if (hits is! int || errors is! int || step is! int || step < 0 ||
+        hits < 0 || errors < 0 || step > fixed.length) {
+      return;
+    }
+    final answered = hits + errors;
+    final valid = switch (phase) {
+      'equation' => step < fixed.length && answered == step,
+      'letter' => step < fixed.length && answered == step + 1,
+      'recall' => step == fixed.length && answered == step,
+      _ => false,
+    };
+    if (!valid) return;
+    _step = step;
+    _mathHits = hits;
+    _mathErrors = errors;
+    _letters.addAll(fixed.take(answered).map((entry) => entry.letter));
+    if (saved?['lesson'] == true) LessonUsed.mark();
+    if (phase == 'recall') {
+      _phase = _Phase.recall;
+      final draft = saved?['draft'];
+      if (draft is String) _input.text = draft;
+    } else {
+      _eq = _equationAt(step);
+      if (phase == 'letter') {
+        _phase = _Phase.letter;
+        final left = saved?['letterLeft'];
+        _advanceAfterLetter(left is int ? left.clamp(0, _params.letterMs) : _params.letterMs);
+      }
+    }
+  }
+
+  void _writeTrail() {
+    final slot = _trail;
+    if (slot == null || _fixed == null || _restoring || _submitted ||
+        _phase == _Phase.result) {
+      return;
+    }
+    final deadline = _letterUntil;
+    slot.write({
+      'board': _boardKey, 'phase': _phase.name, 'step': _step,
+      'hits': _mathHits, 'errors': _mathErrors, 'draft': _input.text,
+      'letterLeft': deadline == null ? 0 : math.max(0, deadline - gameNow()),
+    });
   }
 
   void _answerEquation(bool saidCorrect) {
@@ -179,20 +266,28 @@ class _OspanScreenState extends State<OspanScreen> {
       // Буква показывается ПОСЛЕ ответа на равенство — счёт мешает запоминанию,
       // в этом и смысл упражнения.
       final pool = _pool;
-      _letters.add(pool[(_rng() * pool.length).floor()]);
+      _letters.add(_fixed?[_step].letter ?? pool[(_rng() * pool.length).floor()]);
       _phase = _Phase.letter;
     });
-    _letterTimer = Timer(Duration(milliseconds: _params.letterMs), () {
+    _advanceAfterLetter(_params.letterMs);
+    _writeTrail();
+  }
+
+  void _advanceAfterLetter(int ms) {
+    _letterUntil = gameNow() + ms;
+    _letterTimer = gameTimeout(Duration(milliseconds: ms), () {
       if (!mounted) return;
       setState(() {
+        _letterUntil = null;
         _step += 1;
         if (_step >= _params.setSize) {
           _phase = _Phase.recall;
         } else {
           _phase = _Phase.equation;
-          _eq = makeEquation(_params.mathLoad, _params.hardMath, _rng);
+          _eq = _equationAt(_step);
         }
       });
+      _writeTrail();
     });
   }
 
@@ -200,6 +295,7 @@ class _OspanScreenState extends State<OspanScreen> {
     if (_phase != _Phase.recall || _submitted) return;
     // Claim before awaiting storage; restart alone opens another attempt.
     setState(() => _submitted = true);
+    _trail?.clear();
     final attempt = _attempt;
     final typed = _input.text
         .toUpperCase()

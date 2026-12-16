@@ -25,6 +25,8 @@ import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/trail/credit_service.dart';
+import '../../shell/trail/profile_schedule_store.dart';
+import '../../shell/trail/settings_sheet.dart';
 import 'generator/contract.dart';
 import 'generator/engine.dart';
 import 'generator/pool.dart';
@@ -34,6 +36,7 @@ import 'junior.dart';
 import 'levels.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/resume_store.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'lesson.dart';
 import 'attempt.dart';
 import 'highlight.dart';
@@ -152,6 +155,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   SudokuLevels? _legacyLevels;
   SudokuTrailProfile? _trailProfile;
   TrailCreditService? _trailCredit;
+  bool _editingTrailSettings = false;
   bool _openingGameStep = false;
   SudokuBoard? _board;
   bool _startedFromSetup = false;
@@ -182,6 +186,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       showPersonalGameHome(!_startedFromSetup) && !GamePreset.flag('resume');
 
   late final bool _ownedLaunch;
+  late final TrailCheckpoint? _guestResume;
   String get _finiteId =>
       widget.junior ? juniorLadderId : _side!.gameId;
   int? get _finiteCurrent => _fixedSideSize != null ? null : widget.junior
@@ -483,6 +488,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
     super.initState();
     _sessionLaunch = SessionLaunch.capture();
     _ownedLaunch = GamePreset.isWarmup || GamePreset.isTransit;
+    _guestResume = widget.junior || widget.mode == SideMode.free
+        ? TrailCheckpoint.current(widget.state, host: 'sudoku') : null;
     _road = sudokuRoadOf(widget.state.get(sudokuRoadKey(widget.state.activeProfile))) ?? defaultSudokuRoad;
     _ladder = _ladderUpTo(SudokuLevels.fallbackLast);
     _boot();
@@ -602,8 +609,11 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _genStore = store;
       _shadow = GeneratorShadow(store);
       _levelsOfTemplate = levelsByTemplate(original);
-      // Флаг действует только на лестницу: у «Небоскрёбов» и «Неравенств» своя.
-      _pilot = widget.mode == null && !widget.junior && store.enabled;
+      // Карточка авторской тропы всегда открывает карту. Старый флаг пилота
+      // остаётся в профиле, но не выбирает маршрут вместо игрока.
+      // Войти в генератор по-прежнему можно явным действием из паузы.
+      _pilot = !widget.useAuthoredTrail && widget.mode == null &&
+          !widget.junior && store.enabled;
       if (_pilot) _pilotWins = store.load().adaptiveWins;
       _sideModes = modes;
       if (widget.mode case final mode?) {
@@ -638,12 +648,16 @@ class _SudokuScreenState extends State<SudokuScreen> {
       if (kids != null) {
         _kids = kids;
         _junior = JuniorProgress(widget.state, kids.steps.length);
+        if (_guestResume != null) {
+          _sideAttemptStep = GamePreset.num('lvl', 1).clamp(1, kids.steps.length);
+        }
       }
       if (_showSetup) _loadSetupStars();
     });
     if (_showSetup) return;
     if (!_ownedLaunch && _onRoad && await _resumeLadder()) return;
-    if (!_ownedLaunch && widget.mode != null && await _resumeMode()) return;
+    if ((!_ownedLaunch || _guestResume != null) && widget.mode != null && await _resumeMode()) return;
+    if (_guestResume != null && widget.junior && await _resumeLadder(juniorGuest: true)) return;
     _deal();
   }
 
@@ -692,17 +706,19 @@ class _SudokuScreenState extends State<SudokuScreen> {
   /// Записать (или стереть, если партия кончилась). Лестница и режимы; пилот и малыши не
   /// сохраняются. Без ожидания — экран не ждёт диска между касаниями.
   void _persist() {
-    if (_setupReplay || _ownedLaunch) return;
+    if (_setupReplay || (_ownedLaunch && _guestResume == null)) return;
     final board = _board, side = _sideBoard, mode = widget.mode;
     final modeGame = mode != null && side != null;
-    if (!(modeGame || (_onRoad && board != null)) || _grid.isEmpty) return;
+    final juniorGuest = widget.junior && _guestResume != null;
+    if (!(modeGame || ((_onRoad || juniorGuest) && board != null)) || _grid.isEmpty) return;
     final slot = _attemptResume ?? _resume;
+    final guest = _guestResume;
     if (_won || _lost) {
-      unawaited(slot.clear());
+      unawaited(guest?.clear() ?? slot.clear());
       return;
     }
-    unawaited(slot.save(sudokuSnapshot(
-      mode: modeGame ? sideModeName(mode) : 'levels',
+    final snapshot = sudokuSnapshot(
+      mode: modeGame ? sideModeName(mode) : juniorGuest ? 'junior' : 'levels',
       level: modeGame ? side.step : board!.level,
       road: modeGame ? defaultSudokuRoad.name : _road.name,
       variant: modeGame ? _modeVariant(mode, side) : board!.variant,
@@ -734,20 +750,22 @@ class _SudokuScreenState extends State<SudokuScreen> {
             to: h.to,
           ),
       ],
-    )));
+    );
+    unawaited(guest?.save(snapshot) ?? slot.save(snapshot));
   }
 
   /// Поднять партию выбранной дороги и ступени, не заменяя доску другой
   /// дороги. Банк узнаём по ступени, как при раздаче.
-  Future<bool> _resumeLadder() async {
+  Future<bool> _resumeLadder({bool juniorGuest = false}) async {
     final levels = _levels;
-    final saved = await _loadResume(
+    final saved = juniorGuest ? _guestResume?.read() : await _loadResume(
       alternate: 'sudoku_road_${_road.name}',
       sameSlot: (raw) => sudokuFromSnapshot(raw)?.road == _road.name,
     );
     if (levels == null || saved == null || !mounted) return false;
-    final r = sudokuFromSnapshot(saved);
-    if (r == null || r.level != _ladder.level || r.road != _road.name) return false;
+    final r = sudokuFromSnapshot(saved, mode: juniorGuest ? 'junior' : 'levels');
+    final level = juniorGuest ? _sideAttemptStep : _ladder.level;
+    if (r == null || r.level != level || r.road != _road.name) return false;
     final cfg = levels.config(r.level);
     final board = SudokuBoard(
       level: r.level,
@@ -759,12 +777,12 @@ class _SudokuScreenState extends State<SudokuScreen> {
       solution: r.solution,
       geometry: r.boardGeometry,
       geometryJson: r.geometry,
-      rating: cfg.fromBank ? levels.bankRating(r.level, shift: sudokuRoadShift(_road)) : null,
+      rating: !juniorGuest && cfg.fromBank ? levels.bankRating(r.level, shift: sudokuRoadShift(_road)) : null,
     );
     setState(() {
       _board = board;
       _resetOutcome();
-      _applySymbols(board, r.level);
+      _applySymbols(board, juniorGuest ? _guestResume!.seed : r.level);
       _failure = null;
       _grid = r.grid;
       _given = r.given;
@@ -804,7 +822,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     });
     if (_answersRevealed) await _revealed.mark(_answerId);
     _reofferIfOut();
-    _recordDeal(board);
+    if (!juniorGuest) _recordDeal(board);
     return true;
   }
 
@@ -816,7 +834,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final step = _fixedSideSize == null ? _sideAttemptStep ?? side.step : 1;
     final size = _sideFieldSize(step);
     final Map<String, Object?>? saved;
-    if (size != null) {
+    if (_guestResume case final guest?) {
+      saved = guest.read();
+    } else if (size != null) {
       final slot = _sizedResume(size);
       _attemptResume = slot;
       saved = await slot.load(preserveInvalid: widget.showLevelSetup);
@@ -900,11 +920,11 @@ class _SudokuScreenState extends State<SudokuScreen> {
   void _dealJunior() {
     final junior = _junior, kids = _kids;
     if (junior == null || kids == null) return;
-    final seed = DateTime.now().millisecondsSinceEpoch; // wall-clock: зерно раздачи
+    final seed = _guestResume?.seed ?? DateTime.now().millisecondsSinceEpoch; // wall-clock: зерно новой личной раздачи малышей
     final board = sudokuDistinctBoard<SudokuBoard>(
       draw: (i) => kids.board(_sideAttemptStep ?? junior.step, seed + i),
       identity: (b) => sudokuAnswerId(b.puzzle, b.solution),
-      reject: _rejectIndependent,
+      reject: _guestResume == null ? _rejectIndependent : (_) => false,
     );
     if (board == null) {
       setState(() { _board = null; _grid = const []; _failure = _noBoards; });
@@ -931,6 +951,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _lifeSpent = false;
       _boughtHints = 0;
     });
+    if (_guestResume != null) _persist();
   }
 
   /// Победа малышей: отчёт с режимом и ступенью, следующая ступень — свой счётчик.
@@ -969,7 +990,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     if (mode != null) {
       final modes = _sideModes, side = _side;
       if (modes == null || side == null) return;
-      final seed = DateTime.now().millisecondsSinceEpoch; // wall-clock: зерно независимой раздачи
+      final seed = _guestResume?.seed ?? DateTime.now().millisecondsSinceEpoch; // wall-clock: зерно новой личной раздачи режима
       final step = _fixedSideSize == null ? _sideAttemptStep ?? side.step : 1;
       final size = _sideFieldSize(step);
       final board = sudokuDistinctBoard<SideBoard>(
@@ -977,7 +998,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
             ? modes.sizedBoard(mode, size, step: step, seed: seed + i)
             : modes.boardFor(mode, step, seed: seed + i),
         identity: (b) => sudokuAnswerId(b.puzzle, b.solution),
-        reject: _rejectIndependent,
+        reject: _guestResume == null ? _rejectIndependent : (_) => false,
       );
       setState(() {
         _sideBoard = board;
@@ -1909,12 +1930,16 @@ class _SudokuScreenState extends State<SudokuScreen> {
   static String _gameTitleKey(String game) {
     if (game.startsWith('/games/cats')) return 'catsTitle';
     final uri = Uri.tryParse(game);
+    if (uri?.path == '/games/sudoku-samurai') return 'samuraiTitle';
+    if (uri?.path == '/games/sudoku-fractal') return 'fractalTitle';
     final mode = uri?.queryParameters['mode'];
     if (uri?.path == '/games/sudoku') {
       return switch (mode) {
         'towers' => 'sudokuTowersTitle',
         'unequal' => 'sudokuUnequalTitle',
         'killer' => 'sudokuModeKiller',
+        'free' => 'sudokuModeFree',
+        'junior' => 'sudokuJuniorTitle',
         _ => 'sdkNextStage',
       };
     }
@@ -2350,7 +2375,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
 
   Future<void> _startSetup() async {
     final levels = _levels;
-    if (_startingFromSetup || levels == null) return;
+    if (_startingFromSetup || _editingTrailSettings || levels == null) return;
     final road = _setupRoad ?? _road;
     final picked = _setupPick;
     setState(() => _startingFromSetup = true);
@@ -2403,6 +2428,26 @@ class _SudokuScreenState extends State<SudokuScreen> {
     });
     if (resumed) return;
     if (mounted) _deal();
+  }
+
+  Future<void> _editTrailSettings() async {
+    final trail = _trailProfile;
+    final roster = trail?.roster;
+    if (trail == null || roster == null || _editingTrailSettings || _startingFromSetup) return;
+    setState(() => _editingTrailSettings = true);
+    try {
+      final next = await showTrailSettings(
+        context, games: roster.games, defaultGames: roster.defaultGames,
+        current: trail.settings ?? TrailProfileScheduleState(),
+        defaultLevelsPerGame: null,
+      );
+      if (next == null || !mounted || !await trail.updateSettings(widget.state, next)) return;
+      if (!mounted) return;
+      _setupPick = null;
+      await _boot();
+    } finally {
+      if (mounted) setState(() => _editingTrailSettings = false);
+    }
   }
 
   String? _sizeRules(SideBoard board) {
@@ -2460,7 +2505,15 @@ class _SudokuScreenState extends State<SudokuScreen> {
       levelMap: false,
       allowPause: false,
       auroraTransparentField: true,
-      startAction: GameStartAction(onTap: _startingFromSetup ? null : _startSetup),
+      hudTrailing: _trailProfile?.canConfigure == true
+          ? IconButton(
+              key: const Key('hub-trail-settings'),
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: L.t('settings'),
+              onPressed: _startingFromSetup || _editingTrailSettings ? null : _editTrailSettings,
+            )
+          : null,
+      startAction: GameStartAction(onTap: _startingFromSetup || _editingTrailSettings ? null : _startSetup),
       field: (context, height) => SingleChildScrollView(
         padding: const EdgeInsets.all(18),
         child: ConstrainedBox(

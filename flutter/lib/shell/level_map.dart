@@ -40,9 +40,9 @@ import 'victory_style.dart';
 final _shownUnlocks = Expando<({int from, int to, int stars})>();
 final _presentingUnlock = Expando<bool>();
 
-/// A victory has three legible beats even on a fast device: see the earned
-/// stars, watch Synapse travel, then see which gem unlocked.
+/// Celebrate on the field, show the result, then animate the unlocked path.
 abstract final class VictoryTrailTiming {
+  static const celebration = Duration(milliseconds: 360);
   static const result = Duration(milliseconds: 1650);
   static const departure = Duration(milliseconds: 700);
   static const walk = Duration(milliseconds: 1150);
@@ -133,13 +133,11 @@ class VictoryLevelTrail extends StatelessWidget {
     super.key,
     required this.played,
     required this.current,
-    required this.stars,
     required this.openMap,
   });
 
   final int played;
   final int current;
-  final int stars;
   final VoidCallback openMap;
 
   @override
@@ -158,17 +156,7 @@ class VictoryLevelTrail extends StatelessWidget {
           children: [
             const Icon(Icons.map_outlined, size: 20),
             Text(L.t('levelMap')),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('$played', style: TextStyle(color: roles.reward)),
-                const SizedBox(width: 4),
-                LevelAwardStars(
-                  earned: stars, color: roles.reward, size: 15,
-                  spacing: 2, showUnfilled: false,
-                ),
-              ],
-            ),
+            Text('$played', style: TextStyle(color: roles.reward)),
             if (current != played) ...[
               const Icon(Icons.chevron_right_rounded, size: 19),
               Text('$current', key: const Key('level-result-map-current')),
@@ -180,8 +168,7 @@ class VictoryLevelTrail extends StatelessWidget {
   }
 }
 
-/// Draw the same award on the result and its map link without relying on the
-/// active font having the Unicode star glyphs (some app fonts don't).
+/// Draw the award without relying on the active font's Unicode star glyphs.
 class LevelAwardStars extends StatelessWidget {
   const LevelAwardStars({
     super.key,

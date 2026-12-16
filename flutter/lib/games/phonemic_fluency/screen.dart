@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -20,6 +21,7 @@ import '../languages/lang_picker.dart';
 import '../languages/learning_course.dart';
 import '../languages/learning_profile.dart';
 import '../languages/learning_setup.dart';
+import '../languages/trail/guest_checkpoint.dart';
 import 'learning_fluency.dart';
 import 'model.dart';
 
@@ -62,6 +64,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
   bool _settingMode = false;
   bool _starting = false;
   bool _settled = false;
+  late final _trail = languageGameCheckpoint(widget.state);
   final _languageDrafts = <bool, String>{};
   String? _runId;
   final _formWrites = <Future<void>>[];
@@ -85,9 +88,9 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
   int _startMs = 0;
   int _remaining = 60;
   int _runPlayed = 1;
-  Timer? _tick;
+  GameTimer? _tick;
 
-  int get _now => (widget.clock ?? () => DateTime.now().millisecondsSinceEpoch)();
+  int get _now => (widget.clock ?? gameNow)();
 
   /// Ключ выбора языка слов — тот же, что у веба (`wordLangKey`): по игре И по профилю.
   String get _wordLangKey => 'psygames_phonemic_fluency_wordlang_${widget.state.activeProfile}';
@@ -97,6 +100,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
   @override
   void initState() {
     super.initState();
+    _input.addListener(_saveTrail);
     _runs = LevelLadder(gameId: 'phonemic_fluency', store: SharedLevelStore(widget.state));
     _practiceRuns = LevelLadder(
       gameId: 'phonemic_fluency_vocabulary',
@@ -108,6 +112,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
 
   @override
   void dispose() {
+    _saveTrail();
     _tick?.cancel();
     _input.dispose();
     unawaited(_answerFeedback.dispose());
@@ -122,7 +127,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
           await loadJsonAsset('assets/vocab/phonemic-fluency.json') as Map,
         );
     final names = await LangNames.load();
-    if (languageLearningPilot && widget.dataOverride == null) {
+    if (languageLearningPilot && widget.dataOverride == null && _trail == null) {
       _fluency = await LearningFluency.load(await loadLearningVocabulary());
       await _learning.loadCourse();
     }
@@ -132,7 +137,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
       _names = names;
       _wordLang = _startingLanguage();
       final d = GamePreset.num('duration', 60);
-      _duration = const [60, 90, 120].contains(d) ? d : 60;
+      _duration = phonemicDurations.contains(d) ? d : phonemicDurations.first;
     });
     if (mounted && GamePreset.autostart) await _start();
   }
@@ -202,8 +207,9 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
       } else {
         final pool = _pool;
         if (pool.isEmpty) return;
+        final random = _trail == null ? _rng : Random(_trail.seed).nextDouble;
         final letter = _autoPick
-            ? pool[(_rng() * pool.length).floor()]
+            ? pool[(random() * pool.length).floor()]
             : (_letter.isNotEmpty ? _letter : pool.first);
         await _saveLanguageDraft();
         if (!mounted) return;
@@ -217,30 +223,57 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
   void _beginRound({String letter = '', FluencyPractice? topic}) {
     _tick?.cancel();
     _input.clear();
-    final start = _now;
+    final prior = _trail?.read();
+    final saved = prior?['letter'] == letter &&
+        prior?['language'] == _wordLang && prior?['duration'] == _duration ? prior : null;
+    final elapsed = saved?['elapsed'];
+    final start = _now - (elapsed is int ? elapsed.clamp(0, _duration * 1000) : 0);
     setState(() {
       _letter = letter;
       _practice = topic;
       _formWrites.clear();
       _said.clear();
-      _remaining = _duration;
+      if (saved?['words'] case final List rows) {
+        final script = _data!.scripts[phonemicScriptFor(_wordLang)]!;
+        for (final row in rows) {
+          if (row case [final String word, final int ts]) {
+            final verdict = phonemicJudge(word, letter, script, _said);
+            _said.add(PhonemicSaid(word, start + ts, verdict.valid, verdict.reason));
+          }
+        }
+      }
+      if (saved?['draft'] case final String text) _input.text = text;
+      _remaining = max(0, _duration - ((_now - start) / 1000).floor());
       _settled = false;
       _runPlayed = _activeRuns.level;
       _startMs = start;
       _phase = PhonemicPhase.playing;
     });
-    _tick = Timer.periodic(const Duration(milliseconds: 200), (t) {
+    if (saved?['lesson'] == true) LessonUsed.mark();
+    _saveTrail();
+    _tick = gameInterval(const Duration(milliseconds: 200), () {
       if (!mounted) {
-        t.cancel();
+        _tick?.cancel();
         return;
       }
       final left = _duration - ((_now - start) / 1000).floor();
       setState(() => _remaining = max(0, left));
       if (left <= 0) {
-        t.cancel();
+        _tick?.cancel();
         _finish();
       }
     });
+  }
+
+  void _saveTrail() {
+    final trail = _trail;
+    if (trail == null || _phase != PhonemicPhase.playing) return;
+    unawaited(trail.save({
+      'letter': _letter, 'language': _wordLang, 'duration': _duration,
+      'elapsed': max(0, _now - _startMs), 'draft': _input.text,
+      'words': [for (final w in _said) [w.word, w.ts - _startMs]],
+      'lesson': LessonUsed.inRound,
+    }));
   }
 
   void _submit() {
@@ -271,6 +304,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
     setState(
       () => _said.add(PhonemicSaid(raw, _now, verdict.valid, verdict.reason)),
     );
+    _saveTrail();
     if (topic != null && verdict.valid && !LessonUsed.inRound) {
       final card = topic.unambiguousCard(raw);
       final lang = _wordLang;
@@ -291,6 +325,8 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
   Future<void> _finish() async {
     final s = phonemicSummary(_said, _startMs, _duration);
     setState(() => _phase = PhonemicPhase.result);
+    await _trail?.clear();
+    if (!mounted) return;
     // `passed` веб не пишет НАМЕРЕННО: провала нет, подход засчитан завершением.
     final practice = _practice;
     final submission = _activeRuns.win(
@@ -663,7 +699,14 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
   /// difficulty. Show the measured words without promising a new level.
   Widget _result(BuildContext context, double h, int valid) => SizedBox(
         height: h,
-        child: LevelResult.adapt(ReportOutcomeAdapter(
+        child: _trail != null
+            ? LevelResult.rankedRound(
+                passed: true, playedLevel: _runPlayed,
+                ladder: _activeRuns, settled: _settled, countedWin: false,
+                score: '${L.t('hud_words')}: $valid',
+                next: _start,
+              )
+            : LevelResult.adapt(ReportOutcomeAdapter(
           title: L.t('done'),
           score: '${L.t('hud_words')}: $valid',
           action: _settled && !GamePreset.isWarmup && !GamePreset.isTransit ? GameResultAction(

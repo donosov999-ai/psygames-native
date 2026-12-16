@@ -14,6 +14,7 @@ import '../../shell/game_shell.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'layout.dart';
 import 'levels.dart';
 import '../../shell/l10n.dart';
@@ -61,6 +62,7 @@ class SamuraiScreen extends StatefulWidget {
 
 class _SamuraiScreenState extends State<SamuraiScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
+  late final TrailCheckpoint? _trail;
   late LevelLadder _ladder;
   SamuraiLevels? _levels;
   SamuraiBoard? _board;
@@ -123,6 +125,7 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
   void initState() {
     super.initState();
     _owned = isSudokuFamilyOwned;
+    _trail = TrailCheckpoint.current(widget.state, host: 'sudoku');
     // Ключ веб-версии — `psygames_sudoku_samurai_level_<профиль>`, отсюда имя игры.
     _ladder = LevelLadder(
       gameId: 'sudoku_samurai',
@@ -151,7 +154,9 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
   }
 
   Future<void> _resumeOrDeal() async {
-    final saved = _owned || _replayLevel != null
+    final saved = _trail != null
+        ? _trail.read()
+        : _owned || _replayLevel != null
         ? null : await _resume.load(preserveInvalid: widget.showLevelSetup);
     if (!mounted) return;
     if (saved == null || !_restore(saved)) _deal();
@@ -219,7 +224,12 @@ class _SamuraiScreenState extends State<SamuraiScreen> {
   /// Записать (или стереть, если партия кончилась). Без ожидания: хранилище общее, а экран
   /// не должен ждать диска между касаниями.
   void _persist() {
-    if (_owned || _replayLevel != null || _board == null || _grid.isEmpty) return;
+    if (_replayLevel != null || _board == null || _grid.isEmpty) return;
+    if (_trail case final trail?) {
+      unawaited(_won || _lost ? trail.clear() : trail.save(_snapshot()));
+      return;
+    }
+    if (_owned) return;
     if (_won || _lost) {
       unawaited(_resume.clear());
       return;

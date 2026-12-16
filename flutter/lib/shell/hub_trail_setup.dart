@@ -20,6 +20,7 @@ class HubTrailSetup extends StatefulWidget {
     this.busy = false,
     this.allowReplay = true,
     this.canReplayAt,
+    this.onTrailSettings,
     this.settings,
     this.status,
   });
@@ -34,6 +35,7 @@ class HubTrailSetup extends StatefulWidget {
   final bool busy;
   final bool allowReplay;
   final bool Function(int)? canReplayAt;
+  final VoidCallback? onTrailSettings;
   final Widget? settings;
   final Widget? status;
 
@@ -79,6 +81,14 @@ class _HubTrailSetupState extends State<HubTrailSetup> {
             icon: Icons.trending_up,
           ),
       ],
+      hudTrailing: widget.onTrailSettings == null
+          ? null
+          : IconButton(
+              key: const Key('hub-trail-settings'),
+              tooltip: L.t('settings'),
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: widget.busy ? null : widget.onTrailSettings,
+            ),
       startAction: selected == null
           ? null
           : GameStartAction(

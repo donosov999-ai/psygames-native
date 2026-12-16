@@ -25,6 +25,8 @@ import '../languages/lang_names.dart';
 import '../languages/learning_course.dart';
 import '../languages/learning_profile.dart';
 import '../languages/learning_setup.dart';
+import '../span_hub/trail_checkpoint.dart';
+import '../span_hub/trail_seed.dart';
 import 'learning_span.dart';
 import 'model.dart';
 
@@ -41,6 +43,7 @@ import 'model.dart';
 ///     пауза приложения останавливает и их, а не только экран;
 ///   · «Показать решение» и разбор до партии — их у веб-экрана не было (8d9be1b7, 45bb6f2a).
 enum LspanPhase { ready, listen, recall, done, revealed, audioFailed }
+enum _AudioStage { lead, word, gap, hold, recall, feedback }
 
 /// Синий градиента веб-экрана (`#4776E6`): им отмечены нажатые слова.
 const _accent = Color(0xFF4776E6);
@@ -93,9 +96,15 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
 
   late LevelLadder _ladder;
   late final double Function() _rng = widget.rng ?? Random().nextDouble;
+  late final _trail = SpanTrailCheckpoint.capture(widget.state);
+  late final _seed = spanTrailSeed();
+  _AudioStage? _stage;
+  int? _stageUntil;
+  int _nextWord = 0;
+  bool _finished = false;
   VoiceLayer? _voice;
   // Supplying a standalone vocabulary keeps the authored exercise available.
-  bool get _study => languageLearningPilot && widget.vocab == null;
+  bool get _study => languageLearningPilot && widget.vocab == null && _trail == null;
   late final _learning = LearningStore(widget.state, now: DateTime.now);
   List<Map<String, String>> _catalog = const [];
   Map<String, String> _roundCards = const {};
@@ -138,6 +147,7 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
 
   @override
   void dispose() {
+    _saveTrail();
     _runId++;
     _timer?.cancel();
     _voice?.cancel();
@@ -179,11 +189,11 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     // Порядок — как в выборе языка веб-экрана (LANGUAGES); язык приложения не учат.
     _langs = [
       for (final code in names.keys)
-        if ((_study || code != _appLang) && have.contains(code)) code,
+        if ((_study || _trail != null || code != _appLang) && have.contains(code)) code,
     ];
     // Шаг зарядки задаёт язык сам; вне шага — сохранённый выбор, если на нём есть словарь.
     final fixedTarget =
-        GamePreset.isPreset ||
+        GamePreset.isPreset || _trail != null ||
         (_study && GamePreset.str('targetLang').isNotEmpty);
     final saved = fixedTarget ? null : widget.state.get(lspanTargetLangKey);
     final wanted = fixedTarget
@@ -223,9 +233,19 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     _holding = false;
     _playbackFailed = false;
     _startedAt = null;
+    _stage = null;
+    _stageUntil = null;
+    _nextWord = 0;
+    _finished = false;
     _playedSpan = null;
     _roundCards = const {};
     _heardWrites.clear();
+  }
+
+  void _restart() {
+    _trail?.clear();
+    setState(_reset);
+    if (_trail != null) unawaited(_start());
   }
 
   Future<void> _start() async {
@@ -267,7 +287,8 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
           (!_study || GamePreset.str('targetLang').isEmpty)) {
         unawaited(widget.state.set(lspanTargetLangKey, target));
       }
-      unawaited(_beginRound());
+      LessonUsed.reset();
+      if (!_restoreTrail()) unawaited(_beginRound());
     } finally {
       _starting = false;
     }
@@ -282,12 +303,148 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
 
   bool _alive(int run) => mounted && run == _runId;
 
+  void _saveTrail() {
+    final g = _game;
+    final slot = _trail;
+    final stage = _stage;
+    if (g == null || slot == null || stage == null || _finished ||
+        _phase == LspanPhase.revealed || _phase == LspanPhase.done) {
+      return;
+    }
+    final now = gameNow();
+    slot.write({
+      'level': g.level, 'language': _target, 'round': g.round,
+      'errors': g.errors, 'grid': g.grid, 'spoken': g.spoken,
+      'picked': g.picked.toList(), 'wrong': g.wrongIdx,
+      'stage': stage.name, 'word': _nextWord,
+      'elapsed': max(0, now - (_startedAt ?? now)),
+      'left': max(0, (_stageUntil ?? now) - now),
+    });
+  }
+
+  bool _restoreTrail() {
+    final g = _game!;
+    final saved = _trail?.read();
+    if (saved == null || saved['language'] != _target || saved['level'] != g.level) {
+      return false;
+    }
+    final spoken = saved['spoken'], grid = saved['grid'], picked = saved['picked'];
+    final wrong = saved['wrong'], round = saved['round'], errors = saved['errors'];
+    final next = saved['word'], elapsed = saved['elapsed'], left = saved['left'];
+    final stage = _AudioStage.values.asNameMap()[saved['stage']];
+    if (stage == null || spoken is! List || grid is! List || picked is! List ||
+        round is! int || errors is! int || next is! int || elapsed is! int || left is! int ||
+        round < 1 || round > lspanRounds || errors < 0 || errors > round ||
+        next < 0 || next > spoken.length ||
+        spoken.length != g.params.span || !spoken.every((word) => word is String) ||
+        grid.isEmpty || !grid.every((word) => word is String) ||
+        grid.toSet().length != grid.length || !grid.toSet().containsAll(spoken) ||
+        picked.length > spoken.length ||
+        (wrong != null && (wrong is! int || wrong < 0 || wrong >= grid.length))) {
+      return false;
+    }
+    for (final (i, index) in picked.indexed) {
+      if (index is! int || index < 0 || index >= grid.length || grid[index] != spoken[i]) {
+        return false;
+      }
+    }
+    if ((stage == _AudioStage.recall && picked.length == spoken.length) ||
+        (stage == _AudioStage.feedback && picked.length < spoken.length && wrong == null)) {
+      return false;
+    }
+    g.deal(spoken.cast<String>(), grid.cast<String>());
+    g.round = round;
+    g.errors = errors;
+    g.picked.addAll(picked.cast<int>());
+    g.wrongIdx = wrong as int?;
+    g.locked = stage == _AudioStage.feedback;
+    _nextWord = next;
+    _startedAt = gameNow() - max(0, elapsed);
+    if (saved['lesson'] == true) LessonUsed.mark();
+    unawaited(_playTrailAudio(++_runId, stage, remaining: max(0, left)));
+    return true;
+  }
+
+  Future<void> _playTrailAudio(
+    int run,
+    _AudioStage stage, {
+    int? remaining,
+  }) async {
+    if (!_alive(run)) return;
+    final g = _game!;
+    _stage = stage;
+    final duration = switch (stage) {
+      _AudioStage.lead => lspanLeadInMs,
+      _AudioStage.gap => g.params.gapMs,
+      _AudioStage.hold => g.params.holdMs,
+      _AudioStage.feedback => g.wrongIdx == null ? lspanAfterWinMs : lspanAfterMissMs,
+      _ => 0,
+    };
+    final ms = remaining?.clamp(0, duration) ?? duration;
+    _stageUntil = gameNow() + ms;
+    setState(() {
+      _phase = stage == _AudioStage.recall || stage == _AudioStage.feedback
+          ? LspanPhase.recall : LspanPhase.listen;
+      _holding = stage == _AudioStage.hold;
+      _spokenIdx = stage == _AudioStage.word ? _nextWord + 1 : _nextWord;
+    });
+    _saveTrail();
+    if (stage == _AudioStage.recall) return;
+    if (ms > 0) await _wait(ms);
+    if (!_alive(run)) return;
+    switch (stage) {
+      case _AudioStage.lead:
+        _startedAt = gameNow();
+        await _playTrailAudio(run, _AudioStage.word);
+      case _AudioStage.word:
+        if (_nextWord >= g.spoken.length) {
+          await _playTrailAudio(run, _AudioStage.hold);
+          return;
+        }
+        final ok = await _voice!.speak(
+          g.spoken[_nextWord], _target, stillCurrent: () => _alive(run),
+        );
+        if (!_alive(run)) return;
+        if (!ok) {
+          setState(() => _phase = LspanPhase.audioFailed);
+          return;
+        }
+        _nextWord++;
+        await _playTrailAudio(run, _AudioStage.gap);
+      case _AudioStage.gap:
+        await _playTrailAudio(run,
+            _nextWord < g.spoken.length ? _AudioStage.word : _AudioStage.hold);
+      case _AudioStage.hold:
+        await _playTrailAudio(run, _AudioStage.recall);
+      case _AudioStage.feedback:
+        if (g.lastRound) {
+          await _finish();
+        } else {
+          g.round++;
+          await _beginRound();
+        }
+      case _AudioStage.recall:
+        break;
+    }
+  }
+
   Future<void> _beginRound() async {
     final g = _game!;
     final run = ++_runId;
     // Ось 7 — доля похожих отвлекающих; в шаге зарядки её нет, как в вебе.
     final share = GamePreset.isPreset ? 0.0 : g.params.similarShare;
-    if (_study) {
+    if (_trail != null) {
+      final deal = lspanDealRound(
+        _pool, const [], g.params.span, share,
+        Random(_seed! ^ (g.round * 131)).nextDouble,
+      );
+      g.deal(deal.spoken, deal.grid);
+      _nextWord = 0;
+      await _playTrailAudio(
+        run, g.round == 1 ? _AudioStage.lead : _AudioStage.word,
+      );
+      return;
+    } else if (_study) {
       final deal = dealLearningSpan(
         vocabulary: _catalog,
         store: _learning,
@@ -394,6 +551,14 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
       _answerFeedback.show('answer', right ? 'answer' : null, right: right),
     );
     setState(() {});
+    if (_trail != null) {
+      if (r == LspanTap.progress) {
+        _saveTrail();
+      } else {
+        unawaited(_playTrailAudio(_runId, _AudioStage.feedback));
+      }
+      return;
+    }
     if (r == LspanTap.progress) return;
     _timer = gameTimeout(
       Duration(
@@ -416,6 +581,8 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
   Future<void> _finish() async {
     final g = _game!;
     final seconds = ((gameNow() - (_startedAt ?? gameNow())) / 1000).round();
+    _finished = true;
+    _trail?.clear();
     _runId++;
     // Метки и details — как пишет веб-экран (`saveSession` в listening-span.tsx).
     final span = _playedSpan ?? g.params.span;
@@ -469,6 +636,7 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
     _runId++;
     _timer?.cancel();
     _voice?.cancel();
+    _trail?.clear();
     setState(() => _phase = LspanPhase.revealed);
   }
 
@@ -563,7 +731,9 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   key: const Key('lspan-audio-retry'),
-                  onPressed: () => _playRound(++_runId),
+                  onPressed: () => _trail == null
+                      ? _playRound(++_runId)
+                      : _playTrailAudio(++_runId, _AudioStage.word),
                   icon: const Icon(Icons.replay),
                   label: Text(L.t('retry')),
                 ),
@@ -610,7 +780,7 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
             inPause: true,
             icon: Icons.refresh,
             label: L.t('restart'),
-            onPressed: () => setState(_reset),
+            onPressed: _restart,
           ),
         ],
       ),
@@ -620,7 +790,7 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
               padding: const EdgeInsets.all(12),
               child: FilledButton.icon(
                 key: const Key('lspan-again'),
-                onPressed: () => setState(_reset),
+                onPressed: _restart,
                 icon: const Icon(Icons.arrow_forward),
                 label: Text(L.t('retry')),
               ),
@@ -630,7 +800,7 @@ class _ListeningSpanScreenState extends State<ListeningSpanScreen> {
         PauseAction(
           label: L.t('restart'),
           icon: Icons.refresh,
-          onPressed: () => setState(_reset),
+          onPressed: _restart,
         ),
       ],
     );

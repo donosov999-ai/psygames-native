@@ -48,6 +48,14 @@ import 'undead_glyph.dart';
 import 'zoom.dart';
 import 'board_surface.dart';
 
+// These engines draw a decorative apron beyond a fixed playing area.
+// Keep this opt-in: in other puzzles the outer area may contain live controls
+// or pieces that have not yet appeared in the first frame.
+const _tightBoardModes = {
+  'Map', 'Inertia', 'Flip', 'Fifteen', 'Net', 'Slant',
+  'Pearl', 'Loopy', 'Galaxies', 'Slide', 'Solo', 'Keen',
+};
+
 /// ГОЛОВОЛОМКИ ТЭТХЭМА на общем каркасе: один экран на все режимы.
 ///
 /// 🔴 ДВИЖОК ЧУЖОЙ И ОСТАЁТСЯ ЧУЖИМ. Доску считает C-движок автора (`engine.dart`,
@@ -122,6 +130,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   Map<PuzzlePiece, ui.Image> _sprites = const {};
   Map<int, PuzzleSpriteStamp> _spriteStamps = const {};
   Rect? _viewport;
+  SlideArt? _slideArt;
+  SokobanArt? _sokobanArt;
   List<List<int>> _palette = const [];
   ({int w, int h}) _size = (w: 0, h: 0);
   String _status = '';
@@ -195,7 +205,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   Future<void> _boot() async {
     await _prepareMode();
     if (!mounted || _failure != null) return;
-    if (_mode.engineName == 'Tents' || _mode.engineName == 'Undead') {
+    if (const {'Tents', 'Undead', 'Slide', 'Sokoban'}.contains(_mode.engineName)) {
       unawaited(_loadSprites());
     }
     try {
@@ -247,7 +257,16 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final fixed = widget.fixedTask;
     if (fixed != null && GamePreset.isTransit) {
       final id = base64Url.encode(utf8.encode(fixed.id)).replaceAll('=', '');
-      _resume = ResumeStore(widget.state, 'puzzles_spatial_$id', 1, profile: _profile);
+      final storageScope = switch (GamePreset.str('ladderGame')) {
+        'search_hub_trail' => 'search',
+        'counting_hub_trail' => 'counting',
+        'chess_hub_trail' => 'chess',
+        'sorting_hub_trail' => 'sorting',
+        _ => 'spatial',
+      };
+      _resume = ResumeStore(
+        widget.state, 'puzzles_${storageScope}_$id', 1, profile: _profile,
+      );
     } else if (!GamePreset.isWarmup && !GamePreset.isTransit && widget.seed == null) {
       _resume = ResumeStore(widget.state, 'puzzles_native_$_progressKey', 1, profile: _profile);
     } else {
@@ -558,9 +577,20 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     setState(() {
       _frame = frame;
       _spriteStamps = puzzleSpriteStamps(frame, _mode.engineName);
-      // Rectangles has a decorative ¾-tile C border on each side. Trim that
-      // whitespace once, keeping the outer grid and the same hit transform.
-      if (const {'Undead', 'Dominosa', 'Rectangles'}.contains(_mode.engineName)) {
+      final mode = _mode.engineName;
+      // Lock the viewport for the deal, not each move. Painting, pointer
+      // coordinates, zoom and the solved preview use the same transform.
+      if (mode == 'Slide') {
+        _slideArt = _solverUsed ? null : SlideArt.parse(frame, _size);
+        // The native gesture transform and the custom paint use one crop.
+        _viewport = _slideArt?.viewport ?? _viewport ??
+            puzzleInkBounds(frame, _size, padding: 1);
+      } else if (mode == 'Sokoban') {
+        _sokobanArt = SokobanArt.parse(frame, _size);
+        _viewport = _sokobanArt?.viewport ?? _viewport;
+      } else if (_tightBoardModes.contains(mode)) {
+        _viewport ??= puzzleInkBounds(frame, _size, padding: 1);
+      } else if (const {'Undead', 'Dominosa', 'Rectangles'}.contains(mode)) {
         _viewport ??= puzzleInkBounds(frame, _size);
       }
       _status = engine.statusText;
@@ -1012,8 +1042,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
              * СОВПАДАЕТ с вписанным холстом, и пустых полей нет ни с одной
              * стороны.
              */
-            final boxW = c.maxWidth - 8;
-            final boxH = height - 8 - (rotateUnderBoard ? rotationRowHeight : 0);
+            final sideInset = _slideArt == null && _sokobanArt == null ? 4.0 : 2.0;
+            final boxW = c.maxWidth - 2 * sideInset;
+            final availableHeight = c.hasBoundedHeight && c.maxHeight < height
+                ? c.maxHeight
+                : height;
+            final boxH = availableHeight - 8 - (rotateUnderBoard ? rotationRowHeight : 0);
             final ew = _size.w, eh = _size.h;
             final compactClues = _mode.engineName == 'Pattern';
             final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
@@ -1067,6 +1101,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
                             palette: _palette,
                             sprites: _sprites,
                             spriteStamps: _spriteStamps,
+                            slideArt: _slideArt,
+                            sokobanArt: _sokobanArt,
                             surfaceColours: surface,
                             numberedTileMode: _numberedTileMode,
                             numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),

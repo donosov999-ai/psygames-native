@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "phonemic-fluency/letter/60s",
+      "route": "/games/phonemic-fluency?pfMode=letter&duration=60",
+      "gameLevel": 1
+    },
+    {
+      "id": "story-recall/standard/l1",
+      "route": "/games/story-recall",
+      "gameLevel": 1
+    },
+    {
+      "id": "phonemic-fluency/letter/90s",
+      "route": "/games/phonemic-fluency?pfMode=letter&duration=90",
+      "gameLevel": 2
+    },
+    {
+      "id": "story-recall/standard/l2",
+      "route": "/games/story-recall",
+      "gameLevel": 2
+    },
+    {
+      "id": "phonemic-fluency/letter/120s",
+      "route": "/games/phonemic-fluency?pfMode=letter&duration=120",
+      "gameLevel": 3
+    },
+    {
+      "id": "story-recall/standard/l3",
+      "route": "/games/story-recall",
+      "gameLevel": 3
+    },
+    {
+      "id": "story-recall/standard/l4",
+      "route": "/games/story-recall",
+      "gameLevel": 4
+    },
+    {
+      "id": "story-recall/standard/l5",
+      "route": "/games/story-recall",
+      "gameLevel": 5
+    },
+    {
+      "id": "story-recall/standard/l6",
+      "route": "/games/story-recall",
+      "gameLevel": 6
+    },
+    {
+      "id": "story-recall/standard/l7",
+      "route": "/games/story-recall",
+      "gameLevel": 7
+    },
+    {
+      "id": "story-recall/standard/l8",
+      "route": "/games/story-recall",
+      "gameLevel": 8
+    },
+    {
+      "id": "story-recall/standard/l9",
+      "route": "/games/story-recall",
+      "gameLevel": 9
+    },
+    {
+      "id": "story-recall/standard/l10",
+      "route": "/games/story-recall",
+      "gameLevel": 10
+    },
+    {
+      "id": "story-recall/standard/l11",
+      "route": "/games/story-recall",
+      "gameLevel": 11
+    },
+    {
+      "id": "story-recall/standard/l12",
+      "route": "/games/story-recall",
+      "gameLevel": 12
+    },
+    {
+      "id": "story-recall/standard/l13",
+      "route": "/games/story-recall",
+      "gameLevel": 13
+    },
+    {
+      "id": "story-recall/standard/l14",
+      "route": "/games/story-recall",
+      "gameLevel": 14
+    },
+    {
+      "id": "story-recall/standard/l15",
+      "route": "/games/story-recall",
+      "gameLevel": 15
+    }
+  ]
+}

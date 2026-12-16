@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -129,6 +131,107 @@ void main() {
       );
       expect(painter().viewport, viewport);
       expect(t.getRect(board), box);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final mode in [
+    'Map',
+    'Inertia',
+    'Flip',
+    'Fifteen',
+    'Net',
+    'Slant',
+    'Pearl',
+    'Loopy',
+    'Galaxies',
+    'Slide',
+    'Solo',
+    'Keen',
+  ]) {
+    testWidgets('$mode fills the phone width with the actual board', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final state = await SharedState.open();
+      final board = find.byKey(const Key('board'));
+      await t.runAsync(() async {
+        await t.pumpWidget(
+          MaterialApp(
+            theme: appShellTheme(
+              state,
+              brightness: Brightness.light,
+              templateOverride: UiTemplate.aurora,
+            ),
+            home: PuzzlesScreen(
+              state: state,
+              mode: mode,
+              libraryPath: library,
+              seed: 20261129,
+            ),
+          ),
+        );
+        for (var i = 0; i < 60 && board.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await t.pump(const Duration(milliseconds: 16));
+        }
+      });
+      await t.pumpAndSettle();
+      expect(board, findsOneWidget);
+      PuzzlePainter painter() =>
+          t
+                  .widget<CustomPaint>(
+                    find
+                        .descendant(
+                          of: board,
+                          matching: find.byType(CustomPaint),
+                        )
+                        .first,
+                  )
+                  .painter!
+              as PuzzlePainter;
+      final viewport = painter().viewport!;
+      expect(viewport.width, lessThan(painter().engineSize.w));
+
+      for (final size in [const Size(390, 844), const Size(320, 640)]) {
+        t.view.physicalSize = size;
+        await t.pumpAndSettle();
+        final paint = painter();
+        final field = t.getRect(find.byKey(const Key('game-field')));
+        final box = t.getRect(board);
+        expect(paint.viewport, viewport);
+        final fit = PuzzleViewport.fit(box.size, paint.engineSize, viewport);
+        final old = PuzzleViewport.fit(
+          Size(field.width - 8, field.height - 8),
+          paint.engineSize,
+        );
+        expect(fit.scale, greaterThan(old.scale * 1.03));
+        expect(box.width, closeTo(field.width - (mode == 'Slide' ? 4 : 8), 1));
+        final ink = puzzleInkBounds(paint.frame, paint.engineSize, padding: 0)!;
+        final left = box.left + fit.origin.dx + ink.left * fit.scale;
+        final right = box.left + fit.origin.dx + ink.right * fit.scale;
+        expect(left - field.left, lessThan(10));
+        expect(field.right - right, lessThan(10));
+        for (final spot in [
+          Offset(
+            viewport.center.dx.floorToDouble(),
+            viewport.center.dy.floorToDouble(),
+          ),
+          Offset(
+            viewport.left.ceilToDouble() + 2,
+            viewport.top.ceilToDouble() + 2,
+          ),
+        ]) {
+          final hit = toEngine(
+            fit.origin + spot * fit.scale,
+            box.size,
+            paint.engineSize,
+            viewport: viewport,
+          );
+          expect(hit, (x: spot.dx.round(), y: spot.dy.round()));
+        }
+      }
       expect(t.takeException(), isNull);
     });
   }

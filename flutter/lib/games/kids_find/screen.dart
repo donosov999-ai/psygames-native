@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/design_template.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_preset.dart';
@@ -17,6 +18,7 @@ import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
+import '../../shell/trail/seeded_random.dart';
 import 'model.dart';
 
 /// ЭКРАН «НАЙДИ ДРУГУЮ» — развилка «Поиск глазами», движок MindLab `kids/find.py`.
@@ -39,7 +41,8 @@ class KidsFindScreen extends StatefulWidget {
 
 enum _Phase { playing, right, settling, result }
 
-class _KidsFindScreenState extends State<KidsFindScreen> {
+class _KidsFindScreenState extends State<KidsFindScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<KidsFindScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late final LevelLadder _ladder;
   late final math.Random _rnd;
@@ -61,6 +64,7 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _rnd = math.Random(widget.seed);
     _ladder = LevelLadder(gameId: 'kids_find', store: SharedLevelStore(widget.state));
     _boot();
@@ -71,19 +75,20 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
     if (!mounted) return;
     setState(() {
       _ready = true;
-      if (!showPersonalGameHome(true)) _newLevel();
+      if (!showPersonalGameHome(true)) _newLevel(restoreTrail: true);
     });
   }
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _tick?.cancel();
     _next?.cancel();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
 
-  void _newLevel() {
+  void _newLevel({bool restoreTrail = false}) {
     _attempt += 1;
     _answerFeedback.clear();
     _ladder.startIndependentAttempt();
@@ -93,7 +98,11 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
     _won = false;
     _countedWin = false;
     _startedMs = gameNow();
-    _deal();
+    if (restoreTrail && _restoreTrail()) {
+      saveAuthoredAttempt();
+    } else {
+      _deal();
+    }
   }
 
   void _restart({bool play = false, int? level}) {
@@ -120,24 +129,100 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
   void _deal() {
     _tick?.cancel();
     _next?.cancel();
-    _board = FindBoard.deal(_levelNo, _rnd);
+    _board = _boardAt(_boardNo);
     _phase = _Phase.playing;
     _wrongAt = null;
     final seconds = findLevelFor(_levelNo).seconds;
     _left = seconds;
-    if (seconds != null) {
-      _tick = gameInterval(const Duration(milliseconds: 100), () {
+    if (seconds != null) _armTick(100);
+    saveAuthoredAttempt();
+  }
+
+  FindBoard _boardAt(int index) {
+    final task = authoredTaskId;
+    return FindBoard.deal(
+      _levelNo,
+      task == null ? _rnd : TrailSeededRandom('$task/board/$index'),
+    );
+  }
+
+  void _armTick(int delayMs) {
+    void tick() {
+      if (!mounted || _phase != _Phase.playing) return;
+      final left = (_left! - 0.1).clamp(0.0, 999.0);
+      setState(() => _left = left);
+      if (left <= 1e-9) {
+        unawaited(_answerFeedback.show('answer', null, right: false));
+        _errors += 1;
+        _advance();
+      }
+    }
+    const period = Duration(milliseconds: 100);
+    if (delayMs == 100) {
+      _tick = gameInterval(period, tick);
+    } else {
+      _tick = gameTimeout(Duration(milliseconds: delayMs), () {
         if (!mounted || _phase != _Phase.playing) return;
-        final left = (_left! - 0.1).clamp(0.0, 999.0);
-        setState(() => _left = left);
-        if (left <= 1e-9) {
-          // Не успел — доска засчитана ошибкой.
-          unawaited(_answerFeedback.show('answer', null, right: false));
-          _errors += 1;
-          _advance();
+        final board = _board;
+        tick();
+        if (_phase == _Phase.playing && identical(board, _board)) {
+          _tick = gameInterval(period, tick);
         }
       });
     }
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() {
+    if (_board == null || (_phase != _Phase.playing && _phase != _Phase.right)) {
+      return null;
+    }
+    return {
+      'v': 1,
+      'level': _levelNo,
+      'board': _boardNo,
+      'errors': _errors,
+      'phase': _phase.name,
+      'elapsedMs': gameNow() - _startedMs,
+      'left': _left,
+      'delayMs': (_phase == _Phase.right ? _next : _tick)?.remainingMs,
+    };
+  }
+
+  bool _restoreTrail() {
+    final saved = savedAuthoredAttempt;
+    if (saved?['v'] != 1 || saved?['level'] != _levelNo) return false;
+    final board = saved?['board'];
+    final errors = saved?['errors'];
+    final elapsed = saved?['elapsedMs'];
+    final phase = _Phase.values.asNameMap()[saved?['phase']];
+    final left = saved?['left'];
+    final delay = saved?['delayMs'];
+    final seconds = findLevelFor(_levelNo).seconds;
+    if (board is! int || board < 0 || board >= findBoards ||
+        errors is! int || errors < 0 ||
+        elapsed is! int || elapsed < 0 ||
+        (phase != _Phase.playing && phase != _Phase.right) ||
+        (seconds == null && left != null) ||
+        (seconds != null && (left is! num || !left.isFinite || left <= 0 || left > seconds)) ||
+        (delay != null && (delay is! int || delay < 0 || delay > (phase == _Phase.right ? 450 : 100)))) {
+      return false;
+    }
+    _tick?.cancel();
+    _next?.cancel();
+    _boardNo = board;
+    _board = _boardAt(board);
+    _errors = errors;
+    _startedMs -= elapsed;
+    _wrongAt = null;
+    _left = (left as num?)?.toDouble();
+    _phase = phase!;
+    if (_phase == _Phase.right) {
+      _next = gameTimeout(Duration(milliseconds: delay as int? ?? 450), _advance);
+    } else if (seconds != null) {
+      _armTick(delay as int? ?? 100);
+    }
+    return true;
   }
 
   void _tap(int i) {
@@ -159,6 +244,7 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
         if (mounted && _phase == _Phase.playing) setState(() => _wrongAt = null);
       });
     }
+    saveAuthoredAttempt();
   }
 
   Future<void> _advance() async {
@@ -184,6 +270,7 @@ class _KidsFindScreenState extends State<KidsFindScreen> {
     final score = math.max(0, (findBoards - _errors) * 100);
     final attempt = _attempt;
     setState(() => _phase = _Phase.settling);
+    clearAuthoredAttempt();
     var counted = false;
     if (passed) {
       counted = await _ladder.win(score: score, timeSeconds: seconds, errors: _errors, details: details);

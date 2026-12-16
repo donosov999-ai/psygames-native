@@ -10,14 +10,19 @@ import 'trail_checkpoint.dart';
 /// The game validates and interprets its own snapshot.
 mixin AuthoredAttempt<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
   TrailCheckpoint? _checkpoint;
+  String? _authoredTaskId;
 
   bool get hasAuthoredAttempt => _checkpoint != null;
+  String? get authoredTaskId => _authoredTaskId;
 
   void watchAuthoredAttempt(SharedState state) {
     final host = GamePreset.str('ladderGame');
     if (!host.endsWith('_hub_trail')) return;
     _checkpoint = TrailCheckpoint.current(state, host: host);
-    if (_checkpoint != null) WidgetsBinding.instance.addObserver(this);
+    if (_checkpoint != null) {
+      _authoredTaskId = GamePreset.str('trailTask');
+      WidgetsBinding.instance.addObserver(this);
+    }
   }
 
   Map<String, Object?>? get savedAuthoredAttempt => _checkpoint?.read();
@@ -54,5 +59,6 @@ mixin AuthoredAttempt<T extends StatefulWidget> on State<T>, WidgetsBindingObser
     saveAuthoredAttempt();
     if (_checkpoint != null) WidgetsBinding.instance.removeObserver(this);
     _checkpoint = null;
+    _authoredTaskId = null;
   }
 }

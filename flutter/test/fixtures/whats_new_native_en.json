@@ -7,6 +7,15 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.75.1",
+   "date": "2026-12-16",
+   "items": [
+    "Choose which games appear in each hub trail and how often they switch. Your current challenge stays where it is.",
+    "The celebration, result screen and the cat’s walk to the next level are now separate stages.",
+    "Logic puzzles make better use of screen space, and Klotski and Sokoban have new boards."
+   ]
+  },
+  {
    "version": "v2.75.0",
    "date": "2026-12-15",
    "items": [

@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
+import 'package:psygames_flutter/games/chinese_tones/model.dart';
+import 'package:psygames_flutter/games/chinese_tones/screen.dart';
+import 'package:psygames_flutter/games/dictation/screen.dart';
 import 'package:psygames_flutter/games/faces_names/model.dart';
 import 'package:psygames_flutter/games/languages/trail/progress.dart';
 import 'package:psygames_flutter/games/languages/trail/screen.dart';
@@ -13,17 +17,25 @@ import 'package:psygames_flutter/games/pause/breath_cues.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/model.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
+import 'package:psygames_flutter/games/pseudoword_echo/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/core.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/tones.dart';
+import 'package:psygames_flutter/games/rmet/model.dart';
+import 'package:psygames_flutter/games/rmet/screen.dart';
+import 'package:psygames_flutter/games/vocab_srs/typing.dart';
+import 'package:psygames_flutter/games/word_pairs/screen.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_checkpoint.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -272,6 +284,151 @@ void main() {
     await t.pump(const Duration(milliseconds: 350));
   }
 
+  testWidgets('Hearing settings play and restore all three added native games', (
+    t,
+  ) async {
+    const kind = HubTrailKind.hearing;
+    const tones = 'chinese-tones/regular/l1';
+    const echo = 'pseudoword-echo/regular/l1';
+    const dictation = 'dictation/regular/l1';
+    const input = Key('dict-input');
+    final personal = {'chinese_tones': '6', 'pseudoword_echo': '8', 'dictation': '4'};
+    for (final entry in personal.entries) {
+      await state.set(SharedState.levelKey(entry.key, 'nzt48'), entry.value);
+    }
+    final backend = _VoiceRecorder();
+    final voice = VoiceLayer(backend: backend, soundOn: () => true);
+    LevelTransition.resolve = (route) => switch (Uri.parse(route).path) {
+      '/games/chinese-tones' => (s) => ChineseTonesScreen(state: s, voice: voice),
+      '/games/pseudoword-echo' => (s) => PseudowordEchoScreen(state: s, voice: voice),
+      '/games/dictation' => (s) => DictationScreen(state: s, voice: voice, keyboard: false),
+      _ => HybridApp.native[HybridApp.routeOf(route)],
+    };
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+    final key = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: key, home: const Scaffold()));
+    final nav = key.currentState!;
+    await _openPinnedCard(t, nav, state, '/games/hearing-hub', kind);
+    await _tap(t, 'hub-trail-settings');
+    await t.pumpAndSettle();
+    for (final slug in ['phoneme-pairs', 'chinese-tones', 'pseudoword-echo', 'dictation', 'rhythm-pitch']) {
+      final option = find.byKey(ValueKey('trail-settings-game-/games/$slug'));
+      await t.ensureVisible(option);
+      expect(t.widget<CheckboxListTile>(option).value, isTrue);
+      if (slug == 'phoneme-pairs' || slug == 'rhythm-pitch') {
+        await t.tap(option);
+        await t.pump();
+        expect(t.widget<CheckboxListTile>(option).value, isFalse);
+      }
+    }
+    await _tap(t, 'trail-settings-apply');
+    await t.pumpAndSettle();
+    expect(
+      TrailProfileScheduleStore(state, hub: kind.host).read('nzt48')?.selectedGames,
+      ['/games/chinese-tones', '/games/pseudoword-echo', '/games/dictation'],
+    );
+    TrailCheckpoint slot(String id) =>
+        TrailCheckpoint.forTask(state, profile: 'nzt48', host: kind.host, id: id);
+    Future<void> start() async {
+      await _tap(t, 'authored-trail-start');
+      await t.pump(const Duration(milliseconds: 380));
+    }
+    Future<void> resume() async {
+      nav.pop();
+      await t.pumpAndSettle();
+      await start();
+    }
+
+    final bank = zhBankFromJson(
+      jsonDecode(File('assets/vocab/zh-tone-bank.json').readAsStringSync()) as Map,
+    );
+    Future<void> answerTone() async {
+      await _ready(t, find.byWidgetPredicate(
+        (w) => w is FilledButton && w.key == const Key('ct-option-0') &&
+            w.onPressed != null,
+      ));
+      final tone = bank.entries.firstWhere(
+        (row) => row.value.any((syllable) => syllable.zh == backend.words.last),
+      ).key;
+      await _tap(t, 'ct-option-${tone - 1}');
+      await t.pump(const Duration(milliseconds: 1200));
+    }
+    await start();
+    expect(GamePreset.str('trailTask'), tones);
+    await answerTone();
+    expect(slot(tones).read()?['hits'], 1);
+    await _ready(t, find.byKey(const Key('ct-option-0')));
+    await t.pump(const Duration(milliseconds: 500));
+    final secondTone = backend.words.last;
+    await resume();
+    for (var trial = 1; trial < 8; trial++) {
+      if (trial == 1) {
+        await _ready(t, find.byKey(const Key('ct-option-0')));
+        await t.pump(const Duration(milliseconds: 500));
+        expect(backend.words.last, secondTone);
+      }
+      await answerTone();
+    }
+    await _checkOutcome(t, true);
+    await _showJourney(t);
+    expect(GamePreset.str('trailTask'), echo);
+    Future<void> answerEcho() async {
+      await _ready(t, find.byWidgetPredicate(
+        (w) => backend.words.isNotEmpty && w is FilledButton &&
+            w.key == ValueKey('echo-option-${backend.words.last}') &&
+            w.onPressed != null,
+      ));
+      await _tap(t, 'echo-option-${backend.words.last}');
+      await t.pump(const Duration(milliseconds: 700));
+    }
+    await answerEcho();
+    expect(slot(echo).read()?['hits'], 1);
+    await resume();
+    for (var trial = 1; trial < 8; trial++) {
+      await answerEcho();
+    }
+    await _checkOutcome(t, true);
+    await _showJourney(t);
+    expect(GamePreset.str('trailTask'), dictation);
+    Future<void> type(String letters) async {
+      for (final ch in letters.split('')) {
+        await t.enterText(find.byKey(input), '\u200b$ch');
+        await t.pump();
+      }
+    }
+    String heard() => backend.words.last
+        .split('').where((ch) => !isPunct(ch)).join().trimLeft();
+    await _ready(t, find.byKey(input));
+    final firstPhrase = heard();
+    await type(firstPhrase.substring(0, 3));
+    final saved = slot(dictation).read();
+    expect(saved?['cursor'], greaterThanOrEqualTo(3));
+    await resume();
+    await _ready(t, find.byKey(input));
+    expect(heard(), firstPhrase);
+    expect(slot(dictation).read()?['cursor'], saved?['cursor']);
+    await type(firstPhrase.substring(3));
+    for (var phrase = 1; phrase < 4; phrase++) {
+      await _ready(t, find.byKey(input));
+      await type(heard());
+    }
+    await _checkOutcome(t, true);
+    await _showJourney(t);
+    expect(GamePreset.str('trailTask'), 'chinese-tones/regular/l2');
+    expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host).keys,
+        [tones, echo, dictation]);
+    for (final entry in personal.entries) {
+      expect(state.get(SharedState.levelKey(entry.key, 'nzt48')), entry.value);
+    }
+    for (final id in [tones, echo, dictation]) {
+      expect(slot(id).read(), isNull);
+    }
+    nav.pop();
+    await t.pumpAndSettle();
+  });
+
   testWidgets('Mnemonics plays faces, walks the cat and starts Memory Palace', (
     t,
   ) async {
@@ -308,6 +465,188 @@ void main() {
     Navigator.of(t.element(palace)).pop();
     await t.pumpAndSettle();
     expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current, 2);
+  });
+
+  testWidgets('Mnemonics native emotion and word guests resume and win', (t) async {
+    const kind = HubTrailKind.mnemonics;
+    await TrailProfileScheduleStore(state, hub: kind.host).save(
+      'nzt48',
+      TrailProfileScheduleState(selectedGames: ['/games/rmet', '/games/word-pairs']),
+    );
+    const emotionId = 'mnemonics-native/v1/rmet/1-54001';
+    const wordsId = 'mnemonics-native/v1/word-pairs/1-54101';
+    TrailCheckpoint checkpoint(String id) => TrailCheckpoint.forTask(
+      state, profile: 'nzt48', host: kind.host, id: id,
+    );
+    Future<void> reopen(Finder screen) async {
+      Navigator.of(t.element(screen)).pop();
+      await t.pumpAndSettle();
+      await _ready(t, find.byKey(_start));
+      await t.tap(find.byKey(_start));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 350));
+    }
+    await enter(t, kind);
+    final emotion = find.byType(RmetScreen);
+    final words = find.byType(WordPairsScreen);
+    final library = RmetContent.fromJsonString(File('assets/rmet.json').readAsStringSync());
+    final trial = RmetSession.start(library, L.locale == 'ru' ? 'ru' : 'en', 9, seed: 54001);
+    Finder correct() => find.byKey(ValueKey('rmet-option-${trial.current.correctFor(trial.locale)}'));
+    await _ready(t, correct());
+    expect(GamePreset.str('trailTask'), emotionId);
+    await t.tap(correct());
+    await t.pump();
+    await _ready(t, find.byKey(const Key('rmet-correct')));
+    expect((checkpoint(emotionId).read()!['answers'] as List), hasLength(1));
+    await reopen(emotion);
+    await _ready(t, find.byKey(const Key('rmet-correct')));
+    await _tap(t, 'rmet-next');
+    trial.answer(trial.current.correctFor(trial.locale), 0);
+    trial.next();
+    while (!trial.finished) {
+      await _ready(t, correct());
+      await t.tap(correct());
+      await t.pump();
+      await _tap(t, 'rmet-next');
+      trial.answer(trial.current.correctFor(trial.locale), 0);
+      trial.next();
+    }
+    await _checkOutcome(t, true);
+    await _showJourney(t);
+    await _ready(t, words);
+    await _ready(t, find.byKey(const Key('wp-check')));
+    expect(GamePreset.str('trailTask'), wordsId);
+    final initial = checkpoint(wordsId).read()!;
+    final pairs = initial['pairs'] as List;
+    final right = initial['right'] as List;
+    await _tap(t, 'wp-check');
+    await _tap(t, 'wp-left-0');
+    await _tap(t, 'wp-right-${pairs.first[1]}');
+    await _tap(t, 'wp-left-1');
+    expect(checkpoint(wordsId).read()!['matched'], [0]);
+    await reopen(words);
+    await _ready(t, find.byKey(const Key('wp-left-1')));
+    expect(checkpoint(wordsId).read()!['right'], right);
+    expect(checkpoint(wordsId).read()!['matched'], [0]);
+    expect(checkpoint(wordsId).read()!['selectedLeft'], 1);
+    await _tap(t, 'wp-right-${pairs[1][1]}');
+    for (var index = 2; index < pairs.length; index++) {
+      await _tap(t, 'wp-left-$index');
+      await _tap(t, 'wp-right-${pairs[index][1]}');
+    }
+    await _checkOutcome(t, true);
+    await _showJourney(t);
+    await _ready(t, emotion);
+    expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host).keys, [emotionId, wordsId]);
+    expect(checkpoint(emotionId).read(), isNull);
+    expect(checkpoint(wordsId).read(), isNull);
+    expect(state.get(SharedState.levelKey('word_pairs', 'nzt48')), isNull);
+    expect(state.get(SharedState.levelKey('rmet', 'nzt48')), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Relaxation settings replan future tasks, not the active task', (
+    t,
+  ) async {
+    const kind = HubTrailKind.relaxation;
+    rootBundle.evict('packages/practice_kit/assets/practices.json');
+    rootBundle.evict('assets/pause/copy.json');
+    final engine = await t.runAsync(loadPauseCatalog);
+    final copy = await t.runAsync(loadPauseCopy);
+    var now = 0;
+    final fallback = LevelTransition.resolve;
+    LevelTransition.resolve = (route) {
+      final flavor = switch (Uri.parse(route).path) {
+        '/games/eye-gym' => PauseFlavor.eyeGym,
+        '/games/pause' => PauseFlavor.hub,
+        _ => null,
+      };
+      if (flavor == null) return fallback(route);
+      return (s) => PauseScreen(
+        state: s,
+        flavor: flavor,
+        engine: engine,
+        copy: copy,
+        clock: () => now,
+        breathSound: _BreathRecorder(),
+      );
+    };
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+    final navigator = GlobalKey<NavigatorState>();
+    await t.pumpWidget(
+      MaterialApp(navigatorKey: navigator, home: const Scaffold()),
+    );
+    final nav = navigator.currentState!;
+    Future<void> openCard() =>
+        _openPinnedCard(t, nav, state, '/games/relaxation-hub', kind);
+    Future<void> toggle(String route) async {
+      final game = find.byKey(ValueKey('trail-settings-game-$route'));
+      await t.ensureVisible(game);
+      await t.tap(game);
+      await t.pumpAndSettle();
+    }
+
+    final eye = find.byKey(const Key('pause-eye'));
+    final gear = find.byKey(const Key('hub-trail-settings'));
+    final apply = find.byKey(const Key('trail-settings-apply'));
+    final preview = find.byKey(
+      const ValueKey('hub-trail-preview-task-eye-gym/full/1'),
+    );
+    Future<void> choose() async {
+      await t.tap(gear);
+      await t.pumpAndSettle();
+    }
+
+    Future<void> applyChoices() async {
+      await t.tap(apply);
+      await t.pumpAndSettle();
+      await _ready(t, preview);
+    }
+
+    Future<void> startEye() async {
+      await t.tap(find.byKey(_start));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 350));
+      await _ready(t, eye);
+      expect(GamePreset.str('trailTask'), 'eye-gym/full/1');
+    }
+
+    await openCard();
+    await choose();
+    await toggle('/games/breathing');
+    await toggle('/games/pause');
+    await applyChoices();
+    expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).last, 15);
+    expect(eye, findsNothing);
+    await startEye();
+    nav.pop();
+    await t.pumpAndSettle();
+    await choose();
+    await toggle('/games/pause');
+    await toggle('/games/eye-gym');
+    await applyChoices();
+    expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).last, 2);
+    expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host), isEmpty);
+
+    nav.pop();
+    await t.pumpAndSettle();
+    state = await SharedState.open();
+    await openCard();
+    expect(preview, findsOneWidget);
+    await startEye();
+    now += const Duration(hours: 1).inMilliseconds;
+    await t.pump(const Duration(milliseconds: 16));
+    await _ready(t, find.byKey(const Key('pause-done')));
+    await _showJourney(t);
+    await _ready(t, find.byKey(const Key('pause-playing')));
+    expect(GamePreset.str('trailTask'), 'pause/solo/1');
+    expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host), {
+      'eye-gym/full/1': 3,
+    });
+    expect(state.get(SharedState.levelKey('eye_gym', 'nzt48')), isNull);
+    expect(state.get(SharedState.levelKey('pause', 'nzt48')), isNull);
   });
 
   for (final returning in [false, true]) {
@@ -572,6 +911,12 @@ void main() {
           if (returning) 'psygames_rhythm_pitch_level_nzt48': '7',
         });
         state = await SharedState.open();
+        await TrailProfileScheduleStore(state, hub: kind.host).save(
+          'nzt48',
+          TrailProfileScheduleState(
+            selectedGames: ['/games/phoneme-pairs', '/games/rhythm-pitch'],
+          ),
+        );
         final voice = _VoiceRecorder();
         final audio = _RhythmPlayback();
         var now = 0.0;
@@ -699,6 +1044,10 @@ void main() {
           if (returning) 'psygames_memory_palace_level_nzt48': '4',
         });
         state = await SharedState.open();
+        await TrailProfileScheduleStore(state, hub: kind.host).save(
+          'nzt48',
+          TrailProfileScheduleState(selectedGames: ['/games/faces-names', '/games/memory-palace']),
+        );
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = const Size(390, 844);
         addTearDown(t.view.reset);

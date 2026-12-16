@@ -374,8 +374,14 @@ void main() {
       await t.pump(const Duration(milliseconds: 1400));
       await t.pump();
       expect(reports, 1);
-      expect(find.byKey(const Key('level-victory-overlay')), findsOneWidget);
+      final result = find.byKey(const Key('level-victory-overlay'));
+      expect(result, findsNothing);
       expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+      for (var i = 0; i < 8 && result.evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 60));
+      }
+      expect(result, findsOneWidget);
+      expect(find.byKey(const Key('level-result-sparks')), findsNothing);
       expect(sound.sounds.where((s) => s == GameSound.victory), hasLength(1));
       // The result controller owns both the 1.65 s victory and the map walk.
       for (var i = 0; i < 10; i++) {

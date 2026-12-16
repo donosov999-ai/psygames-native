@@ -475,6 +475,1714 @@
       "gameLevel": 33,
       "rules": "6|19|15|3|3|1.0",
       "seed": "/games/find-differences/level/33"
+    },
+    {
+      "taskId": "schulte/intro-3",
+      "route": "/games/schulte",
+      "gameLevel": 1,
+      "rules": "schulte-classic-v1|latin|3|ContentMode.numbers|Direction.forward|false|false|false|1",
+      "seed": "schulte/intro-3"
+    },
+    {
+      "taskId": "schulte/intro-4",
+      "route": "/games/schulte",
+      "gameLevel": 1,
+      "rules": "schulte-classic-v1|latin|4|ContentMode.numbers|Direction.forward|false|false|false|1",
+      "seed": "schulte/intro-4"
+    },
+    {
+      "taskId": "/games/schulte/level/1",
+      "route": "/games/schulte",
+      "gameLevel": 1,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.numbers|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/1"
+    },
+    {
+      "taskId": "/games/schulte/level/2",
+      "route": "/games/schulte",
+      "gameLevel": 2,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.numbers|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/2"
+    },
+    {
+      "taskId": "/games/schulte/level/3",
+      "route": "/games/schulte",
+      "gameLevel": 3,
+      "rules": "schulte-classic-v1|latin|7|ContentMode.numbers|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/3"
+    },
+    {
+      "taskId": "/games/schulte/level/4",
+      "route": "/games/schulte",
+      "gameLevel": 4,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.numbers|Direction.backward|false|false|false|1",
+      "seed": "/games/schulte/level/4"
+    },
+    {
+      "taskId": "/games/schulte/level/5",
+      "route": "/games/schulte",
+      "gameLevel": 5,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.numbers|Direction.backward|false|false|false|1",
+      "seed": "/games/schulte/level/5"
+    },
+    {
+      "taskId": "/games/schulte/level/6",
+      "route": "/games/schulte",
+      "gameLevel": 6,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.letters|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/6"
+    },
+    {
+      "taskId": "/games/schulte/level/7",
+      "route": "/games/schulte",
+      "gameLevel": 7,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.letters|Direction.backward|false|false|false|1",
+      "seed": "/games/schulte/level/7"
+    },
+    {
+      "taskId": "/games/schulte/level/8",
+      "route": "/games/schulte",
+      "gameLevel": 8,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.numbers|Direction.forward|true|false|false|1",
+      "seed": "/games/schulte/level/8"
+    },
+    {
+      "taskId": "/games/schulte/level/9",
+      "route": "/games/schulte",
+      "gameLevel": 9,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.numbers|Direction.forward|true|false|false|1",
+      "seed": "/games/schulte/level/9"
+    },
+    {
+      "taskId": "/games/schulte/level/10",
+      "route": "/games/schulte",
+      "gameLevel": 10,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.letters|Direction.forward|true|false|false|1",
+      "seed": "/games/schulte/level/10"
+    },
+    {
+      "taskId": "/games/schulte/level/11",
+      "route": "/games/schulte",
+      "gameLevel": 11,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.letters|Direction.backward|true|false|false|1",
+      "seed": "/games/schulte/level/11"
+    },
+    {
+      "taskId": "/games/schulte/level/12",
+      "route": "/games/schulte",
+      "gameLevel": 12,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.mixed|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/12"
+    },
+    {
+      "taskId": "/games/schulte/level/13",
+      "route": "/games/schulte",
+      "gameLevel": 13,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.mixed|Direction.forward|false|false|false|1",
+      "seed": "/games/schulte/level/13"
+    },
+    {
+      "taskId": "/games/schulte/level/14",
+      "route": "/games/schulte",
+      "gameLevel": 14,
+      "rules": "schulte-classic-v1|latin|5|ContentMode.mixed|Direction.forward|true|false|false|1",
+      "seed": "/games/schulte/level/14"
+    },
+    {
+      "taskId": "/games/schulte/level/15",
+      "route": "/games/schulte",
+      "gameLevel": 15,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.mixed|Direction.forward|true|false|false|1",
+      "seed": "/games/schulte/level/15"
+    },
+    {
+      "taskId": "/games/schulte/level/16",
+      "route": "/games/schulte",
+      "gameLevel": 16,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.mixed|Direction.forward|false|true|false|1",
+      "seed": "/games/schulte/level/16"
+    },
+    {
+      "taskId": "/games/schulte/level/17",
+      "route": "/games/schulte",
+      "gameLevel": 17,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.mixed|Direction.forward|true|true|false|1",
+      "seed": "/games/schulte/level/17"
+    },
+    {
+      "taskId": "/games/schulte/level/18",
+      "route": "/games/schulte",
+      "gameLevel": 18,
+      "rules": "schulte-classic-v1|latin|6|ContentMode.mixed|Direction.forward|true|true|true|1",
+      "seed": "/games/schulte/level/18"
+    },
+    {
+      "taskId": "/games/submarines/level/1",
+      "route": "/games/submarines",
+      "gameLevel": 1,
+      "rules": "sea-v1|6|3,2|2.00",
+      "seed": "/games/submarines/level/1"
+    },
+    {
+      "taskId": "/games/monster-traits/level/1",
+      "route": "/games/monster-traits",
+      "gameLevel": 1,
+      "rules": "traits-v1|6|false|false|null",
+      "seed": "/games/monster-traits/level/1"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/1",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 1,
+      "rules": "missing-v1|3|4000|false|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/1"
+    },
+    {
+      "taskId": "/games/hidden-character/level/1",
+      "route": "/games/hidden-character",
+      "gameLevel": 1,
+      "rules": "hidden-v1|8|3|0.0|0.01|false",
+      "seed": "/games/hidden-character/level/1"
+    },
+    {
+      "taskId": "/games/submarines/level/2",
+      "route": "/games/submarines",
+      "gameLevel": 2,
+      "rules": "sea-v1|6|3,2,2|1.95",
+      "seed": "/games/submarines/level/2"
+    },
+    {
+      "taskId": "/games/monster-traits/level/2",
+      "route": "/games/monster-traits",
+      "gameLevel": 2,
+      "rules": "traits-v1|8|false|false|null",
+      "seed": "/games/monster-traits/level/2"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/2",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 2,
+      "rules": "missing-v1|4|3800|false|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/2"
+    },
+    {
+      "taskId": "/games/hidden-character/level/2",
+      "route": "/games/hidden-character",
+      "gameLevel": 2,
+      "rules": "hidden-v1|12|5|0.25|0.4|false",
+      "seed": "/games/hidden-character/level/2"
+    },
+    {
+      "taskId": "/games/submarines/level/3",
+      "route": "/games/submarines",
+      "gameLevel": 3,
+      "rules": "sea-v1|7|3,3,2|1.90",
+      "seed": "/games/submarines/level/3"
+    },
+    {
+      "taskId": "/games/monster-traits/level/3",
+      "route": "/games/monster-traits",
+      "gameLevel": 3,
+      "rules": "traits-v1|9|false|false|null",
+      "seed": "/games/monster-traits/level/3"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/3",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 3,
+      "rules": "missing-v1|4|3600|false|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/3"
+    },
+    {
+      "taskId": "/games/hidden-character/level/3",
+      "route": "/games/hidden-character",
+      "gameLevel": 3,
+      "rules": "hidden-v1|16|6|0.45|0.6|false",
+      "seed": "/games/hidden-character/level/3"
+    },
+    {
+      "taskId": "/games/submarines/level/4",
+      "route": "/games/submarines",
+      "gameLevel": 4,
+      "rules": "sea-v1|7|4,3,2|1.85",
+      "seed": "/games/submarines/level/4"
+    },
+    {
+      "taskId": "/games/monster-traits/level/4",
+      "route": "/games/monster-traits",
+      "gameLevel": 4,
+      "rules": "traits-v1|10|false|false|null",
+      "seed": "/games/monster-traits/level/4"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/4",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 4,
+      "rules": "missing-v1|5|3400|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/4"
+    },
+    {
+      "taskId": "/games/hidden-character/level/4",
+      "route": "/games/hidden-character",
+      "gameLevel": 4,
+      "rules": "hidden-v1|24|6|0.65|0.8|false",
+      "seed": "/games/hidden-character/level/4"
+    },
+    {
+      "taskId": "/games/submarines/level/5",
+      "route": "/games/submarines",
+      "gameLevel": 5,
+      "rules": "sea-v1|8|4,3,2|1.80",
+      "seed": "/games/submarines/level/5"
+    },
+    {
+      "taskId": "/games/monster-traits/level/5",
+      "route": "/games/monster-traits",
+      "gameLevel": 5,
+      "rules": "traits-v1|12|false|false|null",
+      "seed": "/games/monster-traits/level/5"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/5",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 5,
+      "rules": "missing-v1|5|3200|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/5"
+    },
+    {
+      "taskId": "/games/hidden-character/level/5",
+      "route": "/games/hidden-character",
+      "gameLevel": 5,
+      "rules": "hidden-v1|28|6|0.85|1.0|false",
+      "seed": "/games/hidden-character/level/5"
+    },
+    {
+      "taskId": "/games/submarines/level/6",
+      "route": "/games/submarines",
+      "gameLevel": 6,
+      "rules": "sea-v1|8|4,3,3,2|1.75",
+      "seed": "/games/submarines/level/6"
+    },
+    {
+      "taskId": "/games/monster-traits/level/6",
+      "route": "/games/monster-traits",
+      "gameLevel": 6,
+      "rules": "traits-v1|13|false|false|null",
+      "seed": "/games/monster-traits/level/6"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/6",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 6,
+      "rules": "missing-v1|6|3000|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/6"
+    },
+    {
+      "taskId": "/games/hidden-character/level/6",
+      "route": "/games/hidden-character",
+      "gameLevel": 6,
+      "rules": "hidden-v1|28|6|1.0|1.15|false",
+      "seed": "/games/hidden-character/level/6"
+    },
+    {
+      "taskId": "/games/submarines/level/7",
+      "route": "/games/submarines",
+      "gameLevel": 7,
+      "rules": "sea-v1|9|4,3,3,2|1.70",
+      "seed": "/games/submarines/level/7"
+    },
+    {
+      "taskId": "/games/monster-traits/level/7",
+      "route": "/games/monster-traits",
+      "gameLevel": 7,
+      "rules": "traits-v1|15|false|false|null",
+      "seed": "/games/monster-traits/level/7"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/7",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 7,
+      "rules": "missing-v1|6|2800|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/7"
+    },
+    {
+      "taskId": "/games/hidden-character/level/7",
+      "route": "/games/hidden-character",
+      "gameLevel": 7,
+      "rules": "hidden-v1|28|6|1.15|1.3|false",
+      "seed": "/games/hidden-character/level/7"
+    },
+    {
+      "taskId": "/games/submarines/level/8",
+      "route": "/games/submarines",
+      "gameLevel": 8,
+      "rules": "sea-v1|9|5,4,3,2|1.65",
+      "seed": "/games/submarines/level/8"
+    },
+    {
+      "taskId": "/games/monster-traits/level/8",
+      "route": "/games/monster-traits",
+      "gameLevel": 8,
+      "rules": "traits-v1|15|true|false|null",
+      "seed": "/games/monster-traits/level/8"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/8",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 8,
+      "rules": "missing-v1|7|2600|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/8"
+    },
+    {
+      "taskId": "/games/hidden-character/level/8",
+      "route": "/games/hidden-character",
+      "gameLevel": 8,
+      "rules": "hidden-v1|16|6|1.3|1.45|false",
+      "seed": "/games/hidden-character/level/8"
+    },
+    {
+      "taskId": "/games/submarines/level/9",
+      "route": "/games/submarines",
+      "gameLevel": 9,
+      "rules": "sea-v1|10|5,4,3,3,2|1.60",
+      "seed": "/games/submarines/level/9"
+    },
+    {
+      "taskId": "/games/monster-traits/level/9",
+      "route": "/games/monster-traits",
+      "gameLevel": 9,
+      "rules": "traits-v1|16|true|false|null",
+      "seed": "/games/monster-traits/level/9"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/9",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 9,
+      "rules": "missing-v1|7|2400|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/9"
+    },
+    {
+      "taskId": "/games/hidden-character/level/9",
+      "route": "/games/hidden-character",
+      "gameLevel": 9,
+      "rules": "hidden-v1|16|6|1.45|1.7|true",
+      "seed": "/games/hidden-character/level/9"
+    },
+    {
+      "taskId": "/games/submarines/level/10",
+      "route": "/games/submarines",
+      "gameLevel": 10,
+      "rules": "sea-v1|10|5,4,3,3,2|1.55",
+      "seed": "/games/submarines/level/10"
+    },
+    {
+      "taskId": "/games/monster-traits/level/10",
+      "route": "/games/monster-traits",
+      "gameLevel": 10,
+      "rules": "traits-v1|17|true|false|null",
+      "seed": "/games/monster-traits/level/10"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/10",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 10,
+      "rules": "missing-v1|8|2200|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/10"
+    },
+    {
+      "taskId": "/games/hidden-character/level/10",
+      "route": "/games/hidden-character",
+      "gameLevel": 10,
+      "rules": "hidden-v1|24|6|1.7|1.95|true",
+      "seed": "/games/hidden-character/level/10"
+    },
+    {
+      "taskId": "/games/submarines/level/11",
+      "route": "/games/submarines",
+      "gameLevel": 11,
+      "rules": "sea-v1|10|5,4,3,3,2|1.50",
+      "seed": "/games/submarines/level/11"
+    },
+    {
+      "taskId": "/games/monster-traits/level/11",
+      "route": "/games/monster-traits",
+      "gameLevel": 11,
+      "rules": "traits-v1|18|true|false|null",
+      "seed": "/games/monster-traits/level/11"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/11",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 11,
+      "rules": "missing-v1|8|2000|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/11"
+    },
+    {
+      "taskId": "/games/hidden-character/level/11",
+      "route": "/games/hidden-character",
+      "gameLevel": 11,
+      "rules": "hidden-v1|24|6|1.95|2.2|true",
+      "seed": "/games/hidden-character/level/11"
+    },
+    {
+      "taskId": "/games/submarines/level/12",
+      "route": "/games/submarines",
+      "gameLevel": 12,
+      "rules": "sea-v1|10|5,4,3,3,2|1.45",
+      "seed": "/games/submarines/level/12"
+    },
+    {
+      "taskId": "/games/monster-traits/level/12",
+      "route": "/games/monster-traits",
+      "gameLevel": 12,
+      "rules": "traits-v1|18|true|false|40",
+      "seed": "/games/monster-traits/level/12"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/12",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 12,
+      "rules": "missing-v1|8|1800|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/12"
+    },
+    {
+      "taskId": "/games/hidden-character/level/12",
+      "route": "/games/hidden-character",
+      "gameLevel": 12,
+      "rules": "hidden-v1|28|6|2.2|2.45|true",
+      "seed": "/games/hidden-character/level/12"
+    },
+    {
+      "taskId": "/games/submarines/level/13",
+      "route": "/games/submarines",
+      "gameLevel": 13,
+      "rules": "sea-v1|10|5,4,3,3,2|1.40",
+      "seed": "/games/submarines/level/13"
+    },
+    {
+      "taskId": "/games/monster-traits/level/13",
+      "route": "/games/monster-traits",
+      "gameLevel": 13,
+      "rules": "traits-v1|18|true|false|38",
+      "seed": "/games/monster-traits/level/13"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/13",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 13,
+      "rules": "missing-v1|8|1600|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/13"
+    },
+    {
+      "taskId": "/games/hidden-character/level/13",
+      "route": "/games/hidden-character",
+      "gameLevel": 13,
+      "rules": "hidden-v1|28|6|2.45|9.0|true",
+      "seed": "/games/hidden-character/level/13"
+    },
+    {
+      "taskId": "/games/submarines/level/14",
+      "route": "/games/submarines",
+      "gameLevel": 14,
+      "rules": "sea-v1|10|5,4,3,3,2|1.35",
+      "seed": "/games/submarines/level/14"
+    },
+    {
+      "taskId": "/games/monster-traits/level/14",
+      "route": "/games/monster-traits",
+      "gameLevel": 14,
+      "rules": "traits-v1|18|true|false|36",
+      "seed": "/games/monster-traits/level/14"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/14",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 14,
+      "rules": "missing-v1|8|1500|true|4|1",
+      "seed": "/games/monster-traits?mode=missing/level/14"
+    },
+    {
+      "taskId": "/games/submarines/level/15",
+      "route": "/games/submarines",
+      "gameLevel": 15,
+      "rules": "sea-v1|10|5,4,3,3,2|1.30",
+      "seed": "/games/submarines/level/15"
+    },
+    {
+      "taskId": "/games/monster-traits/level/15",
+      "route": "/games/monster-traits",
+      "gameLevel": 15,
+      "rules": "traits-v1|18|true|false|34",
+      "seed": "/games/monster-traits/level/15"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/15",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 15,
+      "rules": "missing-v1|8|1500|true|5|1",
+      "seed": "/games/monster-traits?mode=missing/level/15"
+    },
+    {
+      "taskId": "/games/submarines/level/16",
+      "route": "/games/submarines",
+      "gameLevel": 16,
+      "rules": "sea-v1|10|5,4,3,3,2|1.25",
+      "seed": "/games/submarines/level/16"
+    },
+    {
+      "taskId": "/games/monster-traits/level/16",
+      "route": "/games/monster-traits",
+      "gameLevel": 16,
+      "rules": "traits-v1|18|true|true|32",
+      "seed": "/games/monster-traits/level/16"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/16",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 16,
+      "rules": "missing-v1|8|1500|true|6|1",
+      "seed": "/games/monster-traits?mode=missing/level/16"
+    },
+    {
+      "taskId": "/games/submarines/level/17",
+      "route": "/games/submarines",
+      "gameLevel": 17,
+      "rules": "sea-v1|10|5,4,3,3,2|1.20",
+      "seed": "/games/submarines/level/17"
+    },
+    {
+      "taskId": "/games/monster-traits/level/17",
+      "route": "/games/monster-traits",
+      "gameLevel": 17,
+      "rules": "traits-v1|18|true|false|30",
+      "seed": "/games/monster-traits/level/17"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/17",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 17,
+      "rules": "missing-v1|8|1500|true|7|1",
+      "seed": "/games/monster-traits?mode=missing/level/17"
+    },
+    {
+      "taskId": "/games/submarines/level/18",
+      "route": "/games/submarines",
+      "gameLevel": 18,
+      "rules": "sea-v1|10|5,4,3,3,2|1.15",
+      "seed": "/games/submarines/level/18"
+    },
+    {
+      "taskId": "/games/monster-traits/level/18",
+      "route": "/games/monster-traits",
+      "gameLevel": 18,
+      "rules": "traits-v1|18|true|true|28",
+      "seed": "/games/monster-traits/level/18"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/18",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 18,
+      "rules": "missing-v1|8|1500|true|8|1",
+      "seed": "/games/monster-traits?mode=missing/level/18"
+    },
+    {
+      "taskId": "/games/submarines/level/19",
+      "route": "/games/submarines",
+      "gameLevel": 19,
+      "rules": "sea-v1|10|5,4,3,3,2|1.10",
+      "seed": "/games/submarines/level/19"
+    },
+    {
+      "taskId": "/games/monster-traits/level/19",
+      "route": "/games/monster-traits",
+      "gameLevel": 19,
+      "rules": "traits-v1|18|true|false|26",
+      "seed": "/games/monster-traits/level/19"
+    },
+    {
+      "taskId": "/games/monster-traits?mode=missing/level/19",
+      "route": "/games/monster-traits?mode=missing",
+      "gameLevel": 19,
+      "rules": "missing-v1|8|1500|true|8|2",
+      "seed": "/games/monster-traits?mode=missing/level/19"
+    },
+    {
+      "taskId": "/games/monster-traits/level/20",
+      "route": "/games/monster-traits",
+      "gameLevel": 20,
+      "rules": "traits-v1|18|true|true|24",
+      "seed": "/games/monster-traits/level/20"
+    },
+    {
+      "taskId": "/games/monster-traits/level/21",
+      "route": "/games/monster-traits",
+      "gameLevel": 21,
+      "rules": "traits-v1|18|true|false|22",
+      "seed": "/games/monster-traits/level/21"
+    },
+    {
+      "taskId": "/games/monster-traits/level/22",
+      "route": "/games/monster-traits",
+      "gameLevel": 22,
+      "rules": "traits-v1|18|true|true|20",
+      "seed": "/games/monster-traits/level/22"
+    },
+    {
+      "taskId": "/games/monster-traits/level/23",
+      "route": "/games/monster-traits",
+      "gameLevel": 23,
+      "rules": "traits-v1|18|true|false|18",
+      "seed": "/games/monster-traits/level/23"
+    },
+    {
+      "taskId": "/games/monster-traits/level/24",
+      "route": "/games/monster-traits",
+      "gameLevel": 24,
+      "rules": "traits-v1|18|true|true|16",
+      "seed": "/games/monster-traits/level/24"
+    },
+    {
+      "taskId": "/games/monster-traits/level/25",
+      "route": "/games/monster-traits",
+      "gameLevel": 25,
+      "rules": "traits-v1|18|true|false|14",
+      "seed": "/games/monster-traits/level/25"
+    },
+    {
+      "taskId": "/games/monster-traits/level/26",
+      "route": "/games/monster-traits",
+      "gameLevel": 26,
+      "rules": "traits-v1|18|true|true|13",
+      "seed": "/games/monster-traits/level/26"
+    },
+    {
+      "taskId": "/games/monster-traits/level/27",
+      "route": "/games/monster-traits",
+      "gameLevel": 27,
+      "rules": "traits-v1|18|true|false|13",
+      "seed": "/games/monster-traits/level/27"
+    },
+    {
+      "taskId": "/games/monster-traits/level/28",
+      "route": "/games/monster-traits",
+      "gameLevel": 28,
+      "rules": "traits-v1|18|true|true|12",
+      "seed": "/games/monster-traits/level/28"
+    },
+    {
+      "taskId": "/games/monster-traits/level/29",
+      "route": "/games/monster-traits",
+      "gameLevel": 29,
+      "rules": "traits-v1|18|true|false|12",
+      "seed": "/games/monster-traits/level/29"
+    },
+    {
+      "taskId": "/games/monster-traits/level/30",
+      "route": "/games/monster-traits",
+      "gameLevel": 30,
+      "rules": "traits-v1|18|true|true|11",
+      "seed": "/games/monster-traits/level/30"
+    },
+    {
+      "taskId": "/games/monster-traits/level/31",
+      "route": "/games/monster-traits",
+      "gameLevel": 31,
+      "rules": "traits-v1|18|true|false|11",
+      "seed": "/games/monster-traits/level/31"
+    },
+    {
+      "taskId": "/games/monster-traits/level/32",
+      "route": "/games/monster-traits",
+      "gameLevel": 32,
+      "rules": "traits-v1|18|true|true|10",
+      "seed": "/games/monster-traits/level/32"
+    },
+    {
+      "taskId": "/games/monster-traits/level/33",
+      "route": "/games/monster-traits",
+      "gameLevel": 33,
+      "rules": "traits-v1|18|true|false|10",
+      "seed": "/games/monster-traits/level/33"
+    },
+    {
+      "taskId": "/games/monster-traits/level/34",
+      "route": "/games/monster-traits",
+      "gameLevel": 34,
+      "rules": "traits-v1|18|true|true|9",
+      "seed": "/games/monster-traits/level/34"
+    },
+    {
+      "taskId": "/games/monster-traits/level/35",
+      "route": "/games/monster-traits",
+      "gameLevel": 35,
+      "rules": "traits-v1|18|true|false|9",
+      "seed": "/games/monster-traits/level/35"
+    },
+    {
+      "taskId": "/games/monster-traits/level/36",
+      "route": "/games/monster-traits",
+      "gameLevel": 36,
+      "rules": "traits-v1|18|true|true|8",
+      "seed": "/games/monster-traits/level/36"
+    },
+    {
+      "taskId": "/games/monster-traits/level/37",
+      "route": "/games/monster-traits",
+      "gameLevel": 37,
+      "rules": "traits-v1|18|true|false|8",
+      "seed": "/games/monster-traits/level/37"
+    },
+    {
+      "taskId": "/games/kids-find/level/1",
+      "route": "/games/kids-find",
+      "gameLevel": 1,
+      "rules": "odd-one-v1|3|color|false|null",
+      "seed": "/games/kids-find/level/1"
+    },
+    {
+      "taskId": "/games/sdmt/level/1",
+      "route": "/games/sdmt",
+      "gameLevel": 1,
+      "rules": "sdmt-v1|60|5|14",
+      "seed": "/games/sdmt/level/1"
+    },
+    {
+      "taskId": "/games/kids-find/level/2",
+      "route": "/games/kids-find",
+      "gameLevel": 2,
+      "rules": "odd-one-v1|4|color|false|null",
+      "seed": "/games/kids-find/level/2"
+    },
+    {
+      "taskId": "/games/sdmt/level/2",
+      "route": "/games/sdmt",
+      "gameLevel": 2,
+      "rules": "sdmt-v1|60|5|16",
+      "seed": "/games/sdmt/level/2"
+    },
+    {
+      "taskId": "/games/kids-find/level/3",
+      "route": "/games/kids-find",
+      "gameLevel": 3,
+      "rules": "odd-one-v1|5|color|false|null",
+      "seed": "/games/kids-find/level/3"
+    },
+    {
+      "taskId": "/games/sdmt/level/3",
+      "route": "/games/sdmt",
+      "gameLevel": 3,
+      "rules": "sdmt-v1|60|5|17",
+      "seed": "/games/sdmt/level/3"
+    },
+    {
+      "taskId": "/games/kids-find/level/4",
+      "route": "/games/kids-find",
+      "gameLevel": 4,
+      "rules": "odd-one-v1|3|shape|false|null",
+      "seed": "/games/kids-find/level/4"
+    },
+    {
+      "taskId": "/games/sdmt/level/4",
+      "route": "/games/sdmt",
+      "gameLevel": 4,
+      "rules": "sdmt-v1|60|6|19",
+      "seed": "/games/sdmt/level/4"
+    },
+    {
+      "taskId": "/games/kids-find/level/5",
+      "route": "/games/kids-find",
+      "gameLevel": 5,
+      "rules": "odd-one-v1|4|shape|false|null",
+      "seed": "/games/kids-find/level/5"
+    },
+    {
+      "taskId": "/games/sdmt/level/5",
+      "route": "/games/sdmt",
+      "gameLevel": 5,
+      "rules": "sdmt-v1|60|6|20",
+      "seed": "/games/sdmt/level/5"
+    },
+    {
+      "taskId": "/games/kids-find/level/6",
+      "route": "/games/kids-find",
+      "gameLevel": 6,
+      "rules": "odd-one-v1|5|shape|false|null",
+      "seed": "/games/kids-find/level/6"
+    },
+    {
+      "taskId": "/games/sdmt/level/6",
+      "route": "/games/sdmt",
+      "gameLevel": 6,
+      "rules": "sdmt-v1|50|6|18",
+      "seed": "/games/sdmt/level/6"
+    },
+    {
+      "taskId": "/games/kids-find/level/7",
+      "route": "/games/kids-find",
+      "gameLevel": 7,
+      "rules": "odd-one-v1|3|size|false|null",
+      "seed": "/games/kids-find/level/7"
+    },
+    {
+      "taskId": "/games/sdmt/level/7",
+      "route": "/games/sdmt",
+      "gameLevel": 7,
+      "rules": "sdmt-v1|50|7|20",
+      "seed": "/games/sdmt/level/7"
+    },
+    {
+      "taskId": "/games/kids-find/level/8",
+      "route": "/games/kids-find",
+      "gameLevel": 8,
+      "rules": "odd-one-v1|4|size|false|null",
+      "seed": "/games/kids-find/level/8"
+    },
+    {
+      "taskId": "/games/sdmt/level/8",
+      "route": "/games/sdmt",
+      "gameLevel": 8,
+      "rules": "sdmt-v1|50|7|21",
+      "seed": "/games/sdmt/level/8"
+    },
+    {
+      "taskId": "/games/kids-find/level/9",
+      "route": "/games/kids-find",
+      "gameLevel": 9,
+      "rules": "odd-one-v1|5|size|false|null",
+      "seed": "/games/kids-find/level/9"
+    },
+    {
+      "taskId": "/games/sdmt/level/9",
+      "route": "/games/sdmt",
+      "gameLevel": 9,
+      "rules": "sdmt-v1|50|7|22",
+      "seed": "/games/sdmt/level/9"
+    },
+    {
+      "taskId": "/games/kids-find/level/10",
+      "route": "/games/kids-find",
+      "gameLevel": 10,
+      "rules": "odd-one-v1|5|color|true|null",
+      "seed": "/games/kids-find/level/10"
+    },
+    {
+      "taskId": "/games/sdmt/level/10",
+      "route": "/games/sdmt",
+      "gameLevel": 10,
+      "rules": "sdmt-v1|50|8|24",
+      "seed": "/games/sdmt/level/10"
+    },
+    {
+      "taskId": "/games/kids-find/level/11",
+      "route": "/games/kids-find",
+      "gameLevel": 11,
+      "rules": "odd-one-v1|5|shape|true|null",
+      "seed": "/games/kids-find/level/11"
+    },
+    {
+      "taskId": "/games/sdmt/level/11",
+      "route": "/games/sdmt",
+      "gameLevel": 11,
+      "rules": "sdmt-v1|45|8|23",
+      "seed": "/games/sdmt/level/11"
+    },
+    {
+      "taskId": "/games/kids-find/level/12",
+      "route": "/games/kids-find",
+      "gameLevel": 12,
+      "rules": "odd-one-v1|5|size|true|null",
+      "seed": "/games/kids-find/level/12"
+    },
+    {
+      "taskId": "/games/sdmt/level/12",
+      "route": "/games/sdmt",
+      "gameLevel": 12,
+      "rules": "sdmt-v1|45|8|24",
+      "seed": "/games/sdmt/level/12"
+    },
+    {
+      "taskId": "/games/kids-find/level/13",
+      "route": "/games/kids-find",
+      "gameLevel": 13,
+      "rules": "odd-one-v1|6|conjunction|true|null",
+      "seed": "/games/kids-find/level/13"
+    },
+    {
+      "taskId": "/games/sdmt/level/13",
+      "route": "/games/sdmt",
+      "gameLevel": 13,
+      "rules": "sdmt-v1|45|9|25",
+      "seed": "/games/sdmt/level/13"
+    },
+    {
+      "taskId": "/games/kids-find/level/14",
+      "route": "/games/kids-find",
+      "gameLevel": 14,
+      "rules": "odd-one-v1|6|shape|true|null",
+      "seed": "/games/kids-find/level/14"
+    },
+    {
+      "taskId": "/games/sdmt/level/14",
+      "route": "/games/sdmt",
+      "gameLevel": 14,
+      "rules": "sdmt-v1|45|9|26",
+      "seed": "/games/sdmt/level/14"
+    },
+    {
+      "taskId": "/games/kids-find/level/15",
+      "route": "/games/kids-find",
+      "gameLevel": 15,
+      "rules": "odd-one-v1|6|conjunction|true|null",
+      "seed": "/games/kids-find/level/15"
+    },
+    {
+      "taskId": "/games/sdmt/level/15",
+      "route": "/games/sdmt",
+      "gameLevel": 15,
+      "rules": "sdmt-v1|45|9|27",
+      "seed": "/games/sdmt/level/15"
+    },
+    {
+      "taskId": "/games/kids-find/level/16",
+      "route": "/games/kids-find",
+      "gameLevel": 16,
+      "rules": "odd-one-v1|7|color|true|10.0",
+      "seed": "/games/kids-find/level/16"
+    },
+    {
+      "taskId": "/games/kids-find/level/17",
+      "route": "/games/kids-find",
+      "gameLevel": 17,
+      "rules": "odd-one-v1|7|conjunction|true|9.5",
+      "seed": "/games/kids-find/level/17"
+    },
+    {
+      "taskId": "/games/kids-find/level/18",
+      "route": "/games/kids-find",
+      "gameLevel": 18,
+      "rules": "odd-one-v1|7|size|true|9.0",
+      "seed": "/games/kids-find/level/18"
+    },
+    {
+      "taskId": "/games/kids-find/level/19",
+      "route": "/games/kids-find",
+      "gameLevel": 19,
+      "rules": "odd-one-v1|8|conjunction|true|8.5",
+      "seed": "/games/kids-find/level/19"
+    },
+    {
+      "taskId": "/games/kids-find/level/20",
+      "route": "/games/kids-find",
+      "gameLevel": 20,
+      "rules": "odd-one-v1|8|shape|true|8.0",
+      "seed": "/games/kids-find/level/20"
+    },
+    {
+      "taskId": "/games/kids-find/level/21",
+      "route": "/games/kids-find",
+      "gameLevel": 21,
+      "rules": "odd-one-v1|8|conjunction|true|7.5",
+      "seed": "/games/kids-find/level/21"
+    },
+    {
+      "taskId": "/games/kids-find/level/22",
+      "route": "/games/kids-find",
+      "gameLevel": 22,
+      "rules": "odd-one-v1|8|color|true|7.0",
+      "seed": "/games/kids-find/level/22"
+    },
+    {
+      "taskId": "/games/kids-find/level/23",
+      "route": "/games/kids-find",
+      "gameLevel": 23,
+      "rules": "odd-one-v1|8|conjunction|true|6.5",
+      "seed": "/games/kids-find/level/23"
+    },
+    {
+      "taskId": "/games/kids-find/level/24",
+      "route": "/games/kids-find",
+      "gameLevel": 24,
+      "rules": "odd-one-v1|8|size|true|6.0",
+      "seed": "/games/kids-find/level/24"
+    },
+    {
+      "taskId": "/games/kids-find/level/25",
+      "route": "/games/kids-find",
+      "gameLevel": 25,
+      "rules": "odd-one-v1|8|conjunction|true|5.5",
+      "seed": "/games/kids-find/level/25"
+    },
+    {
+      "taskId": "/games/kids-find/level/26",
+      "route": "/games/kids-find",
+      "gameLevel": 26,
+      "rules": "odd-one-v1|8|shape|true|5.0",
+      "seed": "/games/kids-find/level/26"
+    },
+    {
+      "taskId": "/games/kids-find/level/27",
+      "route": "/games/kids-find",
+      "gameLevel": 27,
+      "rules": "odd-one-v1|8|conjunction|true|4.5",
+      "seed": "/games/kids-find/level/27"
+    },
+    {
+      "taskId": "/games/kids-find/level/28",
+      "route": "/games/kids-find",
+      "gameLevel": 28,
+      "rules": "odd-one-v1|8|color|true|4.0",
+      "seed": "/games/kids-find/level/28"
+    },
+    {
+      "taskId": "/games/kids-find/level/29",
+      "route": "/games/kids-find",
+      "gameLevel": 29,
+      "rules": "odd-one-v1|8|conjunction|true|3.5",
+      "seed": "/games/kids-find/level/29"
+    },
+    {
+      "taskId": "/games/kids-find/level/30",
+      "route": "/games/kids-find",
+      "gameLevel": 30,
+      "rules": "odd-one-v1|8|size|true|3.0",
+      "seed": "/games/kids-find/level/30"
+    },
+    {
+      "taskId": "/games/kids-find/level/31",
+      "route": "/games/kids-find",
+      "gameLevel": 31,
+      "rules": "odd-one-v1|8|conjunction|true|3.0",
+      "seed": "/games/kids-find/level/31"
+    },
+    {
+      "taskId": "/games/kids-find/level/32",
+      "route": "/games/kids-find",
+      "gameLevel": 32,
+      "rules": "odd-one-v1|8|shape|true|3.0",
+      "seed": "/games/kids-find/level/32"
+    },
+    {
+      "taskId": "/games/kids-find/level/33",
+      "route": "/games/kids-find",
+      "gameLevel": 33,
+      "rules": "odd-one-v1|8|conjunction|true|3.0",
+      "seed": "/games/kids-find/level/33"
+    },
+    {
+      "taskId": "/games/kids-find/level/34",
+      "route": "/games/kids-find",
+      "gameLevel": 34,
+      "rules": "odd-one-v1|8|color|true|3.0",
+      "seed": "/games/kids-find/level/34"
+    },
+    {
+      "taskId": "/games/kids-find/level/35",
+      "route": "/games/kids-find",
+      "gameLevel": 35,
+      "rules": "odd-one-v1|8|conjunction|true|3.0",
+      "seed": "/games/kids-find/level/35"
+    },
+    {
+      "taskId": "search-tatham/Map/6x6n5de#31001",
+      "route": "/games/puzzles?mode=Map",
+      "gameLevel": 1,
+      "rules": "tatham-search-v1|Map|6x6n5de|31001",
+      "seed": "search-tatham/Map/6x6n5de#31001"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/3dt#31101",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 1,
+      "rules": "tatham-search-v1|Dominosa|3dt|31101",
+      "seed": "search-tatham/Dominosa/3dt#31101"
+    },
+    {
+      "taskId": "search-tatham/Map/8x6n9de#31002",
+      "route": "/games/puzzles?mode=Map",
+      "gameLevel": 2,
+      "rules": "tatham-search-v1|Map|8x6n9de|31002",
+      "seed": "search-tatham/Map/8x6n9de#31002"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/4dt#31102",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 2,
+      "rules": "tatham-search-v1|Dominosa|4dt|31102",
+      "seed": "search-tatham/Dominosa/4dt#31102"
+    },
+    {
+      "taskId": "search-tatham/Map/12x10n14de#31003",
+      "route": "/games/puzzles?mode=Map",
+      "gameLevel": 3,
+      "rules": "tatham-search-v1|Map|12x10n14de|31003",
+      "seed": "search-tatham/Map/12x10n14de#31003"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/4db#31103",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 3,
+      "rules": "tatham-search-v1|Dominosa|4db|31103",
+      "seed": "search-tatham/Dominosa/4db#31103"
+    },
+    {
+      "taskId": "search-tatham/Map/20x15n30de#31004",
+      "route": "/games/puzzles?mode=Map",
+      "gameLevel": 4,
+      "rules": "tatham-search-v1|Map|20x15n30de|31004",
+      "seed": "search-tatham/Map/20x15n30de#31004"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/5dt#31104",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 4,
+      "rules": "tatham-search-v1|Dominosa|5dt|31104",
+      "seed": "search-tatham/Dominosa/5dt#31104"
+    },
+    {
+      "taskId": "search-tatham/Map/20x15n30dn#31005",
+      "route": "/games/puzzles?mode=Map",
+      "gameLevel": 5,
+      "rules": "tatham-search-v1|Map|20x15n30dn|31005",
+      "seed": "search-tatham/Map/20x15n30dn#31005"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/5db#31105",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 5,
+      "rules": "tatham-search-v1|Dominosa|5db|31105",
+      "seed": "search-tatham/Dominosa/5db#31105"
+    },
+    {
+      "taskId": "search-tatham/Map/20x15n30dh#31006",
+      "route": "/games/puzzles?mode=Map",
+      "gameLevel": 6,
+      "rules": "tatham-search-v1|Map|20x15n30dh|31006",
+      "seed": "search-tatham/Map/20x15n30dh#31006"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/6dt#31106",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 6,
+      "rules": "tatham-search-v1|Dominosa|6dt|31106",
+      "seed": "search-tatham/Dominosa/6dt#31106"
+    },
+    {
+      "taskId": "search-tatham/Map/30x25n75dn#31007",
+      "route": "/games/puzzles?mode=Map",
+      "gameLevel": 7,
+      "rules": "tatham-search-v1|Map|30x25n75dn|31007",
+      "seed": "search-tatham/Map/30x25n75dn#31007"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/6db#31107",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 7,
+      "rules": "tatham-search-v1|Dominosa|6db|31107",
+      "seed": "search-tatham/Dominosa/6db#31107"
+    },
+    {
+      "taskId": "search-tatham/Map/30x25n75dh#31008",
+      "route": "/games/puzzles?mode=Map",
+      "gameLevel": 8,
+      "rules": "tatham-search-v1|Map|30x25n75dh|31008",
+      "seed": "search-tatham/Map/30x25n75dh#31008"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/7db#31108",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 8,
+      "rules": "tatham-search-v1|Dominosa|7db|31108",
+      "seed": "search-tatham/Dominosa/7db#31108"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/8db#31109",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 9,
+      "rules": "tatham-search-v1|Dominosa|8db|31109",
+      "seed": "search-tatham/Dominosa/8db#31109"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/9db#31110",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 10,
+      "rules": "tatham-search-v1|Dominosa|9db|31110",
+      "seed": "search-tatham/Dominosa/9db#31110"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/6dh#31111",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 11,
+      "rules": "tatham-search-v1|Dominosa|6dh|31111",
+      "seed": "search-tatham/Dominosa/6dh#31111"
+    },
+    {
+      "taskId": "search-tatham/Dominosa/6de#31112",
+      "route": "/games/puzzles?mode=Dominosa",
+      "gameLevel": 12,
+      "rules": "tatham-search-v1|Dominosa|6de|31112",
+      "seed": "search-tatham/Dominosa/6de#31112"
+    },
+    {
+      "taskId": "/games/mahjong/level/1",
+      "route": "/games/mahjong",
+      "gameLevel": 1,
+      "rules": "mahjong-v1|2|10|8|-1",
+      "seed": "/games/mahjong/level/1"
+    },
+    {
+      "taskId": "/games/proofreading/level/1",
+      "route": "/games/proofreading",
+      "gameLevel": 1,
+      "rules": "proof-latin-v1|8|8|64|0.8",
+      "seed": "/games/proofreading/level/1"
+    },
+    {
+      "taskId": "/games/object-tracker/level/1",
+      "route": "/games/object-tracker",
+      "gameLevel": 1,
+      "rules": "tracker-vobject-tracker-generator-v1|4|1|0.085|2800|0",
+      "seed": "/games/object-tracker/level/1"
+    },
+    {
+      "taskId": "/games/mahjong/level/2",
+      "route": "/games/mahjong",
+      "gameLevel": 2,
+      "rules": "mahjong-v1|2|12|8|-1",
+      "seed": "/games/mahjong/level/2"
+    },
+    {
+      "taskId": "/games/proofreading/level/2",
+      "route": "/games/proofreading",
+      "gameLevel": 2,
+      "rules": "proof-latin-v1|9|8|69|0.8",
+      "seed": "/games/proofreading/level/2"
+    },
+    {
+      "taskId": "/games/object-tracker/level/4",
+      "route": "/games/object-tracker",
+      "gameLevel": 4,
+      "rules": "tracker-vobject-tracker-generator-v1|5|1|0.097|2800|0",
+      "seed": "/games/object-tracker/level/4"
+    },
+    {
+      "taskId": "/games/mahjong/level/3",
+      "route": "/games/mahjong",
+      "gameLevel": 3,
+      "rules": "mahjong-v1|2|14|8|-1",
+      "seed": "/games/mahjong/level/3"
+    },
+    {
+      "taskId": "/games/proofreading/level/3",
+      "route": "/games/proofreading",
+      "gameLevel": 3,
+      "rules": "proof-latin-v1|10|8|74|0.8",
+      "seed": "/games/proofreading/level/3"
+    },
+    {
+      "taskId": "/games/object-tracker/level/5",
+      "route": "/games/object-tracker",
+      "gameLevel": 5,
+      "rules": "tracker-vobject-tracker-generator-v1|5|1|0.097|3250|0",
+      "seed": "/games/object-tracker/level/5"
+    },
+    {
+      "taskId": "/games/mahjong/level/4",
+      "route": "/games/mahjong",
+      "gameLevel": 4,
+      "rules": "mahjong-v1|3|16|9|3",
+      "seed": "/games/mahjong/level/4"
+    },
+    {
+      "taskId": "/games/proofreading/level/4",
+      "route": "/games/proofreading",
+      "gameLevel": 4,
+      "rules": "proof-latin-v1|11|8|77|0.8",
+      "seed": "/games/proofreading/level/4"
+    },
+    {
+      "taskId": "/games/object-tracker/level/6",
+      "route": "/games/object-tracker",
+      "gameLevel": 6,
+      "rules": "tracker-vobject-tracker-generator-v1|5|1|0.097|3250|1",
+      "seed": "/games/object-tracker/level/6"
+    },
+    {
+      "taskId": "/games/mahjong/level/5",
+      "route": "/games/mahjong",
+      "gameLevel": 5,
+      "rules": "mahjong-v1|3|18|9|3",
+      "seed": "/games/mahjong/level/5"
+    },
+    {
+      "taskId": "/games/proofreading/level/5",
+      "route": "/games/proofreading",
+      "gameLevel": 5,
+      "rules": "proof-latin-v1|12|8|81|0.8",
+      "seed": "/games/proofreading/level/5"
+    },
+    {
+      "taskId": "/games/object-tracker/level/7",
+      "route": "/games/object-tracker",
+      "gameLevel": 7,
+      "rules": "tracker-vobject-tracker-generator-v1|6|1|0.10900000000000001|3250|1",
+      "seed": "/games/object-tracker/level/7"
+    },
+    {
+      "taskId": "/games/mahjong/level/6",
+      "route": "/games/mahjong",
+      "gameLevel": 6,
+      "rules": "mahjong-v1|3|20|9|3",
+      "seed": "/games/mahjong/level/6"
+    },
+    {
+      "taskId": "/games/proofreading/level/6",
+      "route": "/games/proofreading",
+      "gameLevel": 6,
+      "rules": "proof-latin-v1|10|10|80|0.9",
+      "seed": "/games/proofreading/level/6"
+    },
+    {
+      "taskId": "/games/object-tracker/level/9",
+      "route": "/games/object-tracker",
+      "gameLevel": 9,
+      "rules": "tracker-vobject-tracker-generator-v1|6|2|0.10900000000000001|3700|1",
+      "seed": "/games/object-tracker/level/9"
+    },
+    {
+      "taskId": "/games/mahjong/level/7",
+      "route": "/games/mahjong",
+      "gameLevel": 7,
+      "rules": "mahjong-v1|3|22|9|3",
+      "seed": "/games/mahjong/level/7"
+    },
+    {
+      "taskId": "/games/proofreading/level/7",
+      "route": "/games/proofreading",
+      "gameLevel": 7,
+      "rules": "proof-latin-v1|11|10|84|0.9",
+      "seed": "/games/proofreading/level/7"
+    },
+    {
+      "taskId": "/games/object-tracker/level/10",
+      "route": "/games/object-tracker",
+      "gameLevel": 10,
+      "rules": "tracker-vobject-tracker-generator-v1|7|2|0.12100000000000001|3700|1",
+      "seed": "/games/object-tracker/level/10"
+    },
+    {
+      "taskId": "/games/mahjong/level/8",
+      "route": "/games/mahjong",
+      "gameLevel": 8,
+      "rules": "mahjong-v1|3|24|9|3",
+      "seed": "/games/mahjong/level/8"
+    },
+    {
+      "taskId": "/games/proofreading/level/8",
+      "route": "/games/proofreading",
+      "gameLevel": 8,
+      "rules": "proof-latin-v1|12|10|86|0.9",
+      "seed": "/games/proofreading/level/8"
+    },
+    {
+      "taskId": "/games/object-tracker/level/11",
+      "route": "/games/object-tracker",
+      "gameLevel": 11,
+      "rules": "tracker-vobject-tracker-generator-v1|7|2|0.12100000000000001|3700|2",
+      "seed": "/games/object-tracker/level/11"
+    },
+    {
+      "taskId": "/games/mahjong/level/9",
+      "route": "/games/mahjong",
+      "gameLevel": 9,
+      "rules": "mahjong-v1|4|27|10|2",
+      "seed": "/games/mahjong/level/9"
+    },
+    {
+      "taskId": "/games/proofreading/level/9",
+      "route": "/games/proofreading",
+      "gameLevel": 9,
+      "rules": "proof-latin-v1|13|10|88|0.9",
+      "seed": "/games/proofreading/level/9"
+    },
+    {
+      "taskId": "/games/object-tracker/level/13",
+      "route": "/games/object-tracker",
+      "gameLevel": 13,
+      "rules": "tracker-vobject-tracker-generator-v1|8|2|0.133|4150|2",
+      "seed": "/games/object-tracker/level/13"
+    },
+    {
+      "taskId": "/games/mahjong/level/10",
+      "route": "/games/mahjong",
+      "gameLevel": 10,
+      "rules": "mahjong-v1|4|30|10|2",
+      "seed": "/games/mahjong/level/10"
+    },
+    {
+      "taskId": "/games/proofreading/level/10",
+      "route": "/games/proofreading",
+      "gameLevel": 10,
+      "rules": "proof-latin-v1|14|10|90|0.9",
+      "seed": "/games/proofreading/level/10"
+    },
+    {
+      "taskId": "/games/object-tracker/level/16",
+      "route": "/games/object-tracker",
+      "gameLevel": 16,
+      "rules": "tracker-vobject-tracker-generator-v1|9|2|0.14500000000000002|4150|3",
+      "seed": "/games/object-tracker/level/16"
+    },
+    {
+      "taskId": "/games/mahjong/level/11",
+      "route": "/games/mahjong",
+      "gameLevel": 11,
+      "rules": "mahjong-v1|4|33|10|2",
+      "seed": "/games/mahjong/level/11"
+    },
+    {
+      "taskId": "/games/proofreading/level/11",
+      "route": "/games/proofreading",
+      "gameLevel": 11,
+      "rules": "proof-latin-v1|12|12|86|1.0",
+      "seed": "/games/proofreading/level/11"
+    },
+    {
+      "taskId": "/games/object-tracker/level/17",
+      "route": "/games/object-tracker",
+      "gameLevel": 17,
+      "rules": "tracker-vobject-tracker-generator-v1|9|3|0.14500000000000002|4600|3",
+      "seed": "/games/object-tracker/level/17"
+    },
+    {
+      "taskId": "/games/mahjong/level/12",
+      "route": "/games/mahjong",
+      "gameLevel": 12,
+      "rules": "mahjong-v1|4|36|10|2",
+      "seed": "/games/mahjong/level/12"
+    },
+    {
+      "taskId": "/games/proofreading/level/12",
+      "route": "/games/proofreading",
+      "gameLevel": 12,
+      "rules": "proof-latin-v1|13|12|87|1.0",
+      "seed": "/games/proofreading/level/12"
+    },
+    {
+      "taskId": "/games/object-tracker/level/19",
+      "route": "/games/object-tracker",
+      "gameLevel": 19,
+      "rules": "tracker-vobject-tracker-generator-v1|10|3|0.15700000000000003|4600|3",
+      "seed": "/games/object-tracker/level/19"
+    },
+    {
+      "taskId": "/games/mahjong/level/13",
+      "route": "/games/mahjong",
+      "gameLevel": 13,
+      "rules": "mahjong-v1|4|39|10|2",
+      "seed": "/games/mahjong/level/13"
+    },
+    {
+      "taskId": "/games/proofreading/level/13",
+      "route": "/games/proofreading",
+      "gameLevel": 13,
+      "rules": "proof-latin-v1|14|12|87|1.0",
+      "seed": "/games/proofreading/level/13"
+    },
+    {
+      "taskId": "/games/object-tracker/level/21",
+      "route": "/games/object-tracker",
+      "gameLevel": 21,
+      "rules": "tracker-vobject-tracker-generator-v1|10|3|0.15700000000000003|5050|4",
+      "seed": "/games/object-tracker/level/21"
+    },
+    {
+      "taskId": "/games/mahjong/level/14",
+      "route": "/games/mahjong",
+      "gameLevel": 14,
+      "rules": "mahjong-v1|4|42|10|2",
+      "seed": "/games/mahjong/level/14"
+    },
+    {
+      "taskId": "/games/proofreading/level/14",
+      "route": "/games/proofreading",
+      "gameLevel": 14,
+      "rules": "proof-latin-v1|15|12|86|1.0",
+      "seed": "/games/proofreading/level/14"
+    },
+    {
+      "taskId": "/games/object-tracker/level/22",
+      "route": "/games/object-tracker",
+      "gameLevel": 22,
+      "rules": "tracker-vobject-tracker-generator-v1|11|3|0.169|5050|4",
+      "seed": "/games/object-tracker/level/22"
+    },
+    {
+      "taskId": "/games/mahjong/level/15",
+      "route": "/games/mahjong",
+      "gameLevel": 15,
+      "rules": "mahjong-v1|5|45|11|1",
+      "seed": "/games/mahjong/level/15"
+    },
+    {
+      "taskId": "/games/proofreading/level/15",
+      "route": "/games/proofreading",
+      "gameLevel": 15,
+      "rules": "proof-latin-v1|16|12|86|1.0",
+      "seed": "/games/proofreading/level/15"
+    },
+    {
+      "taskId": "/games/object-tracker/level/25",
+      "route": "/games/object-tracker",
+      "gameLevel": 25,
+      "rules": "tracker-vobject-tracker-generator-v1|12|4|0.181|5500|4",
+      "seed": "/games/object-tracker/level/25"
+    },
+    {
+      "taskId": "/games/mahjong/level/16",
+      "route": "/games/mahjong",
+      "gameLevel": 16,
+      "rules": "mahjong-v1|5|48|11|1",
+      "seed": "/games/mahjong/level/16"
+    },
+    {
+      "taskId": "/games/object-tracker/level/26",
+      "route": "/games/object-tracker",
+      "gameLevel": 26,
+      "rules": "tracker-vobject-tracker-generator-v1|12|4|0.181|5500|5",
+      "seed": "/games/object-tracker/level/26"
+    },
+    {
+      "taskId": "/games/mahjong/level/17",
+      "route": "/games/mahjong",
+      "gameLevel": 17,
+      "rules": "mahjong-v1|5|51|11|1",
+      "seed": "/games/mahjong/level/17"
+    },
+    {
+      "taskId": "/games/object-tracker/level/28",
+      "route": "/games/object-tracker",
+      "gameLevel": 28,
+      "rules": "tracker-vobject-tracker-generator-v1|12|4|0.193|5500|5",
+      "seed": "/games/object-tracker/level/28"
+    },
+    {
+      "taskId": "/games/mahjong/level/18",
+      "route": "/games/mahjong",
+      "gameLevel": 18,
+      "rules": "mahjong-v1|5|54|11|1",
+      "seed": "/games/mahjong/level/18"
+    },
+    {
+      "taskId": "/games/object-tracker/level/29",
+      "route": "/games/object-tracker",
+      "gameLevel": 29,
+      "rules": "tracker-vobject-tracker-generator-v1|12|4|0.193|5950|5",
+      "seed": "/games/object-tracker/level/29"
+    },
+    {
+      "taskId": "/games/mahjong/level/19",
+      "route": "/games/mahjong",
+      "gameLevel": 19,
+      "rules": "mahjong-v1|5|57|11|1",
+      "seed": "/games/mahjong/level/19"
+    },
+    {
+      "taskId": "/games/object-tracker/level/31",
+      "route": "/games/object-tracker",
+      "gameLevel": 31,
+      "rules": "tracker-vobject-tracker-generator-v1|12|4|0.20500000000000002|5950|6",
+      "seed": "/games/object-tracker/level/31"
+    },
+    {
+      "taskId": "/games/mahjong/level/20",
+      "route": "/games/mahjong",
+      "gameLevel": 20,
+      "rules": "mahjong-v1|5|60|11|1",
+      "seed": "/games/mahjong/level/20"
+    },
+    {
+      "taskId": "/games/object-tracker/level/33",
+      "route": "/games/object-tracker",
+      "gameLevel": 33,
+      "rules": "tracker-vobject-tracker-generator-v1|12|5|0.20500000000000002|6400|6",
+      "seed": "/games/object-tracker/level/33"
+    },
+    {
+      "taskId": "/games/mahjong/level/21",
+      "route": "/games/mahjong",
+      "gameLevel": 21,
+      "rules": "mahjong-v1|5|63|11|1",
+      "seed": "/games/mahjong/level/21"
+    },
+    {
+      "taskId": "/games/object-tracker/level/36",
+      "route": "/games/object-tracker",
+      "gameLevel": 36,
+      "rules": "tracker-vobject-tracker-generator-v1|12|5|0.20500000000000002|6400|7",
+      "seed": "/games/object-tracker/level/36"
+    },
+    {
+      "taskId": "/games/mahjong/level/22",
+      "route": "/games/mahjong",
+      "gameLevel": 22,
+      "rules": "mahjong-v1|5|66|11|1",
+      "seed": "/games/mahjong/level/22"
+    },
+    {
+      "taskId": "/games/object-tracker/level/37",
+      "route": "/games/object-tracker",
+      "gameLevel": 37,
+      "rules": "tracker-vobject-tracker-generator-v1|12|5|0.20500000000000002|6850|7",
+      "seed": "/games/object-tracker/level/37"
+    },
+    {
+      "taskId": "/games/mahjong/level/23",
+      "route": "/games/mahjong",
+      "gameLevel": 23,
+      "rules": "mahjong-v1|5|67|12|1",
+      "seed": "/games/mahjong/level/23"
+    },
+    {
+      "taskId": "/games/object-tracker/level/41",
+      "route": "/games/object-tracker",
+      "gameLevel": 41,
+      "rules": "tracker-vobject-tracker-generator-v1|12|5|0.20500000000000002|7300|8",
+      "seed": "/games/object-tracker/level/41"
+    },
+    {
+      "taskId": "/games/mahjong/level/24",
+      "route": "/games/mahjong",
+      "gameLevel": 24,
+      "rules": "mahjong-v1|5|68|12|1",
+      "seed": "/games/mahjong/level/24"
+    },
+    {
+      "taskId": "/games/mahjong/level/25",
+      "route": "/games/mahjong",
+      "gameLevel": 25,
+      "rules": "mahjong-v1|5|69|12|1",
+      "seed": "/games/mahjong/level/25"
+    },
+    {
+      "taskId": "/games/mahjong/level/26",
+      "route": "/games/mahjong",
+      "gameLevel": 26,
+      "rules": "mahjong-v1|5|70|12|1",
+      "seed": "/games/mahjong/level/26"
+    },
+    {
+      "taskId": "/games/mahjong/level/27",
+      "route": "/games/mahjong",
+      "gameLevel": 27,
+      "rules": "mahjong-v1|5|71|12|1",
+      "seed": "/games/mahjong/level/27"
+    },
+    {
+      "taskId": "/games/mahjong/level/28",
+      "route": "/games/mahjong",
+      "gameLevel": 28,
+      "rules": "mahjong-v1|5|72|12|1",
+      "seed": "/games/mahjong/level/28"
     }
   ]
 }

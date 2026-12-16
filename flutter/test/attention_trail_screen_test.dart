@@ -24,6 +24,7 @@ import 'package:psygames_flutter/shell/level_rules.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 
 String _attemptKey(String id) =>
     'psygames_resume_trail_attention_trail_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}_nzt48';
@@ -40,7 +41,7 @@ void main() {
     LevelTransition.resolve = (_) => null;
   });
   testWidgets(
-    'clean profile completes untimed practice then wins a graded Stroop round',
+    'clean profile completes untimed practice then rotates after one graded round',
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'psygames_sound_enabled': 'false',
@@ -58,20 +59,34 @@ void main() {
       var clock = 0;
       LevelTransition.resolve = (route) => route == '/games/stroop'
           ? (s) => StroopScreen(state: s, clock: () => clock)
-          : null;
+          : HybridApp.native[HybridApp.routeOf(route)];
       final oldDelay = LevelTransition.closeDelay;
       LevelTransition.closeDelay = Duration.zero;
       addTearDown(() => LevelTransition.closeDelay = oldDelay);
       await tester.pumpWidget(
-        MaterialApp(
-          home: HybridApp.native['/games/attention-trail']!(state),
-        ),
+        MaterialApp(home: HybridApp.native['/games/attention-trail']!(state)),
       );
       await tester.pumpAndSettle();
       final map = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
       expect(map.current, 1);
       expect(map.last, count);
       expect(find.text(L.t('stroop')), findsNothing);
+      await tester.tap(find.byKey(const Key('hub-trail-settings')));
+      await tester.pumpAndSettle();
+      final cadence = find.byKey(const Key('trail-settings-cadence'));
+      final list = tester.widget<ListView>(
+        find.ancestor(of: cadence, matching: find.byType(ListView)),
+      );
+      final games = (list.childrenDelegate as SliverChildListDelegate).children
+          .whereType<CheckboxListTile>();
+      expect(games, hasLength(8));
+      expect(games.every((game) => game.value == true), isTrue);
+      expect(
+        games.map((game) => game.key),
+        contains(const ValueKey('trail-settings-game-/games/roll-and-bank')),
+      );
+      await tester.tap(find.byKey(const Key('trail-settings-apply')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(L.t('start')).last);
       await tester.pumpAndSettle();
       expect(GamePreset.isTransit, isTrue);
@@ -130,16 +145,122 @@ void main() {
       }
 
       await win(1);
-      expect(GamePreset.num('lvl', 0), 2);
+      expect(GamePreset.str('trailTask'), '/games/choice-rt|regular|1');
       expect(state.get('psygames_attention_trail_level_nzt48'), '2');
       expect(state.get('psygames_stroop_level_nzt48'), isNull);
       expect(reports, hasLength(1));
       expect(reports.single['game_type'], 'stroop');
       expect(step, findsNothing);
-      await win(2);
-      expect(GamePreset.num('lvl', 0), 3);
+    },
+  );
+
+  testWidgets(
+    'settings preserve a started Stroop round and change only the next game',
+    (t) async {
+      const host = 'attention_trail';
+      const profile = 'nzt48';
+      const current = '/games/stroop|regular|2';
+      const first = '/games/stroop|regular|1';
+      final plan = AttentionPlan.decode(
+        File(AttentionPlan.asset).readAsStringSync(),
+      );
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': profile,
+        'psygames_attention_trail_level_nzt48': '2',
+        'psygames_attention_trail_stars_nzt48': '{"1":3}',
+        'psygames_stroop_level_nzt48': '7',
+        'psygames_sound_enabled': 'false',
+        attentionTrailOrderKey(profile): jsonEncode([
+          for (final step in plan.steps) step.toJson(),
+        ]),
+      });
+      final state = await SharedState.open();
+      final schedules = TrailProfileScheduleStore(state, hub: host);
+      await schedules.save(
+        profile,
+        TrailProfileScheduleState(
+          selectedGames: const ['/games/stroop', '/games/roll-and-bank'],
+          protectedPrefix: const [first, current],
+        ),
+      );
+      await L.load('ru');
+      final delay = LevelTransition.closeDelay;
+      LevelTransition.closeDelay = Duration.zero;
+      addTearDown(() => LevelTransition.closeDelay = delay);
+      var clock = 0;
+      LevelTransition.resolve = (route) => route == '/games/stroop'
+          ? (s) => StroopScreen(state: s, clock: () => clock)
+          : HybridApp.native[HybridApp.routeOf(route)];
+      final navigator = GlobalKey<NavigatorState>();
+      await t.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          home: HybridApp.native['/games/attention-trail']!(state),
+        ),
+      );
+      await t.pumpAndSettle();
+      final gear = find.byKey(const Key('hub-trail-settings'));
+      final start = find.byKey(const Key('attention-trail-start'));
+      final stimulus = find.byKey(const Key('stroop-stimulus'));
+      Future<void> answer() async {
+        final frame = t.widget<Text>(stimulus);
+        final hex = frame.style!.color!.toARGB32() & 0xFFFFFF;
+        final ink = stroopColorsDefault.firstWhere(
+          (color) => int.parse(color.hex.substring(1), radix: 16) == hex,
+        );
+        clock += 300;
+        await t.tap(find.byKey(Key('stroop-answer-${ink.name}')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: stroopFeedbackMs + 30));
+      }
+
+      await t.tap(start);
+      await t.pumpAndSettle();
+      expect(GamePreset.str('trailTask'), current);
+      await answer();
+      navigator.currentState!.pop();
+      await t.pumpAndSettle();
+      final saved = state.get(_attemptKey(current));
+      expect(saved, isNotNull);
+
+      await t.tap(gear);
+      await t.pumpAndSettle();
+      await t.tap(
+        find.byKey(const ValueKey('trail-settings-game-/games/stroop')),
+      );
+      final pace = find.byKey(const Key('trail-settings-cadence'));
+      await t.enterText(pace, '2');
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('trail-settings-apply')));
+      await t.pumpAndSettle();
+      expect(schedules.read(profile)!.selectedGames, {'/games/roll-and-bank'});
+      expect(schedules.read(profile)!.levelsPerGame, 2);
+      expect(schedules.read(profile)!.protectedPrefix, [first, current]);
+      expect(state.get(_attemptKey(current)), saved);
+      expect(state.get('psygames_attention_trail_stars_nzt48'), '{"1":3}');
+      final map = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+      expect(map.current, 2);
+      expect(
+        map.last,
+        2 +
+            plan.steps
+                .where((step) => step.route == '/games/roll-and-bank')
+                .length,
+      );
+
+      await t.tap(start);
+      await t.pumpAndSettle();
+      expect(GamePreset.str('trailTask'), current);
+      final resumed =
+          (jsonDecode(state.get(_attemptKey(current))!) as Map)['state'] as Map;
+      expect(resumed['answers'], hasLength(1));
+      for (var i = 1; i < StroopLevel.of(2).trials; i++) {
+        await answer();
+      }
+      await t.pumpAndSettle();
+      expect(GamePreset.str('trailTask'), '/games/roll-and-bank|regular|1');
       expect(state.get('psygames_attention_trail_level_nzt48'), '3');
-      expect(reports, hasLength(2));
+      expect(state.get('psygames_stroop_level_nzt48'), '7');
     },
   );
 
@@ -160,6 +281,17 @@ void main() {
           if (returning) personalStars: '{"5":2}',
         });
         var state = await SharedState.open();
+        // Legacy opening remains reachable for a profile that already owns
+        // those positions; a fresh default is exercised separately above.
+        final plan = AttentionPlan.decode(
+          File(AttentionPlan.asset).readAsStringSync(),
+        );
+        await TrailProfileScheduleStore(state, hub: 'attention_trail').save(
+          'nzt48',
+          TrailProfileScheduleState(
+            protectedPrefix: plan.steps.take(4).map((step) => step.key),
+          ),
+        );
         await L.load('ru');
         final delay = LevelTransition.closeDelay;
         final effects = LevelResult.effects;

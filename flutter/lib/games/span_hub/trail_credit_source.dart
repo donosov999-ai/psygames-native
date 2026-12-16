@@ -93,6 +93,26 @@ SpanCreditSource _creditFor(SpanTrailStep step) {
       'targets',
       'Endurance mode and randomized rounds differ from a single trail stage',
     ),
+    'reading-span' => (
+      'reading_span',
+      'The trail has a fixed text series, independent of the personal freshness pool',
+    ),
+    'digit-span' => (
+      'digit_span_all',
+      'The exact digit rows in the trial cannot be inferred from historical stars',
+    ),
+    'listening-span' => (
+      'listening_span',
+      'The scored word sequence and language are fixed separately from personal sessions',
+    ),
+    'mnemonics' => (
+      'mnemonics',
+      'Fixed rows cannot be credited from the personal ladder shared by three modes',
+    ),
+    'ospan' => (
+      'ospan',
+      'The trail fixes the equations and letters; ordinary rounds are random',
+    ),
     _ => throw StateError('Unregistered Span source: ${step.id}'),
   };
   return SpanCreditSource(step.id, (

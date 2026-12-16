@@ -9,6 +9,10 @@ import '../../shell/level_access.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/hub_roster.dart';
+import '../../shell/trail/profile_schedule_controller.dart';
+import '../../shell/trail/profile_schedule_store.dart';
+import '../../shell/trail/settings_sheet.dart';
 import '../../shell/trail_step_preview.dart';
 import '../mental_rotation/fixed_task.dart';
 import '../mental_rotation/screen.dart';
@@ -17,6 +21,7 @@ import '../mental_rotation/words.dart';
 import '../puzzles/fixed_task.dart';
 import '../puzzles/ladder.dart';
 import '../puzzles/screen.dart';
+import 'groups.dart';
 import 'trail_progress.dart';
 
 class _SpatialTask {
@@ -160,23 +165,108 @@ class SpatialRotationTrail extends StatefulWidget {
     required this.state,
     this.initialKind,
     this.includeTatham = false,
+    this.configureHubTrail = false,
   });
 
   final SharedState state;
   final TaskKind? initialKind;
   final bool includeTatham;
+  final bool configureHubTrail;
 
   @override
   State<SpatialRotationTrail> createState() => _SpatialRotationTrailState();
 }
 
 class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
-  late final _entries = _loadSpatialTrail(includeTatham: widget.includeTatham);
+  static const _host = 'spatial_rotation_trail';
+  late final _profile = widget.state.activeProfile;
+  late final _entries = _loadEntries();
+  TrailProfileScheduleController<_SpatialTask>? _schedule;
   late String? _group = widget.initialKind?.name;
   bool _opening = false;
+  bool _editing = false;
+
+  bool get _ownsRoute =>
+      mounted &&
+      widget.state.activeProfile == _profile &&
+      ModalRoute.of(context)?.isCurrent != false;
+
+  static String _game(_SpatialTask task) {
+    final uri = Uri.parse(task.route);
+    final mode = uri.queryParameters['mode'];
+    return mode != null &&
+            const {'/games/puzzles', '/games/spatial-lab'}.contains(uri.path)
+        ? '${uri.path}?mode=${Uri.encodeComponent(mode)}'
+        : uri.path;
+  }
+
+  int _lastReached(List<_SpatialTask> tasks, String profile) {
+    final saved = SpatialTrailProgress.read(widget.state, profile);
+    return tasks.lastIndexWhere(
+      (task) => task.id == saved.current || saved.stars.containsKey(task.id),
+    );
+  }
+
+  Future<List<_SpatialTask>> _loadEntries() async {
+    final profile = _profile;
+    final tasks = await _loadSpatialTrail(includeTatham: widget.includeTatham);
+    if (!widget.includeTatham || !widget.configureHubTrail) return tasks;
+    final roster = await HubTrailRoster.forHub(
+      state: widget.state,
+      hubRoute: '/games/spatial-hub',
+      trailRoute: '/games/spatial-trail',
+      modeGroups: spatialModeGroups,
+    );
+    final playable = tasks.map(_game).toSet();
+    if (roster.uncoveredBy(playable).isEmpty &&
+        roster.routes.containsAll(playable)) {
+      _schedule = TrailProfileScheduleController(
+        store: TrailProfileScheduleStore(widget.state, hub: _host),
+        profile: profile,
+        catalog: tasks,
+        idOf: (task) => task.id,
+        gameOf: (task) => roster.gameOf(_game(task))!,
+        games: roster.games,
+        defaultGames: roster.defaultGames,
+        preferredFirst: '/games/mental-rotation',
+        legacyReached: () => tasks
+            .take(_lastReached(tasks, profile) + 1)
+            .map((task) => task.id)
+            .toList(),
+      );
+    }
+    return tasks;
+  }
+
+  Future<void> _editSchedule() async {
+    final schedule = _schedule;
+    if (schedule == null || _opening || _editing || !_ownsRoute) return;
+    setState(() => _editing = true);
+    try {
+      final order = schedule.route;
+      final reached = _lastReached(order, _profile);
+      if (reached >= 0 && !await schedule.reach(order, reached)) return;
+      if (!mounted || !_ownsRoute) return;
+      final draft = await showTrailSettings(
+        context,
+        games: schedule.games,
+        defaultGames: schedule.defaultGames,
+        current: schedule.saved,
+        defaultLevelsPerGame: schedule.defaultLevelsPerGame,
+      );
+      if (draft != null && _ownsRoute) await schedule.apply(draft);
+    } on StateError {
+      if (mounted && _ownsRoute) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(L.t('retry'))));
+      }
+    } finally {
+      if (mounted) setState(() => _editing = false);
+    }
+  }
 
   Future<void> _open(_SpatialTask entry, List<_SpatialTask> tasks) async {
-    if (_opening) return;
+    if (_opening || _editing) return;
     final profile = widget.state.activeProfile;
     final saved = SpatialTrailProgress.read(widget.state, profile);
     final scored = widget.includeTatham;
@@ -209,11 +299,14 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
           scored: scored,
         );
         final host = LevelLadder(
-          gameId: 'spatial_rotation_trail',
+          gameId: _host,
           store: store,
           maxLevel: tasks.length + 1,
           lastLevel: tasks.length,
         );
+        if (_schedule case final schedule? when profile == _profile) {
+          if (!await schedule.reach(tasks, index) || !_ownsRoute) return;
+        }
         await store.markCurrent();
         await host.load();
         if (!mounted ||
@@ -272,8 +365,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
   Widget _hubSetup() => FutureBuilder(
     future: _entries,
     builder: (context, snapshot) {
-      final tasks = snapshot.data;
-      if (snapshot.hasError || tasks == null) {
+      final catalog = snapshot.data;
+      if (snapshot.hasError || catalog == null) {
         return Scaffold(
           appBar: AppBar(title: Text(L.t('spatialGroup'))),
           body: Center(
@@ -283,6 +376,10 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
           ),
         );
       }
+      final schedule = widget.state.activeProfile == _profile
+          ? _schedule
+          : null;
+      final tasks = schedule?.route ?? catalog;
       final saved = SpatialTrailProgress.read(
         widget.state,
         widget.state.activeProfile,
@@ -301,7 +398,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
           for (final (index, task) in tasks.indexed)
             index + 1: ?saved.stars[task.id],
         },
-        busy: _opening,
+        busy: _opening || _editing,
+        onTrailSettings: schedule == null ? null : _editSchedule,
         onStart: (number) => _open(tasks[number - 1], tasks),
         previewAt: (number) {
           final step = tasks[number - 1];
@@ -310,7 +408,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
             taskId: step.id,
             route: step.route,
             example: rotation == null || rotation.kind == TaskKind.memory
-                ? null : RotationSetupPreview(task: rotation.build()),
+                ? null
+                : RotationSetupPreview(task: rotation.build()),
           );
         },
       );
@@ -318,9 +417,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
   );
 
   Widget _personalMap() => Scaffold(
-    appBar: AppBar(
-      title: Text(L.t('mentalRotation')),
-    ),
+    appBar: AppBar(title: Text(L.t('mentalRotation'))),
     body: FutureBuilder(
       future: _entries,
       builder: (context, snapshot) {

@@ -17,6 +17,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'model.dart';
 import 'puzzle.dart';
 
@@ -52,6 +53,7 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
   Timer? _wrongTimer;
   int _playedLevel = 1;
   bool? _countedWin;
+  TrailCheckpoint? _trail;
 
   bool get _won => _game?.done ?? false;
 
@@ -59,6 +61,7 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
   void initState() {
     super.initState();
     _rnd = Random(widget.seed);
+    _trail = TrailCheckpoint.current(widget.state, host: 'sorting_hub_trail');
     _ladder = LevelLadder(gameId: 'animal_queue', store: SharedLevelStore(widget.state));
     _boot();
   }
@@ -73,13 +76,34 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    setState(_deal);
+    setState(() {
+      _deal();
+      final saved = _trail?.read();
+      final queue = saved?['queue'];
+      if (queue is List && saved?['level'] == _playedLevel) {
+        for (final animal in queue) {
+          if (animal is! int || _game!.done) break;
+          final played = _game!.play(animal);
+          if (played == null || played.done) break;
+          _game = played;
+        }
+        _errors = saved?['errors'] is int ? saved!['errors'] as int : 0;
+      }
+    });
   }
 
   /// Раздать партию текущей ступени. Единственность ответа генератор держит сам.
   void _deal() {
     _playedLevel = _ladder.level;
-    _resetAttempt(generateQueue(_playedLevel, _rnd).game);
+    final trail = _trail;
+    _resetAttempt(generateQueue(_playedLevel, trail == null ? _rnd : Random(trail.seed)).game);
+  }
+
+  void _saveTrail() {
+    final game = _game;
+    if (_trail case final trail? when game != null && !game.done) {
+      unawaited(trail.save({'level': _playedLevel, 'queue': game.queue, 'errors': _errors}));
+    }
   }
 
   void _tap(int animal) {
@@ -93,6 +117,7 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
         _errors += 1;
         _wrong = animal;
       });
+      _saveTrail();
       _wrongTimer = Timer(const Duration(milliseconds: 450), () {
         if (mounted) setState(() => _wrong = null);
       });
@@ -100,13 +125,18 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
     }
     setState(() => _game = next);
     final feedback = _answerFeedback.show('answer', 'answer');
-    if (next.done) unawaited(_finish(next, feedback));
+    if (next.done) {
+      unawaited(_finish(next, feedback));
+    } else {
+      _saveTrail();
+    }
   }
 
   Future<void> _finish(AnimalQueue game, Future<void> feedback) async {
     // Record as soon as the player solves it, even if they leave during the
     // last-answer cue. The shell can then use the exact confirmed unlock.
     final counted = await _ladder.win(errors: _errors);
+    if (_trail case final trail?) await trail.clear();
     await feedback;
     if (mounted && identical(game, _game)) setState(() => _countedWin = counted);
   }
@@ -125,10 +155,22 @@ class _AnimalQueueScreenState extends State<AnimalQueueScreen> {
     final game = _game;
     if (game == null || (_won && _countedWin != false)) return;
     setState(() => _resetAttempt(AnimalQueue(game.animals, game.clues)));
+    _saveTrail();
   }
 
   Widget _outcome() {
     final score = '${L.t('errors')}: $_errors';
+    if (_trail != null) {
+      return LevelResult.rankedRound(
+        passed: true,
+        playedLevel: _playedLevel,
+        countedWin: _countedWin == true,
+        settled: _countedWin != null,
+        ladder: _ladder,
+        score: score,
+        next: _restart,
+      );
+    }
     if (_countedWin != true || GamePreset.isWarmup || GamePreset.isTransit) {
       return LevelResult.adapt(ReportOutcomeAdapter(
         title: L.t('done'),

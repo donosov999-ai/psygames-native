@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
 import '../../shell/aurora_glass.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/game_preset.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
@@ -21,6 +22,7 @@ import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart';
+import '../../shell/trail/seeded_random.dart';
 import '../counting_common/generator_shadow.dart';
 import '../counting_common/mode_setup.dart';
 import 'model.dart';
@@ -46,7 +48,8 @@ class MathSprintScreen extends StatefulWidget {
 }
 enum _Phase { ready, playing, result }
 
-class _MathSprintScreenState extends State<MathSprintScreen> {
+class _MathSprintScreenState extends State<MathSprintScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<MathSprintScreen> {
   late LevelLadder _ladder;
   late final _feedback = AnswerFeedback(widget.state);
   late Rng _rng;
@@ -72,6 +75,8 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
   GameTimer? _tick;
   int _startedMs = 0;
   int _elapsedMs = 0;
+  bool _submitting = false;
+  bool _finishing = false;
 
   /// Тень генератора уровней (звено 4, задача 4e584381): раздача на старте, исход до лестницы.
   late final LadderShadow _shadow =
@@ -92,11 +97,15 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
     final requested = GamePreset.num('duration', fallback);
     _seconds = requested > 0 ? requested : fallback;
     _ladder = LevelLadder(gameId: 'math_sprint', store: SharedLevelStore(widget.state), maxLevel: 999);
+    if (GamePreset.str('ladderGame') == 'counting_hub_trail') {
+      watchAuthoredAttempt(widget.state);
+    }
     _boot();
   }
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _tick?.cancel();
     unawaited(_feedback.dispose());
     super.dispose();
@@ -110,7 +119,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       _ready = true;
     });
     // Шаг зарядки начинается сам — перенос веб-`useAutostartWhenReady` (отчёт Дениса 01.10.2026).
-    if (!showPersonalGameHome(true)) _start();
+    if (!showPersonalGameHome(true)) _start(resumeAuthored: true);
   }
 
   void _reset() {
@@ -131,23 +140,36 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
     _countedWin = false;
     _left = _seconds.toDouble();
     _problem = null;
+    _submitting = false;
+    _finishing = false;
   }
 
-  void _start() {
+  SprintProblem _nextProblem() {
+    final id = authoredTaskId;
+    return generateSprintProblem(
+      _levelPlayed,
+      id == null ? _rng : TrailSeededRandom('$id/problem/${_correct + _errors}').nextDouble,
+    );
+  }
+
+  void _start({bool resumeAuthored = false}) {
     if (_phase != _Phase.ready) return;
     _levelPlayed = _ladder.level;
     _shadow.deal(_ladder.level);
+    final elapsed = resumeAuthored
+        ? _restoreAuthoredCounters(savedAuthoredAttempt)
+        : 0;
     setState(() {
-      _problem = generateSprintProblem(_levelPlayed, _rng);
-      _left = _seconds.toDouble();
+      _problem = _nextProblem();
+      _left = _seconds - elapsed / 1000;
       _phase = _Phase.playing;
     });
     if (_durationEdited && showPersonalGameHome(true)) {
       _durationEdited = false;
       unawaited(_saveDuration());
     }
-    _elapsedMs = 0;
-    _startedMs = gameNow();
+    _elapsedMs = elapsed;
+    _startedMs = gameNow() - elapsed;
     // Both the HUD and the strip read the same active time. The shell's Pause,
     // lesson and application lifecycle hold these clocks together.
     _tick = gameInterval(const Duration(milliseconds: 100), () {
@@ -156,7 +178,43 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       setState(() => _left = math.max(0, _seconds - _elapsedMs / 1000));
       if (_left <= 0) _finish();
     });
+    saveAuthoredAttempt();
   }
+
+  int _restoreAuthoredCounters(Map<String, Object?>? saved) {
+    if (saved case {
+      'version': 1, 'level': final int level, 'duration': final int duration,
+      'elapsed': final int elapsed, 'correct': final int correct,
+      'errors': final int errors, 'score': final int score,
+      'streak': final int streak, 'bestStreak': final int best,
+      'typed': final String typed,
+    } when level == _levelPlayed && duration == _seconds &&
+        elapsed >= 0 && elapsed <= duration * 1000 &&
+        correct >= 0 && errors >= 0 && correct + errors <= 1000 &&
+        score >= 0 && streak >= 0 && best >= streak && best <= correct &&
+        RegExp(r'^-?[0-9]{0,6}$').hasMatch(typed)) {
+      _correct = correct;
+      _errors = errors;
+      _score = score;
+      _streak = streak;
+      _bestStreak = best;
+      _typed = typed;
+      return elapsed;
+    }
+    return 0;
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() =>
+      _phase == _Phase.playing && !_finishing && _problem != null ? {
+        'version': 1, 'level': _levelPlayed, 'duration': _seconds,
+        'elapsed': (gameNow() - _startedMs).clamp(0, _seconds * 1000),
+        'correct': _correct, 'errors': _errors, 'score': _score,
+        'streak': _streak, 'bestStreak': _bestStreak,
+        // A submitted answer is already counted. Resume on the next problem,
+        // even if the host was closed during the cosmetic answer flash.
+        'typed': _submitting ? '' : _typed,
+      } : null;
 
   Future<void> _saveDuration() async {
     try {
@@ -167,7 +225,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
   }
 
   void _press(String key) {
-    if (_phase != _Phase.playing || _left <= 0 || _feedback.busy) return;
+    if (_phase != _Phase.playing || _left <= 0 || _finishing || _feedback.busy) return;
     setState(() {
       if (key == '⌫') {
         _typed = _typed.isEmpty ? _typed : _typed.substring(0, _typed.length - 1);
@@ -179,14 +237,17 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
     });
     if (_typed.replaceFirst('-', '').length == _problem!.answer.abs().toString().length) {
       unawaited(_submit());
+    } else {
+      saveAuthoredAttempt();
     }
   }
 
   Future<void> _submit() async {
-    if (_phase != _Phase.playing || _typed.isEmpty || _feedback.busy) return;
+    if (_phase != _Phase.playing || _typed.isEmpty || _finishing || _feedback.busy) return;
     final problem = _problem!;
     final right = int.tryParse(_typed) == problem.answer;
     setState(() {
+      _submitting = true;
       if (right) {
         _streak += 1;
         _bestStreak = math.max(_bestStreak, _streak);
@@ -198,15 +259,19 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
         _score = math.max(0, _score - sprintPenalty);
       }
     });
+    saveAuthoredAttempt();
     await _feedback.show('answer', right ? 'answer' : null, right: right);
     if (!mounted || _phase != _Phase.playing || !identical(problem, _problem)) return;
     setState(() {
       _typed = '';
-      _problem = generateSprintProblem(_ladder.level, _rng);
+      _problem = _nextProblem();
+      _submitting = false;
     });
   }
 
   Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
     _tick?.cancel();
     final passed = _correct >= sprintCorrectToPass;
     _shadow.outcome(passed: passed, errors: _errors, seconds: (_elapsedMs / 1000).round());
@@ -231,6 +296,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
       );
     }
     if (!mounted) return;
+    clearAuthoredAttempt();
     setState(() {
       _won = passed;
       _countedWin = counted;
@@ -244,6 +310,7 @@ class _MathSprintScreenState extends State<MathSprintScreen> {
   String get _title => L.t('mathSprint');
 
   void _again() {
+    clearAuthoredAttempt();
     if (!_countedWin || _ladder.lastUnlock?.from != _levelPlayed) {
       _ladder.selectForSetup(_levelPlayed);
     }

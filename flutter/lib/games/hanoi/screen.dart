@@ -15,6 +15,7 @@ import '../../shell/board_solver.dart';
 import '../../shell/lesson.dart';
 import '../../shell/lesson_player.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'board.dart';
 import 'puzzle.dart';
 import 'model.dart';
@@ -125,6 +126,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
   int _generation = 0;
   int _playedLevel = 1;
   final List<HanoiState> _history = [];
+  TrailCheckpoint? _trail;
 
   @override
   void dispose() {
@@ -139,13 +141,54 @@ class _HanoiScreenState extends State<HanoiScreen> {
   void initState() {
     super.initState();
     _ladder = LevelLadder(gameId: 'hanoi', store: SharedLevelStore(widget.state));
+    _trail = TrailCheckpoint.current(widget.state, host: 'sorting_hub_trail');
     _boot();
   }
 
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    setState(() => _start());
+    setState(() {
+      _start();
+      final saved = _trail?.read();
+      if (saved == null || saved['level'] != _playedLevel) return;
+      try {
+        final initial = _board!;
+        final restored = HanoiState.fromJson((saved['board'] as Map).cast<String, dynamic>());
+        final history = [
+          for (final board in saved['history'] as List)
+            HanoiState.fromJson((board as Map).cast<String, dynamic>()),
+        ];
+        bool sameGame(HanoiState board) =>
+            board.discs == initial.discs &&
+            board.pegs.length == initial.pegs.length &&
+            !board.solved;
+        if (!sameGame(restored) || !history.every(sameGame)) return;
+        _board = restored;
+        _history.addAll(history);
+        _moves = history.length;
+        _errors = saved['errors'] as int? ?? 0;
+        final selected = saved['selected'] as int?;
+        if (selected != null && selected >= 0 && selected < restored.pegs.length) {
+          _sel = selected;
+        }
+      } on TypeError {
+        // A malformed checkpoint must not replace the legal starting board.
+      }
+    });
+  }
+
+  void _saveTrail() {
+    final board = _board;
+    if (_trail case final trail? when board != null && !board.solved) {
+      unawaited(trail.save({
+        'level': _playedLevel,
+        'board': board.toJson(),
+        'history': _history.map((item) => item.toJson()).toList(),
+        'errors': _errors,
+        'selected': _sel,
+      }));
+    }
   }
 
   /// Сколько дисков раздать.
@@ -191,6 +234,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
     if (_guestBoardWin != null) return;
     _cancelNext();
     setState(() => _start(level: _playedLevel));
+    _saveTrail();
   }
 
   String _moveScore(HanoiState board) =>
@@ -236,6 +280,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
       _sel = null;
       _move(from, i);
     });
+    _saveTrail();
   }
 
   /// Ход. Незаконный ход — ОШИБКА, и она считается отдельно от ходов: это и есть
@@ -249,6 +294,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
       _errors += 1;
       _errorStreak += 1;
       if (_errorStreak >= _errorsForHelp) _help = true;
+      _saveTrail();
       return;
     }
     _errorStreak = 0;
@@ -260,10 +306,21 @@ class _HanoiScreenState extends State<HanoiScreen> {
     if (after.solved) {
       _won = true;
       _idle?.cancel();
+      if (_trail case final trail?) {
+        _resultFuture = _recordTrailWin(trail, after);
+      }
       _scheduleNext();
     } else {
       _armIdle();
+      _saveTrail();
     }
+  }
+
+  Future<bool> _recordTrailWin(TrailCheckpoint trail, HanoiState board) async {
+    final minimum = frameStewart(board.discs, board.pegs.length);
+    final counted = await _ladder.win(errors: _errors, stars: hanoiStars(_moves, minimum));
+    await trail.clear();
+    return counted;
   }
 
   void _undo() {
@@ -280,6 +337,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
       _hint = null;
       _armIdle();
     });
+    _saveTrail();
   }
 
   /*

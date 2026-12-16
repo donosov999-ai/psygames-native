@@ -346,6 +346,8 @@ class _CatsScreenState extends State<CatsScreen> {
     final board = _board;
     if (board == null) return;
     if (!catsSolved(board, _cats)) return;
+    // The last correct move hands off to the shared victory stage.
+    _answerFeedback.clear();
     _won = true;
     _endLevel = _ladder.level;
     unawaited(_settle(board, passed: true));
@@ -439,29 +441,31 @@ class _CatsScreenState extends State<CatsScreen> {
         if (board == null) return const Center(child: CircularProgressIndicator());
         // Итог — общий каркаса ([LevelResult], задача e90a53d5): автопереход на следующую доску. Доска
         // партии остаётся под счётом — видно, где стояли кошки и где были ошибки.
-        if (_won || _lost) {
-          return AnswerMark(
-            feedback: _answerFeedback,
-            value: 'answer',
-            child: SizedBox(
-              height: height,
-              child: LevelResult.rankedRound(
-                passed: _won,
-                playedLevel: _endLevel ?? _ladder.level,
-                ladder: _ladder,
-                countedWin: _counted,
-                settled: _settled,
-                score: '${L.t('label_found')}: ${_cats.length}/$n · ${L.t('errors')}: $_errors',
-                details: CatsBoardView(board: board, marks: _marks, height: height * 0.45, onTap: (_, _) {}),
-                next: _introFinished ? _openRegularLevels : _deal,
-                nextLabel: _introFinished ? L.t('sudokuRegularLevels') : null,
-                settings: widget.showLevelSetup
-                    ? () => setState(() {
-                        _started = false;
-                        _prepareSetup();
-                      })
-                    : null,
+        if ((_won || _lost) && _settled) {
+          return SizedBox(
+            height: height,
+            child: LevelResult.rankedRound(
+              passed: _won,
+              playedLevel: _endLevel ?? _ladder.level,
+              ladder: _ladder,
+              countedWin: _counted,
+              score: '${L.t('label_found')}: ${_cats.length}/$n · ${L.t('errors')}: $_errors',
+              details: VictoryReviewBoard(
+                animationField: CatsBoardView(board: board, marks: _marks, height: height),
+                child: CatsBoardView(
+                  board: board,
+                  marks: _marks,
+                  height: (height - 340).clamp(72.0, 265.0),
+                ),
               ),
+              next: _introFinished ? _openRegularLevels : _deal,
+              nextLabel: _introFinished ? L.t('sudokuRegularLevels') : null,
+              settings: widget.showLevelSetup
+                  ? () => setState(() {
+                      _started = false;
+                      _prepareSetup();
+                    })
+                  : null,
             ),
           );
         }

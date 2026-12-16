@@ -230,6 +230,231 @@
       "id": "rhythm-pitch/regular/l31",
       "route": "/games/rhythm-pitch",
       "gameLevel": 31
+    },
+    {
+      "id": "chinese-tones/regular/l1",
+      "route": "/games/chinese-tones",
+      "gameLevel": 1
+    },
+    {
+      "id": "pseudoword-echo/regular/l1",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 1
+    },
+    {
+      "id": "dictation/regular/l1",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 1
+    },
+    {
+      "id": "chinese-tones/regular/l2",
+      "route": "/games/chinese-tones",
+      "gameLevel": 2
+    },
+    {
+      "id": "pseudoword-echo/regular/l2",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 2
+    },
+    {
+      "id": "dictation/regular/l2",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 2
+    },
+    {
+      "id": "chinese-tones/regular/l3",
+      "route": "/games/chinese-tones",
+      "gameLevel": 3
+    },
+    {
+      "id": "pseudoword-echo/regular/l3",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 3
+    },
+    {
+      "id": "dictation/regular/l3",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 3
+    },
+    {
+      "id": "chinese-tones/regular/l4",
+      "route": "/games/chinese-tones",
+      "gameLevel": 4
+    },
+    {
+      "id": "pseudoword-echo/regular/l4",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 4
+    },
+    {
+      "id": "dictation/regular/l4",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 4
+    },
+    {
+      "id": "chinese-tones/regular/l5",
+      "route": "/games/chinese-tones",
+      "gameLevel": 5
+    },
+    {
+      "id": "pseudoword-echo/regular/l5",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 5
+    },
+    {
+      "id": "dictation/regular/l5",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 5
+    },
+    {
+      "id": "chinese-tones/regular/l6",
+      "route": "/games/chinese-tones",
+      "gameLevel": 6
+    },
+    {
+      "id": "pseudoword-echo/regular/l6",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 6
+    },
+    {
+      "id": "dictation/regular/l6",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 6
+    },
+    {
+      "id": "chinese-tones/regular/l7",
+      "route": "/games/chinese-tones",
+      "gameLevel": 7
+    },
+    {
+      "id": "pseudoword-echo/regular/l7",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 7
+    },
+    {
+      "id": "dictation/regular/l7",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 7
+    },
+    {
+      "id": "chinese-tones/regular/l8",
+      "route": "/games/chinese-tones",
+      "gameLevel": 8
+    },
+    {
+      "id": "pseudoword-echo/regular/l8",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 8
+    },
+    {
+      "id": "dictation/regular/l8",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 8
+    },
+    {
+      "id": "chinese-tones/regular/l9",
+      "route": "/games/chinese-tones",
+      "gameLevel": 9
+    },
+    {
+      "id": "pseudoword-echo/regular/l9",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 9
+    },
+    {
+      "id": "dictation/regular/l9",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 9
+    },
+    {
+      "id": "chinese-tones/regular/l10",
+      "route": "/games/chinese-tones",
+      "gameLevel": 10
+    },
+    {
+      "id": "pseudoword-echo/regular/l10",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 10
+    },
+    {
+      "id": "dictation/regular/l10",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 10
+    },
+    {
+      "id": "chinese-tones/regular/l11",
+      "route": "/games/chinese-tones",
+      "gameLevel": 11
+    },
+    {
+      "id": "pseudoword-echo/regular/l11",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 11
+    },
+    {
+      "id": "dictation/regular/l11",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 11
+    },
+    {
+      "id": "chinese-tones/regular/l12",
+      "route": "/games/chinese-tones",
+      "gameLevel": 12
+    },
+    {
+      "id": "pseudoword-echo/regular/l12",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 12
+    },
+    {
+      "id": "dictation/regular/l12",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 12
+    },
+    {
+      "id": "chinese-tones/regular/l13",
+      "route": "/games/chinese-tones",
+      "gameLevel": 13
+    },
+    {
+      "id": "pseudoword-echo/regular/l13",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 13
+    },
+    {
+      "id": "dictation/regular/l13",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 13
+    },
+    {
+      "id": "chinese-tones/regular/l14",
+      "route": "/games/chinese-tones",
+      "gameLevel": 14
+    },
+    {
+      "id": "pseudoword-echo/regular/l14",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 14
+    },
+    {
+      "id": "dictation/regular/l14",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 14
+    },
+    {
+      "id": "chinese-tones/regular/l15",
+      "route": "/games/chinese-tones",
+      "gameLevel": 15
+    },
+    {
+      "id": "pseudoword-echo/regular/l15",
+      "route": "/games/pseudoword-echo?targetLang=en",
+      "gameLevel": 15
+    },
+    {
+      "id": "dictation/regular/l15",
+      "route": "/games/dictation?targetLang=en",
+      "gameLevel": 15
     }
   ]
 }

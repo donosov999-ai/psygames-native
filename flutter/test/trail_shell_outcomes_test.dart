@@ -225,6 +225,8 @@ void main() {
           reason: 'guest must not announce a personal unlock',
         );
         if (route == cats) {
+          await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+          await t.pump();
           final award = find.byKey(const Key('level-result-stars'));
           expect(t.widget<LevelAwardStars>(award).earned, 2);
           expect(
@@ -382,7 +384,7 @@ void main() {
     expect(find.byKey(map), findsNothing);
     expect(host.level, 1);
     expect(await host.stars(), isEmpty);
-    expect(voice.cues, [ArcadeCue.stroopWins]);
+    expect(voice.cues, [ArcadeCue.stroopWins, ArcadeCue.roundTwo]);
     await stroopRound(t, correct: true);
     await returnFromGuest(t);
     expect(find.byKey(map), findsOneWidget);
@@ -390,7 +392,11 @@ void main() {
     expect(outcome, TransitOutcome.passed);
     expect(host.level, 2);
     expect((await host.stars()).keys, [1]);
-    expect(voice.cues, [ArcadeCue.stroopWins, ArcadeCue.playerWins]);
+    expect(voice.cues, [
+      ArcadeCue.stroopWins,
+      ArcadeCue.roundTwo,
+      ArcadeCue.comeback,
+    ]);
     expect(reports, hasLength(2));
   });
 
@@ -399,6 +405,8 @@ void main() {
   ) async {
     await open(t, stroop, taskId: 'stroop/regular/l1');
     await stroopRound(t, correct: true);
+    await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+    await t.pump();
     final next = find.byKey(const Key('level-result-next'));
     expect(next, findsOneWidget);
     await t.tap(next);

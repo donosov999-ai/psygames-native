@@ -8,7 +8,13 @@ import '../../shell/trail/credit_service.dart';
 import '../counter/screen.dart';
 import '../pattern/screen.dart';
 import '../math_slider/screen.dart';
+import '../math_sprint/screen.dart';
+import '../number_bonds/screen.dart';
+import '../puzzles/screen.dart';
+import '../sum_mixed/route.dart';
+import '../sum_mixed/screen.dart';
 import 'plan.dart';
+import 'puzzles.dart';
 import 'trail_credit.dart';
 
 /// Use the existing transition so guest games keep their personal ladder.
@@ -30,6 +36,19 @@ Future<TransitOutcome> playStep(
       trailRounds: step.rounds,
     ),
     '/games/math-slider' => (state) => MathSliderScreen(state: state),
+    '/games/math-sprint' => (state) => MathSprintScreen(state: state),
+    '/games/number-bonds' => (state) => NumberBondsScreen(state: state),
+    sumMixedRoute => (state) => SumMixedScreen(state: state),
+    final route when countingPuzzleByRoute.containsKey(route) => (state) {
+      final task = countingPuzzleById[step.taskId];
+      if (task == null ||
+          countingPuzzleRoute(task.mode) != route ||
+          task.level != step.gameLevel ||
+          countingPuzzleRules(task) != step.rules) {
+        throw StateError('Unrecognized Counting puzzle: ${step.taskId}');
+      }
+      return PuzzlesScreen(state: state, mode: task.mode, fixedTask: task);
+    },
     _ => throw ArgumentError.value(step.route, 'route'),
   };
   final rounds = step.rounds;

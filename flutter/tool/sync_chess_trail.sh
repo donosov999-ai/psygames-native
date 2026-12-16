@@ -12,3 +12,4 @@ fi
 flutter test --no-pub test/chess_trail_source_test.dart \
   --plain-name 'shared generator verifies the published chess asset and routes' \
   --dart-define="CHESS_TRAIL_WRITE=$write"
+dart tool/sync_chess_puzzle_trail.dart "${1:---check}"

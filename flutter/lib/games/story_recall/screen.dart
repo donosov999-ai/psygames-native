@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shell/answer_feedback.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/game_clock.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/l10n.dart';
 import '../../shell/lesson.dart';
@@ -20,6 +21,7 @@ import '../languages/lang_picker.dart';
 import '../languages/learning_course.dart';
 import '../languages/learning_profile.dart';
 import '../languages/learning_setup.dart';
+import '../languages/trail/guest_checkpoint.dart';
 import 'learning_story.dart';
 import 'model.dart';
 
@@ -47,8 +49,13 @@ class StoryRecallScreen extends StatefulWidget {
 class _StoryRecallScreenState extends State<StoryRecallScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
+  late final _trail = languageGameCheckpoint(widget.state);
+  bool _restoring = false;
+  int _mathIndex = 0;
+  int? _deadline;
   List<Story>? _stories;
-  bool get _study => languageLearningPilot && widget.storiesOverride == null;
+  bool get _study => languageLearningPilot && widget.storiesOverride == null &&
+      _trail == null;
   late final _learning = LearningStore(
     widget.state,
     now: () => DateTime.fromMillisecondsSinceEpoch(_now),
@@ -65,7 +72,7 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
   StoryPhase _phase = StoryPhase.config;
   Story? _story;
   int _remaining = 0;
-  Timer? _tick;
+  GameTimer? _tick;
 
   StoryMath _math = const StoryMath(1, 1, true);
   int _mathScore = 0;
@@ -78,8 +85,10 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
   bool _settled = false;
   bool _countedWin = false;
 
-  int get _now => (widget.clock ?? () => DateTime.now().millisecondsSinceEpoch)();
-  String get _lang => _study ? _studyLanguage : widget.state.language;
+  int get _now => (widget.clock ?? gameNow)();
+  late final _trailLang = GamePreset.str('targetLang', 'en');
+  String get _lang => _study ? _studyLanguage :
+      (_trail == null ? widget.state.language : _trailLang);
   String get _text => _studyStory?.text ?? _story!.textFor(_lang);
   int get _keywordCount =>
       _studyStory?.ids.length ?? storyKeys(_story!.keywordsFor(_lang)).length;
@@ -90,12 +99,16 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
   @override
   void initState() {
     super.initState();
+    for (final controller in [_mathInput, _recall1, _recall2]) {
+      controller.addListener(_saveTrail);
+    }
     _ladder = LevelLadder(gameId: 'story_recall', store: SharedLevelStore(widget.state), maxLevel: storyMaxLevel);
     _boot();
   }
 
   @override
   void dispose() {
+    _saveTrail();
     _tick?.cancel();
     _mathInput.dispose();
     _recall1.dispose();
@@ -130,22 +143,25 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
 
   /// Фаза со счётом секунд: остаток считается от начала фазы, а не тиками —
   /// тик может опоздать, время нет.
-  void _runPhase(StoryPhase phase, int seconds, VoidCallback onEnd) {
+  void _runPhase(StoryPhase phase, int seconds, VoidCallback onEnd, {int? leftMs}) {
     _tick?.cancel();
-    final start = _now;
+    final deadline = _now + (leftMs?.clamp(0, seconds * 1000) ?? seconds * 1000);
+    _deadline = deadline;
     setState(() {
       _phase = phase;
-      _remaining = seconds;
+      _remaining = max(0, ((deadline - _now) / 1000).ceil());
     });
-    _tick = Timer.periodic(const Duration(milliseconds: 200), (t) {
+    _saveTrail();
+    _tick = gameInterval(const Duration(milliseconds: 200), () {
       if (!mounted) {
-        t.cancel();
+        _tick?.cancel();
         return;
       }
-      final left = seconds - ((_now - start) / 1000).floor();
+      final left = ((deadline - _now) / 1000).ceil();
       setState(() => _remaining = max(0, left));
       if (left <= 0) {
-        t.cancel();
+        _tick?.cancel();
+        _deadline = null;
         onEnd();
       }
     });
@@ -190,28 +206,90 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
       } else {
         final stories = _stories ?? const <Story>[];
         if (stories.isEmpty) return;
-        final story = stories[(_rng() * stories.length).floor()];
+        final random = _trail == null ? _rng : Random(_trail.seed).nextDouble;
+        final story = stories[(random() * stories.length).floor()];
         _story = story;
         seconds = story.readSeconds;
       }
+      _restoring = true;
       _recall1.clear();
       _recall2.clear();
+      _mathInput.clear();
       setState(() {
         _hits1 = 0;
         _hits2 = 0;
         _mathScore = 0;
+        _mathIndex = 0;
         _settled = false;
         _countedWin = false;
         _levelPlayed = _ladder.level;
       });
-      _runPhase(
-        StoryPhase.reading,
-        readSecondsFor(seconds, _ladder.level),
-        _startDistractor1,
-      );
+      if (!_restoreTrail(seconds)) {
+        _runPhase(
+          StoryPhase.reading,
+          readSecondsFor(seconds, _ladder.level),
+          _startDistractor1,
+        );
+      }
+      _restoring = false;
+      _saveTrail();
     } finally {
       _starting = false;
     }
+  }
+
+  bool _restoreTrail(int seconds) {
+    final saved = _trail?.read();
+    if (saved == null || saved['text'] != _text || saved['language'] != _lang ||
+        saved['level'] != _levelPlayed) {
+      return false;
+    }
+    final phase = StoryPhase.values.asNameMap()[saved['phase']];
+    if (phase == null || phase == StoryPhase.config || phase == StoryPhase.result) {
+      return false;
+    }
+    int number(String key) => switch (saved[key]) {
+      final int value when value >= 0 => value,
+      _ => 0,
+    };
+    String draft(String key) => saved[key] is String ? saved[key] as String : '';
+    _hits1 = number('hits1').clamp(0, _keywordCount);
+    _mathScore = number('mathScore');
+    _mathIndex = number('mathIndex');
+    _recall1.text = draft('recall1');
+    _recall2.text = draft('recall2');
+    _mathInput.text = draft('math');
+    if (saved['lesson'] == true) LessonUsed.mark();
+    final left = number('left');
+    switch (phase) {
+      case StoryPhase.reading:
+        _runPhase(phase, readSecondsFor(seconds, _levelPlayed), _startDistractor1, leftMs: left);
+      case StoryPhase.distractor1 || StoryPhase.distractor2:
+        _math = _mathAt(_mathIndex);
+        final total = phase == StoryPhase.distractor1 ? storyDistractor1Sec : storyDistractor2Sec;
+        _runPhase(phase, distractorSecondsFor(total, _levelPlayed), _skipDistractor, leftMs: left);
+      case StoryPhase.recall1 || StoryPhase.recall2:
+        setState(() => _phase = phase);
+      case StoryPhase.config || StoryPhase.result:
+        return false;
+    }
+    return true;
+  }
+
+  void _saveTrail() {
+    final trail = _trail;
+    if (trail == null || _story == null || _restoring ||
+        _phase == StoryPhase.config || _phase == StoryPhase.result) {
+      return;
+    }
+    final now = _now;
+    unawaited(trail.save({
+      'language': _lang, 'level': _levelPlayed, 'text': _text,
+      'phase': _phase.name, 'left': max(0, (_deadline ?? now) - now),
+      'hits1': _hits1, 'mathScore': _mathScore, 'mathIndex': _mathIndex,
+      'recall1': _recall1.text, 'recall2': _recall2.text, 'math': _mathInput.text,
+      'lesson': LessonUsed.inRound,
+    }));
   }
 
   /// 🔴 Чтение можно закончить раньше — подписанной кнопкой. Отчёт 3c7b98c5
@@ -222,20 +300,24 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
   }
 
   void _nextMath() {
-    _math = nextStoryMath(_rng);
+    _math = _mathAt(++_mathIndex);
     _mathInput.clear();
   }
+
+  StoryMath _mathAt(int index) => nextStoryMath(
+    _trail == null ? _rng : Random(_trail.seed ^ (index * 131)).nextDouble,
+  );
 
   void _startDistractor1() {
     _nextMath();
     _runPhase(StoryPhase.distractor1, distractorSecondsFor(storyDistractor1Sec, _ladder.level),
-        () => setState(() => _phase = StoryPhase.recall1));
+        _skipDistractor);
   }
 
   void _startDistractor2() {
     _nextMath();
     _runPhase(StoryPhase.distractor2, distractorSecondsFor(storyDistractor2Sec, _ladder.level),
-        () => setState(() => _phase = StoryPhase.recall2));
+        _skipDistractor);
   }
 
   void _submitMath() {
@@ -243,12 +325,15 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
     unawaited(_answerFeedback.show('answer', right ? 'answer' : null, right: right));
     if (right) _mathScore += 1;
     setState(_nextMath);
+    _saveTrail();
   }
 
   /// «Готов к пересказу»: помеху можно закончить раньше, как в вебе.
   void _skipDistractor() {
     _tick?.cancel();
+    _deadline = null;
     setState(() => _phase = _phase == StoryPhase.distractor1 ? StoryPhase.recall1 : StoryPhase.recall2);
+    _saveTrail();
   }
 
   void _submitRecall1() {
@@ -282,6 +367,8 @@ class _StoryRecallScreenState extends State<StoryRecallScreen> {
       _hits2 = hits;
       _phase = StoryPhase.result;
     });
+    await _trail?.clear();
+    if (!mounted) return;
     // `passed` веб не пишет НАМЕРЕННО: провала нет, уровень засчитан завершением.
     final counted = await _ladder.win(
       score: ((_hits1 + hits) * 50).round(),

@@ -2,11 +2,16 @@ import '../../shell/trail/generator.dart';
 import '../memory_matrix/model.dart'
     show matrixPictureTrailLevels, matrixOrderTrailLevels;
 import '../corsi/model.dart' show corsiTrailLevels;
+import '../digit_span/trail_levels.dart';
+import '../listening_span/trail_levels.dart';
+import '../mnemonics/model.dart' show mnemonicsSequenceLevels;
 import '../quick_count/model.dart' show quickCountTrailLevels;
 import '../spatial_span/model.dart' show spatialSpanTrailLevels;
 import '../n_back/model.dart' show nBackTrailLevels;
+import '../ospan/model.dart' show ospanShapedLevels;
 import '../picture_pairs/board_catalog.dart';
 import '../picture_pairs/progression_map.g.dart';
+import '../reading_span/trail_levels.dart';
 
 /// The numeric sources below use each game's normal level configuration.
 /// Only selected levels enter the trail; procedural tails stay in their games.
@@ -28,6 +33,9 @@ const spanTrailModes = <String, (String, String, String?)>{
   'n-back/main': ('/games/n-back', 'nBack', null),
   'targets/field': ('/games/targets', 'targets', 'field'),
   'targets/joker': ('/games/targets', 'targets', 'joker'),
+  'reading-span/main': ('/games/reading-span', 'readingSpan', null),
+  'digit-span/all': ('/games/digit-span', 'digitSpan', null),
+  'listening-span/main': ('/games/listening-span', 'listeningSpan', null),
 };
 
 const spanSourceLevelNumbers = <String, List<int>>{
@@ -42,6 +50,9 @@ const spanSourceLevelNumbers = <String, List<int>>{
   // parameters. Only the guest launch makes the session single-level.
   'targets/field': [1],
   'targets/joker': [1],
+  'reading-span/main': readingSpanTrailLevels,
+  'digit-span/all': digitSpanTrailLevels,
+  'listening-span/main': listeningSpanTrailLevels,
 };
 
 class SpanTrailStep {
@@ -73,6 +84,7 @@ Map<String, List<SpanTrailStep>> spanTrailSources() => {
               '${entry.value.$1}?spanTrail=1&mode=sequential',
             'targets/field' => '${entry.value.$1}?spanTrail=1&mode=field',
             'targets/joker' => '${entry.value.$1}?spanTrail=1&mode=joker',
+            'listening-span/main' => '${entry.value.$1}?spanTrail=1&targetLang=en',
             _ => '${entry.value.$1}?spanTrail=1',
           },
           level,
@@ -91,6 +103,18 @@ Map<String, List<SpanTrailStep>> spanTrailSources() => {
           null,
         ),
   ],
+  'ospan/main': [
+    for (var level = 1; level <= ospanShapedLevels; level++)
+      SpanTrailStep('ospan/main/$level', '/games/ospan?spanTrail=1', level, 'ospan', null),
+  ],
+  for (final mode in const ['words', 'numbers'])
+    'mnemonics/$mode': [
+      for (var level = 1; level <= mnemonicsSequenceLevels; level++)
+        SpanTrailStep(
+          'mnemonics/$mode/$level', '/games/mnemonics?spanTrail=1&mode=$mode',
+          level, 'mnemonics', mode == 'words' ? 'label_words' : 'catVocab_numbers',
+        ),
+    ],
 };
 
 List<String> planSpanTrail(

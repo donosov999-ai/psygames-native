@@ -45,8 +45,10 @@ class EchoLevelParams {
 
 /// Лестница «Эха»: длина и число проб ступенями, доля трудных, темп — каждый
 /// уровень, шум — с десятого.
+const pseudowordEchoLevels = 15;
+
 EchoLevelParams echoLevelParams(int level) {
-  final l = min(15, max(1, level));
+  final l = min(pseudowordEchoLevels, max(1, level));
   final (lenMin, lenMax, trials) = l <= 4 ? (4, 5, 8) : (l <= 8 ? (6, 7, 10) : (8, 9, 12));
   return EchoLevelParams(
     lenMin: lenMin,

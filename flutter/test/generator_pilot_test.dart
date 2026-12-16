@@ -300,6 +300,9 @@ void main() {
     expect(store.load().adaptiveWins, 3,
         reason: '§4.3: победа ЛЕСТНИЦЫ не прибавляется к счёту пилота');
 
+    // The saved win owns the controls until the result is dismissed.
+    await tester.tap(find.byKey(const Key('next')).hitTestable());
+    await tester.pumpAndSettle();
     await pauseAction(tester, L.t('sudokuPilotOn'));
     final s = store.load();
     expect(s.adaptiveWins, 3, reason: 'повторное включение продолжает, а не начинает заново');

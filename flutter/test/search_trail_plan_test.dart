@@ -10,7 +10,7 @@ void main() {
   test(
     'fixed opening, deterministic bytes, and a new stock level exactly once',
     () {
-      final previous = rows(generateTrail());
+      final previous = rows(File(trailAsset).readAsStringSync());
       expect(
         previous.take(opening.length).map((r) => r['taskId']),
         opening.map((s) => s.taskId),
@@ -34,6 +34,35 @@ void main() {
       final next = generateTrail(inventory: expanded, published: previous);
       expect(next, generateTrail(inventory: expanded, published: rows(next)));
       expect(rows(next), [...previous, extra.toJson()]);
+    },
+  );
+
+  test(
+    'new guests append without moving published Search or Schulte tasks',
+    () {
+      final live = rows(File(trailAsset).readAsStringSync());
+      final old = live.take(67).toList();
+      expect(old.map((row) => row['route']).toSet(), {
+        '/games/visual-search',
+        '/games/find-differences',
+        '/games/set-game',
+      });
+      final tables = sources['/games/schulte']!;
+      expect(tables, hasLength(20));
+      expect(
+        live.skip(old.length).take(tables.length),
+        tables.map((table) => table.toJson()),
+      );
+      final preTatham = live.take(225).toList();
+      expect(
+        preTatham.any(
+          (row) => (row['route'] as String).startsWith('/games/puzzles?'),
+        ),
+        isFalse,
+      );
+      final withTatham = live.take(245).toList();
+      expect(rows(generateTrail(published: withTatham)), live);
+      expect(live, hasLength(311));
     },
   );
 

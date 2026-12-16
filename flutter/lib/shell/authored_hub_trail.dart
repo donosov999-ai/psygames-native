@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'game_shell.dart';
+import 'hub_screen.dart' show HubModeGroup;
 import 'hub_trail_setup.dart';
 import 'l10n.dart';
 import 'level_access.dart';
@@ -11,6 +12,11 @@ import 'level_ladder.dart';
 import 'level_transition.dart';
 import 'shared_state.dart';
 import 'trail/credit_service.dart';
+import 'trail/hub_roster.dart';
+import 'trail/profile_schedule.dart';
+import 'trail/profile_schedule_controller.dart';
+import 'trail/profile_schedule_store.dart';
+import 'trail/settings_sheet.dart';
 import 'trail_checkpoint.dart';
 import 'trail_step_preview.dart';
 
@@ -25,6 +31,30 @@ class AuthoredTrailStep {
   final String label;
   final AuthoredTrailPlay play;
   final TrailStepPreview? preview;
+}
+
+/// A hub declares playable games and defaults, not its navigation algorithm.
+class AuthoredTrailComposition {
+  const AuthoredTrailComposition({
+    required this.hubRoute,
+    required this.trailRoute,
+    this.sourceRoute,
+    this.displayGroups = const {},
+    this.modeGroups = const [],
+    this.preferredFirst,
+    this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
+  });
+
+  final String hubRoute;
+  final String trailRoute;
+  final String Function(AuthoredTrailStep)? sourceRoute;
+  final Map<String, TrailSettingsGame> displayGroups;
+  final List<HubModeGroup> modeGroups;
+  final String? preferredFirst;
+  final int? defaultLevelsPerGame;
+
+  String routeOf(AuthoredTrailStep step) =>
+      sourceRoute?.call(step) ?? step.preview!.route;
 }
 
 /// The visible number is a projection of a generated list, not a save key.
@@ -129,7 +159,10 @@ class AuthoredTrailProgress implements LevelStore, PlayedStarsStore, TrailJourne
 class AuthoredHubTrail extends StatefulWidget {
   const AuthoredHubTrail({
     super.key, required this.state, required this.host,
-    required this.title, required this.load, this.loadCredit,
+    required this.title, required this.load, this.loadCredit, this.composition,
+    this.startKey = const Key('authored-trail-start'),
+    this.setupOptions,
+    this.hasResume,
   });
 
   final SharedState state;
@@ -137,6 +170,10 @@ class AuthoredHubTrail extends StatefulWidget {
   final String title;
   final Future<List<AuthoredTrailStep>> Function() load;
   final Future<TrailCreditService> Function(SharedState)? loadCredit;
+  final AuthoredTrailComposition? composition;
+  final Key startKey;
+  final Widget? setupOptions;
+  final bool Function(String taskId)? hasResume;
 
   @override
   State<AuthoredHubTrail> createState() => _AuthoredHubTrailState();
@@ -146,7 +183,9 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   late final _profile = widget.state.activeProfile;
   late Future<List<AuthoredTrailStep>> _loading;
   TrailCreditService? _credit;
+  TrailProfileScheduleController<AuthoredTrailStep>? _schedule;
   bool _running = false;
+  bool _editing = false;
 
   @override
   void initState() {
@@ -167,7 +206,55 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         debugPrint('Trail credit not ready: ${error.runtimeType}');
       }
     }
+    if (widget.composition case final composition?) {
+      final roster = await HubTrailRoster.forHub(
+        state: widget.state,
+        hubRoute: composition.hubRoute,
+        trailRoute: composition.trailRoute,
+        displayGroups: composition.displayGroups,
+        modeGroups: composition.modeGroups,
+      );
+      final playable = steps.map(composition.routeOf).toSet();
+      final missing = roster.uncoveredBy(playable);
+      if (missing.isNotEmpty || !roster.routes.containsAll(playable)) {
+        // Profile customizations must not brick the previous published route.
+        // Reject the incomplete editor, not the user's existing play entry.
+        debugPrint('Trail settings cover a different roster: ${widget.host}');
+        return steps;
+      }
+      _schedule = TrailProfileScheduleController(
+        store: TrailProfileScheduleStore(widget.state, hub: widget.host),
+        profile: _profile,
+        catalog: steps,
+        idOf: (step) => step.id,
+        gameOf: (step) => roster.gameOf(composition.routeOf(step))!,
+        games: roster.games,
+        defaultGames: roster.defaultGames,
+        preferredFirst: composition.preferredFirst,
+        defaultLevelsPerGame: composition.defaultLevelsPerGame,
+        legacyReached: () => _legacyReached(steps),
+      );
+    }
     return steps;
+  }
+
+  List<String> _legacyReached(List<AuthoredTrailStep> steps) {
+    final ids = steps.map((step) => step.id).toList();
+    final lastSaved = int.tryParse(widget.state.get(
+      SharedState.levelKey(widget.host, _profile),
+    ) ?? '') ?? 0;
+    final stars = _ownStars();
+    var length = lastSaved.clamp(0, ids.length);
+    for (final (index, id) in ids.indexed) {
+      if (stars.containsKey(id) || _savedAttempt(id)) {
+        length = math.max(length, index + 1);
+      }
+    }
+    if (length > 0) {
+      final current = _next(ids, _stars());
+      if (current >= 0) length = math.max(length, current + 1);
+    }
+    return ids.take(length).toList();
   }
 
   Map<String, int> _credited() => _credit?.stars(widget.host, _profile) ?? const {};
@@ -177,19 +264,48 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
 
   Map<String, int> _stars() => AuthoredTrailProgress.combine(_ownStars(), _credited());
 
-  bool _hasAttempt(String id) => _credit != null && TrailCheckpoint.forTask(
-    widget.state, profile: _profile, host: widget.host, id: id,
-  ).read() != null;
+  bool _savedAttempt(String id) =>
+      (widget.hasResume?.call(id) ?? false) ||
+      TrailCheckpoint.forTask(
+        widget.state, profile: _profile, host: widget.host, id: id,
+      ).read() != null;
+
+  bool _hasAttempt(String id) =>
+      (_credit != null || _schedule != null) && _savedAttempt(id);
 
   int _next(List<String> ids, Map<String, int> stars) => TrailStepAccess.nextIndex(
-    ids, stars, hasUnfinishedAttempt: _credit == null ? null : _hasAttempt,
+    ids, stars, hasUnfinishedAttempt: _hasAttempt,
   );
 
   bool get _ownsRoute => mounted && widget.state.activeProfile == _profile &&
       (ModalRoute.of(context)?.isCurrent ?? true);
 
+  void _retryMessage() => ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(content: Text(L.t('retry'))),
+  );
+
+  Future<void> _editSchedule() async {
+    final schedule = _schedule;
+    if (schedule == null || _running || _editing || !_ownsRoute) return;
+    setState(() => _editing = true);
+    try {
+      final picked = await showTrailSettings(
+        context,
+        games: schedule.games,
+        defaultGames: schedule.defaultGames,
+        current: schedule.saved,
+        defaultLevelsPerGame: schedule.defaultLevelsPerGame,
+      );
+      if (picked != null && _ownsRoute) await schedule.apply(picked);
+    } on StateError {
+      if (_ownsRoute) _retryMessage();
+    } finally {
+      if (mounted) setState(() => _editing = false);
+    }
+  }
+
   Future<void> _open(List<AuthoredTrailStep> steps, int position) async {
-    if (_running || !_ownsRoute) return;
+    if (_running || _editing || !_ownsRoute) return;
     final ids = steps.map((s) => s.id).toList(growable: false);
     final stars = _stars();
     final next = _next(ids, stars);
@@ -205,6 +321,14 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
     try {
       var at = position;
       while (at >= 0 && _ownsRoute) {
+        if (_schedule case final schedule?) {
+          try {
+            if (!await schedule.reach(steps, at) || !_ownsRoute) return;
+          } on StateError {
+            if (_ownsRoute) _retryMessage();
+            return;
+          }
+        }
         final host = LevelLadder(
           gameId: widget.host,
           store: AuthoredTrailProgress(
@@ -220,9 +344,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         final outcome = await steps[at].play(context, widget.state, host);
         if (!mounted || !_ownsRoute) return;
         if (outcome == TransitOutcome.unavailable) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text(L.t('retry'))),
-          );
+          _retryMessage();
         }
         if (replay || outcome != TransitOutcome.passed ||
             !_ownStars().containsKey(ids[at])) {
@@ -239,21 +361,23 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   Widget build(BuildContext context) => FutureBuilder<List<AuthoredTrailStep>>(
     future: _loading,
     builder: (context, snapshot) {
-      final steps = snapshot.data;
+      final steps = snapshot.data == null ? null : _schedule?.route ?? snapshot.data;
       final stars = _stars();
       final next = steps == null ? -1 :
           _next(steps.map((s) => s.id).toList(), stars);
       if (steps != null) {
         return HubTrailSetup(
           title: widget.title,
-          startKey: const Key('authored-trail-start'),
+          startKey: widget.startKey,
           last: steps.length,
           current: next < 0 ? null : next + 1,
           stars: {
             for (final (index, step) in steps.indexed)
               index + 1: ?stars[step.id],
           },
-          busy: _running,
+          busy: _running || _editing,
+          onTrailSettings: _schedule == null ? null : _editSchedule,
+          settings: widget.setupOptions,
           onStart: (number) => _open(steps, number - 1),
           previewAt: (number) => steps[number - 1].preview,
         );

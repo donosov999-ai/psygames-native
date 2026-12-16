@@ -9,6 +9,8 @@ import 'package:psygames_flutter/shell/generator/ladder_pool.dart';
 import 'package:psygames_flutter/shell/generator/store.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+
+import 'support/victory_probe.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -130,6 +132,7 @@ void main() {
     LevelResult.effects = true;
     addTearDown(() => LevelResult.effects = before);
     await winRound(tester, seed: 'победа-каркас');
+    await finishVictoryCelebration(tester);
     final done = find.byKey(const Key('level-result'));
     expect(done, findsOneWidget);
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);

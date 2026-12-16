@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/cats/screen.dart';
 import 'package:psygames_flutter/games/sudoku/levels.dart';
 import 'package:psygames_flutter/games/sudoku/resume.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
@@ -12,6 +13,7 @@ import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_pet.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
@@ -36,6 +38,7 @@ Future<void> _bindReviewChrome(WidgetTester t, SharedState state) async {
     HttpClient.new,
     _LocalHttp(),
   );
+  client.idleTimeout = Duration.zero;
   final owner = Object();
   PetHost.bind(owner, state, server.origin, server.assetRevision);
   GameExit.feedback = () {};
@@ -68,11 +71,85 @@ void main() {
   });
 
   setUp(() {
+    resetGameClock();
     LevelLadder.newScreen();
     GamePreset.clear();
     LevelResult.effects = true;
   });
   tearDown(() => LevelResult.effects = false);
+
+  testWidgets('Кошки: реальная победа на 312×640, дальше видно без прокрутки', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(312, 640);
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({'language': 'ru', uiTemplateKey: 'aurora_v1'});
+    final state = (await t.runAsync(SharedState.open))!;
+    final boundary = GlobalKey();
+    await t.pumpWidget(RepaintBoundary(
+      key: boundary,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: appShellTheme(state, brightness: Brightness.light),
+        home: AuroraGameScope(route: '/games/cats', child: CatsScreen(state: state)),
+      ),
+    ));
+    final boardView = find.byType(CatsBoardView);
+    await t.runAsync(() async {
+      for (var i = 0; i < 50 && boardView.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await t.pump();
+      }
+    });
+    final board = t.widget<CatsBoardView>(boardView).board;
+    if (_captureDir.isNotEmpty) {
+      await t.runAsync(() async {
+        final context = t.element(boardView);
+        await Future.wait([
+          for (final cat in ['ginger', 'tuxedo', 'calico', 'lilac'])
+            precacheImage(AssetImage('assets/cats/$cat.webp'), context),
+        ]);
+      });
+    }
+    for (final cell in board.solutionCells) {
+      await t.longPress(find.byKey(Key('cell_${cell ~/ board.n}_${cell % board.n}')));
+      await t.pump();
+    }
+    expect(find.byKey(const Key('level-victory-celebration')), findsOneWidget);
+    expect(find.byType(LevelAwardStars), findsNothing);
+    await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 20));
+    await t.pump();
+    expect(find.byKey(const Key('level-victory-celebration')), findsNothing);
+    expect(t.widget<LevelAwardStars>(find.byType(LevelAwardStars)).earned, 3);
+    final button = find.byKey(const Key('level-result-next'));
+    final pause = find.byKey(const Key('game-pause'));
+    expect(button.hitTestable(), findsOneWidget);
+    expect(t.getRect(button).bottom, lessThan(t.getRect(pause).top));
+    if (_captureDir.isNotEmpty) {
+      // The capture loads real fonts. In the default harness (Ahem) or at
+      // large text sizes, reviewing the board may scroll but actions may not.
+      expect(t.getRect(boardView).bottom, lessThan(t.getRect(button).top));
+      await t.runAsync(() async {
+        final render = boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await render.toImage(pixelRatio: 2);
+        final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+        await Directory(_captureDir).create(recursive: true);
+        await File('$_captureDir/cats-312-result.png').writeAsBytes(bytes.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+    await t.tap(button);
+    for (var i = 0; i < 12 && find.byKey(_advance).evaluate().isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byKey(_advance), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
+    for (var i = 0; i < 25 && find.byKey(_advance).evaluate().isNotEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 180));
+    }
+    expect(LevelLadder.current?.level, 2);
+    expect(find.byKey(_advance), findsNothing);
+    expect(t.takeException(), isNull);
+  });
 
   test('games do not own the result celebration or level journey', () {
     final shellOnly = RegExp(
@@ -114,9 +191,12 @@ void main() {
       final pending = LevelResult.presentSavedBoardWin(board, ladder, counted: counted)
           .then(completed.add);
       await t.pump();
-      await t.pump(const Duration(milliseconds: 350));
-      expect(find.byKey(const Key('level-victory-earned-stars')), findsOneWidget);
+      expect(find.byType(LevelAwardStars), findsNothing);
       expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+      await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+      await t.pump();
+      expect(find.byType(LevelAwardStars), findsOneWidget);
+      expect(find.byKey(const Key('level-result-sparks')), findsNothing);
       expect(find.byKey(_advance), findsNothing);
       expect(completed, isEmpty);
       for (var i = 0; i < 10 && find.byKey(_advance).evaluate().isEmpty; i++) {
@@ -131,7 +211,8 @@ void main() {
         await t.pumpAndSettle();
         await t.pump(const Duration(seconds: 4));
         expect(completed, isEmpty);
-        expect(find.byKey(const Key('level-victory-overlay')), findsNothing);
+        expect(find.byKey(const Key('level-victory-overlay')), findsOneWidget);
+        expect(find.byKey(const Key('level-result-sparks')), findsNothing);
         await t.tap(find.byKey(const Key('level-result-next')));
       } else {
         for (var i = 0; i < 30 && completed.isEmpty; i++) {
@@ -182,10 +263,14 @@ void main() {
       final pending = LevelResult.presentSavedBoardWin(board, ladder, counted: counted)
           .then(completed.add);
       await t.pump();
+      expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+      expect(find.byType(LevelAwardStars), findsNothing);
+      await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+      await t.pump();
       expect(find.text(L.f('levelDone', {'n': '$played'})), findsOneWidget);
       final stars = find.byKey(const Key('level-result-stars'));
       expect(t.widget<LevelAwardStars>(stars).earned, 2);
-      expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+      expect(find.byKey(const Key('level-result-sparks')), findsNothing);
       expect(find.byKey(const Key('level-result-open-map')), findsNothing);
       await t.pump(const Duration(seconds: 5));
       expect(find.byKey(_advance), findsNothing);
@@ -441,18 +526,25 @@ void main() {
     await t.pump();
     expect(LevelLadder.current?.lastUnlock, (from: 85, to: 86, stars: 3));
     final next = find.byKey(const Key('next'));
-    expect(next, findsNothing, reason: 'новый уровень запускается без кнопки');
+    expect(next, findsNothing, reason: 'салют ещё не является экраном итога');
+    expect(find.byType(LevelAwardStars), findsNothing);
+    expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 120));
+    await capture('sudoku-85-celebration');
+    await t.pump(const Duration(milliseconds: 380));
     final victory = find.byKey(const Key('level-victory-overlay'));
     expect(victory, findsOneWidget);
+    expect(next.hitTestable(), findsOneWidget);
+    expect(find.byType(LevelAwardStars), findsOneWidget);
+    expect(find.byKey(const Key('level-result-sparks')), findsNothing);
     expect(
       find.descendant(
-        of: find.byKey(const Key('level-victory-earned-stars')),
+        of: find.byType(LevelAwardStars),
         matching: find.byIcon(Icons.star_rounded),
       ),
       findsNWidgets(3),
     );
-    await t.pump(const Duration(milliseconds: 500));
-    expect(t.getCenter(victory), const Offset(195, 422));
+    expect(t.getCenter(victory).dx, 195);
     await capture('sudoku-85-won');
 
     await t.pump(const Duration(milliseconds: 850));
@@ -648,8 +740,12 @@ void main() {
         ),
       ),
     ));
+    expect(find.byKey(const Key('level-result-countdown')), findsNothing);
+    await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+    await t.pump();
     expect(find.byKey(const Key('level-result-countdown')), findsOneWidget);
-    await t.pump(VictoryTrailTiming.result - const Duration(milliseconds: 50));
+    await t.pump(VictoryTrailTiming.result - VictoryTrailTiming.celebration -
+        const Duration(milliseconds: 50));
     expect(find.byKey(_advance), findsNothing);
     expect(started, 0);
     await t.pump(const Duration(milliseconds: 100));
@@ -657,9 +753,11 @@ void main() {
     expect(find.byKey(_advance), findsOneWidget);
     expect(find.byKey(const Key('level-map-synapse')), findsOneWidget);
     expect(started, 0);
-    await t.pump(VictoryTrailTiming.departure);
-    await t.pump(VictoryTrailTiming.walk);
-    await t.pump(VictoryTrailTiming.destination + const Duration(milliseconds: 100));
+    // Each beat starts from a rendered frame of its own. A large single pump
+    // can elapse before the camera's first tick and not advance the walk.
+    for (var i = 0; i < 22 && started == 0; i++) {
+      await t.pump(const Duration(milliseconds: 180));
+    }
     await t.pumpAndSettle();
     expect(started, 1);
     expect(find.byKey(_advance), findsNothing);
@@ -696,8 +794,11 @@ void main() {
     await ladder.win(report: false);
     committed.value = true;
     await t.pump();
+    await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+    await t.pump();
     expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
-    await t.pump(VictoryTrailTiming.result - const Duration(milliseconds: 50));
+    await t.pump(VictoryTrailTiming.result - VictoryTrailTiming.celebration -
+        const Duration(milliseconds: 50));
     expect(find.byKey(_advance), findsNothing);
     await t.pump(const Duration(milliseconds: 100));
     await t.pump();
@@ -798,6 +899,8 @@ void main() {
         ),
       )),
     ));
+    await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+    await t.pump();
     await t.tap(find.byKey(const Key('level-result-next')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 350));

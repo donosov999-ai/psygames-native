@@ -2,11 +2,20 @@
 # From flutter/: a fast gate before the full widget suite.
 set -euo pipefail
 flutter test --reporter expanded \
+  test/design/hardcoded_colors_ratchet_test.dart \
   test/game_clock_discipline_test.dart \
+  test/l10n_keys_are_bundled_test.dart \
   test/targets_grid_test.dart \
   test/targets_grid_screen_test.dart \
   test/authored_hub_trail_test.dart \
   test/search_trail_guest_test.dart \
+  test/search_trail_plan_test.dart \
+  test/search_trail_new_guests_test.dart \
+  test/search_trail_settings_flow_test.dart \
+  test/search_tatham_trail_test.dart \
+  test/schulte_trail_table_test.dart \
+  test/hub_trail_roster_test.dart \
+  test/hub_trail_catalog_coverage_test.dart \
   test/hub_trail_memory_hearing_flow_test.dart \
   test/trail_shell_outcomes_test.dart \
   test/shared_trail_core_test.dart \
@@ -15,9 +24,13 @@ flutter test --reporter expanded \
   test/sorting_trail_transit_test.dart \
   test/sort_tubes_async_outcome_test.dart \
   test/cake_sort_async_outcome_test.dart \
+  test/counting_trail_plan_test.dart \
   test/counting_trail_guest_test.dart \
+  test/counting_trail_more_guests_test.dart \
+  test/chess_trail_puzzle_guests_test.dart \
   test/math_slider_screen_test.dart \
   test/span_grid_trail_test.dart \
+  test/span_reading_ospan_trail_test.dart \
   test/attention_trail_screen_test.dart \
   test/attention_phased_restore_test.dart \
   test/attention_trail_risk_test.dart \
@@ -35,13 +48,32 @@ flutter test --reporter expanded \
   test/level_transition_targets_test.dart \
   test/level_transition_test.dart \
   test/fractal_outcome_test.dart \
+  test/sudoku_game_home_test.dart \
+  test/sudoku_trail_editor_test.dart \
   test/sudoku_resume_test.dart \
   test/spatial_rotation_trail_test.dart \
   test/spatial_tatham_trail_test.dart \
   test/spatial_hub_trail_screen_test.dart \
   test/language_trail_test.dart \
+  test/word_games_trail_flow_test.dart \
   test/arcade_announcer_test.dart \
   test/level_result_test.dart \
+  test/level_trail_test.dart \
+  test/hud_shows_played_level_test.dart \
+  test/pause_eye_gym_test.dart \
+  test/math_sprint_generator_test.dart \
+  test/math_sprint_screen_test.dart \
+  test/switching_task_screen_test.dart \
+  test/anagram_native_home_test.dart \
+  test/onboarding_model_test.dart \
+  test/number_run_screen_test.dart \
+  test/klotski_industrial_test.dart \
+  test/sokoban_stone_board_test.dart \
+  test/hanoi_async_outcome_test.dart \
+  test/goods_feedback_test.dart \
+  test/goods_sort_outcome_test.dart \
+  test/picture_pairs_kids_screen_test.dart \
+  test/generator_pilot_test.dart \
   test/shared_outcome_policy_test.dart \
   test/victory_style_test.dart \
   test/design/every_game_through_shell_test.dart \

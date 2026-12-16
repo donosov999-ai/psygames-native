@@ -81,9 +81,11 @@ class MnemonicsContent {
 
 bool hasPegTable(String lang) => lang == 'ru' || lang == 'en';
 
+const mnemonicsSequenceLevels = 15;
+
 /// Лестница: длина ряда 5 → 15, пауза удержания с 5-го, примеры-помехи с 9-го.
 ({int itemCount, int gapMs, int mathTrials}) levelParams(int level) {
-  final l = level.clamp(1, 15);
+  final l = level.clamp(1, mnemonicsSequenceLevels);
   return (
     itemCount: (4 + (l < 1 ? 1 : l)).clamp(0, 15),
     gapMs: l < 5 ? 0 : ((l - 4) * 350).clamp(0, 4000),

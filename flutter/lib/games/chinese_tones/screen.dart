@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ import '../languages/json_asset.dart';
 import '../hearing_common/lesson_cue.dart';
 import '../hearing_common/setup_example.dart';
 import '../hearing_common/setup_notice.dart';
+import '../hearing_common/trail_attempt.dart';
 import '../languages/lang_names.dart';
 import '../languages/learning_course.dart';
 import '../languages/learning_profile.dart';
@@ -84,6 +86,11 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
   NoiseLayer? _noise;
   VoiceBlock? _block;
   late final double Function() _rng = widget.random ?? Random().nextDouble;
+  late final _trail = hearingTrailCheckpoint(widget.state);
+  bool get _usesCourse => languageLearningPilot && _trail == null;
+  String get _stimulus => jsonEncode([
+    for (final trial in _trials) [trial.syll.zh, trial.tone, trial.options],
+  ]);
 
   CtPhase _phase = CtPhase.config;
   List<CtTrial> _trials = const [];
@@ -131,7 +138,7 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
     final bank = zhBankFromJson(
       await loadJsonAsset('assets/vocab/zh-tone-bank.json') as Map,
     );
-    final LearningToneBank? course = languageLearningPilot
+    final LearningToneBank? course = _usesCourse
         ? await loadLearningToneBank()
         : null;
     if (course != null) {
@@ -144,7 +151,12 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
     // Без китайского голоса упражнение невозможно по построению — говорим об этом.
     final systemVoice = await voice.hasSystemVoice('zh');
     bool hasRecording(String zh) => voice.hasRecording(zh, 'zh');
-    final playBank = ctPlayableBank(
+    final recordedBank = ctPlayableBank(
+      bank, systemVoice: false, hasRecording: hasRecording,
+    );
+    final playBank = _trail != null && recordedBank.values.every((l) => l.isNotEmpty)
+        ? recordedBank
+        : ctPlayableBank(
       bank,
       systemVoice: systemVoice,
       hasRecording: hasRecording,
@@ -171,10 +183,10 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
   }
 
   Future<void> _start() async {
-    if (_starting || (languageLearningPilot && _block != null)) return;
+    if (!_canStart) return;
     _starting = true;
     try {
-      if (languageLearningPilot) {
+      if (_usesCourse) {
         final ready = await prepareLearning(
           context: context,
           store: _learning,
@@ -197,10 +209,10 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
     LessonUsed.reset();
     final p = ctLevelParams(_ladder.level);
     final bank = _playBank ?? _bank!;
-    _runId = languageLearningPilot
+    _runId = _usesCourse
         ? learningWorkoutId(GamePreset.flag('bilingual'))
         : null;
-    final trials = languageLearningPilot
+    final trials = _usesCourse
         ? buildLearningToneTrials(
             bank: bank,
             vocabulary: _vocabulary,
@@ -211,16 +223,24 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
             random: _rng,
             runId: _runId,
           )
-        : buildCtTrials(bank, p.trials, p.pinyinMode, _rng);
+        : buildCtTrials(
+            bank, p.trials, p.pinyinMode,
+            _trail == null ? _rng : Random(_trail.seed).nextDouble,
+          );
     setState(() {
       _params = p;
       _trials = trials;
+      final saved = HearingTrailAnswers.read(
+        _trail, length: trials.length, stimulus: _stimulus,
+      );
       _learningWrites.clear();
-      _idx = 0;
+      _idx = saved.answered;
       _answered = null;
-      _hits = _errors = _replays = 0;
+      _hits = saved.hits;
+      _errors = saved.errors;
+      _replays = saved.replays;
       _levelPlayed = _ladder.level;
-      _startMs = _now;
+      _startMs = _now - saved.elapsedMs;
       _phase = CtPhase.playing;
     });
     _sayRound();
@@ -242,7 +262,18 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
 
   void _replay() {
     if (_phase != CtPhase.playing || _answered != null) return;
-    if (_sound.replay()) _replays += 1;
+    if (_sound.replay()) {
+      _replays += 1;
+      _saveTrail();
+    }
+  }
+
+  void _saveTrail() {
+    if (_trail == null) return;
+    unawaited(HearingTrailAnswers(
+      hits: _hits, errors: _errors, replays: _replays,
+      elapsedMs: max(0, _now - _startMs),
+    ).save(_trail, length: _trials.length, stimulus: _stimulus));
   }
 
   void _answer(int choice) {
@@ -263,6 +294,7 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
         _errors += 1;
       }
     });
+    _saveTrail();
     _advance = Timer(
       Duration(milliseconds: _params.showAfter ? 1100 : 700),
       () {
@@ -288,6 +320,7 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
 
   Future<void> _finish() async {
     await Future.wait(_learningWrites);
+    await _trail?.clear();
     if (!mounted) return;
     // Цена ошибки растёт с уровнем: две прощаются, потом одна, с одиннадцатого — ни одной.
     final passed = _errors <= _params.maxErrors;
@@ -455,7 +488,7 @@ class _ChineseTonesScreenState extends State<ChineseTonesScreen> {
   }
 
   bool get _canStart =>
-      !(_starting || (languageLearningPilot && _block != null));
+      !(_starting || ((_usesCourse || _trail != null) && _block != null));
 
   Widget _voiceWarning() => HearingSetupNotice(
     key: const Key('ct-voice-warning'),

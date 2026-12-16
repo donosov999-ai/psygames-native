@@ -6,7 +6,9 @@ import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/games/samurai/layout.dart';
 import 'package:psygames_flutter/games/samurai/screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// ПАРТИЯ В САМУРАЯ ИГРАЕТСЯ НАЖАТИЯМИ.
@@ -200,6 +202,34 @@ void main() {
     await tester.tap(find.byKey(Key('digit${solution[b[0]][b[1]] % 9 + 1}')));
     await tester.pump();
     expect(find.text('1/10'), findsOneWidget, reason: 'digit мимо решения — ошибка');
+  });
+
+  testWidgets('Samurai trail recovers a move and Undo without touching the personal board', (tester) async {
+    const task = '["/games/sudoku-samurai","regular",1]';
+    const personal = 'psygames_resume_sudoku_samurai_nzt48';
+    await state.set(personal, '{"kept":"personal"}');
+    GamePreset.set({'ladderGame': 'sudoku', 'ladderRun': 'samurai', 'lvl': '1', 'trailTask': task});
+    addTearDown(GamePreset.clear);
+    await boot(tester);
+    final grid = readGrid(tester);
+    final solution = [for (final row in grid) [...row]];
+    expect(solve(solution), isTrue);
+    final cell = cells.firstWhere((cell) => grid[cell[0]][cell[1]] == 0);
+    final r = cell[0], c = cell[1];
+    final digit = solution[r][c];
+    await tapCell(tester, r, c);
+    await tester.tap(find.byKey(Key('digit$digit')));
+    await tester.pump();
+    expect(digitAt(tester, r, c), digit);
+    expect(TrailCheckpoint.current(state, host: 'sudoku')!.read(), isNotNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await boot(tester);
+    expect(digitAt(tester, r, c), digit);
+    final undo = find.byIcon(Icons.undo);
+    await tester.tap(undo.first);
+    await tester.pump();
+    expect(digitAt(tester, r, c), 0);
+    expect(state.get(personal), '{"kept":"personal"}');
   });
 
   testWidgets('🔴 доска доигрывается нажатиями, и ступень растёт', (tester) async {

@@ -23,6 +23,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../shell/answer_feedback.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/aux_action.dart';
 import '../../shell/game_clock.dart';
@@ -38,6 +39,7 @@ import '../../shell/level_map.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/seeded_random.dart';
 import '../../shell/tap_latency.dart';
 import '../anagrams/mode_thumbs.dart' show profileThumbStyle;
 import '../fillwords/core/fillwords.dart';
@@ -115,7 +117,8 @@ class ProofreadingScreen extends StatefulWidget {
   State<ProofreadingScreen> createState() => _ProofreadingScreenState();
 }
 
-class _ProofreadingScreenState extends State<ProofreadingScreen> {
+class _ProofreadingScreenState extends State<ProofreadingScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<ProofreadingScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
   ProofGame? _game;
@@ -162,6 +165,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
   @override
   void initState() {
     super.initState();
+    watchAuthoredAttempt(widget.state);
     _ladder = LevelLadder(gameId: 'proofreading', store: SharedLevelStore(widget.state), maxLevel: proofMaxLevel);
     _boot();
   }
@@ -212,7 +216,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
       if (GamePreset.flag('series') && _senseAvailable) {
         await _openSeries();
       } else {
-        _start();
+        _start(restoreTrail: true);
       }
     }
   }
@@ -323,6 +327,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     _tick?.cancel();
     _flash?.cancel();
     final preset = GamePreset.isPreset;
+    final task = authoredTaskId;
     _game = ProofGame(
       level: _ladder.level,
       script: _script == proofDigits ? 'latin' : _script,
@@ -332,7 +337,8 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
           ? ProofLevel.preset(_ladder.level,
               wantRows: GamePreset.num('rows', 14), wantCols: GamePreset.num('cols', 12))
           : null,
-      rnd: widget.rnd,
+      rnd: task == null ? widget.rnd : TrailSeededRandom(task),
+      fixedAlphabet: task == null ? null : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
       nowMs: widget.clock ?? gameNow,
     );
     _fw = null;
@@ -372,7 +378,22 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     unawaited(widget.state.set(proofWordListKey, v ? '1' : '0'));
   }
 
-  void _start() {
+  @override
+  Map<String, Object?>? authoredSnapshot() {
+    final game = _game;
+    if (_phase != ProofPhase.playing || game == null || game.finished || _fw != null) return null;
+    return {
+      'v': 1,
+      'level': game.level,
+      'found': game.found.toList(),
+      'errors': game.errors,
+      'hints': game.hints,
+      'hintCell': game.hintCell,
+      'elapsedMs': (game.elapsedSec * 1000).round(),
+    };
+  }
+
+  void _start({bool restoreTrail = false}) {
     // Филворды — только в личной игре и только там, где собрано поле (веб, `startGame`).
     final puzzle = !GamePreset.isPreset && _task == proofTaskFillwords ? _fwPuzzle : null;
     if (puzzle != null) {
@@ -390,6 +411,9 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     } else {
       _fw = null;
       _game!.begin();
+      if (restoreTrail && hasAuthoredAttempt) {
+        _game!.restoreTrail(savedAuthoredAttempt);
+      }
     }
     setState(() {
       _phase = ProofPhase.playing;
@@ -410,6 +434,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
       }
       setState(() {});
     });
+    saveAuthoredAttempt();
   }
 
   void _tap(int index) {
@@ -430,7 +455,11 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
         setState(() => _wrongFlash = null);
       });
     }
-    if (g.finished) _finish();
+    if (g.finished) {
+      _finish();
+    } else {
+      saveAuthoredAttempt();
+    }
   }
 
   /// Жест по полю филвордов: правило — в [FwRound], экран только перерисовывает и сдаёт.
@@ -450,7 +479,10 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     if (_phase != ProofPhase.playing || isGameHeld()) return;
     final fw = _fw;
     final taken = fw != null ? fw.takeHintNow() : _game!.takeHint() != null;
-    if (taken) setState(() {});
+    if (taken) {
+      setState(() {});
+      saveAuthoredAttempt();
+    }
   }
 
   Future<void> _finish() async {
@@ -458,6 +490,7 @@ class _ProofreadingScreenState extends State<ProofreadingScreen> {
     _flash?.cancel();
     final fw = _fw;
     final g = _game!;
+    clearAuthoredAttempt();
     // Веха как в вебе: каждый третий ЗАСЧИТАННЫЙ уровень — бой «тапни гласную», потом итог. Веб
     // зовёт его из общего `finish` — и для букв, и для филвордов. Повторной сдачи партии нет:
     // сданная партия нажатия не берёт, часы остановлены строками выше.

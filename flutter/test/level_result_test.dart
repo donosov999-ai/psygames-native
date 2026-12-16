@@ -7,6 +7,7 @@ import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/reward_effects.dart';
 import 'package:psygames_flutter/shell/warmup_step_bridge.dart';
@@ -63,6 +64,58 @@ void main() {
       ),
     );
     return log;
+  }
+
+  for (final layout in GameOutcomeLayout.values) {
+    testWidgets('${layout.name}: separate celebration and reachable result on a short phone', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(312, 580);
+      addTearDown(t.view.reset);
+      LevelLadder.newScreen();
+      var next = 0;
+      final result = LevelResult.adapt(LevelOutcomeAdapter(
+        layout: layout,
+        passed: true,
+        playedLevel: 1,
+        earnedStars: 3,
+        auto: false,
+        score: 'Найдено: 6/6 · Ошибки: 0',
+        details: const SizedBox(height: 410, child: Center(child: Text('Доска'))),
+        playNext: () => next++,
+      ));
+      final content = GameShell(
+        title: 'Уровни',
+        field: (_, _) => layout == GameOutcomeLayout.screen
+            ? result
+            : const SizedBox(),
+        toolbar: layout == GameOutcomeLayout.inline ? result : null,
+        auxRow: const SizedBox(height: 82, key: Key('footer')),
+      );
+      await t.pumpWidget(MaterialApp(
+        builder: (context, child) => AuroraFrame(
+          theme: Theme.of(context),
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.4)),
+            child: child!,
+          ),
+        ),
+        home: content,
+      ));
+      final button = find.byKey(const Key('level-result-next'));
+      expect(button, findsNothing);
+      expect(find.byType(LevelAwardStars), findsNothing);
+      expect(find.byType(VictorySparks), findsOneWidget);
+      await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+      await t.pump();
+      expect(find.byType(VictorySparks), findsNothing);
+      expect(find.byType(LevelAwardStars), findsOneWidget);
+      expect(button.hitTestable(), findsOneWidget);
+      expect(t.getRect(button).bottom,
+          lessThanOrEqualTo(t.getRect(find.byKey(const Key('footer'))).top));
+      await t.tap(button);
+      expect(next, 1);
+      expect(t.takeException(), isNull);
+    });
   }
 
   testWidgets(
@@ -182,6 +235,8 @@ void main() {
           ),
         ),
       );
+      await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+      await t.pump();
       final open = find.byKey(const Key('level-result-open-map'));
       expect(open, findsOneWidget);
       expect(
@@ -273,8 +328,12 @@ void main() {
     expect(next, 0);
     await t.runAsync(() => ladder.win(report: false));
     await t.pump();
-    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(find.byKey(const Key('level-result-stars')), findsNothing);
     expect(find.byType(VictorySparks), findsOneWidget);
+    await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+    await t.pump();
+    expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
+    expect(find.byType(VictorySparks), findsNothing);
     expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
     expect(find.byKey(const Key('level-result-countdown')), findsOneWidget);
     // Effects are enabled. The ordinary countdown starts the common map,
@@ -323,6 +382,9 @@ void main() {
         )),
       ));
       expect(find.byType(VictorySparks), findsOneWidget);
+      expect(find.byType(LevelAwardStars), findsNothing);
+      await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
+      await t.pump();
       expect(find.descendant(
         of: find.byKey(const Key('level-result-stars')),
         matching: find.byIcon(Icons.star_rounded),
@@ -472,11 +534,11 @@ void main() {
   );
 
   testWidgets(
-    '🔴 анимация победы: звезда и искры у общего итога, у провала — нет',
+    'незачётный итог показывает кубок без салюта, у провала кубка нет',
     (t) async {
       await pump(t, passed: true);
-      expect(find.byKey(const Key('level-result-star')), findsOneWidget);
-      expect(find.byType(VictorySparks), findsOneWidget);
+      expect(find.byKey(const Key('level-result-trophy')), findsOneWidget);
+      expect(find.byType(VictorySparks), findsNothing);
       await t.pump(const Duration(milliseconds: 1200));
       await pump(t, passed: false);
       await t.pump();
@@ -485,13 +547,13 @@ void main() {
   );
 
   testWidgets(
-    '«Уменьшить движение» и доступная навигация оставляют статичную звезду',
+    '«Уменьшить движение» и доступная навигация оставляют статичный кубок',
     (t) async {
       for (final still in [true, false]) {
         await t.pumpWidget(const SizedBox());
         final log = await pump(t, passed: true, still: still, accessible: !still);
         expect(find.byKey(const ValueKey('reward-lottie')), findsNothing);
-        expect(find.byKey(const Key('level-result-star')), findsOneWidget);
+        expect(find.byKey(const Key('level-result-trophy')), findsOneWidget);
         expect(find.byWidgetPredicate((w) => w is GameWidget), findsNothing);
         await t.pump(const Duration(milliseconds: 1600));
         expect(log, ['next']);

@@ -41,6 +41,7 @@ import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/setup_scroll.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:psygames_flutter/shell/trail_step_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -94,7 +95,7 @@ void main() {
   test('all eight maps load with the expected sizes and unique IDs', () async {
     for (final (i, trail) in HubTrailKind.values.indexed) {
       final steps = await trail.load();
-      expect(steps, hasLength([89, 67, 161, 325, 48, 46, 17, 54][i]));
+      expect(steps, hasLength([171, 311, 179, 570, 67, 91, 17, 117][i]));
       expect(steps.map((s) => s.id).toSet(), hasLength(steps.length));
     }
   });
@@ -119,7 +120,7 @@ void main() {
     final words = (await LanguageTrailCourse.load()).stages;
     final hearing = await HubTrailKind.hearing.load();
     final live = await HubTrailKind.languages.load();
-    expect(live.map((step) => step.id), [
+    expect(live.take(words.length + hearing.length).map((step) => step.id), [
       for (var index = 0; index < hearing.length; index++) ...[
         if (index < words.length) 'language-course/${words[index].key}',
         hearing[index].id,
@@ -476,6 +477,10 @@ void main() {
       ) as Map;
       final steps = (map['steps'] as List).cast<Map>();
       String id(int i) => steps[i]['taskId'] as String;
+      await TrailProfileScheduleStore(state, hub: kind.host).save(
+        profile,
+        TrailProfileScheduleState(protectedPrefix: List.generate(4, id)),
+      );
       List<List> round(int i) => (steps[i]['round'] as List).cast<List>();
       final key = GlobalKey<NavigatorState>();
       await t.pumpWidget(MaterialApp(navigatorKey: key, home: const Scaffold()));

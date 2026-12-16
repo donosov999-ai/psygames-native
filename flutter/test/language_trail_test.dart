@@ -8,11 +8,14 @@ import 'package:psygames_flutter/games/languages/trail/screen.dart';
 import 'package:psygames_flutter/games/vocab_srs/model.dart';
 import 'package:psygames_flutter/games/vocab_srs/screen.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -217,6 +220,7 @@ void main() {
       (t) async {
         await t.binding.setSurfaceSize(const Size(430, 930));
         addTearDown(() => t.binding.setSurfaceSize(null));
+        GamePreset.clear();
         SharedPreferences.setMockInitialValues({
           'language': 'ru',
           'psygames_active_profile': 'nzt48',
@@ -228,11 +232,15 @@ void main() {
         final key = LanguageTrailProgress.keyFor('nzt48', 'ru', 'en');
         final effects = LevelResult.effects;
         final auto = LevelResult.autoAdvance;
+        final resolve = LevelTransition.resolve;
+        LevelTransition.resolve = (route) =>
+            HybridApp.native[HybridApp.routeOf(route)];
         LevelResult.effects = true;
         LevelResult.autoAdvance = true;
         addTearDown(() {
           LevelResult.effects = effects;
           LevelResult.autoAdvance = auto;
+          LevelTransition.resolve = resolve;
         });
         final narrator = _TrailVoice();
         final navigator = GlobalKey<NavigatorState>();
@@ -291,9 +299,14 @@ void main() {
         await openPinnedCard();
         expect(t.widget<LevelSetupTrail>(levelMap).current, 1);
         await t.tap(start);
+        await waitFor(find.byKey(const Key('trail-answer-0')));
         await t.pumpAndSettle();
-        LanguageTrailProgress read() => LanguageTrailProgress.read(state, key);
-        final first = read().attempt!;
+        const host = 'words_hub_trail_ru_en';
+        LanguageTrailProgress read(String task) => LanguageTrailProgress.read(
+          state,
+          LanguageTrailProgress.guestKey('nzt48', 'ru', 'en', host, task),
+        );
+        final first = read(course.stages.first.key).attempt!;
         final wrong = first.current.options.indexWhere(
           (c) => c != first.current.answer,
         );
@@ -303,19 +316,21 @@ void main() {
         }
         final result = find.byType(LevelResult);
         expect(t.widget<LevelResult>(result).passed, false);
-        expect(read().stars, isEmpty);
+        expect(AuthoredTrailProgress.read(state, 'nzt48', host), isEmpty);
+        expect(GamePreset.isTransit, isTrue);
         await t.tap(find.byKey(const Key('level-result-next')));
+        await waitFor(find.byKey(const Key('trail-answer-0')));
         await t.pumpAndSettle();
-        expect(read().attempt?.key, first.key);
+        expect(read(first.key).attempt?.key, first.key);
         expect(
-          read().attempt?.prompts.map((p) => p.toJson()),
+          read(first.key).attempt?.prompts.map((p) => p.toJson()),
           first.prompts.map((p) => p.toJson()),
         );
         final map = find.byKey(const Key('level-advance-trail'));
-        for (final (i, stage) in course.stages.take(3).indexed) {
-          expect(read().attempt?.key, stage.key);
-          while (read().attempt?.key == stage.key) {
-            final prompt = read().attempt!.current;
+        for (final stage in course.stages.take(3)) {
+          expect(read(stage.key).attempt?.key, stage.key);
+          while (read(stage.key).attempt?.key == stage.key) {
+            final prompt = read(stage.key).attempt!.current;
             if (stage.mode == TrailMode.anagrams) {
               final used = <int>{};
               for (final letter in prompt.answer.characters) {
@@ -345,7 +360,7 @@ void main() {
           }
           final victory = t.widget<LevelResult>(result);
           expect(victory.passed, true);
-          expect(victory.recordedJourney?.to, i + 2);
+          expect(victory.recordedJourney, isNull);
           for (var tick = 0; tick < 120 && map.evaluate().isEmpty; tick++) {
             await t.pump(const Duration(milliseconds: 50));
           }
@@ -371,20 +386,29 @@ void main() {
             ArcadeCue.playerWins,
           ]),
         );
-        final fourth = course.stages[3].key;
-        expect(read().attempt?.key, fourth);
-        final partial = read().attempt!.toJson();
+        final fourth = course.stages
+            .firstWhere((stage) => stage.mode == TrailMode.lexical)
+            .key;
+        expect(read(fourth).attempt?.key, fourth);
+        final partial = read(fourth).attempt!.toJson();
         nav.pop();
         await t.pumpAndSettle();
         state = await SharedState.open();
         await openPinnedCard();
         expect(t.widget<LevelSetupTrail>(levelMap).current, 4);
-        expect(read().stars, {
-          for (final stage in course.stages.take(3)) stage.key: 3,
+        expect(AuthoredTrailProgress.read(state, 'nzt48', host), {
+          for (final stage in course.stages.take(3))
+            'language-course/${stage.key}': 3,
         });
         await t.tap(start);
+        await waitFor(find.byKey(const Key('trail-answer-0')));
         await t.pumpAndSettle();
-        expect(read().attempt?.toJson(), partial);
+        expect(read(fourth).attempt?.toJson(), partial);
+        expect(
+          state.get(key),
+          isNull,
+          reason: 'standalone trail never updates the SRS trail',
+        );
         expect(
           state.get('psygames_anagrams_level_nzt48'),
           returning ? '8' : null,
@@ -393,6 +417,8 @@ void main() {
           state.get('psygames_cloze_stars_nzt48'),
           returning ? '{"2":3}' : null,
         );
+        nav.pop();
+        await t.pumpAndSettle();
       },
     );
   }

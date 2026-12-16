@@ -179,6 +179,10 @@ class ArcadeAnnouncer {
 
   void stop() => _enqueue(null);
 
+  /// A retry can open immediately while the previous defeat is still spoken.
+  /// The caller may queue a new cue afterwards if its route is still current.
+  Future<void> waitForCurrentCue() => _pending;
+
   void abandon(Object route) {
     _rounds[route] = null;
     stop();

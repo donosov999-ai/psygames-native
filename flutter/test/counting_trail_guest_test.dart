@@ -17,6 +17,7 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/game_clock_fake.dart';
@@ -122,6 +123,12 @@ void main() {
         var state = await SharedState.open();
         GamePreset.set({CatalogOptions.orderParam: 'alphabet'});
         final steps = readTrail(File(trailAsset).readAsStringSync());
+        await TrailProfileScheduleStore(state, hub: kind.host).save(
+          profile,
+          TrailProfileScheduleState(
+            protectedPrefix: steps.take(4).map((step) => step.taskId),
+          ),
+        );
         final key = GlobalKey<NavigatorState>();
         await tester.pumpWidget(
           MaterialApp(navigatorKey: key, home: const Scaffold()),

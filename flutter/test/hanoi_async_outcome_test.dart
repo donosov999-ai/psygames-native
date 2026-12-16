@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/hanoi/screen.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_ladder.dart';
+import 'package:psygames_flutter/shell/level_map.dart' show LevelAwardStars;
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -132,7 +133,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(sparks, findsOneWidget);
-    expect(find.byKey(const Key('level-victory-earned-stars')), findsOneWidget);
+    final award = find.byType(LevelAwardStars);
+    expect(award, findsNothing, reason: 'the field effect is not the result');
+    expect(trail, findsNothing);
+    for (var i = 0; i < 6 && award.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    expect(award, findsOneWidget);
+    expect(tester.widget<LevelAwardStars>(award).earned, 3);
+    expect(sparks, findsNothing);
     expect(trail, findsNothing);
     for (var i = 0; i < 15 && trail.evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 200));
@@ -167,10 +176,16 @@ void main() {
     await _solve(tester);
     expect(find.byKey(const Key('level-result-stars')), findsNothing);
     await tester.tap(_next);
+    final sparks = find.byKey(const Key('level-result-sparks'));
+    for (var i = 0; i < 6 && sparks.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(sparks, findsOneWidget);
+    expect(find.byType(LevelAwardStars), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
     expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
-    expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+    expect(sparks, findsNothing);
     expect(find.byKey(const Key('level-advance-trail')), findsNothing);
     expect(find.byKey(const Key('level-result-open-map')), findsNothing);
     expect(state.get(SharedState.levelKey('hanoi', state.activeProfile)), '2');

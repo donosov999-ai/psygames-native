@@ -299,39 +299,41 @@ String? hubIconFile(Map<String, dynamic> index, HubCard c) =>
             (index['byRoute'] as Map?)?[c.route])
         as String?;
 
-class _HubScreenState extends State<HubScreen> {
-  List<HubCard>? _cards;
-  bool _adaptiveOrder = true;
-  final _groupMembers = <String, List<HubCard>>{};
-  final _groupRepresentatives = <String, HubCard>{};
-  final _nativeModeRoutes = <String>{};
-  final _modeArtwork = <String, String>{};
-  final _unrankedModes = <String>{};
-  Map<String, dynamic> _icons = const {};
-  Map<String, dynamic> _hubArt = const {};
-  List<GameSuite> _suites = const [];
-  String _title = '';
-  String _desc = '';
-  String _footnote = '';
-  String _pick = 'Выбери упражнение';
-  final Map<String, int> _levels = {};
+/// One resolver for hub cards and trail-settings membership. Visual sorting,
+/// filtering by search text and presentation groups remain in [HubScreen].
+class HubCardRoster {
+  const HubCardRoster(this.state, this.hubRoute);
 
-  /// Поиск и фильтр внутри развилки (задача f5025027): строки ищутся тем же [Catalog], что
-  /// и во вкладке «Игры», — на языке экрана, по-английски и по-русски.
-  Catalog? _catalog;
-  String _query = '';
-  String? _skill;
-  late final CatalogOrder? _catalogOrder;
-  late final ProfileSelection? _catalogProfile;
+  final SharedState state;
+  final String hubRoute;
 
-  @override
-  void initState() {
-    super.initState();
-    _catalogOrder = CatalogOptions.parseOrder(GamePreset.params[CatalogOptions.orderParam]);
-    _catalogProfile = GamePreset.params[CatalogOptions.profileParam] == '1'
-        ? ProfileSelection(widget.state)
-        : null;
-    _boot();
+  static Future<Map<String, dynamic>> loadCatalog() async {
+    // Decode bytes directly: large AssetBundle.loadString values use an
+    // isolate and can never return inside time-controlled widget tests.
+    final data = await rootBundle.load('assets/hubs.json');
+    final raw = utf8.decode(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
+    return jsonDecode(raw) as Map<String, dynamic>;
+  }
+
+  ({List<HubCard> cards, bool adaptiveOrder}) resolve(
+    Map<String, dynamic> bundle, {
+    HubCard? pinned,
+    List<HubCard> additional = const [],
+  }) {
+    final base = _cardsFor(bundle);
+    final overrides = {for (final card in additional) card.route: card};
+    return (
+      cards: [
+        ?pinned,
+        ...overrides.values.where((card) => card.route != pinned?.route),
+        for (final card in _visibleFor(base.cards, bundle))
+          if (card.route != pinned?.route && !overrides.containsKey(card.route))
+            card,
+      ],
+      adaptiveOrder: base.adaptiveOrder,
+    );
   }
 
   /*
@@ -370,13 +372,13 @@ class _HubScreenState extends State<HubScreen> {
   /// Тэтхэма не показывались нигде. Карточку ищем по всему реестру (`hubs`, `extra`, описанные файлом).
   List<HubCard> _visibleFor(List<HubCard> cards, Map<String, dynamic> bundle) {
     if (Profiles.allProfilesAllGames) return cards;
-    final raw = widget.state.get(HubScreen.visibleKey);
+    final raw = state.get(HubScreen.visibleKey);
     if (raw == null || raw.isEmpty) return cards;
     try {
       final o = jsonDecode(raw) as Map<String, dynamic>;
-      if (o['profile'] != widget.state.activeProfile) return cards;
+      if (o['profile'] != state.activeProfile) return cards;
       final list =
-          (o['hubs'] as Map<String, dynamic>?)?[widget.hubRoute] as List?;
+          (o['hubs'] as Map<String, dynamic>?)?[hubRoute] as List?;
       if (list == null) return cards;
       final byRoute = <String, HubCard>{
         for (final l
@@ -395,7 +397,7 @@ class _HubScreenState extends State<HubScreen> {
       final movedOwners = bundle['movedOwners'] as Map<String, dynamic>?;
       return [
         for (final r in list.cast<String>())
-          if (movedOwners?[r] == null || movedOwners?[r] == widget.hubRoute)
+          if (movedOwners?[r] == null || movedOwners?[r] == hubRoute)
             ?byRoute[r],
       ];
     } catch (_) {
@@ -418,30 +420,30 @@ class _HubScreenState extends State<HubScreen> {
   ) {
     final profiles = config['профили'] as Map<String, dynamic>?;
     final savedProfile =
-        profiles?[widget.state.activeProfile] as Map<String, dynamic>?;
+        profiles?[state.activeProfile] as Map<String, dynamic>?;
     final layout = <String, dynamic>{
       ...?config['хабы'] as Map<String, dynamic>?,
       ...?savedProfile?['хабы'] as Map<String, dynamic>?,
     };
-    final items = layout[widget.hubRoute];
+    final items = layout[hubRoute];
     if (items is! List) return null;
     final result = <dynamic>[];
     final seen = <String>{};
     for (final item in items) {
       final route = _layoutRoute(item);
       final owner = movedOwners[route];
-      if (route != null && (owner == null || owner == widget.hubRoute)) {
+      if (route != null && (owner == null || owner == hubRoute)) {
         if (seen.add(route)) result.add(item);
       }
     }
     // Older playlists can still keep the card under the former hub.
     for (final entry in layout.entries) {
       final from = entry.value;
-      if (entry.key == widget.hubRoute || from is! List) continue;
+      if (entry.key == hubRoute || from is! List) continue;
       for (final item in from) {
         final route = _layoutRoute(item);
         if (route != null &&
-            movedOwners[route] == widget.hubRoute &&
+            movedOwners[route] == hubRoute &&
             seen.add(route)) {
           result.add(item);
         }
@@ -450,16 +452,18 @@ class _HubScreenState extends State<HubScreen> {
     return result;
   }
 
-  List<HubCard> _cardsFor(Map<String, dynamic> bundle) {
+  ({List<HubCard> cards, bool adaptiveOrder}) _cardsFor(
+    Map<String, dynamic> bundle,
+  ) {
     final factory_ =
-        ((bundle['hubs'] as Map<String, dynamic>)[widget.hubRoute] as List? ??
+        ((bundle['hubs'] as Map<String, dynamic>)[hubRoute] as List? ??
                 [])
             .map((e) => HubCard.fromJson(e as Map<String, dynamic>))
             .toList();
 
     List<dynamic>? items;
     // 1. Состав, сохранённый на устройстве, — он и есть живая правда.
-    final saved = widget.state.get('psygames_playlists_override');
+    final saved = state.get('psygames_playlists_override');
     if (saved != null && saved.isNotEmpty) {
       try {
         final o = jsonDecode(saved) as Map<String, dynamic>;
@@ -472,25 +476,26 @@ class _HubScreenState extends State<HubScreen> {
       }
     }
     final useRecommendations = items == null;
-    _adaptiveOrder = useRecommendations;
     // 2. Раскладки, выгруженные из заводского файла состава (`layouts`).
     final layouts = bundle['layouts'] as Map<String, dynamic>?;
     if (items == null) {
       final mine =
-          layouts?[widget.state.activeProfile] as Map<String, dynamic>?;
-      items = mine?[widget.hubRoute] as List?;
+          layouts?[state.activeProfile] as Map<String, dynamic>?;
+      items = mine?[hubRoute] as List?;
     }
     if (Profiles.allProfilesAllGames) {
       items = <dynamic>[
         ...?items,
         for (final entry in (layouts ?? const <String, dynamic>{}).entries)
           if (entry.value is Map &&
-              (entry.value as Map)[widget.hubRoute] is List)
-            ...((entry.value as Map)[widget.hubRoute] as List),
+              (entry.value as Map)[hubRoute] is List)
+            ...((entry.value as Map)[hubRoute] as List),
         for (final card in factory_) card.route,
       ];
     }
-    if (items == null) return factory_;
+    if (items == null) {
+      return (cards: factory_, adaptiveOrder: useRecommendations);
+    }
 
     /*
      * 🔴 КАРТОЧКУ ИЩЕМ ВО ВСЁМ РЕЕСТРЕ, А НЕ В СВОЕЙ РАЗВИЛКЕ.
@@ -541,31 +546,62 @@ class _HubScreenState extends State<HubScreen> {
       );
     }
     final resolved = out.isEmpty ? factory_ : out;
-    return useRecommendations
-        ? ProfileOrder.first(
-            resolved,
-            ProfileOrder.rankedGames(widget.state.activeProfile),
-            (card) => card.route,
-          )
-        : resolved;
+    return (
+      cards: useRecommendations
+          ? ProfileOrder.first(
+              resolved,
+              ProfileOrder.rankedGames(state.activeProfile),
+              (card) => card.route,
+            )
+          : resolved,
+      adaptiveOrder: useRecommendations,
+    );
+  }
+}
+
+class _HubScreenState extends State<HubScreen> {
+  List<HubCard>? _cards;
+  bool _adaptiveOrder = true;
+  final _groupMembers = <String, List<HubCard>>{};
+  final _groupRepresentatives = <String, HubCard>{};
+  final _nativeModeRoutes = <String>{};
+  final _modeArtwork = <String, String>{};
+  final _unrankedModes = <String>{};
+  Map<String, dynamic> _icons = const {};
+  Map<String, dynamic> _hubArt = const {};
+  List<GameSuite> _suites = const [];
+  String _title = '';
+  String _desc = '';
+  String _footnote = '';
+  String _pick = 'Выбери упражнение';
+  final Map<String, int> _levels = {};
+
+  /// Поиск и фильтр внутри развилки (задача f5025027): строки ищутся тем же [Catalog], что
+  /// и во вкладке «Игры», — на языке экрана, по-английски и по-русски.
+  Catalog? _catalog;
+  String _query = '';
+  String? _skill;
+  late final CatalogOrder? _catalogOrder;
+  late final ProfileSelection? _catalogProfile;
+
+  @override
+  void initState() {
+    super.initState();
+    _catalogOrder = CatalogOptions.parseOrder(GamePreset.params[CatalogOptions.orderParam]);
+    _catalogProfile = GamePreset.params[CatalogOptions.profileParam] == '1'
+        ? ProfileSelection(widget.state)
+        : null;
+    _boot();
   }
 
   Future<void> _boot() async {
-    // ⚠️ БАЙТАМИ, А НЕ `loadString`: с 51 200 байт он декодирует в `compute()`,
-    // и testWidgets висит десять минут. 30.09.2026 файл весил 47 979 — запас 3 КБ.
-    final data = await rootBundle.load('assets/hubs.json');
-    final raw = utf8.decode(
-      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-    );
-    final j = jsonDecode(raw) as Map<String, dynamic>;
+    final j = await HubCardRoster.loadCatalog();
     final pinned = widget.pinnedTrail;
-    final additional = {for (final card in widget.additionalCards) card.route: card};
-    final cards = [
-      ?pinned,
-      ...additional.values.where((card) => card.route != pinned?.route),
-      for (final card in _visibleFor(_cardsFor(j), j))
-        if (card.route != pinned?.route && !additional.containsKey(card.route)) card,
-    ];
+    final roster = HubCardRoster(widget.state, widget.hubRoute).resolve(
+      j, pinned: pinned, additional: widget.additionalCards,
+    );
+    _adaptiveOrder = roster.adaptiveOrder;
+    final cards = roster.cards;
     final suites = await GameSuites.load();
     Catalog? catalog;
     try {

@@ -16,6 +16,20 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.1',
+    date: '2026-12-16',
+    en: [
+      'Choose which games appear in each hub trail and how often they switch. Your current challenge stays where it is.',
+      'The celebration, result screen and the cat’s walk to the next level are now separate stages.',
+      'Logic puzzles make better use of screen space, and Klotski and Sokoban have new boards.',
+    ],
+    ru: [
+      'Выбирайте игры в тропах и настройте, через сколько уровней они меняются. Текущее задание остаётся на месте.',
+      'Анимация на доске, итог и переход котика к следующему уровню теперь показаны отдельно.',
+      'Поля логических головоломок лучше используют экран; «Клоцки» и «Сокобан» получили новое оформление.',
+    ],
+  },
+  {
     version: '2.75.0',
     date: '2026-12-15',
     en: [

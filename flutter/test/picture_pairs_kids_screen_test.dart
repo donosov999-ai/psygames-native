@@ -131,7 +131,8 @@ void main() {
     final seen = <int, int>{};
     var moves = 0;
     bool closed(int i) => face(tester, i) < 0;
-    while (find.byKey(const Key('pp-kids-stars')).evaluate().isEmpty) {
+    while (find.byKey(const Key('pp-kids-stars')).evaluate().isEmpty &&
+        find.byKey(const Key('level-victory-celebration')).evaluate().isEmpty) {
       final n = cardCount();
       final known = <int, List<int>>{};
       for (final e in seen.entries) {
@@ -357,8 +358,12 @@ void main() {
       expect(cardCount(), 48);
       expect(find.byKey(const Key('pp-kids-stars')), findsNothing);
       await playIdeal(tester);
+      final sparks = find.byKey(const Key('level-result-sparks'));
+      expect(sparks, findsOneWidget);
+      expect(find.byKey(const Key('pp-kids-stars')), findsNothing);
+      await tester.pumpAndSettle();
       expect(find.text(L.f('levelDone', {'n': '$finalStep'})), findsOneWidget);
-      expect(find.byKey(const Key('level-result-sparks')), findsOneWidget);
+      expect(sparks, findsNothing);
       expect(tester.widget<LevelAwardStars>(find.byKey(const Key('pp-kids-stars'))).earned, 3);
       expect(state.get('psygames_picture_pairs_kids_step_kids'), '${finalStep - 1}');
       expect(state.get('psygames_picture_pairs_kids_stars_kids'), '{"$finalStep":3}');

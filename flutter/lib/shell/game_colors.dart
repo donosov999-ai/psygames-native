@@ -1,5 +1,44 @@
 import 'package:flutter/material.dart';
 
+/// Fixed materials for the warehouse puzzle skin. Cargo colours identify the
+/// pieces; they are independent of the shell theme and feedback colours.
+abstract final class WarehousePuzzlePalette {
+  static const rail = [Color(0xFF8B949D), Color(0xFF313942), Color(0xFF68727D)];
+  static const wall = [Color(0xFF59616B), Color(0xFF282D33)];
+  static const exit = [Color(0xFF245336), Color(0xFF10291D)];
+  static const floor = [Color(0xFF353940), Color(0xFF23262C)];
+  static const exitMark = Color(0xFF92F199);
+  static const shadow = Color(0xDD090909);
+  static const container = [Color(0xFF43A8DF), Color(0xFF0A497A)];
+  static const crate = [Color(0xFFE4AD65), Color(0xFF915126)];
+  static const containerGroove = Color(0x88092B48);
+  static const containerGrooveLight = Color(0x8871C8F1);
+  static const cargoSymbol = Color(0xFFEAF5FC);
+  static const crateBrace = Color(0xFF80512D);
+  static const crateBraceLight = Color(0xFFC58D51);
+  static const containerEdge = Color(0xFF123B50);
+  static const crateEdge = Color(0xFF654022);
+  static const containerEdgeLight = Color(0xFF65B2D8);
+  static const crateEdgeLight = Color(0xFFE5B77B);
+  static const boltShadow = Color(0xFF58442C);
+  static const bolt = Color(0xFFDDD0B1);
+  static const selected = Color(0xFFFFCF67);
+}
+
+/// Fixed accents matching the stone, pit and crate sprites.
+abstract final class StonePuzzlePalette {
+  static const joint = Color(0x825F472A);
+  static const deepPit = Color(0xFF14100E);
+  static const pit = Color(0xFF483729);
+  static const pitSlope = Color(0xFF281F19);
+  static const pitEdge = Color(0xFF806249);
+  static const target = Color(0xFF4A751F);
+  static const delivered = Color(0xFF3D761F);
+  static const check = Color(0xFFF6FFE9);
+  static const cargoLabel = Color(0xFFFFF1CB);
+  static const selection = Color(0xFFD99824);
+}
+
 /// Fixed categorical colors for memory stimuli. These convey task content,
 /// not success or failure, so they do not change with the skin.
 abstract final class MemoryStimulusPalette {

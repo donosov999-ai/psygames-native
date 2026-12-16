@@ -174,6 +174,8 @@ class LevelTransition {
   }) async {
     // A requested retry owns a fresh guest route and outcome token. It never
     // lets the previous attempt's delayed close pop the new round.
+    final spokenAttempt = Object();
+    var retry = false;
     while (context.mounted) {
       final outcome = await _playOnce(
         context,
@@ -182,8 +184,11 @@ class LevelTransition {
         step: step,
         buildGuest: buildGuest,
         credit: credit,
+        spokenAttempt: spokenAttempt,
+        retry: retry,
       );
       if (outcome != null) return outcome;
+      retry = true;
     }
     return TransitOutcome.left;
   }
@@ -196,6 +201,8 @@ class LevelTransition {
     required LadderTransit step,
     Widget Function(SharedState)? buildGuest,
     TrailGuestCredit? credit,
+    required Object spokenAttempt,
+    required bool retry,
   }) async {
     final build = buildGuest ?? resolve(step.game);
     if (build == null) return TransitOutcome.unavailable;
@@ -305,7 +312,16 @@ class LevelTransition {
     }
     LevelLadder.onOutcome = onOutcome;
     try {
-      await navigator.push(route);
+      final pushed = navigator.push(route);
+      if (retry && voice != null) {
+        unawaited(voice.waitForCurrentCue().then((_) {
+          if (route.isCurrent && state.activeProfile == profile &&
+              GamePreset.str('ladderRun') == run) {
+            voice.retry(spokenAttempt, playedLevel);
+          }
+        }));
+      }
+      await pushed;
     } finally {
       closeTimer?.cancel();
       if (identical(LevelLadder.onOutcome, onOutcome)) {
@@ -344,7 +360,7 @@ class LevelTransition {
       }
       if (context.mounted && saved && canPresent() &&
           host.lastSavedWin?.level == playedLevel) {
-        voice?.win(route, playedLevel);
+        voice?.win(spokenAttempt, playedLevel);
         final arrived = await presentLevelAdvance(context, host);
         if (!arrived) return TransitOutcome.passedAndPaused;
       }

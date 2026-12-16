@@ -210,7 +210,9 @@ void main() {
       expect(find.byKey(const Key('answer-feedback-center-good')), findsNothing);
       expect(find.byKey(const Key('answer-feedback-center-bad')), findsNothing);
       // Финал идёт ДО итога: лестница на экране, а кнопки «дальше» ещё нет.
-      if (find.byKey(const Key('nr-finale')).evaluate().isNotEmpty && find.byKey(const Key('level-result-next')).evaluate().isEmpty) {
+      final finale = tester.widgetList<FinaleView>(find.byType(FinaleView)).firstOrNull;
+      if (finale != null && !finale.done) {
+        expect(find.byKey(const Key('level-result-next')), findsNothing);
         finaleFrames++;
       }
     });

@@ -218,7 +218,10 @@ class PuzzleModes {
   /// Загрузить карточки. Зовётся один раз при старте экрана головоломок.
   static Future<void> load({AssetBundle? bundle}) async {
     if (_all.isNotEmpty) return;
-    final raw = await (bundle ?? rootBundle).loadString('assets/puzzles/modes.json');
+    final bytes = await (bundle ?? rootBundle).load('assets/puzzles/modes.json');
+    final raw = utf8.decode(bytes.buffer.asUint8List(
+      bytes.offsetInBytes, bytes.lengthInBytes,
+    ));
     final data = jsonDecode(raw) as Map<String, dynamic>;
     _all = data.map((key, v) {
       final m = v as Map<String, dynamic>;

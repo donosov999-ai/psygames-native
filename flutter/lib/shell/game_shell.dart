@@ -43,6 +43,13 @@ class GameStartAction {
   final String? label;
 }
 
+class _GameToolbarSlot extends InheritedWidget {
+  const _GameToolbarSlot({required super.child});
+
+  @override
+  bool updateShouldNotify(_GameToolbarSlot oldWidget) => false;
+}
+
 /// Каркас игрового экрана — перенос GameShell из React-версии PsyGames.
 ///
 /// Порядок сверху вниз закреплён решениями Дениса и не меняется играми:
@@ -53,6 +60,10 @@ class GameStartAction {
 /// доска считается от этого числа, а не от окна. В React-версии на этом
 /// обожглись дважды — доска вылезала за экран, а ряд цифр уходил под кнопки.
 class GameShell extends StatelessWidget {
+  /// Inline outcomes must reserve the controls below their toolbar anchor.
+  static bool inToolbar(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_GameToolbarSlot>() != null;
+
   const GameShell({
     super.key,
     required this.title,
@@ -426,7 +437,7 @@ class GameShell extends StatelessWidget {
               Container(
                 width: double.infinity,
                 color: fieldBackground == null ? scheme.surface : Colors.transparent,
-                child: toolbar,
+                child: _GameToolbarSlot(child: toolbar!),
               ),
             if (startAction case final action?)
               Align(
@@ -703,7 +714,7 @@ class GameShell extends StatelessWidget {
         Container(
             width: double.infinity,
             color: transparent ? Colors.transparent : Theme.of(context).colorScheme.surface,
-            child: toolbar),
+            child: _GameToolbarSlot(child: toolbar!)),
       if (!intermission && (allowPause || skip != null || auxRow != null || startAction != null))
         chrome(_AuroraGameBar(
         onPause: () => _pause(context),

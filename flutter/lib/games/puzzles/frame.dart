@@ -25,9 +25,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart';
 import '../../shell/board_tile_style.dart';
+import '../../shell/game_colors.dart' show StonePuzzlePalette, WarehousePuzzlePalette;
 import 'sprite_atlas.dart';
 
 part 'sprite_stamps.dart';
+part 'slide_art.dart';
+part 'sokoban_art.dart';
 
 sealed class PuzzleOp {
   const PuzzleOp();
@@ -146,6 +149,8 @@ class PuzzlePainter extends CustomPainter {
     this.numberedTiles,
     this.sprites = const {},
     this.spriteStamps = const {},
+    this.slideArt,
+    this.sokobanArt,
   });
 
   final PuzzleFrame frame;
@@ -160,6 +165,8 @@ class PuzzlePainter extends CustomPainter {
   final BoardTileStyle? numberedTiles;
   final Map<PuzzlePiece, ui.Image> sprites;
   final Map<int, PuzzleSpriteStamp> spriteStamps;
+  final SlideArt? slideArt;
+  final SokobanArt? sokobanArt;
 
   Color _colour(int i) => surfaceColours[i] ?? engineColour(palette, i) ?? background;
 
@@ -172,6 +179,17 @@ class PuzzlePainter extends CustomPainter {
     canvas.translate(view.origin.dx, view.origin.dy);
     canvas.scale(view.scale);
 
+    if (slideArt case final art?) {
+      art.paint(canvas, sprites[PuzzlePiece.slideWood]);
+      canvas.restore();
+      return;
+    }
+    final stone = sprites[PuzzlePiece.sokobanStone];
+    if (sokobanArt case final art? when stone != null) {
+      art.paint(canvas, stone);
+      canvas.restore();
+      return;
+    }
     var clips = 0;
     var bevels = 0;
     var cursor = false;
@@ -321,6 +339,7 @@ class PuzzlePainter extends CustomPainter {
       old.compactRowClues != compactRowClues ||
       old.numberedTileMode != numberedTileMode ||
       old.numberedTiles?.colors != numberedTiles?.colors ||
+      old.slideArt != slideArt || old.sokobanArt != sokobanArt ||
       old.sprites != sprites || old.spriteStamps != spriteStamps ||
       !mapEquals(old.surfaceColours, surfaceColours);
 }
@@ -357,6 +376,7 @@ Rect? puzzleInkBounds(
   ({int w, int h}) engine, {
   bool compactRowClues = false,
   String? fontFamily,
+  double padding = 4,
 }) {
   Rect? ink;
   void add(Rect rect) => ink = ink?.expandToInclude(rect) ?? rect;
@@ -400,7 +420,11 @@ Rect? puzzleInkBounds(
         break;
     }
   }
-  return ink?.inflate(4).intersect(Rect.fromLTWH(0, 0, engine.w.toDouble(), engine.h.toDouble()));
+  if (ink == null) return null;
+  final crop = ink!.inflate(padding).intersect(
+    Rect.fromLTWH(0, 0, engine.w.toDouble(), engine.h.toDouble()),
+  );
+  return crop.isEmpty ? null : crop;
 }
 
 /// Перевод точки экрана в координаты движка — тем же множителем, каким рисовали.

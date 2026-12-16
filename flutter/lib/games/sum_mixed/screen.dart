@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../../shell/app_haptics.dart';
 import '../../shell/aux_action.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_time_strip.dart';
 import '../../shell/game_colors.dart';
 import '../../shell/game_shell.dart';
+import '../../shell/game_preset.dart';
 import '../../shell/l10n.dart';
 import '../../shell/js_compat.dart' show Rng, createRng;
 import '../../shell/lesson.dart';
@@ -20,6 +22,7 @@ import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart' show showPersonalGameHome;
 import '../counting_common/mode_setup.dart';
 import '../../shell/suite_switch.dart' show SuiteModeAction;
+import '../../shell/trail/seeded_random.dart';
 import '../counter/model.dart' show counterLevelParams, makeCounterRound;
 import '../counter/screen.dart' show CounterField, CounterFeedback, previewCounterField;
 import '../number_bonds/model.dart' show bondsMinPicked;
@@ -51,7 +54,8 @@ class SumMixedScreen extends StatefulWidget {
 
 enum _Phase { banner, playing, feedback, result }
 
-class _SumMixedScreenState extends State<SumMixedScreen> {
+class _SumMixedScreenState extends State<SumMixedScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<SumMixedScreen> {
   /// Сколько стоит плашка правила до раунда.
   static const _bannerDelay = Duration(milliseconds: 1400);
   static const _feedbackDelay = Duration(milliseconds: 700);
@@ -81,6 +85,7 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
   bool _countedWin = false;
   _Phase _phase = _Phase.banner;
   int _leftMs = 0;
+  int _deadline = 0;
   GameTimer? _tick;
   GameTimer? _next;
   GameTimer? _clear;
@@ -90,11 +95,15 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
     super.initState();
     _rng = widget.rnd ?? math.Random().nextDouble;
     _ladder = LevelLadder(gameId: 'sum_mixed', store: SharedLevelStore(widget.state), maxLevel: 999);
+    if (GamePreset.str('ladderGame') == 'counting_hub_trail') {
+      watchAuthoredAttempt(widget.state);
+    }
     _boot();
   }
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _tick?.cancel();
     _next?.cancel();
     _clear?.cancel();
@@ -106,12 +115,17 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
     if (!mounted) return;
     setState(() {
       _home = showPersonalGameHome(true);
-      if (!_home) _reset();
+      if (!_home) _reset(resumeAuthored: true);
       _ready = true;
     });
   }
 
-  void _reset() {
+  Rng _roundRng(String part) {
+    final id = authoredTaskId;
+    return id == null ? _rng : TrailSeededRandom('$id/$part').nextDouble;
+  }
+
+  void _reset({bool resumeAuthored = false}) {
     _home = false;
     _countedWin = false;
     // Новая партия — снова зачётная (договор shell/lesson.dart).
@@ -121,13 +135,14 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
     _clear?.cancel();
     _levelPlayed = _ladder.level;
     _cfg = mixedLevelParams(_ladder.level);
-    _rules = dealRules(_cfg.rounds, _rng);
+    _rules = dealRules(_cfg.rounds, _roundRng('rules'));
     _round = 1;
     _hits = 0;
     _errors = 0;
     _timeouts = 0;
     _won = false;
     _boss = null;
+    if (resumeAuthored && _restoreAuthoredRound()) return;
     _beginRound();
   }
 
@@ -139,22 +154,89 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
     _clear?.cancel();
     _picked.clear();
     _right = null;
-    _deal = makeMixedRound(_rule, _cfg, _rng);
+    _deal = makeMixedRound(_rule, _cfg, _roundRng('round/$_round'));
     _leftMs = _cfg.limitMs(_rule);
     _phase = _Phase.banner;
     _next?.cancel();
     _next = gameTimeout(_bannerDelay, _startPlaying);
+    saveAuthoredAttempt();
   }
 
   void _startPlaying() {
     if (!mounted || _phase != _Phase.banner) return;
     setState(() => _phase = _Phase.playing);
-    if (_leftMs <= 0) return;
+    _armRound();
+    saveAuthoredAttempt();
+  }
+
+  void _armRound() {
+    _deadline = gameNow() + _leftMs;
+    if (_cfg.limitMs(_rule) <= 0) return;
+    if (_leftMs <= 0) {
+      _tick = gameTimeout(Duration.zero, _onTimeout);
+      return;
+    }
     _tick = gameInterval(const Duration(milliseconds: _tickMs), () {
       if (!mounted) return;
-      setState(() => _leftMs = math.max(0, _leftMs - _tickMs));
+      setState(() => _leftMs = math.max(0, _deadline - gameNow()));
       if (_leftMs <= 0) _onTimeout();
     });
+  }
+
+  bool _restoreAuthoredRound() {
+    if (savedAuthoredAttempt case {
+      'level': final int level, 'round': final int round,
+      'hits': final int hits, 'errors': final int errors,
+      'timeouts': final int timeouts, 'picked': final List<Object?> raw,
+      'leftMs': final int left, 'phase': final String phase,
+      'right': final bool? right, 'beatMs': final int beat, 'clearMs': final int? clear,
+    } when level == _levelPlayed && round >= 1 && round <= _cfg.rounds &&
+        hits >= 0 && hits <= round && errors >= 0 && timeouts >= 0 &&
+        timeouts <= errors && left >= 0 && left <= _cfg.limitMs(_rules[round - 1]) &&
+        beat >= 0 && beat <= _bannerDelay.inMilliseconds &&
+        (clear == null || clear >= 0 && clear <= _resetDelay.inMilliseconds) &&
+        (phase == 'feedback' && right != null ||
+         const {'banner', 'playing'}.contains(phase) && right == null && hits < round)) {
+      final rule = _rules[round - 1];
+      final deal = makeMixedRound(rule, _cfg, _roundRng('round/$round'));
+      if (raw.any((i) => i is! int || i < 0 || i >= deal.values.length) ||
+          raw.toSet().length != raw.length) {
+        return false;
+      }
+      _round = round;
+      _hits = hits;
+      _errors = errors;
+      _timeouts = timeouts;
+      _deal = deal;
+      _picked..clear()..addAll(raw.cast<int>());
+      _leftMs = left;
+      _right = right;
+      _phase = _Phase.values.byName(phase);
+      if (_phase == _Phase.banner) {
+        _next = gameTimeout(Duration(milliseconds: beat), _startPlaying);
+      } else if (_phase == _Phase.feedback) {
+        _after(Duration(milliseconds: beat));
+      } else {
+        _armRound();
+        if (clear != null) _clearSelectionAfter(Duration(milliseconds: clear));
+      }
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() {
+    if (_home || _deal == null || _phase == _Phase.result) return null;
+    final playing = _phase == _Phase.playing;
+    final beat = playing ? 0 : _next?.remainingMs;
+    if (beat == null) return null;
+    return {
+      'level': _levelPlayed, 'round': _round, 'hits': _hits, 'errors': _errors,
+      'timeouts': _timeouts, 'picked': _picked, 'phase': _phase.name, 'right': _right,
+      'beatMs': beat, 'clearMs': _clear?.remainingMs,
+      'leftMs': playing ? math.max(0, _deadline - gameNow()) : _leftMs,
+    };
   }
 
   int get _sum => _picked.fold(0, (s, i) => s + _deal!.values[i]);
@@ -174,6 +256,7 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
     } else if (_picked.length >= bondsMinPicked && _sum == target) {
       _hit();
     }
+    saveAuthoredAttempt();
   }
 
   /// Протяжка (общий жест каркаса): берёт плитку, не переключая её; возврат снимает последнюю.
@@ -203,10 +286,15 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
   void _overshoot() {
     _haptics.miss();
     setState(() => _errors += 1);
+    _clearSelectionAfter(_resetDelay);
+  }
+
+  void _clearSelectionAfter(Duration delay) {
     _clear?.cancel();
-    _clear = gameTimeout(_resetDelay, () {
+    _clear = gameTimeout(delay, () {
       if (!mounted) return;
       setState(_picked.clear);
+      saveAuthoredAttempt();
     });
   }
 
@@ -243,9 +331,10 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
     _after();
   }
 
-  void _after() {
+  void _after([Duration delay = _feedbackDelay]) {
     _next?.cancel();
-    _next = gameTimeout(_feedbackDelay, _advance);
+    _next = gameTimeout(delay, _advance);
+    saveAuthoredAttempt();
   }
 
   Future<void> _advance() async {
@@ -263,6 +352,7 @@ class _SumMixedScreenState extends State<SumMixedScreen> {
         await _ladder.fail();
       }
       if (!mounted) return;
+      clearAuthoredAttempt();
       setState(() {
         _won = passed;
         _countedWin = counted;

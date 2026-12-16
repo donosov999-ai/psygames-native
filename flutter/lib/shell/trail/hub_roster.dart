@@ -1,0 +1,127 @@
+import '../hub_screen.dart';
+import '../profiles.dart';
+import '../shared_state.dart';
+import '../suite_switch.dart';
+import 'profile_schedule.dart';
+
+/// Default membership is the hub's game roster, not its current list of
+/// implemented guests. The latter is audited against [routes].
+class HubTrailRoster {
+  /// Resolve the same catalogue as the actual hub, including games inside
+  /// its child hubs and its native mode suites. A child hub is not a game.
+  static Future<HubTrailRoster> forHub({
+    required SharedState state,
+    required String hubRoute,
+    required String trailRoute,
+    Iterable<HubCard> additional = const [],
+    Set<String> suiteIds = const {},
+    Iterable<HubModeGroup> modeGroups = const [],
+    Map<String, TrailSettingsGame> displayGroups = const {},
+  }) async {
+    final catalog = await HubCardRoster.loadCatalog();
+    final hubs = (catalog['hubs'] as Map).keys.cast<String>().toSet();
+    final visitedHubs = <String>{};
+    final cards = <String, HubCard>{};
+    void collect(String route) {
+      if (!visitedHubs.add(route)) return;
+      final children = HubCardRoster(state, route)
+          .resolve(
+            catalog,
+            additional: route == hubRoute ? additional.toList() : const [],
+          )
+          .cards;
+      for (final card in children) {
+        if (hubs.contains(card.route)) {
+          collect(card.route);
+        } else {
+          cards.putIfAbsent(card.route, () => card);
+        }
+      }
+    }
+
+    collect(hubRoute);
+    for (final group in modeGroups) {
+      final byRoute = {
+        for (final card in group.extras) card.route: card,
+        ...cards,
+      };
+      if (!group.routes.every(byRoute.containsKey)) continue;
+      for (final route in group.routes) {
+        cards.putIfAbsent(route, () => byRoute[route]!);
+      }
+    }
+    final groups = <String, TrailSettingsGame>{};
+    if (suiteIds.isNotEmpty) {
+      final suites = await GameSuites.load();
+      for (final suite in suites.where(
+        (suite) => suiteIds.contains(suite.id),
+      )) {
+        final modes = Profiles.allProfilesAllGames
+            ? suite.modes
+            : GameSuites.openModes(state, suite);
+        final representative = modes
+            .map((mode) => cards[mode.route])
+            .whereType<HubCard>()
+            .firstOrNull;
+        if (representative == null || modes.length < 2) continue;
+        final group = (id: representative.route, label: representative.name);
+        for (final mode in modes) {
+          groups[mode.route] = group;
+          cards.putIfAbsent(
+            mode.route,
+            () => HubCard(
+              route: mode.route,
+              icon: representative.icon,
+              nameKey: mode.labelKey,
+              descKey: '',
+              type: null,
+            ),
+          );
+        }
+      }
+    }
+    return HubTrailRoster(
+      cards.values,
+      trailRoute: trailRoute,
+      displayGroups: {...groups, ...displayGroups},
+    );
+  }
+
+  HubTrailRoster(
+    Iterable<HubCard> cards, {
+    required String trailRoute,
+    Map<String, TrailSettingsGame> displayGroups = const {},
+  }) {
+    final games = <String, TrailSettingsGame>{};
+    for (final card in cards) {
+      if (!_eligible(card.route, trailRoute)) continue;
+      final game =
+          displayGroups[card.route] ?? (id: card.route, label: card.name);
+      _byRoute[card.route] = game.id;
+      games.putIfAbsent(game.id, () => game);
+    }
+    this.games = List.unmodifiable(games.values);
+  }
+
+  final _byRoute = <String, String>{};
+  late final List<TrailSettingsGame> games;
+  Set<String> get defaultGames => {for (final game in games) game.id};
+  Set<String> get routes => _byRoute.keys.toSet();
+
+  String? gameOf(String route) => _byRoute[route];
+
+  /// Helps catch a game that is visible in the real hub but cannot be
+  /// selected in the trail yet. A missing adapter cannot change the default.
+  Set<String> uncoveredBy(Iterable<String> playable) =>
+      routes.difference(playable.toSet());
+
+  // These are game types, not label patterns. The URL query may configure
+  // the same runner but cannot turn it into a trail guest.
+  static const runnerPaths = {'/games/number-run', '/games/search-runner'};
+  static bool _eligible(String route, String trailRoute) {
+    final path = Uri.parse(route).path;
+    return path.startsWith('/games/') &&
+        route != trailRoute &&
+        !runnerPaths.contains(path);
+  }
+}

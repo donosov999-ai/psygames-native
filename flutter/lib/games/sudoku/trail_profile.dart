@@ -4,7 +4,14 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 
 import '../../shell/shared_state.dart';
+import '../../shell/trail/hub_roster.dart';
+import '../../shell/trail/profile_schedule_store.dart';
+import '../authored_trails/existing_cards.dart';
+import '../fractal/levels.dart';
+import '../samurai/rules.dart';
+import 'junior.dart';
 import 'levels.dart';
+import 'modes.dart';
 import 'roads.dart';
 import 'trail_plan.dart';
 
@@ -17,6 +24,8 @@ class SudokuTrailProfile {
     this._profile,
     this._previous,
     this._order,
+    this.roster,
+    this.settings,
   );
 
   final SudokuLevels levels;
@@ -24,6 +33,19 @@ class SudokuTrailProfile {
   String get profile => _profile;
   final String? _previous;
   final String _order;
+  final HubTrailRoster? roster;
+  final TrailProfileScheduleState? settings;
+
+  bool get canConfigure => roster != null;
+
+  Future<bool> updateSettings(
+    SharedState state,
+    TrailProfileScheduleState next,
+  ) async {
+    if (roster == null || !await remember(state)) return false;
+    final store = TrailProfileScheduleStore(state, hub: sudokuTrailCard.route);
+    return store.save(_profile, next);
+  }
 
   /// Preview is read-only. Pin the order before a real attempt can advance it.
   Future<bool> remember(SharedState state) async {
@@ -37,6 +59,20 @@ class SudokuTrailProfile {
   }
 }
 
+Future<SudokuTrailPlan> loadSudokuTrailPlan({AssetBundle? bundle}) async {
+  final published = SudokuTrailPlan.decode(
+    await (bundle ?? rootBundle).loadString(SudokuTrailPlan.asset),
+  );
+  final kids = await KidsBoards.load();
+  final modes = await SideModes.load();
+  return published.withAdditionalSources({
+    '/games/sudoku-samurai': samuraiMaxLevel,
+    '/games/sudoku-fractal': fractalMaxLevel,
+    '/games/sudoku?mode=free': modes.authoredSteps(SideMode.free),
+    '/games/sudoku?mode=junior': kids.steps.length,
+  });
+}
+
 /// Only the unplayed suffix is allowed to follow a new catalog.
 Future<SudokuTrailProfile?> openSudokuTrail(
   SharedState state,
@@ -46,9 +82,7 @@ Future<SudokuTrailProfile?> openSudokuTrail(
   final profile = state.activeProfile;
   final key = sudokuTrailOrderKey(profile);
   final saved = state.get(key);
-  final authored = SudokuTrailPlan.decode(
-    await (bundle ?? rootBundle).loadString(SudokuTrailPlan.asset),
-  );
+  final authored = await loadSudokuTrailPlan(bundle: bundle);
   final previous = saved == null
       ? legacy.legacyOrder()
       : (jsonDecode(saved) as List)
@@ -68,12 +102,42 @@ Future<SudokuTrailProfile?> openSudokuTrail(
       effectiveRoadLevel(state, profile, road),
     ...earned.keys,
   ].reduce(max);
+  final roster = await HubTrailRoster.forHub(
+    state: state,
+    hubRoute: '/games/sudoku-hub',
+    trailRoute: sudokuTrailCard.route,
+    additional: const [classicalSudokuCard],
+  );
+  final covered = authored.steps
+      .map(
+        (step) => step.route == SudokuTrailPlan.sudoku
+            ? classicalSudokuCard.route
+            : step.route,
+      )
+      .toSet();
+  final complete =
+      roster.routes.length == covered.length &&
+      roster.uncoveredBy(covered).isEmpty;
+  final settings = complete
+      ? TrailProfileScheduleStore(
+          state,
+          hub: sudokuTrailCard.route,
+        ).read(profile)
+      : null;
   final order = authored.orderForProfile(
     previousOrder: previous,
     reached: reached,
+    settings: settings,
   );
   final levels = legacy.withTrailOrder(order);
   final encoded = jsonEncode(order.map((step) => step.toJson()).toList());
   if (state.activeProfile != profile) return null;
-  return SudokuTrailProfile._(levels, profile, saved, encoded);
+  return SudokuTrailProfile._(
+    levels,
+    profile,
+    saved,
+    encoded,
+    complete ? roster : null,
+    settings,
+  );
 }
