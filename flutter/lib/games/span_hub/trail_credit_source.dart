@@ -93,6 +93,14 @@ SpanCreditSource _creditFor(SpanTrailStep step) {
       'targets',
       'Endurance mode and randomized rounds differ from a single trail stage',
     ),
+    'reading-span' => (
+      'reading_span',
+      'The trail has a fixed text series, independent of the personal freshness pool',
+    ),
+    'ospan' => (
+      'ospan',
+      'The trail fixes the equations and letters; ordinary rounds are random',
+    ),
     _ => throw StateError('Unregistered Span source: ${step.id}'),
   };
   return SpanCreditSource(step.id, (

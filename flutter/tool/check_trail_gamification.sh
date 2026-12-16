@@ -27,6 +27,7 @@ flutter test --reporter expanded \
   test/chess_trail_puzzle_guests_test.dart \
   test/math_slider_screen_test.dart \
   test/span_grid_trail_test.dart \
+  test/span_reading_ospan_trail_test.dart \
   test/attention_trail_screen_test.dart \
   test/attention_phased_restore_test.dart \
   test/attention_trail_risk_test.dart \

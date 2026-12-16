@@ -87,14 +87,21 @@ void main() {
       final catalog = spanTrailSources();
       var sameGame = 0;
       String? lastGame;
+      final remaining = <String, int>{};
+      for (final step in spanTrailSteps) {
+        remaining.update(Uri.parse(step.route).path, (n) => n + 1, ifAbsent: () => 1);
+      }
       for (final step in spanTrailSteps) {
         final game = Uri.parse(step.route).path;
         sameGame = game == lastGame ? sameGame + 1 : 1;
-        expect(sameGame, lessThanOrEqualTo(3), reason: step.id);
+        if (remaining.entries.any((entry) => entry.key != game && entry.value > 0)) {
+          expect(sameGame, lessThanOrEqualTo(3), reason: step.id);
+        }
+        remaining.update(game, (n) => n - 1);
         lastGame = game;
       }
       expect(spanTrailSteps.map((step) => step.id), spanTrailMap);
-      expect(spanTrailMap.skip(110), ['targets/field/1', 'targets/joker/1']);
+      expect(spanTrailMap.skip(110).take(2), ['targets/field/1', 'targets/joker/1']);
       expect(spanTrailMap.take(6), [
         'matrix/static/1',
         'matrix/static/2',
@@ -1133,7 +1140,9 @@ void main() {
     LevelResult.effects = true;
     LevelTransition.closeDelay = const Duration(milliseconds: 900);
     LevelTransition.resolve = (route) {
-      expect(Uri.parse(route).path, '/games/targets');
+      if (Uri.parse(route).path != '/games/targets') {
+        return HybridApp.native[HybridApp.routeOf(route)];
+      }
       return (state) => TargetsScreen(
         state: state,
         clock: () => t.binding.clock.now().millisecondsSinceEpoch,
@@ -1222,11 +1231,18 @@ void main() {
     await t.pumpAndSettle();
     expect(state.get(level), '${position + 2}');
     expect(state.get(stars), contains('"${position + 1}":3'));
+    expect(find.byKey(map), findsOneWidget,
+        reason: 'Joker now unlocks the first real OSPAN board');
+    for (var i = 0; i < 150 && find.byKey(map).evaluate().isNotEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    await t.pumpAndSettle();
     expect(
       find.byKey(map),
       findsNothing,
-      reason: 'last stage must never unlock a phantom level',
     );
+    expect(GamePreset.str('spanTrailTask'), 'ospan/main/1');
+    expect(find.byKey(const Key('равенство')), findsOneWidget);
     expect(outcomes(), [
       ArcadeCue.roundLost,
       ArcadeCue.playerWins,
@@ -1234,6 +1250,8 @@ void main() {
     ]);
     expect(state.get(mine), '9');
     expect(state.get(mineStars), '{"7":3}');
+    Navigator.of(t.element(find.byKey(const Key('равенство')))).pop();
+    await t.pumpAndSettle();
   });
 
   testWidgets(

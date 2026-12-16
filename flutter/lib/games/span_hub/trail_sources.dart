@@ -5,8 +5,10 @@ import '../corsi/model.dart' show corsiTrailLevels;
 import '../quick_count/model.dart' show quickCountTrailLevels;
 import '../spatial_span/model.dart' show spatialSpanTrailLevels;
 import '../n_back/model.dart' show nBackTrailLevels;
+import '../ospan/model.dart' show ospanShapedLevels;
 import '../picture_pairs/board_catalog.dart';
 import '../picture_pairs/progression_map.g.dart';
+import '../reading_span/trail_levels.dart';
 
 /// The numeric sources below use each game's normal level configuration.
 /// Only selected levels enter the trail; procedural tails stay in their games.
@@ -28,6 +30,7 @@ const spanTrailModes = <String, (String, String, String?)>{
   'n-back/main': ('/games/n-back', 'nBack', null),
   'targets/field': ('/games/targets', 'targets', 'field'),
   'targets/joker': ('/games/targets', 'targets', 'joker'),
+  'reading-span/main': ('/games/reading-span', 'readingSpan', null),
 };
 
 const spanSourceLevelNumbers = <String, List<int>>{
@@ -42,6 +45,7 @@ const spanSourceLevelNumbers = <String, List<int>>{
   // parameters. Only the guest launch makes the session single-level.
   'targets/field': [1],
   'targets/joker': [1],
+  'reading-span/main': readingSpanTrailLevels,
 };
 
 class SpanTrailStep {
@@ -90,6 +94,10 @@ Map<String, List<SpanTrailStep>> spanTrailSources() => {
           'picturePairs',
           null,
         ),
+  ],
+  'ospan/main': [
+    for (var level = 1; level <= ospanShapedLevels; level++)
+      SpanTrailStep('ospan/main/$level', '/games/ospan?spanTrail=1', level, 'ospan', null),
   ],
 };
 

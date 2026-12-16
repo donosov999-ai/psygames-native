@@ -559,6 +559,126 @@
       "id": "targets/joker/1",
       "route": "/games/targets?spanTrail=1&mode=joker",
       "gameLevel": 1
+    },
+    {
+      "id": "ospan/main/1",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 1
+    },
+    {
+      "id": "ospan/main/2",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 2
+    },
+    {
+      "id": "ospan/main/3",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 3
+    },
+    {
+      "id": "reading-span/main/1",
+      "route": "/games/reading-span?spanTrail=1",
+      "gameLevel": 1
+    },
+    {
+      "id": "reading-span/main/2",
+      "route": "/games/reading-span?spanTrail=1",
+      "gameLevel": 2
+    },
+    {
+      "id": "reading-span/main/3",
+      "route": "/games/reading-span?spanTrail=1",
+      "gameLevel": 3
+    },
+    {
+      "id": "ospan/main/4",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 4
+    },
+    {
+      "id": "ospan/main/5",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 5
+    },
+    {
+      "id": "ospan/main/6",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 6
+    },
+    {
+      "id": "reading-span/main/4",
+      "route": "/games/reading-span?spanTrail=1",
+      "gameLevel": 4
+    },
+    {
+      "id": "reading-span/main/5",
+      "route": "/games/reading-span?spanTrail=1",
+      "gameLevel": 5
+    },
+    {
+      "id": "reading-span/main/6",
+      "route": "/games/reading-span?spanTrail=1",
+      "gameLevel": 6
+    },
+    {
+      "id": "ospan/main/7",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 7
+    },
+    {
+      "id": "ospan/main/8",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 8
+    },
+    {
+      "id": "ospan/main/9",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 9
+    },
+    {
+      "id": "reading-span/main/7",
+      "route": "/games/reading-span?spanTrail=1",
+      "gameLevel": 7
+    },
+    {
+      "id": "reading-span/main/8",
+      "route": "/games/reading-span?spanTrail=1",
+      "gameLevel": 8
+    },
+    {
+      "id": "ospan/main/10",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 10
+    },
+    {
+      "id": "ospan/main/11",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 11
+    },
+    {
+      "id": "ospan/main/12",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 12
+    },
+    {
+      "id": "ospan/main/13",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 13
+    },
+    {
+      "id": "ospan/main/14",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 14
+    },
+    {
+      "id": "ospan/main/15",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 15
+    },
+    {
+      "id": "ospan/main/16",
+      "route": "/games/ospan?spanTrail=1",
+      "gameLevel": 16
     }
   ]
 }

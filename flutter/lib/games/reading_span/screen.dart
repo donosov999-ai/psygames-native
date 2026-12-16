@@ -20,6 +20,8 @@ import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../languages/fresh_pool.dart';
 import '../languages/json_asset.dart';
+import '../span_hub/trail_checkpoint.dart';
+import '../span_hub/trail_seed.dart';
 import 'model.dart';
 
 /// «ОБЪЁМ ПРИ ЧТЕНИИ» на общем каркасе — перенос `app/games/reading-span.tsx`.
@@ -70,6 +72,8 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
   bool _settled = false;
   bool _counted = false;
   late final double Function() _rng = widget.rng ?? Random().nextDouble;
+  late final _trail = SpanTrailCheckpoint.capture(widget.state);
+  late final _seed = spanTrailSeed();
   final _input = TextEditingController();
   List<RspanSentence> _pool = const [];
 
@@ -82,6 +86,7 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
   int _holdMs = 0;
   GameTimer? _timer;
   int? _startedAt;
+  int? _holdUntil;
 
   /// Последний ответ на суждение — подсветка кнопки на миг, как отклик.
   bool? _lastJudge;
@@ -89,6 +94,7 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
   @override
   void initState() {
     super.initState();
+    _input.addListener(_writeTrail);
     _ladder = LevelLadder(
       gameId: 'reading_span',
       store: SharedLevelStore(widget.state),
@@ -98,6 +104,7 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
 
   @override
   void dispose() {
+    _writeTrail();
     _timer?.cancel();
     _input.dispose();
     unawaited(_answerFeedback.dispose());
@@ -130,7 +137,7 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
     _timer?.cancel();
     _answerFeedback.clear();
     final p = RspanLevelParams.of(_ladder.level, _pool.length);
-    if (GamePreset.isPreset) {
+    if (GamePreset.isPreset && _trail == null) {
       _setSize = capPresetByLevel(
         want: GamePreset.num('setSize', 4),
         atLevel: p.setSize,
@@ -147,6 +154,7 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
     _input.clear();
     _lastJudge = null;
     _startedAt = null;
+    _holdUntil = null;
     // Новая раздача — круг снова зачётный (договор lesson.dart, как у «Корси» и ospan). Без
     // этого разбор, открытый на экране итога или посреди круга перед «Заново», молча делал
     // незачётным следующий круг — уже с новой раздачей. Разбор на экране старта по-прежнему
@@ -156,22 +164,70 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
 
   Future<void> _start() async {
     if (_phase != RspanPhase.ready || _pool.isEmpty) return;
+    final seed = _seed;
     final deal = rspanDeal(
       _pool,
       _setSize,
-      readSeen(widget.state, _seenPool),
-      _rng,
+      seed == null ? readSeen(widget.state, _seenPool) : const [],
+      seed == null ? _rng : Random(seed).nextDouble,
     );
-    await writeSeen(widget.state, _seenPool, deal.seen);
+    if (seed == null) await writeSeen(widget.state, _seenPool, deal.seen);
     if (!mounted) return;
+    final prior = _trail?.read();
+    final saved = prior?['board'] == _signature(deal.picked) ? prior : null;
+    final judgments = saved?['judgments'];
+    final g = ReadingSpanGame(level: _ladder.level, seq: deal.picked);
+    if (judgments is List && judgments.length <= g.seq.length &&
+        judgments.every((entry) => entry is bool)) {
+      for (final judgment in judgments.cast<bool>()) {
+        g.judge(judgment);
+      }
+    }
+    final elapsed = saved?['elapsed'];
+    final draft = saved?['draft'];
+    final remaining = saved?['hold'];
+    final now = gameNow();
+    _startedAt = now - (elapsed is int ? max(0, elapsed) : 0);
+    if (g.judged && draft is String) _input.text = draft;
+    if (saved?['lesson'] == true) LessonUsed.mark();
     setState(() {
-      _game = ReadingSpanGame(level: _ladder.level, seq: deal.picked);
+      _game = g;
       if (GamePreset.isWarmup) {
         _choices = rspanRecallChoices(deal.picked, _pool, _lang, _rng);
       }
       _phase = RspanPhase.judge;
     });
-    _startedAt = gameNow();
+    if (g.judged) {
+      _afterJudgments(remaining is int ? remaining.clamp(0, _holdMs) : _holdMs);
+    }
+    _writeTrail();
+  }
+
+  String _signature(List<RspanSentence> sentences) =>
+      '$_lang|${sentences.map((s) => s.en).join('|')}';
+
+  void _writeTrail() {
+    final g = _game;
+    final trail = _trail;
+    final started = _startedAt;
+    if (g == null || trail == null || started == null ||
+        _phase == RspanPhase.done || _phase == RspanPhase.revealed) {
+      return;
+    }
+    final now = gameNow();
+    trail.write({
+      'board': _signature(g.seq),
+      'judgments': g.judgments.toList(),
+      'elapsed': max(0, now - started),
+      'hold': max(0, (_holdUntil ?? now) - now),
+      'draft': _input.text,
+    });
+  }
+
+  void _restart() {
+    _trail?.clear();
+    setState(_reset);
+    if (_trail != null) unawaited(_start());
   }
 
   void _judge(bool saysSense) {
@@ -182,13 +238,20 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
       _answerFeedback.show('answer', right ? 'answer' : null, right: right),
     );
     setState(() => _lastJudge = saysSense);
-    if (!g.judged) return;
+    if (g.judged) _afterJudgments(_holdMs);
+    _writeTrail();
+  }
+
+  void _afterJudgments(int hold) {
     // Ось 3 — удержание: последние слова надо ещё додержать, прежде чем откроется ввод.
-    if (_holdMs > 0) {
+    if (hold > 0) {
+      _holdUntil = gameNow() + hold;
       setState(() => _phase = RspanPhase.hold);
-      _timer = gameTimeout(Duration(milliseconds: _holdMs), () {
+      _timer = gameTimeout(Duration(milliseconds: hold), () {
         if (mounted && _phase == RspanPhase.hold) {
           setState(() => _phase = RspanPhase.recall);
+          _holdUntil = null;
+          _writeTrail();
         }
       });
     } else {
@@ -209,6 +272,7 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
       ),
     );
     setState(() => _phase = RspanPhase.done);
+    _trail?.clear();
     // Метки и details — как пишет веб-экран (`saveSession` в reading-span.tsx).
     final difficulty = rspanDifficulty(_setSize);
     final mode = '$_setSize-set';
@@ -250,6 +314,7 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
   /// партия кончается без зачёта — ни победой, ни провалом.
   void _reveal() {
     _timer?.cancel();
+    _trail?.clear();
     setState(() => _phase = RspanPhase.revealed);
   }
 
@@ -282,13 +347,15 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
         // Предложения разбора показаны с ответом — в партию они больше не придут как новые
         // (запас виденного, как у раздачи; иначе разбор портил бы задачу, против чего и запас).
         final shown = readingSpanLessonSentences(_pool).map((s) => s.en);
-        unawaited(
-          writeSeen(
-            widget.state,
-            _seenPool,
-            {...readSeen(widget.state, _seenPool), ...shown}.toList(),
-          ),
-        );
+        if (_trail == null) {
+          unawaited(
+            writeSeen(
+              widget.state,
+              _seenPool,
+              {...readSeen(widget.state, _seenPool), ...shown}.toList(),
+            ),
+          );
+        }
         openDemoLesson(
           context,
           title: L.t('readingSpan'),
@@ -380,7 +447,7 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
             inPause: true,
             icon: Icons.refresh,
             label: L.t('restart'),
-            onPressed: () => setState(_reset),
+            onPressed: _restart,
           ),
         ],
       ),
@@ -402,7 +469,7 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
           padding: const EdgeInsets.all(12),
           child: FilledButton.icon(
             key: const Key('rspan-again'),
-            onPressed: () => setState(_reset),
+            onPressed: _restart,
             icon: const Icon(Icons.arrow_forward),
             label: Text(L.t('retry')),
           ),
@@ -413,7 +480,7 @@ class _ReadingSpanScreenState extends State<ReadingSpanScreen> {
         PauseAction(
           label: L.t('restart'),
           icon: Icons.refresh,
-          onPressed: () => setState(_reset),
+          onPressed: _restart,
         ),
       ],
     );
