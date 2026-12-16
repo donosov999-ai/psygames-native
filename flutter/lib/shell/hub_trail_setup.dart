@@ -102,6 +102,9 @@ class _HubTrailSetupState extends State<HubTrailSetup> {
                       widget.onStart(selected);
                     },
             ),
+      skipAction: widget.skipAction == null || widget.busy
+          ? null
+          : widget.skipAction,
       field: (_, height) => SizedBox(
         height: height,
         child: SingleChildScrollView(
@@ -134,15 +137,6 @@ class _HubTrailSetupState extends State<HubTrailSetup> {
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(L.t('outcomeAllLevelsComplete')),
                   ),
-                if (widget.skipAction != null && widget.current != null) ...[
-                  const SizedBox(height: 18),
-                  OutlinedButton.icon(
-                    key: const Key('hub-trail-skip'),
-                    onPressed: widget.busy ? null : widget.skipAction,
-                    icon: const Icon(Icons.skip_next),
-                    label: Text(L.t('skip')),
-                  ),
-                ],
               ],
               ?widget.status,
               if (widget.settings case final settings?) ...[
