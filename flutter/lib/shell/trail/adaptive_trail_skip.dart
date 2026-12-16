@@ -28,7 +28,7 @@ Future<AdaptiveSkipReason?> showAdaptiveSkipReasonDialog(BuildContext context) a
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(AdaptiveSkipReason.notNow),
-          child: Text(L.t('skipReasonNotNow')),
+          child: Text(L.t('notNow')),
         ),
       ],
     ),

@@ -1084,7 +1084,6 @@ const t: Record<string, string> = {
   "skipReasonMessage": "Why do you want to skip? This helps us pick better tasks.",
   "skipReasonTooHard": "Too hard",
   "skipReasonDidNotUnderstand": "Didn't understand the rules",
-  "skipReasonNotNow": "Not now",
   "warmupReplaceGame": "换个游戏",
   "warmupNoReplacement": "没有其他同类游戏可选。",
   "stopComplex": "中止",
