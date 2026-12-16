@@ -1301,6 +1301,8 @@ class _LevelResultState extends State<LevelResult>
                   _classicAction(action, primary: true),
             if (!widget.passed && widget.report == null && !_warmup)
               _classicAction(_exitAction(context), primary: false),
+            if (_skipAction() case final action?)
+              _classicAction(action, primary: false),
             for (final action
                 in widget.report?.moreActions ?? <GameResultAction>[])
               _classicAction(action, primary: false),
@@ -1390,6 +1392,7 @@ class _LevelResultState extends State<LevelResult>
             icon: Icons.tune_rounded,
             onTap: () => _go(widget.onSettings),
           ),
+        ?_skipAction(),
         _exitAction(context),
       ],
       extra: widget.report?.moreActions ?? const [],
@@ -1436,6 +1439,17 @@ class _LevelResultState extends State<LevelResult>
             ? null
             : () => primary ? _goPrimary(action.onTap) : _go(action.onTap),
       );
+
+  GameResultAction? _skipAction() {
+    final skip = TrailResultControl.skipOf(context);
+    if (skip == null) return null;
+    return _oneShot(GameResultAction(
+      key: const Key('level-result-skip'),
+      label: L.t('skip'),
+      icon: Icons.skip_next,
+      onTap: skip,
+    ));
+  }
 
   GameResultAction _exitAction(BuildContext context) => _oneShot(
     widget.report?.exit ??
@@ -1519,6 +1533,8 @@ class _LevelResultState extends State<LevelResult>
           secondary: [
             for (final action
                 in widget.report?.moreActions ?? <GameResultAction>[])
+              _classicAction(action, primary: false),
+            if (_skipAction() case final action?)
               _classicAction(action, primary: false),
             const SizedBox(height: 6),
             Row(

@@ -21,6 +21,7 @@ class HubTrailSetup extends StatefulWidget {
     this.allowReplay = true,
     this.canReplayAt,
     this.onTrailSettings,
+    this.skipAction,
     this.settings,
     this.status,
   });
@@ -36,6 +37,7 @@ class HubTrailSetup extends StatefulWidget {
   final bool allowReplay;
   final bool Function(int)? canReplayAt;
   final VoidCallback? onTrailSettings;
+  final VoidCallback? skipAction;
   final Widget? settings;
   final Widget? status;
 
@@ -132,6 +134,15 @@ class _HubTrailSetupState extends State<HubTrailSetup> {
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(L.t('outcomeAllLevelsComplete')),
                   ),
+                if (widget.skipAction != null && widget.current != null) ...[
+                  const SizedBox(height: 18),
+                  OutlinedButton.icon(
+                    key: const Key('hub-trail-skip'),
+                    onPressed: widget.busy ? null : widget.skipAction,
+                    icon: const Icon(Icons.skip_next),
+                    label: Text(L.t('skip')),
+                  ),
+                ],
               ],
               ?widget.status,
               if (widget.settings case final settings?) ...[

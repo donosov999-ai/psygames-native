@@ -52,11 +52,12 @@ AuthoredTrailStep _guest(String id, String slug, int level) {
   return AuthoredTrailStep(
     id,
     label,
-    (context, state, host) => LevelTransition.play(
+    (context, state, host, {skipAction}) => LevelTransition.play(
       context,
       state: state,
       host: host,
       step: LadderTransit(game: route, gameLevel: level, taskId: id),
+      skipAction: skipAction,
     ),
     preview: TrailStepPreview(taskId: id, route: route),
   );
@@ -80,13 +81,14 @@ AuthoredTrailStep _puzzle(
   return AuthoredTrailStep(
     id,
     mode == 'Flood' ? L.t('puzzlesFlood') : L.t('puzzlesSameGame'),
-    (context, state, host) => LevelTransition.play(
+    (context, state, host, {skipAction}) => LevelTransition.play(
       context,
       state: state,
       host: host,
       step: LadderTransit(game: route, gameLevel: level, taskId: id),
       buildGuest: (state) =>
           PuzzlesScreen(state: state, mode: mode, fixedTask: task),
+      skipAction: skipAction,
     ),
     preview: TrailStepPreview(taskId: id, route: route),
   );

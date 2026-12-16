@@ -27,8 +27,9 @@ Future<TransitOutcome> playStep(
   BuildContext context,
   SharedState state,
   LevelLadder host,
-  Step step,
-) {
+  Step step, {
+  VoidCallback? skipAction,
+}) {
   final Widget Function(SharedState) build = switch (step.route) {
     '/games/visual-search' => (state) => VisualSearchScreen(
       state: state,
@@ -91,5 +92,6 @@ Future<TransitOutcome> playStep(
       gameLevel: step.gameLevel,
     ),
     buildGuest: build,
+    skipAction: skipAction,
   );
 }
