@@ -131,6 +131,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   Map<int, PuzzleSpriteStamp> _spriteStamps = const {};
   Rect? _viewport;
   SlideArt? _slideArt;
+  SokobanArt? _sokobanArt;
   List<List<int>> _palette = const [];
   ({int w, int h}) _size = (w: 0, h: 0);
   String _status = '';
@@ -204,7 +205,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
   Future<void> _boot() async {
     await _prepareMode();
     if (!mounted || _failure != null) return;
-    if (const {'Tents', 'Undead', 'Slide'}.contains(_mode.engineName)) {
+    if (const {'Tents', 'Undead', 'Slide', 'Sokoban'}.contains(_mode.engineName)) {
       unawaited(_loadSprites());
     }
     try {
@@ -575,6 +576,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
         // The native gesture transform and the custom paint use one crop.
         _viewport = _slideArt?.viewport ?? _viewport ??
             puzzleInkBounds(frame, _size, padding: 1);
+      } else if (mode == 'Sokoban') {
+        _sokobanArt = SokobanArt.parse(frame, _size);
+        _viewport = _sokobanArt?.viewport ?? _viewport;
       } else if (_tightBoardModes.contains(mode)) {
         _viewport ??= puzzleInkBounds(frame, _size, padding: 1);
       } else if (const {'Undead', 'Dominosa', 'Rectangles'}.contains(mode)) {
@@ -1029,7 +1033,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
              * СОВПАДАЕТ с вписанным холстом, и пустых полей нет ни с одной
              * стороны.
              */
-            final sideInset = _slideArt == null ? 4.0 : 2.0;
+            final sideInset = _slideArt == null && _sokobanArt == null ? 4.0 : 2.0;
             final boxW = c.maxWidth - 2 * sideInset;
             final availableHeight = c.hasBoundedHeight && c.maxHeight < height
                 ? c.maxHeight
@@ -1089,6 +1093,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
                             sprites: _sprites,
                             spriteStamps: _spriteStamps,
                             slideArt: _slideArt,
+                            sokobanArt: _sokobanArt,
                             surfaceColours: surface,
                             numberedTileMode: _numberedTileMode,
                             numberedTiles: _numberedTileMode == null ? null : BoardTileStyle.of(context),
