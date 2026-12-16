@@ -243,6 +243,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         await _adaptive!.load();
         await _adaptive!.selectLocomotive(
           steps.map((s) => roster.gameOf(composition.routeOf(s))!).toSet(),
+          preferred: composition.preferredFirst,
         );
       }
       _schedule = TrailProfileScheduleController(

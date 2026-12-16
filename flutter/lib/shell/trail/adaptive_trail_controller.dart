@@ -116,7 +116,10 @@ class AdaptiveTrailController {
   GameMastery mastery(String gameId) => strength(gameId).mastery;
 
   /// Выбрать локомотив из набора игр по наивысшей освоенности.
-  String? pickLocomotive(Set<String> games) {
+  ///
+  /// [preferred] используется как tie-breaker при равных метриках
+  /// (например, когда истории ещё нет).
+  String? pickLocomotive(Set<String> games, {String? preferred}) {
     if (games.isEmpty) return null;
     final candidates = games.toList();
     candidates.sort((a, b) {
@@ -128,15 +131,20 @@ class AdaptiveTrailController {
       if (sa.selfWins != sb.selfWins) {
         return sb.selfWins.compareTo(sa.selfWins);
       }
-      return sa.dropRate.compareTo(sb.dropRate);
+      final dc = sa.dropRate.compareTo(sb.dropRate);
+      if (dc != 0) return dc;
+      if (preferred == null) return 0;
+      if (a == preferred) return -1;
+      if (b == preferred) return 1;
+      return 0;
     });
     return candidates.first;
   }
 
   /// Запомнить выбранный локомотив.
-  Future<void> selectLocomotive(Set<String> games) async {
+  Future<void> selectLocomotive(Set<String> games, {String? preferred}) async {
     await load();
-    _locomotive = pickLocomotive(games);
+    _locomotive = pickLocomotive(games, preferred: preferred);
     await _save();
   }
 

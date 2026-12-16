@@ -72,7 +72,8 @@ class TrailProfileScheduleController<T> {
       defaultLevelsPerGame: defaultLevelsPerGame,
       mastery: mastery,
       locomotive: locomotive,
-      introLevelsPerGame: introLevelsPerGame,
+      preferredFirst: preferredFirst,
+      introLevelsPerGame: (value.levelsPerGame ?? defaultLevelsPerGame) ?? introLevelsPerGame,
       locomotiveBatch: locomotiveBatch,
     );
   }

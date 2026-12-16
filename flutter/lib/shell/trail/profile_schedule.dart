@@ -32,6 +32,7 @@ abstract final class TrailProfileSchedule {
     int? defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
     GameMastery Function(String gameId)? mastery,
     String? locomotive,
+    String? preferredFirst,
     int introLevelsPerGame = 1,
     int locomotiveBatch = 1,
   }) {
@@ -92,7 +93,12 @@ abstract final class TrailProfileSchedule {
     for (final task in tail) {
       queues[gameOf(task)]!.add(task);
     }
-    final order = _adaptiveOrder(selected, mastery: mastery, locomotive: locomotive);
+    final order = _adaptiveOrder(
+      selected,
+      mastery: mastery,
+      locomotive: locomotive,
+      preferredFirst: preferredFirst,
+    );
     final lastGame = prefix.isEmpty ? null : gameOf(prefix.last);
     final lastIndex = lastGame == null ? -1 : order.indexOf(lastGame);
     if (lastIndex >= 0) {
@@ -127,17 +133,32 @@ abstract final class TrailProfileSchedule {
   }
 
   /// Strongest games first, locomotive at the very front if known.
+  ///
+  /// Ties are broken by the original catalog order (so [preferredFirst]
+  /// stays first while history is empty), and [preferredFirst] is kept
+  /// at the front when no locomotive has been learned yet.
   static List<String> _adaptiveOrder(
     Set<String> selected, {
     required GameMastery Function(String gameId)? mastery,
     required String? locomotive,
+    required String? preferredFirst,
   }) {
-    final order = selected.toList();
+    final baseOrder = selected.toList();
+    final order = baseOrder.toList();
     if (mastery != null) {
-      order.sort((a, b) => mastery(b).index.compareTo(mastery(a).index));
+      order.sort((a, b) {
+        final byMastery = mastery(b).index.compareTo(mastery(a).index);
+        if (byMastery != 0) return byMastery;
+        return baseOrder.indexOf(a).compareTo(baseOrder.indexOf(b));
+      });
     }
     if (locomotive != null && order.remove(locomotive)) {
       order.insert(0, locomotive);
+    }
+    if (preferredFirst != null &&
+        preferredFirst != locomotive &&
+        order.remove(preferredFirst)) {
+      order.insert(0, preferredFirst);
     }
     return order;
   }
@@ -170,7 +191,7 @@ abstract final class TrailProfileSchedule {
       if (introQueues.isNotEmpty)
         ...TrailGenerator.interleave(
           introQueues,
-          List.filled(introQueues.length, 1),
+          List.filled(introQueues.length, introLevelsPerGame),
         ),
     ];
 
