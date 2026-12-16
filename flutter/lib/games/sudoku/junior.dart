@@ -128,7 +128,7 @@ class JuniorProgress {
   /// Сколько ступеней в дорожке (из выгрузки).
   final int steps;
 
-  String get key => '${SharedState.prefix}${juniorLadderId}_level_${state.activeProfile}';
+  String get key => SharedState.levelKey(juniorLadderId, state.activeProfile);
 
   int get step => (int.tryParse(state.get(key) ?? '') ?? 1).clamp(1, steps);
 

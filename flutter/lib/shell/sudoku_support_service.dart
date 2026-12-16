@@ -383,7 +383,7 @@ class SudokuSupportService extends ChangeNotifier {
             level,
             int.tryParse(
                   _state.get(
-                        'psygames_sudoku_best_${grant.scope.profile}$suffix',
+                        'psygames_sudoku_best_${SharedState.progressProfile(grant.scope.profile)}$suffix',
                       ) ??
                       '',
                 ) ??
@@ -396,7 +396,7 @@ class SudokuSupportService extends ChangeNotifier {
         'level': level,
         'best': best,
         'resume_present':
-            _state.get('psygames_resume_sudoku_${grant.scope.profile}') != null,
+            _state.get('psygames_resume_sudoku_${SharedState.progressProfile(grant.scope.profile)}') != null,
       };
       final existing = await _account
           .from('psygames_support_reports')
@@ -620,7 +620,7 @@ class SudokuSupportService extends ChangeNotifier {
       now: _now().toUtc(),
     );
     final candidate = build();
-    final resumeKey = 'psygames_resume_sudoku_${live.scope.profile}';
+    final resumeKey = 'psygames_resume_sudoku_${SharedState.progressProfile(live.scope.profile)}';
     if (!completed) {
       if (candidate.choiceNeeded && !restartSavedGame) {
         _needsResumeChoice = true;

@@ -65,11 +65,11 @@ void main() {
       await tester.pumpAndSettle(const Duration(milliseconds: 30));
     }
     expect({for (final k in prefs.getKeys()) k: prefs.get(k)}, before);
-    expect(state.get('psygames_stroop_level_nzt48'), isNull);
+    expect(state.get('psygames_stroop_level___shared__'), isNull);
     await tester.tap(find.byKey(const Key('stroop-intro-begin')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('stroop-stimulus')), findsOneWidget);
-    expect(state.get('psygames_stroop_level_nzt48'), isNull);
+    expect(state.get('psygames_stroop_level___shared__'), isNull);
     for (var i = 0; i < 20; i++) {
       final stimulus = tester.widget<Text>(find.byKey(const Key('stroop-stimulus')));
       final ink = stroopColorsDefault.firstWhere((c) => int.parse(c.hex.substring(1), radix: 16) == (stimulus.style!.color!.toARGB32() & 0xFFFFFF));
@@ -79,7 +79,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: stroopFeedbackMs + 30));
     }
     await tester.pumpAndSettle();
-    expect(state.get('psygames_stroop_level_nzt48'), '2');
+    expect(state.get('psygames_stroop_level___shared__'), '2');
     expect(find.byKey(const Key('stroop-intro-step')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -103,11 +103,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect({for (final k in prefs.getKeys()) k: prefs.get(k)}, before);
-    expect(state.get('psygames_switching_task_level_nzt48'), isNull);
+    expect(state.get('psygames_switching_task_level___shared__'), isNull);
     await tester.tap(find.byKey(const Key('switching-intro-begin')));
     await tester.pump(const Duration(milliseconds: 550));
     expect(find.byKey(const Key('switching-stimulus')), findsOneWidget);
-    expect(state.get('psygames_switching_task_level_nzt48'), isNull);
+    expect(state.get('psygames_switching_task_level___shared__'), isNull);
     for (var i = 0; i < 12; i++) {
       for (var wait = 0; wait < 30; wait++) {
         final finder = find.byKey(const Key('switching-stimulus'));
@@ -123,7 +123,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
     await tester.pumpAndSettle();
-    expect(state.get('psygames_switching_task_level_nzt48'), '2');
+    expect(state.get('psygames_switching_task_level___shared__'), '2');
     expect(find.byKey(const Key('switching-intro-step')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -212,7 +212,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: stroopFeedbackMs + 30));
         }
         await tester.pumpAndSettle();
-        expect(state.get('psygames_stroop_level_nzt48'), '2');
+        expect(state.get('psygames_stroop_level___shared__'), '2');
       } else {
         for (var i = 0; i < 12; i++) {
           for (var wait = 0; wait < 30; wait++) {
@@ -229,7 +229,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 400));
         }
         await tester.pumpAndSettle();
-        expect(state.get('psygames_switching_task_level_nzt48'), '2');
+        expect(state.get('psygames_switching_task_level___shared__'), '2');
       }
       await tester.pumpWidget(const SizedBox.shrink());
     });

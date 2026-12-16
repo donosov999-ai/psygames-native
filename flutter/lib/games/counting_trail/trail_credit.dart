@@ -103,7 +103,7 @@ Future<void> recoverMathSliderCredit(
       ladder.isReplay ||
       GamePreset.str('level').isNotEmpty ||
       GamePreset.str('trials').isNotEmpty ||
-      state.get('psygames_resume_${_gameId}_$profile') != null) {
+      state.get('psygames_resume_${_gameId}_${SharedState.progressProfile(profile)}') != null) {
     return;
   }
   try {

@@ -39,12 +39,13 @@ SudokuRoad? sudokuRoadOf(String? name) {
 
 /// Ключ собственного счётчика дороги в общей памяти.
 String sudokuLevelKey(String profile, SudokuRoad road) {
-  final base = '${SharedState.prefix}sudoku_level_$profile';
+  final base = '${SharedState.prefix}sudoku_level_${SharedState.progressProfile(profile)}';
   return road == defaultSudokuRoad ? base : '${base}_${road.name}';
 }
 
 /// Ключ выбранной дороги: заход на экран возвращает человека туда, где он был.
-String sudokuRoadKey(String profile) => '${SharedState.prefix}sudoku_road_$profile';
+String sudokuRoadKey(String profile) =>
+    '${SharedState.prefix}sudoku_road_${SharedState.progressProfile(profile)}';
 
 /// Дороги ТЯЖЕЛЕЕ этой — из них и только из них пройденное переносится сюда.
 List<SudokuRoad> roadsHarderThan(SudokuRoad road) => SudokuRoad.values.sublist(road.index + 1);
@@ -103,7 +104,7 @@ class SudokuRoadStore implements LevelStore, StarsStore {
   final SudokuRoad road;
   final String? _profile;
 
-  String get profile => _profile ?? state.activeProfile;
+  String get profile => SharedState.progressProfile(_profile ?? state.activeProfile);
 
   String _bestKey() {
     final base = '${SharedState.prefix}sudoku_best_$profile';

@@ -118,7 +118,7 @@ bool prefersSudokuGrowth(SharedState state, SideMode mode) {
     'growth' => true,
     'legacy' => false,
     _ => state.get('${SharedState.prefix}sudoku_${mode.name}_step_$profile') == null &&
-        state.get('${SharedState.prefix}resume_sudoku_${mode.name}_$profile') == null,
+        state.get('${SharedState.prefix}resume_sudoku_${mode.name}_${SharedState.progressProfile(profile)}') == null,
   };
 }
 

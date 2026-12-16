@@ -250,7 +250,7 @@ PetJson petModelFrom(
   );
 
   // ── замок обликов (`useLadderLock('petSkins')`) ─────────────────────────
-  final starTail = '_stars_$pid';
+  final starTail = '_stars_${SharedState.progressProfile(pid)}';
   var level = 0;
   for (final e in state.snapshot().entries) {
     if (!e.key.startsWith('psygames_') || !e.key.endsWith(starTail)) continue;

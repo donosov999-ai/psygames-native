@@ -145,7 +145,7 @@ Future<void> recoverSortingPersonalLevel(
     if (GamePreset.isPreset ||
         GamePreset.isTransit ||
         ladder.isReplay ||
-        state.get('psygames_resume_${bank.gameId}_$profile') != null) {
+        state.get('psygames_resume_${bank.gameId}_${SharedState.progressProfile(profile)}') != null) {
       return;
     }
     final service = await sortingCreditService(state);

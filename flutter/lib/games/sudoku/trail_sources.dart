@@ -387,5 +387,5 @@ class SudokuTrailSourceProgress {
   }
 
   String _starsKey(String profile, SudokuTrailBinding binding) =>
-      '${SharedState.prefix}${binding.progressId}_stars_$profile';
+      '${SharedState.prefix}${binding.progressId}_stars_${SharedState.progressProfile(profile)}';
 }

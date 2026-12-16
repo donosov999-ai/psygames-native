@@ -73,7 +73,7 @@ class CatalogKit {
   /// Пройдено уровней — как `useAllLevelStars` веба: ключ `psygames_<игра>_stars_<профиль>`,
   /// карта «уровень → звёзды», считаются уровни со звёздами больше нуля.
   static int starsCompleted(SharedState state, String id) {
-    final raw = state.get('psygames_${id}_stars_${state.activeProfile}');
+    final raw = state.get('psygames_${id}_stars_${SharedState.progressProfile(state.activeProfile)}');
     if (raw == null || raw.isEmpty) return 0;
     try {
       final m = jsonDecode(raw) as Map<String, dynamic>;

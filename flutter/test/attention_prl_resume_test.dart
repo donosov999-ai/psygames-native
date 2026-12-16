@@ -34,8 +34,8 @@ void main() {
     });
     const level = 7;
     const route = '/games/prl';
-    const personal = 'psygames_prl_level_nzt48';
-    const host = 'psygames_attention_trail_level_nzt48';
+    const personal = 'psygames_prl_level___shared__';
+    const host = 'psygames_attention_trail_level___shared__';
     final plan = AttentionPlan.decode(
       File(AttentionPlan.asset).readAsStringSync(),
     );

@@ -33,8 +33,8 @@ void main() {
       });
       const level = 10;
       const route = '/games/iowa';
-      const personal = 'psygames_iowa_level_nzt48';
-      const host = 'psygames_attention_trail_level_nzt48';
+      const personal = 'psygames_iowa_level___shared__';
+      const host = 'psygames_attention_trail_level___shared__';
       final plan = AttentionPlan.decode(
         File(AttentionPlan.asset).readAsStringSync(),
       );

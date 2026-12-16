@@ -92,10 +92,7 @@ bool prefersPuzzleSizeLadder(
     '1' => true,
     '0' => false,
     _ =>
-      state.get(
-            '${SharedState.prefix}${levelKey}_level_${state.activeProfile}',
-          ) ==
-          null,
+      state.get(SharedState.levelKey(levelKey, state.activeProfile)) == null,
   };
 }
 

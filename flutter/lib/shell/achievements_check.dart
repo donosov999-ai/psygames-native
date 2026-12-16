@@ -49,7 +49,7 @@ Map<String, Object?>? _map(String? raw) {
 }
 
 int _maxStarredLevel(SharedState state, String game, String pid) {
-  final stars = decodeLevelStars(state.get('psygames_${game}_stars_$pid'));
+  final stars = decodeLevelStars(state.get('psygames_${game}_stars_${SharedState.progressProfile(pid)}'));
   return stars.entries.where((e) => e.value > 0).fold(0, (m, e) => math.max(m, e.key));
 }
 
