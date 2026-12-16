@@ -16,6 +16,48 @@ class AdaptivePick {
   final String? replacementTaskId;
 }
 
+/// Степень освоения игры в тропе.
+enum GameMastery {
+  /// Игрок ещё не встречал игру или пропускал до начала.
+  newGame,
+
+  /// Были попытки, но менее 2 самостоятельных побед.
+  learning,
+
+  /// 2+ победы и редкие броски посередине.
+  confident,
+
+  /// 5+ побед и высокий win-rate.
+  mastered,
+}
+
+/// Метрики одной игры для адаптивного подбора.
+extension type const GameStrength._(
+  AdaptiveTrailSignal signal,
+) {
+  int get shows => signal.shows;
+  int get selfWins => signal.selfWins;
+  int get skipsBeforeStart => signal.skipsBeforeStart;
+  int get skipsAfterAttempt => signal.skipsAfterAttempt;
+
+  double get winRate => shows == 0 ? 0.0 : selfWins / shows;
+  double get dropRate => shows == 0
+      ? 0.0
+      : skipsAfterAttempt / shows;
+  double get hardRate => shows == 0
+      ? 0.0
+      : (signal.reasons['tooHard'] ?? 0) / shows;
+
+  GameMastery get mastery {
+    if (shows == 0 || (shows == skipsBeforeStart && selfWins == 0)) {
+      return GameMastery.newGame;
+    }
+    if (selfWins >= 5 && winRate >= 0.7) return GameMastery.mastered;
+    if (selfWins >= 2 && dropRate < 0.3) return GameMastery.confident;
+    return GameMastery.learning;
+  }
+}
+
 /// Управляет личной очередью тропы, пропусками и адаптивным подбором.
 ///
 /// Не меняет опубликованную карту, зачёты и звёзды. Вся адаптивность — это
@@ -30,6 +72,9 @@ class AdaptivePick {
 /// - Уже зачтённые задания больше не предлагаются.
 /// - «Слишком сложно» откладывает игру до следующего круга; облегчение
 ///   выбирается при возвращении игры, а не сразу после пропуска.
+/// - Каждая игра начинается с мягкого входа (минимальный уровень).
+/// - После успеха уровень растёт, после провала/пропуска — возвращается
+///   к мягкому входу.
 class AdaptiveTrailController {
   AdaptiveTrailController({
     required this.state,
@@ -57,6 +102,118 @@ class AdaptiveTrailController {
   List<String> _deferred = [];
   int _round = 0;
   bool _loaded = false;
+  String? _locomotive;
+
+  /// Текущий локомотив тропы — игра, которая задаёт ритм.
+  String? get locomotive => _locomotive;
+
+  /// Агрегированные метрики по одной игре.
+  GameStrength strength(String gameId) => GameStrength._(
+    _signalFor(gameId),
+  );
+
+  /// Степень освоения игры.
+  GameMastery mastery(String gameId) => strength(gameId).mastery;
+
+  /// Выбрать локомотив из набора игр по наивысшей освоенности.
+  String? pickLocomotive(Set<String> games) {
+    if (games.isEmpty) return null;
+    final candidates = games.toList();
+    candidates.sort((a, b) {
+      final ma = mastery(a).index;
+      final mb = mastery(b).index;
+      if (ma != mb) return mb.compareTo(ma);
+      final sa = strength(a);
+      final sb = strength(b);
+      if (sa.selfWins != sb.selfWins) {
+        return sb.selfWins.compareTo(sa.selfWins);
+      }
+      return sa.dropRate.compareTo(sb.dropRate);
+    });
+    return candidates.first;
+  }
+
+  /// Запомнить выбранный локомотив.
+  Future<void> selectLocomotive(Set<String> games) async {
+    await load();
+    _locomotive = pickLocomotive(games);
+    await _save();
+  }
+
+  /// Рекомендуемый уровень для следующего показа игры.
+  ///
+  /// [publishedLevel] — уровень из опубликованного маршрута.
+  /// [minLevel] и [maxLevel] — границы уровней игры в каталоге.
+  int pickLevel(
+    String gameId,
+    int publishedLevel, {
+    required int minLevel,
+    required int maxLevel,
+  }) {
+    final m = mastery(gameId);
+    final base = switch (m) {
+      GameMastery.newGame || GameMastery.learning => minLevel,
+      GameMastery.confident => (publishedLevel + 1).clamp(minLevel, maxLevel),
+      GameMastery.mastered => (publishedLevel + 2).clamp(minLevel, maxLevel),
+    };
+
+    // Последний исход — провал или пропуск после попытки: вернуться к мягкому
+    // входу, но не ниже minLevel.
+    final last = _events.lastWhere(
+      (e) => gameOf(e.taskId) == gameId &&
+          (e.kind == AdaptiveTrailEventKind.passed ||
+              e.kind == AdaptiveTrailEventKind.failed ||
+              e.kind == AdaptiveTrailEventKind.skipped),
+      orElse: () => const AdaptiveTrailEvent(
+        taskId: '',
+        kind: AdaptiveTrailEventKind.shown,
+      ),
+    );
+    if (last.taskId.isNotEmpty &&
+        last.kind != AdaptiveTrailEventKind.passed) {
+      return (base - 1).clamp(minLevel, maxLevel);
+    }
+    return base;
+  }
+
+  AdaptiveTrailSignal _signalFor(String gameId) {
+    var shows = 0;
+    var skipsBeforeStart = 0;
+    var skipsAfterAttempt = 0;
+    var selfWins = 0;
+    final reasons = <String, int>{};
+    for (final event in _events.where((e) => gameOf(e.taskId) == gameId)) {
+      switch (event.kind) {
+        case AdaptiveTrailEventKind.shown:
+          shows++;
+        case AdaptiveTrailEventKind.skipped:
+          if (event.hasAttempt) {
+            skipsAfterAttempt++;
+          } else {
+            skipsBeforeStart++;
+          }
+          if (event.reason != null) {
+            final name = event.reason!.name;
+            reasons[name] = (reasons[name] ?? 0) + 1;
+          }
+        case AdaptiveTrailEventKind.passed:
+          if (event.outcome == 'self') selfWins++;
+        default:
+          break;
+      }
+    }
+    return AdaptiveTrailSignal(
+      profile: profile,
+      hub: hub,
+      taskId: '',
+      gameId: gameId,
+      shows: shows,
+      skipsBeforeStart: skipsBeforeStart,
+      skipsAfterAttempt: skipsAfterAttempt,
+      reasons: reasons,
+      selfWins: selfWins,
+    );
+  }
 
   Future<void> load() async {
     if (_loaded) return;
@@ -71,6 +228,7 @@ class AdaptiveTrailController {
         final deferred = (data['deferred'] as List?)?.cast<String>();
         _deferred = deferred?.toList() ?? [];
         _round = (data['round'] as num?)?.toInt() ?? 0;
+        _locomotive = data['locomotive'] as String?;
       } on FormatException {
         _resetState();
       }
@@ -83,6 +241,7 @@ class AdaptiveTrailController {
     _roundQueue = [];
     _deferred = [];
     _round = 0;
+    _locomotive = null;
   }
 
   Future<void> _save() async {
@@ -91,6 +250,7 @@ class AdaptiveTrailController {
       'queue': _roundQueue,
       'deferred': _deferred,
       'round': _round,
+      if (_locomotive != null) 'locomotive': _locomotive,
     }));
   }
 
@@ -280,17 +440,42 @@ class AdaptiveTrailController {
     );
   }
 
+  /// Все игры, которые встречались в событиях.
+  Set<String> get _gameIds =>
+      _events.map((e) => gameOf(e.taskId)).toSet();
+
+  /// Сбросить текущий круг: пересчитать очередь заново при следующем выборе.
+  /// События и метрики не трогаются.
+  Future<void> resetRound() async {
+    await load();
+    _roundQueue = [];
+    _deferred = [];
+    _round = 0;
+    await _save();
+  }
+
   /// Сводка для разработчика: JSON, читаемый человеком.
-  Map<String, Object?> report() => {
-    'profile': profile,
-    'hub': hub,
-    'generated_at': DateTime.now().toUtc().toIso8601String(),
-    'event_count': _events.length,
-    'round': _round,
-    'queue_length': _roundQueue.length,
-    'deferred_length': _deferred.length,
-    'signals': _signalsJson(),
-  };
+  Map<String, Object?> report() {
+    final games = _gameIds.toList()..sort();
+    return {
+      'profile': profile,
+      'hub': hub,
+      'generated_at': DateTime.now().toUtc().toIso8601String(),
+      'event_count': _events.length,
+      'round': _round,
+      'queue_length': _roundQueue.length,
+      'deferred_length': _deferred.length,
+      'locomotive': _locomotive,
+      'masteries': {
+        for (final game in games)
+          game: {
+            'mastery': mastery(game).name,
+            ...strength(game).signal.toJson(),
+          },
+      },
+      'signals': _signalsJson(),
+    };
+  }
 
   List<Map<String, Object?>> _signalsJson() => [
     for (final s in allSignals())

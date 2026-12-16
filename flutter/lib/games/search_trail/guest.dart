@@ -4,6 +4,7 @@ import '../../shell/js_compat.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/adaptive_trail_scope.dart';
 import '../visual_search/screen.dart';
 import '../find_differences/screen.dart';
 import '../hidden_character/screen.dart';
@@ -30,28 +31,29 @@ Future<TransitOutcome> playStep(
   Step step, {
   VoidCallback? skipAction,
 }) {
-  final Widget Function(SharedState) build = switch (step.route) {
+  final effective = _resolveStep(context, step);
+  final Widget Function(SharedState) build = switch (effective.route) {
     '/games/visual-search' => (state) => VisualSearchScreen(
       state: state,
-      rnd: createRng(step.taskId),
-      trials: step.rounds ?? 8,
+      rnd: createRng(effective.taskId),
+      trials: effective.rounds ?? 8,
     ),
     '/games/find-differences' => (state) => FindDifferencesScreen(
       state: state,
-      rnd: createRng(step.taskId),
-      trailRounds: step.rounds,
+      rnd: createRng(effective.taskId),
+      trailRounds: effective.rounds,
     ),
     '/games/set-game' => (state) => SetGameScreen(
       state: state,
-      rnd: createRng(step.taskId),
-      trailRounds: step.rounds,
+      rnd: createRng(effective.taskId),
+      trailRounds: effective.rounds,
     ),
     SchulteTrailTable.route => (state) {
-      final table = SchulteTrailTable.byId[step.taskId];
+      final table = SchulteTrailTable.byId[effective.taskId];
       if (table == null ||
-          table.level != step.gameLevel ||
-          table.rules != step.rules) {
-        throw StateError('Unrecognized Schulte trail table: ${step.taskId}');
+          table.level != effective.gameLevel ||
+          table.rules != effective.rules) {
+        throw StateError('Unrecognized Schulte trail table: ${effective.taskId}');
       }
       return SchulteScreen(state: state, trailTable: table);
     },
@@ -70,28 +72,48 @@ Future<TransitOutcome> playStep(
     ),
     '/games/object-tracker' => (state) => ObjectTrackerScreen(state: state),
     final route when searchTathamByRoute.containsKey(route) => (state) {
-      final table = searchTathamById[step.taskId];
+      final table = searchTathamById[effective.taskId];
       if (table == null ||
           searchTathamRoute(table.mode) != route ||
-          table.level != step.gameLevel ||
-          searchTathamRules(table) != step.rules) {
-        throw StateError('Unrecognized Search puzzle: ${step.taskId}');
+          table.level != effective.gameLevel ||
+          searchTathamRules(table) != effective.rules) {
+        throw StateError('Unrecognized Search puzzle: ${effective.taskId}');
       }
       return PuzzlesScreen(state: state, mode: table.mode, fixedTask: table);
     },
-    _ => throw ArgumentError.value(step.route, 'route'),
+    _ => throw ArgumentError.value(effective.route, 'route'),
   };
-  final route = step.route;
   return LevelTransition.play(
     context,
     state: state,
     host: host,
     step: LadderTransit(
-      game: route,
+      game: effective.route,
       taskId: step.taskId,
-      gameLevel: step.gameLevel,
+      gameLevel: effective.gameLevel,
     ),
     buildGuest: build,
     skipAction: skipAction,
   );
+}
+
+/// Выбирает реальный уровень по освоенности, сохраняя исходный taskId
+/// для зачёта в тропе.
+Step _resolveStep(BuildContext context, Step published) {
+  final adaptive = AdaptiveTrailScope.maybeOf(context);
+  if (adaptive == null) return published;
+  final catalog = sources[published.route];
+  if (catalog == null || catalog.isEmpty) return published;
+  final gameId = adaptive.gameOf(published.taskId);
+  final target = adaptive.pickLevel(
+    gameId,
+    published.gameLevel,
+    minLevel: catalog.first.gameLevel,
+    maxLevel: catalog.last.gameLevel,
+  );
+  final resolved = catalog.lastWhere(
+    (s) => s.gameLevel <= target,
+    orElse: () => catalog.first,
+  );
+  return resolved;
 }

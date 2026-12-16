@@ -16,6 +16,7 @@ import 'trail/hub_roster.dart';
 import 'trail/profile_schedule.dart';
 import 'trail/profile_schedule_controller.dart';
 import 'trail/adaptive_trail_controller.dart';
+import 'trail/adaptive_trail_scope.dart';
 import 'trail/adaptive_trail_skip.dart';
 import 'trail/profile_schedule_store.dart';
 import 'trail/settings_sheet.dart';
@@ -228,18 +229,6 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         debugPrint('Trail settings cover a different roster: ${widget.host}');
         return steps;
       }
-      _schedule = TrailProfileScheduleController(
-        store: TrailProfileScheduleStore(widget.state, hub: widget.host),
-        profile: _profile,
-        catalog: steps,
-        idOf: (step) => step.id,
-        gameOf: (step) => roster.gameOf(composition.routeOf(step))!,
-        games: roster.games,
-        defaultGames: roster.defaultGames,
-        preferredFirst: composition.preferredFirst,
-        defaultLevelsPerGame: composition.defaultLevelsPerGame,
-        legacyReached: () => _legacyReached(steps),
-      );
       if (widget.adaptive) {
         _adaptive = AdaptiveTrailController(
           state: widget.state,
@@ -252,7 +241,24 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
           },
         );
         await _adaptive!.load();
+        await _adaptive!.selectLocomotive(
+          steps.map((s) => roster.gameOf(composition.routeOf(s))!).toSet(),
+        );
       }
+      _schedule = TrailProfileScheduleController(
+        store: TrailProfileScheduleStore(widget.state, hub: widget.host),
+        profile: _profile,
+        catalog: steps,
+        idOf: (step) => step.id,
+        gameOf: (step) => roster.gameOf(composition.routeOf(step))!,
+        games: roster.games,
+        defaultGames: roster.defaultGames,
+        preferredFirst: composition.preferredFirst,
+        defaultLevelsPerGame: composition.defaultLevelsPerGame,
+        legacyReached: () => _legacyReached(steps),
+        mastery: _adaptive?.mastery,
+        locomotive: _adaptive?.locomotive,
+      );
     }
     return steps;
   }
@@ -316,6 +322,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         stars: _stars(),
         nextIndex: _next(ids, _stars()),
       );
+      _running = false;
       await _openAtPick(steps, pick);
     } finally {
       if (mounted) setState(() => _running = false);
@@ -340,7 +347,10 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         current: schedule.saved,
         defaultLevelsPerGame: schedule.defaultLevelsPerGame,
       );
-      if (picked != null && _ownsRoute) await schedule.apply(picked);
+      if (picked != null && _ownsRoute) {
+        await schedule.apply(picked);
+        if (_adaptive != null && _ownsRoute) await _adaptive!.resetRound();
+      }
     } on StateError {
       if (_ownsRoute) _retryMessage();
     } finally {
@@ -405,6 +415,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
               stars: _stars(),
               nextIndex: _next(ids, _stars()),
             );
+            _running = false;
             await _openAtPick(steps, pick);
           }
           break;
@@ -439,7 +450,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       final next = steps == null ? -1 :
           _next(steps.map((s) => s.id).toList(), stars);
       if (steps != null) {
-        return HubTrailSetup(
+        final setup = HubTrailSetup(
           title: widget.title,
           startKey: widget.startKey,
           last: steps.length,
@@ -457,6 +468,9 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
           onStart: (number) => _open(steps, number - 1),
           previewAt: (number) => steps[number - 1].preview,
         );
+        return _adaptive == null
+            ? setup
+            : AdaptiveTrailScope(controller: _adaptive!, child: setup);
       }
       return GameShell(
         title: widget.title,

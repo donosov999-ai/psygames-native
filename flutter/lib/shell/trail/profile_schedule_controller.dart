@@ -1,3 +1,4 @@
+import 'adaptive_trail_controller.dart' show GameMastery;
 import 'profile_schedule.dart';
 import 'profile_schedule_store.dart';
 
@@ -15,6 +16,10 @@ class TrailProfileScheduleController<T> {
     this.preferredFirst,
     this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
     List<String> Function()? legacyReached,
+    this.mastery,
+    this.locomotive,
+    this.introLevelsPerGame = 1,
+    this.locomotiveBatch = 1,
   }) : catalog = List.unmodifiable(catalog),
        games = List.unmodifiable(games),
        defaultGames = Set.unmodifiable(defaultGames),
@@ -40,6 +45,10 @@ class TrailProfileScheduleController<T> {
   final Set<String> defaultGames;
   final String? preferredFirst;
   final int? defaultLevelsPerGame;
+  final GameMastery Function(String gameId)? mastery;
+  final String? locomotive;
+  final int introLevelsPerGame;
+  final int locomotiveBatch;
   TrailProfileScheduleState _saved;
 
   TrailProfileScheduleState get saved => _saved;
@@ -61,6 +70,10 @@ class TrailProfileScheduleController<T> {
       protectedPrefix: value.protectedPrefix,
       levelsPerGame: value.levelsPerGame,
       defaultLevelsPerGame: defaultLevelsPerGame,
+      mastery: mastery,
+      locomotive: locomotive,
+      introLevelsPerGame: introLevelsPerGame,
+      locomotiveBatch: locomotiveBatch,
     );
   }
 

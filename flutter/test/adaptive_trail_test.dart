@@ -135,9 +135,34 @@ void main() {
       expect(signals.first['skips_before_start'], 1);
     });
 
-    test('short set is never offered', () {
+    test('selectLocomotive picks strongest game and persists it', () async {
+      await controller.load();
+      await controller.recordOutcome('A1', passed: true, self: true);
+      await controller.recordOutcome('A2', passed: true, self: true);
+      await controller.recordOutcome('B1', passed: true, self: true);
+      await controller.selectLocomotive({'A', 'B'});
+      expect(controller.locomotive, 'A');
+      final restarted = AdaptiveTrailController(
+        state: state,
+        profile: 'test',
+        hub: 'search_hub_trail',
+        taskIds: ['A1', 'A2', 'B1'],
+        gameOf: (id) => id.startsWith('A') ? 'A' : 'B',
+      );
+      await restarted.load();
+      expect(restarted.locomotive, 'A');
+    });
+
+    test('resetRound clears queue without losing events', () async {
+      await controller.load();
+      await controller.recordSkipped('A1');
+      expect(controller.pickNext(stars: {}, nextIndex: 0).index, 2);
+      await controller.resetRound();
       final pick = controller.pickNext(stars: {}, nextIndex: 0);
-      expect(pick.reason, isNot(contains('set')));
+      expect(pick.index, 0);
+      expect(pick.reason, contains('A1'));
+      final signal = controller.signal(taskId: 'A1', gameId: 'A');
+      expect(signal.skipsBeforeStart, 1);
     });
   });
 
