@@ -150,7 +150,7 @@ class SokobanArt {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = tile * .025
-          ..color = const Color(0x825f472a),
+          ..color = StonePuzzlePalette.joint,
       );
       if (cell.wall) continue;
       final target = cell.marks.contains(SokobanMark.target);
@@ -165,15 +165,15 @@ class SokobanArt {
           Paint()
             ..shader = RadialGradient(
               colors: [
-                deep ? const Color(0xff14100e) : const Color(0xff483729),
-                const Color(0xff281f19),
-                const Color(0xff806249),
+                deep ? StonePuzzlePalette.deepPit : StonePuzzlePalette.pit,
+                StonePuzzlePalette.pitSlope,
+                StonePuzzlePalette.pitEdge,
               ],
             ).createShader(hole),
         );
       }
       if (target) {
-        final green = Paint()..color = const Color(0xff4a751f);
+        final green = Paint()..color = StonePuzzlePalette.target;
         canvas.drawCircle(
           box.center,
           tile * .36,
@@ -196,7 +196,7 @@ class SokobanArt {
           canvas.drawCircle(
             badge,
             tile * .14,
-            Paint()..color = const Color(0xff3d761f),
+            Paint()..color = StonePuzzlePalette.delivered,
           );
           canvas.drawPath(
             Path()
@@ -204,7 +204,7 @@ class SokobanArt {
               ..lineTo(badge.dx - tile * .018, badge.dy + tile * .047)
               ..lineTo(badge.dx + tile * .073, badge.dy - tile * .051),
             Paint()
-              ..color = const Color(0xfff6ffe9)
+              ..color = StonePuzzlePalette.check
               ..style = PaintingStyle.stroke
               ..strokeCap = StrokeCap.round
               ..strokeWidth = tile * .035,
@@ -215,7 +215,7 @@ class SokobanArt {
             text: TextSpan(
               text: label,
               style: TextStyle(
-                color: const Color(0xfffff1cb),
+                color: StonePuzzlePalette.cargoLabel,
                 fontSize: tile * .36,
                 fontWeight: FontWeight.bold,
                 shadows: const [Shadow(color: Colors.black, blurRadius: 3)],
@@ -235,7 +235,7 @@ class SokobanArt {
         canvas.drawRect(
           box.deflate(tile * .045),
           Paint()
-            ..color = const Color(0xffd99824)
+            ..color = StonePuzzlePalette.selection
             ..style = PaintingStyle.stroke
             ..strokeWidth = tile * .045,
         );

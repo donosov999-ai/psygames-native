@@ -25,6 +25,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart';
 import '../../shell/board_tile_style.dart';
+import '../../shell/game_colors.dart' show StonePuzzlePalette, WarehousePuzzlePalette;
 import 'sprite_atlas.dart';
 
 part 'sprite_stamps.dart';
