@@ -27,8 +27,8 @@ void main() {
       const level = 4;
       const route = '/games/go-no-go';
       const profile = 'gonogo-trail';
-      const personal = 'psygames_go_no_go_level_$profile';
-      const host = 'psygames_attention_trail_level_$profile';
+      const personal = 'psygames_go_no_go_level___shared__';
+      const host = 'psygames_attention_trail_level___shared__';
       GamePreset.clear();
       LevelRules.debugSetTable({});
       final oldDelay = LevelTransition.closeDelay;

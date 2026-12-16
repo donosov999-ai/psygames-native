@@ -271,7 +271,7 @@ void main() {
           }
         }
         expect(winningIndex, isNonNegative);
-        final key = 'psygames_${config.levelKey}_level_$_profile';
+        final key = 'psygames_${config.levelKey}_level___shared__';
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': _profile,
           key: '11',
@@ -309,8 +309,8 @@ void main() {
         });
         final config = PuzzleModes.all[mode]!;
         final introKey =
-            'psygames_${puzzleSizeLevelKey(config.levelKey)}_level_$_profile';
-        final regularKey = 'psygames_${config.levelKey}_level_$_profile';
+            'psygames_${puzzleSizeLevelKey(config.levelKey)}_level___shared__';
+        final regularKey = 'psygames_${config.levelKey}_level___shared__';
         final steps = puzzleSizeLadder(mode);
         final oracleIndex = oracle.indexOf(mode);
         final regularParams = resolveSteps(
