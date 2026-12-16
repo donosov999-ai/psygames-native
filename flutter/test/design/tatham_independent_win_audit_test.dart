@@ -78,6 +78,19 @@ const _modes = [
 
 typedef _Move = ({Offset at, int? digit, bool secondary, Offset? to});
 
+List<({Offset at, bool secondary, Offset? to})> countingPuzzlePointerMoves(
+  String mode,
+  PuzzleFrame before,
+  PuzzleFrame answer,
+) => [
+  for (final move in switch (mode) {
+    'Mines' => _mineMoves(answer),
+    'Guess' => _guessMoves(before, answer),
+    _ => throw ArgumentError.value(mode, 'mode'),
+  })
+    (at: move.at, secondary: move.secondary, to: move.to),
+];
+
 /// Same control-board oracle for the independent native and Search trails.
 List<({Offset at, Offset? to})> searchPuzzlePointerMoves(
   String mode,

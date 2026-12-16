@@ -3,7 +3,12 @@ import 'dart:convert';
 import '../../shell/trail/generator.dart';
 import '../counter/model.dart' as counter;
 import '../math_slider/model.dart' as slider;
+import '../math_sprint/model.dart' as sprint;
+import '../number_bonds/model.dart' as bonds;
 import '../pattern/model.dart' as pattern;
+import '../sum_mixed/model.dart' as mixed;
+import '../sum_mixed/route.dart';
+import 'puzzles.dart';
 
 final sources = <String, List<Step>>{
   '/games/counter': [
@@ -25,6 +30,38 @@ final sources = <String, List<Step>>{
     for (final (i, key) in slider.sliderStepKeys.indexed)
       Step('math-slider/$key', '/games/math-slider', i + 1, key),
   ],
+  '/games/math-sprint': [
+    for (final (index, key) in sprint.sprintStepKeys.indexed)
+      Step(
+        'math-sprint/trail-v1/$key',
+        '/games/math-sprint',
+        index + 1,
+        'sprint-trail-v1|$key|${sprint.sprintSeconds}|${sprint.sprintCorrectToPass}',
+      ),
+  ],
+  '/games/number-bonds': [
+    for (final (index, key) in bonds.bondsStepKeys.indexed)
+      Step(
+        'number-bonds/trail-v1/$key',
+        '/games/number-bonds',
+        index + 1,
+        'bonds-trail-v1|$key',
+      ),
+  ],
+  sumMixedRoute: [
+    for (var level = 1; level <= counter.counterMaxLevel; level++)
+      Step(
+        'sum-mixed/trail-v1/$level',
+        sumMixedRoute,
+        level,
+        'sum-mixed-v1|${counter.counterStepKey(level)}|${bonds.bondsStepKey(level)}|${mixed.mixedRounds}|${mixed.mixedMaxRun}',
+      ),
+  ],
+  for (final entry in countingPuzzleByRoute.entries)
+    entry.key: [
+      for (final task in entry.value)
+        Step(task.id, entry.key, task.level, countingPuzzleRules(task)),
+    ],
 };
 
 const opening = [

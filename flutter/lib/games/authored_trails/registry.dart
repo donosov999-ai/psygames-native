@@ -17,6 +17,7 @@ import '../chess_blind/screen.dart';
 import '../chess_trail/source.dart';
 import '../counter/model.dart' show counterLevelParams;
 import '../counter/screen.dart' show previewCounterField;
+import '../counting_hub/groups.dart';
 import '../counting_trail/guest.dart' as count_guest;
 import '../counting_trail/plan.dart' as count_plan;
 import '../counting_trail/trail_credit.dart';
@@ -73,6 +74,11 @@ enum HubTrailKind {
       languages => L.t('languagesGroup'),
     }, load: load,
     composition: switch (this) {
+      counting => AuthoredTrailComposition(
+        hubRoute: '/games/counting-hub',
+        trailRoute: route,
+        modeGroups: countingModeGroups,
+      ),
       relaxation => AuthoredTrailComposition(
         hubRoute: '/games/relaxation-hub',
         trailRoute: route,
@@ -167,6 +173,11 @@ String _label(String route) => switch (route) {
   '/games/counter' => L.t('counter'),
   '/games/pattern' => L.t('pattern'),
   '/games/math-slider' => L.t('mathSlider'),
+  '/games/math-sprint' => L.t('mathSprint'),
+  '/games/number-bonds' => L.t('suiteModeComposition'),
+  '/games/counter?mode=mixed' => L.t('suiteModeMixed'),
+  '/games/puzzles?mode=Mines' => L.t('puzzlesMines'),
+  '/games/puzzles?mode=Guess' => L.t('puzzlesGuess'),
   '/games/visual-search' => L.t('visualSearch'),
   '/games/find-differences' => L.t('findDiff'),
   '/games/set-game' => L.t('setGame'),

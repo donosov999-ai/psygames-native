@@ -8,7 +8,7 @@
 /// режимы набора, то есть оба правила, из которых он собран.
 library;
 
-import '../../shell/suite_switch.dart' show SuiteMode;
+import '../../shell/suite_mode.dart';
 
 const String sumMixedRoute = '/games/counter?mode=mixed';
 

@@ -10,6 +10,7 @@ import '../../shell/aux_action.dart';
 import '../../shell/boss_round.dart';
 import '../../shell/demo_lesson.dart';
 import '../../shell/game_preset.dart';
+import '../../shell/authored_attempt.dart';
 import '../../shell/l10n.dart';
 import '../../shell/game_clock.dart';
 import '../../shell/game_time_strip.dart';
@@ -18,6 +19,7 @@ import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/shared_level_store.dart';
+import '../../shell/trail/seeded_random.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/setup_scroll.dart' show showPersonalGameHome;
 import '../counting_common/mode_setup.dart';
@@ -50,7 +52,8 @@ class NumberBondsScreen extends StatefulWidget {
 
 enum _Phase { playing, feedback, result }
 
-class _NumberBondsScreenState extends State<NumberBondsScreen> {
+class _NumberBondsScreenState extends State<NumberBondsScreen>
+    with WidgetsBindingObserver, AuthoredAttempt<NumberBondsScreen> {
   static const _feedbackDelay = Duration(milliseconds: 600);
 
   late LevelLadder _ladder;
@@ -76,6 +79,7 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
   bool _countedWin = false;
   _Phase _phase = _Phase.playing;
   int _leftMs = 0;
+  int _deadline = 0;
   GameTimer? _tick;
   GameTimer? _next;
 
@@ -88,11 +92,15 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
     super.initState();
     _rng = widget.rnd ?? math.Random().nextDouble;
     _ladder = LevelLadder(gameId: 'number_bonds', store: SharedLevelStore(widget.state), maxLevel: 999);
+    if (GamePreset.str('ladderGame') == 'counting_hub_trail') {
+      watchAuthoredAttempt(widget.state);
+    }
     _boot();
   }
 
   @override
   void dispose() {
+    closeAuthoredAttempt();
     _tick?.cancel();
     _next?.cancel();
     unawaited(_answerFeedback.dispose());
@@ -104,12 +112,12 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
     if (!mounted) return;
     setState(() {
       _home = showPersonalGameHome(true);
-      if (!_home) _reset();
+      if (!_home) _reset(resumeAuthored: true);
       _ready = true;
     });
   }
 
-  void _reset() {
+  void _reset({bool resumeAuthored = false}) {
     _home = false;
     _countedWin = false;
     // Новая партия — снова зачётная (договор shell/lesson.dart: отметку «разбор
@@ -131,22 +139,82 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
     _errors = 0;
     _won = false;
     _phase = _Phase.playing;
+    if (resumeAuthored && _restoreAuthoredRound()) return;
     _newTask();
+  }
+
+  BondsPuzzle _dealRound(int round) {
+    final id = authoredTaskId;
+    return makePuzzle(_cfg, id == null ? _rng : TrailSeededRandom('$id/round/$round').nextDouble);
   }
 
   void _newTask() {
     _tick?.cancel();
     _picked.clear();
     _right = null;
-    _puzzle = makePuzzle(_cfg, _rng);
-    _leftMs = _cfg.windowMs;
+    _puzzle = _dealRound(_round);
+    _armRound(_cfg.windowMs);
+    saveAuthoredAttempt();
+  }
+
+  void _armRound(int remaining) {
+    _leftMs = remaining;
+    _deadline = gameNow() + remaining;
     if (_cfg.windowMs <= 0) return;
     // Окно на задачу: просрочка засчитывается ошибкой, как в вебе.
     _tick = gameInterval(const Duration(milliseconds: 100), () {
       if (!mounted) return;
-      setState(() => _leftMs = math.max(0, _leftMs - 100));
+      setState(() => _leftMs = math.max(0, _deadline - gameNow()));
       if (_leftMs <= 0) _fail(late: true);
     });
+  }
+
+  bool _restoreAuthoredRound() {
+    if (savedAuthoredAttempt case {
+      'level': final int level, 'round': final int round,
+      'hits': final int hits, 'errors': final int errors,
+      'picked': final List<Object?> raw, 'leftMs': final int left,
+      'phase': final String phase, 'right': final bool? right,
+      'beatMs': final int beat,
+    } when level == _levelPlayed && round >= 1 && round <= _cfg.trials &&
+        left >= 0 && left <= _cfg.windowMs && beat >= 0 &&
+        beat <= _feedbackDelay.inMilliseconds && hits >= 0 && errors >= 0 &&
+        (phase == 'playing' && right == null && hits + errors == round - 1 ||
+         phase == 'feedback' && right != null && hits + errors == round)) {
+      final puzzle = _dealRound(round);
+      if (raw.any((i) => i is! int || i < 0 || i >= puzzle.chips.length) ||
+          raw.toSet().length != raw.length) {
+        return false;
+      }
+      _puzzle = puzzle;
+      _round = round;
+      _hits = hits;
+      _errors = errors;
+      _picked..clear()..addAll(raw.cast<int>());
+      _right = right;
+      if (phase == 'feedback') {
+        _phase = _Phase.feedback;
+        _leftMs = left;
+        _after(Duration(milliseconds: beat));
+      } else {
+        _armRound(left);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  Map<String, Object?>? authoredSnapshot() {
+    if (_home || _puzzle == null || _phase == _Phase.result) return null;
+    final playing = _phase == _Phase.playing;
+    final beat = playing ? 0 : _next?.remainingMs;
+    if (beat == null) return null;
+    return {
+      'level': _levelPlayed, 'round': _round, 'hits': _hits, 'errors': _errors,
+      'picked': _picked, 'phase': _phase.name, 'right': _right, 'beatMs': beat,
+      'leftMs': playing ? math.max(0, _deadline - gameNow()) : _leftMs,
+    };
   }
 
   int get _sum => _picked.fold(0, (s, i) => s + _puzzle!.chips[i]);
@@ -161,7 +229,11 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
       }
     });
     // Автоприём: собранная цель засчитывается без кнопки.
-    if (_picked.length >= bondsMinPicked && _sum == _puzzle!.target) _accept();
+    if (_picked.length >= bondsMinPicked && _sum == _puzzle!.target) {
+      _accept();
+    } else {
+      saveAuthoredAttempt();
+    }
   }
 
   /// Протяжка по фишкам (общий жест каркаса, `shell/swipe_select.dart`): берёт фишку, не
@@ -196,9 +268,9 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
     _after();
   }
 
-  void _after() {
+  void _after([Duration delay = _feedbackDelay]) {
     _next?.cancel();
-    _next = gameTimeout(_feedbackDelay, () async {
+    _next = gameTimeout(delay, () async {
       if (!mounted) return;
       if (_round >= _cfg.trials) {
         final passed = _errors <= bondsErrorsAllowed;
@@ -215,6 +287,7 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
           await _ladder.fail();
         }
         if (!mounted) return;
+        clearAuthoredAttempt();
         setState(() {
           _won = passed;
           _countedWin = counted;
@@ -229,6 +302,7 @@ class _NumberBondsScreenState extends State<NumberBondsScreen> {
         _newTask();
       });
     });
+    saveAuthoredAttempt();
   }
 
   void _validate() {

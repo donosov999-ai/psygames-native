@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'game_shell.dart';
+import 'hub_screen.dart' show HubModeGroup;
 import 'hub_trail_setup.dart';
 import 'l10n.dart';
 import 'level_access.dart';
@@ -39,6 +40,7 @@ class AuthoredTrailComposition {
     required this.trailRoute,
     this.sourceRoute,
     this.displayGroups = const {},
+    this.modeGroups = const [],
     this.preferredFirst,
     this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
   });
@@ -47,6 +49,7 @@ class AuthoredTrailComposition {
   final String trailRoute;
   final String Function(AuthoredTrailStep)? sourceRoute;
   final Map<String, TrailSettingsGame> displayGroups;
+  final List<HubModeGroup> modeGroups;
   final String? preferredFirst;
   final int? defaultLevelsPerGame;
 
@@ -203,6 +206,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         hubRoute: composition.hubRoute,
         trailRoute: composition.trailRoute,
         displayGroups: composition.displayGroups,
+        modeGroups: composition.modeGroups,
       );
       final playable = steps.map(composition.routeOf).toSet();
       final missing = roster.uncoveredBy(playable);

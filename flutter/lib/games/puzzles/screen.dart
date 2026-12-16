@@ -255,9 +255,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
     final fixed = widget.fixedTask;
     if (fixed != null && GamePreset.isTransit) {
       final id = base64Url.encode(utf8.encode(fixed.id)).replaceAll('=', '');
-      final storageScope = GamePreset.str('ladderGame') == 'search_hub_trail'
-          ? 'search'
-          : 'spatial';
+      final storageScope = switch (GamePreset.str('ladderGame')) {
+        'search_hub_trail' => 'search',
+        'counting_hub_trail' => 'counting',
+        _ => 'spatial',
+      };
       _resume = ResumeStore(
         widget.state, 'puzzles_${storageScope}_$id', 1, profile: _profile,
       );

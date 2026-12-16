@@ -629,6 +629,580 @@
       "gameLevel": 52,
       "rules": "quad-equation-4",
       "seed": "math-slider/quad-equation-4"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/plus-minus-1",
+      "route": "/games/math-sprint",
+      "gameLevel": 1,
+      "rules": "sprint-trail-v1|plus-minus-1|60|12",
+      "seed": "math-sprint/trail-v1/plus-minus-1"
+    },
+    {
+      "taskId": "counting-tatham/Mines/9x9n10#41001",
+      "route": "/games/puzzles?mode=Mines",
+      "gameLevel": 1,
+      "rules": "counting-tatham-v1|Mines|9x9n10|41001",
+      "seed": "counting-tatham/Mines/9x9n10#41001"
+    },
+    {
+      "taskId": "counting-tatham/Guess/c4p3g8Bm#41101",
+      "route": "/games/puzzles?mode=Guess",
+      "gameLevel": 1,
+      "rules": "counting-tatham-v1|Guess|c4p3g8Bm|41101",
+      "seed": "counting-tatham/Guess/c4p3g8Bm#41101"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/plus-minus-2",
+      "route": "/games/math-sprint",
+      "gameLevel": 2,
+      "rules": "sprint-trail-v1|plus-minus-2|60|12",
+      "seed": "math-sprint/trail-v1/plus-minus-2"
+    },
+    {
+      "taskId": "counting-tatham/Mines/12x12n25#41002",
+      "route": "/games/puzzles?mode=Mines",
+      "gameLevel": 2,
+      "rules": "counting-tatham-v1|Mines|12x12n25|41002",
+      "seed": "counting-tatham/Mines/12x12n25#41002"
+    },
+    {
+      "taskId": "counting-tatham/Guess/c5p4g10Bm#41102",
+      "route": "/games/puzzles?mode=Guess",
+      "gameLevel": 2,
+      "rules": "counting-tatham-v1|Guess|c5p4g10Bm|41102",
+      "seed": "counting-tatham/Guess/c5p4g10Bm#41102"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/plus-minus-3",
+      "route": "/games/math-sprint",
+      "gameLevel": 3,
+      "rules": "sprint-trail-v1|plus-minus-3|60|12",
+      "seed": "math-sprint/trail-v1/plus-minus-3"
+    },
+    {
+      "taskId": "counting-tatham/Mines/16x16n40#41003",
+      "route": "/games/puzzles?mode=Mines",
+      "gameLevel": 3,
+      "rules": "counting-tatham-v1|Mines|16x16n40|41003",
+      "seed": "counting-tatham/Mines/16x16n40#41003"
+    },
+    {
+      "taskId": "counting-tatham/Guess/c6p4g10Bm#41103",
+      "route": "/games/puzzles?mode=Guess",
+      "gameLevel": 3,
+      "rules": "counting-tatham-v1|Guess|c6p4g10Bm|41103",
+      "seed": "counting-tatham/Guess/c6p4g10Bm#41103"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/plus-minus-4",
+      "route": "/games/math-sprint",
+      "gameLevel": 4,
+      "rules": "sprint-trail-v1|plus-minus-4|60|12",
+      "seed": "math-sprint/trail-v1/plus-minus-4"
+    },
+    {
+      "taskId": "counting-tatham/Mines/20x16n60#41004",
+      "route": "/games/puzzles?mode=Mines",
+      "gameLevel": 4,
+      "rules": "counting-tatham-v1|Mines|20x16n60|41004",
+      "seed": "counting-tatham/Mines/20x16n60#41004"
+    },
+    {
+      "taskId": "counting-tatham/Guess/c7p5g12Bm#41104",
+      "route": "/games/puzzles?mode=Guess",
+      "gameLevel": 4,
+      "rules": "counting-tatham-v1|Guess|c7p5g12Bm|41104",
+      "seed": "counting-tatham/Guess/c7p5g12Bm#41104"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/mult-1",
+      "route": "/games/math-sprint",
+      "gameLevel": 5,
+      "rules": "sprint-trail-v1|mult-1|60|12",
+      "seed": "math-sprint/trail-v1/mult-1"
+    },
+    {
+      "taskId": "counting-tatham/Mines/24x20n99#41005",
+      "route": "/games/puzzles?mode=Mines",
+      "gameLevel": 5,
+      "rules": "counting-tatham-v1|Mines|24x20n99|41005",
+      "seed": "counting-tatham/Mines/24x20n99#41005"
+    },
+    {
+      "taskId": "counting-tatham/Guess/c8p5g12Bm#41105",
+      "route": "/games/puzzles?mode=Guess",
+      "gameLevel": 5,
+      "rules": "counting-tatham-v1|Guess|c8p5g12Bm|41105",
+      "seed": "counting-tatham/Guess/c8p5g12Bm#41105"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/mult-2",
+      "route": "/games/math-sprint",
+      "gameLevel": 6,
+      "rules": "sprint-trail-v1|mult-2|60|12",
+      "seed": "math-sprint/trail-v1/mult-2"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/mult-3",
+      "route": "/games/math-sprint",
+      "gameLevel": 7,
+      "rules": "sprint-trail-v1|mult-3|60|12",
+      "seed": "math-sprint/trail-v1/mult-3"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/mult-4",
+      "route": "/games/math-sprint",
+      "gameLevel": 8,
+      "rules": "sprint-trail-v1|mult-4|60|12",
+      "seed": "math-sprint/trail-v1/mult-4"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/div-1",
+      "route": "/games/math-sprint",
+      "gameLevel": 9,
+      "rules": "sprint-trail-v1|div-1|60|12",
+      "seed": "math-sprint/trail-v1/div-1"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/div-2",
+      "route": "/games/math-sprint",
+      "gameLevel": 10,
+      "rules": "sprint-trail-v1|div-2|60|12",
+      "seed": "math-sprint/trail-v1/div-2"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/div-3",
+      "route": "/games/math-sprint",
+      "gameLevel": 11,
+      "rules": "sprint-trail-v1|div-3|60|12",
+      "seed": "math-sprint/trail-v1/div-3"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/div-4",
+      "route": "/games/math-sprint",
+      "gameLevel": 12,
+      "rules": "sprint-trail-v1|div-4|60|12",
+      "seed": "math-sprint/trail-v1/div-4"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/chain-1",
+      "route": "/games/math-sprint",
+      "gameLevel": 13,
+      "rules": "sprint-trail-v1|chain-1|60|12",
+      "seed": "math-sprint/trail-v1/chain-1"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/chain-2",
+      "route": "/games/math-sprint",
+      "gameLevel": 14,
+      "rules": "sprint-trail-v1|chain-2|60|12",
+      "seed": "math-sprint/trail-v1/chain-2"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/chain-3",
+      "route": "/games/math-sprint",
+      "gameLevel": 15,
+      "rules": "sprint-trail-v1|chain-3|60|12",
+      "seed": "math-sprint/trail-v1/chain-3"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/chain-4",
+      "route": "/games/math-sprint",
+      "gameLevel": 16,
+      "rules": "sprint-trail-v1|chain-4|60|12",
+      "seed": "math-sprint/trail-v1/chain-4"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/square-1",
+      "route": "/games/math-sprint",
+      "gameLevel": 17,
+      "rules": "sprint-trail-v1|square-1|60|12",
+      "seed": "math-sprint/trail-v1/square-1"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/square-2",
+      "route": "/games/math-sprint",
+      "gameLevel": 18,
+      "rules": "sprint-trail-v1|square-2|60|12",
+      "seed": "math-sprint/trail-v1/square-2"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/square-3",
+      "route": "/games/math-sprint",
+      "gameLevel": 19,
+      "rules": "sprint-trail-v1|square-3|60|12",
+      "seed": "math-sprint/trail-v1/square-3"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/square-4",
+      "route": "/games/math-sprint",
+      "gameLevel": 20,
+      "rules": "sprint-trail-v1|square-4|60|12",
+      "seed": "math-sprint/trail-v1/square-4"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/root-1",
+      "route": "/games/math-sprint",
+      "gameLevel": 21,
+      "rules": "sprint-trail-v1|root-1|60|12",
+      "seed": "math-sprint/trail-v1/root-1"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/root-2",
+      "route": "/games/math-sprint",
+      "gameLevel": 22,
+      "rules": "sprint-trail-v1|root-2|60|12",
+      "seed": "math-sprint/trail-v1/root-2"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/root-3",
+      "route": "/games/math-sprint",
+      "gameLevel": 23,
+      "rules": "sprint-trail-v1|root-3|60|12",
+      "seed": "math-sprint/trail-v1/root-3"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/root-4",
+      "route": "/games/math-sprint",
+      "gameLevel": 24,
+      "rules": "sprint-trail-v1|root-4|60|12",
+      "seed": "math-sprint/trail-v1/root-4"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/equation-1",
+      "route": "/games/math-sprint",
+      "gameLevel": 25,
+      "rules": "sprint-trail-v1|equation-1|60|12",
+      "seed": "math-sprint/trail-v1/equation-1"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/equation-2",
+      "route": "/games/math-sprint",
+      "gameLevel": 26,
+      "rules": "sprint-trail-v1|equation-2|60|12",
+      "seed": "math-sprint/trail-v1/equation-2"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/equation-3",
+      "route": "/games/math-sprint",
+      "gameLevel": 27,
+      "rules": "sprint-trail-v1|equation-3|60|12",
+      "seed": "math-sprint/trail-v1/equation-3"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/equation-4",
+      "route": "/games/math-sprint",
+      "gameLevel": 28,
+      "rules": "sprint-trail-v1|equation-4|60|12",
+      "seed": "math-sprint/trail-v1/equation-4"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/mix-1",
+      "route": "/games/math-sprint",
+      "gameLevel": 29,
+      "rules": "sprint-trail-v1|mix-1|60|12",
+      "seed": "math-sprint/trail-v1/mix-1"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/mix-2",
+      "route": "/games/math-sprint",
+      "gameLevel": 30,
+      "rules": "sprint-trail-v1|mix-2|60|12",
+      "seed": "math-sprint/trail-v1/mix-2"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/mix-3",
+      "route": "/games/math-sprint",
+      "gameLevel": 31,
+      "rules": "sprint-trail-v1|mix-3|60|12",
+      "seed": "math-sprint/trail-v1/mix-3"
+    },
+    {
+      "taskId": "math-sprint/trail-v1/mix-4",
+      "route": "/games/math-sprint",
+      "gameLevel": 32,
+      "rules": "sprint-trail-v1|mix-4|60|12",
+      "seed": "math-sprint/trail-v1/mix-4"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p6-v8-k2-n6-w0-t10",
+      "route": "/games/number-bonds",
+      "gameLevel": 1,
+      "rules": "bonds-trail-v1|p6-v8-k2-n6-w0-t10",
+      "seed": "number-bonds/trail-v1/p6-v8-k2-n6-w0-t10"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/1",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 1,
+      "rules": "sum-mixed-v1|g3-s150-c9|p6-v8-k2-n6-w0-t10|10|2",
+      "seed": "sum-mixed/trail-v1/1"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p7-v12-k2-n6-w0-t20",
+      "route": "/games/number-bonds",
+      "gameLevel": 2,
+      "rules": "bonds-trail-v1|p7-v12-k2-n6-w0-t20",
+      "seed": "number-bonds/trail-v1/p7-v12-k2-n6-w0-t20"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/2",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 2,
+      "rules": "sum-mixed-v1|g3-s120-c9|p7-v12-k2-n6-w0-t20|10|2",
+      "seed": "sum-mixed/trail-v1/2"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p8-v14-k2-n6-w0",
+      "route": "/games/number-bonds",
+      "gameLevel": 3,
+      "rules": "bonds-trail-v1|p8-v14-k2-n6-w0",
+      "seed": "number-bonds/trail-v1/p8-v14-k2-n6-w0"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/3",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 3,
+      "rules": "sum-mixed-v1|g3-s90-c9|p8-v14-k2-n6-w0|10|2",
+      "seed": "sum-mixed/trail-v1/3"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p8-v12-k23-n6-w40",
+      "route": "/games/number-bonds",
+      "gameLevel": 4,
+      "rules": "bonds-trail-v1|p8-v12-k23-n6-w40",
+      "seed": "number-bonds/trail-v1/p8-v12-k23-n6-w40"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/4",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 4,
+      "rules": "sum-mixed-v1|g4-s120-c9|p8-v12-k23-n6-w40|10|2",
+      "seed": "sum-mixed/trail-v1/4"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p8-v13-k23-n6-w40",
+      "route": "/games/number-bonds",
+      "gameLevel": 5,
+      "rules": "bonds-trail-v1|p8-v13-k23-n6-w40",
+      "seed": "number-bonds/trail-v1/p8-v13-k23-n6-w40"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/5",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 5,
+      "rules": "sum-mixed-v1|g4-s90-c9|p8-v13-k23-n6-w40|10|2",
+      "seed": "sum-mixed/trail-v1/5"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p8-v14-k23-n6-w45",
+      "route": "/games/number-bonds",
+      "gameLevel": 6,
+      "rules": "bonds-trail-v1|p8-v14-k23-n6-w45",
+      "seed": "number-bonds/trail-v1/p8-v14-k23-n6-w45"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/6",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 6,
+      "rules": "sum-mixed-v1|g5-s120-c9|p8-v14-k23-n6-w45|10|2",
+      "seed": "sum-mixed/trail-v1/6"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p9-v16-k23-n6-w50",
+      "route": "/games/number-bonds",
+      "gameLevel": 7,
+      "rules": "bonds-trail-v1|p9-v16-k23-n6-w50",
+      "seed": "number-bonds/trail-v1/p9-v16-k23-n6-w50"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/7",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 7,
+      "rules": "sum-mixed-v1|g5-s90-c9|p9-v16-k23-n6-w50|10|2",
+      "seed": "sum-mixed/trail-v1/7"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p9-v18-k23-n6-w55",
+      "route": "/games/number-bonds",
+      "gameLevel": 8,
+      "rules": "bonds-trail-v1|p9-v18-k23-n6-w55",
+      "seed": "number-bonds/trail-v1/p9-v18-k23-n6-w55"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/8",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 8,
+      "rules": "sum-mixed-v1|g6-s110-c9|p9-v18-k23-n6-w55|10|2",
+      "seed": "sum-mixed/trail-v1/8"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p9-v18-k234-n8-w75",
+      "route": "/games/number-bonds",
+      "gameLevel": 9,
+      "rules": "bonds-trail-v1|p9-v18-k234-n8-w75",
+      "seed": "number-bonds/trail-v1/p9-v18-k234-n8-w75"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/9",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 9,
+      "rules": "sum-mixed-v1|g6-s80-c9|p9-v18-k234-n8-w75|10|2",
+      "seed": "sum-mixed/trail-v1/9"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p9-v20-k234-n8-w100",
+      "route": "/games/number-bonds",
+      "gameLevel": 10,
+      "rules": "bonds-trail-v1|p9-v20-k234-n8-w100",
+      "seed": "number-bonds/trail-v1/p9-v20-k234-n8-w100"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/10",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 10,
+      "rules": "sum-mixed-v1|g7-s100-c9|p9-v20-k234-n8-w100|10|2",
+      "seed": "sum-mixed/trail-v1/10"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p10-v22-k234-n8-w140",
+      "route": "/games/number-bonds",
+      "gameLevel": 11,
+      "rules": "bonds-trail-v1|p10-v22-k234-n8-w140",
+      "seed": "number-bonds/trail-v1/p10-v22-k234-n8-w140"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/11",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 11,
+      "rules": "sum-mixed-v1|g7-s80-c9|p10-v22-k234-n8-w140|10|2",
+      "seed": "sum-mixed/trail-v1/11"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p10-v23-k234-n8-w165",
+      "route": "/games/number-bonds",
+      "gameLevel": 12,
+      "rules": "bonds-trail-v1|p10-v23-k234-n8-w165",
+      "seed": "number-bonds/trail-v1/p10-v23-k234-n8-w165"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/12",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 12,
+      "rules": "sum-mixed-v1|g8-s90-c9|p10-v23-k234-n8-w165|10|2",
+      "seed": "sum-mixed/trail-v1/12"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p10-v24-k234-n8-w205",
+      "route": "/games/number-bonds",
+      "gameLevel": 13,
+      "rules": "bonds-trail-v1|p10-v24-k234-n8-w205",
+      "seed": "number-bonds/trail-v1/p10-v24-k234-n8-w205"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/13",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 13,
+      "rules": "sum-mixed-v1|g8-s70-c9|p10-v24-k234-n8-w205|10|2",
+      "seed": "sum-mixed/trail-v1/13"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p10-v26-k34-n8-w220",
+      "route": "/games/number-bonds",
+      "gameLevel": 14,
+      "rules": "bonds-trail-v1|p10-v26-k34-n8-w220",
+      "seed": "number-bonds/trail-v1/p10-v26-k34-n8-w220"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/14",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 14,
+      "rules": "sum-mixed-v1|g9-s80-c9|p10-v26-k34-n8-w220|10|2",
+      "seed": "sum-mixed/trail-v1/14"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p10-v28-k34-n8-w255",
+      "route": "/games/number-bonds",
+      "gameLevel": 15,
+      "rules": "bonds-trail-v1|p10-v28-k34-n8-w255",
+      "seed": "number-bonds/trail-v1/p10-v28-k34-n8-w255"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/15",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 15,
+      "rules": "sum-mixed-v1|g9-s60-c9|p10-v28-k34-n8-w255|10|2",
+      "seed": "sum-mixed/trail-v1/15"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p10-v30-k345-n6-w300",
+      "route": "/games/number-bonds",
+      "gameLevel": 16,
+      "rules": "bonds-trail-v1|p10-v30-k345-n6-w300",
+      "seed": "number-bonds/trail-v1/p10-v30-k345-n6-w300"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/16",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 16,
+      "rules": "sum-mixed-v1|g9-s56-c9|p10-v30-k345-n6-w300|10|2",
+      "seed": "sum-mixed/trail-v1/16"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p11-v32-k345-n6-w300",
+      "route": "/games/number-bonds",
+      "gameLevel": 17,
+      "rules": "bonds-trail-v1|p11-v32-k345-n6-w300",
+      "seed": "number-bonds/trail-v1/p11-v32-k345-n6-w300"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/17",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 17,
+      "rules": "sum-mixed-v1|g9-s52-c9|p11-v32-k345-n6-w300|10|2",
+      "seed": "sum-mixed/trail-v1/17"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p11-v34-k345-n6-w300",
+      "route": "/games/number-bonds",
+      "gameLevel": 18,
+      "rules": "bonds-trail-v1|p11-v34-k345-n6-w300",
+      "seed": "number-bonds/trail-v1/p11-v34-k345-n6-w300"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/18",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 18,
+      "rules": "sum-mixed-v1|g9-s48-c9|p11-v34-k345-n6-w300|10|2",
+      "seed": "sum-mixed/trail-v1/18"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p12-v36-k345-n6-w300",
+      "route": "/games/number-bonds",
+      "gameLevel": 19,
+      "rules": "bonds-trail-v1|p12-v36-k345-n6-w300",
+      "seed": "number-bonds/trail-v1/p12-v36-k345-n6-w300"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/19",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 19,
+      "rules": "sum-mixed-v1|g9-s44-c9|p12-v36-k345-n6-w300|10|2",
+      "seed": "sum-mixed/trail-v1/19"
+    },
+    {
+      "taskId": "number-bonds/trail-v1/p12-v40-k345-n6-w300",
+      "route": "/games/number-bonds",
+      "gameLevel": 20,
+      "rules": "bonds-trail-v1|p12-v40-k345-n6-w300",
+      "seed": "number-bonds/trail-v1/p12-v40-k345-n6-w300"
+    },
+    {
+      "taskId": "sum-mixed/trail-v1/20",
+      "route": "/games/counter?mode=mixed",
+      "gameLevel": 20,
+      "rules": "sum-mixed-v1|g9-s40-c9|p12-v40-k345-n6-w300|10|2",
+      "seed": "sum-mixed/trail-v1/20"
     }
   ]
 }

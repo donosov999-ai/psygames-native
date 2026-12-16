@@ -23,6 +23,7 @@ flutter test --reporter expanded \
   test/sort_tubes_async_outcome_test.dart \
   test/cake_sort_async_outcome_test.dart \
   test/counting_trail_guest_test.dart \
+  test/counting_trail_more_guests_test.dart \
   test/math_slider_screen_test.dart \
   test/span_grid_trail_test.dart \
   test/attention_trail_screen_test.dart \
