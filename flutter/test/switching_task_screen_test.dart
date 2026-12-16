@@ -253,7 +253,16 @@ void main() {
     // Признак взятого уровня — хвост строки «Уровень {n} пройден!»: номер у двух партий разный.
     final won = find.textContaining(L.t('levelDone').split('}').last);
     var opens = 0;
-    await expectBossAfterWin(tester, won: won, hudKey: 'bossHudLightning', play: (level) async {
+    await expectBossAfterWin(tester, won: won, hudKey: 'bossHudLightning', afterFirstResult: () async {
+      final rule = find.byKey(const Key('level-rule-card'));
+      expect(rule, findsNothing, reason: 'правило уровня 4 не перекрывает победу на 3');
+      await tester.tap(find.byKey(const Key('level-next')));
+      await tester.pumpAndSettle();
+      expect(rule, findsOneWidget, reason: 'правило нового уровня показано перед стартом');
+      await tester.tap(find.byKey(const Key('level-rule-ok')));
+      await tester.pumpAndSettle();
+      expect(find.text(L.t('start')), findsOneWidget);
+    }, play: (level) async {
       SharedPreferences.setMockInitialValues({_levelKey: '$level'});
       state = await SharedState.open();
       // Свежее приложение на каждую партию: всплывшее после прошлой (карточка правила
@@ -272,7 +281,8 @@ void main() {
           continue;
         }
         final left = correctLeft(StimMode.mix, s.idx, s.stim);
-        await tester.tap(find.byKey(Key('switching-answer-${left ? 'left' : 'right'}')));
+        final answer = find.byKey(Key('switching-answer-${left ? 'left' : 'right'}')).hitTestable();
+        if (answer.evaluate().isNotEmpty) await tester.tap(answer);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
       }

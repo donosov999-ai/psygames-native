@@ -19,6 +19,8 @@ import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/victory_probe.dart';
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -81,6 +83,7 @@ void main() {
     expect(reports, isEmpty);
     await at(tester, sec * 1000);
     expect(find.byKey(const Key('pause-done')), findsOneWidget);
+    await finishVictoryCelebration(tester);
     expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
     final r = reports.single;

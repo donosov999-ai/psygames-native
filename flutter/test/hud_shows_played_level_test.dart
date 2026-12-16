@@ -9,6 +9,7 @@ import 'package:psygames_flutter/games/samurai/rules.dart';
 import 'package:psygames_flutter/games/samurai/screen.dart';
 import 'package:psygames_flutter/games/sudoku/marks.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
+import 'package:psygames_flutter/shell/game_hud.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -117,7 +118,12 @@ void main() {
     }
     expect(find.byKey(const Key('next')), findsOneWidget, reason: 'доска дорешена');
     expect(state.get(levelKey), '6', reason: 'лестница уже поднята');
-    expect(hud(tester, L.t('level')), ['${L.t('level')}: 5'], reason: 'над решённой доской — сыгранная ступень');
+    // The modal result owns accessibility focus. Inspect the visible HUD
+    // behind it without exposing the inactive game to the screen reader.
+    final level = tester.widgetList<GameHud>(find.byType(GameHud))
+        .expand((hud) => hud.items).singleWhere((item) => item.label == L.t('level'));
+    expect(level.value, '5', reason: 'над решённой доской — сыгранная ступень');
+    expect(find.text(L.f('levelDone', {'n': '5'})), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     semantics.dispose();
   });
