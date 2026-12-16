@@ -79,7 +79,7 @@ AuthoredTrailStep _puzzle(
   );
   return AuthoredTrailStep(
     id,
-    L.t(mode == 'Flood' ? 'puzzlesFlood' : 'puzzlesSameGame'),
+    mode == 'Flood' ? L.t('puzzlesFlood') : L.t('puzzlesSameGame'),
     (context, state, host) => LevelTransition.play(
       context,
       state: state,

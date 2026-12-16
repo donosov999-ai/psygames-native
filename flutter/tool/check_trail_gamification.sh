@@ -4,6 +4,7 @@ set -euo pipefail
 flutter test --reporter expanded \
   test/design/hardcoded_colors_ratchet_test.dart \
   test/game_clock_discipline_test.dart \
+  test/l10n_keys_are_bundled_test.dart \
   test/targets_grid_test.dart \
   test/targets_grid_screen_test.dart \
   test/authored_hub_trail_test.dart \
