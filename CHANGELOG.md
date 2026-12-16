@@ -16,6 +16,12 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.1] — 2026-12-16
+
+- All 13 hub trails let you choose which games to play and how often to switch, without moving your current challenge.
+- The board celebration, result screen and the cat’s walk to the next level are separate stages.
+- Updated the native layouts of logic puzzles and the boards for Klotski and Sokoban.
+
 ## [2.75.0] — 2026-12-15
 
 - All 13 hubs now have a pinned, native level trail with a preview of the current challenge.
