@@ -61,8 +61,8 @@ jest.mock('@/src/components/LessonPlayer', () => ({
 
 const g = globalThis as any;
 const w = window as any;
-const trainingKey = 'psygames_puzzles_towers_warmup_level_alice';
-const personalKey = 'psygames_puzzles_towers_level_alice';
+const trainingKey = 'psygames_puzzles_towers_warmup_level___shared__';
+const personalKey = 'psygames_puzzles_towers_level___shared__';
 let trees: any[] = [];
 let oldLocation: PropertyDescriptor | undefined;
 const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve(); }); };

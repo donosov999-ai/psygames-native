@@ -250,7 +250,7 @@ class _NBackScreenState extends State<NBackScreen> with WidgetsBindingObserver {
       // Ось 9: глубина меняется внутри партии (с L27). Шаг зарядки играет постоянную N.
       switchEvery = p.switchEvery;
     }
-    final personalLevel = int.tryParse(widget.state.get('psygames_n_back_level_${widget.state.activeProfile}') ?? '') ?? 1;
+    final personalLevel = int.tryParse(widget.state.get(SharedState.levelKey('n_back', widget.state.activeProfile)) ?? '') ?? 1;
     final gridLevel = GamePreset.progressive ? personalLevel : level;
     final gridSize = GamePreset.isPreset || _shapePractice ? 3 : NbLevelParams.of(gridLevel).gridSize;
     if (_shapePractice || _multiPractice || _countPractice || _arithmeticPractice) modality = NbModality.single;

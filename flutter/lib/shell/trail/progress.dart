@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../shared_state.dart';
+
 /// A source adapter must prove that all fields describe the same playable task.
 /// A matching route or level number by itself is never proof.
 typedef TrailSourceKey = ({
@@ -98,22 +100,27 @@ class TrailCreditLedger {
     required this.read,
     required this.write,
     required this.applySourceCredit,
+    this.keys,
   });
 
   final String? Function(String key) read;
   final Future<void> Function(String key, String value) write;
   final ApplySourceCredit applySourceCredit;
 
+  /// Все ключи хранилища. Нужен, чтобы при едином прогрессе читать ещё и
+  /// старые записи, разложенные по профилям, до их естественного перезаписывания.
+  final Iterable<String> Function()? keys;
+
   Future<void>? _tail;
 
   static String storageKey(String profile, String hub) =>
-      'psygames_trail_credit_v1_${base64Url.encode(utf8.encode(jsonEncode([profile, hub])))}';
+      'psygames_trail_credit_v1_${base64Url.encode(utf8.encode(jsonEncode([SharedState.sharedProgressProfile, hub])))}';
 
   Map<String, int> stars(String profile, String hub) =>
-      Map.unmodifiable(_load(storageKey(profile, hub)).stars);
+      Map.unmodifiable(_loadMerged(profile, hub).stars);
 
   bool hasSourceVictory(String profile, TrailSourceKey source) =>
-      (_loadSourceStars(profile, source)[_sourceTaskId(source)] ?? 0) > 0;
+      (_loadSourceStarsMerged(profile, source)[_sourceTaskId(source)] ?? 0) > 0;
 
   /// Exact source victories outlive the set of loaded hub screens. A hub
   /// registered tomorrow can project a victory already confirmed today.
@@ -129,7 +136,7 @@ class TrailCreditLedger {
       final stars = byMode.putIfAbsent((
         source.gameId,
         source.modeId,
-      ), () => _loadSourceStars(profile, source))[_sourceTaskId(source)];
+      ), () => _loadSourceStarsMerged(profile, source))[_sourceTaskId(source)];
       if (stars != null) result[task.id] = stars;
     }
     return result;
@@ -201,7 +208,7 @@ class TrailCreditLedger {
   Future<void> _deliver(String profile, String key, _Ledger data) async {
     for (final id in data.pending.keys.toList()) {
       final entry = data.pending[id]!;
-      await applySourceCredit(profile, entry.source, entry.stars);
+      await applySourceCredit(SharedState.sharedProgressProfile, entry.source, entry.stars);
       await _saveSourceStars(profile, entry.source, entry.stars);
       data.pending.remove(id);
       data.delivered[id] = entry.stars;
@@ -210,13 +217,67 @@ class TrailCreditLedger {
   }
 
   static String _sourceStorageKey(String profile, TrailSourceKey source) =>
-      'psygames_trail_source_credit_v1_${base64Url.encode(utf8.encode(jsonEncode([profile, source.gameId, source.modeId])))}';
+      'psygames_trail_source_credit_v1_${base64Url.encode(utf8.encode(jsonEncode([SharedState.sharedProgressProfile, source.gameId, source.modeId])))}';
 
   static String _sourceTaskId(TrailSourceKey source) => jsonEncode([
     source.sourceLevelId,
     source.difficultyVersion,
     source.variantKey,
   ]);
+
+  /// Общий прогресс плюс все старые записи этой же тропы по профилям.
+  /// При равенстве побеждает большее число звёзд; pending/delivered не мигрируют,
+  /// потому что новые записи уже идут в общий ключ.
+  _Ledger _loadMerged(String profile, String hub) {
+    final shared = _load(storageKey(profile, hub));
+    final listKeys = keys;
+    if (listKeys == null) return shared;
+    final merged = _Ledger({...shared.stars}, {...shared.delivered}, {...shared.pending});
+    for (final key in listKeys()) {
+      if (!key.startsWith('psygames_trail_credit_v1_')) continue;
+      final parts = _decodeKey(key);
+      if (parts == null || parts.length != 2 || parts[1] != hub) continue;
+      if (parts[0] == SharedState.sharedProgressProfile) continue;
+      final old = _load(key);
+      for (final entry in old.stars.entries) {
+        if ((merged.stars[entry.key] ?? 0) < entry.value) merged.stars[entry.key] = entry.value;
+      }
+      for (final entry in old.delivered.entries) {
+        if ((merged.delivered[entry.key] ?? 0) < entry.value) merged.delivered[entry.key] = entry.value;
+      }
+    }
+    return merged;
+  }
+
+  Map<String, int> _loadSourceStarsMerged(String profile, TrailSourceKey source) {
+    final shared = _loadSourceStars(profile, source);
+    final listKeys = keys;
+    if (listKeys == null) return shared;
+    final merged = <String, int>{...shared};
+    for (final key in listKeys()) {
+      if (!key.startsWith('psygames_trail_source_credit_v1_')) continue;
+      final parts = _decodeKey(key);
+      if (parts == null || parts.length != 3) continue;
+      if (parts[0] == SharedState.sharedProgressProfile) continue;
+      if (parts[1] != source.gameId || parts[2] != source.modeId) continue;
+      final raw = read(key);
+      if (raw == null) continue;
+      final old = Map<String, int>.from(jsonDecode(raw) as Map);
+      for (final entry in old.entries) {
+        if ((merged[entry.key] ?? 0) < entry.value) merged[entry.key] = entry.value;
+      }
+    }
+    return merged;
+  }
+
+  static List<String>? _decodeKey(String key) {
+    try {
+      final encoded = key.substring(key.indexOf('_v1_') + 4);
+      return (jsonDecode(utf8.decode(base64Url.decode(encoded))) as List).cast<String>();
+    } catch (_) {
+      return null;
+    }
+  }
 
   Map<String, int> _loadSourceStars(String profile, TrailSourceKey source) {
     final raw = read(_sourceStorageKey(profile, source));

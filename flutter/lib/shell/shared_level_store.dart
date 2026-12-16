@@ -1,20 +1,19 @@
-import 'dart:convert';
-
 import 'level_ladder.dart';
 import 'shared_state.dart';
+
+export 'shared_state.dart' show decodeLevelStars, encodeLevelStars;
 
 /// Хранилище уровней ПОВЕРХ общей памяти — то самое место, где сходятся
 /// перенесённая игра и игра, открытая в WebView.
 ///
 /// 🔴 ИМЕНА КЛЮЧЕЙ БЕРУТСЯ У ВЕБ-СТОРОНЫ, А НЕ ПРИДУМЫВАЮТСЯ ЗАНОВО.
 /// Лестница внутри себя зовёт ключи «игра.level» и «игра.best», а на диске они
-/// обязаны лежать как `psygames_<игра>_level_<профиль>` — ровно так их пишет
-/// frontend/src/hooks/usePersistentLevel.ts:64. Разойдутся имена — прогресс
+/// обязаны лежать как `psygames_<игра>_level___shared__` — ровно так их пишет
+/// frontend/src/hooks/usePersistentLevel.ts. Разойдутся имена — прогресс
 /// разъедется молча: обе половины будут работать, показывая разные уровни.
 ///
-/// `best` у веб-стороны нет вовсе (там достигнутое падало вместе с уровнем, и мы
-/// это намеренно изменили). Он кладётся в то же пространство отдельным ключом:
-/// веб его просто не читает, а перенос на Flutter его подхватит.
+/// С 17.12.2026 прогресс общий для всех тренировочных профилей: `_profile`
+/// остаётся только для обратной совместимости сигнатуры, на ключи не влияет.
 class SharedLevelStore implements LevelStore, StarsStore {
   SharedLevelStore(this.state, {String? profile})
       : _profile = profile;   // ignore: prefer_initializing_formals — поле приватное, параметр именованный
@@ -26,9 +25,9 @@ class SharedLevelStore implements LevelStore, StarsStore {
   /// и запомненное имя писало бы уровни в чужой ключ до перезапуска.
   final String? _profile;
 
-  String get profile => _profile ?? state.activeProfile;
+  String get profile => SharedState.progressProfile(_profile ?? state.activeProfile);
 
-  /// «dots_connect.level» → psygames_dots_connect_level_nzt48
+  /// «dots_connect.level» → psygames_dots_connect_level___shared__
   String _map(String key) {
     final dot = key.lastIndexOf('.');
     if (dot < 0) return '${SharedState.prefix}${key}_$profile';
@@ -47,7 +46,7 @@ class SharedLevelStore implements LevelStore, StarsStore {
   @override
   Future<void> writeInt(String key, int value) async => state.set(_map(key), '$value');
 
-  /// Звёзды — `psygames_<игра>_stars_<профиль>` JSON `{уровень: звёзды}`, как `levelStars.ts` веба.
+  /// Звёзды — `psygames_<игра>_stars___shared__` JSON `{уровень: звёзды}`, как `levelStars.ts` веба.
   @override
   Future<Map<int, int>> readStars(String gameId) async => decodeLevelStars(state.get(_map('$gameId.stars')));
 
@@ -55,19 +54,3 @@ class SharedLevelStore implements LevelStore, StarsStore {
   Future<void> writeStars(String gameId, Map<int, int> stars) async =>
       state.set(_map('$gameId.stars'), encodeLevelStars(stars));
 }
-
-/// Запись звёзд веба (`levelStars.ts`): JSON `{"уровень": звёзды}`. Битая или пустая — без звёзд.
-Map<int, int> decodeLevelStars(String? raw) {
-  if (raw == null) return const {};
-  try {
-    final m = (jsonDecode(raw) as Map).cast<String, Object?>();
-    return {
-      for (final e in m.entries)
-        if (int.tryParse(e.key) != null && e.value is num) int.parse(e.key): (e.value as num).toInt(),
-    };
-  } catch (_) {
-    return const {};
-  }
-}
-
-String encodeLevelStars(Map<int, int> stars) => jsonEncode({for (final e in stars.entries) '${e.key}': e.value});

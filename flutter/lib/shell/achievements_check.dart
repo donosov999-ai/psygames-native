@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'sessions.dart' show Session, jsNum, jsTruthy;
-import 'shared_level_store.dart' show decodeLevelStars;
 import 'shared_state.dart';
 import 'streak_calendar_model.dart' show computeStreak, dayKey, dayOf;
 

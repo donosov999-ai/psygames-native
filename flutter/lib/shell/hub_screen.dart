@@ -940,8 +940,8 @@ class _HubScreenState extends State<HubScreen> {
           (intro.$2 != 'sudoku_classic' ||
               (widget.state.get(regularAfterIntroKey(widget.state, 'sudoku')) != '1' &&
                widget.state.get('${SharedState.prefix}sudoku_classic_step_$profile') == null)) &&
-          widget.state.get('${SharedState.prefix}${intro.$2}_level_$profile') == null &&
-          widget.state.get('${SharedState.prefix}resume_${intro.$2}_$profile') == null;
+          widget.state.get(SharedState.levelKey(intro.$2, profile)) == null &&
+          widget.state.get('${SharedState.prefix}resume_${intro.$2}_${SharedState.progressProfile(profile)}') == null;
       final defaultRoute = fresh && group.any((mode) => mode.route == intro.$1)
           ? intro.$1 : c.route;
       final matched =

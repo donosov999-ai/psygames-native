@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usePersistentLevel, type PersistentLevel } from '@/src/hooks/usePersistentLevel';
 import { useGamePreset } from '@/src/hooks/useGamePreset';
 import { getMaxLevelFromSessions, getSessions, saveSession, setSessionListener } from '@/src/services/api';
-import { cachedLevelValue, rememberLevelValue, resetLevelCacheForTests } from '@/src/services/levelCache';
+import { cachedLevelValue, rememberLevelValue, resetLevelCacheForTests, SHARED_PROGRESS_PROFILE } from '@/src/services/levelCache';
 import { __hostSessionsTest, markHostSession } from '@/src/services/hostSessions';
 
 declare function require(id: string): any;
@@ -25,8 +25,8 @@ jest.mock('@/src/services/cleanRun', () => ({ tickCleanRun: async () => {} }));
 const g = globalThis as any;
 const w = window as any;
 const progressive = { wu: '1', progress: '1', auto: '1' };
-const levelKey = (game = 'digit_span', profile = mockProfileId, training = true) =>
-  `psygames_${game}${training ? '_warmup' : ''}_level_${profile}`;
+const levelKey = (game = 'digit_span', _profile = SHARED_PROGRESS_PROFILE, training = true) =>
+  `psygames_${game}${training ? '_warmup' : ''}_level_${SHARED_PROGRESS_PROFILE}`;
 let trees: any[] = [];
 let oldLocation: PropertyDescriptor | undefined;
 
@@ -161,17 +161,18 @@ test('bootstrap from same-profile, same-mode personal key once (including L1)', 
   expect((await mount('digit_span_reverse')).current.level).toBe(1);
 });
 
-test('profile and mode switches isolate state and reject stale callbacks', async () => {
+test('profile switch keeps shared progress and rejects stale callbacks', async () => {
   await AsyncStorage.setItem(levelKey(), '6');
   const attempt = await mount();
-  const aliceSuccess = attempt.current.reach;
   mockProfileId = 'bob';
   g.__psygames_active_profile_id = mockProfileId;
   await attempt.update();
-  expect(attempt.current.level).toBe(1);
-  await act(async () => { expect(aliceSuccess(7)).toBe(false); attempt.current.reach(2); });
+  expect(attempt.current.level).toBe(6);
+  // Ключ при смене профиля не меняется, поэтому старый callback не «протухает» —
+  // это всё та же общая лестница. Проверяем, что downgrade не происходит.
+  await act(async () => { expect(attempt.current.reach(2)).toBe(false); });
   expect(await AsyncStorage.getItem(levelKey('digit_span', 'alice'))).toBe('6');
-  expect(await AsyncStorage.getItem(levelKey('digit_span', 'bob'))).toBe('2');
+  expect(await AsyncStorage.getItem(levelKey('digit_span', 'bob'))).toBe('6');
   const oldModeSuccess = attempt.current.reach;
   await attempt.update('digit_span_audio');
   expect(attempt.current.level).toBe(1);
@@ -180,7 +181,7 @@ test('profile and mode switches isolate state and reject stale callbacks', async
   mockProfileId = 'alice';
   g.__psygames_active_profile_id = mockProfileId;
   await attempt.update('digit_span');
-  await act(async () => { expect(aliceSuccess(7)).toBe(false); });
+  expect(attempt.current.level).toBe(6);
   expect(await AsyncStorage.getItem(levelKey('digit_span', 'alice'))).toBe('6');
 });
 

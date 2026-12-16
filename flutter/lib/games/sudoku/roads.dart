@@ -17,7 +17,6 @@ library;
 import 'dart:math';
 
 import '../../shell/level_ladder.dart' show LevelStore, StarsStore;
-import '../../shell/shared_level_store.dart' show decodeLevelStars, encodeLevelStars;
 import '../../shell/shared_state.dart';
 
 /// Дороги ОТ ЛЁГКОЙ К ТЯЖЁЛОЙ: из порядка выводится, какие дороги «тяжелее».

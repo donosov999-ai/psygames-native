@@ -757,20 +757,15 @@ export const getSessions = async (): Promise<GameSession[]> => readAll();
  * не из чего — вместе с ключом уровня уходит и история. Работает это для сброса
  * профиля, смены профиля и обновления приложения, где данные приложения остаются.
  *
- * ⚠️ ТОЛЬКО СВОИ РАУНДЫ. Локальная история — один общий массив на устройство. Пока
- * фильтра не было, новый профиль подхватывал МАКСИМУМ ПО ВСЕМ: на семейном
- * устройстве профиль Алекса (7 лет) стартовал бы с уровня взрослого. Раунды без
- * метки владельца (записанные до этой правки) не используем совсем: приписать их
- * некому, а угадывать — тот же самый leak, только тише.
+ * С 17.12.2026 прогресс общий для всех профилей устройства: восстановление
+ * смотрит максимум по всей истории, а не только по активному профилю.
+ * Раунды без метки владельца тоже учитываются — это личное устройство.
  */
 export const getMaxLevelFromSessions = async (gameType: string): Promise<number> => {
   const all = await readAll();
-  const pid = (globalThis as any).__psygames_active_profile_id as string | undefined;
-  if (!pid) return 1;   // профиль неизвестен — чужой уровень не подставляем
   let max = 0;
   for (const s of all) {
     if (sessionStatsType(s) !== gameType) continue;
-    if (s.profile_id !== pid) continue;
     // Separate training ladder must never restore/promote the personal ladder.
     if (s.details?.warmup_progress === true) continue;
     const lv = Number(s.details?.[gameType === 'corsi_grid' ? 'grid_level' : 'level']);

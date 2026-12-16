@@ -19,15 +19,15 @@ void main() {
   Future<SharedState> open() => SharedState.open();
 
   test('🔴 ключ уровня совпадает с тем, что пишет нынешняя веб-сборка', () {
-    // frontend/src/hooks/usePersistentLevel.ts:64 — `psygames_${gameId}_level_${pid}`
-    expect(SharedState.levelKey('dots_connect', 'nzt48'), 'psygames_dots_connect_level_nzt48');
-    expect(SharedState.failKey('dots_connect', 'nzt48'), 'psygames_dots_connect_failstreak_nzt48');
+    // frontend/src/hooks/usePersistentLevel.ts — `psygames_${gameId}_level___shared__`
+    expect(SharedState.levelKey('dots_connect', 'nzt48'), 'psygames_dots_connect_level___shared__');
+    expect(SharedState.failKey('dots_connect', 'nzt48'), 'psygames_dots_connect_failstreak___shared__');
   });
 
   test('🔴 уровень, добытый в WebView, виден перенесённой игре', () async {
     final s = await open();
-    final ok = await s.applyFromWeb(
-        jsonEncode({'op': 'set', 'key': 'psygames_dots_connect_level_nzt48', 'value': '7'}));
+    final ok = await s.applyFromWeb(jsonEncode(
+        {'op': 'set', 'key': 'psygames_dots_connect_level___shared__', 'value': '7'}));
     expect(ok, isTrue, reason: 'сообщение из страницы обязано быть принято');
 
     final ladder = LevelLadder(gameId: 'dots_connect', store: SharedLevelStore(s));
@@ -42,18 +42,18 @@ void main() {
     await ladder.win();
 
     // Снимок — ровно то, что вливается в страницу перед её кодом.
-    expect(s.snapshot()['psygames_one_line_level_nzt48'], '2');
-    expect(s.bootstrapJs(), contains('psygames_one_line_level_nzt48'));
+    expect(s.snapshot()['psygames_one_line_level___shared__'], '2');
+    expect(s.bootstrapJs(), contains('psygames_one_line_level___shared__'));
   });
 
-  test('🔴 у каждого профиля свой прогресс — иначе смена профиля тихо сотрёт чужой', () async {
+  test('🔴 прогресс общий для всех профилей — смена профиля не прячет уровень', () async {
     final s = await open();
-    await s.applyFromWeb(
-        jsonEncode({'op': 'set', 'key': 'psygames_one_line_level_nzt48', 'value': '9'}));
+    await s.applyFromWeb(jsonEncode(
+        {'op': 'set', 'key': 'psygames_one_line_level___shared__', 'value': '9'}));
 
     final other = LevelLadder(gameId: 'one_line', store: SharedLevelStore(s, profile: 'basic'));
     await other.load();
-    expect(other.level, 1, reason: 'чужой профиль не наследует прогресс');
+    expect(other.level, 9, reason: 'все профили смотрят в один прогресс');
   });
 
   test('чужие ключи мост не пропускает — страница не хозяйничает в наших настройках', () async {
@@ -62,7 +62,7 @@ void main() {
         isFalse);
     expect(await s.applyFromWeb('это не json'), isFalse);
     expect(await s.applyFromWeb(jsonEncode({'op': 'drop', 'key': 'psygames_x'})), isFalse);
-    expect(s.snapshot(), isEmpty);
+    expect(s.snapshot().keys.where((k) => k != 'psygames_unified_progress_v1'), isEmpty);
   });
 
   test('удаление с веб-стороны доезжает тоже', () async {
@@ -95,19 +95,36 @@ void main() {
     final ladder = LevelLadder(gameId: 'dots_connect', store: SharedLevelStore(s));
     await ladder.load();
     await ladder.win();
-    expect(s.snapshot()['psygames_dots_connect_level_free'], '2');
-    expect(s.snapshot().containsKey('psygames_dots_connect_level_nzt48'), isFalse,
-        reason: 'в чужой профиль писать нельзя');
+    expect(s.snapshot()['psygames_dots_connect_level___shared__'], '2');
+    expect(s.snapshot().containsKey('psygames_dots_connect_level_free'), isFalse,
+        reason: 'профиль больше не участвует в ключе прогресса');
   });
 
-  test('смена профиля на ходу меняет и адрес записи — имя не запоминается', () async {
+  test('смена профиля на ходу не меняет адрес записи — прогресс общий', () async {
     final s = await open();
     final store = SharedLevelStore(s);
     await store.writeInt('one_line.level', 5);
-    expect(s.snapshot()['psygames_one_line_level_nzt48'], '5');
+    expect(s.snapshot()['psygames_one_line_level___shared__'], '5');
 
     await s.set('psygames_active_profile', 'free');
-    await store.writeInt('one_line.level', 5);
-    expect(s.snapshot()['psygames_one_line_level_free'], '5');
+    await store.writeInt('one_line.level', 6);
+    expect(s.snapshot()['psygames_one_line_level___shared__'], '6');
+    expect(s.snapshot().containsKey('psygames_one_line_level_free'), isFalse);
+  });
+
+  test('миграция берёт максимум уровня и звёзд со всех профилей', () async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_one_line_level_nzt48': '3',
+      'psygames_one_line_level_basic': '7',
+      'psygames_one_line_stars_nzt48': '{"1": 2}',
+      'psygames_one_line_stars_basic': '{"1": 3, "2": 1}',
+      'psygames_resume_one_line_nzt48': '{"v":1,"savedAt":100,"state":{"a":1}}',
+      'psygames_resume_one_line_basic': '{"v":1,"savedAt":200,"state":{"a":2}}',
+    });
+    final s = await SharedState.open();
+    expect(s.get('psygames_one_line_level___shared__'), '7');
+    expect(decodeLevelStars(s.get('psygames_one_line_stars___shared__')), {1: 3, 2: 1});
+    expect(s.get('psygames_resume_one_line___shared__'), contains('"a":2'));
+    expect(s.get('psygames_unified_progress_v1'), '1');
   });
 }
