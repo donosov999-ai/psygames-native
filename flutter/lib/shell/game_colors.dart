@@ -25,6 +25,20 @@ abstract final class WarehousePuzzlePalette {
   static const selected = Color(0xFFFFCF67);
 }
 
+/// Fixed accents matching the stone, pit and crate sprites.
+abstract final class StonePuzzlePalette {
+  static const joint = Color(0x825F472A);
+  static const deepPit = Color(0xFF14100E);
+  static const pit = Color(0xFF483729);
+  static const pitSlope = Color(0xFF281F19);
+  static const pitEdge = Color(0xFF806249);
+  static const target = Color(0xFF4A751F);
+  static const delivered = Color(0xFF3D761F);
+  static const check = Color(0xFFF6FFE9);
+  static const cargoLabel = Color(0xFFFFF1CB);
+  static const selection = Color(0xFFD99824);
+}
+
 /// Fixed categorical colors for memory stimuli. These convey task content,
 /// not success or failure, so they do not change with the skin.
 abstract final class MemoryStimulusPalette {

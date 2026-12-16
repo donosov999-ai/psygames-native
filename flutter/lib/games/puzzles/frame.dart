@@ -25,11 +25,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart';
 import '../../shell/board_tile_style.dart';
-import '../../shell/game_colors.dart' show WarehousePuzzlePalette;
+import '../../shell/game_colors.dart' show StonePuzzlePalette, WarehousePuzzlePalette;
 import 'sprite_atlas.dart';
 
 part 'sprite_stamps.dart';
 part 'slide_art.dart';
+part 'sokoban_art.dart';
 
 sealed class PuzzleOp {
   const PuzzleOp();
@@ -149,6 +150,7 @@ class PuzzlePainter extends CustomPainter {
     this.sprites = const {},
     this.spriteStamps = const {},
     this.slideArt,
+    this.sokobanArt,
   });
 
   final PuzzleFrame frame;
@@ -164,6 +166,7 @@ class PuzzlePainter extends CustomPainter {
   final Map<PuzzlePiece, ui.Image> sprites;
   final Map<int, PuzzleSpriteStamp> spriteStamps;
   final SlideArt? slideArt;
+  final SokobanArt? sokobanArt;
 
   Color _colour(int i) => surfaceColours[i] ?? engineColour(palette, i) ?? background;
 
@@ -178,6 +181,12 @@ class PuzzlePainter extends CustomPainter {
 
     if (slideArt case final art?) {
       art.paint(canvas, sprites[PuzzlePiece.slideWood]);
+      canvas.restore();
+      return;
+    }
+    final stone = sprites[PuzzlePiece.sokobanStone];
+    if (sokobanArt case final art? when stone != null) {
+      art.paint(canvas, stone);
       canvas.restore();
       return;
     }
@@ -330,7 +339,8 @@ class PuzzlePainter extends CustomPainter {
       old.compactRowClues != compactRowClues ||
       old.numberedTileMode != numberedTileMode ||
       old.numberedTiles?.colors != numberedTiles?.colors ||
-      old.slideArt != slideArt || old.sprites != sprites || old.spriteStamps != spriteStamps ||
+      old.slideArt != slideArt || old.sokobanArt != sokobanArt ||
+      old.sprites != sprites || old.spriteStamps != spriteStamps ||
       !mapEquals(old.surfaceColours, surfaceColours);
 }
 

@@ -54,6 +54,7 @@ flutter test --reporter expanded \
   test/onboarding_model_test.dart \
   test/number_run_screen_test.dart \
   test/klotski_industrial_test.dart \
+  test/sokoban_stone_board_test.dart \
   test/hanoi_async_outcome_test.dart \
   test/goods_feedback_test.dart \
   test/goods_sort_outcome_test.dart \
