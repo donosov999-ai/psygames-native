@@ -1004,17 +1004,19 @@ void main() {
 
     await open();
     await pick('vocab-lang', 'es');
+    // Сначала выбираем припоминание без билингво — оно должно сохраниться.
+    await showSetting(tester, find.byKey(const Key('vocab-dir-recall')));
+    await tester.tap(find.byKey(const Key('vocab-dir-recall')));
+    await tester.pumpAndSettle();
     await showSetting(tester, find.byKey(const Key('vocab-bilingual')));
     await tester.tap(find.byKey(const Key('vocab-bilingual')));
     await tester.pumpAndSettle();
+    // Билингво работает только в режиме узнавания (№447).
     await pick('vocab-lang2', 'de');
     if (!languageLearningPilot) {
       await showSetting(tester, find.byKey(const Key('vocab-limit-20')));
       await tester.tap(find.byKey(const Key('vocab-limit-20')));
     }
-    await showSetting(tester, find.byKey(const Key('vocab-dir-recall')));
-    await tester.tap(find.byKey(const Key('vocab-dir-recall')));
-    await tester.pumpAndSettle();
     final persisted = prefs.getString(key);
     expect(persisted, isNotNull);
     expect(
@@ -1036,8 +1038,12 @@ void main() {
       await showSetting(tester, find.byKey(const Key('vocab-limit-20')));
       expect(selected('vocab-limit-20'), isTrue);
     }
-    await showSetting(tester, find.byKey(const Key('vocab-dir-recall')));
-    expect(selected('vocab-dir-recall'), isTrue);
+    // При включённом билингво направление всегда узнавание, а выбор
+    // направления скрыт (№447).
+    expect(find.byKey(const Key('vocab-dir-recognize')), findsNothing);
+    expect(find.byKey(const Key('vocab-dir-recall')), findsNothing);
+    expect(find.byKey(const Key('vocab-dir-typing')), findsNothing);
+    expect(find.text(L.t('srsRecognize')), findsOneWidget);
 
     GamePreset.set({
       'wu': '1',
@@ -1096,6 +1102,26 @@ void main() {
     await showSetting(tester, find.byKey(const Key('vocab-dir-recognize')));
     expect(selected('vocab-dir-recognize'), isTrue);
   });
+
+  testWidgets(
+    '🔴 билингво из каталога с сохранённым припоминанием всё равно узнавание (№447)',
+    (tester) async {
+      await tester.pumpWidget(app(clock: () => 1000));
+      await tester.pumpAndSettle();
+      await showSetting(tester, find.byKey(const Key('vocab-dir-recall')));
+      await tester.tap(find.byKey(const Key('vocab-dir-recall')));
+      await tester.pumpAndSettle();
+      await showSetting(tester, find.byKey(const Key('vocab-bilingual')));
+      await tester.tap(find.byKey(const Key('vocab-bilingual')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('vocab-start')));
+      await tester.pumpAndSettle();
+      expectBilingualQuestion(tester);
+      // Ответ на родном языке; после него — автопереход к следующей карточке.
+      await answerRight(tester, () {});
+      expect(find.text('2/5'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'bilingual sound is routed by word language; IPA remains without sound',
@@ -1247,7 +1273,7 @@ void main() {
         await showSetting(tester, bilingual);
         await tester.tap(bilingual);
         await tester.pumpAndSettle();
-        await showSetting(tester, find.byKey(const Key('vocab-dir-typing')));
+        // Билингво фиксирует направление «узнавание»; выбор direction скрыт.
         await tester.pumpAndSettle();
         expect(
           tester.getRect(face),
