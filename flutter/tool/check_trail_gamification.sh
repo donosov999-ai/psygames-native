@@ -45,6 +45,7 @@ flutter test --reporter expanded \
   test/level_transition_test.dart \
   test/fractal_outcome_test.dart \
   test/sudoku_game_home_test.dart \
+  test/sudoku_trail_editor_test.dart \
   test/sudoku_resume_test.dart \
   test/spatial_rotation_trail_test.dart \
   test/spatial_tatham_trail_test.dart \

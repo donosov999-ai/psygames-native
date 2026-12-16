@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import '../../shell/trail/generator.dart';
+import '../../shell/trail/profile_schedule.dart';
+import '../../shell/trail/profile_schedule_store.dart';
 
 /// Positions 1–90 are the fixed tutorial and progression. Later positions can
 /// be reordered without changing the source board or guest level identifiers.
@@ -12,6 +14,7 @@ class SudokuTrailPlan {
       steps = List.unmodifiable(steps);
 
   static const sudoku = '/games/sudoku';
+  static const standaloneClassic = '/games/sudoku-classic';
   static const asset = 'assets/levels/sudoku-trail.json';
   static const fixedThrough = 90;
 
@@ -26,6 +29,7 @@ class SudokuTrailPlan {
   List<SudokuTrailStep> orderForProfile({
     required List<SudokuTrailStep> previousOrder,
     required int reached,
+    TrailProfileScheduleState? settings,
   }) {
     if (previousOrder.length < fixedThrough ||
         reached < 1 ||
@@ -45,11 +49,52 @@ class SudokuTrailPlan {
     if (used.length != pinned.length) {
       throw const FormatException('Duplicate previous Sudoku trail identity');
     }
-    return List.unmodifiable([
+    final catalog = [
       ...pinned,
       for (final step in steps)
         if (used.add(step.identity)) step,
-    ]);
+    ];
+    if (settings == null) return List.unmodifiable(catalog);
+    String gameOf(SudokuTrailStep step) =>
+        step.route == sudoku ? standaloneClassic : step.route;
+    final games = catalog.map(gameOf).toSet();
+    return TrailProfileSchedule.build(
+      catalog: catalog,
+      idOf: (step) => step.taskId,
+      gameOf: gameOf,
+      eligibleGames: games,
+      defaultGames: games,
+      selectedGames: settings.selectedGames,
+      protectedPrefix: pinned.map((step) => step.taskId).toList(),
+      levelsPerGame: settings.levelsPerGame,
+      defaultLevelsPerGame: null,
+    );
+  }
+
+  /// Add missing sibling routes at the end without shifting a shipped step.
+  /// The native adapters own their board and attempt; composition owns order.
+  SudokuTrailPlan withAdditionalSources(Map<String, int> routes) {
+    final sources = [
+      for (final entry in routes.entries)
+        [
+          for (var n = (accountedThrough[entry.key] ?? 0) + 1; n <= entry.value; n++)
+            SudokuTrailStep(entry.key, n),
+        ],
+    ];
+    for (final entry in routes.entries) {
+      if (entry.key == sudoku || !entry.key.startsWith('/games/') ||
+          entry.value < 1 || entry.value < (accountedThrough[entry.key] ?? 0)) {
+        throw FormatException('Invalid complementary Sudoku source: ${entry.key}');
+      }
+    }
+    if (sources.every((source) => source.isEmpty)) return this;
+    final added = TrailGenerator<SudokuTrailStep>(
+      idOf: (step) => step.taskId,
+      identityOf: (step) => step.toJson(),
+      blockSize: 1,
+      allocation: TrailAllocation.roundRobin,
+    ).generate(sources.where((source) => source.isNotEmpty).toList());
+    return SudokuTrailPlan._({...accountedThrough, ...routes}, [...steps, ...added]);
   }
 
   factory SudokuTrailPlan.decode(String contents) {

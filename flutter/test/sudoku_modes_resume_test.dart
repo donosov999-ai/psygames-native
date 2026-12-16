@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/sudoku/modes.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/games/sudoku/symbols.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 🔴 НЕЗАКОНЧЕННАЯ ПАРТИЯ РЕЖИМА ПОДНИМАЕТСЯ («Небоскрёбы», «Неравенства», «Киллер», «Свободно»;
@@ -30,9 +32,11 @@ void main() {
   const ladderSnapshot = '{"v":4,"savedAt":1,"state":{"mode":"levels"}}';
   String slot(SideMode m) => 'psygames_resume_sudoku_${sideModeName(m)}_nzt48';
 
-  Future<void> open(WidgetTester tester, SideMode mode) async {
+  Future<void> open(WidgetTester tester, SideMode? mode, {bool junior = false}) async {
     await tester.runAsync(() async {
-      await tester.pumpWidget(MaterialApp(home: SudokuScreen(key: UniqueKey(), state: state, mode: mode)));
+      await tester.pumpWidget(MaterialApp(home: SudokuScreen(
+        key: UniqueKey(), state: state, mode: mode, junior: junior,
+      )));
       for (var i = 0; i < 80; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -112,6 +116,43 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(Key('digit$v')));
     await tester.pump();
+  }
+
+  for (final (mode, style, junior) in [
+    (SideMode.free, 'free', false),
+    (null, 'junior', true),
+  ]) {
+    testWidgets('Sudoku $style trail uses its assigned level and resumes safely', (tester) async {
+      final task = '["/games/sudoku?mode=$style","regular",2]';
+      final personal = junior ? ladderSlot : slot(SideMode.free);
+      SharedPreferences.setMockInitialValues({personal: ladderSnapshot});
+      state = await SharedState.open();
+      GamePreset.set({'ladderGame': 'sudoku', 'ladderRun': style, 'lvl': '2', 'trailTask': task});
+      addTearDown(GamePreset.clear);
+      await open(tester, mode, junior: junior);
+      final guest = TrailCheckpoint.current(state, host: 'sudoku')!;
+      final snapshot = guest.read()!;
+      expect(snapshot['level'], 2);
+      expect(snapshot['mode'], style);
+      final rows = snapshot['puzzle'] as List;
+      final solved = snapshot['solution'] as List;
+      final blanks = [
+        for (final (r, row) in rows.indexed)
+          for (final (c, digit) in (row as List).indexed)
+            if (digit == 0) (r, c),
+      ];
+      final (r, c) = blanks.first;
+      final digit = solved[r][c] as int;
+      await put(tester, r, c, digit);
+      expect(valueAt(tester, r, c), digit);
+      await leave(tester);
+      await open(tester, mode, junior: junior);
+      expect(valueAt(tester, r, c), digit);
+      await tester.tap(find.byTooltip(L.t('btn_undo')));
+      await tester.pump();
+      expect(valueAt(tester, r, c), 0);
+      expect(state.get(personal), ladderSnapshot);
+    });
   }
 
   for (final mode in SideMode.values) {

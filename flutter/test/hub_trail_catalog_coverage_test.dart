@@ -10,6 +10,7 @@ import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
+import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
@@ -63,9 +64,12 @@ void main() {
       final manifests = <String, (String, Set<String>)>{
         '/games/sudoku-hub': (
           sudokuTrailCard.route,
-          SudokuTrailPlan.decode(File(SudokuTrailPlan.asset).readAsStringSync())
-              .steps
-              .map((step) => _game(step.route))
+          (await loadSudokuTrailPlan()).steps
+              .map(
+                (step) => step.route == SudokuTrailPlan.sudoku
+                    ? classicalSudokuCard.route
+                    : _game(step.route),
+              )
               .toSet(),
         ),
         '/games/spatial-hub': (
@@ -139,6 +143,7 @@ void main() {
         final routes = roster.routes.map(_game).toSet();
         final missing = routes.difference(published).toList()..sort();
         if (const {
+          '/games/sudoku-hub',
           '/games/search-hub',
           '/games/attention-conflict',
           '/games/relaxation-hub',
