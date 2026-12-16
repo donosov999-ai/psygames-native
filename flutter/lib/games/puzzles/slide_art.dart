@@ -165,16 +165,16 @@ class SlideArt {
       rail,
       Paint()
         ..shader = const LinearGradient(
-          colors: [Color(0xff8b949d), Color(0xff313942), Color(0xff68727d)],
+          colors: WarehousePuzzlePalette.rail,
         ).createShader(viewport),
     );
     for (final cell in cells) {
       final rect = cell.rect.deflate(tile * .012);
       final colors = cell.wall
-          ? const [Color(0xff59616b), Color(0xff282d33)]
+          ? WarehousePuzzlePalette.wall
           : cell.target || cell.gate
-          ? const [Color(0xff245336), Color(0xff10291d)]
-          : const [Color(0xff353940), Color(0xff23262c)];
+          ? WarehousePuzzlePalette.exit
+          : WarehousePuzzlePalette.floor;
       canvas.drawRect(
         rect,
         Paint()
@@ -186,7 +186,7 @@ class SlideArt {
       );
       if (cell.target || cell.gate) {
         final mark = Paint()
-          ..color = const Color(0xff92f199)
+          ..color = WarehousePuzzlePalette.exitMark
           ..strokeWidth = tile * .025;
         canvas.drawRect(
           rect.deflate(tile * .035),
@@ -254,12 +254,12 @@ class SlideArt {
     final main = role >= 6;
     final selected = role ~/ 3 % 2 == 1;
     final bounds = path.getBounds();
-    canvas.drawShadow(path, const Color(0xdd090909), tile * .045, false);
+    canvas.drawShadow(path, WarehousePuzzlePalette.shadow, tile * .045, false);
     canvas.save();
     canvas.clipPath(path);
     final colors = main
-        ? const [Color(0xff43a8df), Color(0xff0a497a)]
-        : const [Color(0xffe4ad65), Color(0xff915126)];
+        ? WarehousePuzzlePalette.container
+        : WarehousePuzzlePalette.crate;
     canvas.drawRect(
       bounds,
       Paint()
@@ -280,14 +280,14 @@ class SlideArt {
           Offset(x, bounds.top),
           Offset(x, bounds.bottom),
           Paint()
-            ..color = const Color(0x88092b48)
+            ..color = WarehousePuzzlePalette.containerGroove
             ..strokeWidth = tile * .034,
         );
         canvas.drawLine(
           Offset(x + tile * .018, bounds.top),
           Offset(x + tile * .018, bounds.bottom),
           Paint()
-            ..color = const Color(0x8871c8f1)
+            ..color = WarehousePuzzlePalette.containerGrooveLight
             ..strokeWidth = tile * .013,
         );
       }
@@ -309,7 +309,7 @@ class SlideArt {
       canvas.drawPath(
         symbol,
         Paint()
-          ..color = const Color(0xffeaf5fc)
+          ..color = WarehousePuzzlePalette.cargoSymbol
           ..style = PaintingStyle.stroke
           ..strokeWidth = tile * .032,
       );
@@ -322,14 +322,14 @@ class SlideArt {
           a,
           b,
           Paint()
-            ..color = const Color(0xff80512d)
+            ..color = WarehousePuzzlePalette.crateBrace
             ..strokeWidth = tile * .11,
         );
         canvas.drawLine(
           a,
           b,
           Paint()
-            ..color = const Color(0xffc58d51)
+            ..color = WarehousePuzzlePalette.crateBraceLight
             ..strokeWidth = tile * .083,
         );
       }
@@ -337,14 +337,14 @@ class SlideArt {
     canvas.drawPath(
       path,
       Paint()
-        ..color = main ? const Color(0xff123b50) : const Color(0xff654022)
+        ..color = main ? WarehousePuzzlePalette.containerEdge : WarehousePuzzlePalette.crateEdge
         ..style = PaintingStyle.stroke
         ..strokeWidth = tile * .13,
     );
     canvas.drawPath(
       path,
       Paint()
-        ..color = main ? const Color(0xff65b2d8) : const Color(0xffe5b77b)
+        ..color = main ? WarehousePuzzlePalette.containerEdgeLight : WarehousePuzzlePalette.crateEdgeLight
         ..style = PaintingStyle.stroke
         ..strokeWidth = tile * .066,
     );
@@ -359,12 +359,12 @@ class SlideArt {
       canvas.drawCircle(
         corner,
         tile * .038,
-        Paint()..color = const Color(0xff58442c),
+        Paint()..color = WarehousePuzzlePalette.boltShadow,
       );
       canvas.drawCircle(
         corner - Offset(0, tile * .009),
         tile * .026,
-        Paint()..color = const Color(0xffddd0b1),
+        Paint()..color = WarehousePuzzlePalette.bolt,
       );
     }
     canvas.restore();
@@ -372,7 +372,7 @@ class SlideArt {
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xffffcf67)
+          ..color = WarehousePuzzlePalette.selected
           ..style = PaintingStyle.stroke
           ..strokeWidth = tile * .04,
       );

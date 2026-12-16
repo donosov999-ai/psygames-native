@@ -2,6 +2,7 @@
 # From flutter/: a fast gate before the full widget suite.
 set -euo pipefail
 flutter test --reporter expanded \
+  test/design/hardcoded_colors_ratchet_test.dart \
   test/game_clock_discipline_test.dart \
   test/targets_grid_test.dart \
   test/targets_grid_screen_test.dart \
