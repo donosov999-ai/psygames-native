@@ -105,6 +105,10 @@ SpanCreditSource _creditFor(SpanTrailStep step) {
       'listening_span',
       'The scored word sequence and language are fixed separately from personal sessions',
     ),
+    'mnemonics' => (
+      'mnemonics',
+      'Fixed rows cannot be credited from the personal ladder shared by three modes',
+    ),
     'ospan' => (
       'ospan',
       'The trail fixes the equations and letters; ordinary rounds are random',

@@ -18,6 +18,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -39,6 +40,8 @@ import '../../shell/preset_cap.dart';
 import '../../shell/session_report.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../span_hub/trail_checkpoint.dart';
+import '../span_hub/trail_seed.dart';
 import 'lesson.dart';
 import 'model.dart';
 
@@ -69,6 +72,9 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late LevelLadder _ladder;
   late Random _random;
+  late final _trail = SpanTrailCheckpoint.capture(widget.state);
+  late final _seed = spanTrailSeed();
+  int _exampleIndex = 0;
   MnemonicsContent? _content;
   bool _booting = true;
 
@@ -131,6 +137,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
 
   @override
   void dispose() {
+    _saveTrail();
     _clock?.cancel();
     _feedbackTimer?.cancel();
     unawaited(_answerFeedback.dispose());
@@ -158,7 +165,9 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
       _aidVisible = _ladder.level <= 6;
     });
     // Шаг зарядки стартует сам и НЕ по уровню — как в вебе (`useAutostartWhenReady` → startGame()).
-    if (mounted && GamePreset.autostart) _start(byLevel: false);
+    if (mounted && GamePreset.autostart) {
+      _start(byLevel: _trail != null, restore: true);
+    }
   }
 
   void _runClock() {
@@ -193,7 +202,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     }
   }
 
-  void _start({required bool byLevel, int? count}) {
+  void _start({required bool byLevel, int? count, bool restore = false}) {
     final c = _content;
     if (c == null) return;
     _runToken++;
@@ -201,11 +210,17 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     _answerFeedback.clear();
     final level = _ladder.level;
     final preset = GamePreset.isPreset;
+    final saved = restore ? _trail?.read() : null;
+    if (!restore) _trail?.clear();
+    if (_trail != null) LessonUsed.reset();
     setState(() {
       _levelRun = byLevel && !preset;
       _runLevel = level;
       _errors = 0;
       _elapsedMs = 0;
+      _examples = _solved = _gapLeftMs = _exampleIndex = 0;
+      _example = null;
+      _shuffled = const [];
       _picked.clear();
       _feedback = null;
       _passed = false;
@@ -226,12 +241,73 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
         want = capPresetByLevel(want: want, atLevel: levelParams(level).itemCount, step: 2, atTop: level >= 11);
       }
       if (!_aidTouched) _aidVisible = level <= 6;
-      _items = dealRow(_mode == 'words' ? 'words' : 'numbers', want, c.wordsFor(_locale), _rnd);
+      final seed = _seed;
+      _items = dealRow(
+        _mode == 'words' ? 'words' : 'numbers', want, c.wordsFor(_locale),
+        seed == null ? _rnd : Random(seed).nextDouble,
+      );
       _question = null;
       _phase = MnemoPhase.memorize;
+      _restoreTrail(saved);
     });
+    _saveTrail();
     _runClock();
   }
+
+  String get _boardKey => jsonEncode([_mode, _locale, _runLevel, _items]);
+
+  void _saveTrail() {
+    if (_trail == null || (_phase != MnemoPhase.memorize &&
+        _phase != MnemoPhase.gap && _phase != MnemoPhase.check)) {
+      return;
+    }
+    _trail.write({
+      'board': _boardKey, 'phase': _phase.name,
+      'picked': _picked.toList(), 'errors': _errors, 'elapsed': _elapsedMs,
+      'gapLeft': _gapLeftMs, 'solved': _solved, 'exampleIndex': _exampleIndex,
+    });
+  }
+
+  void _restoreTrail(Map<String, Object?>? saved) {
+    if (saved == null || saved['board'] != _boardKey) return;
+    final phase = MnemoPhase.values.asNameMap()[saved['phase']];
+    if (phase != MnemoPhase.memorize && phase != MnemoPhase.check &&
+        phase != MnemoPhase.gap) {
+      return;
+    }
+    final entered = saved['picked'];
+    if (entered is! List || entered.length >= _items.length) return;
+    for (final (i, item) in entered.indexed) {
+      if (item != _items[i]) return;
+    }
+    int read(String key) => switch (saved[key]) {
+      final int value when value >= 0 => value,
+      _ => 0,
+    };
+    _phase = phase!;
+    _picked.addAll(entered.cast<String>());
+    _errors = read('errors');
+    _elapsedMs = read('elapsed');
+    if (saved['lesson'] == true) LessonUsed.mark();
+    if (phase == MnemoPhase.gap) {
+      final params = levelParams(_runLevel);
+      _examples = params.mathTrials;
+      _solved = read('solved').clamp(0, max(0, _examples - 1));
+      _gapLeftMs = read('gapLeft').clamp(0, (params.gapMs / 1000).ceil() * 1000);
+      _exampleIndex = read('exampleIndex');
+      if (_examples > 0) _example = _exampleAt();
+    } else if (phase == MnemoPhase.check) {
+      _shuffled = _answerOrder();
+    }
+  }
+
+  ({int a, int b, int answer, List<int> options}) _exampleAt() {
+    final seed = _seed;
+    return newExample(seed == null ? _rnd : Random(seed ^ (_exampleIndex + 257)).nextDouble);
+  }
+
+  List<String> _answerOrder() =>
+      [..._items]..shuffle(_seed == null ? _random : Random(_seed ^ 1231));
 
   void _startCheck() {
     final p = levelParams(_ladder.level);
@@ -239,10 +315,11 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
       setState(() {
         _examples = p.mathTrials;
         _solved = 0;
-        _example = newExample(_rnd);
+        _example = _exampleAt();
         _gapLeftMs = (p.gapMs / 1000).ceil() * 1000;
         _phase = MnemoPhase.gap;
       });
+      _saveTrail();
       return;
     }
     _beginCheck();
@@ -253,21 +330,24 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     if (e == null) return;
     unawaited(_answerFeedback.show('answer', v == e.answer ? 'answer' : null, right: v == e.answer));
     setState(() {
+      _exampleIndex++;
       if (v != e.answer) {
-        _example = newExample(_rnd);
+        _example = _exampleAt();
         return;
       }
       _solved += 1;
-      if (_solved < _examples) _example = newExample(_rnd);
+      if (_solved < _examples) _example = _exampleAt();
     });
     if (_solved >= _examples) _beginCheck();
+    _saveTrail();
   }
 
   void _beginCheck() {
     setState(() {
-      _shuffled = [..._items]..shuffle(_random);
+      _shuffled = _answerOrder();
       _phase = MnemoPhase.check;
     });
+    _saveTrail();
   }
 
   Future<void> _pick(String item) async {
@@ -276,11 +356,15 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
     if (item != expected) {
       unawaited(_answerFeedback.show('answer', null, right: false));
       setState(() => _errors += 1);
+      _saveTrail();
       return;
     }
     unawaited(_answerFeedback.show('answer', 'answer'));
     setState(() => _picked.add(item));
-    if (_picked.length < _items.length) return;
+    if (_picked.length < _items.length) {
+      _saveTrail();
+      return;
+    }
     final passed = _errors == 0;
     final score = _items.length - _errors;
     final seconds = (_elapsedMs / 1000).round() + _errors * mnemoPenaltySeconds;
@@ -334,6 +418,7 @@ class MnemonicsScreenState extends State<MnemonicsScreen> {
   }) async {
     final token = _runToken;
     _clock?.cancel();
+    _trail?.clear();
     setState(() {
       _passed = passed;
       _score = score;

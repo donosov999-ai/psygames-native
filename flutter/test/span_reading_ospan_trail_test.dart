@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/digit_span/screen.dart'
     show dsPersonalBestKey;
 import 'package:psygames_flutter/games/languages/fresh_pool.dart';
 import 'package:psygames_flutter/games/listening_span/screen.dart';
+import 'package:psygames_flutter/games/mnemonics/screen.dart';
 import 'package:psygames_flutter/games/reading_span/model.dart';
 import 'package:psygames_flutter/games/span_hub/trail_map.g.dart';
 import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
@@ -19,6 +20,8 @@ import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -85,6 +88,184 @@ Future<void> _wonAndWalked(WidgetTester t) async {
 
 void main() {
   setUpAll(() async => L.load('ru'));
+  testWidgets(
+    'Memory trail editor preserves an active round and switches to another game',
+    (t) async {
+      const game = '/games/mnemonics';
+      const ospan = '/games/ospan';
+      const listening = '/games/listening-span';
+      const personal = 'psygames_mnemonics_level_nzt48';
+      const host = 'span_grid_trail';
+      SharedPreferences.setMockInitialValues({
+        'psygames_active_profile': 'nzt48',
+        personal: '12',
+      });
+      final resolve = LevelTransition.resolve;
+      final effects = LevelResult.effects;
+      LevelResult.effects = true;
+      LevelTransition.resolve = (route) =>
+          HybridApp.native[HybridApp.routeOf(route)];
+      addTearDown(() {
+        LevelTransition.resolve = resolve;
+        LevelResult.effects = effects;
+        GamePreset.clear();
+      });
+      final state = await SharedState.open();
+      final schedule = TrailProfileScheduleStore(state, hub: host);
+      final navKey = GlobalKey<NavigatorState>();
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(navigatorKey: navKey, home: const Scaffold()),
+      );
+      final nav = navKey.currentState!;
+      final chosen = nav.push<HubCardTap>(
+        MaterialPageRoute(
+          builder: (_) => HybridApp.native['/games/span']!(state),
+        ),
+      );
+      const card = 'hub-card-/games/span-trail';
+      await _ready(t, card);
+      await t.pumpAndSettle();
+      final first = t.allWidgets.firstWhere(
+        (w) => (w.key?.toString() ?? '').contains('hub-card-'),
+      );
+      expect(first.key, const ValueKey(card));
+      await _tap(t, card);
+      await t.pumpAndSettle();
+      expect((await chosen)?.route, '/games/span-trail');
+      nav.push<void>(
+        MaterialPageRoute(builder: (_) => SpanTrailScreen(state: state)),
+      );
+      await _ready(t, 'hub-trail-settings');
+      await t.pumpAndSettle();
+
+      Future<void> select(
+        Set<String> enabled, {
+        int? every,
+        bool defaults = false,
+      }) async {
+        await _tap(t, 'hub-trail-settings');
+        await t.pumpAndSettle();
+        final options = t
+            .widgetList<CheckboxListTile>(
+              find.byType(CheckboxListTile, skipOffstage: false),
+            )
+            .toList();
+        if (defaults) {
+          expect(options, hasLength(9));
+          expect(options.every((row) => row.value == true), isTrue);
+          expect(
+            t
+                .widget<TextField>(
+                  find.byKey(const Key('trail-settings-cadence')),
+                )
+                .decoration!
+                .hintText,
+            '1',
+          );
+        }
+        for (final option in options) {
+          final id = (option.key! as ValueKey<String>).value.substring(
+            'trail-settings-game-'.length,
+          );
+          if (enabled.contains(id) && option.value == false) {
+            await t.ensureVisible(find.byKey(option.key!));
+            await t.tap(find.byKey(option.key!));
+            await t.pump();
+          }
+        }
+        for (final option in options) {
+          final id = (option.key! as ValueKey<String>).value.substring(
+            'trail-settings-game-'.length,
+          );
+          if (!enabled.contains(id) && option.value == true) {
+            await t.ensureVisible(find.byKey(option.key!));
+            await t.tap(find.byKey(option.key!));
+            await t.pump();
+          }
+        }
+        if (every != null) {
+          final count = find.byKey(const Key('trail-settings-cadence'));
+          if (count.evaluate().isEmpty) {
+            await t.scrollUntilVisible(
+              count,
+              -250,
+              scrollable: find
+                  .descendant(
+                    of: find.byType(BottomSheet),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
+          }
+          await t.ensureVisible(count);
+          await t.enterText(count, '$every');
+          await t.pump();
+        }
+        await _tap(t, 'trail-settings-apply');
+        await t.pumpAndSettle();
+      }
+
+      await select({game}, defaults: true);
+      expect(schedule.read('nzt48')?.selectedGames, {game});
+      await _launch(t);
+      await _ready(t, 'mnemonics-check');
+      const id = 'mnemonics/words/1';
+      expect(GamePreset.str(_task), id);
+      final original = t
+          .state<MnemonicsScreenState>(find.byType(MnemonicsScreen))
+          .items
+          .toList();
+      expect(original, hasLength(5));
+      await _tap(t, 'mnemonics-check');
+      await _tap(t, 'mnemonics-pick-${original.first}');
+      nav.pop();
+      await t.pumpAndSettle();
+      expect(schedule.read('nzt48')?.protectedPrefix, [id]);
+      await select({ospan, listening}, every: 2);
+      expect(schedule.read('nzt48')?.levelsPerGame, 2);
+      expect(schedule.read('nzt48')?.selectedGames, {ospan, listening});
+      await _launch(t);
+      await _ready(t, 'mnemonics-pick-${original.last}');
+      await t.pumpAndSettle();
+      expect(GamePreset.str(_task), id);
+      expect(
+        t.state<MnemonicsScreenState>(find.byType(MnemonicsScreen)).items,
+        original,
+      );
+      for (final word in original.skip(1)) {
+        await _tap(t, 'mnemonics-pick-$word');
+      }
+      await t.pump();
+      await _wonAndWalked(t);
+      expect(GamePreset.str(_task), 'ospan/main/1');
+      expect(state.get(personal), '12');
+      expect(schedule.read('nzt48')?.protectedPrefix, [id, 'ospan/main/1']);
+      expect(state.get('psygames_span_grid_trail_stars_nzt48'), '{"1":3}');
+      await _ready(t, 'равенство');
+      await t.pumpAndSettle();
+      final letters = <String>[];
+      for (var i = 0; i < 3; i++) {
+        await _tap(t, 'верно');
+        letters.add(t.widget<Text>(find.byKey(const Key('буква'))).data!);
+        await t.pump(const Duration(milliseconds: 1150));
+      }
+      await t.enterText(find.byKey(const Key('ввод')), letters.join());
+      await _tap(t, 'проверить');
+      await t.pump();
+      await _wonAndWalked(t);
+      expect(
+        GamePreset.str(_task),
+        'ospan/main/2',
+        reason:
+            'the user chose two rounds per game; Listening is also included',
+      );
+      nav.pop();
+      await t.pumpAndSettle();
+    },
+  );
   testWidgets('Listening Span resumes unheard words and selected tiles', (
     t,
   ) async {
@@ -172,7 +353,7 @@ void main() {
     }
     await t.pump(const Duration(milliseconds: 610));
     await _wonAndWalked(t);
-    expect(GamePreset.str(_task), 'listening-span/main/2');
+    expect(GamePreset.str(_task), 'mnemonics/words/1');
     expect(state.get(personal), '13');
     expect(state.get(lspanTargetLangKey), 'es');
     expect(state.get(seen), '["personal only"]');
@@ -268,7 +449,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 250));
       }
       await _wonAndWalked(t);
-      expect(GamePreset.str(_task), 'digit-span/all/2');
+      expect(GamePreset.str(_task), 'listening-span/main/1');
       expect(state.get(personal), '13');
       expect(state.get(dsPersonalBestKey), '9');
       expect(state.get(storage), isNull);
@@ -365,7 +546,7 @@ void main() {
       await _tap(t, 'rspan-check');
       await t.pump();
       await _wonAndWalked(t);
-      expect(GamePreset.str(_task), 'reading-span/main/2');
+      expect(GamePreset.str(_task), 'digit-span/all/1');
       expect(state.get('psygames_reading_span_level_nzt48'), '8');
       expect(state.get(seen), '["personal only"]');
       navKey.currentState!.pop();
@@ -412,7 +593,7 @@ void main() {
       await _tap(t, 'проверить');
       await t.pump();
       await _wonAndWalked(t);
-      expect(GamePreset.str(_task), 'ospan/main/2');
+      expect(GamePreset.str(_task), 'reading-span/main/1');
       expect(state.get('psygames_ospan_level_nzt48'), '8');
       navKey.currentState!.pop();
       await t.pumpAndSettle();

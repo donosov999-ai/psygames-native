@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../shell/game_shell.dart';
@@ -5,10 +7,17 @@ import '../../shell/hub_trail_setup.dart';
 import '../../shell/l10n.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
+import '../../shell/resume_store.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/hub_roster.dart';
+import '../../shell/trail/profile_schedule_controller.dart';
+import '../../shell/trail/profile_schedule_store.dart';
+import '../../shell/trail/settings_sheet.dart';
 import '../../shell/trail_step_preview.dart';
 import '../memory_matrix/screen.dart' show MatrixSetupPreview;
+import '../picture_pairs/model.dart' show pairsResumeVersion;
+import 'trail_checkpoint.dart';
 import 'trail_credit.dart';
 import 'trail_map.g.dart';
 import 'trail_sources.dart';
@@ -21,6 +30,20 @@ final _stepsById = {
     for (final step in group) step.id: step,
 };
 
+/// Match one checkbox per catalogue game, not per layout, delivery or seed.
+String spanTrailRosterRoute(SpanTrailStep step) {
+  final path = Uri.parse(step.route).path;
+  return path == '/games/quick-count' ? '/games/corsi' : path;
+}
+
+class _SpanLevelStore extends SharedLevelStore implements TrailJourneyStore {
+  _SpanLevelStore(super.state, {required super.profile, required this.next});
+  final int? Function(int from) next;
+
+  @override
+  int? nextJourneyPosition(int playedLevel) => next(playedLevel + 1);
+}
+
 class SpanTrailScreen extends StatefulWidget {
   const SpanTrailScreen({super.key, required this.state});
   final SharedState state;
@@ -31,15 +54,25 @@ class SpanTrailScreen extends StatefulWidget {
 
 class _SpanTrailScreenState extends State<SpanTrailScreen> {
   late final _profile = widget.state.activeProfile;
-  late final LevelLadder _ladder = LevelLadder(
+  late LevelLadder _ladder;
+  late final _store = _SpanLevelStore(
+    widget.state,
+    profile: _profile,
+    next: _nextPlayable,
+  );
+  TrailProfileScheduleController<SpanTrailStep>? _schedule;
+  List<SpanTrailStep> get _steps => _schedule?.route ?? spanTrailSteps;
+
+  LevelLadder _makeLadder() => LevelLadder(
     gameId: 'span_grid_trail',
-    store: SharedLevelStore(widget.state, profile: _profile),
-    maxLevel: spanTrailSteps.length + 1,
-    lastLevel: spanTrailSteps.length,
+    store: _store,
+    maxLevel: _steps.length + 1,
+    lastLevel: _steps.length,
   );
   Map<int, int> _stars = const {};
   bool _ready = false;
   bool _opening = false;
+  bool _editing = false;
 
   @override
   void initState() {
@@ -48,11 +81,54 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
   }
 
   Future<void> _load() async {
+    final roster = await HubTrailRoster.forHub(
+      state: widget.state,
+      hubRoute: '/games/span',
+      trailRoute: '/games/span-trail',
+      suiteIds: const {'suite_positions'},
+    );
+    final playable = spanTrailSteps.map(spanTrailRosterRoute).toSet();
+    if (roster.routes.containsAll(playable) &&
+        roster.uncoveredBy(playable).isEmpty) {
+      _schedule = TrailProfileScheduleController(
+        store: TrailProfileScheduleStore(widget.state, hub: spanCreditHub),
+        profile: _profile,
+        catalog: spanTrailSteps,
+        idOf: (step) => step.id,
+        gameOf: (step) => roster.gameOf(spanTrailRosterRoute(step))!,
+        games: roster.games,
+        defaultGames: roster.defaultGames,
+        legacyReached: () {
+          int saved(String key) =>
+              int.tryParse(
+                widget.state.get(
+                      'psygames_${spanCreditHub}_${key}_$_profile',
+                    ) ??
+                    '',
+              ) ??
+              0;
+          final stars = decodeLevelStars(
+            widget.state.get('psygames_${spanCreditHub}_stars_$_profile'),
+          );
+          final last = [
+            saved('level'),
+            saved('best'),
+            ...stars.keys,
+            for (final (index, step) in spanTrailSteps.indexed)
+              if (_hasAttempt(step.id)) index + 1,
+          ].reduce(math.max);
+          return spanTrailMap.take(last.clamp(0, spanTrailMap.length)).toList();
+        },
+      );
+    }
+    _ladder = _makeLadder();
     await _ladder.load();
     try {
       await recoverSpanTrailCredits(widget.state, _profile);
     } catch (error) {
-      debugPrint('[SpanTrail] Could not recover source credit: ${error.runtimeType}');
+      debugPrint(
+        '[SpanTrail] Could not recover source credit: ${error.runtimeType}',
+      );
     }
     final stars = await _readStars();
     if (!mounted) return;
@@ -62,27 +138,89 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
     });
   }
 
-  int get _next => (spanCreditProjection(
-    widget.state,
-    _profile,
-    fromIndex: _ladder.level - 1,
-  ).nextIndex ?? spanTrailSteps.length) + 1;
+  bool _hasAttempt(String id) =>
+      SpanTrailCheckpoint.has(widget.state, _profile, id) ||
+      (id.startsWith('picture-pairs/') &&
+          ResumeStore(
+                widget.state,
+                spanPairsResumeId(id),
+                pairsResumeVersion,
+                profile: _profile,
+              ).peek() !=
+              null);
+
+  int? _nextPlayable(int from) {
+    final steps = _steps;
+    final credited = spanCreditedTrailStars(widget.state, _profile);
+    for (var at = from - 1; at < steps.length; at++) {
+      final id = steps[at].id;
+      if (!credited.containsKey(id) || _hasAttempt(id)) return at + 1;
+    }
+    return null;
+  }
+
+  int get _next => _nextPlayable(_ladder.level) ?? _steps.length + 1;
 
   Future<Map<int, int>> _readStars() async {
     final saved = Map<int, int>.of(await _ladder.stars());
     final credit = spanCreditedTrailStars(widget.state, _profile);
-    for (final (index, step) in spanTrailSteps.indexed) {
+    for (final (index, step) in _steps.indexed) {
       final stars = credit[step.id] ?? 0;
       if (stars > (saved[index + 1] ?? 0)) saved[index + 1] = stars;
     }
     return saved;
   }
 
+  Future<void> _editSchedule() async {
+    final schedule = _schedule;
+    if (schedule == null ||
+        _opening ||
+        _editing ||
+        widget.state.activeProfile != _profile) {
+      return;
+    }
+    setState(() => _editing = true);
+    try {
+      final choice = await showTrailSettings(
+        context,
+        games: schedule.games,
+        defaultGames: schedule.defaultGames,
+        current: schedule.saved,
+        defaultLevelsPerGame: schedule.defaultLevelsPerGame,
+      );
+      if (choice == null ||
+          !mounted ||
+          widget.state.activeProfile != _profile) {
+        return;
+      }
+      if (await schedule.apply(choice) && mounted) {
+        _ladder = _makeLadder();
+        await _ladder.load();
+        final stars = await _readStars();
+        if (mounted) setState(() => _stars = stars);
+      }
+    } on StateError {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(L.t('retry'))));
+      }
+    } finally {
+      if (mounted) setState(() => _editing = false);
+    }
+  }
+
   Future<void> _open(int position) async {
-    if (_opening || widget.state.activeProfile != _profile) return;
+    if (_opening || _editing || widget.state.activeProfile != _profile) return;
     final replay = position < _ladder.level;
     setState(() => _opening = true);
     try {
+      if (_schedule case final schedule?) {
+        if (!await schedule.reach(_steps, position - 1) ||
+            !mounted ||
+            widget.state.activeProfile != _profile) {
+          return;
+        }
+      }
       if (position > _ladder.level && position == _next) {
         await _ladder.setLevel(position);
       } else {
@@ -92,9 +230,17 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
       while (mounted &&
           widget.state.activeProfile == _profile &&
           ModalRoute.of(context)?.isCurrent != false &&
-          played <= spanTrailSteps.length) {
+          played <= _steps.length) {
         if (!mounted) return;
-        final step = spanTrailSteps[played - 1];
+        final steps = _steps;
+        final step = steps[played - 1];
+        if (_schedule case final schedule?) {
+          if (!await schedule.reach(steps, played - 1) ||
+              !mounted ||
+              widget.state.activeProfile != _profile) {
+            return;
+          }
+        }
         final result = await LevelTransition.play(
           context,
           state: widget.state,
@@ -112,18 +258,38 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text(L.t('retry'))));
         }
+        if (!replay &&
+            (result == TransitOutcome.passed ||
+                result == TransitOutcome.passedAndPaused) &&
+            _ladder.level == played + 1 &&
+            _next <= _steps.length) {
+          if (_schedule case final schedule?) {
+            // A player can close the journey animation after winning. The
+            // newly reached task still belongs to this route and screen.
+            if (!await schedule.reach(_steps, _next - 1) ||
+                !mounted ||
+                widget.state.activeProfile != _profile) {
+              return;
+            }
+          }
+        }
         if (replay ||
             result != TransitOutcome.passed ||
             _ladder.level != played + 1) {
           break;
         }
         played = _next;
-        if (played <= spanTrailSteps.length && played > _ladder.level) {
+        if (played <= _steps.length && played > _ladder.level) {
           await _ladder.setLevel(played);
         }
       }
       final stars = await _readStars();
       if (mounted) setState(() => _stars = stars);
+    } on StateError {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(L.t('retry'))));
+      }
     } finally {
       _ladder.activateForCurrentScreen();
       if (mounted) setState(() => _opening = false);
@@ -144,14 +310,15 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
     return HubTrailSetup(
       title: title,
       startKey: const Key('span-trail-start'),
-      last: spanTrailSteps.length,
-      current: next <= spanTrailSteps.length ? next : null,
+      last: _steps.length,
+      current: next <= _steps.length ? next : null,
       stars: _stars,
-      busy: _opening,
+      busy: _opening || _editing,
+      onTrailSettings: _schedule == null ? null : _editSchedule,
       canReplayAt: (step) => step <= _ladder.best,
       onStart: _open,
       previewAt: (number) {
-        final step = spanTrailSteps[number - 1];
+        final step = _steps[number - 1];
         final route = Uri.parse(step.route);
         return TrailStepPreview(
           taskId: step.id,

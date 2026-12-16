@@ -4,6 +4,7 @@ import '../memory_matrix/model.dart'
 import '../corsi/model.dart' show corsiTrailLevels;
 import '../digit_span/trail_levels.dart';
 import '../listening_span/trail_levels.dart';
+import '../mnemonics/model.dart' show mnemonicsSequenceLevels;
 import '../quick_count/model.dart' show quickCountTrailLevels;
 import '../spatial_span/model.dart' show spatialSpanTrailLevels;
 import '../n_back/model.dart' show nBackTrailLevels;
@@ -106,6 +107,14 @@ Map<String, List<SpanTrailStep>> spanTrailSources() => {
     for (var level = 1; level <= ospanShapedLevels; level++)
       SpanTrailStep('ospan/main/$level', '/games/ospan?spanTrail=1', level, 'ospan', null),
   ],
+  for (final mode in const ['words', 'numbers'])
+    'mnemonics/$mode': [
+      for (var level = 1; level <= mnemonicsSequenceLevels; level++)
+        SpanTrailStep(
+          'mnemonics/$mode/$level', '/games/mnemonics?spanTrail=1&mode=$mode',
+          level, 'mnemonics', mode == 'words' ? 'label_words' : 'catVocab_numbers',
+        ),
+    ],
 };
 
 List<String> planSpanTrail(

@@ -24,13 +24,21 @@ class SpanTrailCheckpoint {
         id.length > 200) {
       return null;
     }
-    final key = base64Url.encode(utf8.encode(id)).replaceAll('=', '');
+    final profile = state.activeProfile;
     return SpanTrailCheckpoint._(
       state,
-      state.activeProfile,
-      ResumeStore(state, 'span_timed_$key', 1),
+      profile,
+      _resumeSlot(state, profile, id),
     );
   }
+
+  static ResumeStore _resumeSlot(SharedState state, String profile, String id) {
+    final key = base64Url.encode(utf8.encode(id)).replaceAll('=', '');
+    return ResumeStore(state, 'span_timed_$key', 1, profile: profile);
+  }
+
+  static bool has(SharedState state, String profile, String id) =>
+      _resumeSlot(state, profile, id).peek() != null;
 
   bool get _active => _state.activeProfile == _profile;
 

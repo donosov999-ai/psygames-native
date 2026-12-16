@@ -809,6 +809,156 @@
       "id": "listening-span/main/12",
       "route": "/games/listening-span?spanTrail=1&targetLang=en",
       "gameLevel": 12
+    },
+    {
+      "id": "mnemonics/words/1",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 1
+    },
+    {
+      "id": "mnemonics/words/2",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 2
+    },
+    {
+      "id": "mnemonics/words/3",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 3
+    },
+    {
+      "id": "mnemonics/numbers/1",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 1
+    },
+    {
+      "id": "mnemonics/numbers/2",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 2
+    },
+    {
+      "id": "mnemonics/numbers/3",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 3
+    },
+    {
+      "id": "mnemonics/words/4",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 4
+    },
+    {
+      "id": "mnemonics/words/5",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 5
+    },
+    {
+      "id": "mnemonics/words/6",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 6
+    },
+    {
+      "id": "mnemonics/numbers/4",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 4
+    },
+    {
+      "id": "mnemonics/numbers/5",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 5
+    },
+    {
+      "id": "mnemonics/numbers/6",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 6
+    },
+    {
+      "id": "mnemonics/words/7",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 7
+    },
+    {
+      "id": "mnemonics/words/8",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 8
+    },
+    {
+      "id": "mnemonics/words/9",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 9
+    },
+    {
+      "id": "mnemonics/numbers/7",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 7
+    },
+    {
+      "id": "mnemonics/numbers/8",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 8
+    },
+    {
+      "id": "mnemonics/numbers/9",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 9
+    },
+    {
+      "id": "mnemonics/words/10",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 10
+    },
+    {
+      "id": "mnemonics/words/11",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 11
+    },
+    {
+      "id": "mnemonics/words/12",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 12
+    },
+    {
+      "id": "mnemonics/numbers/10",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 10
+    },
+    {
+      "id": "mnemonics/numbers/11",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 11
+    },
+    {
+      "id": "mnemonics/numbers/12",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 12
+    },
+    {
+      "id": "mnemonics/words/13",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 13
+    },
+    {
+      "id": "mnemonics/words/14",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 14
+    },
+    {
+      "id": "mnemonics/words/15",
+      "route": "/games/mnemonics?spanTrail=1&mode=words",
+      "gameLevel": 15
+    },
+    {
+      "id": "mnemonics/numbers/13",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 13
+    },
+    {
+      "id": "mnemonics/numbers/14",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 14
+    },
+    {
+      "id": "mnemonics/numbers/15",
+      "route": "/games/mnemonics?spanTrail=1&mode=numbers",
+      "gameLevel": 15
     }
   ]
 }
