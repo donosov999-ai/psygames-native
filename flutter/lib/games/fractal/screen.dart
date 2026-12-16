@@ -12,6 +12,7 @@ import '../../shell/hybrid_app.dart' show HybridApp;
 import '../../shell/level_ladder.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_checkpoint.dart';
 import '../../shell/l10n.dart';
 import '../../shell/setup_scroll.dart';
 import '../sudoku/family_flow.dart';
@@ -74,6 +75,7 @@ class FractalScreen extends StatefulWidget {
 
 class _FractalScreenState extends State<FractalScreen> {
   late LevelLadder _ladder;
+  late final TrailCheckpoint? _trail;
   FractalLevels? _levels;
   FractalPuzzle? _puzzle;
   FractalPlayState? _play;
@@ -153,6 +155,7 @@ class _FractalScreenState extends State<FractalScreen> {
   void initState() {
     super.initState();
     _owned = isSudokuFamilyOwned;
+    _trail = TrailCheckpoint.current(widget.state, host: 'sudoku');
     _sessionLaunch = SessionLaunch.capture();
     _ladder = LevelLadder(
       gameId: 'sudoku_fractal',
@@ -172,12 +175,15 @@ class _FractalScreenState extends State<FractalScreen> {
   }
 
   Future<void> _resumeOrDeal() async {
-    final saved = _owned || _replayLevel != null
+    final saved = _trail != null
+        ? _trail.read()
+        : _owned || _replayLevel != null
         ? null : await _resume.load(preserveInvalid: widget.showLevelSetup);
     if (!mounted) return;
     final resumed = saved == null ? null : fractalFromSnapshot(saved);
     if (resumed != null && resumed.level == _ladder.level) {
       _apply(resumed);
+      if (_trail != null) _applyTrailView(saved!, resumed);
       if (saved?['lessonUsed'] == true) LessonUsed.mark();
       return;
     }
@@ -220,14 +226,14 @@ class _FractalScreenState extends State<FractalScreen> {
 
   /// Записать (или стереть, если партия выиграна). Без ожидания — экран не ждёт диска.
   void _persist() {
-    if (_owned || _replayLevel != null) return;
+    if ((_owned && _trail == null) || _replayLevel != null) return;
     final f = _puzzle, p = _play;
     if (f == null || p == null) return;
     if (_won || _reviewOver) {
-      unawaited(_resume.clear());
+      unawaited(_trail?.clear() ?? _resume.clear());
       return;
     }
-    unawaited(_resume.save({
+    final snapshot = {
       ...fractalSnapshot(
         level: _ladder.level,
         puzzle: f,
@@ -240,7 +246,54 @@ class _FractalScreenState extends State<FractalScreen> {
         solverUsed: _surrendered,
       ),
       if (LessonUsed.inRound) 'lessonUsed': true,
-    }));
+      if (_trail != null) ...{
+        'openChild': _openChild,
+        'timeline': [
+          for (final step in _history)
+            if (step.kind == _StepKind.digit)
+              'digit'
+            else
+              [
+                step.kind.name, step.grid, step.r, step.c, step.was,
+                if (step.twin case final twin?) [twin.grid, twin.r, twin.c, twin.was],
+              ],
+        ],
+      },
+    };
+    unawaited(_trail?.save(snapshot) ?? _resume.save(snapshot));
+  }
+
+  void _applyTrailView(Map<String, Object?> saved, FractalResumed resumed) {
+    final child = saved['openChild'];
+    if (child is int && child >= 0 && child < 9) _openChild = child;
+    final timeline = saved['timeline'];
+    if (timeline is! List) return;
+    var nextDigit = 0;
+    final restored = <_Step>[];
+    bool validNote(Object? grid, Object? r, Object? c, Object? value) =>
+        grid is int && grid >= 0 && grid < 10 &&
+        r is int && r >= 0 && r < 9 && c is int && c >= 0 && c < 9 &&
+        value is int && value >= 0 && value <= 1023;
+    for (final raw in timeline) {
+      if (raw == 'digit' && nextDigit < resumed.moves.length) {
+        restored.add(_Step.digit(resumed.moves[nextDigit++]));
+      } else if (raw case [final String kind, final int g, final int r, final int c, final int was, ...final tail]
+          when const {'mark', 'color'}.contains(kind) && validNote(g, r, c, was)) {
+        ({int grid, int r, int c, int was})? twin;
+        if (tail case [[final int tg, final int tr, final int tc, final int tv]]
+            when validNote(tg, tr, tc, tv)) {
+          twin = (grid: tg, r: tr, c: tc, was: tv);
+        }
+        restored.add(_Step.note(_StepKind.values.byName(kind), g, r, c, was, twin: twin));
+      } else {
+        return;
+      }
+    }
+    if (nextDigit == resumed.moves.length) {
+      _history
+        ..clear()
+        ..addAll(restored);
+    }
   }
 
   /// Поднять партию: доска, пометки, цвет и лента цифр — те же; время — с накопленного.

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/fractal/screen.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_checkpoint.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// ПАРТИЯ ВО ФРАКТАЛ ИГРАЕТСЯ НАЖАТИЯМИ.
@@ -29,7 +31,10 @@ void main() {
       for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        if (find.byKey(const Key('tile0')).evaluate().isNotEmpty) break;
+        if (find.byKey(const Key('tile0')).evaluate().isNotEmpty ||
+            find.byKey(const Key('cell_0_0')).evaluate().isNotEmpty) {
+          break;
+        }
       }
     });
     await tester.pump();
@@ -58,6 +63,42 @@ void main() {
       expect(find.byKey(Key('tile$i')), findsOneWidget, reason: 'tile $i');
     }
     expect(find.text('0/9'), findsOneWidget, reason: 'открытых сеток на старте нет');
+  });
+
+  testWidgets('Fractal trail restores the open child and both kinds of Undo', (tester) async {
+    const task = '["/games/sudoku-fractal","regular",6]';
+    const other = 'psygames_resume_sudoku_fractal_nzt48';
+    await state.set(other, '{"kept":"personal"}');
+    GamePreset.set({'ladderGame': 'sudoku', 'ladderRun': 'fractal', 'lvl': '6', 'trailTask': task});
+    addTearDown(GamePreset.clear);
+    await boot(tester);
+    await tap(tester, find.byKey(const Key('tile0')));
+    final blanks = [
+      for (var r = 0; r < 9; r++)
+        for (var c = 0; c < 9; c++)
+          if (digitAt(tester, 'cell_', r, c) == 0) (r, c),
+    ];
+    final (r, c) = blanks.first;
+    final (nr, nc) = blanks[1];
+    await tap(tester, find.byKey(Key('cell_${r}_$c')));
+    await tap(tester, find.byKey(const Key('digit5')));
+    expect(digitAt(tester, 'cell_', r, c), 5);
+    await tap(tester, find.byKey(Key('cell_${nr}_$nc')));
+    await tap(tester, find.byKey(const Key('pencil')));
+    await tap(tester, find.byKey(const Key('digit7')));
+    final trail = TrailCheckpoint.current(state, host: 'sudoku')!;
+    final timeline = trail.read()!['timeline'] as List;
+    expect(timeline.first, 'digit');
+    expect((timeline.last as List).first, 'mark');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await boot(tester);
+    expect(digitAt(tester, 'cell_', r, c), 5);
+    await tap(tester, find.byTooltip('Отменить'));
+    expect(trail.read()!['timeline'], ['digit']);
+    expect(digitAt(tester, 'cell_', r, c), 5);
+    await tap(tester, find.byTooltip('Отменить'));
+    expect(digitAt(tester, 'cell_', r, c), 0);
+    expect(state.get(other), '{"kept":"personal"}');
   });
 
   /// 🔴 ОТЗЫВ af047c78 «Как выйти на уровень обратно»: дверь наверх объявлена явно и
