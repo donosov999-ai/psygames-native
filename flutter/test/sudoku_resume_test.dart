@@ -27,7 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// проигрыш стирает снимок; чужая дорога не поднимает партию.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const key = 'psygames_resume_sudoku_nzt48';
+  const key = 'psygames_resume_sudoku___shared__';
   late SharedState state;
 
   setUpAll(() async {
@@ -98,8 +98,8 @@ void main() {
   Map<String, Object?> stored() => ((jsonDecode(state.get(key)!) as Map)['state'] as Map).cast<String, Object?>();
 
   testWidgets('the new trail resumes the old board and pencil mark at level 157', (tester) async {
-    const levelKey = 'psygames_sudoku_level_nzt48';
-    const starsKey = 'psygames_sudoku_stars_nzt48';
+    const levelKey = 'psygames_sudoku_level___shared__';
+    const starsKey = 'psygames_sudoku_stars___shared__';
     await boot(tester, {levelKey: '157', starsKey: '{"156":2}'});
     // Animal clues render as symbols, not as digit Text widgets.
     final grid = sudokuFromSnapshot(stored())!.grid;
@@ -141,8 +141,8 @@ void main() {
     final order = jsonEncode(plan.steps.map((step) => step.toJson()).toList());
     await boot(tester, {
       sudokuTrailOrderKey('nzt48'): order,
-      'psygames_sudoku_level_nzt48': '$position',
-      'psygames_cats_level_nzt48': '5',
+      'psygames_sudoku_level___shared__': '$position',
+      'psygames_cats_level___shared__': '5',
     }, useTrail: true);
     expect(find.byKey(const Key('ladderstep-card')), findsOneWidget);
     await tester.tap(find.byKey(const Key('ladderstep-go')));
@@ -160,8 +160,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 40));
     }
     expect(find.byKey(journey), findsOneWidget);
-    expect(state.get('psygames_sudoku_level_nzt48'), '${position + 1}');
-    expect(state.get('psygames_cats_level_nzt48'), '5');
+    expect(state.get('psygames_sudoku_level___shared__'), '${position + 1}');
+    expect(state.get('psygames_cats_level___shared__'), '5');
     for (var i = 0; i < 100 && find.byKey(journey).evaluate().isNotEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 40));
     }
@@ -198,7 +198,7 @@ void main() {
             sudokuTrailOrderKey('nzt48'): jsonEncode(
               plan.steps.map((step) => step.toJson()).toList(),
             ),
-            'psygames_sudoku_level_nzt48': '${plan.steps.length}',
+            'psygames_sudoku_level___shared__': '${plan.steps.length}',
           },
           useTrail: true,
           prepare: includeNewGames ? null : (state) async {
@@ -231,14 +231,14 @@ void main() {
           includeNewGames ? findsOneWidget : findsNothing,
         );
         expect(
-          state.get('psygames_sudoku_level_nzt48'), '${plan.steps.length + 1}',
+          state.get('psygames_sudoku_level___shared__'), '${plan.steps.length + 1}',
         );
       },
     );
   }
 
   testWidgets('🔴 цифра и пометка → уход → вход: обе на месте, отмена работает; снимок v4 лестницы', (tester) async {
-    await boot(tester, {'psygames_sudoku_level_nzt48': '5'});
+    await boot(tester, {'psygames_sudoku_level___shared__': '5'});
     final d = firstEmpty(tester, 9);
     await tap(tester, find.byKey(Key('cell_${d.r}_${d.c}')));
     await tap(tester, find.byKey(const Key('digit5')));
@@ -262,7 +262,7 @@ void main() {
   });
 
   testWidgets('🔴 поля снимка — ровно поля SudokuResume веба (app/games/sudoku.tsx)', (tester) async {
-    await boot(tester, {'psygames_sudoku_level_nzt48': '50'});
+    await boot(tester, {'psygames_sudoku_level___shared__': '50'});
     await leave(tester);
     final web = File('../frontend/app/games/sudoku.tsx').readAsStringSync();
     final body = RegExp(r'interface SudokuResume \{([\s\S]*?)\n\}').firstMatch(web)!.group(1)!
@@ -313,7 +313,7 @@ void main() {
   });
 
   testWidgets('🔴 проигрыш стирает снимок', (tester) async {
-    await boot(tester, {'psygames_sudoku_level_nzt48': '5'});
+    await boot(tester, {'psygames_sudoku_level___shared__': '5'});
     expect(state.get(key), isNotNull, reason: 'свежая доска сразу ложится снимком');
     final hud = find.byWidgetPredicate((w) => w is Text && RegExp(r'^0/\d+$').hasMatch(w.data ?? ''));
     final limit = int.parse(tester.widget<Text>(hud).data!.split('/').last);
@@ -332,7 +332,7 @@ void main() {
   });
 
   testWidgets('🔴 снимок другой дороги не поднимается и не перезаписывается', (tester) async {
-    await boot(tester, {'psygames_sudoku_level_nzt48': '5'});
+    await boot(tester, {'psygames_sudoku_level___shared__': '5'});
     final d = firstEmpty(tester, 9);
     await tap(tester, find.byKey(Key('cell_${d.r}_${d.c}')));
     await tap(tester, find.byKey(const Key('digit5')));
@@ -340,7 +340,7 @@ void main() {
     final normal = state.get(key);
     await state.set(sudokuRoadKey('nzt48'), 'easy');
     await reboot(tester);
-    final easy = state.get('psygames_resume_sudoku_road_easy_nzt48');
+    final easy = state.get('psygames_resume_sudoku_road_easy___shared__');
     expect(easy, isNotNull);
     expect((jsonDecode(easy!) as Map)['state']['road'], 'easy');
     expect(state.get(key), normal, reason: 'доска обычной дороги остаётся');
@@ -348,7 +348,7 @@ void main() {
 
   testWidgets('выход с лестницы обещает сохранение', (tester) async {
     await tester.runAsync(() async {
-      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level_nzt48': '5'});
+      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level___shared__': '5'});
       state = await SharedState.open();
       await tester.pumpWidget(MaterialApp(
         home: Builder(

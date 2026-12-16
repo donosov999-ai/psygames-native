@@ -26,8 +26,8 @@ void main() {
       const level = 13;
       const route = '/games/cpt';
       const profile = 'cpt-trail';
-      const personal = 'psygames_cpt_level_$profile';
-      const host = 'psygames_attention_trail_level_$profile';
+      const personal = 'psygames_cpt_level___shared__';
+      const host = 'psygames_attention_trail_level___shared__';
       GamePreset.clear();
       LevelRules.debugSetTable({});
       final oldDelay = LevelTransition.closeDelay;
