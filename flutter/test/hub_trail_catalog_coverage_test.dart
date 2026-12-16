@@ -51,7 +51,7 @@ Set<String> _fromAsset(String file) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
-    'report exact hub membership gaps; enforce coverage on enabled editors',
+    'every hub has a trail task for each of its included game routes',
     () async {
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
@@ -61,8 +61,10 @@ void main() {
       final wordCourse = (await LanguageTrailCourse.load()).stages
           .map((stage) => '/games/${stage.mode.id}')
           .toSet();
-      final words = {...wordCourse,
-        for (final step in await additionalWordGames()) _game(step.preview!.route),
+      final words = {
+        ...wordCourse,
+        for (final step in await additionalWordGames())
+          _game(step.preview!.route),
       };
       final hearing = await _authored(HubTrailKind.hearing);
       final manifests = <String, (String, Set<String>)>{
@@ -146,23 +148,7 @@ void main() {
         );
         final routes = roster.routes.map(_game).toSet();
         final missing = routes.difference(published).toList()..sort();
-        if (const {
-          '/games/sudoku-hub',
-          '/games/search-hub',
-          '/games/attention-conflict',
-          '/games/relaxation-hub',
-          '/games/spatial-hub',
-          '/games/counting-hub',
-          '/games/chess-hub',
-          '/games/mnemonics-hub',
-          '/games/sorting-hub',
-          '/games/hearing-hub',
-          '/games/span',
-          '/games/words-hub',
-          '/games/languages-hub',
-        }.contains(hub)) {
-          expect(missing, isEmpty, reason: hub);
-        }
+        expect(missing, isEmpty, reason: hub);
         // Optional readback for integration planning, without treating an
         // authored catalogue row as proof of a guest screen or a real result.
         if (const bool.fromEnvironment('PSYGAMES_PRINT_TRAIL_COVERAGE')) {
