@@ -1,16 +1,25 @@
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/animal_queue/screen.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/cake_sort/board.dart';
 import 'package:psygames_flutter/games/goods_sort/board.dart';
 import 'package:psygames_flutter/games/goods_sort/screen.dart';
+import 'package:psygames_flutter/games/hanoi/board.dart';
+import 'package:psygames_flutter/games/hanoi/puzzle.dart';
+import 'package:psygames_flutter/games/kids_sort/input_preference.dart';
+import 'package:psygames_flutter/games/kids_sort/model.dart';
+import 'package:psygames_flutter/games/puzzles/engine.dart';
+import 'package:psygames_flutter/games/puzzles/frame.dart';
+import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/sort_tubes/board.dart';
 import 'package:psygames_flutter/games/sort_tubes/level_bank.dart';
 import 'package:psygames_flutter/games/sort_tubes/model.dart';
@@ -30,11 +39,16 @@ import 'package:psygames_flutter/shell/level_ladder.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
+import 'package:psygames_flutter/shell/resume_store.dart';
 import 'package:psygames_flutter/shell/session_report.dart';
 import 'package:psygames_flutter/shell/shared_level_store.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail_checkpoint.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'design/tatham_independent_win_audit_test.dart' show sortingPuzzleTaps;
+import 'support/game_clock_fake.dart';
 
 const _hostId = 'sorting_transit_test';
 const _open = Key('sorting-test-open');
@@ -374,7 +388,9 @@ void main() {
         'ball-sort/1': 3,
       });
       expect(await store.readInt('ball_sort.level'), isNull);
-      await t.pumpAndSettle();
+      // The next route now boots Cake; the credit check need not wait for a
+      // separate game's async asset loading under this test's fake clock.
+      await t.pumpWidget(const SizedBox.shrink());
     },
   );
 
@@ -496,6 +512,12 @@ void main() {
         const kind = HubTrailKind.sorting;
         final profile = state.activeProfile;
         LevelResult.effects = true;
+        await TrailProfileScheduleStore(state, hub: kind.host).save(
+          profile,
+          TrailProfileScheduleState(selectedGames: [
+            '/games/goods-sort', '/games/water-sort', '/games/ball-sort',
+          ]),
+        );
         if (returning) {
           await store.writeInt('goods_sort.level', 22);
           await store.writeStars('goods_sort', {21: 2});
@@ -669,7 +691,10 @@ void main() {
             jsonEncode(before),
           );
           await openPinnedCard();
-          expect(t.widget<LevelSetupTrail>(setup).current, index + 1);
+          final filtered = steps.take(index).where((task) =>
+              const {'/games/goods-sort', '/games/water-sort', '/games/ball-sort'}
+                  .contains(task.route));
+          expect(t.widget<LevelSetupTrail>(setup).current, filtered.length + 1);
           await t.tap(start);
           await t.pump();
           await _ready(t, goods, taskId: 'goods-sort/16');
@@ -745,6 +770,9 @@ void main() {
     'Cake keeps its win; London Tower retries then advances the sorting trail',
     (t) async {
       const kind = HubTrailKind.sorting;
+      final previousResolver = LevelTransition.resolve;
+      LevelTransition.resolve = (route) => HybridApp.native[HybridApp.routeOf(route)];
+      addTearDown(() => LevelTransition.resolve = previousResolver);
       final profile = state.activeProfile;
       final index = steps.indexWhere((task) => task.taskId == 'cake-sort/1');
       expect(steps[index + 1].taskId, 'tower-london/1');
@@ -856,11 +884,194 @@ void main() {
       await playTower();
       expect(outcome, findsOneWidget);
       await t.pump(LevelTransition.closeDelay);
-      await _ready(t, table, taskId: 'cake-sort/2');
+      final next = find.byType(TubesField);
+      await _ready(t, next, taskId: 'sorting-native/v1/nut-sort/1');
+      expect(t.widget<TubesField>(next).skin, TubeSkin.nuts);
       expect(
         AuthoredTrailProgress.read(state, profile, kind.host)['tower-london/1'],
         3,
       );
     },
   );
+
+  for (final (route, mode, personal) in [
+    ('/games/nut-sort', '', 'nut_sort'),
+    ('/games/pizza-sort', '', 'pizza_sort'),
+    ('/games/hanoi', '', 'hanoi'),
+    ('/games/animal-queue', '', 'animal_queue'),
+    ('/games/kids-sort', '', 'kids_sort'),
+    ('/games/puzzles?mode=Flood', 'Flood', 'puzzles_flood'),
+    ('/games/puzzles?mode=Same%20Game', 'Same Game', 'puzzles_samegame'),
+  ]) {
+    testWidgets('expanded Sorting resumes and scores $route', (t) async {
+      const kind = HubTrailKind.sorting;
+      final profile = state.activeProfile;
+      final resolve = LevelTransition.resolve;
+      LevelTransition.resolve = (address) => HybridApp.native[HybridApp.routeOf(address)];
+      addTearDown(() => LevelTransition.resolve = resolve);
+      useFakeGameClock(t);
+      LevelResult.effects = true;
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      List<Offset> nativeTaps = const [];
+      if (mode.isNotEmpty) {
+        final lib = File('build/tatham/${TathamEngine.libraryName}').absolute.path;
+        if (!File(lib).existsSync()) {
+          final build = await t.runAsync(() => Process.run('bash', ['tool/build_tatham.sh']));
+          expect(build!.exitCode, 0, reason: '${build.stdout}\n${build.stderr}');
+        }
+        TathamEngine.debugLibraryPath = lib;
+        addTearDown(() => TathamEngine.debugLibraryPath = null);
+        // The native bridge is a singleton. Prepare the oracle before the
+        // guest owns it, never while the player's guest is open.
+        final oracle = TathamEngine.open(lib);
+        final params = mode == 'Flood' ? '12x12c3m0' : '5x5c3s2';
+        expect(oracle.start(oracle.indexOf(mode), params, 20261011), isTrue);
+        nativeTaps = sortingPuzzleTaps(mode, PuzzleFrame.parse(oracle.draw()));
+      }
+      await TrailProfileScheduleStore(state, hub: kind.host).save(
+        profile, TrailProfileScheduleState(selectedGames: [route]),
+      );
+      await state.set(kidsInputKey(state), 'tap');
+      final catalog = (await t.runAsync(kind.load))!;
+      expect(catalog.take(steps.length).map((step) => step.id), steps.map((step) => step.taskId));
+      final task = catalog.firstWhere((step) => step.preview!.route == route);
+      final checkpoint = TrailCheckpoint.forTask(
+        state, profile: profile, host: kind.host, id: task.id,
+      );
+      final nav = GlobalKey<NavigatorState>();
+      await t.pumpWidget(MaterialApp(navigatorKey: nav, home: kind.screen(state)));
+      final start = find.byKey(const Key('authored-trail-start'));
+      final field = switch (personal) {
+        'nut_sort' => find.byType(TubesField),
+        'pizza_sort' => find.byType(CakeTable),
+        'hanoi' => find.byType(HanoiBoard),
+        'animal_queue' => find.byType(AnimalQueueBoard),
+        'kids_sort' => find.byKey(const Key('ks-card')),
+        _ => find.byKey(const Key('board')),
+      };
+      Future<void> enter() async {
+        await _waitForResult(t, start);
+        await t.tap(start);
+        await t.pump();
+        await _ready(t, field, taskId: task.id);
+      }
+      Future<void> resume() async {
+        nav.currentState!.pop();
+        await t.pumpAndSettle();
+        await enter();
+      }
+      await enter();
+
+      switch (personal) {
+        case 'nut_sort':
+          final startBoard = t.widget<TubesField>(field);
+          expect(startBoard.skin, TubeSkin.nuts);
+          final moves = _solution(startBoard.field);
+          for (final (index, move) in moves.indexed) {
+            await _tap(t, 'tube-${move.from}', 'tube-${move.to}');
+            if (index == 0) {
+              await t.pump(const Duration(milliseconds: 500));
+              final actual = t.widget<TubesField>(field).field.fieldKey();
+              expect(actual, isNot(startBoard.field.fieldKey()));
+              await resume();
+              expect(t.widget<TubesField>(field).field.fieldKey(), actual);
+            }
+          }
+        case 'pizza_sort':
+          expect(t.widget<CakeTable>(field).skin, CakeSkin.pizza);
+          final data = jsonDecode(File('assets/levels/cake_solutions.json').readAsStringSync()) as Map;
+          final moves = ((data['moves'] as Map)['1'] as List).cast<int>();
+          for (var i = 0; i < moves.length; i += 3) {
+            final board = t.widget<CakeTable>(field).board;
+            final slice = board.plates[moves[i]].indexOf(moves[i + 1]);
+            expect(slice, isNonNegative);
+            await _tap(t, 'plate-${moves[i]}', 'slice-$slice');
+            await t.tap(find.byKey(ValueKey('plate-${moves[i + 2]}')));
+            await t.pump();
+            if (i == 0 && moves.length > 3) {
+              final saved = checkpoint.read();
+              expect(saved, isNotNull);
+              await resume();
+              expect(checkpoint.read(), saved);
+            }
+          }
+        case 'hanoi':
+          const puzzle = HanoiPuzzle();
+          final moves = BoardSolver.solve(puzzle, t.widget<HanoiBoard>(field).state);
+          for (final (i, move) in moves.indexed) {
+            await _tap(t, 'peg-${move.from}', 'peg-${move.to}');
+            if (i == 0) {
+              final expected = puzzle.keyOf(t.widget<HanoiBoard>(field).state);
+              expect(checkpoint.read()!['history'], hasLength(1));
+              await resume();
+              expect(puzzle.keyOf(t.widget<HanoiBoard>(field).state), expected);
+              expect(checkpoint.read()!['history'], hasLength(1));
+            }
+          }
+        case 'animal_queue':
+          var board = t.widget<AnimalQueueBoard>(field).game;
+          while (!board.done) {
+            final animal = board.legal().single;
+            await t.tap(find.byKey(ValueKey('aq-animal-$animal')));
+            await t.pump();
+            board = board.play(animal)!;
+            if (board.queue.length == 1) {
+              await resume();
+              expect(t.widget<AnimalQueueBoard>(field).game.queue, board.queue);
+            }
+          }
+        case 'kids_sort':
+          final game = KidsSortSession(
+            Random(checkpoint.seed), nCards: kidsCardsFor(1), phases: kidsPhasesFor(1),
+          );
+          for (final (pi, phase) in game.phases.indexed) {
+            for (final (ci, card) in phase.cards.indexed) {
+              final box = List.generate(kidsTargets.length, (i) => i)
+                  .firstWhere((i) => phase.check(card, i));
+              await t.tap(find.byKey(ValueKey('ks-box-$box')));
+              await t.pump();
+              if (pi == 0 && ci == 0) {
+                expect(checkpoint.read()!['boxes'], [box]);
+                await resume();
+                expect(checkpoint.read()!['boxes'], [box]);
+              }
+            }
+          }
+        default:
+          var checkedResume = false;
+          for (final at in nativeTaps) {
+            final paint = t.widgetList<CustomPaint>(find.descendant(
+              of: field, matching: find.byType(CustomPaint),
+            )).map((item) => item.painter).whereType<PuzzlePainter>().single;
+            final bounds = t.getRect(field);
+            final viewport = PuzzleViewport.fit(bounds.size, paint.engineSize, paint.viewport);
+            await t.tapAt(bounds.topLeft + viewport.origin + at * viewport.scale);
+            await t.pump();
+            final position = PuzzlesScreen.debugEngine!.statePos;
+            if (!checkedResume && position > 1 && PuzzlesScreen.debugEngine!.status == 0) {
+              final id = base64Url.encode(utf8.encode(task.id)).replaceAll('=', '');
+              final stored = ResumeStore(state, 'puzzles_sorting_$id', 1).peek();
+              final nativeSave = PuzzlesScreen.debugEngine!.saveGame();
+              expect(nativeSave, isNotNull, reason: 'engine saves real move history');
+              expect(stored?['scope'], task.id, reason: 'retain the native move history');
+              expect(stored?['snapshot'], nativeSave);
+              await resume();
+              expect(PuzzlesScreen.debugEngine!.statePos, position);
+              checkedResume = true;
+            }
+          }
+          expect(checkedResume, isTrue);
+          expect(PuzzlesScreen.debugEngine!.status, 1);
+      }
+      final map = find.byKey(const Key('level-advance-trail'));
+      await _waitForResult(t, map);
+      expect(AuthoredTrailProgress.read(state, profile, kind.host)[task.id], inInclusiveRange(1, 3));
+      expect(await store.readStars(personal), isEmpty);
+      expect(checkpoint.read(), isNull);
+      await t.pumpAndSettle();
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  }
 }

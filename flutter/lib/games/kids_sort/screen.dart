@@ -17,6 +17,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail_checkpoint.dart';
 import 'input_preference.dart';
 import 'model.dart';
 
@@ -60,7 +61,10 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
   bool _personalReady = false;
   bool _personalCounted = false;
   int _playedLevel = 1;
-  bool get _externalRun => GamePreset.isWarmup || GamePreset.isTransit;
+  TrailCheckpoint? _trail;
+  final _trailBoxes = <int>[];
+  bool get _externalRun =>
+      GamePreset.isWarmup || (GamePreset.isTransit && _trail == null);
 
   /// Способ ответа: перетаскивать карточку (по умолчанию) или нажимать на коробку.
   late bool _drag = kidsDragMode(widget.state);
@@ -80,6 +84,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
   void initState() {
     super.initState();
     _rnd = Random(widget.seed);
+    _trail = TrailCheckpoint.current(widget.state, host: 'sorting_hub_trail');
     _ladder = LevelLadder(gameId: 'kids_sort', store: SharedLevelStore(widget.state));
     _boot();
   }
@@ -94,7 +99,18 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
   Future<void> _boot() async {
     await _ladder.load();
     if (!mounted) return;
-    setState(_deal);
+    setState(() {
+      _deal();
+      final saved = _trail?.read();
+      final boxes = saved?['boxes'];
+      if (saved?['level'] != _playedLevel || boxes is! List) return;
+      for (final box in boxes.take(_session!.nCards * _session!.phases.length - 1)) {
+        if (box is! int || box < 0 || box >= kidsTargets.length) break;
+        _session!.answer(_phase, _card!, box);
+        _trailBoxes.add(box);
+        _nextCard(_session!);
+      }
+    });
   }
 
   Future<bool>? _recordedWin;
@@ -105,7 +121,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     _ladder.startIndependentAttempt();
     _playedLevel = _ladder.level;
     _session = KidsSortSession(
-      _rnd,
+      _trail == null ? _rnd : Random(_trail!.seed),
       nCards: kidsCardsFor(_playedLevel),
       phases: kidsPhasesFor(_playedLevel),
     );
@@ -116,6 +132,22 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     _recordedWin = null;
     _personalReady = false;
     _personalCounted = false;
+    _trailBoxes.clear();
+  }
+
+  void _nextCard(KidsSortSession session) {
+    _index += 1;
+    // The rule changes silently at the same boundary as standalone play.
+    if (_phase < session.phases.length && _index >= session.nCards) {
+      _phase += 1;
+      _index = 0;
+    }
+  }
+
+  void _saveTrail() {
+    if (_trail case final trail? when !_done) {
+      unawaited(trail.save({'level': _playedLevel, 'boxes': _trailBoxes}));
+    }
   }
 
   void _answer(int box) {
@@ -127,13 +159,12 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     _flash?.cancel();
     setState(() {
       _lastOk = ok;
-      _index += 1;
-      // Смена правила молчит: следующая фаза начинается сразу за прошлой.
-      if (_phase < s.phases.length && _index >= s.nCards) {
-        _phase += 1;
-        _index = 0;
-      }
+      _nextCard(s);
     });
+    if (_trail != null) {
+      _trailBoxes.add(box);
+      _saveTrail();
+    }
     _flash = Timer(const Duration(milliseconds: 600), () {
       if (mounted) setState(() => _lastOk = null);
     });
@@ -147,6 +178,7 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     } else {
       await _ladder.fail(errors: session.errors);
     }
+    if (_trail case final trail?) await trail.clear();
     await feedback;
     if (!mounted || !identical(session, _session)) return;
     setState(() {
@@ -159,6 +191,17 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
       '${L.t('errors')}: ${s.errors} · ${L.t('kidsSortPersev')}: ${s.perseverative}';
 
   Widget _personalOutcome(KidsSortSession session) {
+    if (_trail != null) {
+      return LevelResult.rankedRound(
+        passed: session.passed,
+        playedLevel: _playedLevel,
+        countedWin: _personalCounted,
+        settled: _personalReady,
+        ladder: _ladder,
+        score: _score(session),
+        next: _restart,
+      );
+    }
     if (session.passed && !_personalCounted) {
       return LevelResult.adapt(ReportOutcomeAdapter(
         title: L.t('done'),
@@ -202,7 +245,10 @@ class _KidsSortScreenState extends State<KidsSortScreen> {
     }
   }
 
-  void _restart() => setState(_deal);
+  void _restart() {
+    setState(_deal);
+    _saveTrail();
+  }
 
   void _setDrag(bool drag) {
     if (drag == _drag) return;

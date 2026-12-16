@@ -36,6 +36,7 @@ import '../search_trail/guest.dart' as search_guest;
 import '../search_trail/plan.dart' as search_plan;
 import '../solitaire_chess/screen.dart';
 import '../sorting_hub/trail_task.dart';
+import '../sorting_hub/trail_siblings.dart';
 import '../sorting_hub/trail_credit.dart';
 import '../visual_search/screen.dart' show VisualSearchSetupField;
 
@@ -83,6 +84,10 @@ enum HubTrailKind {
       ),
       chess => AuthoredTrailComposition(
         hubRoute: '/games/chess-hub',
+        trailRoute: route,
+      ),
+      sorting => AuthoredTrailComposition(
+        hubRoute: '/games/sorting-hub',
         trailRoute: route,
       ),
       mnemonics => AuthoredTrailComposition(
@@ -145,7 +150,20 @@ enum HubTrailKind {
                   : null,
             )),
     ],
-    sorting => [
+    sorting => _sorting(),
+    chess => await _chess(),
+    mnemonics => _mnemonics(),
+    hearing => _standard('lib/games/hearing_trail/catalog.json'),
+    relaxation => [
+      for (final step in relaxationTrailPlan())
+        _practiceStep(step.id, step.route, step.level, L.t(step.titleKey)),
+    ],
+    languages => _languages(),
+  };
+}
+
+Future<List<AuthoredTrailStep>> _sorting() async {
+  final published = [
       for (final task in SortingTrailTask.decode(await _text('assets/levels/sorting-trail-candidate.json')))
         AuthoredTrailStep(task.taskId, _label(task.route),
             (context, state, host) async {
@@ -162,16 +180,13 @@ enum HubTrailKind {
                 buildGuest: task.buildGuest, credit: credit,
               );
             }, preview: TrailStepPreview(taskId: task.taskId, route: task.route)),
-    ],
-    chess => await _chess(),
-    mnemonics => _mnemonics(),
-    hearing => _standard('lib/games/hearing_trail/catalog.json'),
-    relaxation => [
-      for (final step in relaxationTrailPlan())
-        _practiceStep(step.id, step.route, step.level, L.t(step.titleKey)),
-    ],
-    languages => _languages(),
-  };
+  ];
+  return TrailGenerator<AuthoredTrailStep>(
+    idOf: (step) => step.id,
+    identityOf: (step) => [step.id, step.preview!.route],
+    blockSize: 1,
+    allocation: TrailAllocation.roundRobin,
+  ).generate([published, await sortingTrailSiblings()], published: published);
 }
 
 Future<String> _text(String asset) async {

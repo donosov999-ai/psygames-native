@@ -136,8 +136,10 @@ class _CakeSortScreenState extends State<CakeSortScreen>
      * решение, а не «поиск что-то нашёл».
      */
     try {
-      final sol = jsonDecode(await rootBundle.loadString('assets/levels/cake_solutions.json'))
-          as Map<String, dynamic>;
+      final bytes = await rootBundle.load('assets/levels/cake_solutions.json');
+      final sol = jsonDecode(utf8.decode(bytes.buffer.asUint8List(
+        bytes.offsetInBytes, bytes.lengthInBytes,
+      ))) as Map<String, dynamic>;
       _solutions = (sol['moves'] as Map<String, dynamic>).map(
         (k, v) => MapEntry(int.parse(k), (v as List).cast<int>()),
       );

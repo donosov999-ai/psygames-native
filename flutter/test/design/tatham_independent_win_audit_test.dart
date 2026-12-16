@@ -122,6 +122,15 @@ List<({Offset at, Offset? to})> searchPuzzlePointerMoves(
     (at: move.at, to: move.to),
 ];
 
+List<Offset> sortingPuzzleTaps(String mode, PuzzleFrame before) => [
+  for (final move in switch (mode) {
+    'Flood' => _floodMoves(before),
+    'Same Game' => _sameGameMoves(before),
+    _ => throw ArgumentError.value(mode, 'mode'),
+  })
+    move.at,
+];
+
 _Move _tap(double x, double y, {bool secondary = false}) =>
     (at: Offset(x, y), digit: null, secondary: secondary, to: null);
 

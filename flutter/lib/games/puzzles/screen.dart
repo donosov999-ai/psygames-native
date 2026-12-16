@@ -261,6 +261,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
         'search_hub_trail' => 'search',
         'counting_hub_trail' => 'counting',
         'chess_hub_trail' => 'chess',
+        'sorting_hub_trail' => 'sorting',
         _ => 'spatial',
       };
       _resume = ResumeStore(
