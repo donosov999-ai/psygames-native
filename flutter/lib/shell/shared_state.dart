@@ -179,7 +179,7 @@ class SharedState extends ChangeNotifier {
     return out;
   }
 
-  String? get(String key) => _prefs.getString(normalizeKey(key));
+  String? get(String key) => _prefs.getString(key);
 
   /// Все ключи приложения — для миграций и резервных копий.
   Iterable<String> get keys => _prefs.getKeys().where(owns);
@@ -225,27 +225,25 @@ class SharedState extends ChangeNotifier {
 
   Future<void> set(String key, String value) async {
     if (!owns(key)) return;
-    final storedKey = normalizeKey(key);
-    if (storedKey == '${prefix}active_profile') value = ProfileOrder.active(value);
-    final changed = get(storedKey) != value;
-    if (!await _prefs.setString(storedKey, value)) {
+    if (key == '${prefix}active_profile') value = ProfileOrder.active(value);
+    final changed = get(key) != value;
+    if (!await _prefs.setString(key, value)) {
       throw StateError('local_storage_write_not_confirmed');
     }
     if (changed) writes.value++;
-    if (changed && (storedKey == 'psygames_theme_override' || storedKey == 'psygames_ui_template_id' || storedKey == 'psygames_active_profile' || storedKey.startsWith('psygames_crystal_palette_v1_'))) {
+    if (changed && (key == 'psygames_theme_override' || key == 'psygames_ui_template_id' || key == 'psygames_active_profile' || key.startsWith('psygames_crystal_palette_v1_'))) {
       notifyListeners();
     }
   }
 
   Future<void> remove(String key) async {
     if (!owns(key)) return;
-    final storedKey = normalizeKey(key);
-    final changed = get(storedKey) != null;
-    if (!await _prefs.remove(storedKey)) {
+    final changed = get(key) != null;
+    if (!await _prefs.remove(key)) {
       throw StateError('local_storage_remove_not_confirmed');
     }
     if (changed) writes.value++;
-    if (changed && (storedKey == 'psygames_theme_override' || storedKey == 'psygames_ui_template_id' || storedKey == 'psygames_active_profile' || storedKey.startsWith('psygames_crystal_palette_v1_'))) {
+    if (changed && (key == 'psygames_theme_override' || key == 'psygames_ui_template_id' || key == 'psygames_active_profile' || key.startsWith('psygames_crystal_palette_v1_'))) {
       notifyListeners();
     }
   }
@@ -257,20 +255,6 @@ class SharedState extends ChangeNotifier {
 
   static String progressProfile(String profile) => sharedProgressProfile;
 
-  /// Нормализует любой ключ прогресса к общему профилю. Это страховка для
-  /// старых вызовов, которые всё ещё собирают `..._<профиль>` руками: чтение и
-  /// запись всё равно попадают в единый прогресс.
-  static final _progressKeyRe = RegExp(
-    r'^(psygames_.+_(?:map_pending|growth_step|growth_stars|kids_step|kids_stars|adaptive_on|adaptive_shadow|adaptive_pilot|adaptive|failstreak|level|stars|best|resume|step|road|map)_)(.+)$',
-  );
-
-  static String normalizeKey(String key) {
-    final match = _progressKeyRe.firstMatch(key);
-    if (match == null) return key;
-    final profile = match.group(2)!;
-    if (profile == sharedProgressProfile) return key;
-    return '${match.group(1)}$sharedProgressProfile';
-  }
 
   /// Ключ уровня ровно в том виде, в каком его пишет нынешняя веб-сборка.
   /// Совпадение с `usePersistentLevel.ts` — не украшение: разойдутся имена —

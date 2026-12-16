@@ -29,10 +29,10 @@ void main() {
   final themesJson = jsonDecode(File('assets/pairs/themes.json').readAsStringSync()) as Map<String, dynamic>;
   final sprites = (themesJson['sprites'] as Map<String, dynamic>)['brain'] as List;
   final theme = PairsTheme.fromJson(themesJson, 'nzt48');
-  const resumeKey = 'psygames_resume_picture_pairs_nzt48';
-  const levelKey = 'psygames_picture_pairs_level_nzt48';
-  const kidsKey = 'psygames_picture_pairs_kids_step_nzt48';
-  const kidsStarsKey = 'psygames_picture_pairs_kids_stars_nzt48';
+  const resumeKey = 'psygames_resume_picture_pairs___shared__';
+  const levelKey = 'psygames_picture_pairs_level___shared__';
+  const kidsKey = 'psygames_picture_pairs_kids_step___shared__';
+  const kidsStarsKey = 'psygames_picture_pairs_kids_stars___shared__';
 
   setUpAll(() async => L.load('ru'));
 
@@ -53,7 +53,7 @@ void main() {
       levelKey: '$level',
       'psygames_active_profile': ?profile,
       if (kidsStep != null)
-        'psygames_picture_pairs_kids_step_${profile ?? 'nzt48'}': '$kidsStep',
+        'psygames_picture_pairs_kids_step___shared__': '$kidsStep',
     });
     state = await SharedState.open();
     sent.clear();
@@ -365,8 +365,8 @@ void main() {
       expect(find.text(L.f('levelDone', {'n': '$finalStep'})), findsOneWidget);
       expect(sparks, findsNothing);
       expect(tester.widget<LevelAwardStars>(find.byKey(const Key('pp-kids-stars'))).earned, 3);
-      expect(state.get('psygames_picture_pairs_kids_step_kids'), '${finalStep - 1}');
-      expect(state.get('psygames_picture_pairs_kids_stars_kids'), '{"$finalStep":3}');
+      expect(state.get('psygames_picture_pairs_kids_step___shared__'), '${finalStep - 1}');
+      expect(state.get('psygames_picture_pairs_kids_stars___shared__'), '{"$finalStep":3}');
       await tester.pump(const Duration(seconds: 4));
       expect(find.byKey(const Key('level-advance-trail')), findsNothing);
       expect(find.byKey(const Key('level-result-open-map')), findsNothing);

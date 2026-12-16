@@ -117,7 +117,7 @@ bool prefersSudokuGrowth(SharedState state, SideMode mode) {
   return switch (state.get(sudokuSizeTrackKey(mode, profile))) {
     'growth' => true,
     'legacy' => false,
-    _ => state.get('${SharedState.prefix}sudoku_${mode.name}_step_$profile') == null &&
+    _ => state.get('${SharedState.prefix}sudoku_${mode.name}_step_${SharedState.progressProfile(profile)}') == null &&
         state.get('${SharedState.prefix}resume_sudoku_${mode.name}_${SharedState.progressProfile(profile)}') == null,
   };
 }
@@ -316,7 +316,7 @@ class SideProgress {
   String get profile => _profile ?? state.activeProfile;
 
   String get gameId => sizeGrowth ? sudokuGrowthId(mode) : 'sudoku_${sideModeName(mode)}';
-  String get key => '${SharedState.prefix}${gameId}_step_$profile';
+  String get key => '${SharedState.prefix}${gameId}_step_${SharedState.progressProfile(profile)}';
   int get last => sizeGrowth ? sudokuGrowthSteps : regularSteps ?? sideStepsOf(mode);
 
   int get step {

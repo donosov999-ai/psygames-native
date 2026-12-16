@@ -162,7 +162,8 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
   bool _counted = false;
 
   /// Ступень «Малышей» хранится у профиля — как уровень лестницы.
-  String get _kidsKey => 'psygames_picture_pairs_kids_step_${widget.state.activeProfile}';
+  String get _kidsKey =>
+      'psygames_picture_pairs_kids_step_${SharedState.progressProfile(widget.state.activeProfile)}';
   String get _kidsStarsKey =>
       'psygames_picture_pairs_kids_stars_${SharedState.progressProfile(widget.state.activeProfile)}';
   int _freePairs = 6;

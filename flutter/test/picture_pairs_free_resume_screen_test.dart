@@ -30,8 +30,8 @@ void main() {
   final themesJson = jsonDecode(File('assets/pairs/themes.json').readAsStringSync()) as Map<String, dynamic>;
   final sprites = (themesJson['sprites'] as Map<String, dynamic>)['brain'] as List;
   final theme = PairsTheme.fromJson(themesJson, 'nzt48');
-  const resumeKey = 'psygames_resume_picture_pairs_progression_nzt48';
-  const levelKey = 'psygames_picture_pairs_level_nzt48';
+  const resumeKey = 'psygames_resume_picture_pairs_progression___shared__';
+  const levelKey = 'psygames_picture_pairs_level___shared__';
 
   setUpAll(() async => L.load('ru'));
 
@@ -121,7 +121,7 @@ void main() {
 
   testWidgets('a legacy L12 deck stays playable without becoming the new-map default', (tester) async {
     await boot(tester, level: 12);
-    const oldKey = 'psygames_resume_picture_pairs_nzt48';
+    const oldKey = 'psygames_resume_picture_pairs___shared__';
     final oldStore = ResumeStore(state, pairsGameId, pairsResumeVersion);
     final old = PairsGame(level: 12, rnd: Random(4));
     final chosen = old.cards.first.symbol;
