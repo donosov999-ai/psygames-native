@@ -86,8 +86,10 @@ class CtLevelParams {
   final int maxErrors;
 }
 
+const chineseTonesLevels = 15;
+
 CtLevelParams ctLevelParams(int level) {
-  final l = min(15, max(1, level));
+  final l = min(chineseTonesLevels, max(1, level));
   final (trials, showAfter, pinyinMode) = l <= 5 ? (8, true, false) : (l <= 10 ? (10, false, false) : (12, false, true));
   return CtLevelParams(
     trials: trials,

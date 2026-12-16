@@ -94,6 +94,11 @@ enum HubTrailKind {
         hubRoute: '/games/mnemonics-hub',
         trailRoute: route,
       ),
+      hearing => AuthoredTrailComposition(
+        hubRoute: '/games/hearing-hub',
+        trailRoute: route,
+        sourceRoute: (step) => Uri.parse(step.preview!.route).path,
+      ),
       relaxation => AuthoredTrailComposition(
         hubRoute: '/games/relaxation-hub',
         trailRoute: route,
@@ -235,6 +240,9 @@ String _label(String route) => switch (route) {
   '/games/memory-palace' => L.t('memoryPalace'),
   '/games/phoneme-pairs' => L.t('phonemePairs'),
   '/games/rhythm-pitch' => L.t('rhythmPitch'),
+  '/games/chinese-tones' => L.t('chineseTones'),
+  '/games/pseudoword-echo' => L.t('pseudowordEcho'),
+  '/games/dictation' => L.t('dictation'),
   _ => throw FormatException('Unknown trail destination: $route'),
 };
 

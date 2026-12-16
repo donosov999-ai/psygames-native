@@ -152,6 +152,7 @@ void main() {
           '/games/chess-hub',
           '/games/mnemonics-hub',
           '/games/sorting-hub',
+          '/games/hearing-hub',
         }.contains(hub)) {
           expect(missing, isEmpty, reason: hub);
         }

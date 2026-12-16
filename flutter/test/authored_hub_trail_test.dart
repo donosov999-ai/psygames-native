@@ -95,7 +95,7 @@ void main() {
   test('all eight maps load with the expected sizes and unique IDs', () async {
     for (final (i, trail) in HubTrailKind.values.indexed) {
       final steps = await trail.load();
-      expect(steps, hasLength([171, 311, 179, 570, 67, 46, 17, 54][i]));
+      expect(steps, hasLength([171, 311, 179, 570, 67, 91, 17, 99][i]));
       expect(steps.map((s) => s.id).toSet(), hasLength(steps.length));
     }
   });

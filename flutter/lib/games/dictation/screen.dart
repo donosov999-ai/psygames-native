@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart'
@@ -24,6 +25,7 @@ import '../../shell/voice.dart';
 import '../cloze/model.dart';
 import '../cloze/phrase_bank.dart';
 import '../hearing_common/setup_notice.dart';
+import '../hearing_common/trail_attempt.dart';
 import '../languages/json_asset.dart';
 import '../languages/lang_names.dart';
 import '../languages/lang_picker.dart';
@@ -41,9 +43,8 @@ import 'model.dart';
 /// точками. Печатать по памяти на слух; опечатка держит курсор на месте. Три
 /// ошибки подряд на одном знаке открывают его слог.
 ///
-/// ⚠️ ТОЛЬКО С НАСТОЯЩЕЙ КЛАВИАТУРОЙ: на экранной нет ни слепого набора, ни темпа.
-/// Веб решает это указателем (`pointer: fine`), здесь — платформой: настольные да,
-/// телефоны нет. Без клавиатуры экран говорит об этом, а не делает вид.
+/// В личном режиме советуем физическую клавиатуру. Тропа принимает и системную
+/// экранную: тот же посимвольный ввод без подсказок, вставки или автозамены.
 enum DictationPhase { config, playing, result }
 
 const Color _good = Color(0xFF22C55E);
@@ -100,6 +101,9 @@ class _DictationScreenState extends State<DictationScreen> {
   VoiceBlock? _block;
   late final double Function() _rng = widget.random ?? Random().nextDouble;
   late final bool _keyboard = widget.keyboard ?? _desktop();
+  late final _trail = hearingTrailCheckpoint(widget.state);
+  bool get _usesCourse => languageLearningPilot && _trail == null;
+  String get _stimulus => jsonEncode([_target, for (final p in _phrases) p.text]);
 
   DictationPhase _phase = DictationPhase.config;
   String _targetLang = 'en';
@@ -135,12 +139,12 @@ class _DictationScreenState extends State<DictationScreen> {
 
   int get _now =>
       (widget.clock ?? () => DateTime.now().millisecondsSinceEpoch)();
-  String get _base => languageLearningPilot
+  String get _base => _usesCourse
       ? learningAnchor(widget.state)
       : widget.state.language;
   List<String> get _langs => [
     for (final l in dictationLangs(_cloze ?? const {}, _vocab))
-      if (l != _base) l,
+      if (l != _base || _trail != null) l,
   ];
   String get _target {
     final langs = _langs;
@@ -170,8 +174,8 @@ class _DictationScreenState extends State<DictationScreen> {
 
   Future<void> _boot() async {
     await _ladder.load();
-    final cloze = await loadClozePhrases(pilot: languageLearningPilot);
-    final vocab = languageLearningPilot
+    final cloze = await loadClozePhrases(pilot: _usesCourse);
+    final vocab = _usesCourse
         ? await loadLearningVocabulary()
         : [
             for (final e in await loadJsonAsset(
@@ -179,7 +183,7 @@ class _DictationScreenState extends State<DictationScreen> {
             ) as List<dynamic>)
               (e as Map).map((k, v) => MapEntry('$k', '$v')),
           ];
-    if (languageLearningPilot) await _learning.loadCourse();
+    if (_usesCourse) await _learning.loadCourse();
     final vowels = {
       for (final v
           in ((await loadJsonAsset('assets/vocab/dictation.json')
@@ -265,12 +269,12 @@ class _DictationScreenState extends State<DictationScreen> {
   }
 
   Future<void> _start() async {
-    if (_preparing || !mounted) return;
+    if (_preparing || !mounted || (_trail != null && _block != null)) return;
     final target = _target;
     final p = dictationLevelParams(_ladder.level);
     final all = buildDictationPhrases(_cloze!, _vocab, target);
     final List<DictationPhrase> fit;
-    if (languageLearningPilot) {
+    if (_usesCourse) {
       setState(() => _preparing = true);
       try {
         if (!await prepareLearning(
@@ -310,8 +314,9 @@ class _DictationScreenState extends State<DictationScreen> {
       }
     } else {
       fit = [...levelPhrases(all, _ladder.level)];
+      final random = _trail == null ? _rng : Random(_trail.seed).nextDouble;
       for (var i = fit.length - 1; i > 0; i -= 1) {
-        final j = (_rng() * (i + 1)).floor();
+        final j = (random() * (i + 1)).floor();
         final t = fit[i];
         fit[i] = fit[j];
         fit[j] = t;
@@ -325,26 +330,48 @@ class _DictationScreenState extends State<DictationScreen> {
       return;
     }
     LessonUsed.reset();
+    final saved = _trail?.read();
     setState(() {
       _params = p;
       _noWords = false;
-      _phrases = languageLearningPilot ? fit : fit.take(p.count).toList();
-      _idx = 0;
-      _done = 0;
-      _chars = 0;
-      _typos = 0;
-      _replays = 0;
+      _phrases = _usesCourse ? fit : fit.take(p.count).toList();
+      final progress = saved?['phrase'];
+      _idx = saved?['stimulus'] == _stimulus && progress is int &&
+          progress >= 0 && progress < _phrases.length ? progress : 0;
+      _done = _idx;
+      _chars = _phrases.take(_idx).fold(0, (sum, p) => sum + p.length);
+      _typos = _savedInt(saved, 'typos');
+      _replays = _savedInt(saved, 'replays');
       _levelPlayed = _ladder.level;
-      _startMs = _now;
+      _startMs = _now - _savedInt(saved, 'elapsedMs');
       _phase = DictationPhase.playing;
     });
     await _saveLanguage();
     if (!mounted || _phase != DictationPhase.playing) return;
-    await _present();
+    await _present(saved: saved);
   }
 
-  Future<void> _present() async {
-    if (languageLearningPilot) {
+  int _savedInt(Map<String, Object?>? saved, String key) {
+    final value = saved?[key];
+    return saved?['stimulus'] == _stimulus && saved?['phrase'] == _idx &&
+        value is int && value >= 0 ? value : 0;
+  }
+
+  void _saveTrail() {
+    final trail = _trail;
+    if (trail == null || LessonUsed.inRound) return;
+    final st = _typing;
+    if (st == null || st.finishedAt != null) return;
+    unawaited(trail.save({
+      'stimulus': _stimulus, 'phrase': _idx, 'cursor': st.pos,
+      'keyErrors': st.errors, 'typos': _typos, 'replays': _replays,
+      'elapsedMs': max(0, _now - _startMs),
+      'revealTo': _revealTo, 'streak': _streak, 'streakPos': _streakPos,
+    }));
+  }
+
+  Future<void> _present({Map<String, Object?>? saved}) async {
+    if (_usesCourse) {
       _sound.clear();
       setState(() => _typing = null);
       while (_idx < _phrases.length) {
@@ -375,17 +402,26 @@ class _DictationScreenState extends State<DictationScreen> {
     }
     final phrase = _phrases[_idx];
     setState(() {
-      _typing = TypingState.create(
+      final typing = TypingState.create(
         [phrase.text],
         lenient: true,
         nowMs: () => _now,
-        punctuation: languageLearningPilot ? _dictationPunctuation : isPunct,
+        punctuation: _usesCourse ? _dictationPunctuation : isPunct,
       );
+      final cursor = _savedInt(saved, 'cursor');
+      if (cursor >= typing.pos && cursor < typing.pattern.length) {
+        for (var i = typing.pos; i < cursor; i++) {
+          typing.marks[i] = Mark.correct;
+        }
+        typing.pos = cursor;
+        typing.errors = _savedInt(saved, 'keyErrors');
+      }
+      _typing = typing;
       _errorAt = null;
       _wrongKey = null;
-      _streakPos = -1;
-      _streak = 0;
-      _revealTo = 0;
+      _streak = _savedInt(saved, 'streak');
+      _streakPos = _streak == 0 ? -1 : _savedInt(saved, 'streakPos');
+      _revealTo = min(typing.pattern.length, _savedInt(saved, 'revealTo'));
     });
     // Пауза на сложных уровнях начинается только после услышанной фразы.
     _sound.present(
@@ -411,11 +447,15 @@ class _DictationScreenState extends State<DictationScreen> {
         answerDelay: Duration(milliseconds: _params.delayMs),
       ),
     );
+    _saveTrail();
   }
 
   void _replay() {
     if (_phase != DictationPhase.playing) return;
-    if (_sound.replay()) _replays += 1;
+    if (_sound.replay()) {
+      _replays += 1;
+      _saveTrail();
+    }
   }
 
   void _key(String ch) {
@@ -444,7 +484,11 @@ class _DictationScreenState extends State<DictationScreen> {
         _streak = 0;
       }
     });
-    if (r.finished) unawaited(_phraseDone(st.errors));
+    if (r.finished) {
+      unawaited(_phraseDone(st.errors));
+    } else {
+      _saveTrail();
+    }
   }
 
   void _backspace() {
@@ -457,10 +501,11 @@ class _DictationScreenState extends State<DictationScreen> {
       _errorAt = null;
       _wrongKey = null;
     });
+    _saveTrail();
   }
 
   Future<void> _phraseDone(int typos) async {
-    if (languageLearningPilot) {
+    if (_usesCourse) {
       final word = (lang: _target, id: 'v:${_phrases[_idx].answerEn}');
       _sound.clear();
       setState(() => _typing = null);
@@ -489,6 +534,8 @@ class _DictationScreenState extends State<DictationScreen> {
   }
 
   Future<void> _finish() async {
+    await _trail?.clear();
+    if (!mounted) return;
     final secs = (_now - _startMs) / 1000;
     final s = dictationSummary(_chars, _typos, secs);
     // `weak_keys` веб шлёт пустым: слабые знаки там не считаются (30.09.2026) —
@@ -662,14 +709,14 @@ class _DictationScreenState extends State<DictationScreen> {
           : null,
       toolbar: playing
           ? _answer(context)
-          : home && (!_keyboard || _block != null || _noWords)
+          : home && ((!_keyboard && _trail == null) || _block != null || _noWords)
           ? Column(mainAxisSize: MainAxisSize.min, children: _setupNotices())
           : null,
     );
   }
 
   List<Widget> _setupNotices() => [
-    if (!_keyboard)
+    if (!_keyboard && _trail == null)
       HearingSetupNotice(
         key: const Key('dict-keyboard-warning'),
         icon: Icons.desktop_windows_outlined,
@@ -690,7 +737,7 @@ class _DictationScreenState extends State<DictationScreen> {
       ),
   ];
 
-  bool get _canStart => !_preparing;
+  bool get _canStart => !_preparing && (_trail == null || _block == null);
 
   Widget? _setupField() {
     final phrases = levelPhrases(
@@ -832,6 +879,7 @@ class _DictationScreenState extends State<DictationScreen> {
       hint: L.t('dictationHint'),
       onKey: _key,
       onBackspace: _backspace,
+      allowComposition: _usesCourse,
     );
   }
 
@@ -873,6 +921,7 @@ class _DictationTyping extends StatefulWidget {
     required this.hint,
     required this.onKey,
     required this.onBackspace,
+    required this.allowComposition,
   });
   final TypingState state;
   final String lang;
@@ -882,6 +931,7 @@ class _DictationTyping extends StatefulWidget {
   final String hint;
   final void Function(String) onKey;
   final VoidCallback onBackspace;
+  final bool allowComposition;
 
   @override
   State<_DictationTyping> createState() => _DictationTypingState();
@@ -913,7 +963,7 @@ class _DictationTypingState extends State<_DictationTyping> {
 
   void _changed() {
     final value = _ctrl.value;
-    if (languageLearningPilot &&
+    if (widget.allowComposition &&
         value.isComposingRangeValid &&
         !value.composing.isCollapsed) {
       _composing = true;

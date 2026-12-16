@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
+import 'package:psygames_flutter/games/chinese_tones/model.dart';
+import 'package:psygames_flutter/games/chinese_tones/screen.dart';
+import 'package:psygames_flutter/games/dictation/screen.dart';
 import 'package:psygames_flutter/games/faces_names/model.dart';
 import 'package:psygames_flutter/games/languages/trail/progress.dart';
 import 'package:psygames_flutter/games/languages/trail/screen.dart';
@@ -13,11 +17,13 @@ import 'package:psygames_flutter/games/pause/breath_cues.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/model.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
+import 'package:psygames_flutter/games/pseudoword_echo/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/core.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/tones.dart';
 import 'package:psygames_flutter/games/rmet/model.dart';
 import 'package:psygames_flutter/games/rmet/screen.dart';
+import 'package:psygames_flutter/games/vocab_srs/typing.dart';
 import 'package:psygames_flutter/games/word_pairs/screen.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
@@ -277,6 +283,151 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 350));
   }
+
+  testWidgets('Hearing settings play and restore all three added native games', (
+    t,
+  ) async {
+    const kind = HubTrailKind.hearing;
+    const tones = 'chinese-tones/regular/l1';
+    const echo = 'pseudoword-echo/regular/l1';
+    const dictation = 'dictation/regular/l1';
+    const input = Key('dict-input');
+    final personal = {'chinese_tones': '6', 'pseudoword_echo': '8', 'dictation': '4'};
+    for (final entry in personal.entries) {
+      await state.set(SharedState.levelKey(entry.key, 'nzt48'), entry.value);
+    }
+    final backend = _VoiceRecorder();
+    final voice = VoiceLayer(backend: backend, soundOn: () => true);
+    LevelTransition.resolve = (route) => switch (Uri.parse(route).path) {
+      '/games/chinese-tones' => (s) => ChineseTonesScreen(state: s, voice: voice),
+      '/games/pseudoword-echo' => (s) => PseudowordEchoScreen(state: s, voice: voice),
+      '/games/dictation' => (s) => DictationScreen(state: s, voice: voice, keyboard: false),
+      _ => HybridApp.native[HybridApp.routeOf(route)],
+    };
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+    final key = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: key, home: const Scaffold()));
+    final nav = key.currentState!;
+    await _openPinnedCard(t, nav, state, '/games/hearing-hub', kind);
+    await _tap(t, 'hub-trail-settings');
+    await t.pumpAndSettle();
+    for (final slug in ['phoneme-pairs', 'chinese-tones', 'pseudoword-echo', 'dictation', 'rhythm-pitch']) {
+      final option = find.byKey(ValueKey('trail-settings-game-/games/$slug'));
+      await t.ensureVisible(option);
+      expect(t.widget<CheckboxListTile>(option).value, isTrue);
+      if (slug == 'phoneme-pairs' || slug == 'rhythm-pitch') {
+        await t.tap(option);
+        await t.pump();
+        expect(t.widget<CheckboxListTile>(option).value, isFalse);
+      }
+    }
+    await _tap(t, 'trail-settings-apply');
+    await t.pumpAndSettle();
+    expect(
+      TrailProfileScheduleStore(state, hub: kind.host).read('nzt48')?.selectedGames,
+      ['/games/chinese-tones', '/games/pseudoword-echo', '/games/dictation'],
+    );
+    TrailCheckpoint slot(String id) =>
+        TrailCheckpoint.forTask(state, profile: 'nzt48', host: kind.host, id: id);
+    Future<void> start() async {
+      await _tap(t, 'authored-trail-start');
+      await t.pump(const Duration(milliseconds: 380));
+    }
+    Future<void> resume() async {
+      nav.pop();
+      await t.pumpAndSettle();
+      await start();
+    }
+
+    final bank = zhBankFromJson(
+      jsonDecode(File('assets/vocab/zh-tone-bank.json').readAsStringSync()) as Map,
+    );
+    Future<void> answerTone() async {
+      await _ready(t, find.byWidgetPredicate(
+        (w) => w is FilledButton && w.key == const Key('ct-option-0') &&
+            w.onPressed != null,
+      ));
+      final tone = bank.entries.firstWhere(
+        (row) => row.value.any((syllable) => syllable.zh == backend.words.last),
+      ).key;
+      await _tap(t, 'ct-option-${tone - 1}');
+      await t.pump(const Duration(milliseconds: 1200));
+    }
+    await start();
+    expect(GamePreset.str('trailTask'), tones);
+    await answerTone();
+    expect(slot(tones).read()?['hits'], 1);
+    await _ready(t, find.byKey(const Key('ct-option-0')));
+    await t.pump(const Duration(milliseconds: 500));
+    final secondTone = backend.words.last;
+    await resume();
+    for (var trial = 1; trial < 8; trial++) {
+      if (trial == 1) {
+        await _ready(t, find.byKey(const Key('ct-option-0')));
+        await t.pump(const Duration(milliseconds: 500));
+        expect(backend.words.last, secondTone);
+      }
+      await answerTone();
+    }
+    await _checkOutcome(t, true);
+    await _showJourney(t);
+    expect(GamePreset.str('trailTask'), echo);
+    Future<void> answerEcho() async {
+      await _ready(t, find.byWidgetPredicate(
+        (w) => backend.words.isNotEmpty && w is FilledButton &&
+            w.key == ValueKey('echo-option-${backend.words.last}') &&
+            w.onPressed != null,
+      ));
+      await _tap(t, 'echo-option-${backend.words.last}');
+      await t.pump(const Duration(milliseconds: 700));
+    }
+    await answerEcho();
+    expect(slot(echo).read()?['hits'], 1);
+    await resume();
+    for (var trial = 1; trial < 8; trial++) {
+      await answerEcho();
+    }
+    await _checkOutcome(t, true);
+    await _showJourney(t);
+    expect(GamePreset.str('trailTask'), dictation);
+    Future<void> type(String letters) async {
+      for (final ch in letters.split('')) {
+        await t.enterText(find.byKey(input), '\u200b$ch');
+        await t.pump();
+      }
+    }
+    String heard() => backend.words.last
+        .split('').where((ch) => !isPunct(ch)).join().trimLeft();
+    await _ready(t, find.byKey(input));
+    final firstPhrase = heard();
+    await type(firstPhrase.substring(0, 3));
+    final saved = slot(dictation).read();
+    expect(saved?['cursor'], greaterThanOrEqualTo(3));
+    await resume();
+    await _ready(t, find.byKey(input));
+    expect(heard(), firstPhrase);
+    expect(slot(dictation).read()?['cursor'], saved?['cursor']);
+    await type(firstPhrase.substring(3));
+    for (var phrase = 1; phrase < 4; phrase++) {
+      await _ready(t, find.byKey(input));
+      await type(heard());
+    }
+    await _checkOutcome(t, true);
+    await _showJourney(t);
+    expect(GamePreset.str('trailTask'), 'chinese-tones/regular/l2');
+    expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host).keys,
+        [tones, echo, dictation]);
+    for (final entry in personal.entries) {
+      expect(state.get(SharedState.levelKey(entry.key, 'nzt48')), entry.value);
+    }
+    for (final id in [tones, echo, dictation]) {
+      expect(slot(id).read(), isNull);
+    }
+    nav.pop();
+    await t.pumpAndSettle();
+  });
 
   testWidgets('Mnemonics plays faces, walks the cat and starts Memory Palace', (
     t,
@@ -760,6 +911,12 @@ void main() {
           if (returning) 'psygames_rhythm_pitch_level_nzt48': '7',
         });
         state = await SharedState.open();
+        await TrailProfileScheduleStore(state, hub: kind.host).save(
+          'nzt48',
+          TrailProfileScheduleState(
+            selectedGames: ['/games/phoneme-pairs', '/games/rhythm-pitch'],
+          ),
+        );
         final voice = _VoiceRecorder();
         final audio = _RhythmPlayback();
         var now = 0.0;
