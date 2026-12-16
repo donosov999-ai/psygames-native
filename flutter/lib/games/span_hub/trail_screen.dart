@@ -102,13 +102,13 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
           int saved(String key) =>
               int.tryParse(
                 widget.state.get(
-                      'psygames_${spanCreditHub}_${key}_$_profile',
+                      '${SharedState.prefix}${spanCreditHub}_${key}_${SharedState.progressProfile(_profile)}',
                     ) ??
                     '',
               ) ??
               0;
           final stars = decodeLevelStars(
-            widget.state.get('psygames_${spanCreditHub}_stars_$_profile'),
+            widget.state.get('${SharedState.prefix}${spanCreditHub}_stars_${SharedState.progressProfile(_profile)}'),
           );
           final last = [
             saved('level'),

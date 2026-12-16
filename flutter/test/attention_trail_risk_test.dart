@@ -41,8 +41,8 @@ void main() {
       expect(index, greaterThan(0));
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
-        'psygames_attention_trail_level_nzt48': '${index + 1}',
-        'psygames_roll_and_bank_level_nzt48': '8',
+        'psygames_attention_trail_level___shared__': '${index + 1}',
+        'psygames_roll_and_bank_level___shared__': '8',
         'psygames_sound_enabled': 'false',
       });
       final state = await SharedState.open();
@@ -144,8 +144,8 @@ void main() {
       }
       await tester.pumpAndSettle();
       await expectAttentionAdvance(tester, screen, plan, index);
-      expect(state.get('psygames_attention_trail_level_nzt48'), '${index + 2}');
-      expect(state.get('psygames_roll_and_bank_level_nzt48'), '8');
+      expect(state.get('psygames_attention_trail_level___shared__'), '${index + 2}');
+      expect(state.get('psygames_roll_and_bank_level___shared__'), '8');
       expect(reports.single['details']['winner'], 'player');
       expect(reports.single['details']['banks'], 1);
       expect(reports.single['details']['player_position'], 20);
@@ -173,8 +173,8 @@ void main() {
         1;
     expect(pos, greaterThan(3));
     SharedPreferences.setMockInitialValues({
-      'psygames_attention_trail_level_nzt48': '$pos',
-      'psygames_attention_trail_best_nzt48': '$pos',
+      'psygames_attention_trail_level___shared__': '$pos',
+      'psygames_attention_trail_best___shared__': '$pos',
       'psygames_sound_enabled': 'false',
     });
     final state = await SharedState.open();

@@ -34,8 +34,8 @@ void main() {
         GamePreset.clear();
       });
       const route = '/games/switching-task';
-      const personal = 'psygames_switching_task_level_nzt48';
-      const host = 'psygames_attention_trail_level_nzt48';
+      const personal = 'psygames_switching_task_level___shared__';
+      const host = 'psygames_attention_trail_level___shared__';
       const mode = StimMode.mix;
       String key(int level) => '$route|regular|$level';
       final level = Iterable<int>.generate(5, (i) => i + 4).firstWhere(

@@ -12,13 +12,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const profile = 'nzt48';
-  const level = 'psygames_picture_pairs_level_nzt48';
-  const best = 'psygames_picture_pairs_best_nzt48';
-  const stars = 'psygames_picture_pairs_stars_nzt48';
-  const map = 'psygames_picture_pairs_map_nzt48';
-  const journal = 'psygames_picture_pairs_map_pending_nzt48';
-  const classic = 'psygames_resume_picture_pairs_nzt48';
-  const ranked = 'psygames_resume_picture_pairs_progression_nzt48';
+  const level = 'psygames_picture_pairs_level___shared__';
+  const best = 'psygames_picture_pairs_best___shared__';
+  const stars = 'psygames_picture_pairs_stars___shared__';
+  const map = 'psygames_picture_pairs_map___shared__';
+  const journal = 'psygames_picture_pairs_map_pending___shared__';
+  const classic = 'psygames_resume_picture_pairs___shared__';
+  const ranked = 'psygames_resume_picture_pairs_progression___shared__';
 
   test(
     'upgrading a numeric-only L46 keeps the same quartet and timestamp',

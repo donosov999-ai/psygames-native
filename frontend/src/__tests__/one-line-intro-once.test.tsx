@@ -35,6 +35,7 @@ import {
 } from '@/src/games/one-line/core/index';
 import { AUTHORED_LEVEL_COUNT } from '@/src/games/one-line/core/authored';
 import { totalEdgeUses } from '@/src/games/one-line/core/validator';
+import { resetLevelCacheForTests } from '@/src/services/levelCache';
 
 jest.mock('@/src/contexts/ThemeContext', () => ({
   useTheme: () => ({ colors: { background: '#000', bg: '#000', text: '#fff', textSecondary: '#999', card: '#222', border: '#333', primary: '#7c6cf0', surface: '#111', success: '#0c0', error: '#c00', warning: '#fa0' }, isDark: true }),
@@ -83,6 +84,12 @@ const TestRenderer = require('react-test-renderer');  // eslint-disable-line @ty
 
 const S = getOneLineStrings('ru');
 const деревья: any[] = [];
+beforeEach(async () => {
+  const storage = require('@react-native-async-storage/async-storage');
+  const AsyncStorage = storage.default ?? storage;
+  await AsyncStorage.clear();
+  resetLevelCacheForTests();
+});
 afterEach(async () => {
   mockParams = {};
   await TestRenderer.act(async () => { деревья.splice(0).forEach((д) => { try { д.unmount(); } catch { /* снят */ } }); });
@@ -383,7 +390,7 @@ describe('🔴 знакомство само — только в первый р
 
   it('у кого уже пройдены уровни (обновились с прошлой версии), знакомство само не показывается', async () => {
     const профиль = новыйПрофиль();
-    await AsyncStorage.setItem(`psygames_one_line_level_${профиль}`, '5');
+    await AsyncStorage.setItem('psygames_one_line_level___shared__', '5');
     const д = await экранПрофиля(профиль);
     await дождаться();
     expect(текст(д)).toContain('btn_help');

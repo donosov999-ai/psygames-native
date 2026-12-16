@@ -240,7 +240,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
       try {
         await ensurePairsProgressionCurrent(
           widget.state,
-          profile: widget.state.activeProfile,
+          profile: SharedState.progressProfile(widget.state.activeProfile),
           maxLevel: _ladder.maxLevel,
         );
       } catch (_) {
@@ -478,7 +478,7 @@ class _PicturePairsScreenState extends State<PicturePairsScreen> with WidgetsBin
       try {
         await ensurePairsProgressionCurrent(
           widget.state,
-          profile: profile,
+          profile: SharedState.progressProfile(profile),
           maxLevel: _ladder.maxLevel,
           markCurrent: true,
         );

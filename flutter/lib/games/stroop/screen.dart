@@ -135,7 +135,7 @@ class _StroopScreenState extends State<StroopScreen> with WidgetsBindingObserver
     if (_trail == null || _ladder.level != 1 || _mode != 'ink') return false;
     final state = widget.state;
     final profile = state.activeProfile;
-    final key = '${SharedState.prefix}attention_trail_intro_v1_$profile';
+    final key = '${SharedState.prefix}attention_trail_intro_v1_${SharedState.progressProfile(profile)}';
     if (state.get(key) == '1') return false;
     final personal = SharedLevelStore(state, profile: profile);
     final level = await personal.readInt('stroop.level') ?? 1;

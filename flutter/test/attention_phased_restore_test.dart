@@ -40,7 +40,7 @@ void main() {
     ) async {
       final choice = tag == 'choice-rt';
       final screenType = choice ? ChoiceRtScreen : EmoStroopScreen;
-      final personal = 'psygames_${tag.replaceAll('-', '_')}_level_nzt48';
+      final personal = 'psygames_${tag.replaceAll('-', '_')}_level___shared__';
       final plan = AttentionPlan.decode(
         File(AttentionPlan.asset).readAsStringSync(),
       );
@@ -58,7 +58,7 @@ void main() {
       expect(step, greaterThan(0));
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
-        'psygames_attention_trail_level_nzt48': '${step + 1}',
+        'psygames_attention_trail_level___shared__': '${step + 1}',
         personal: '8',
         'psygames_sound_enabled': 'false',
       });
@@ -188,7 +188,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       await expectAttentionAdvance(tester, screen, plan, step);
-      expect(state.get('psygames_attention_trail_level_nzt48'), '${step + 2}');
+      expect(state.get('psygames_attention_trail_level___shared__'), '${step + 2}');
       expect(state.get(personal), '8');
       expectAttentionAttemptCleared(state, plan.steps[step].key);
     });

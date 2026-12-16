@@ -112,7 +112,7 @@ void main() {
       expect(ledger.stars('kids', 'sudoku'), isEmpty);
       await record(source);
       expect(ledger.stars('kids', 'sudoku'), {task.id: 3});
-      expect(ledger.stars('free', 'sudoku'), isEmpty);
+      expect(ledger.stars('free', 'sudoku'), {task.id: 3});
     },
   );
 
@@ -129,7 +129,7 @@ void main() {
           values[key] = value;
         },
         applySourceCredit: (profile, target, stars) async {
-          expect(profile, 'kids');
+          expect(profile, SharedState.sharedProgressProfile);
           expect(target, source);
           calls++;
           if (stars > best) best = stars;
@@ -151,7 +151,7 @@ void main() {
       final restarted = open();
       interrupt = false;
       await restarted.recover('free', 'sudoku');
-      expect(calls, 1);
+      expect(calls, 2);
       await restarted.recover('kids', 'sudoku');
       await win(restarted, 2);
       await win(restarted, 3);
@@ -161,11 +161,12 @@ void main() {
     },
   );
   test(
-    'persistent credit stays with the originating profile after a switch',
+    'кредит и продолжение остаются в общем прогрессе после смены профиля',
     () async {
+      const saved = '{"v":1,"savedAt":100,"state":{"board":"board and undo state"}}';
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'kids',
-        'psygames_resume_sudoku_kids': 'board and undo state',
+        'psygames_resume_sudoku_kids': saved,
       });
       final state = await SharedState.open();
       final ledger = TrailCreditLedger(
@@ -186,10 +187,10 @@ void main() {
       await state.set('psygames_active_profile', 'free');
       await ledger.record(hub: 'sudoku', task: task, victory: victory);
       expect(ledger.stars('kids', 'sudoku'), {task.id: 2});
-      expect(ledger.stars('free', 'sudoku'), isEmpty);
-      expect(state.get('psygames_test_credit_board-12_kids'), '2');
+      expect(ledger.stars('free', 'sudoku'), {task.id: 2});
+      expect(state.get('psygames_test_credit_board-12___shared__'), '2');
       expect(state.get('psygames_test_credit_board-12_free'), isNull);
-      expect(state.get('psygames_resume_sudoku_kids'), 'board and undo state');
+      expect(state.get('psygames_resume_sudoku___shared__'), saved);
     },
   );
 }

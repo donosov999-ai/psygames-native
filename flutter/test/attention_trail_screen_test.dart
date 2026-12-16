@@ -27,7 +27,7 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 
 String _attemptKey(String id) =>
-    'psygames_resume_trail_attention_trail_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}_nzt48';
+    'psygames_resume_trail_attention_trail_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}___shared__';
 
 void main() {
   setUp(() {
@@ -117,11 +117,11 @@ void main() {
       }
       expect(reports, isEmpty);
       expect(
-        state.get('psygames_attention_trail_level_nzt48'),
+        state.get('psygames_attention_trail_level___shared__'),
         anyOf(isNull, '1'),
       );
-      expect(state.get('psygames_attention_trail_stars_nzt48'), isNull);
-      expect(state.get('psygames_stroop_level_nzt48'), isNull);
+      expect(state.get('psygames_attention_trail_stars___shared__'), isNull);
+      expect(state.get('psygames_stroop_level___shared__'), isNull);
       await tester.tap(find.byKey(const Key('stroop-intro-begin')));
       await tester.pumpAndSettle();
       Future<void> win(int level) async {
@@ -146,8 +146,8 @@ void main() {
 
       await win(1);
       expect(GamePreset.str('trailTask'), '/games/choice-rt|regular|1');
-      expect(state.get('psygames_attention_trail_level_nzt48'), '2');
-      expect(state.get('psygames_stroop_level_nzt48'), isNull);
+      expect(state.get('psygames_attention_trail_level___shared__'), '2');
+      expect(state.get('psygames_stroop_level___shared__'), isNull);
       expect(reports, hasLength(1));
       expect(reports.single['game_type'], 'stroop');
       expect(step, findsNothing);
@@ -166,9 +166,9 @@ void main() {
       );
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': profile,
-        'psygames_attention_trail_level_nzt48': '2',
-        'psygames_attention_trail_stars_nzt48': '{"1":3}',
-        'psygames_stroop_level_nzt48': '7',
+        'psygames_attention_trail_level___shared__': '2',
+        'psygames_attention_trail_stars___shared__': '{"1":3}',
+        'psygames_stroop_level___shared__': '7',
         'psygames_sound_enabled': 'false',
         attentionTrailOrderKey(profile): jsonEncode([
           for (final step in plan.steps) step.toJson(),
@@ -237,7 +237,7 @@ void main() {
       expect(schedules.read(profile)!.levelsPerGame, 2);
       expect(schedules.read(profile)!.protectedPrefix, [first, current]);
       expect(state.get(_attemptKey(current)), saved);
-      expect(state.get('psygames_attention_trail_stars_nzt48'), '{"1":3}');
+      expect(state.get('psygames_attention_trail_stars___shared__'), '{"1":3}');
       final map = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
       expect(map.current, 2);
       expect(
@@ -259,8 +259,8 @@ void main() {
       }
       await t.pumpAndSettle();
       expect(GamePreset.str('trailTask'), '/games/roll-and-bank|regular|1');
-      expect(state.get('psygames_attention_trail_level_nzt48'), '3');
-      expect(state.get('psygames_stroop_level_nzt48'), '7');
+      expect(state.get('psygames_attention_trail_level___shared__'), '3');
+      expect(state.get('psygames_stroop_level___shared__'), '7');
     },
   );
 
@@ -270,10 +270,10 @@ void main() {
       (t) async {
         const hub = '/games/attention-conflict';
         const trail = '/games/attention-trail';
-        const levelKey = 'psygames_attention_trail_level_nzt48';
-        const starsKey = 'psygames_attention_trail_stars_nzt48';
-        const personal = 'psygames_stroop_level_nzt48';
-        const personalStars = 'psygames_stroop_stars_nzt48';
+        const levelKey = 'psygames_attention_trail_level___shared__';
+        const starsKey = 'psygames_attention_trail_stars___shared__';
+        const personal = 'psygames_stroop_level___shared__';
+        const personalStars = 'psygames_stroop_stars___shared__';
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': 'nzt48',
           'psygames_sound_enabled': 'false',
@@ -483,19 +483,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(StroopScreen), findsNothing);
     expect(
-      state.get('psygames_attention_trail_level_nzt48'),
+      state.get('psygames_attention_trail_level___shared__'),
       anyOf(isNull, '1'),
     );
-    expect(state.get('psygames_attention_trail_stars_nzt48'), isNull);
-    expect(state.get('psygames_attention_trail_intro_v1_nzt48'), isNull);
+    expect(state.get('psygames_attention_trail_stars___shared__'), isNull);
+    expect(state.get('psygames_attention_trail_intro_v1___shared__'), isNull);
     await offer();
     await tester.tap(find.byKey(const Key('stroop-intro-skip')));
     await tester.pumpAndSettle();
     expect(step, findsNothing);
     expect(find.byKey(const Key('stroop-stimulus')), findsOneWidget);
     expect(GamePreset.num('lvl', 0), 1);
-    expect(state.get('psygames_attention_trail_intro_v1_nzt48'), '1');
-    expect(state.get('psygames_attention_trail_stars_nzt48'), isNull);
+    expect(state.get('psygames_attention_trail_intro_v1___shared__'), '1');
+    expect(state.get('psygames_attention_trail_stars___shared__'), isNull);
   });
 
   testWidgets(
@@ -503,7 +503,7 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
-        'psygames_stroop_level_nzt48': '9',
+        'psygames_stroop_level___shared__': '9',
         'psygames_sound_enabled': 'false',
       });
       final state = await SharedState.open();
@@ -588,8 +588,8 @@ void main() {
         await answer();
       }
       await tester.pumpAndSettle();
-      expect(state.get('psygames_attention_trail_level_nzt48'), '2');
-      expect(state.get('psygames_stroop_level_nzt48'), '9');
+      expect(state.get('psygames_attention_trail_level___shared__'), '2');
+      expect(state.get('psygames_stroop_level___shared__'), '9');
       expect(state.get(_attemptKey('/games/stroop|regular|1')), isNull);
       expect(GamePreset.str('trailTask'), plan.steps[1].key);
     },
@@ -601,7 +601,7 @@ void main() {
     ) async {
       final isFlanker = tag == 'flanker';
       final route = '/games/$tag';
-      final personalKey = 'psygames_${tag}_level_nzt48';
+      final personalKey = 'psygames_${tag}_level___shared__';
       final feedbackMs = isFlanker ? flankerFeedbackMs : simonFeedbackMs;
       final plan = AttentionPlan.decode(
         File(AttentionPlan.asset).readAsStringSync(),
@@ -610,7 +610,7 @@ void main() {
       expect(index, greaterThan(0));
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
-        'psygames_attention_trail_level_nzt48': '${index + 1}',
+        'psygames_attention_trail_level___shared__': '${index + 1}',
         personalKey: '8',
         'psygames_sound_enabled': 'false',
       });
@@ -750,7 +750,7 @@ void main() {
         await answer();
       }
       await tester.pumpAndSettle();
-      expect(state.get('psygames_attention_trail_level_nzt48'), '${index + 2}');
+      expect(state.get('psygames_attention_trail_level___shared__'), '${index + 2}');
       expect(state.get(personalKey), '8');
       expect(state.get(_attemptKey(plan.steps[index].key)), isNull);
       expect(GamePreset.str('trailTask'), plan.steps[index + 1].key);
@@ -766,9 +766,9 @@ void main() {
     final last = plan.steps.length;
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'nzt48',
-      'psygames_attention_trail_level_nzt48': '$last',
-      'psygames_attention_trail_best_nzt48': '$last',
-      'psygames_attention_trail_stars_nzt48': '{"$last":3}',
+      'psygames_attention_trail_level___shared__': '$last',
+      'psygames_attention_trail_best___shared__': '$last',
+      'psygames_attention_trail_stars___shared__': '{"$last":3}',
       attentionTrailOrderKey('nzt48'): jsonEncode([
         for (final step in plan.steps) step.toJson(),
       ]),
@@ -783,6 +783,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(L.t('outcomeAllLevelsComplete')), findsOneWidget);
     expect(find.byKey(const Key('attention-trail-start')), findsNothing);
-    expect(state.get('psygames_attention_trail_level_nzt48'), '$last');
+    expect(state.get('psygames_attention_trail_level___shared__'), '$last');
   });
 }

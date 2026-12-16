@@ -265,9 +265,9 @@ describe('граница чтения разбирает то, что уже л�
     expect(await getMaxLevelFromSessions('sudoku')).toBe(3);
   });
 
-  it('чужой профиль по-прежнему не считается', async () => {
+  it('другой профиль видит тот же общий максимум', async () => {
     (globalThis as any).__psygames_active_profile_id = 'p2';
-    expect(await getMaxLevelFromSessions('sudoku_samurai')).toBe(1);
+    expect(await getMaxLevelFromSessions('sudoku_samurai')).toBe(9);
   });
 });
 

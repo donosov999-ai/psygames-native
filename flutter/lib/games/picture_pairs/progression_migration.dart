@@ -16,17 +16,18 @@ Future<void> ensurePairsProgressionCurrent(
   required int maxLevel,
   bool markCurrent = false,
 }) async {
-  final marker = 'psygames_picture_pairs_map_$profile';
-  final journal = 'psygames_picture_pairs_map_pending_$profile';
+  final progress = SharedState.progressProfile(profile);
+  final marker = 'psygames_picture_pairs_map_$progress';
+  final journal = 'psygames_picture_pairs_map_pending_$progress';
   final current = jsonEncode(pairsProgressionMap);
 
   Future<void> applyPlan(Map<String, Object?> writes) async {
     // Restrict journal replay to this profile's migration keys.
     for (final key in [
       SharedState.levelKey(pairsGameId, profile),
-      'psygames_${pairsGameId}_best_$profile',
-      'psygames_${pairsGameId}_stars_$profile',
-      'psygames_resume_${pairsProgressionResumeId}_$profile',
+      'psygames_${pairsGameId}_best_$progress',
+      'psygames_${pairsGameId}_stars_$progress',
+      'psygames_resume_${pairsProgressionResumeId}_$progress',
       marker,
     ]) {
       if (writes[key] case final String value) await state.set(key, value);
@@ -66,7 +67,7 @@ Future<void> ensurePairsProgressionCurrent(
     if (level != null) moved(level),
     ...shifted.keys,
   ];
-  final key = 'psygames_resume_${pairsProgressionResumeId}_$profile';
+  final key = 'psygames_resume_${pairsProgressionResumeId}_$progress';
   final resume = _shiftRankedResume(state.get(key), previous);
   final newLevel = level == null ? null : moved(level).clamp(1, maxLevel);
   final newBest = unlocked.isEmpty
@@ -79,9 +80,9 @@ Future<void> ensurePairsProgressionCurrent(
     if (newBest != null &&
         newBest != best &&
         (best != null || levelChanged || starsChanged))
-      'psygames_${pairsGameId}_best_$profile': '$newBest',
+      'psygames_${pairsGameId}_best_$progress': '$newBest',
     if (starsChanged)
-      'psygames_${pairsGameId}_stars_$profile': encodeLevelStars(shifted),
+      'psygames_${pairsGameId}_stars_$progress': encodeLevelStars(shifted),
     key: ?resume,
     marker: current,
   };

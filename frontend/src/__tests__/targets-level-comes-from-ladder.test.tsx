@@ -128,8 +128,8 @@ async function доигратьИВернуться(): Promise<string> {
   return 'на настройке';
 }
 
-const УРОВЕНЬ = 'psygames_targets_level_free';
-const ПРОВАЛЫ = 'psygames_targets_failstreak_free';
+const УРОВЕНЬ = 'psygames_targets_level___shared__';
+const ПРОВАЛЫ = 'psygames_targets_failstreak___shared__';
 
 describe('«Мишени»: уровень партии даёт только лестница', () => {
   it('на настройке нет ручного выбора уровня: новичок стартует с первого', async () => {
