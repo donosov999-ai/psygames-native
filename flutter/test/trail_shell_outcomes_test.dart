@@ -384,7 +384,7 @@ void main() {
     expect(find.byKey(map), findsNothing);
     expect(host.level, 1);
     expect(await host.stars(), isEmpty);
-    expect(voice.cues, [ArcadeCue.stroopWins]);
+    expect(voice.cues, [ArcadeCue.stroopWins, ArcadeCue.roundTwo]);
     await stroopRound(t, correct: true);
     await returnFromGuest(t);
     expect(find.byKey(map), findsOneWidget);
@@ -392,7 +392,11 @@ void main() {
     expect(outcome, TransitOutcome.passed);
     expect(host.level, 2);
     expect((await host.stars()).keys, [1]);
-    expect(voice.cues, [ArcadeCue.stroopWins, ArcadeCue.playerWins]);
+    expect(voice.cues, [
+      ArcadeCue.stroopWins,
+      ArcadeCue.roundTwo,
+      ArcadeCue.comeback,
+    ]);
     expect(reports, hasLength(2));
   });
 

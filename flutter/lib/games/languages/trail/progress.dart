@@ -77,6 +77,9 @@ class LanguageTrailProgress {
   static String keyFor(String profile, String base, String target) =>
       'psygames_language_trail_v1_${profile}_${base}_$target';
 
+  static String guestKey(String profile, String base, String target, String host, String task) =>
+      '${keyFor(profile, base, target)}_guest_${host}_${Uri.encodeComponent(task)}';
+
   final TrailAttempt? attempt;
   final Map<String, int> stars;
 

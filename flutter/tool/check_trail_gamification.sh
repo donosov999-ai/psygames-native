@@ -52,6 +52,7 @@ flutter test --reporter expanded \
   test/spatial_tatham_trail_test.dart \
   test/spatial_hub_trail_screen_test.dart \
   test/language_trail_test.dart \
+  test/word_games_trail_flow_test.dart \
   test/arcade_announcer_test.dart \
   test/level_result_test.dart \
   test/level_trail_test.dart \

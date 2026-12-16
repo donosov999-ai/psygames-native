@@ -8,6 +8,7 @@ import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/counting_hub/groups.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
+import 'package:psygames_flutter/games/languages/trail/words_steps.dart';
 import 'package:psygames_flutter/games/spatial_hub/groups.dart';
 import 'package:psygames_flutter/games/sudoku/trail_plan.dart';
 import 'package:psygames_flutter/games/sudoku/trail_profile.dart';
@@ -57,9 +58,12 @@ void main() {
       });
       final state = await SharedState.open();
       await L.load('ru');
-      final words = (await LanguageTrailCourse.load()).stages
+      final wordCourse = (await LanguageTrailCourse.load()).stages
           .map((stage) => '/games/${stage.mode.id}')
           .toSet();
+      final words = {...wordCourse,
+        for (final step in await additionalWordGames()) _game(step.preview!.route),
+      };
       final hearing = await _authored(HubTrailKind.hearing);
       final manifests = <String, (String, Set<String>)>{
         '/games/sudoku-hub': (
@@ -111,7 +115,7 @@ void main() {
         '/games/words-hub': (wordsTrailCard.route, words),
         '/games/languages-hub': (
           HubTrailKind.languages.route,
-          {...words, ...hearing},
+          await _authored(HubTrailKind.languages),
         ),
         '/games/relaxation-hub': (
           HubTrailKind.relaxation.route,
@@ -154,6 +158,8 @@ void main() {
           '/games/sorting-hub',
           '/games/hearing-hub',
           '/games/span',
+          '/games/words-hub',
+          '/games/languages-hub',
         }.contains(hub)) {
           expect(missing, isEmpty, reason: hub);
         }

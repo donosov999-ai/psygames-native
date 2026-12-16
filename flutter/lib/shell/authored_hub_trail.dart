@@ -160,6 +160,9 @@ class AuthoredHubTrail extends StatefulWidget {
   const AuthoredHubTrail({
     super.key, required this.state, required this.host,
     required this.title, required this.load, this.loadCredit, this.composition,
+    this.startKey = const Key('authored-trail-start'),
+    this.setupOptions,
+    this.hasResume,
   });
 
   final SharedState state;
@@ -168,6 +171,9 @@ class AuthoredHubTrail extends StatefulWidget {
   final Future<List<AuthoredTrailStep>> Function() load;
   final Future<TrailCreditService> Function(SharedState)? loadCredit;
   final AuthoredTrailComposition? composition;
+  final Key startKey;
+  final Widget? setupOptions;
+  final bool Function(String taskId)? hasResume;
 
   @override
   State<AuthoredHubTrail> createState() => _AuthoredHubTrailState();
@@ -258,9 +264,11 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
 
   Map<String, int> _stars() => AuthoredTrailProgress.combine(_ownStars(), _credited());
 
-  bool _savedAttempt(String id) => TrailCheckpoint.forTask(
-    widget.state, profile: _profile, host: widget.host, id: id,
-  ).read() != null;
+  bool _savedAttempt(String id) =>
+      (widget.hasResume?.call(id) ?? false) ||
+      TrailCheckpoint.forTask(
+        widget.state, profile: _profile, host: widget.host, id: id,
+      ).read() != null;
 
   bool _hasAttempt(String id) =>
       (_credit != null || _schedule != null) && _savedAttempt(id);
@@ -360,7 +368,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       if (steps != null) {
         return HubTrailSetup(
           title: widget.title,
-          startKey: const Key('authored-trail-start'),
+          startKey: widget.startKey,
           last: steps.length,
           current: next < 0 ? null : next + 1,
           stars: {
@@ -369,6 +377,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
           },
           busy: _running || _editing,
           onTrailSettings: _schedule == null ? null : _editSchedule,
+          settings: widget.setupOptions,
           onStart: (number) => _open(steps, number - 1),
           previewAt: (number) => steps[number - 1].preview,
         );

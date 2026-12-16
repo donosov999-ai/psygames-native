@@ -82,6 +82,8 @@ class PhonemicSaid {
   final String? reason;
 }
 
+const phonemicDurations = [60, 90, 120];
+
 class PhonemicSummary {
   const PhonemicSummary({
     required this.validWords,

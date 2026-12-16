@@ -172,6 +172,7 @@ jobs:
           bash tool/sync_chess_trail.sh --check
           dart tool/sync_mnemonics_trail.dart --check
           dart tool/sync_hearing_trail.dart --check
+          dart tool/sync_word_games_trail.dart --check
           node --test tool/language_trail_inventory.test.mjs
           dart tool/sync_language_trail.dart --check
           node tool/sync_trail_cat.mjs --check

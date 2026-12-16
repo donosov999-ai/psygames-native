@@ -26,6 +26,7 @@ import '../find_move/screen.dart';
 import '../knights_queens/ladder.dart' show KqMode;
 import '../knights_queens/screen.dart';
 import '../languages/trail/course.dart';
+import '../languages/trail/words_steps.dart';
 import '../pause/trail_plan.dart';
 import '../puzzles/screen.dart';
 import '../scholars_mate/lesson.dart' show ScholarsLessonFrame;
@@ -99,6 +100,11 @@ enum HubTrailKind {
         trailRoute: route,
         sourceRoute: (step) => Uri.parse(step.preview!.route).path,
       ),
+      languages => AuthoredTrailComposition(
+        hubRoute: '/games/languages-hub',
+        trailRoute: route,
+        sourceRoute: (step) => Uri.parse(step.preview!.route).path,
+      ),
       relaxation => AuthoredTrailComposition(
         hubRoute: '/games/relaxation-hub',
         trailRoute: route,
@@ -116,8 +122,10 @@ enum HubTrailKind {
             address: (id: '/games/monster-traits', label: L.t('searchGroupMonsters')),
         },
       ),
-      _ => null,
     },
+    hasResume: this == languages ? (id) => languageCourseHasAttempt(
+      state, state.activeProfile, host, id, languages: L.locales,
+    ) : null,
     loadCredit: switch (this) {
       sorting => sortingCreditService,
       counting => countingCreditService,
@@ -301,31 +309,18 @@ Future<List<AuthoredTrailStep>> _mnemonics() async {
 Future<List<AuthoredTrailStep>> _languages() async {
   final words = (await LanguageTrailCourse.load()).stages;
   final hearing = await _standard('lib/games/hearing_trail/catalog.json');
-  return TrailGenerator<AuthoredTrailStep>(
+  final wordBoards = words.map(wordCourseStep).toList();
+  final generator = TrailGenerator<AuthoredTrailStep>(
     idOf: (step) => step.id,
     identityOf: (step) => step.id,
     blockSize: 1,
     allocation: TrailAllocation.roundRobin,
-  ).generate([words.map(_wordStage).toList(), hearing]);
+  );
+  final prior = generator.generate([wordBoards, hearing]);
+  return generator.generate([
+    wordBoards, hearing, await additionalWordGames(),
+  ], published: prior);
 }
-
-AuthoredTrailStep _wordStage(TrailStage board) => AuthoredTrailStep(
-  'language-course/${board.key}',
-  L.t(board.mode.title),
-  (context, state, host) => LevelTransition.play(
-    context,
-    state: state,
-    host: host,
-    step: LadderTransit(
-      game: '/games/language-trail-board?fixedLanguageTask=${Uri.encodeQueryComponent(board.key)}',
-      taskId: 'language-course/${board.key}',
-    ),
-  ),
-  preview: TrailStepPreview(
-    taskId: 'language-course/${board.key}',
-    route: '/games/${board.mode.id}',
-  ),
-);
 
 AuthoredTrailStep _standardStep(Map<String, Object?> row) {
   final id = row['id'] as String;

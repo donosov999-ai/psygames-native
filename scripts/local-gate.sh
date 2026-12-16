@@ -152,6 +152,9 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
     step "Flutter: источники языковой тропы" flutter node --test tool/language_trail_inventory.test.mjs
     step "Flutter: карта языковой тропы" flutter dart tool/sync_language_trail.dart --check
   fi
+  if has '^flutter/(lib/(shell/trail/generator\.dart|games/(phonemic_fluency|story_recall)/)|assets/levels/word-games-trail\.json|tool/sync_word_games_trail\.dart)'; then
+    step "Flutter: задачи беглости речи и пересказа" flutter dart tool/sync_word_games_trail.dart --check
+  fi
   if has '^flutter/(lib/(games|shell)/|assets/levels/[^/]+-(trail|ladder-transit)\.json|test/(attention_[^/]*|span_grid_trail|spatial_(rotation|tatham|hub)_trail[^/]*|trail_shell_outcomes|language_trail|level_transition[^/]*|sudoku_resume|arcade_announcer|level_result|shared_outcome_policy|victory_style)_test\.dart|tool/check_trail_gamification\.sh)'; then
     step "Flutter: общие итоги и переходы троп" flutter bash tool/check_trail_gamification.sh
   fi

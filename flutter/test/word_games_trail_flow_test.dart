@@ -1,0 +1,355 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/languages/trail/course.dart';
+import 'package:psygames_flutter/games/languages/trail/progress.dart';
+import 'package:psygames_flutter/games/vocab_srs/model.dart' show deckKeyFor;
+import 'package:psygames_flutter/shell/authored_hub_trail.dart';
+import 'package:psygames_flutter/shell/game_clock.dart';
+import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/hub_screen.dart';
+import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
+import 'package:psygames_flutter/shell/level_map.dart';
+import 'package:psygames_flutter/shell/level_result.dart';
+import 'package:psygames_flutter/shell/level_transition.dart';
+import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_checkpoint.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _words = 'words_hub_trail_ru_en';
+const _profile = 'nzt48';
+const _story = 'story-recall/standard/l1';
+const _fluency = 'phonemic-fluency/letter/60s';
+
+Future<void> _until(WidgetTester t, String key) async {
+  final widget = find.byKey(Key(key));
+  await t.runAsync(() async {
+    for (var i = 0; i < 100 && widget.evaluate().isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await t.pump(const Duration(milliseconds: 30));
+    }
+  });
+  expect(widget, findsOneWidget);
+}
+
+Future<void> _tap(WidgetTester t, String key) async {
+  await t.tap(find.byKey(Key(key)));
+  await t.pump();
+}
+
+Future<void> _walk(WidgetTester t) async {
+  final victory = find.byWidgetPredicate(
+    (widget) =>
+        widget is LevelResult && (widget.report?.goalMet ?? widget.passed),
+  );
+  for (var i = 0; i < 30 && victory.evaluate().isEmpty; i++) {
+    await t.pump(const Duration(milliseconds: 20));
+  }
+  expect(victory, findsOneWidget);
+  await t.pump(LevelTransition.closeDelay);
+  await _until(t, 'level-advance-trail');
+  final cat = find.byKey(const Key('level-map-synapse'));
+  final origin = t.getCenter(cat);
+  await t.pump(VictoryTrailTiming.departure);
+  await t.pump(const Duration(milliseconds: 300));
+  expect(t.getCenter(cat), isNot(origin));
+  for (var i = 0; i < 48 && cat.evaluate().isNotEmpty; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+  expect(cat, findsNothing);
+}
+
+void main() {
+  setUpAll(() async => L.load('ru'));
+
+  Future<NavigatorState> open(
+    WidgetTester t,
+    SharedState s,
+    String hub,
+    String route,
+  ) async {
+    final resolve = LevelTransition.resolve;
+    final time = gameWallMs;
+    final effects = LevelResult.effects;
+    LevelTransition.resolve = (url) => HybridApp.native[HybridApp.routeOf(url)];
+    LevelResult.effects = true;
+    gameWallMs = () => t.binding.clock.now().millisecondsSinceEpoch;
+    addTearDown(() {
+      LevelTransition.resolve = resolve;
+      LevelResult.effects = effects;
+      gameWallMs = time;
+      GamePreset.clear();
+    });
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final key = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: key, home: const Scaffold()));
+    final nav = key.currentState!;
+    final tapped = nav.push<HubCardTap>(
+      MaterialPageRoute(builder: (_) => HybridApp.native[hub]!(s)),
+    );
+    final card = 'hub-card-$route';
+    await _until(t, card);
+    await t.pumpAndSettle();
+    expect(
+      t.allWidgets
+          .firstWhere((w) => (w.key?.toString() ?? '').contains('hub-card-'))
+          .key,
+      Key(card),
+    );
+    await _tap(t, card);
+    await t.pumpAndSettle();
+    expect((await tapped)?.route, route);
+    nav.push<void>(
+      MaterialPageRoute(builder: (_) => HybridApp.native[route]!(s)),
+    );
+    await _until(t, 'hub-trail-settings');
+    await t.pumpAndSettle();
+    return nav;
+  }
+
+  testWidgets(
+    'Words launches timed fluency and story, restores drafts and advances via Synapse',
+    (t) async {
+      final source = LanguageTrailProgress.keyFor(_profile, 'ru', 'en');
+      final deck = deckKeyFor('ru', 'en');
+      SharedPreferences.setMockInitialValues({
+        'language': 'ru',
+        'psygames_active_profile': _profile,
+        'psygames_story_recall_level_nzt48': '12',
+        'psygames_phonemic_fluency_level_nzt48': '6',
+        deck: 'keep exact SRS bytes',
+      });
+      final state = await SharedState.open();
+      final nav = await open(
+        t,
+        state,
+        '/games/words-hub',
+        '/games/words-trail',
+      );
+      Future<void> start(String key) async {
+        await _tap(t, 'language-trail-start');
+        await _until(t, key);
+        await t.pumpAndSettle();
+      }
+
+      Future<void> resume(String key) async {
+        nav.pop();
+        await t.pumpAndSettle();
+        await start(key);
+      }
+
+      await _tap(t, 'hub-trail-settings');
+      await t.pumpAndSettle();
+      final options = t
+          .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+          .toList();
+      expect(options, hasLength(7));
+      for (final option in options) {
+        final id = option.key.toString();
+        expect(option.value, isTrue);
+        if (id.contains('/games/story-recall') ||
+            id.contains('/games/phonemic-fluency')) {
+          continue;
+        }
+        final item = find.byKey(option.key!);
+        await t.ensureVisible(item);
+        await t.tap(item);
+        await t.pump();
+      }
+      await _tap(t, 'trail-settings-apply');
+      await t.pumpAndSettle();
+      await start('pf-input');
+      expect(GamePreset.str('trailTask'), _fluency);
+      TrailCheckpoint saved(String id) => TrailCheckpoint.forTask(
+        state,
+        profile: _profile,
+        host: _words,
+        id: id,
+      );
+      final letter = saved(_fluency).read()!['letter'] as String;
+      final word = '${letter.toLowerCase()}ace';
+      await t.enterText(find.byKey(const Key('pf-input')), word);
+      await _tap(t, 'pf-add');
+      await t.pump(const Duration(seconds: 20));
+      await t.enterText(find.byKey(const Key('pf-input')), 'draft');
+      await t.pump();
+      await resume('pf-input');
+      expect(
+        t.widget<TextField>(find.byKey(const Key('pf-input'))).controller!.text,
+        'draft',
+      );
+      expect(saved(_fluency).read()?['words'], [
+        [word, isA<int>()],
+      ]);
+      expect(saved(_fluency).read()!['elapsed'], greaterThanOrEqualTo(20000));
+      await t.pump(const Duration(seconds: 42));
+      await t.pump();
+      await _walk(t);
+      await _until(t, 'story-read-done');
+      await t.pumpAndSettle();
+      expect(GamePreset.str('trailTask'), _story);
+      await _tap(t, 'story-read-done');
+      await _tap(t, 'story-ready');
+      await t.enterText(find.byKey(const Key('story-recall1')), 'first draft');
+      await t.pump();
+      await resume('story-recall1');
+      expect(
+        t
+            .widget<TextField>(find.byKey(const Key('story-recall1')))
+            .controller!
+            .text,
+        'first draft',
+      );
+      await _tap(t, 'story-done');
+      await _tap(t, 'story-ready');
+      await t.enterText(find.byKey(const Key('story-recall2')), 'second draft');
+      await _tap(t, 'story-done');
+      await t.pump();
+      await _walk(t);
+      expect(GamePreset.str('trailTask'), 'phonemic-fluency/letter/90s');
+      expect(AuthoredTrailProgress.read(state, _profile, _words).keys, [
+        _fluency,
+        _story,
+      ]);
+      expect(saved(_fluency).read(), isNull);
+      expect(saved(_story).read(), isNull);
+      expect(state.get(source), isNull);
+      expect(state.get(deck), 'keep exact SRS bytes');
+      expect(state.get('psygames_story_recall_level_nzt48'), '12');
+      expect(state.get('psygames_phonemic_fluency_level_nzt48'), '6');
+      nav.pop();
+      await t.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Words copies a reached legacy board without changing SRS progress',
+    (t) async {
+      SharedPreferences.setMockInitialValues({
+        'language': 'ru',
+        'psygames_active_profile': _profile,
+      });
+      final state = await SharedState.open();
+      final course = await LanguageTrailCourse.load();
+      final board = course.stages[2];
+      final key = LanguageTrailProgress.keyFor(_profile, 'ru', 'en');
+      final progress = LanguageTrailProgress(
+        stars: {course.stages[0].key: 2, course.stages[1].key: 3},
+        attempt: TrailAttempt(
+          key: board.key,
+          prompts: course.prompts(board, 'en', 'ru'),
+          index: 1,
+        ),
+      );
+      await progress.save(state, key);
+      final before = state.get(key);
+      final nav = await open(
+        t,
+        state,
+        '/games/words-hub',
+        '/games/words-trail',
+      );
+      final map = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
+      expect(map.current, 3);
+      expect(map.stars, {1: 2, 2: 3});
+      await _tap(t, 'language-trail-start');
+      await _until(t, 'trail-submit');
+      final guest = LanguageTrailProgress.guestKey(
+        _profile,
+        'ru',
+        'en',
+        _words,
+        board.key,
+      );
+      expect(
+        LanguageTrailProgress.read(state, guest).attempt?.toJson(),
+        progress.attempt?.toJson(),
+      );
+      expect(state.get(key), before);
+      nav.pop();
+      await t.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Languages shows both child rosters and owns a different attempt',
+    (t) async {
+      SharedPreferences.setMockInitialValues({
+        'language': 'ru',
+        'psygames_active_profile': _profile,
+      });
+      final state = await SharedState.open();
+      final nav = await open(
+        t,
+        state,
+        '/games/languages-hub',
+        '/games/languages-trail',
+      );
+      await _tap(t, 'hub-trail-settings');
+      await t.pumpAndSettle();
+      for (final slug in [
+        'vocab-srs',
+        'semantic-sort',
+        'cloze',
+        'lexical-decision',
+        'anagrams',
+        'phonemic-fluency',
+        'story-recall',
+        'phoneme-pairs',
+        'chinese-tones',
+        'pseudoword-echo',
+        'dictation',
+        'rhythm-pitch',
+      ]) {
+        final finder = find.byKey(Key('trail-settings-game-/games/$slug'));
+        if (finder.evaluate().isEmpty) {
+          await t.scrollUntilVisible(
+            finder,
+            210,
+            scrollable: find
+                .descendant(
+                  of: find.byType(BottomSheet),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+        }
+        await t.ensureVisible(finder);
+        expect(t.widget<CheckboxListTile>(finder).value, isTrue);
+        if (slug != 'story-recall') {
+          await t.tap(finder);
+          await t.pump();
+        }
+      }
+      await _tap(t, 'trail-settings-apply');
+      await t.pumpAndSettle();
+      await _tap(t, 'authored-trail-start');
+      await _until(t, 'story-read-done');
+      await t.pumpAndSettle();
+      expect(GamePreset.str('ladderGame'), 'languages_hub_trail');
+      expect(GamePreset.str('trailTask'), _story);
+      expect(
+        TrailCheckpoint.forTask(
+          state,
+          profile: _profile,
+          host: _words,
+          id: _story,
+        ).read(),
+        isNull,
+      );
+      expect(
+        TrailCheckpoint.forTask(
+          state,
+          profile: _profile,
+          host: 'languages_hub_trail',
+          id: _story,
+        ).read()?['phase'],
+        'reading',
+      );
+      nav.pop();
+      await t.pumpAndSettle();
+    },
+  );
+}

@@ -78,6 +78,7 @@ void main() {
     final host = switch (name) {
       'span-trail.json' => 'span_hub',
       'language-trail.json' => 'languages/trail',
+      'word-games-trail.json' => 'languages/trail',
       'spatial-trail.json' => 'spatial_hub',
       'chess-puzzle-trail.json' => 'authored_trails',
       'sorting-trail-siblings.json' => 'sorting_hub',

@@ -95,7 +95,7 @@ void main() {
   test('all eight maps load with the expected sizes and unique IDs', () async {
     for (final (i, trail) in HubTrailKind.values.indexed) {
       final steps = await trail.load();
-      expect(steps, hasLength([171, 311, 179, 570, 67, 91, 17, 99][i]));
+      expect(steps, hasLength([171, 311, 179, 570, 67, 91, 17, 117][i]));
       expect(steps.map((s) => s.id).toSet(), hasLength(steps.length));
     }
   });
@@ -120,7 +120,7 @@ void main() {
     final words = (await LanguageTrailCourse.load()).stages;
     final hearing = await HubTrailKind.hearing.load();
     final live = await HubTrailKind.languages.load();
-    expect(live.map((step) => step.id), [
+    expect(live.take(words.length + hearing.length).map((step) => step.id), [
       for (var index = 0; index < hearing.length; index++) ...[
         if (index < words.length) 'language-course/${words[index].key}',
         hearing[index].id,
