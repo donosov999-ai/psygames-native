@@ -679,6 +679,136 @@
       "id": "ospan/main/16",
       "route": "/games/ospan?spanTrail=1",
       "gameLevel": 16
+    },
+    {
+      "id": "digit-span/all/1",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 1
+    },
+    {
+      "id": "digit-span/all/2",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 2
+    },
+    {
+      "id": "digit-span/all/3",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 3
+    },
+    {
+      "id": "digit-span/all/4",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 4
+    },
+    {
+      "id": "digit-span/all/5",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 5
+    },
+    {
+      "id": "digit-span/all/6",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 6
+    },
+    {
+      "id": "digit-span/all/7",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 7
+    },
+    {
+      "id": "digit-span/all/8",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 8
+    },
+    {
+      "id": "digit-span/all/9",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 9
+    },
+    {
+      "id": "digit-span/all/10",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 10
+    },
+    {
+      "id": "digit-span/all/11",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 11
+    },
+    {
+      "id": "digit-span/all/12",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 12
+    },
+    {
+      "id": "digit-span/all/13",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 13
+    },
+    {
+      "id": "digit-span/all/14",
+      "route": "/games/digit-span?spanTrail=1",
+      "gameLevel": 14
+    },
+    {
+      "id": "listening-span/main/1",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 1
+    },
+    {
+      "id": "listening-span/main/2",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 2
+    },
+    {
+      "id": "listening-span/main/3",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 3
+    },
+    {
+      "id": "listening-span/main/4",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 4
+    },
+    {
+      "id": "listening-span/main/5",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 5
+    },
+    {
+      "id": "listening-span/main/6",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 6
+    },
+    {
+      "id": "listening-span/main/7",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 7
+    },
+    {
+      "id": "listening-span/main/8",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 8
+    },
+    {
+      "id": "listening-span/main/9",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 9
+    },
+    {
+      "id": "listening-span/main/10",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 10
+    },
+    {
+      "id": "listening-span/main/11",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 11
+    },
+    {
+      "id": "listening-span/main/12",
+      "route": "/games/listening-span?spanTrail=1&targetLang=en",
+      "gameLevel": 12
     }
   ]
 }

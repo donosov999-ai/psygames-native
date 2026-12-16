@@ -15,6 +15,7 @@ import '../../shell/game_preset.dart';
 import '../../shell/game_shell.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/l10n.dart';
+import '../../shell/lesson.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
@@ -23,6 +24,8 @@ import '../../shell/practice_run.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/voice.dart';
+import '../span_hub/trail_checkpoint.dart';
+import '../span_hub/trail_seed.dart';
 import 'model.dart';
 
 /// «Цифровой ряд» на общем каркасе — перенос `app/games/digit-span.tsx` ЦЕЛИКОМ.
@@ -32,6 +35,7 @@ import 'model.dart';
 /// на одной длине — партия кончена. Выше потолка объёма — удержание перед вводом и направление,
 /// объявленное ПОСЛЕ показа. Все паузы — на игровых часах каркаса.
 enum DsPhase { ready, showing, input, done, revealed }
+enum _TrailPhase { show, gap, hold, answer, submit, next }
 
 /// Подписи модуля (`core/i18n.ts`) — словарь на 12 языков `assets/l10n/digit_span.json`,
 /// выгрузка экспортёром эталона.
@@ -96,6 +100,10 @@ class DigitSpanScreen extends StatefulWidget {
 class _DigitSpanScreenState extends State<DigitSpanScreen> {
   late final _answerFeedback = AnswerFeedback(widget.state);
   late double Function() _rng;
+  late final _trail = SpanTrailCheckpoint.capture(widget.state);
+  late final _seed = spanTrailSeed();
+  _TrailPhase? _trailPhase;
+  int? _trailUntil;
   /// «Пробный заход» (веб `practice_run`): партия, которая не записывается никуда. Решение — на старте.
   late final PracticeRun _practice = PracticeRun(widget.state);
 
@@ -146,6 +154,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
 
   @override
   void dispose() {
+    _saveTrail();
     _runId++;
     _cancelTimers();
     _voice?.cancel();
@@ -177,7 +186,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     final voice = widget.voice ?? await AudioHost.voice(widget.state);
     final ds = widget.strings ?? await DsStrings.load();
     // Как веб `useGamePreset().str/num`: параметры адреса шага; вне шага — значения по умолчанию.
-    _delivery = initialDelivery(
+    _delivery = _trail != null ? Delivery.all : initialDelivery(
       isWarmup: GamePreset.isWarmup,
       param: GamePreset.str('delivery', ''),
       stored: widget.state.get(dsDeliveryKey(widget.state.activeProfile)),
@@ -228,6 +237,14 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     _feedback = null;
     _submitting = false;
     _startedAt = null;
+    _trailPhase = null;
+    _trailUntil = null;
+  }
+
+  void _restart() {
+    _trail?.clear();
+    setState(_reset);
+    if (_trail != null) unawaited(_start());
   }
 
   Future<void> _start() async {
@@ -248,27 +265,148 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     _holdMs = isPreset ? 0 : p.holdMs;   // шаг зарядки идёт мимо лестницы
     // Ось 9: выше порога направление разыгрывается и объявляется только на вводе.
     _surprise = !isPreset && p.surpriseDir;
+    final seed = _seed;
     final dir = _surprise
-        ? drawDirection(_rng)
+        ? drawDirection(seed == null ? _rng : Random(seed).nextDouble)
         : (isPreset ? _presetDir : (p.reverse ? Direction.backward : Direction.forward));
     _playDelivery = effectiveDelivery(_delivery, _block);
     // Пробный заход решается ДО первого стимула (в шаге зарядки его не бывает) и в рекорд не идёт.
-    final practice = _practice.decide(allowed: !isPreset);
+    final practice = _practice.decide(allowed: !isPreset && !GamePreset.isTransit);
     // Рекорд — только личная партия первого уровня экраном (веб `countsForRecord` + подача).
-    _counts = !isPreset && effLevel == 1 && _playDelivery == Delivery.screen && !practice;
+    _counts = !isPreset && !GamePreset.isTransit &&
+        effLevel == 1 && _playDelivery == Delivery.screen && !practice;
     // ⚠️ Шаг — потолок желания: стартовая длина шага не выше освоенного + 1 (веб `capPresetByLevel`).
     final startLen = isPreset
         ? capPresetByLevel(want: _presetLen, atLevel: p.startLen, atTop: p.startLen >= 9)
         : p.startLen;
     _s = DigitSpanSession(level: effLevel, isPreset: isPreset, direction: dir, startLen: startLen);
     _startedAt = gameNow();
-    _showRow();
+    LessonUsed.reset();
+    if (!_restoreTrail()) _showRow();
+  }
+
+  bool _restoreTrail() {
+    final saved = _trail?.read();
+    final s = _s!;
+    if (saved == null || saved['level'] != s.level ||
+        saved['direction'] != s.direction.name) {
+      return false;
+    }
+    final p = _TrailPhase.values.asNameMap()[saved['phase']];
+    final sequence = saved['sequence'];
+    final entered = saved['entered'];
+    final data = <String, int>{};
+    for (final key in [
+      'length', 'round', 'atLenErrors', 'streak', 'correctRounds',
+      'maxSpan', 'errors', 'elapsed', 'left',
+    ]) {
+      final value = saved[key];
+      if (value is! int || value < 0) return false;
+      data[key] = value;
+    }
+    final length = data['length']!;
+    final round = data['round']!;
+    bool digits(Object? row) =>
+        row is List && row.every((d) => d is int && d >= 0 && d <= 9);
+    if (p == null || length < s.startLen || length > 12 || round < 1 ||
+        !digits(sequence) || !digits(entered)) {
+      return false;
+    }
+    final row = (sequence as List).cast<int>();
+    final answer = (entered as List).cast<int>();
+    if ((p != _TrailPhase.next && row.length != length) ||
+        answer.length > row.length ||
+        (p == _TrailPhase.submit && answer.length != length) ||
+        (p == _TrailPhase.next && saved['feedback'] is! bool)) {
+      return false;
+    }
+    s.seqLen = length;
+    s.round = round;
+    s.atLenErrors = data['atLenErrors']!;
+    s.streak = data['streak']!;
+    s.correctRounds = data['correctRounds']!;
+    s.maxSpan = data['maxSpan']!;
+    s.errors = data['errors']!;
+    s.sequence = List.unmodifiable(row);
+    s.entered.addAll(answer);
+    _startedAt = gameNow() - data['elapsed']!;
+    if (saved['lesson'] == true) LessonUsed.mark();
+    _feedback = p == _TrailPhase.next ? saved['feedback'] as bool : null;
+    _showTrailPhase(p, data['left']!);
+    return true;
+  }
+
+  void _saveTrail() {
+    final s = _s;
+    final phase = _trailPhase;
+    final started = _startedAt;
+    if (_trail == null || s == null || phase == null || started == null ||
+        _phase == DsPhase.done || _phase == DsPhase.revealed) {
+      return;
+    }
+    final now = gameNow();
+    _trail.write({
+      'level': s.level, 'direction': s.direction.name, 'phase': phase.name,
+      'sequence': s.sequence, 'entered': s.entered.toList(), 'length': s.seqLen,
+      'round': s.round, 'atLenErrors': s.atLenErrors, 'streak': s.streak,
+      'correctRounds': s.correctRounds, 'maxSpan': s.maxSpan, 'errors': s.errors,
+      'feedback': _feedback, 'elapsed': max(0, now - started),
+      'left': max(0, (_trailUntil ?? now) - now),
+    });
+  }
+
+  void _showTrailPhase(_TrailPhase stage, [int? remaining]) {
+    final run = _runId;
+    final ms = remaining ?? switch (stage) {
+      _TrailPhase.show => allAtOnceMs(_s!.seqLen, _gapMs),
+      _TrailPhase.gap => dsAfterShowMs,
+      _TrailPhase.hold => _holdMs,
+      _TrailPhase.submit => dsSubmitDelayMs,
+      _TrailPhase.next => dsNextRowMs,
+      _TrailPhase.answer => 0,
+    };
+    _trailPhase = stage;
+    _trailUntil = gameNow() + ms;
+    setState(() {
+      _phase = switch (stage) {
+        _TrailPhase.show || _TrailPhase.gap || _TrailPhase.hold => DsPhase.showing,
+        _ => DsPhase.input,
+      };
+      _showIdx = stage == _TrailPhase.show ? -3 : -2;
+      _holding = stage == _TrailPhase.hold;
+      _submitting = stage == _TrailPhase.submit;
+    });
+    _saveTrail();
+    if (stage == _TrailPhase.answer) return;
+    _after(ms, () {
+      if (!_alive(run)) return;
+      switch (stage) {
+        case _TrailPhase.show:
+          _showTrailPhase(_TrailPhase.gap);
+        case _TrailPhase.gap:
+          _showTrailPhase(_holdMs > 0 ? _TrailPhase.hold : _TrailPhase.answer);
+        case _TrailPhase.hold:
+          _showTrailPhase(_TrailPhase.answer);
+        case _TrailPhase.submit:
+          _submit(run);
+        case _TrailPhase.next:
+          _showRow();
+        case _TrailPhase.answer:
+          break;
+      }
+    });
   }
 
   void _showRow() {
     final s = _s!;
-    s.deal(_rng);
+    final seed = _seed;
+    s.deal(seed == null ? _rng : Random(seed ^ (s.round * 131)).nextDouble);
     final run = ++_runId;
+    if (_trail != null) {
+      _feedback = null;
+      _showTrailPhase(_TrailPhase.show);
+      return;
+    }
     _submitting = false;
     setState(() {
       _phase = DsPhase.showing;
@@ -337,17 +475,23 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     if (s == null || !_canType || !s.enter(d)) return;
     setState(() {});
     if (s.full) {
+      if (_trail != null) {
+        _showTrailPhase(_TrailPhase.submit);
+        return;
+      }
       // Ответ проверяется сам на последней цифре — чуть позже, чтобы она успела показаться.
       _submitting = true;
       final run = _runId;
       _after(dsSubmitDelayMs, () => _submit(run));
     }
+    _saveTrail();
   }
 
   void _erase() {
     final s = _s;
     if (s == null || !_canType) return;
     setState(s.undo);
+    _saveTrail();
   }
 
   void _submit(int run) {
@@ -362,6 +506,10 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
       unawaited(_finish());
       return;
     }
+    if (_trail != null) {
+      _showTrailPhase(_TrailPhase.next);
+      return;
+    }
     _after(dsNextRowMs, () {
       if (_alive(run)) _showRow();
     });
@@ -372,6 +520,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     final ladder = _ladder!;
     final seconds = ((gameNow() - (_startedAt ?? gameNow())) / 1000).round();
     setState(() => _phase = DsPhase.done);
+    _trail?.clear();
     // ⚠️ ПРОБНЫЙ ЗАХОД РАЗБИРАЕТСЯ ПЕРВЫМ (веб `settlePracticeRun`): уровень не трогаем ни вверх, ни вниз,
     // отчёта, звёзд и рекорда не остаётся нигде.
     if (await _practice.settle()) {
@@ -419,6 +568,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
     _runId++;
     _cancelTimers();
     _voice?.cancel();
+    _trail?.clear();
     setState(() => _phase = DsPhase.revealed);
   }
 
@@ -512,7 +662,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
           tint: GameColors.of(context).hint,
           onPressed: _phase == DsPhase.input ? _reveal : null,
         ),
-        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: () => setState(_reset)),
+        AuxAction(inPause: true, icon: Icons.refresh, label: L.t('restart'), onPressed: _restart),
       ]),
       // Низ — ОТВЕТ: ряд клавиш стоит всю партию и гаснет вне ввода (веб `bottom="answer"`).
       toolbar: playing
@@ -523,7 +673,7 @@ class _DigitSpanScreenState extends State<DigitSpanScreen> {
             )
           : null,
       pauseActions: [
-        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => setState(_reset)),
+        PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: _restart),
       ],
     );
   }

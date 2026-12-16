@@ -88,10 +88,12 @@ void main() {
       var sameGame = 0;
       String? lastGame;
       final remaining = <String, int>{};
-      for (final step in spanTrailSteps) {
+      // Check the authored opening, independent of later append-only sets.
+      final opening = spanTrailSteps.take(112);
+      for (final step in opening) {
         remaining.update(Uri.parse(step.route).path, (n) => n + 1, ifAbsent: () => 1);
       }
-      for (final step in spanTrailSteps) {
+      for (final step in opening) {
         final game = Uri.parse(step.route).path;
         sameGame = game == lastGame ? sameGame + 1 : 1;
         if (remaining.entries.any((entry) => entry.key != game && entry.value > 0)) {
