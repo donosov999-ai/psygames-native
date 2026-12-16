@@ -189,11 +189,11 @@ Future<void> _waitFor(
   bool Function() condition, {
   String Function()? failure,
 }) async {
-  for (var i = 0; i < 80 && !condition(); i++) {
+  for (var i = 0; i < 120 && !condition(); i++) {
     await t.pump(const Duration(milliseconds: 75));
     if (i % 5 == 0) {
       await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 6)),
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
     }
   }
@@ -280,6 +280,21 @@ Future<void> _play(
     await t.pump();
     if (firstOnly && engine.statePos > previous) return;
   }
+}
+
+Future<void> _continueToBoard(WidgetTester t, Finder next) async {
+  await t.tap(next);
+  // The C engine reports a new board before Flutter has replaced the result
+  // actions and repainted the controls. Verify the playable screen, not just
+  // the engine status, before trying the secondary button on the new board.
+  await t.pump();
+  await _waitFor(
+    t,
+    () =>
+        PuzzlesScreen.debugEngine!.status == 0 &&
+        next.evaluate().isEmpty &&
+        find.byKey(_boardKey).hitTestable().evaluate().isNotEmpty,
+  );
 }
 
 void _enter(TathamEngine engine, _Move move) {
@@ -664,8 +679,7 @@ void main() {
       final next = find.byKey(const Key('next'));
       await _waitFor(t, () => next.evaluate().isNotEmpty);
       expect(state.get(levelKey), '12');
-      await t.tap(next);
-      await _waitFor(t, () => PuzzlesScreen.debugEngine!.status == 0);
+      await _continueToBoard(t, next);
       expect(LevelLadder.current!.level, 12);
       final previous = PuzzlesScreen.debugEngine!.statePos;
       await _play(t, mode, moves12, firstOnly: true);
@@ -843,8 +857,7 @@ void main() {
         final next = find.byKey(const Key('next'));
         await _waitFor(t, () => next.evaluate().isNotEmpty);
         expect(find.text(L.t('sudokuRegularLevels')), findsOneWidget);
-        await t.tap(next);
-        await _waitFor(t, () => PuzzlesScreen.debugEngine!.status == 0);
+        await _continueToBoard(t, next);
         expect(LevelLadder.current!.level, 2);
         expect(PuzzlesScreen.debugEngine!.size, regularSize);
         final previous = PuzzlesScreen.debugEngine!.statePos;
@@ -892,6 +905,7 @@ void main() {
       final plan = SudokuTrailPlan.decode(
         File(SudokuTrailPlan.asset).readAsStringSync(),
       );
+      final expanded = (await t.runAsync(() => loadSudokuTrailPlan()))!;
       final position =
           1 + plan.steps.indexWhere((s) => s.taskId == binding.taskId);
       expect(position, greaterThan(SudokuTrailPlan.fixedThrough));
@@ -914,7 +928,10 @@ void main() {
       await _waitFor(t, () => play.evaluate().isNotEmpty);
       await t.tap(play);
       await _waitFor(t, () => state.get(level) == '${position + 1}');
-      expect(state.get(sudokuTrailOrderKey(_profile)), order);
+      final saved =
+          jsonDecode(state.get(sudokuTrailOrderKey(_profile))!) as List;
+      expect(saved.take(plan.steps.length), jsonDecode(order));
+      expect(saved, expanded.steps.map((step) => step.toJson()).toList());
     },
     skip: !enabled,
   );
@@ -929,9 +946,7 @@ void main() {
       final binding = trailSources.describe(
         const SudokuTrailStep(route, 1, SudokuTrailTrack.counting),
       );
-      final plan = SudokuTrailPlan.decode(
-        File(SudokuTrailPlan.asset).readAsStringSync(),
-      );
+      final plan = (await t.runAsync(() => loadSudokuTrailPlan()))!;
       final position =
           1 + plan.steps.indexWhere((s) => s.taskId == binding.taskId);
       final order = jsonEncode(

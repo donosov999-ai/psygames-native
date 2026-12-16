@@ -181,12 +181,12 @@ jobs:
         run: flutter analyze
       - name: Тропы — общий итог, диктор и переход
         run: bash tool/check_trail_gamification.sh
-      - name: Пробы — все зелёные
-        run: flutter test --reporter expanded
       - name: Мягкий старт Тэтхэма — реальные победы и переход в обычные уровни
         run: flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/tatham_soft_entry_completion_test.dart
       - name: Восемь игр Судоку — реальные победы и сохранения после переноса
         run: flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/sudoku_counting_wave1_test.dart
+      - name: Пробы — все зелёные
+        run: flutter test --reporter expanded
       # Практики — общий пакет с «Умным будильником» (packages/practice_kit): ядро,
       # каталог, вибрация с нативной частью. Его пробы — здесь же: починка пакета
       # уходит в оба приложения, и проверяться должна до слияния, а не после.

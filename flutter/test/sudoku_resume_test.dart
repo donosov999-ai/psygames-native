@@ -16,6 +16,7 @@ import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 🔴 НЕЗАКОНЧЕННАЯ ПАРТИЯ ЛЕСТНИЦЫ «СУДОКУ» ПЕРЕЖИВАЕТ УХОД — СНИМОК В ФОРМАТЕ ВЕБА.
@@ -34,10 +35,14 @@ void main() {
     await WordokuWords.load();
   });
 
-  Future<void> boot(WidgetTester tester, Map<String, Object> prefs, {bool useTrail = false}) async {
+  Future<void> boot(WidgetTester tester, Map<String, Object> prefs, {
+    bool useTrail = false,
+    Future<void> Function(SharedState)? prepare,
+  }) async {
     SharedPreferences.setMockInitialValues({'language': 'ru', ...prefs});
     await tester.runAsync(() async {
       state = await SharedState.open();
+      await prepare?.call(state);
       await tester.pumpWidget(MaterialApp(home: SudokuScreen(state: state, useAuthoredTrail: useTrail)));
       for (var i = 0; i < 80; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -165,40 +170,72 @@ void main() {
     expect(find.byType(SudokuScreen), findsOneWidget);
   });
 
-  testWidgets('winning the last authored guest finishes the Sudoku trail', (tester) async {
-    tester.view.physicalSize = const Size(430, 932);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final plan = SudokuTrailPlan.decode(File(SudokuTrailPlan.asset).readAsStringSync());
-    final last = plan.steps.last;
-    expect(last.identity, ('/games/cats', SudokuTrailTrack.regular, 150));
-    final resolve = LevelTransition.resolve;
-    final effects = LevelResult.effects;
-    addTearDown(() {
-      LevelTransition.resolve = resolve;
-      LevelResult.effects = effects;
-    });
-    LevelResult.effects = false;
-    LevelTransition.resolve = (route) =>
-        route == last.route ? (state) => CatsScreen(state: state) : null;
-    await boot(tester, {
-      sudokuTrailOrderKey('nzt48'): jsonEncode(plan.steps.map((step) => step.toJson()).toList()),
-      'psygames_sudoku_level_nzt48': '${plan.steps.length}',
-    }, useTrail: true);
+  for (final includeNewGames in [false, true]) {
+    testWidgets(
+      'winning the old Sudoku finale completes only when no games remain '
+      '(all games=$includeNewGames)',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 932);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final plan = SudokuTrailPlan.decode(
+          File(SudokuTrailPlan.asset).readAsStringSync(),
+        );
+        final last = plan.steps.last;
+        expect(last.identity, ('/games/cats', SudokuTrailTrack.regular, 150));
+        final resolve = LevelTransition.resolve;
+        final effects = LevelResult.effects;
+        addTearDown(() {
+          LevelTransition.resolve = resolve;
+          LevelResult.effects = effects;
+        });
+        LevelResult.effects = false;
+        LevelTransition.resolve = (route) =>
+            route == last.route ? (state) => CatsScreen(state: state) : null;
+        await boot(
+          tester,
+          {
+            sudokuTrailOrderKey('nzt48'): jsonEncode(
+              plan.steps.map((step) => step.toJson()).toList(),
+            ),
+            'psygames_sudoku_level_nzt48': '${plan.steps.length}',
+          },
+          useTrail: true,
+          prepare: includeNewGames ? null : (state) async {
+            final store = TrailProfileScheduleStore(
+              state, hub: SudokuTrailPlan.sudoku,
+            );
+            await store.save(
+              'nzt48', TrailProfileScheduleState(selectedGames: [last.route]),
+            );
+          },
+        );
 
-    await tester.tap(find.byKey(const Key('ladderstep-go')));
-    await tester.pumpAndSettle();
-    final board = dealCatsLevel(last.level, 'cats|L150|A0')!.puzzle.board;
-    for (var row = 0; row < board.n; row++) {
-      await tester.longPress(find.byKey(Key('cell_${row}_${board.solution[row]}')));
-      await tester.pump();
-    }
-    await tester.pump(LevelTransition.closeDelay);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('ladderdone-card')), findsOneWidget);
-    expect(find.byKey(const Key('ladderstep-go')), findsNothing);
-    expect(state.get('psygames_sudoku_level_nzt48'), '${plan.steps.length + 1}');
-  });
+        await tester.tap(find.byKey(const Key('ladderstep-go')));
+        await tester.pumpAndSettle();
+        final board = dealCatsLevel(last.level, 'cats|L150|A0')!.puzzle.board;
+        for (var row = 0; row < board.n; row++) {
+          await tester.longPress(
+            find.byKey(Key('cell_${row}_${board.solution[row]}')),
+          );
+          await tester.pump();
+        }
+        await tester.pump(LevelTransition.closeDelay);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('ladderdone-card')),
+          includeNewGames ? findsNothing : findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('ladderstep-go')),
+          includeNewGames ? findsOneWidget : findsNothing,
+        );
+        expect(
+          state.get('psygames_sudoku_level_nzt48'), '${plan.steps.length + 1}',
+        );
+      },
+    );
+  }
 
   testWidgets('🔴 цифра и пометка → уход → вход: обе на месте, отмена работает; снимок v4 лестницы', (tester) async {
     await boot(tester, {'psygames_sudoku_level_nzt48': '5'});

@@ -155,6 +155,13 @@ if has '^(flutter/|frontend/src/(constants|contexts|games|services)|CHANGELOG)' 
   if has '^flutter/(lib/(shell/trail/generator\.dart|games/(phonemic_fluency|story_recall)/)|assets/levels/word-games-trail\.json|tool/sync_word_games_trail\.dart)'; then
     step "Flutter: задачи беглости речи и пересказа" flutter dart tool/sync_word_games_trail.dart --check
   fi
+  if has '^(flutter/(lib/(games/(puzzles|sudoku)/|shell/)|test/(sudoku_counting_wave1|tatham_soft_entry_completion)_test\.dart)|frontend/src/games/tatham-bridge/)'; then
+    if [ -f flutter/build/tatham/libtatham.dylib ] || [ -f flutter/build/tatham/libtatham.so ]; then
+      step "Flutter: нативные партии Тэтхэма" flutter flutter test --reporter expanded --dart-define=PSYGAMES_RUN_TATHAM_SOFT_ENTRY=true test/tatham_soft_entry_completion_test.dart test/sudoku_counting_wave1_test.dart
+    else
+      echo "   · локальный движок Тэтхэма не собран; эти партии будут проверены в CI (flutter/tool/build_tatham.sh)"
+    fi
+  fi
   if has '^flutter/(lib/(games|shell)/|assets/levels/[^/]+-(trail|ladder-transit)\.json|test/(attention_[^/]*|span_grid_trail|spatial_(rotation|tatham|hub)_trail[^/]*|trail_shell_outcomes|language_trail|level_transition[^/]*|sudoku_resume|arcade_announcer|level_result|shared_outcome_policy|victory_style)_test\.dart|tool/check_trail_gamification\.sh)'; then
     step "Flutter: общие итоги и переходы троп" flutter bash tool/check_trail_gamification.sh
   fi
