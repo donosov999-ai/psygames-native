@@ -9,6 +9,7 @@ import '../games/sudoku/roads.dart'
         sudokuRoadKey,
         sudokuRoadOf;
 import 'resume_store.dart' show ResumeStore;
+import 'shared_state.dart';
 
 /// Pure candidate preparation only: no persistence, SDK, clock reads, or ACK.
 ///
