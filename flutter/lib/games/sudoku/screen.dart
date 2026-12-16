@@ -920,7 +920,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   void _dealJunior() {
     final junior = _junior, kids = _kids;
     if (junior == null || kids == null) return;
-    final seed = _guestResume?.seed ?? DateTime.now().millisecondsSinceEpoch; // wall-clock for personal play
+    final seed = _guestResume?.seed ?? DateTime.now().millisecondsSinceEpoch; // wall-clock: зерно новой личной раздачи малышей
     final board = sudokuDistinctBoard<SudokuBoard>(
       draw: (i) => kids.board(_sideAttemptStep ?? junior.step, seed + i),
       identity: (b) => sudokuAnswerId(b.puzzle, b.solution),
@@ -990,7 +990,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     if (mode != null) {
       final modes = _sideModes, side = _side;
       if (modes == null || side == null) return;
-      final seed = _guestResume?.seed ?? DateTime.now().millisecondsSinceEpoch;
+      final seed = _guestResume?.seed ?? DateTime.now().millisecondsSinceEpoch; // wall-clock: зерно новой личной раздачи режима
       final step = _fixedSideSize == null ? _sideAttemptStep ?? side.step : 1;
       final size = _sideFieldSize(step);
       final board = sudokuDistinctBoard<SideBoard>(
