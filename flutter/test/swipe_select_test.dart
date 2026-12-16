@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/counter/model.dart' as counter;
 import 'package:psygames_flutter/games/counter/screen.dart';
+import 'dart:math' show Random;
+
+import 'package:psygames_flutter/games/monster_traits/model.dart' as monsters;
 import 'package:psygames_flutter/games/monster_traits/screen.dart';
 import 'package:psygames_flutter/games/number_bonds/model.dart' as bonds;
 import 'package:psygames_flutter/games/number_bonds/screen.dart';
@@ -295,17 +298,19 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('game-start')));
     await tester.pump();
+    final round = monsters.TraitRound.deal(1, Random(5));
     int? i;
     for (var k = 0; k < 8; k++) {
       final a = find.byKey(ValueKey('mt-card-$k'));
       final b = find.byKey(ValueKey('mt-card-${k + 1}'));
       if (a.evaluate().isEmpty || b.evaluate().isEmpty) break;
-      if ((tester.getCenter(a).dy - tester.getCenter(b).dy).abs() < 1) {
+      if ((tester.getCenter(a).dy - tester.getCenter(b).dy).abs() < 1 &&
+          round.target.contains(k) && round.target.contains(k + 1)) {
         i = k;
         break;
       }
     }
-    expect(i, isNotNull, reason: 'нет двух соседних карточек в одной строке');
+    expect(i, isNotNull, reason: 'нет двух соседних карточек в одной строке, которые не дают сразу победу');
     final a = tester.getCenter(find.byKey(ValueKey('mt-card-$i')));
     final b = tester.getCenter(find.byKey(ValueKey('mt-card-${i! + 1}')));
     final semantics = tester.ensureSemantics();

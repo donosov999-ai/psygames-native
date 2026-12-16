@@ -358,7 +358,6 @@ void main() {
     for (final candidate in round.target.skip(1)) {
       await game.tap('mt-card-$candidate');
     }
-    await game.tap('mt-check');
     await game.expectVictory();
   });
 
@@ -416,15 +415,14 @@ void main() {
       final feature = round.features.first;
       await game.start('hc-suspect-0');
       await game.tap('hc-ask-${feature.name}');
-      await game.tap('hc-suspect-${round.target}');
       final note = t.widget<Text>(_key('hc-note')).data;
       await game.reopen('hc-suspect-0');
       final saved = game.checkpoint.read()!;
       expect(saved['questions'], [hidden.askAbout(feature)]);
-      expect(saved['chosen'], round.target);
+      expect(saved['chosen'], isNull);
       expect(t.widget<Text>(_key('hc-note')).data, note);
       expect(_key('hc-ask-${feature.name}'), findsNothing);
-      await game.tap('hc-confirm');
+      await game.tap('hc-suspect-${round.target}');
       await game.expectVictory();
     },
   );

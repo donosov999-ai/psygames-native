@@ -56,8 +56,7 @@ void main() {
       noError(tester);
       final last = traitCardsFor(9) - 1;
       final card = rectOf(tester, 'mt-card-$last');
-      final check = rectOf(tester, 'mt-check');
-      expect(card.bottom, lessThanOrEqualTo(check.top), reason: 'карточка $card уехала под кнопку $check');
+      expect(card.bottom, lessThanOrEqualTo(size.height - 8), reason: 'карточка $card уехала за край экрана');
       expect(card.width, greaterThanOrEqualTo(40), reason: 'карточка меньше пальца');
     });
 
@@ -71,9 +70,7 @@ void main() {
       expect(find.byKey(const ValueKey('hc-or')), findsOneWidget, reason: 'на вершине есть «или…»');
       final card = rectOf(tester, 'hc-suspect-${n - 1}');
       final firstAsk = tester.getRect(find.byType(OutlinedButton).first);
-      final confirm = rectOf(tester, 'hc-confirm');
       expect(card.bottom, lessThanOrEqualTo(firstAsk.top), reason: 'персонаж $card под вопросами $firstAsk');
-      expect(confirm.bottom, lessThanOrEqualTo(size.height), reason: '«Это он!» за краем экрана');
       expect(card.width, greaterThanOrEqualTo(36));
     });
 

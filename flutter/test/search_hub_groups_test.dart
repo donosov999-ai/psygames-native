@@ -134,7 +134,7 @@ void main() {
           await t.pump();
           await t.pump(const Duration(milliseconds: 350));
           final play = find.byKey(const Key('game-start')).hitTestable();
-          final check = find.byKey(Key(route == modes.first ? 'mt-check' : 'mm-hand'));
+          final check = find.byKey(Key(route == modes.first ? 'mt-hud-marked' : 'mm-hand'));
           if (settings) {
             final level = route == modes.first ? 3 : 7;
             final trail = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
@@ -212,7 +212,7 @@ void main() {
   testWidgets('charge launch opens each original game without the gear or a start screen', (t) async {
     final state = await makeState('kids');
     final routes = [
-      (modes.first, 'mt-check'),
+      (modes.first, 'mt-card-0'),
       (modes.last, 'mm-hand'),
       ('/games/search-runner', 'runner-road'),
     ];
