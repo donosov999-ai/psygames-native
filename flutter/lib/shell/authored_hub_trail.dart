@@ -27,11 +27,6 @@ typedef AuthoredTrailPlay = Future<TransitOutcome> Function(
   VoidCallback? skipAction,
 });
 
-typedef ShortSetBuilder = AuthoredTrailStep Function(
-  AuthoredTrailStep base,
-  int rounds,
-);
-
 class AuthoredTrailStep {
   const AuthoredTrailStep(this.id, this.label, this.play, {this.preview});
 
@@ -172,7 +167,6 @@ class AuthoredHubTrail extends StatefulWidget {
     this.setupOptions,
     this.hasResume,
     this.adaptive = false,
-    this.shortSetBuilder,
   });
 
   final SharedState state;
@@ -185,7 +179,6 @@ class AuthoredHubTrail extends StatefulWidget {
   final Widget? setupOptions;
   final bool Function(String taskId)? hasResume;
   final bool adaptive;
-  final ShortSetBuilder? shortSetBuilder;
 
   @override
   State<AuthoredHubTrail> createState() => _AuthoredHubTrailState();
@@ -322,7 +315,6 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       final pick = adaptive.pickNext(
         stars: _stars(),
         nextIndex: _next(ids, _stars()),
-        canBuildShortSet: false, // Пилот короткой серии SET отложен до согласования состава.
       );
       await _openAtPick(steps, pick);
     } finally {
@@ -330,31 +322,10 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
     }
   }
 
-  String _gameOf(AuthoredTrailStep step) {
-    final composition = widget.composition;
-    if (composition == null) return 'unknown';
-    final route = composition.routeOf(step);
-    if (route.startsWith('/games/set-game')) return 'set-game';
-    return 'unknown';
-  }
-
   Future<void> _openAtPick(List<AuthoredTrailStep> steps, AdaptivePick pick) async {
     final index = pick.index;
     if (index < 0 || index >= steps.length) return;
-    final step = steps[index];
-    if (pick.shortSetRounds != null && _gameOf(step) == 'set-game') {
-      final builder = widget.shortSetBuilder!;
-      final shortStep = builder(step, pick.shortSetRounds!);
-      await _openStep(shortStep, index);
-      return;
-    }
     await _open(steps, index);
-  }
-
-  Future<void> _openStep(AuthoredTrailStep step, int index) async {
-    if (_running || _editing || !_ownsRoute) return;
-    final steps = _schedule?.route ?? <AuthoredTrailStep>[];
-    await _open(steps, index, overrideStep: step);
   }
 
   Future<void> _editSchedule() async {
@@ -433,7 +404,6 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
             final pick = adaptive.pickNext(
               stars: _stars(),
               nextIndex: _next(ids, _stars()),
-              canBuildShortSet: false,
             );
             await _openAtPick(steps, pick);
           }

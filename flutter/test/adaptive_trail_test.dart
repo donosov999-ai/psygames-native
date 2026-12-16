@@ -30,88 +30,114 @@ void main() {
         state: state,
         profile: 'test',
         hub: 'search_hub_trail',
-        taskIds: ['a', 'b', 'c', 'set-1', 'set-2', 'set-3', 'set-4', 'set-5'],
-        gameOf: (id) => id.startsWith('set') ? 'set-game' : 'other',
+        taskIds: ['A1', 'A2', 'B1'],
+        gameOf: (id) => id.startsWith('A') ? 'A' : 'B',
       );
     });
 
     test('pickNext returns first unfinished task', () {
-      final pick = controller.pickNext(
-        stars: {},
-        nextIndex: 0,
-        canBuildShortSet: false,
-      );
+      final pick = controller.pickNext(stars: {}, nextIndex: 0);
       expect(pick.index, 0);
-      expect(pick.reason, contains('a'));
+      expect(pick.reason, contains('A1'));
     });
 
-    test('skipping advances queue and returns next task', () async {
+    test('skipping A1 returns B1 and defers all of game A', () async {
       await controller.load();
-      await controller.recordSkipped('a');
-      final pick = controller.pickNext(
-        stars: {},
-        nextIndex: 0,
-        canBuildShortSet: false,
-      );
-      expect(pick.index, 1);
+      await controller.recordSkipped('A1');
+      final pick = controller.pickNext(stars: {}, nextIndex: 0);
+      expect(pick.index, 2);
+      expect(pick.reason, contains('B1'));
     });
 
-    test('passed task is removed from queue', () async {
+    test('skipped game returns on the next round', () async {
       await controller.load();
-      await controller.recordOutcome('a', passed: true, self: true);
-      final pick = controller.pickNext(
-        stars: {'a': 1},
-        nextIndex: 1,
-        canBuildShortSet: false,
+      await controller.recordSkipped('A1');
+      // B1 is offered next in the same round.
+      final first = controller.pickNext(stars: {}, nextIndex: 0);
+      expect(first.index, 2);
+      expect(first.reason, contains('B1'));
+      // B1 is played and passed.
+      await controller.recordShown('B1');
+      await controller.recordOutcome('B1', passed: true, self: true);
+      // Next round starts with deferred A1.
+      final second = controller.pickNext(stars: {'B1': 1}, nextIndex: 0);
+      expect(second.index, 0);
+      expect(second.reason, contains('A1'));
+    });
+
+    test('A2 does not appear in the same round after skipping A1', () async {
+      await controller.load();
+      await controller.recordSkipped('A1');
+      // Next is B1.
+      var pick = controller.pickNext(stars: {}, nextIndex: 0);
+      expect(pick.index, 2);
+      // Simulate restart: fresh controller, same storage.
+      final restarted = AdaptiveTrailController(
+        state: state,
+        profile: 'test',
+        hub: 'search_hub_trail',
+        taskIds: ['A1', 'A2', 'B1'],
+        gameOf: (id) => id.startsWith('A') ? 'A' : 'B',
       );
+      await restarted.load();
+      pick = restarted.pickNext(stars: {}, nextIndex: 0);
+      expect(pick.index, 2);
+      expect(pick.reason, isNot(contains('A2')));
+    });
+
+    test('passed task is not offered again', () async {
+      await controller.load();
+      await controller.recordOutcome('A1', passed: true, self: true);
+      final pick = controller.pickNext(stars: {'A1': 1}, nextIndex: 1);
       expect(pick.index, 1);
+      expect(pick.reason, contains('A2'));
+    });
+
+    test('skip does not award stars or count as passed', () async {
+      await controller.load();
+      await controller.recordSkipped('A1', hasAttempt: true);
+      final signal = controller.signal(taskId: 'A1', gameId: 'A');
+      expect(signal.skipsAfterAttempt, 1);
+      expect(signal.selfWins, 0);
+    });
+
+    test('double skip does not jump two tasks at once', () async {
+      await controller.load();
+      await controller.recordSkipped('A1');
+      final first = controller.pickNext(stars: {}, nextIndex: 0);
+      expect(first.index, 2);
+      await controller.recordSkipped('B1');
+      final second = controller.pickNext(stars: {}, nextIndex: 0);
+      // Both games deferred, new round starts.
+      expect(second.index, 0);
     });
 
     test('records skip reason', () async {
       await controller.load();
       await controller.recordSkipped(
-        'a',
+        'A1',
         hasAttempt: true,
         reason: AdaptiveSkipReason.tooHard,
       );
-      final signal = controller.signal(taskId: 'a', gameId: 'other');
+      final signal = controller.signal(taskId: 'A1', gameId: 'A');
       expect(signal.skipsAfterAttempt, 1);
       expect(signal.reasons['tooHard'], 1);
     });
 
     test('report includes only active signals', () async {
       await controller.load();
-      await controller.recordShown('a');
-      await controller.recordSkipped('a', reason: AdaptiveSkipReason.notNow);
+      await controller.recordShown('A1');
+      await controller.recordSkipped('A1', reason: AdaptiveSkipReason.notNow);
       final report = controller.report();
       final signals = report['signals'] as List;
       expect(signals, hasLength(1));
-      expect(signals.first['task_id'], 'a');
+      expect(signals.first['task_id'], 'A1');
       expect(signals.first['skips_before_start'], 1);
     });
 
-    test('pilot short set is not offered without enough skips', () {
-      final pick = controller.pickNext(
-        stars: {},
-        nextIndex: 0,
-        canBuildShortSet: true,
-      );
-      expect(pick.shortSetRounds, isNull);
-    });
-
-    test('pilot short set offered after 5 different SET shows with skips',
-        () async {
-      await controller.load();
-      for (var i = 1; i <= 5; i++) {
-        await controller.recordShown('set-$i');
-        await controller.recordSkipped('set-$i');
-      }
-      final pick = controller.pickNext(
-        stars: {},
-        nextIndex: 0,
-        canBuildShortSet: true,
-      );
-      expect(pick.shortSetRounds, 12);
+    test('short set is never offered', () {
+      final pick = controller.pickNext(stars: {}, nextIndex: 0);
+      expect(pick.reason, isNot(contains('set')));
     });
   });
 

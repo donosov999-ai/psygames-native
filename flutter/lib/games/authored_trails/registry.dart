@@ -132,25 +132,6 @@ enum HubTrailKind {
       _ => null,
     },
     adaptive: this == search,
-    shortSetBuilder: this == search
-        ? (base, rounds) {
-            final planStep = search_plan.Step(
-              '${base.id}-short-$rounds',
-              base.preview?.route ?? '/games/set-game',
-              1,
-              base.label,
-              rounds: rounds,
-            );
-            return AuthoredTrailStep(
-              planStep.taskId,
-              base.label,
-              (context, state, host, {skipAction}) => search_guest.playStep(
-                context, state, host, planStep, skipAction: skipAction,
-              ),
-              preview: base.preview,
-            );
-          }
-        : null,
   );
 
   Future<List<AuthoredTrailStep>> load() async => switch (this) {
