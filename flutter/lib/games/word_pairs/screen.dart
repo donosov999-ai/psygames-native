@@ -27,6 +27,7 @@ import '../../shell/level_ladder.dart';
 import '../../shell/level_result.dart';
 import '../../shell/level_rules.dart';
 import '../../shell/preset_cap.dart';
+import '../../shell/trail_checkpoint.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../../shell/lesson.dart';
@@ -74,8 +75,11 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
   GameTimer? _timer;
   bool _starting = false;
   bool _practice = false;
+  TrailCheckpoint? _guestResume;
+  int? _guestSeed;
   final _recognitionWrites = <Future<void>>[];
-  bool get _shared => languageLearningPilot && widget.content == null;
+  bool get _shared =>
+      languageLearningPilot && widget.content == null && _guestSeed == null;
   bool get _study => _shared && _mode == 'translation';
   late final _learning = LearningStore(widget.state, now: DateTime.now);
   List<Map<String, String>> _catalog = const [];
@@ -114,12 +118,18 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       store: SharedLevelStore(widget.state),
       maxLevel: 15,
     );
+    _guestResume = TrailCheckpoint.current(widget.state, host: 'mnemonics_trail');
+    if (_guestResume != null) {
+      _guestSeed = int.tryParse(GamePreset.str('mnemonicsSeed'));
+      if (_guestSeed == null) _guestResume = null;
+    }
     _boot();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _saveGuest();
     unawaited(_answerFeedback.dispose());
     super.dispose();
   }
@@ -129,7 +139,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         widget.content ??
         WordPairsContent.fromJson(
           await loadJsonAsset('assets/word-pairs.json') as Map,
-          _shared
+          _shared || _guestSeed != null
               ? const []
               : await loadJsonAsset('assets/vocab/translation-vocab.json')
                     as List,
@@ -156,7 +166,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
                 : (codes.isEmpty ? fallback : codes.first));
     });
     // Шаг зарядки стартует сам (как в вебе: useAutostartWhenReady).
-    if (mounted && GamePreset.autostart) await _start();
+    if (mounted && GamePreset.autostart) await _start(restore: true);
   }
 
   /// Запас лежит в общем хранилище каркаса — там же, где его видит веб-половина.
@@ -214,11 +224,11 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
     ).session.pairs;
   }
 
-  Future<void> _start() async {
+  Future<void> _start({bool restore = false}) async {
     if (_starting || _content == null) return;
     _starting = true;
     try {
-      await _startRound();
+      await _startRound(restore: restore);
     } finally {
       _starting = false;
     }
@@ -229,7 +239,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       _target == target &&
       _learning.profile == widget.state.activeProfile;
 
-  Future<void> _startRound() async {
+  Future<void> _startRound({required bool restore}) async {
     final level = _ladder.level;
     final preset = GamePreset.isPreset;
     final params = wordPairsLevelParams(level);
@@ -242,8 +252,14 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         : params.pairCount;
     final target = _target;
     final bool study = _study;
+    final guest = _guestSeed != null;
+    final candidate = restore ? _guestResume?.read() : null;
+    final restored = candidate == null ? null : _readGuest(candidate, level);
+    final snapshot = restored == null ? null : candidate;
     final WordPairsSession session;
-    if (study) {
+    if (restored != null) {
+      session = restored;
+    } else if (study) {
       final ready = await prepareLearning(
         context: context,
         store: _learning,
@@ -287,25 +303,27 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         targetLocale: target,
         mode: _mode,
         level: level,
-        seen: _readSeen(),
+        seen: guest ? const [] : _readSeen(),
         pairCount: count,
+        random: guest ? Random(_guestSeed!) : null,
       );
-      await _writeSeen(built.seen);
+      if (!guest) await _writeSeen(built.seen);
       if (!mounted) return;
       session = built.session;
     }
     _answerFeedback.clear();
-    _attemptTime.restart();
+    _attemptTime.restart(elapsedMs: snapshot?['elapsed'] as int? ?? 0);
     setState(() {
       _session = session;
       _settled = false;
       _counted = false;
-      _leftMs = session.memorizeMs;
+      _leftMs = snapshot?['leftMs'] as int? ?? session.memorizeMs;
       _unlimited = preset;
       _practice = study && session.pairs.length < count;
       _recognitionWrites.clear();
     });
     _timer?.cancel();
+    _saveGuest();
     if (preset) return; // без лимита: показ кончается кнопкой «Проверить»
     _timer = gameInterval(const Duration(milliseconds: 200), () {
       final s = _session;
@@ -321,12 +339,73 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
       if (_leftMs <= 0) {
         _timer?.cancel();
         setState(s.startMatching);
+        _saveGuest();
       }
     });
   }
 
+  WordPairsSession? _readGuest(Map<String, Object?> snapshot, int level) {
+    if (snapshot['level'] != level) return null;
+    try {
+      final pairs = [
+        for (final (i, entry) in (snapshot['pairs'] as List).indexed)
+          WordPair(id: i, left: entry[0] as String, right: entry[1] as String),
+      ];
+      final right = List<String>.from(snapshot['right'] as List);
+      final matched = Set<int>.from(snapshot['matched'] as List);
+      final selectedLeft = snapshot['selectedLeft'] as int?;
+      final selectedRight = snapshot['selectedRight'] as String?;
+      final time = snapshot['memorizeMs'] as int;
+      final left = snapshot['leftMs'] as int;
+      final elapsed = snapshot['elapsed'] as int;
+      final errors = snapshot['errors'] as int;
+      if (pairs.isEmpty || right.length != pairs.length ||
+          right.toSet().length != pairs.length ||
+          !right.toSet().containsAll(pairs.map((pair) => pair.right)) ||
+          matched.length >= pairs.length ||
+          matched.any((i) => i < 0 || i >= pairs.length) ||
+          (selectedLeft != null && (selectedLeft < 0 || selectedLeft >= pairs.length)) ||
+          (selectedRight != null && !right.contains(selectedRight)) ||
+          time <= 0 || left > time || elapsed < 0 || errors < 0) {
+        return null;
+      }
+      return WordPairsSession(pairs: pairs, level: level, memorizeMs: time, random: Random(0))
+        ..right = right
+        ..phase = snapshot['matching'] == true
+            ? WordPairsPhase.match : WordPairsPhase.memorize
+        ..errors = errors
+        ..selectedLeft = selectedLeft
+        ..selectedRight = selectedRight
+        ..matched.addAll(matched);
+    } on TypeError {
+      return null;
+    } on RangeError {
+      return null;
+    }
+  }
+
+  void _saveGuest() {
+    final resume = _guestResume;
+    final session = _session;
+    if (resume == null || session == null || session.phase == WordPairsPhase.result) return;
+    unawaited(resume.save({
+      'level': session.level,
+      'pairs': [for (final pair in session.pairs) [pair.left, pair.right]],
+      'right': session.right,
+      'memorizeMs': session.memorizeMs,
+      'leftMs': _leftMs,
+      'elapsed': _attemptTime.elapsedMs,
+      'matching': session.phase == WordPairsPhase.match,
+      'matched': session.matched.toList(),
+      'errors': session.errors,
+      'selectedLeft': session.selectedLeft,
+      'selectedRight': session.selectedRight,
+    }));
+  }
+
   Future<void> _finish(WordPairsSession s) async {
     _attemptTime.stop();
+    if (_guestResume case final resume?) await resume.clear();
     final timeSeconds = _attemptTime.seconds;
     final practice = _practice;
     final mode = _mode;
@@ -391,7 +470,11 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         _answerFeedback.show('answer', right ? 'answer' : null, right: right),
       );
     }
-    if (s.phase == WordPairsPhase.result) _finish(s);
+    if (s.phase == WordPairsPhase.result) {
+      _finish(s);
+    } else {
+      _saveGuest();
+    }
   }
 
   /// Тексты разбора — из словаря, теми же ключами, что зовёт веб-учитель.
@@ -721,6 +804,7 @@ class _WordPairsScreenState extends State<WordPairsScreen> {
         onPressed: () {
           _timer?.cancel();
           setState(s.startMatching);
+          _saveGuest();
         },
         icon: const Icon(Icons.check_circle_outline),
         label: Text(L.t('check')),

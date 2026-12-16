@@ -16,14 +16,20 @@ import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/core.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/tones.dart';
+import 'package:psygames_flutter/games/rmet/model.dart';
+import 'package:psygames_flutter/games/rmet/screen.dart';
+import 'package:psygames_flutter/games/word_pairs/screen.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_map.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
 import 'package:psygames_flutter/shell/level_transition.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
+import 'package:psygames_flutter/shell/trail_checkpoint.dart';
+import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -308,6 +314,84 @@ void main() {
     Navigator.of(t.element(palace)).pop();
     await t.pumpAndSettle();
     expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current, 2);
+  });
+
+  testWidgets('Mnemonics native emotion and word guests resume and win', (t) async {
+    const kind = HubTrailKind.mnemonics;
+    await TrailProfileScheduleStore(state, hub: kind.host).save(
+      'nzt48',
+      TrailProfileScheduleState(selectedGames: ['/games/rmet', '/games/word-pairs']),
+    );
+    const emotionId = 'mnemonics-native/v1/rmet/1-54001';
+    const wordsId = 'mnemonics-native/v1/word-pairs/1-54101';
+    TrailCheckpoint checkpoint(String id) => TrailCheckpoint.forTask(
+      state, profile: 'nzt48', host: kind.host, id: id,
+    );
+    Future<void> reopen(Finder screen) async {
+      Navigator.of(t.element(screen)).pop();
+      await t.pumpAndSettle();
+      await _ready(t, find.byKey(_start));
+      await t.tap(find.byKey(_start));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 350));
+    }
+    await enter(t, kind);
+    final emotion = find.byType(RmetScreen);
+    final words = find.byType(WordPairsScreen);
+    final library = RmetContent.fromJsonString(File('assets/rmet.json').readAsStringSync());
+    final trial = RmetSession.start(library, L.locale == 'ru' ? 'ru' : 'en', 9, seed: 54001);
+    Finder correct() => find.byKey(ValueKey('rmet-option-${trial.current.correctFor(trial.locale)}'));
+    await _ready(t, correct());
+    expect(GamePreset.str('trailTask'), emotionId);
+    await t.tap(correct());
+    await t.pump();
+    await _ready(t, find.byKey(const Key('rmet-correct')));
+    expect((checkpoint(emotionId).read()!['answers'] as List), hasLength(1));
+    await reopen(emotion);
+    await _ready(t, find.byKey(const Key('rmet-correct')));
+    await _tap(t, 'rmet-next');
+    trial.answer(trial.current.correctFor(trial.locale), 0);
+    trial.next();
+    while (!trial.finished) {
+      await _ready(t, correct());
+      await t.tap(correct());
+      await t.pump();
+      await _tap(t, 'rmet-next');
+      trial.answer(trial.current.correctFor(trial.locale), 0);
+      trial.next();
+    }
+    await _checkOutcome(t, true);
+    await _showJourney(t);
+    await _ready(t, words);
+    await _ready(t, find.byKey(const Key('wp-check')));
+    expect(GamePreset.str('trailTask'), wordsId);
+    final initial = checkpoint(wordsId).read()!;
+    final pairs = initial['pairs'] as List;
+    final right = initial['right'] as List;
+    await _tap(t, 'wp-check');
+    await _tap(t, 'wp-left-0');
+    await _tap(t, 'wp-right-${pairs.first[1]}');
+    await _tap(t, 'wp-left-1');
+    expect(checkpoint(wordsId).read()!['matched'], [0]);
+    await reopen(words);
+    await _ready(t, find.byKey(const Key('wp-left-1')));
+    expect(checkpoint(wordsId).read()!['right'], right);
+    expect(checkpoint(wordsId).read()!['matched'], [0]);
+    expect(checkpoint(wordsId).read()!['selectedLeft'], 1);
+    await _tap(t, 'wp-right-${pairs[1][1]}');
+    for (var index = 2; index < pairs.length; index++) {
+      await _tap(t, 'wp-left-$index');
+      await _tap(t, 'wp-right-${pairs[index][1]}');
+    }
+    await _checkOutcome(t, true);
+    await _showJourney(t);
+    await _ready(t, emotion);
+    expect(AuthoredTrailProgress.read(state, 'nzt48', kind.host).keys, [emotionId, wordsId]);
+    expect(checkpoint(emotionId).read(), isNull);
+    expect(checkpoint(wordsId).read(), isNull);
+    expect(state.get(SharedState.levelKey('word_pairs', 'nzt48')), isNull);
+    expect(state.get(SharedState.levelKey('rmet', 'nzt48')), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Relaxation settings replan future tasks, not the active task', (
@@ -803,6 +887,10 @@ void main() {
           if (returning) 'psygames_memory_palace_level_nzt48': '4',
         });
         state = await SharedState.open();
+        await TrailProfileScheduleStore(state, hub: kind.host).save(
+          'nzt48',
+          TrailProfileScheduleState(selectedGames: ['/games/faces-names', '/games/memory-palace']),
+        );
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = const Size(390, 844);
         addTearDown(t.view.reset);

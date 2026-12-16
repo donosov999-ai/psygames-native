@@ -83,12 +83,17 @@ class RmetMetrics {
 
 /// Один заход: 9 или 18 пунктов, у каждого четыре слова.
 class RmetSession {
-  RmetSession({required this.items, required this.locale, Random? random})
-      : _random = random ?? Random();
+  RmetSession({
+    required this.items,
+    required this.locale,
+    Random? random,
+    this.seed,
+  }) : _random = random ?? Random();
 
   final List<EyeItem> items;
   final String locale;
   final Random _random;
+  final int? seed;
 
   int round = 0;
   int hits = 0;
@@ -100,22 +105,30 @@ class RmetSession {
   bool finished = false;
 
   late List<String> options = _shuffledOptions();
-  late List<int> variants = [
-    for (final item in items) item.files.isEmpty ? 0 : _random.nextInt(item.files.length),
-  ];
+  late final variants = _variants();
+
+  List<int> _variants() {
+    final random = seed == null ? _random : Random(seed! ^ 0x1457);
+    return [
+      for (final item in items)
+        item.files.isEmpty ? 0 : random.nextInt(item.files.length),
+    ];
+  }
 
   static RmetSession start(
     RmetContent content,
     String locale,
     int trials, {
     Random? random,
+    int? seed,
   }) {
-    final rnd = random ?? Random();
+    final rnd = seed == null ? random ?? Random() : Random(seed);
     final pool = [...content.items]..shuffle(rnd);
     return RmetSession(
       items: pool.take(trials).toList(),
       locale: locale,
       random: rnd,
+      seed: seed,
     );
   }
 
@@ -128,7 +141,8 @@ class RmetSession {
     return files[variants[round] % files.length];
   }
 
-  List<String> _shuffledOptions() => [...items[round].optionsFor(locale)]..shuffle(_random);
+  List<String> _shuffledOptions() => [...items[round].optionsFor(locale)]
+    ..shuffle(seed == null ? _random : Random(seed! ^ (round + 0x2249)));
 
   /// Ответ. `rtMs` — время от показа: считается только на ВЕРНЫХ, иначе
   /// среднее мерило скорости смешалось бы со скоростью промахов.

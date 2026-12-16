@@ -85,6 +85,10 @@ enum HubTrailKind {
         hubRoute: '/games/chess-hub',
         trailRoute: route,
       ),
+      mnemonics => AuthoredTrailComposition(
+        hubRoute: '/games/mnemonics-hub',
+        trailRoute: route,
+      ),
       relaxation => AuthoredTrailComposition(
         hubRoute: '/games/relaxation-hub',
         trailRoute: route,
@@ -160,7 +164,7 @@ enum HubTrailKind {
             }, preview: TrailStepPreview(taskId: task.taskId, route: task.route)),
     ],
     chess => await _chess(),
-    mnemonics => _standard('lib/games/mnemonics_trail/catalog.json'),
+    mnemonics => _mnemonics(),
     hearing => _standard('lib/games/hearing_trail/catalog.json'),
     relaxation => [
       for (final step in relaxationTrailPlan())
@@ -235,6 +239,40 @@ Future<List<AuthoredTrailStep>> _standard(String asset) async {
     for (final row in (map['steps'] as List).cast<Map<String, Object?>>())
       _standardStep(row),
   ];
+}
+
+Future<List<AuthoredTrailStep>> _mnemonics() async {
+  final published = await _standard('lib/games/mnemonics_trail/catalog.json');
+  AuthoredTrailStep guest(String route, String label, int level, int seed, {int? trials}) {
+    final id = 'mnemonics-native/v1/${Uri.parse(route).pathSegments.last}/$level-$seed';
+    return AuthoredTrailStep(
+      id, label,
+      (context, state, host) => LevelTransition.play(
+        context, state: state, host: host,
+        step: LadderTransit(
+          game: '$route?mnemonicsSeed=$seed${trials == null ? '' : '&mnemonicsTrials=$trials'}',
+          gameLevel: level, taskId: id,
+        ),
+      ),
+      preview: TrailStepPreview(taskId: id, route: route),
+    );
+  }
+  return TrailGenerator<AuthoredTrailStep>(
+    idOf: (step) => step.id,
+    identityOf: (step) => [step.id, step.preview!.route],
+    blockSize: 1,
+    allocation: TrailAllocation.roundRobin,
+  ).generate([
+    published,
+    [
+      for (var level = 1; level <= 4; level++)
+        guest('/games/rmet', L.t('rmet'), level, 54000 + level, trials: level <= 2 ? 9 : 18),
+    ],
+    [
+      for (var level = 1; level <= 15; level++)
+        guest('/games/word-pairs', L.t('wordPairs'), level, 54100 + level),
+    ],
+  ], published: published);
 }
 
 Future<List<AuthoredTrailStep>> _languages() async {
