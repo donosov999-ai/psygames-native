@@ -15,6 +15,7 @@ import '../../shell/trail/credit_service.dart';
 import '../../shell/trail_step_preview.dart';
 import '../chess_blind/screen.dart';
 import '../chess_trail/source.dart';
+import '../chess_trail/puzzles.dart';
 import '../counter/model.dart' show counterLevelParams;
 import '../counter/screen.dart' show previewCounterField;
 import '../counting_hub/groups.dart';
@@ -26,6 +27,7 @@ import '../knights_queens/ladder.dart' show KqMode;
 import '../knights_queens/screen.dart';
 import '../languages/trail/course.dart';
 import '../pause/trail_plan.dart';
+import '../puzzles/screen.dart';
 import '../scholars_mate/lesson.dart' show ScholarsLessonFrame;
 import '../scholars_mate/screen.dart';
 import '../schulte/screen.dart' show SchulteTrailPreview;
@@ -78,6 +80,10 @@ enum HubTrailKind {
         hubRoute: '/games/counting-hub',
         trailRoute: route,
         modeGroups: countingModeGroups,
+      ),
+      chess => AuthoredTrailComposition(
+        hubRoute: '/games/chess-hub',
+        trailRoute: route,
       ),
       relaxation => AuthoredTrailComposition(
         hubRoute: '/games/relaxation-hub',
@@ -178,6 +184,9 @@ String _label(String route) => switch (route) {
   '/games/counter?mode=mixed' => L.t('suiteModeMixed'),
   '/games/puzzles?mode=Mines' => L.t('puzzlesMines'),
   '/games/puzzles?mode=Guess' => L.t('puzzlesGuess'),
+  '/games/puzzles?mode=Signpost' => L.t('puzzlesSignpost'),
+  '/games/puzzles?mode=Pegs' => L.t('puzzlesPegs'),
+  '/games/puzzles?mode=Inertia' => L.t('puzzlesInertia'),
   '/games/visual-search' => L.t('visualSearch'),
   '/games/find-differences' => L.t('findDiff'),
   '/games/set-game' => L.t('setGame'),
@@ -282,7 +291,7 @@ Future<List<AuthoredTrailStep>> _chess() async {
   const asset = 'lib/games/chess_trail/chess-trail.candidate.json';
   final map = jsonDecode(await _text(asset)) as Map<String, Object?>;
   if (map['version'] != 1) throw const FormatException('Unknown chess trail version');
-  return (map['steps'] as List).cast<Map<String, Object?>>().map((row) {
+  final published = (map['steps'] as List).cast<Map<String, Object?>>().map((row) {
     final id = row['taskId'] as String;
     final route = row['route'] as String;
     final params = row['params'] as Map<String, Object?>;
@@ -324,4 +333,26 @@ Future<List<AuthoredTrailStep>> _chess() async {
       ),
     );
   }).toList(growable: false);
+  final puzzles = [
+    for (final task in readChessPuzzleTrail(await _text(chessPuzzleTrailAsset)))
+          AuthoredTrailStep(
+            task.id,
+            _label(chessPuzzleRoute(task.mode)),
+            (context, state, host) => LevelTransition.play(
+              context, state: state, host: host,
+              step: LadderTransit(
+                game: chessPuzzleRoute(task.mode), taskId: task.id, gameLevel: task.level,
+              ),
+              buildGuest: (state) =>
+                  PuzzlesScreen(state: state, mode: task.mode, fixedTask: task),
+            ),
+            preview: TrailStepPreview(taskId: task.id, route: chessPuzzleRoute(task.mode)),
+          ),
+  ];
+  return TrailGenerator<AuthoredTrailStep>(
+    idOf: (task) => task.id,
+    identityOf: (task) => [task.id, task.preview!.route],
+    blockSize: 1,
+    allocation: TrailAllocation.roundRobin,
+  ).generate([published, puzzles], published: published);
 }

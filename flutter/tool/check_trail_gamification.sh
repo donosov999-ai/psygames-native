@@ -24,6 +24,7 @@ flutter test --reporter expanded \
   test/cake_sort_async_outcome_test.dart \
   test/counting_trail_guest_test.dart \
   test/counting_trail_more_guests_test.dart \
+  test/chess_trail_puzzle_guests_test.dart \
   test/math_slider_screen_test.dart \
   test/span_grid_trail_test.dart \
   test/attention_trail_screen_test.dart \

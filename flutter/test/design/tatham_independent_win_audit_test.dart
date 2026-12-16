@@ -91,6 +91,23 @@ List<({Offset at, bool secondary, Offset? to})> countingPuzzlePointerMoves(
     (at: move.at, secondary: move.secondary, to: move.to),
 ];
 
+({List<({Offset at, Offset to})> drags, List<String> directions})
+    chessPuzzleControls(String mode, TathamEngine oracle) {
+  final before = PuzzleFrame.parse(oracle.draw());
+  final directions = mode == 'Inertia' ? _inertiaDirections(oracle) : <String>[];
+  final moves = switch (mode) {
+    'Inertia' => <_Move>[],
+    'Pegs' => _pegMoves(before),
+    'Signpost' => () {
+      expect(oracle.solve(), isTrue);
+      return _other(mode, PuzzleFrame.parse(oracle.draw()));
+    }(),
+    _ => throw ArgumentError.value(mode, 'mode'),
+  };
+  return (drags: [for (final move in moves) (at: move.at, to: move.to!)],
+      directions: directions);
+}
+
 /// Same control-board oracle for the independent native and Search trails.
 List<({Offset at, Offset? to})> searchPuzzlePointerMoves(
   String mode,

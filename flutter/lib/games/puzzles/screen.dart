@@ -260,6 +260,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> with WidgetsBindingObserv
       final storageScope = switch (GamePreset.str('ladderGame')) {
         'search_hub_trail' => 'search',
         'counting_hub_trail' => 'counting',
+        'chess_hub_trail' => 'chess',
         _ => 'spatial',
       };
       _resume = ResumeStore(
