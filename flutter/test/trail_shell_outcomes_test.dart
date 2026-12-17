@@ -93,7 +93,12 @@ void main() {
     LevelTransition.resolve = (_) => null;
   });
 
-  Future<void> open(WidgetTester t, String route, {String? taskId}) async {
+  Future<void> open(
+    WidgetTester t,
+    String route, {
+    String? taskId,
+    VoidCallback? skipAction,
+  }) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -115,6 +120,7 @@ void main() {
                       step: LadderTransit(
                         game: route, gameLevel: 1, taskId: taskId,
                       ),
+                      skipAction: skipAction,
                     );
                   },
                   child: const Text('Play trail'),
@@ -500,6 +506,45 @@ void main() {
     expect(await host.stars(), isEmpty);
     expect(voice.cues, isEmpty);
     expect(find.byKey(map), findsNothing);
+  });
+
+  testWidgets('Skip is available during the game and returns a skipped outcome', (
+    t,
+  ) async {
+    var taps = 0;
+    await open(
+      t,
+      stroop,
+      taskId: 'stroop/regular/l1',
+      skipAction: () => taps++,
+    );
+    final skip = find.byKey(const Key('warmup-skip-step'));
+    expect(skip, findsOneWidget);
+    await t.tap(skip);
+    await t.pumpAndSettle();
+    expect(taps, 1);
+    expect(outcome, TransitOutcome.skipped);
+    expect(host.level, 1);
+    expect(await host.stars(), isEmpty);
+  });
+
+  testWidgets('Skip remains available on the trail result', (t) async {
+    var taps = 0;
+    await open(
+      t,
+      stroop,
+      taskId: 'stroop/regular/l1',
+      skipAction: () => taps++,
+    );
+    await stroopRound(t, correct: false);
+    final skip = find.byKey(const Key('level-result-skip'));
+    expect(skip, findsOneWidget);
+    await t.tap(skip);
+    await t.pumpAndSettle();
+    expect(taps, 1);
+    expect(outcome, TransitOutcome.skipped);
+    expect(host.level, 1);
+    expect(await host.stars(), isEmpty);
   });
 
   testWidgets('last step announces the win without implying another unlock', (

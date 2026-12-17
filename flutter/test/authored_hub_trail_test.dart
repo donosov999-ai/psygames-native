@@ -852,6 +852,61 @@ void main() {
     expect(state.get('psygames_counter_stars_nzt48'), '{"11":3}');
   });
 
+  testWidgets('a completed level on the real sorting trail opens from the map', (t) async {
+    final state = await SharedState.open();
+    const kind = HubTrailKind.sorting;
+    final steps = await kind.load();
+    final completed = {for (final step in steps.take(5)) step.id: 3};
+    await state.set(
+      AuthoredTrailProgress.key(state.activeProfile, kind.host),
+      jsonEncode(completed),
+    );
+    addTearDown(GamePreset.clear);
+    await t.pumpWidget(MaterialApp(home: kind.screen(state)));
+    final map = find.byType(LevelSetupTrail);
+    await t.runAsync(() async {
+      for (var i = 0; i < 100 && map.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        await t.pump(const Duration(milliseconds: 35));
+      }
+    });
+    await t.pumpAndSettle();
+    expect(t.widget<LevelSetupTrail>(map).current, 6);
+    await t.tap(find.byKey(const Key('level-node-5')));
+    await t.pumpAndSettle();
+    expect(t.widget<LevelSetupTrail>(map).current, 5);
+    await t.tap(find.byKey(const Key('authored-trail-start')));
+    await t.pumpAndSettle();
+    expect(GamePreset.str('trailTask'), steps[4].id);
+  });
+
+  testWidgets('every authored trail exposes Skip before Start', (t) async {
+    for (final kind in HubTrailKind.values) {
+      SharedPreferences.setMockInitialValues({'psygames_active_profile': 'aurora'});
+      final state = await SharedState.open();
+      await t.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(
+          classicShellTheme(Brightness.light), UiTemplate.aurora,
+        ),
+        home: kind.screen(state),
+      ));
+      final map = find.byType(LevelSetupTrail);
+      await t.runAsync(() async {
+        for (var i = 0; i < 100 && map.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await t.pump(const Duration(milliseconds: 35));
+        }
+      });
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('warmup-skip-step')),
+        findsOneWidget,
+        reason: '${kind.host}: пропуск должен быть на экране тропы',
+      );
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('Aurora trail uses the workout skip control', (tester) async {
     SharedPreferences.setMockInitialValues({'psygames_active_profile': 'aurora'});
     final state = await SharedState.open();

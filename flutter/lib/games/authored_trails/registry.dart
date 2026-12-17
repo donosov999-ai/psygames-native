@@ -116,6 +116,7 @@ enum HubTrailKind {
       unified => AuthoredTrailComposition(
         hubRoute: '/games/unified-hub',
         trailRoute: route,
+        rosterFromPlayable: true,
       ),
       search => AuthoredTrailComposition(
         hubRoute: '/games/search-hub',
@@ -138,7 +139,7 @@ enum HubTrailKind {
       counting => countingCreditService,
       _ => null,
     },
-    adaptive: this == search,
+    adaptive: true,
   );
 
   Future<List<AuthoredTrailStep>> load() async => switch (this) {
