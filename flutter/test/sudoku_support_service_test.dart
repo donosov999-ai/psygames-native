@@ -15,9 +15,9 @@ import 'support/account_fixtures.dart';
 
 const _a = '11111111-1111-4111-8111-111111111111';
 const _b = '22222222-2222-4222-8222-222222222222';
-const _level = 'psygames_sudoku_level_women';
-const _best = 'psygames_sudoku_best_women';
-const _resumeKey = 'psygames_resume_sudoku_women';
+const _level = 'psygames_sudoku_level___shared__';
+const _best = 'psygames_sudoku_best___shared__';
+const _resumeKey = 'psygames_resume_sudoku___shared__';
 final _now = DateTime.utc(2026, 10, 18, 12);
 
 class _State extends SharedState {
@@ -102,10 +102,10 @@ class _Fixture {
       _best: '78',
       'psygames_tokens_v1': '75',
       'psygames_pet_name': 'Synapse',
-      'psygames_sudoku_stars_women': '{"77":3}',
+      'psygames_sudoku_stars___shared__': '{"77":3}',
       'psygames_sessions': '[{"won":false}]',
       'psygames_active_profile': 'women',
-      'psygames_sudoku_road_women': 'normal',
+      'psygames_sudoku_road___shared__': 'normal',
       ...extra,
     });
     state = _State(await SharedPreferences.getInstance());
