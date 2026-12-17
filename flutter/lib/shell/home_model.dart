@@ -257,8 +257,10 @@ HomeJson buildHomeModel(HomeJson i, HomeData d) {
       'cta': {'ion': 'chevron-forward', 'text': L.t('ctaChoose'), 'bg': '#FFF', 'fg': '#185a9d'},
       'label': L.t('relaxationGroup'),
     });
-    final ug = pair(const ['#6a5af9', '#00d4ff']);
-    final ul = d.look(ug[0], ug[1]);
+    // Используем уже существующий hero look, чтобы не плодить новые цвета
+    // вне генератора home.json.
+    final ug = pg;
+    final ul = pl;
     cards.add({
       'id': 'unified-trail',
       'href': '/games/unified-trail',
