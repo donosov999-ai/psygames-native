@@ -69,7 +69,8 @@ class BreathLedger {
   final SharedState state;
 
   String get _level => SharedState.levelKey('breathing', state.activeProfile);
-  String get _streak => '${SharedState.prefix}breathing_streak_${state.activeProfile}';
+  String get _streak =>
+      '${SharedState.prefix}breathing_streak_${SharedState.progressProfile(state.activeProfile)}';
 
   /// Номер подхода, который сейчас идёт (веб: `runs.level`, по умолчанию 1).
   int get run => int.tryParse(state.get(_level) ?? '') ?? 1;

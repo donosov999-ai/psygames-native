@@ -61,7 +61,7 @@ void main() {
     }
     await settle(tester);
     expect(find.byKey(const Key('level-result-next')), findsOneWidget, reason: 'победа на экране');
-    expect(state.get('${SharedState.prefix}cats_level_nzt48'), '2', reason: 'лестница уже поднята');
+    expect(state.get('${SharedState.prefix}cats_level___shared__'), '2', reason: 'лестница уже поднята');
     expect(hud(tester, L.t('level')), ['${L.t('level')}: 1'], reason: 'над решённой доской — сыгранная ступень');
     final next = find.byKey(const Key('level-result-next'));
     await tester.ensureVisible(next);
@@ -80,7 +80,7 @@ void main() {
 
   testWidgets('🔴 «Судоку»: доска 5-й ступени дорешена — в шапке 5, хотя лестница уже на 6', (tester) async {
     final semantics = tester.ensureSemantics();
-    const resumeKey = 'psygames_resume_sudoku_nzt48', levelKey = 'psygames_sudoku_level_nzt48';
+    const resumeKey = 'psygames_resume_sudoku___shared__', levelKey = 'psygames_sudoku_level___shared__';
     const sol = [
       [5, 3, 4, 6, 7, 8, 9, 1, 2], [6, 7, 2, 1, 9, 5, 3, 4, 8], [1, 9, 8, 3, 4, 2, 5, 6, 7],
       [8, 5, 9, 7, 6, 1, 4, 2, 3], [4, 2, 6, 8, 5, 3, 7, 9, 1], [7, 1, 3, 9, 2, 4, 8, 5, 6],
@@ -130,7 +130,7 @@ void main() {
 
   testWidgets('🔴 «Самурай»: последняя клетка поставлена — в шапке 1, хотя лестница уже на 2', (tester) async {
     final semantics = tester.ensureSemantics();
-    const samuraiKey = 'psygames_resume_sudoku_samurai_nzt48';
+    const samuraiKey = 'psygames_resume_sudoku_samurai___shared__';
     SharedPreferences.setMockInitialValues({'language': 'ru'});
     await tester.runAsync(() async => state = await SharedState.open());
     await mount(tester, SamuraiScreen(state: state), 'cell_0_0');
@@ -162,7 +162,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(Key('digit${solution[br][bc]}')), warnIfMissed: false);
     await settle(tester);
-    expect(state.get('psygames_sudoku_samurai_level_nzt48'), '2', reason: 'победа подняла лестницу');
+    expect(state.get('psygames_sudoku_samurai_level___shared__'), '2', reason: 'победа подняла лестницу');
     expect(hud(tester, L.t('sdkHudStage')), ['${L.t('sdkHudStage')}: 1'], reason: 'над решённой доской — сыгранная ступень');
     await tester.pumpWidget(const SizedBox());
     semantics.dispose();
