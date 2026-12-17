@@ -874,6 +874,8 @@
 "facesNames":"얼굴과 이름",
 "facesNamesDesc":"얼굴을 이름과 한 가지 사실에 이어 두세요",
 "facesNamesIntroDesc":"연상 기억입니다. 초상과 정확한 이름, 그 사람에 대한 한 가지 사실을 외운 뒤 각각 따로 떠올립니다. 바로 «얼굴은 아는데 이름이 안 떠오른다»는 일상의 그 순간입니다. 얼굴을 알아보는 힘과 그 얼굴에 붙은 낱말을 꺼내는 힘은 다른 능력이고, 먼저 무너지는 쪽은 늘 뒤쪽입니다.",
+"favoriteAdd":"Add to favorites",
+"favoriteRemove":"Remove from favorites",
 "favouriteSections":"가장 많이 하는 것",
 "feedbackFabLabel":"문제 알리기",
 "feedbackSendingProgress":"보내는 중… {n}초",

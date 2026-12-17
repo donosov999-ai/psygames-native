@@ -209,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         reviewSavedGoal: true,
       );
       _memoKey = key;
-      final model = withPageEvents(buildHomeModel(inputs, data.home), page);
+      final model = withPageEvents(buildHomeModel(inputs, data.home, state: widget.state), page);
       // Купленное оформление «Авроры» — поверх модели, сверка с вебом её не касается (89517ae3).
       final bought = auroraCosmetics(widget.state, data.inputs.inputs);
       return _memo = {
@@ -479,7 +479,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
    * Неизвестный новый блок встаёт в конец; топ игр заменяет старый топ разделов.
    */
   List<Widget> _auroraList(BuildContext context, _M m, AuroraHomeTop top) {
-    const order = ['search', 'resume', '#stats', 'goal', 'today', 'reco', 'practices', 'ladder', 'chest', 'allForks'];
+    const order = ['search', 'resume', '#stats', 'goal', 'today', 'reco', 'practices', 'favouriteGames', 'ladder', 'chest', 'allForks'];
     final blocks = _feedBlocks(m);
     final out = <Widget>[...top.modeAndUpdate(context), ?_auroraHero(m), _today(), ..._welcome(m), ?_coachTasks()];
     final used = <int>{};
@@ -556,6 +556,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               onAll: () => widget.onTab('/games'));
         }
         return _HeroBlock(b: b, origin: widget.origin, onOpen: widget.onOpen, act: _act, ion: 'leaf-outline', iconSize: 19, accent: const Color(0xFF10B981));
+      case 'favouriteGames':
+        if (_isAurora(context)) {
+          return _AuroraMiniBlock(b: b, origin: widget.origin, onOpen: widget.onOpen, act: _act, ion: 'star', kit: _kit,
+              onAll: () => widget.onTab('/games'));
+        }
+        return _HeroBlock(b: b, origin: widget.origin, onOpen: widget.onOpen, act: _act, ion: 'star', iconSize: 20, accent: const Color(0xFFF59E0B));
       case 'allForks':
         return _AllForks(b: b, onTab: widget.onTab);
     }

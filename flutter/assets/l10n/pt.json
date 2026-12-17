@@ -874,6 +874,8 @@
 "facesNames":"Rostos e nomes",
 "facesNamesDesc":"Associe um rosto a um nome e a um fato",
 "facesNamesIntroDesc":"Memória associativa: memorize um retrato, o nome exato e um fato sobre a pessoa e depois recupere cada parte separadamente. É a falha do dia a dia «lembro do rosto, mas não do nome»: reconhecer um rosto e recuperar a palavra ligada a ele são capacidades diferentes, e a segunda cai primeiro.",
+"favoriteAdd":"Add to favorites",
+"favoriteRemove":"Remove from favorites",
 "favouriteSections":"O que você mais joga",
 "feedbackFabLabel":"Enviar feedback",
 "feedbackSendingProgress":"Enviando… {n} s",

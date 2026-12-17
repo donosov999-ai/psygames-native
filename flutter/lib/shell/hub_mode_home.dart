@@ -17,6 +17,7 @@ import '../games/traffic_jam/screen.dart' show loadTrafficJamBank;
 import 'aurora_glass.dart';
 import 'chrome_art.dart';
 import 'direction_pad.dart';
+import 'favorites.dart';
 import 'game_pet.dart';
 import 'game_shell.dart'
     show GameExit, GameHeaderBug, GameShell, GameStartAction;
@@ -514,6 +515,21 @@ class _HubModeHomeState extends State<HubModeHome> {
     },
   );
 
+  Widget _favorite() {
+    final params = HubModeHome.quickParams(_mode, widget.state);
+    final store = FavoritesStore(widget.state);
+    final saved = store.contains(_mode.route, params);
+    return ListTile(
+      key: const Key('hub-mode-favorite'),
+      leading: Icon(saved ? Icons.star_rounded : Icons.star_outline_rounded),
+      title: Text(saved ? L.t('favoriteRemove') : L.t('favoriteAdd')),
+      onTap: () async {
+        await store.toggle(_mode.route, params);
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -539,6 +555,7 @@ class _HubModeHomeState extends State<HubModeHome> {
           );
     final fields = <Widget>[
         _preview(context),
+        _favorite(),
         if (_sizeSteps.isNotEmpty && _mode.levelKey != null && !_trackSettingsOnly) _trackList(),
         if (_mode.levelKey != null && !_spatialFree) _levelTrail(),
         if (_mode.description.isNotEmpty) ...[
