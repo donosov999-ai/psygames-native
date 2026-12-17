@@ -16,6 +16,11 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.3] — 2026-12-18
+
+- Word trail steps now open the standard games, with baskets, drag-and-drop and the shared pause controls in Word Sorting.
+- Bilingual SRS sessions correctly show both languages after reopening, and game setup screens have a working favorite button.
+
 ## [2.75.2] — 2026-12-17
 
 - Levels, stars, records and unfinished games now stay with you when you switch profiles. Existing progress is merged using your best results.

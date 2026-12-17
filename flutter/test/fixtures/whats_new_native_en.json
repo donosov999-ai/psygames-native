@@ -7,6 +7,14 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.75.3",
+   "date": "2026-12-18",
+   "items": [
+    "Word trail steps now open the standard games, with baskets, drag-and-drop and the shared pause controls in Word Sorting.",
+    "Bilingual SRS sessions correctly show both languages after reopening, and game setup screens have a working favorite button."
+   ]
+  },
+  {
    "version": "v2.75.2",
    "date": "2026-12-17",
    "items": [
