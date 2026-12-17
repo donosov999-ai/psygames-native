@@ -174,16 +174,16 @@ void main() {
     },
   );
 
-  testWidgets('выбор режима у каждого профиля свой', (tester) async {
+  testWidgets('выбор режима общий для всех профилей', (tester) async {
     final state = await freshState(
-      extra: {'psygames_kids_sort_input_kids': 'tap'},
+      extra: {'psygames_kids_sort_input___shared__': 'tap'},
     );
     expect(kidsDragMode(state), isFalse);
     await state.set('${SharedState.prefix}active_profile', 'nzt48');
     expect(
       kidsDragMode(state),
-      isTrue,
-      reason: 'другой профиль остаётся на умолчании',
+      isFalse,
+      reason: 'прогресс и настройки режима общие для всего устройства',
     );
   });
 }
