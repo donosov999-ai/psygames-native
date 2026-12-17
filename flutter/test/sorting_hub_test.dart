@@ -45,8 +45,8 @@ void main() {
     await L.load('ru');
     SharedPreferences.setMockInitialValues({
       // Уровни пишет веб-половина ТЕМИ ЖЕ ключами: psygames_<игра>_level_<профиль>.
-      'psygames_goods_sort_level_nzt48': '7',
-      'psygames_hanoi_level_nzt48': '12',
+      'psygames_goods_sort_level___shared__': '7',
+      'psygames_hanoi_level___shared__': '12',
     });
   });
 
@@ -133,11 +133,11 @@ void main() {
   testWidgets('all 12 solo games open a home and retain their exact native launch route', (tester) async {
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'kids',
-      'psygames_goods_sort_level_kids': '7',
-      'psygames_goods_sort_set_kids': 'mix',
-      'psygames_hanoi_stars_kids': '{"1":2}',
-      'psygames_hanoi_level_kids': '2',
-      'psygames_kids_sort_input_kids': 'drag',
+      'psygames_goods_sort_level___shared__': '7',
+      'psygames_goods_sort_set___shared__': 'mix',
+      'psygames_hanoi_stars___shared__': '{"1":2}',
+      'psygames_hanoi_level___shared__': '2',
+      'psygames_kids_sort_input___shared__': 'drag',
     });
     final state = await SharedState.open();
     final nav = GlobalKey<NavigatorState>();
@@ -210,9 +210,9 @@ void main() {
         if (route == '/games/hanoi') 'menuReplayLevel': '1',
       });
     }
-    expect(state.get('psygames_goods_sort_set_kids'), 'food');
-    expect(state.get('psygames_kids_sort_input_kids'), 'tap');
-    expect(state.get('psygames_hanoi_level_kids'), '2');
+    expect(state.get('psygames_goods_sort_set___shared__'), 'food');
+    expect(state.get('psygames_kids_sort_input___shared__'), 'tap');
+    expect(state.get('psygames_hanoi_level___shared__'), '2');
   });
 
   testWidgets('значок «перенесено» стоит только у перенесённых', (tester) async {
