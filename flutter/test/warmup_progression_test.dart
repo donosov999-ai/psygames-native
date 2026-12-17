@@ -122,7 +122,7 @@ void main() {
   });
 
   test(
-    'training keys survive reopening storage and isolate game/mode and profile',
+    'training keys survive reopening and isolate game/mode across profiles',
     () async {
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
@@ -143,9 +143,9 @@ void main() {
       await state.set('psygames_active_profile', 'kids');
       expect(
         (await open(SharedLevelStore(state), game: 'digit_span_audio')).level,
-        1,
+        2,
       );
-      expect(state.get('psygames_digit_span_audio_warmup_level_nzt48'), '2');
+      expect(state.get('psygames_digit_span_audio_warmup_level___shared__'), '2');
     },
   );
 }
