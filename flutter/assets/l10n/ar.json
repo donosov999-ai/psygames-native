@@ -876,6 +876,7 @@
 "facesNamesIntroDesc":"ذاكرة الاقتران: احفظ ملامح الوجه والاسم الدقيق ومعلومة عن الشخص، ثم استرجع كل جزء على حدة. هذا هو الإخفاق اليومي المعروف: «أعرف الوجه ولا يحضرني الاسم». التعرّف على وجه واستحضار الكلمة المرتبطة به قدرتان مختلفتان، والثانية هي التي تتراجع أولًا.",
 "favoriteAdd":"Add to favorites",
 "favoriteRemove":"Remove from favorites",
+"favoritesTitle":"Favorites",
 "favouriteSections":"ما تلعبه أكثر",
 "feedbackFabLabel":"أبلغ عن مشكلة",
 "feedbackSendingProgress":"جارٍ الإرسال… {n} ث",
