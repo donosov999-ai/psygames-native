@@ -91,10 +91,15 @@ class HubTrailRoster {
     Iterable<HubCard> cards, {
     required String trailRoute,
     Map<String, TrailSettingsGame> displayGroups = const {},
+    bool includeRunners = false,
   }) {
     final games = <String, TrailSettingsGame>{};
     for (final card in cards) {
-      if (!_eligible(card.route, trailRoute)) continue;
+      if (!_eligible(card.route, trailRoute) &&
+          !(includeRunners &&
+              runnerPaths.contains(Uri.parse(card.route).path))) {
+        continue;
+      }
       final game =
           displayGroups[card.route] ?? (id: card.route, label: card.name);
       _byRoute[card.route] = game.id;
@@ -115,8 +120,8 @@ class HubTrailRoster {
   Set<String> uncoveredBy(Iterable<String> playable) =>
       routes.difference(playable.toSet());
 
-  // These are game types, not label patterns. The URL query may configure
-  // the same runner but cannot turn it into a trail guest.
+  // Hub-specific rosters exclude runner engines. A trail with real guest
+  // adapters, such as the unified trail, explicitly includes them.
   static const runnerPaths = {'/games/number-run', '/games/search-runner'};
   static bool _eligible(String route, String trailRoute) {
     final path = Uri.parse(route).path;

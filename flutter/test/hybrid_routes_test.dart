@@ -278,7 +278,6 @@ void main() {
       '/games/spatial-trail',
       '/games/span-trail',
       '/games/words-trail',
-      '/games/language-trail-board',
       '/games/sudoku-classic',
       // 🔴 Анаграммы — ЧЕТЫРЕ игры за одним адресом; голый адрес ведёт на
       // классику, как и на экране настройки. Все пять ключей появились одним

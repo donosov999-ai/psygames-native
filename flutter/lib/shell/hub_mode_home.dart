@@ -668,6 +668,7 @@ class _HubModeHomeState extends State<HubModeHome> {
         child: GameShell(
           title: _mode.name,
           allowPause: false,
+          allowFavorite: false,
           onBack: () => Navigator.of(context).pop(),
           onRules: rules?.onPressed,
           startAction: GameStartAction(

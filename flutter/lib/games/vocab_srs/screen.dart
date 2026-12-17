@@ -323,10 +323,6 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         'typing' => VocabDirection.typing,
         _ => VocabDirection.recognize,
       };
-      // Билингво работает только в режиме узнавания: на экране оба иностранных
-      // слова, ответ — на родном. Другие направления при двух языках сразу
-      // не показывают пару и путают пользователя (№447).
-      if (_bilingual) _direction = VocabDirection.recognize;
       final second = _preset['lang2'] ?? saved['lang2'];
       _wantedSecond = second is String && _langs.contains(second)
           ? second
@@ -335,6 +331,11 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
       _bilingual =
           _second != null &&
           (bilingual == true || bilingual == 'true' || bilingual == '1');
+      // Билингво из каталога работает только в режиме узнавания: на экране оба
+      // иностранных слова, ответ — на родном. Явный direction адреса задаёт шаг зарядки.
+      if (_bilingual && !_preset.containsKey('direction')) {
+        _direction = VocabDirection.recognize;
+      }
       _autoPronounce = saved['autoPronounce'] == true;
       _pronounceBoth = saved['pronounceBoth'] == true;
     });
@@ -1365,6 +1366,14 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
               onTap: _starting ? null : _start,
             )
           : null,
+      favoriteParams: () => {
+        'targetLang': _targetLang,
+        'lang2': ?_second,
+        bilingualKey: _bilingual ? '1' : '0',
+        'direction': _direction.name,
+        'newLimit': '$_newLimit',
+        'auto': '1',
+      },
       onBack: () {
         _stopVoice();
         Navigator.of(context).maybePop();

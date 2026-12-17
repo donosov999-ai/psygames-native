@@ -137,7 +137,6 @@ class GameRules {
     final path = route.split('?').first;
     if (_nativeTrailRoutes.contains(path)) return _nativeTrailRuleKeys[0];
     if (path == '/games/relaxation-trail') return _nativeTrailRuleKeys[1];
-    if (path == '/games/language-trail-board') return _nativeTrailRuleKeys[0];
     if (path == '/games/sudoku-classic') return 'sudokuDesc';
     final alias = route.contains('?') ? null : _defaultModeRoute[route];
     final direct = _byRoute[route] ?? _byRoute[route.split('?').first] ?? (alias == null ? null : _byRoute[alias]);

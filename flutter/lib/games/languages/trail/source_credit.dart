@@ -2,6 +2,7 @@ import '../../../shell/shared_state.dart';
 import '../word_bank.dart';
 import 'course.dart';
 import 'progress.dart';
+import 'words_steps.dart';
 
 enum LanguageSourceHub { words, hearing }
 
@@ -78,8 +79,11 @@ List<LanguageTrailSource> languageTrailSources({
         hub: LanguageSourceHub.words,
         id: stage.key,
         aggregateTaskId: 'language-course/${stage.key}',
-        route:
-            '/games/language-trail-board?fixedLanguageTask=${Uri.encodeQueryComponent(stage.key)}',
+        route: wordCourseGameRoute(
+          stage,
+          base: baseLanguage,
+          target: targetLanguage,
+        ),
         gameId: _wordGames[stage.mode]!.$1,
         modeId: _wordGames[stage.mode]!.$2,
         version: 'language-trail-v1',

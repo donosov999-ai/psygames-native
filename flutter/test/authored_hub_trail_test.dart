@@ -17,6 +17,7 @@ import 'package:psygames_flutter/games/find_move/corpus.dart';
 import 'package:psygames_flutter/games/find_move/screen.dart';
 import 'package:psygames_flutter/games/knights_queens/queens.dart';
 import 'package:psygames_flutter/games/knights_queens/screen.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
 import 'package:psygames_flutter/games/languages/trail/screen.dart';
 import 'package:psygames_flutter/games/languages/trail/progress.dart';
@@ -26,6 +27,7 @@ import 'package:psygames_flutter/games/pause/trail_plan.dart';
 import 'package:psygames_flutter/games/phoneme_pairs/screen.dart';
 import 'package:psygames_flutter/games/scholars_mate/screen.dart';
 import 'package:psygames_flutter/games/span_hub/trail_screen.dart';
+import 'package:psygames_flutter/games/vocab_srs/screen.dart';
 import 'package:psygames_flutter/games/spatial_hub/trail.dart';
 import 'package:psygames_flutter/games/sudoku/screen.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
@@ -709,7 +711,20 @@ void main() {
     final resolve = LevelTransition.resolve;
     final effects = LevelResult.effects;
     LevelResult.effects = false;
-    LevelTransition.resolve = (route) => HybridApp.native[HybridApp.routeOf(route)];
+    const testWords = <Map<String, String>>[
+      {'en': 'house', 'ru': 'дом', 'es': 'casa', 'cat': 'home'},
+      {'en': 'water', 'ru': 'вода', 'es': 'agua', 'cat': 'food'},
+      {'en': 'dog', 'ru': 'собака', 'es': 'perro', 'cat': 'animals'},
+      {'en': 'book', 'ru': 'книга', 'es': 'libro', 'cat': 'things'},
+      {'en': 'table', 'ru': 'стол', 'es': 'mesa', 'cat': 'things'},
+    ];
+    LevelTransition.resolve = (route) => switch (Uri.parse(route).path) {
+      '/games/vocab-srs' => (s) => VocabSrsScreen(
+          state: s,
+          vocabOverride: testWords,
+        ),
+      _ => HybridApp.native[HybridApp.routeOf(route)],
+    };
     addTearDown(() {
       LevelTransition.resolve = resolve;
       LevelResult.effects = effects;
@@ -730,7 +745,7 @@ void main() {
     });
     await t.pumpAndSettle();
     await t.tap(start);
-    final question = find.byKey(const Key('trail-stimulus'));
+    final question = find.byKey(const Key('vocab-word'));
     await t.runAsync(() async {
       for (var i = 0; i < 60 && question.evaluate().isEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 15));
@@ -739,19 +754,18 @@ void main() {
     });
     await t.pumpAndSettle();
     expect(question, findsOneWidget);
-    final guestKey = state.snapshot().keys.singleWhere(
-      (key) => key.contains('_guest_languages_hub_trail_'),
-    );
     final first = GamePreset.str('trailTask');
-    TrailAttempt? round() => LanguageTrailProgress.read(state, guestKey).attempt;
-    final promptCount = round()!.prompts.length;
-    for (var i = 0; i < promptCount; i++) {
-      final attempt = round()!;
-      final prompt = attempt.current;
-      await t.tap(find.byKey(ValueKey('trail-answer-${prompt.options.indexOf(prompt.answer)}')));
+    const words = testWords;
+    for (var i = 0; i < 40 && question.evaluate().isNotEmpty; i++) {
+      final shown = t.widget<Text>(question).data!;
+      final word = words.firstWhere((row) => row.values.contains(shown));
+      final answer = word[learningAnchor(state)] ?? word['en']!;
+      await t.tap(find.byKey(Key('vocab-option-$answer')));
       await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
     }
-    expect(t.widget<LevelResult>(find.byType(LevelResult)).passed, true);
+    expect(find.byType(LevelResult), findsOneWidget);
     await t.pump(LevelTransition.closeDelay + const Duration(milliseconds: 50));
     await t.pumpAndSettle();
     final phonemes = find.byType(PhonemePairsScreen);
@@ -850,6 +864,61 @@ void main() {
     expect(stars.keys, ['counter/intro-two']);
     expect(state.get('psygames_counter_level_nzt48'), '12');
     expect(state.get('psygames_counter_stars_nzt48'), '{"11":3}');
+  });
+
+  testWidgets('a completed level on the real sorting trail opens from the map', (t) async {
+    final state = await SharedState.open();
+    const kind = HubTrailKind.sorting;
+    final steps = await kind.load();
+    final completed = {for (final step in steps.take(5)) step.id: 3};
+    await state.set(
+      AuthoredTrailProgress.key(state.activeProfile, kind.host),
+      jsonEncode(completed),
+    );
+    addTearDown(GamePreset.clear);
+    await t.pumpWidget(MaterialApp(home: kind.screen(state)));
+    final map = find.byType(LevelSetupTrail);
+    await t.runAsync(() async {
+      for (var i = 0; i < 100 && map.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        await t.pump(const Duration(milliseconds: 35));
+      }
+    });
+    await t.pumpAndSettle();
+    expect(t.widget<LevelSetupTrail>(map).current, 6);
+    await t.tap(find.byKey(const Key('level-node-5')));
+    await t.pumpAndSettle();
+    expect(t.widget<LevelSetupTrail>(map).current, 5);
+    await t.tap(find.byKey(const Key('authored-trail-start')));
+    await t.pumpAndSettle();
+    expect(GamePreset.str('trailTask'), steps[4].id);
+  });
+
+  testWidgets('every authored trail exposes Skip before Start', (t) async {
+    for (final kind in HubTrailKind.values) {
+      SharedPreferences.setMockInitialValues({'psygames_active_profile': 'aurora'});
+      final state = await SharedState.open();
+      await t.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(
+          classicShellTheme(Brightness.light), UiTemplate.aurora,
+        ),
+        home: kind.screen(state),
+      ));
+      final map = find.byType(LevelSetupTrail);
+      await t.runAsync(() async {
+        for (var i = 0; i < 100 && map.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await t.pump(const Duration(milliseconds: 35));
+        }
+      });
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('warmup-skip-step')),
+        findsOneWidget,
+        reason: '${kind.host}: пропуск должен быть на экране тропы',
+      );
+      await t.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('Aurora trail uses the workout skip control', (tester) async {

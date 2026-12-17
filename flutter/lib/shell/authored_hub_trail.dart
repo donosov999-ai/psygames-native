@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'game_shell.dart';
-import 'hub_screen.dart' show HubModeGroup;
+import 'hub_screen.dart' show HubCard, HubModeGroup;
 import 'hub_trail_setup.dart';
 import 'l10n.dart';
 import 'level_access.dart';
@@ -47,6 +47,7 @@ class AuthoredTrailComposition {
     this.modeGroups = const [],
     this.preferredFirst,
     this.defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
+    this.rosterFromPlayable = false,
   });
 
   final String hubRoute;
@@ -56,6 +57,7 @@ class AuthoredTrailComposition {
   final List<HubModeGroup> modeGroups;
   final String? preferredFirst;
   final int? defaultLevelsPerGame;
+  final bool rosterFromPlayable;
 
   String routeOf(AuthoredTrailStep step) =>
       sourceRoute?.call(step) ?? step.preview!.route;
@@ -214,13 +216,25 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       }
     }
     if (widget.composition case final composition?) {
-      final roster = await HubTrailRoster.forHub(
-        state: widget.state,
-        hubRoute: composition.hubRoute,
-        trailRoute: composition.trailRoute,
-        displayGroups: composition.displayGroups,
-        modeGroups: composition.modeGroups,
-      );
+      final roster = composition.rosterFromPlayable
+          ? HubTrailRoster(
+              steps.map((step) => HubCard(
+                route: composition.routeOf(step),
+                icon: 'apps',
+                nameKey: step.label,
+                descKey: '',
+                type: null,
+              )),
+              trailRoute: composition.trailRoute,
+              includeRunners: true,
+            )
+          : await HubTrailRoster.forHub(
+              state: widget.state,
+              hubRoute: composition.hubRoute,
+              trailRoute: composition.trailRoute,
+              displayGroups: composition.displayGroups,
+              modeGroups: composition.modeGroups,
+            );
       final playable = steps.map(composition.routeOf).toSet();
       final missing = roster.uncoveredBy(playable);
       if (missing.isNotEmpty || !roster.routes.containsAll(playable)) {

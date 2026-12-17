@@ -40,6 +40,7 @@ import 'shared_state.dart';
 import 'trail/credit_service.dart';
 import 'trail/progress.dart';
 import 'trail_result_control.dart';
+import 'warmup_step_bridge.dart';
 
 /// A source proof is reported by the game that actually played the board.
 /// It is scoped to one launched guest route, never a global outcome listener.
@@ -264,6 +265,19 @@ class LevelTransition {
     route = MaterialPageRoute<void>(builder: (_) {
       Widget guest = RestartScope(builder: (_) => build(state));
       if (fixedTrail) {
+        void skipCurrent() {
+          if (!route.isActive || returnedByShell ||
+              state.activeProfile != profile) {
+            return;
+          }
+          skipAction?.call();
+          skipped = true;
+          handBack();
+        }
+
+        if (skipAction != null) {
+          guest = WarmupSkipScope(onSkip: skipCurrent, child: guest);
+        }
         guest = TrailResultControl(
           primary: () {
             if (!route.isActive || passed == null || returnedByShell ||
@@ -282,10 +296,7 @@ class LevelTransition {
                       state.activeProfile != profile) {
                     return null;
                   }
-                  return () {
-                    skipped = true;
-                    handBack();
-                  };
+                  return skipCurrent;
                 },
           child: guest,
         );

@@ -91,20 +91,26 @@ Future<void> importWordsTrail(
   if (state.activeProfile == profile) await state.set(marker, '1');
 }
 
+String wordCourseGameRoute(
+  TrailStage board, {
+  String? base,
+  String? target,
+}) => Uri(
+  path: '/games/${board.mode.id}',
+  queryParameters: {
+    'sourceLang': ?base,
+    'targetLang': ?target,
+    if (board.mode == TrailMode.vocabulary) 'direction': 'recognize',
+    if (board.mode == TrailMode.sorting) 'mode': 'baskets',
+  },
+).toString();
+
 AuthoredTrailStep wordCourseStep(
   TrailStage board, {
   String? base,
   String? target,
 }) {
   final id = languageCourseTaskId(board.key);
-  final route = Uri(
-    path: '/games/language-trail-board',
-    queryParameters: {
-      'fixedLanguageTask': board.key,
-      'sourceLang': ?base,
-      'targetLang': ?target,
-    },
-  ).toString();
   return AuthoredTrailStep(
     id,
     L.t(board.mode.title),
@@ -112,7 +118,10 @@ AuthoredTrailStep wordCourseStep(
       context,
       state: state,
       host: host,
-      step: LadderTransit(game: route, taskId: id),
+      step: LadderTransit(
+        game: wordCourseGameRoute(board, base: base, target: target),
+        taskId: id,
+      ),
       skipAction: skipAction,
     ),
     preview: TrailStepPreview(taskId: id, route: '/games/${board.mode.id}'),

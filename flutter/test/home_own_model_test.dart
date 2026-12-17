@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/favorites.dart';
 import 'package:psygames_flutter/shell/home_inputs.dart';
 import 'package:psygames_flutter/shell/home_screen.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -39,13 +40,13 @@ void main() {
     HomeScreen.wall = (ms) => DateTime.fromMillisecondsSinceEpoch(ms - off * 60000, isUtc: true);
   });
 
-  Future<void> mount(WidgetTester t, {bool active = false}) async {
+  Future<void> mount(WidgetTester t, {bool active = false, ValueChanged<String>? onOpen}) async {
     await t.binding.setSurfaceSize(const Size(750, 1400));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(MaterialApp(
       home: HomeAccent(
         color: const Color(0xFFA855F7),
-        child: HomeScreen(state: state, origin: 'http://127.0.0.1:1', active: active, onOpen: (_) {}, onTab: (_) {}, onSwitcher: () {}),
+        child: HomeScreen(state: state, origin: 'http://127.0.0.1:1', active: active, onOpen: onOpen ?? (_) {}, onTab: (_) {}, onSwitcher: () {}),
       ),
     ));
     // Данные сборки грузятся байтами из пакета — даём им прийти, кадры — дорисоваться.
@@ -96,6 +97,21 @@ void main() {
     expect(key('home-login-bonus'), findsNothing, reason: 'нет начисления в общей памяти');
     // Своё остаётся своим: очки — из памяти, а не из страницы (в ней их нет вовсе).
     expect(find.descendant(of: key('home-tokens'), matching: find.text('${(rich['input']! as Map)['tokens']}')), findsOneWidget);
+  });
+
+  testWidgets('настоящая Главная показывает избранную игру и открывает сохранённый режим', (t) async {
+    await FavoritesStore(state).toggle('/games/math-sprint', {'duration': '60'});
+    final opened = <String>[];
+    await mount(t, onOpen: opened.add);
+    final card = key('home-card-favourite-/games/math-sprint?duration=60');
+    await t.scrollUntilVisible(
+      card,
+      200,
+      scrollable: find.descendant(of: key('home-list'), matching: find.byType(Scrollable)).first,
+    );
+    expect(find.descendant(of: card, matching: find.text('Математический спринт')), findsOneWidget);
+    await t.tap(card);
+    expect(opened, ['/games/math-sprint?duration=60']);
   });
 
   test('withPageEvents: тосты и обновление — страницы; питомец — только лента канала', () {
