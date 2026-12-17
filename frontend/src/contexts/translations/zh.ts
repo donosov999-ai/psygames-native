@@ -10,6 +10,8 @@ const t: Record<string, string> = {
   "trailSettingsPositiveLevels": "请输入大于零的整数",
   "authoredCountingTrail": "计算路线",
   "authoredSearchTrail": "视觉搜索路线",
+  "unifiedTrail": "Unified Trail",
+  "unifiedTrailDesc": "Every game in one trail",
   "authoredChessTrail": "国际象棋路线",
   "authoredSortingTrail": "分类路线",
   "sudokuClassicStandalone": "经典数独",

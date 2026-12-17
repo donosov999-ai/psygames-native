@@ -10,6 +10,8 @@ const t: Record<string, string> = {
   "trailSettingsPositiveLevels": "Introduce un número entero mayor que cero",
   "authoredCountingTrail": "Ruta de cálculo",
   "authoredSearchTrail": "Ruta de búsqueda",
+  "unifiedTrail": "Unified Trail",
+  "unifiedTrailDesc": "Every game in one trail",
   "authoredChessTrail": "Ruta de ajedrez",
   "authoredSortingTrail": "Ruta de clasificación",
   "sudokuClassicStandalone": "Sudoku clásico",

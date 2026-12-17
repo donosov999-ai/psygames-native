@@ -13,6 +13,8 @@ const t: Record<string, string> = {
   "trailSettingsPositiveLevels": "शून्य से बड़ी पूर्ण संख्या दर्ज करें",
   "authoredCountingTrail": "गणना पथ",
   "authoredSearchTrail": "दृश्य खोज पथ",
+  "unifiedTrail": "Unified Trail",
+  "unifiedTrailDesc": "Every game in one trail",
   "authoredChessTrail": "शतरंज पथ",
   "authoredSortingTrail": "छँटाई पथ",
   "sudokuClassicStandalone": "क्लासिक सुडोकू",

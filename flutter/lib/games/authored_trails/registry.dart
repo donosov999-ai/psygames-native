@@ -33,6 +33,7 @@ import '../scholars_mate/lesson.dart' show ScholarsLessonFrame;
 import '../scholars_mate/screen.dart';
 import '../schulte/screen.dart' show SchulteTrailPreview;
 import '../schulte/trail_table.dart';
+import '../unified_trail/trail.dart';
 import '../search_trail/guest.dart' as search_guest;
 import '../search_trail/plan.dart' as search_plan;
 import '../solitaire_chess/screen.dart';
@@ -56,7 +57,8 @@ enum HubTrailKind {
   mnemonics('/games/mnemonics-trail', 'mnemonics_trail', 'mnemonicsGroup'),
   hearing('/games/hearing-trail', 'hearing_trail', 'hearingGroup'),
   relaxation('/games/relaxation-trail', 'relaxation_trail', 'relaxationGroup'),
-  languages('/games/languages-trail', 'languages_hub_trail', 'languagesGroup');
+  languages('/games/languages-trail', 'languages_hub_trail', 'languagesGroup'),
+  unified('/games/unified-trail', 'unified_trail', 'unifiedTrail');
 
   const HubTrailKind(this.route, this.host, this.titleKey);
   final String route, host, titleKey;
@@ -76,7 +78,8 @@ enum HubTrailKind {
       hearing => L.t('hearingGroup'),
       relaxation => L.t('relaxationGroup'),
       languages => L.t('languagesGroup'),
-    }, load: load,
+      unified => L.t('unifiedTrail'),
+    }, load: this == HubTrailKind.unified ? () => loadUnifiedTrail(state) : load,
     composition: switch (this) {
       counting => AuthoredTrailComposition(
         hubRoute: '/games/counting-hub',
@@ -109,6 +112,10 @@ enum HubTrailKind {
         hubRoute: '/games/relaxation-hub',
         trailRoute: route,
         sourceRoute: (step) => Uri.parse(step.preview!.route).path,
+      ),
+      unified => AuthoredTrailComposition(
+        hubRoute: '/games/unified-hub',
+        trailRoute: route,
       ),
       search => AuthoredTrailComposition(
         hubRoute: '/games/search-hub',
@@ -172,6 +179,9 @@ enum HubTrailKind {
         _practiceStep(step.id, step.route, step.level, L.t(step.titleKey)),
     ],
     languages => _languages(),
+    // Экран подменяет загрузчик на loadUnifiedTrail(state), потому что общей
+    // тропе нужен живой уровень каждой игры из единого прогресса.
+    unified => const <AuthoredTrailStep>[],
   };
 }
 

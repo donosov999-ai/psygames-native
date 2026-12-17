@@ -9,6 +9,8 @@ const t: Record<string, string> = {
   "trailSettingsPositiveLevels": "1 이상의 정수를 입력하세요",
   "authoredCountingTrail": "계산 트레일",
   "authoredSearchTrail": "시각 탐색 트레일",
+  "unifiedTrail": "Unified Trail",
+  "unifiedTrailDesc": "Every game in one trail",
   "authoredChessTrail": "체스 트레일",
   "authoredSortingTrail": "분류 트레일",
   "sudokuClassicStandalone": "클래식 스도쿠",

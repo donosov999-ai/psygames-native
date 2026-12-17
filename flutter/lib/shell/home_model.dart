@@ -257,6 +257,21 @@ HomeJson buildHomeModel(HomeJson i, HomeData d) {
       'cta': {'ion': 'chevron-forward', 'text': L.t('ctaChoose'), 'bg': '#FFF', 'fg': '#185a9d'},
       'label': L.t('relaxationGroup'),
     });
+    final ug = pair(const ['#6a5af9', '#00d4ff']);
+    final ul = d.look(ug[0], ug[1]);
+    cards.add({
+      'id': 'unified-trail',
+      'href': '/games/unified-trail',
+      'gradient': ug,
+      'look': ul,
+      'icon': {'ion': 'map-outline', 'size': 26},
+      'chip': null,
+      'chipBg': ul['scrim20'],
+      'title': L.t('unifiedTrail'),
+      'sub': L.t('unifiedTrailDesc'),
+      'cta': {'ion': 'chevron-forward', 'text': L.t('ctaChoose'), 'bg': ul['scrim35'], 'fg': ul['fg']},
+      'label': L.t('unifiedTrail'),
+    });
     final ch = map(i['challenge']);
     final cgame = d.games[ch['gameId']]!;
     final cg = pair(cgame['gradient']! as List);

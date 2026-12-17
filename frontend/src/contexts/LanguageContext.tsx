@@ -3386,6 +3386,8 @@ const translations: Translations = {
   trailSettingsPositiveLevels: { ru: 'Введите целое число от 1', en: 'Enter a whole number of at least 1' },
   authoredCountingTrail: { ru: 'Тропа счёта', en: 'Counting Trail' },
   authoredSearchTrail: { ru: 'Тропа поиска', en: 'Visual Search Trail' },
+  unifiedTrail: { ru: 'Единая тропа', en: 'Unified Trail' },
+  unifiedTrailDesc: { ru: 'Все игры в одном маршруте', en: 'Every game in one trail' },
   authoredChessTrail: { ru: 'Шахматная тропа', en: 'Chess Trail' },
   authoredSortingTrail: { ru: 'Тропа сортировок', en: 'Sorting Trail' },
   sudokuClassicStandalone: { ru: 'Классическое судоку', en: 'Classic Sudoku' },

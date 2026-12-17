@@ -9,6 +9,8 @@ const t: Record<string, string> = {
   "trailSettingsPositiveLevels": "أدخل عددًا صحيحًا أكبر من صفر",
   "authoredCountingTrail": "مسار الحساب",
   "authoredSearchTrail": "مسار البحث البصري",
+  "unifiedTrail": "Unified Trail",
+  "unifiedTrailDesc": "Every game in one trail",
   "authoredChessTrail": "مسار الشطرنج",
   "authoredSortingTrail": "مسار الفرز",
   "sudokuClassicStandalone": "سودوكو كلاسيكية",
