@@ -98,10 +98,14 @@ class SharedState extends ChangeNotifier {
       if (levelMatch != null) {
         final game = levelMatch.group(1)!;
         final profile = levelMatch.group(2)!;
-        if (profile == sharedProgressProfile) continue;
+        if (profile.startsWith(sharedProgressProfile)) continue;
         final value = int.tryParse(state._prefs.getString(key) ?? '');
         if (value != null && value >= 1) {
-          levels[game] = (levels[game] ?? 0) > value ? levels[game]! : value;
+          var target = levelKey(game, sharedProgressProfile);
+          for (final road in ['_easy', '_hard']) {
+            if (profile.endsWith(road)) target = '$target$road';
+          }
+          levels[target] = (levels[target] ?? 0) > value ? levels[target]! : value;
         }
         continue;
       }
@@ -136,9 +140,8 @@ class SharedState extends ChangeNotifier {
       }
     }
     for (final entry in levels.entries) {
-      final sharedKey = levelKey(entry.key, sharedProgressProfile);
-      final current = int.tryParse(state.get(sharedKey) ?? '') ?? 0;
-      if (entry.value > current) await state.set(sharedKey, '${entry.value}');
+      final current = int.tryParse(state.get(entry.key) ?? '') ?? 0;
+      if (entry.value > current) await state.set(entry.key, '${entry.value}');
     }
     for (final entry in stars.entries) {
       final sharedKey = '$prefix${entry.key}_stars_$sharedProgressProfile';

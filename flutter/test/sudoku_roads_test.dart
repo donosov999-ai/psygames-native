@@ -38,13 +38,13 @@ void main() {
     test('🔴 порядок, ключи и подписи дорог — те же, что в веб-исходнике', () {
       expect(web, contains("SUDOKU_ROADS = ['easy', 'normal', 'hard'] as const"));
       expect([for (final r in SudokuRoad.values) r.name], ['easy', 'normal', 'hard']);
-      expect(web, contains(r'const base = `psygames_sudoku_level_${profileId}`;'));
+      expect(web, contains(r'const base = `psygames_sudoku_level_${SHARED_PROGRESS_PROFILE}`;'));
       expect(web, contains(r'road === DEFAULT_SUDOKU_ROAD ? base : `${base}_${road}`'));
-      expect(web, contains(r'`psygames_sudoku_road_${profileId}`'));
-      expect(sudokuLevelKey(pid, SudokuRoad.normal), 'psygames_sudoku_level_nzt48', reason: 'у обычной дороги ключ прежний');
-      expect(sudokuLevelKey(pid, SudokuRoad.easy), 'psygames_sudoku_level_nzt48_easy');
-      expect(sudokuLevelKey(pid, SudokuRoad.hard), 'psygames_sudoku_level_nzt48_hard');
-      expect(sudokuRoadKey(pid), 'psygames_sudoku_road_nzt48');
+      expect(web, contains(r'`psygames_sudoku_road_${SHARED_PROGRESS_PROFILE}`'));
+      expect(sudokuLevelKey(pid, SudokuRoad.normal), 'psygames_sudoku_level___shared__', reason: 'прогресс общий для всех профилей');
+      expect(sudokuLevelKey(pid, SudokuRoad.easy), 'psygames_sudoku_level___shared___easy');
+      expect(sudokuLevelKey(pid, SudokuRoad.hard), 'psygames_sudoku_level___shared___hard');
+      expect(sudokuRoadKey(pid), 'psygames_sudoku_road___shared__');
       for (final r in SudokuRoad.values) {
         expect(web, contains("${r.name}: '${sudokuRoadNameKey(r)}'"), reason: 'подпись ${r.name} — ключ веба');
       }

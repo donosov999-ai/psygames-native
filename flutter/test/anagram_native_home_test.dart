@@ -113,8 +113,8 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
       'language': 'ru',
       'psygames_active_profile': 'kids',
       for (final (index, mode) in anagramModesInOrder.indexed) ...{
-        'psygames_${_id(mode)}_level_kids': '2',
-        'psygames_${_id(mode)}_stars_kids': '{"1":${1 + index % 3}}',
+        'psygames_${_id(mode)}_level___shared__': '2',
+        'psygames_${_id(mode)}_stars___shared__': '{"1":${1 + index % 3}}',
       },
     });
     state = await SharedState.open();
@@ -245,7 +245,7 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
         expect(state.get(anagramWordLangKey('kids')), isNull);
         for (final mode in anagramModesInOrder) {
           for (final kind in ['level', 'stars']) {
-            final key = 'psygames_${_id(mode)}_${kind}_kids';
+            final key = 'psygames_${_id(mode)}_${kind}___shared__';
             expect(
               state.get(key),
               before[key],
@@ -282,7 +282,7 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
         expect(tester.widget<LevelSetupTrail>(trail).current, 1);
         await _tap(tester, find.byKey(const Key('anagram-setup-lang-en')));
         expect(state.get(anagramWordLangKey('kids')), isNull);
-        expect(state.get('psygames_${_id(mode)}_level_kids'), '2');
+        expect(state.get('psygames_${_id(mode)}_level___shared__'), '2');
         expect(find.byKey(_preview), findsOneWidget);
         final changed = _example(mode, 'en', 1);
         await _waitFor(tester, changed);
@@ -298,7 +298,7 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
           ),
         );
         expect(state.get(anagramWordLangKey('kids')), 'en');
-        expect(state.get('psygames_${_id(mode)}_level_kids'), '2');
+        expect(state.get('psygames_${_id(mode)}_level___shared__'), '2');
         expect(find.byKey(_preview), findsNothing);
       },
     );
@@ -389,19 +389,19 @@ void _registerAnagramHomeTests({required bool hubRoundTrips}) {
         final trail = find.byKey(const Key('level-advance-trail'));
         if (revealLast) {
           expect(result.report, isNotNull);
-          expect(state.get('psygames_anagrams_square_level_kids'), '2');
-          expect(state.get('psygames_anagrams_square_stars_kids'), '{"1":2}');
+          expect(state.get('psygames_anagrams_square_level___shared__'), '2');
+          expect(state.get('psygames_anagrams_square_stars___shared__'), '{"1":2}');
           expect(trail, findsNothing);
           await _tap(tester, find.byKey(const Key('level-result-next')));
           expect(tester.widget<RingBoard>(board).solved, isEmpty);
-          expect(state.get('psygames_anagrams_square_level_kids'), '2');
+          expect(state.get('psygames_anagrams_square_level___shared__'), '2');
         } else {
           expect(result.passed, isTrue);
           expect(result.advanceLadder!.lastUnlock?.from, 2);
           expect(result.advanceLadder!.lastUnlock?.to, 3);
-          expect(state.get('psygames_anagrams_square_level_kids'), '3');
+          expect(state.get('psygames_anagrams_square_level___shared__'), '3');
           expect(
-            jsonDecode(state.get('psygames_anagrams_square_stars_kids')!)['2'],
+            jsonDecode(state.get('psygames_anagrams_square_stars___shared__')!)['2'],
             greaterThan(0),
           );
           await finishVictoryCelebration(tester);

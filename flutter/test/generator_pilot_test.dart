@@ -29,7 +29,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const ladderKey = 'psygames_sudoku_level_nzt48';
+  const ladderKey = 'psygames_sudoku_level___shared__';
 
   late SudokuLevels levels;
   late List<Template> pool;
@@ -200,9 +200,9 @@ void main() {
       (tester) async {
     await boot(tester, {
       ladderKey: '54',
-      'psygames_sudoku_adaptive_on_nzt48': '1',
-      'psygames_sudoku_adaptive_pilot_nzt48': '1',
-      'psygames_sudoku_adaptive_nzt48': startFromLadder(levels, 54).encode(),
+      'psygames_sudoku_adaptive_on___shared__': '1',
+      'psygames_sudoku_adaptive_pilot___shared__': '1',
+      'psygames_sudoku_adaptive___shared__': startFromLadder(levels, 54).encode(),
     });
     expect(hudLevel(tester), '1');
     final start = store.load().skillRating;
@@ -257,9 +257,9 @@ void main() {
         t.id.startsWith('sudoku:bank:') && pool.where((u) => u.rating == t.rating).length == 1);
     await boot(tester, {
       ladderKey: '54',
-      'psygames_sudoku_adaptive_on_nzt48': '1',
-      'psygames_sudoku_adaptive_pilot_nzt48': '1',
-      'psygames_sudoku_adaptive_nzt48': AdaptiveState(skillRating: t.rating - 20).encode(),
+      'psygames_sudoku_adaptive_on___shared__': '1',
+      'psygames_sudoku_adaptive_pilot___shared__': '1',
+      'psygames_sudoku_adaptive___shared__': AdaptiveState(skillRating: t.rating - 20).encode(),
     });
     expect(hudLevel(tester), '1');
 
@@ -284,9 +284,9 @@ void main() {
       (tester) async {
     await boot(tester, {
       ladderKey: '5',
-      'psygames_sudoku_adaptive_on_nzt48': '1',
-      'psygames_sudoku_adaptive_pilot_nzt48': '1',
-      'psygames_sudoku_adaptive_nzt48': AdaptiveState(adaptiveWins: 3, skillRating: 1300).encode(),
+      'psygames_sudoku_adaptive_on___shared__': '1',
+      'psygames_sudoku_adaptive_pilot___shared__': '1',
+      'psygames_sudoku_adaptive___shared__': AdaptiveState(adaptiveWins: 3, skillRating: 1300).encode(),
     });
     expect(hudLevel(tester), '4', reason: 'три победы пилота — идёт четвёртый');
 

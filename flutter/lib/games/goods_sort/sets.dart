@@ -6,7 +6,7 @@ import '../../shell/l10n.dart';
 import '../../shell/shared_state.dart';
 
 String goodsSetKey(SharedState state) =>
-    '${SharedState.prefix}goods_sort_set_${state.activeProfile}';
+    '${SharedState.prefix}goods_sort_set_${SharedState.progressProfile(state.activeProfile)}';
 
 Future<String> loadGoodsLevelData(GoodsSet set) async {
   final bytes = await rootBundle.load('assets/levels/${set.file}');

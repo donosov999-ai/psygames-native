@@ -410,9 +410,9 @@ void main() {
   testWidgets(
     'real loss with animated moves reports once and retry resets presentation',
     (t) async {
-      await state.set('psygames_goods_sort_level_nzt48', '16');
-      await state.set('psygames_goods_sort_best_nzt48', '16');
-      await state.set('psygames_goods_sort_set_nzt48', 'mix');
+      await state.set('psygames_goods_sort_level___shared__', '16');
+      await state.set('psygames_goods_sort_best___shared__', '16');
+      await state.set('psygames_goods_sort_set___shared__', 'mix');
       var reports = 0;
       SessionReport.sink = (_) async {
         reports++;

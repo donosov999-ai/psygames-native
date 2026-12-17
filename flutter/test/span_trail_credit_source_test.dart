@@ -78,26 +78,24 @@ void main() {
   });
 
   test(
-    'source credit preserves cursor, another profile, and the unfinished deal',
+    'source credit пишется в общий прогресс и не трогает незаконченную партию',
     () async {
       SharedPreferences.setMockInitialValues({
-        'psygames_picture_pairs_level_one': '5',
-        'psygames_picture_pairs_best_one': '5',
-        'psygames_picture_pairs_stars_one': '{"4":3}',
-        'psygames_picture_pairs_stars_two': '{"46":3}',
-        'psygames_resume_picture_pairs_progression_one': 'untouched-deal',
+        'psygames_picture_pairs_level___shared__': '5',
+        'psygames_picture_pairs_best___shared__': '5',
+        'psygames_picture_pairs_stars___shared__': '{"4":3}',
+        'psygames_resume_picture_pairs_progression___shared__': 'untouched-deal',
       });
       final state = await SharedState.open();
       final source = spanCreditSources['picture-pairs/numbers/2/4']!.shellKey!;
       await applySpanSourceCredit(state, 'one', source, 2);
       await applySpanSourceCredit(state, 'one', source, 1);
       await applySpanSourceCredit(state, 'one', source, 2);
-      expect(state.get('psygames_picture_pairs_level_one'), '5');
-      expect(state.get('psygames_picture_pairs_best_one'), '5');
-      expect(state.get('psygames_picture_pairs_stars_one'), '{"4":3,"46":2}');
-      expect(state.get('psygames_picture_pairs_stars_two'), '{"46":3}');
+      expect(state.get('psygames_picture_pairs_level___shared__'), '5');
+      expect(state.get('psygames_picture_pairs_best___shared__'), '5');
+      expect(state.get('psygames_picture_pairs_stars___shared__'), '{"4":3,"46":2}');
       expect(
-        state.get('psygames_resume_picture_pairs_progression_one'),
+        state.get('psygames_resume_picture_pairs_progression___shared__'),
         'untouched-deal',
       );
     },
