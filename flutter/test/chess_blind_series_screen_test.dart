@@ -188,7 +188,7 @@ void main() {
         reason: 'цена удержания = T₃ − T₁',
       );
       final saved = ChessSeriesProgress.parse(
-        state.get('psygames_chess_blind_series_nzt48'),
+        state.get(SharedState.gamePreferenceKey('chess_blind_series')),
       );
       expect(saved.streaks, {
         'square': 1,
@@ -209,11 +209,11 @@ void main() {
       final state = await open(
         tester,
         prefs: {
-          'psygames_chess_blind_series_nzt48': '{"levels":{"square":1,"knight":1,"recall":1},"streaks":{"square":1,"knight":1,"recall":1}}',
+          SharedState.gamePreferenceKey('chess_blind_series'): '{"levels":{"square":1,"knight":1,"recall":1},"streaks":{"square":1,"knight":1,"recall":1}}',
         },
       );
       final p = ChessSeriesProgress.parse(
-        state.get('psygames_chess_blind_series_nzt48'),
+        state.get(SharedState.gamePreferenceKey('chess_blind_series')),
       );
       await playBlock(tester, questions(p, 0), 2000);
       await throughInterlude(tester);
@@ -224,7 +224,7 @@ void main() {
       await wait(tester, seriesRecallExposeMs);
       await playBlock(tester, questions(p, 2), 2000);
       final saved = ChessSeriesProgress.parse(
-        state.get('psygames_chess_blind_series_nzt48'),
+        state.get(SharedState.gamePreferenceKey('chess_blind_series')),
       );
       expect(saved.levels, {
         'square': 2,
@@ -261,7 +261,7 @@ void main() {
       );
       expect(find.byKey(const Key('cbs-knight-cost')), findsNothing);
       expect(
-        state.get('psygames_chess_blind_series_nzt48'),
+        state.get(SharedState.gamePreferenceKey('chess_blind_series')),
         ChessSeriesProgress.empty.encode(),
       );
     },

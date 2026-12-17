@@ -128,7 +128,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
       _pilot ? learningAnchor(widget.state) : widget.state.language;
   String get _second => secondNotFirst(_baseLang, _targetLang, _wantedSecond);
   String get _modePreferenceKey =>
-      '${SharedState.prefix}semantic_sort_mode_${widget.state.activeProfile}';
+      SharedState.gamePreferenceKey('semantic_sort_mode');
 
   @override
   void initState() {
@@ -602,6 +602,7 @@ class _SemanticSortScreenState extends State<SemanticSortScreen> {
     return GameShell(
       title: L.t('semanticSort'),
       allowPause: !home,
+      auroraTransparentField: true,
       startAction: home
           ? GameStartAction(key: const Key('semantic-start'), onTap: _start)
           : null,

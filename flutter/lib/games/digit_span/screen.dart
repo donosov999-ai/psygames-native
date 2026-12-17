@@ -71,10 +71,11 @@ class DsStrings {
 /// префикс `psygames_`, мост возит его в обе половины.
 const dsPersonalBestKey = 'psygames_leaderboard_personal_best_digit_span';
 
-/// Явный выбор способа подачи — на профиль. Пока человек не выбирал сам, играем «весь ряд сразу»
+/// Явный выбор способа подачи — общий для всех профилей. Пока человек не выбирал сам, играем «весь ряд сразу»
 /// (решение Дениса 13.11.2026; раньше выбор нигде не хранился и каждый запуск начинался с показа
 /// по одной цифре).
-String dsDeliveryKey(String profile) => '${SharedState.prefix}digit_span_delivery_$profile';
+String dsDeliveryKey(String profile) =>
+    SharedState.gamePreferenceKey('digit_span_delivery');
 
 /// Цвет градиента веб-экрана (`#11998e`).
 const _accent = Color(0xFF11998E);

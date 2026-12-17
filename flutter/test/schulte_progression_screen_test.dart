@@ -21,9 +21,9 @@ void main() {
     'a legacy level 52 opens the new level 19 without overwriting old progress',
     (tester) async {
       SharedPreferences.setMockInitialValues({
-        'psygames_schulte_table_level_nzt48': '52',
-        'psygames_schulte_table_best_nzt48': '58',
-        'psygames_schulte_table_stars_nzt48': '{"51":3,"18":2}',
+        SharedState.levelKey('schulte_table', 'nzt48'): '52',
+        'psygames_schulte_table_best___shared__': '58',
+        'psygames_schulte_table_stars___shared__': '{"51":3,"18":2}',
         'psygames_language': 'ru',
       });
       final state = await SharedState.open();
@@ -34,9 +34,9 @@ void main() {
       expect(find.byKey(const ValueKey('schulte-setup-19')), findsOneWidget);
       expect(find.byKey(const Key('schulte-preview-cell-63')), findsOneWidget);
       expect(find.byKey(const Key('schulte-sequence-goal')), findsNothing);
-      expect(state.get('psygames_schulte_table_level_nzt48'), '52');
+      expect(state.get(SharedState.levelKey('schulte_table', 'nzt48')), '52');
       expect(
-        state.get('psygames_schulte_table_stars_nzt48'),
+        state.get('psygames_schulte_table_stars___shared__'),
         '{"51":3,"18":2}',
       );
       await tester.tap(find.byKey(const Key('game-start')));
@@ -51,9 +51,9 @@ void main() {
     'speed map shows legacy timed stars without moving new progress',
     (tester) async {
       SharedPreferences.setMockInitialValues({
-        'psygames_schulte_table_level_nzt48': '35',
-        'psygames_schulte_table_best_nzt48': '58',
-        'psygames_schulte_table_stars_nzt48': '{"18":2,"19":2,"35":3}',
+        SharedState.levelKey('schulte_table', 'nzt48'): '35',
+        'psygames_schulte_table_best___shared__': '58',
+        'psygames_schulte_table_stars___shared__': '{"18":2,"19":2,"35":3}',
         'psygames_language': 'ru',
       });
       final state = await SharedState.open();
@@ -78,10 +78,10 @@ void main() {
       await tester.tap(find.byKey(const Key('level-node-16')));
       await tester.pump();
       expect(find.byKey(const ValueKey('schulte-setup-34')), findsOneWidget);
-      expect(state.get('psygames_schulte_table_speed_level_nzt48'), isNull);
-      expect(state.get('psygames_schulte_table_level_nzt48'), '35');
+      expect(state.get(SharedState.levelKey('schulte_table_speed', 'nzt48')), isNull);
+      expect(state.get(SharedState.levelKey('schulte_table', 'nzt48')), '35');
       expect(
-        state.get('psygames_schulte_table_stars_nzt48'),
+        state.get('psygames_schulte_table_stars___shared__'),
         '{"18":2,"19":2,"35":3}',
       );
       await tester.tap(find.byKey(const Key('schulte-mode-levels')));
@@ -100,9 +100,9 @@ void main() {
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
     addTearDown(() => gameWallMs = () => DateTime.now().millisecondsSinceEpoch);
     SharedPreferences.setMockInitialValues({
-      'psygames_schulte_table_level_nzt48': '35',
-      'psygames_schulte_table_best_nzt48': '58',
-      'psygames_schulte_table_stars_nzt48': '{"18":2,"35":3}',
+      SharedState.levelKey('schulte_table', 'nzt48'): '35',
+      'psygames_schulte_table_best___shared__': '58',
+      'psygames_schulte_table_stars___shared__': '{"18":2,"35":3}',
       'psygames_language': 'ru',
     });
     final state = await SharedState.open();
@@ -146,11 +146,11 @@ void main() {
     final result = tester.widget<LevelResult>(find.byType(LevelResult));
     expect(result.passed, isTrue);
     expect(result.level, 16);
-    expect(state.get('psygames_schulte_table_level_nzt48'), '35');
-    expect(state.get('psygames_schulte_table_best_nzt48'), '58');
-    expect(state.get('psygames_schulte_table_stars_nzt48'), '{"18":2,"35":3}');
-    expect(state.get('psygames_schulte_table_progression_level_nzt48'), isNull);
-    expect(state.get('psygames_schulte_table_speed_level_nzt48'), isNull);
+    expect(state.get(SharedState.levelKey('schulte_table', 'nzt48')), '35');
+    expect(state.get('psygames_schulte_table_best___shared__'), '58');
+    expect(state.get('psygames_schulte_table_stars___shared__'), '{"18":2,"35":3}');
+    expect(state.get(SharedState.levelKey('schulte_table_progression', 'nzt48')), isNull);
+    expect(state.get(SharedState.levelKey('schulte_table_speed', 'nzt48')), isNull);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
   });
@@ -159,10 +159,10 @@ void main() {
     'new four-row board rejects another row and preserves it through shuffle',
     (tester) async {
       SharedPreferences.setMockInitialValues({
-        'psygames_schulte_table_level_nzt48': '52',
-        'psygames_schulte_table_best_nzt48': '58',
-        'psygames_schulte_table_progression_level_nzt48': '55',
-        'psygames_schulte_table_progression_best_nzt48': '55',
+        SharedState.levelKey('schulte_table', 'nzt48'): '52',
+        'psygames_schulte_table_best___shared__': '58',
+        SharedState.levelKey('schulte_table_progression', 'nzt48'): '55',
+        'psygames_schulte_table_progression_best___shared__': '55',
         'psygames_language': 'ru',
       });
       final state = await SharedState.open();
@@ -218,8 +218,8 @@ void main() {
         await tester.pump();
       }
       await tester.pump();
-      expect(state.get('psygames_schulte_table_level_nzt48'), '52');
-      expect(state.get('psygames_schulte_table_progression_level_nzt48'), '56');
+      expect(state.get(SharedState.levelKey('schulte_table', 'nzt48')), '52');
+      expect(state.get(SharedState.levelKey('schulte_table_progression', 'nzt48')), '56');
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
       LevelLadder.newScreen();
       await tester.pumpWidget(MaterialApp(home: SchulteScreen(state: state)));
@@ -237,8 +237,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
-      'psygames_schulte_table_progression_level_nzt48': '49',
-      'psygames_schulte_table_progression_best_nzt48': '49',
+      SharedState.levelKey('schulte_table_progression', 'nzt48'): '49',
+      'psygames_schulte_table_progression_best___shared__': '49',
       'psygames_language': 'ru',
     });
     final state = await SharedState.open();
@@ -271,8 +271,8 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      'psygames_schulte_table_progression_level_nzt48': '53',
-      'psygames_schulte_table_progression_best_nzt48': '53',
+      SharedState.levelKey('schulte_table_progression', 'nzt48'): '53',
+      'psygames_schulte_table_progression_best___shared__': '53',
       'psygames_language': 'ru',
     });
     final state = await SharedState.open();
@@ -291,8 +291,8 @@ void main() {
     await L.load('hi');
     addTearDown(() => L.load('ru'));
     SharedPreferences.setMockInitialValues({
-      'psygames_schulte_table_progression_level_nzt48': '53',
-      'psygames_schulte_table_progression_best_nzt48': '53',
+      SharedState.levelKey('schulte_table_progression', 'nzt48'): '53',
+      'psygames_schulte_table_progression_best___shared__': '53',
       'psygames_language': 'hi',
     });
     final state = await SharedState.open();
@@ -313,8 +313,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
-      'psygames_schulte_table_progression_level_nzt48': '55',
-      'psygames_schulte_table_progression_best_nzt48': '55',
+      SharedState.levelKey('schulte_table_progression', 'nzt48'): '55',
+      'psygames_schulte_table_progression_best___shared__': '55',
       'psygames_language': 'ru',
     });
     final state = await SharedState.open();
@@ -349,8 +349,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
-      'psygames_schulte_table_progression_level_nzt48': '21',
-      'psygames_schulte_table_progression_best_nzt48': '21',
+      SharedState.levelKey('schulte_table_progression', 'nzt48'): '21',
+      'psygames_schulte_table_progression_best___shared__': '21',
       'psygames_language': 'ar',
     });
     final state = await SharedState.open();
@@ -385,8 +385,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
-      'psygames_schulte_table_progression_level_nzt48': '58',
-      'psygames_schulte_table_progression_best_nzt48': '58',
+      SharedState.levelKey('schulte_table_progression', 'nzt48'): '58',
+      'psygames_schulte_table_progression_best___shared__': '58',
       'psygames_language': 'ru',
     });
     final state = await SharedState.open();

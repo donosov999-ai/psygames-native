@@ -14,6 +14,7 @@ library;
 import 'dart:convert';
 import 'dart:math';
 
+import '../../shell/shared_state.dart';
 import 'bands.dart';
 import 'series.dart';
 
@@ -132,7 +133,7 @@ int bumpStreak(int previous, bool taken) => taken ? previous + 1 : 0;
 /// Блок взят: доигран и ошибок не больше допуска. Времени здесь нет.
 bool blockTaken(SeriesBlock b) => b.done && b.errors <= chessBlockMaxErrors;
 
-/// Уровни и серии блоков — то, что лежит в `psygames_chess_blind_series_<профиль>`.
+/// Уровни и серии блоков лежат в общем для всех профилей хранилище.
 class ChessSeriesProgress {
   const ChessSeriesProgress({required this.levels, required this.streaks});
 
@@ -149,7 +150,7 @@ class ChessSeriesProgress {
   final Map<String, int> streaks;
 
   static String keyFor(String profile) =>
-      'psygames_chess_blind_series_$profile';
+      SharedState.gamePreferenceKey('chess_blind_series');
 
   /// Мусор и пропуски — это минимум, а не падение.
   static ChessSeriesProgress parse(String? raw) {

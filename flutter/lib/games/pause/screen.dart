@@ -221,7 +221,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
 
   int get _now => widget.clock?.call() ?? _watch.elapsedMilliseconds;
   String get _locale => L.locales.contains(L.locale) ? L.locale : 'en';
-  String get _masteryKey => '${SharedState.prefix}pause_solo_${widget.state.activeProfile}';
+  String get _masteryKey => SharedState.gamePreferenceKey('pause_solo');
 
   RelaxationAttempt? _trailAttempt;
   RelaxationSource? _trailSource;

@@ -24,7 +24,7 @@ import 'support/boss_probe.dart';
 /// экран не те знаки, и партия покраснеет.
 ///
 /// Где лежит уровень игры после переезда: тот же ключ, что у веб-версии.
-const String _levelKey = 'psygames_proofreading_level_nzt48';
+final String _levelKey = SharedState.levelKey('proofreading', 'nzt48');
 
 void main() {
   late SharedState state;
@@ -131,7 +131,7 @@ void main() {
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsNothing);
     expect(find.byKey(const Key('level-result-stars')), findsNothing);
     expect(state.get(_levelKey) ?? '1', '1');
-    expect(state.get('psygames_proofreading_stars_nzt48'), isNull);
+    expect(state.get('psygames_proofreading_stars___shared__'), isNull);
     await tester.tap(find.byKey(const Key('level-result-next')));
     await tester.pump();
     expect(find.byKey(const Key('proof-targets')), findsOneWidget);

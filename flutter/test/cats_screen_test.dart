@@ -152,13 +152,13 @@ void main() {
 
     expect(find.byKey(const Key('level-result-next')), findsOneWidget, reason: 'победа видна человеку');
     await tester.pump(const Duration(milliseconds: 50));
-    expect(state.get('${SharedState.prefix}cats_level_nzt48'), '2',
+    expect(state.get(SharedState.levelKey('cats', 'nzt48')), '2',
         reason: 'ступень записана в общую память');
   });
 
   for (final level in [49, 50, 149, 150]) {
     testWidgets('победа на уровне $level открывает ${level + 1}', (tester) async {
-      const key = '${SharedState.prefix}cats_level_nzt48';
+      final key = SharedState.levelKey('cats', 'nzt48');
       SharedPreferences.setMockInitialValues({key: '$level'});
       await tester.runAsync(() async => state = await SharedState.open());
       await boot(tester);
@@ -187,7 +187,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     // 🔴 НОМЕР ПОПЫТКИ ВХОДИТ В ЗЕРНО — тот же приём, что вернул судоку новую доску
     // после проигрыша (решение Дениса 23.09). Без него человек получал бы ту же самую.
-    expect(state.get('${SharedState.prefix}cats_try_nzt48'), '1',
+    expect(state.get(SharedState.gamePreferenceKey('cats_try')), '1',
         reason: 'следующая партия соберётся с другим зерном');
     expect(dealCatsLevel(1, 'cats|L1|A1')!.puzzle.board.regions, isNot(first.board.regions),
         reason: 'и доска действительно другая');
@@ -228,7 +228,7 @@ void main() {
     expect(cats(), findsNWidgets(3), reason: 'первая ступень: три подсказки, четвёртой нет');
     await tester.pumpWidget(const SizedBox());
 
-    SharedPreferences.setMockInitialValues({'${SharedState.prefix}cats_level_nzt48': '$catsLevelCount'});
+    SharedPreferences.setMockInitialValues({SharedState.levelKey('cats', 'nzt48'): '$catsLevelCount'});
     await tester.runAsync(() async => state = await SharedState.open());
     await boot(tester);
     for (var i = 0; i < 3; i++) {

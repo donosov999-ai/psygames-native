@@ -11,9 +11,9 @@ void main() {
     'old high level and stars are retained when new levels advance',
     () async {
       SharedPreferences.setMockInitialValues({
-        'psygames_schulte_table_level_nzt48': '60',
-        'psygames_schulte_table_best_nzt48': '72',
-        'psygames_schulte_table_stars_nzt48': '{"18":2,"35":3}',
+        SharedState.levelKey('schulte_table', 'nzt48'): '60',
+        'psygames_schulte_table_best___shared__': '72',
+        'psygames_schulte_table_stars___shared__': '{"18":2,"35":3}',
       });
       final state = await SharedState.open();
       final store = SharedLevelStore(state, profile: 'nzt48');
@@ -28,10 +28,10 @@ void main() {
       await levels.writeInt('schulte_table.best', 20);
       await levels.writeStars('schulte_table', {18: 2, 19: 3});
       await speed.writeInt('schulte_table_speed.level', 43);
-      expect(state.get('psygames_schulte_table_level_nzt48'), '60');
-      expect(state.get('psygames_schulte_table_best_nzt48'), '72');
+      expect(state.get(SharedState.levelKey('schulte_table', 'nzt48')), '60');
+      expect(state.get('psygames_schulte_table_best___shared__'), '72');
       expect(
-        state.get('psygames_schulte_table_stars_nzt48'),
+        state.get('psygames_schulte_table_stars___shared__'),
         '{"18":2,"35":3}',
       );
       expect(await levels.readInt('schulte_table.level'), 20);
@@ -44,7 +44,7 @@ void main() {
     'classic level and stars remain available to existing consumers',
     () async {
       SharedPreferences.setMockInitialValues({
-        'psygames_schulte_table_level_nzt48': '17',
+        SharedState.levelKey('schulte_table', 'nzt48'): '17',
       });
       final state = await SharedState.open();
       final store = SharedLevelStore(state, profile: 'nzt48');
@@ -60,8 +60,8 @@ void main() {
 
   test('crossing level 18 keeps its classic stars', () async {
     SharedPreferences.setMockInitialValues({
-      'psygames_schulte_table_level_nzt48': '18',
-      'psygames_schulte_table_best_nzt48': '18',
+      SharedState.levelKey('schulte_table', 'nzt48'): '18',
+      'psygames_schulte_table_best___shared__': '18',
     });
     final state = await SharedState.open();
     final store = SharedLevelStore(state, profile: 'nzt48');
@@ -74,10 +74,10 @@ void main() {
 
   test('legacy timed stars appear in speed without altering old or new ladder stars', () async {
     SharedPreferences.setMockInitialValues({
-      'psygames_schulte_table_level_nzt48': '60',
-      'psygames_schulte_table_best_nzt48': '72',
-      'psygames_schulte_table_stars_nzt48': '{"18":2,"19":2,"35":3}',
-      'psygames_schulte_table_speed_stars_nzt48': '{"2":3,"17":1}',
+      SharedState.levelKey('schulte_table', 'nzt48'): '60',
+      'psygames_schulte_table_best___shared__': '72',
+      'psygames_schulte_table_stars___shared__': '{"18":2,"19":2,"35":3}',
+      'psygames_schulte_table_speed_stars___shared__': '{"2":3,"17":1}',
     });
     final state = await SharedState.open();
     final storage = SharedLevelStore(state, profile: 'nzt48');
@@ -88,7 +88,7 @@ void main() {
     await speed.writeStars('schulte_table_speed', {1: 3, 2: 3, 17: 3});
     expect(await speed.readStars('schulte_table_speed'), {1: 3, 2: 3, 17: 3});
     expect(
-      state.get('psygames_schulte_table_stars_nzt48'),
+      state.get('psygames_schulte_table_stars___shared__'),
       '{"18":2,"19":2,"35":3}',
     );
     expect(await progression.readStars('schulte_table'), {18: 2});

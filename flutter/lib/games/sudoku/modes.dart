@@ -106,7 +106,7 @@ int sudokuSizeAt(int step) => sudokuGrowthFirstSize + step - 1;
 String sudokuGrowthId(SideMode mode) => 'sudoku_${mode.name}_growth';
 
 String sudokuSizeTrackKey(SideMode mode, String profile) =>
-    '${SharedState.prefix}sudoku_${mode.name}_track_$profile';
+    SharedState.gamePreferenceKey('sudoku_${mode.name}_track');
 
 bool prefersSudokuGrowth(SharedState state, SideMode mode) {
   final profile = state.activeProfile;

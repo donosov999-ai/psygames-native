@@ -67,9 +67,9 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
       ? LanguageTrailCourse.load()
       : Future.value(widget.course);
   late final Future<LangNames> _names = LangNames.load();
-  late final _oldSelectionKey = 'psygames_language_trail_selection_v1_$_profile';
+  late final _oldSelectionKey = SharedState.gamePreferenceKey('language_trail_selection_v1');
   late final _selectionKey = widget.standalone
-      ? 'psygames_words_trail_selection_v1_$_profile'
+      ? SharedState.gamePreferenceKey('words_trail_selection_v1')
       : _oldSelectionKey;
   late List<String> _selection =
       (widget.state.get(_selectionKey) ?? widget.state.get(_oldSelectionKey))?.split(':') ?? const [];

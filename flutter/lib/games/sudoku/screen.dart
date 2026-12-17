@@ -321,7 +321,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   SudokuSymbols _symbols = SudokuSymbols.digits(9);
   int _dealSeed = 1;
 
-  String get _skinKey => '${SharedState.prefix}sudoku_skin_${widget.state.activeProfile}';
+  String get _skinKey => SharedState.gamePreferenceKey('sudoku_skin');
 
   /// Значки для доски лестницы или пилота; у режимов («Небоскрёбы», «Неравенства»)
   /// цифры — высоты и неравенства без чисел не читаются.

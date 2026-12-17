@@ -324,7 +324,7 @@ void main() {
       final route = '/games/$slug';
       final key = await mount(tester, route, HybridApp.native[route]!, saves: {
         if (setup == 'semantic-setup-single')
-          'psygames_semantic_sort_mode_nzt48': 'single',
+          SharedState.gamePreferenceKey('semantic_sort_mode'): 'single',
       });
       expect(find.byKey(Key(setup)), findsOneWidget, reason: label);
       await frame(tester, key, 'setup-$label');

@@ -220,7 +220,7 @@ void main() {
       ..devicePixelRatio = 1
       ..physicalSize = const Size(312, 568);
     addTearDown(t.view.reset);
-    await state.set('psygames_counter_level_nzt48', '60');
+    await state.set(SharedState.levelKey('counter', state.activeProfile), '60');
     await t.pumpWidget(MaterialApp(
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.4)),

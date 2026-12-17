@@ -96,7 +96,7 @@ void main() {
         'psygames_active_profile': 'nzt48',
         'language': 'ru',
         if (setup == 'semantic-setup-single')
-          'psygames_semantic_sort_mode_nzt48': 'single',
+          SharedState.gamePreferenceKey('semantic_sort_mode'): 'single',
       });
       LevelLadder.newScreen();
       GamePreset.set(params);

@@ -16,7 +16,7 @@ import 'roads.dart';
 import 'trail_plan.dart';
 
 String sudokuTrailOrderKey(String profile) =>
-    '${SharedState.prefix}sudoku_trail_order_$profile';
+    SharedState.gamePreferenceKey('sudoku_trail_order');
 
 class SudokuTrailProfile {
   const SudokuTrailProfile._(

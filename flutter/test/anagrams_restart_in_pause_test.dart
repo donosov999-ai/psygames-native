@@ -47,28 +47,28 @@ void main() {
   })>[
     (
       name: 'классика',
-      levelKey: 'psygames_anagrams_level_nzt48',
+      levelKey: SharedState.levelKey('anagrams', 'nzt48'),
       screen: (s) => AnagramsScreen(state: s, locale: 'ru'),
       board: AnagramBoard,
       picked: (t) => t.widget<AnagramBoard>(find.byType(AnagramBoard)).picked,
     ),
     (
       name: '«Все слова»',
-      levelKey: 'psygames_anagrams_all_level_nzt48',
+      levelKey: SharedState.levelKey('anagrams_all', 'nzt48'),
       screen: (s) => AllWordsScreen(state: s, locale: 'ru'),
       board: AllWordsBoard,
       picked: (t) => t.widget<AllWordsBoard>(find.byType(AllWordsBoard)).picked,
     ),
     (
       name: 'кроссворд',
-      levelKey: 'psygames_anagrams_cross_level_nzt48',
+      levelKey: SharedState.levelKey('anagrams_cross', 'nzt48'),
       screen: (s) => CrosswordScreen(state: s, locale: 'ru'),
       board: CrosswordBoard,
       picked: (t) => t.widget<CrosswordBoard>(find.byType(CrosswordBoard)).picked,
     ),
     (
       name: 'слово-квадрат',
-      levelKey: 'psygames_anagrams_square_level_nzt48',
+      levelKey: SharedState.levelKey('anagrams_square', 'nzt48'),
       screen: (s) => RingScreen(state: s, locale: 'ru'),
       board: RingBoard,
       picked: (t) => t.widget<RingBoard>(find.byType(RingBoard)).picked,

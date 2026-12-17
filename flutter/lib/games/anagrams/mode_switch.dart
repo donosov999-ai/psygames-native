@@ -47,7 +47,7 @@ bool get anagramModeSwitchShown =>
     !GamePreset.isWarmup && !GamePreset.isTransit &&
     !GamePreset.flag('hubModePicked');
 
-/// Пункт ряда значков «Режим»: лист из четырёх режимов с картинками под профиль.
+/// Пункт ряда значков «Режим»: лист из четырёх режимов с общим стилем картинок.
 AuxAction anagramModeAction(BuildContext context, SharedState state, AnagramMode current) => AuxAction(
       key: const Key('anagram-mode-switch'),
       icon: Icons.dashboard_outlined,

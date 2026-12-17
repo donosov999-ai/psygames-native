@@ -53,7 +53,7 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
-      if (level != 1) 'psygames_chess_blind_level_nzt48': '$level',
+      if (level != 1) SharedState.levelKey('chess_blind', 'nzt48'): '$level',
       if (best != null) 'psygames_chess_blind_best_nzt48': '$best',
     });
     final state = await SharedState.open();
@@ -270,7 +270,7 @@ void main() {
       matching: find.byIcon(Icons.star_rounded),
     ), findsNWidgets(3));
     expect(
-      state.get('psygames_chess_blind_level_nzt48'),
+      state.get(SharedState.levelKey('chess_blind', 'nzt48')),
       '${level + 1}',
       reason: 'ступень не выросла',
     );
@@ -289,7 +289,7 @@ void main() {
       await wait(tester, revealPickRightMs + 100);
     }
     await wait(tester, 200);
-    expect(state.get('psygames_chess_blind_level_nzt48'), '3');
+    expect(state.get(SharedState.levelKey('chess_blind', 'nzt48')), '3');
   });
 
   testWidgets('помощь на доске сохраняется только после старта', (tester) async {
@@ -340,7 +340,7 @@ void main() {
       expect(find.byKey(const Key('level-result-next')), findsOneWidget);
       expect(find.byKey(const Key('level-result-stars')), findsNothing);
       expect(
-        state.get('psygames_chess_blind_level_nzt48'),
+        state.get(SharedState.levelKey('chess_blind', 'nzt48')),
         '$level',
         reason: 'два промаха — ступень та же',
       );

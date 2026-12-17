@@ -268,7 +268,11 @@ HomeJson buildHomeModel(HomeJson i, HomeData d, {SharedState? state}) {
       'href': '/games/unified-trail',
       'gradient': ug,
       'look': ul,
-      'icon': {'ion': 'map-outline', 'size': 26},
+      'icon': {
+        'ion': 'map-outline',
+        'size': 26,
+        'asset': 'assets/trail_covers/14-multis-final.webp',
+      },
       'chip': null,
       'chipBg': ul['scrim20'],
       'title': L.t('unifiedTrail'),

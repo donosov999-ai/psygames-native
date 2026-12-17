@@ -7,6 +7,16 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.75.2",
+   "date": "2026-12-17",
+   "items": [
+    "Levels, stars, records and unfinished games now stay with you when you switch profiles. Existing progress is merged using your best results.",
+    "The new unified trail on Home brings games from every hub together. Favorites remember the current game setup.",
+    "Hub trails have new covers and a working Skip button in Aurora; favorite games show readable names.",
+    "All profiles share the same game layouts and defaults, including Word Sorting baskets and the 3×3 Corsi grid."
+   ]
+  },
+  {
    "version": "v2.75.1",
    "date": "2026-12-16",
    "items": [

@@ -98,7 +98,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
-    expect(state.get('psygames_anagrams_all_level_nzt48'), '2');
+    expect(state.get(SharedState.levelKey('anagrams_all', 'nzt48')), '2');
     await tester.tap(find.byKey(const Key('level-result-next')));
     await tester.pumpAndSettle();
     expect(_board(tester).found, isEmpty);
@@ -203,7 +203,7 @@ void main() {
 
   testWidgets('🔴 с четвёртого уровня разбора нет', (tester) async {
     // Ключ лестницы — тот, что пишет сам экран (`gameId: 'anagrams_all'`).
-    await state.set('psygames_anagrams_all_level_nzt48', '4');
+    await state.set(SharedState.levelKey('anagrams_all', 'nzt48'), '4');
     await _boot(tester, state);
     expect(find.byType(AllWordsBoard), findsOneWidget, reason: 'партия на месте');
     expect(find.byKey(const Key('game-lesson')), findsNothing,

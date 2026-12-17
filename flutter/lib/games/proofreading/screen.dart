@@ -917,7 +917,7 @@ class _Field extends StatelessWidget {
                         Text(L.t('mode'), style: text.labelLarge),
                         const SizedBox(height: 6),
                         // Картинка режима — чтобы выбор читался глазом (веб `превьюРежимаКорректуры`):
-                        // филворды — змейка по полю букв, корректура — поиск знака; стиль — по профилю.
+                        // филворды — змейка по полю букв, корректура — поиск знака; общий стиль NZT-48.
                         Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
                           for (final (v, label, key) in [
                             (proofTaskLetters, L.t('proofreading'), 'proof-task-letters'),

@@ -93,8 +93,8 @@ void main() {
   test('read real lesson award without touching due dates, other pairs, or a saved attempt', () async {
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'nzt48',
-      'psygames_vocab_srs_stars_nzt48': '{"1":3}',
-      'psygames_rhythm_pitch_stars_nzt48': '{"1":3}',
+      'psygames_vocab_srs_stars___shared__': '{"1":3}',
+      'psygames_rhythm_pitch_stars___shared__': '{"1":3}',
     });
     final state = await SharedState.open();
     final course = await LanguageTrailCourse.load();
@@ -139,7 +139,11 @@ void main() {
       targetLanguage: 'ru',
     ).first;
     expect(readFixedLanguageLessonStars(state, other, 'nzt48'), isNull);
-    expect(readFixedLanguageLessonStars(state, sources.first, 'kids'), isNull);
+    expect(
+      readFixedLanguageLessonStars(state, sources.first, 'kids'),
+      2,
+      reason: 'уровни и звёзды общие для всех профилей',
+    );
     expect(state.get(key), savedAttempt);
     expect(state.get(deckKey), deck);
     expect(learner.readDeck('ru', 'en'), deck);

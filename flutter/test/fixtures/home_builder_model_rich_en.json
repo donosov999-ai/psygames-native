@@ -309,7 +309,8 @@
           },
           "icon": {
             "ion": "map-outline",
-            "size": 26
+            "size": 26,
+            "asset": "assets/trail_covers/14-multis-final.webp"
           },
           "chip": null,
           "chipBg": "transparent",

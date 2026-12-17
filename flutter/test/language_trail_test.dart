@@ -206,7 +206,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const Key('vocab-start')), findsOneWidget);
       expect(find.byKey(const Key('language-trail-start')), findsNothing);
-      expect(state.get('psygames_vocab_srs_home_mode_nzt48'), 'free');
+      expect(state.get(SharedState.gamePreferenceKey('vocab_srs_home_mode')), 'free');
 
       if (!const bool.fromEnvironment('PSYGAMES_LANGUAGE_PILOT')) {
         expect(state.get(deckKeyFor('ru', 'en')), contains('v:bread'));

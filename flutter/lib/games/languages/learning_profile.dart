@@ -335,7 +335,7 @@ class LearningStore {
   String? readDeck(String base, String target) =>
       _deck(deckKeyFor(base, target));
 
-  String get _prefix => 'psygames_language_learning_v1_${profile}_';
+  String get _prefix => '${SharedState.gamePreferenceKey('language_learning_v1')}_';
   String _key(String lang) => '$_prefix$lang';
 
   int remainingInWorkout(String runId) {

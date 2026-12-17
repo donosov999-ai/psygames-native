@@ -351,7 +351,7 @@ void main() {
   ) async {
     LevelResult.effects = true;
     addTearDown(() => LevelResult.effects = false);
-    await state.set('psygames_vocab_srs_level_nzt48', '3');
+    await state.set(SharedState.levelKey('vocab_srs', state.activeProfile), '3');
     await state.set('psygames_vocab_srs_stars_nzt48', '{"1":3,"2":2}');
     await deck.write(
       deckKeyFor('ru', 'en'),
@@ -378,7 +378,7 @@ void main() {
     expect(find.byKey(const Key('level-result-stars')), findsNothing);
     expect(find.byKey(const Key('level-advance-trail')), findsNothing);
     expect(find.text(L.t('srsAllDone')), findsOneWidget);
-    expect(state.get('psygames_vocab_srs_level_nzt48'), '3');
+    expect(state.get(SharedState.levelKey('vocab_srs', state.activeProfile)), '3');
     expect(state.get('psygames_vocab_srs_stars_nzt48'), '{"1":3,"2":2}');
     expect(stateOf('v:house')?.reps, 3, reason: 'the review itself is saved');
   }, skip: languageLearningPilot);
@@ -498,7 +498,7 @@ void main() {
     expect(find.textContaining(L.t('srsNextDue')), findsOneWidget);
     expect(find.byKey(const Key('level-result-next')), findsNothing);
     // Счётчик прохождений лежит там же, где его пишет веб-сторона.
-    expect(state.get('psygames_vocab_srs_level_nzt48'), '2');
+    expect(state.get(SharedState.levelKey('vocab_srs', state.activeProfile)), '2');
 
     await tester.tap(find.byKey(const Key('level-result-settings')));
     await tester.pumpAndSettle();
@@ -507,7 +507,7 @@ void main() {
     expect(find.text(L.t('srsAllDone')), findsOneWidget);
     expect(find.byKey(const Key('level-result-score')), findsNothing);
     expect(find.byKey(const Key('level-result-next')), findsNothing);
-    expect(state.get('psygames_vocab_srs_level_nzt48'), '2');
+    expect(state.get(SharedState.levelKey('vocab_srs', state.activeProfile)), '2');
   });
 
   for (final (auto, dual) in [(false, false), (true, false), (true, true)]) {
@@ -573,7 +573,7 @@ void main() {
           expect(sent.single['details']['target_lang'], 'en+es');
         }
         expect(find.byKey(const Key('level-result')), findsNothing);
-        expect(state.get('psygames_vocab_srs_level_nzt48'), '2');
+        expect(state.get(SharedState.levelKey('vocab_srs', state.activeProfile)), '2');
         expect(sent, hasLength(1));
       },
       skip: languageLearningPilot, // Tests a legacy ten-new-card queue rather than the learning budget.
@@ -764,7 +764,7 @@ void main() {
         isNotNull,
       );
       expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
-      expect(state.get('psygames_vocab_srs_level_nzt48'), isNot('2'));
+      expect(state.get(SharedState.levelKey('vocab_srs', state.activeProfile)), isNot('2'));
       expect(state.get('psygames_vocab_srs_stars_nzt48'), isNull);
     },
   );
@@ -959,10 +959,10 @@ void main() {
     expect(second.hitTestable(), findsOneWidget);
   });
 
-  testWidgets('profile keeps both languages, mode and limit without starting', (
+  testWidgets('shared settings keep both languages, mode and limit across profiles', (
     tester,
   ) async {
-    const key = 'device_vocab_srs_settings_nzt48';
+    final key = SharedState.gamePreferenceKey('vocab_srs_settings');
     final prefs = await SharedPreferences.getInstance();
     final words = [
       for (final item in vocab) {...item, 'de': item['en']!.toUpperCase()},
@@ -1020,9 +1020,9 @@ void main() {
     final persisted = prefs.getString(key);
     expect(persisted, isNotNull);
     expect(
-      state.snapshot().containsKey(key),
-      isFalse,
-      reason: 'no cloud or WebView snapshot change',
+      state.snapshot()[key],
+      persisted,
+      reason: 'shared settings survive restart and profile switches',
     );
     expect(deck.data, isEmpty);
 
@@ -1092,15 +1092,16 @@ void main() {
     await state.set('psygames_active_profile', 'free');
     await open();
     await showSetting(tester, find.byKey(const Key('vocab-lang')));
-    expect(selectedLang('vocab-lang'), 'en');
+    expect(selectedLang('vocab-lang'), 'es');
     await showSetting(tester, toggle);
-    expect(bilingual(), isFalse);
+    expect(bilingual(), isTrue);
     if (!languageLearningPilot) {
-      await showSetting(tester, find.byKey(const Key('vocab-limit-10')));
-      expect(selected('vocab-limit-10'), isTrue);
+      await showSetting(tester, find.byKey(const Key('vocab-limit-20')));
+      expect(selected('vocab-limit-20'), isTrue);
     }
-    await showSetting(tester, find.byKey(const Key('vocab-dir-recognize')));
-    expect(selected('vocab-dir-recognize'), isTrue);
+    await showSetting(tester, find.byKey(const Key('vocab-lang2')));
+    expect(selectedLang('vocab-lang2'), 'de');
+    expect(find.byKey(const Key('vocab-dir-recognize')), findsNothing);
   });
 
   testWidgets(
@@ -1299,9 +1300,9 @@ void main() {
         tester.view.physicalSize = const Size(780, 1688);
         tester.view.devicePixelRatio = 2;
         addTearDown(tester.view.reset);
-        await state.set('psygames_vocab_srs_level_nzt48', '3');
-        await state.set('psygames_vocab_srs_best_nzt48', '3');
-        await state.set('psygames_vocab_srs_stars_nzt48', '{"1":2,"2":3}');
+        await state.set(SharedState.levelKey('vocab_srs', state.activeProfile), '3');
+        await state.set('psygames_vocab_srs_best___shared__', '3');
+        await state.set('psygames_vocab_srs_stars___shared__', '{"1":2,"2":3}');
         final before = state.snapshot();
         final reports = <String>[];
         SessionReport.sink = (s) async => reports.add(s);

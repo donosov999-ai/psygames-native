@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// КАРТИНКИ ЗАДАНИЙ «КОРРЕКТУРЫ» (задача eb88829b) — как у веба (`превьюРежимаКорректуры`).
 ///
-/// Стиль — по профилю, той же картой, что у анаграмм (`profileThumbStyle`, выгрузка «Слов»);
+/// Общий стиль NZT-48 задаёт `profileThumbStyle`;
 /// картинки — копией `frontend/assets/images/fillwords-modes/`.
 void main() {
   setUp(() async {
@@ -33,15 +33,15 @@ void main() {
     }
   });
 
-  for (final (profile, style) in const [('kids', 'kids'), ('nzt48', 'neuro'), ('drivers', 'speed')]) {
-    testWidgets('🔴 профиль $profile — картинки стиля $style на плашках задания', (tester) async {
+  for (final profile in const ['kids', 'nzt48', 'drivers']) {
+    testWidgets('🔴 профиль $profile — общие картинки neuro на плашках задания', (tester) async {
       SharedPreferences.setMockInitialValues({'${SharedState.prefix}active_profile': profile});
       final state = await SharedState.open();
       await tester.pumpWidget(MaterialApp(home: ProofreadingScreen(state: state, fwSeed: 3)));
       await tester.pumpAndSettle();
       for (final task in ['letters', 'fillwords']) {
         final img = tester.widget<Image>(find.byKey(Key('proof-task-$task-thumb')));
-        expect((img.image as AssetImage).assetName, 'assets/proofreading_modes/${task}__$style.webp');
+        expect((img.image as AssetImage).assetName, 'assets/proofreading_modes/${task}__neuro.webp');
       }
       await tester.pumpWidget(const SizedBox());
     });

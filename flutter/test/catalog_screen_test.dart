@@ -67,6 +67,13 @@ Future<void> _type(WidgetTester t, Key field, String text) async {
   await t.pump();
 }
 
+Future<void> _chooseList(WidgetTester t) async {
+  await t.tap(find.byKey(const ValueKey('catalog-view')));
+  await t.pumpAndSettle();
+  await t.tap(find.text(L.t('catalogListView')));
+  await t.pumpAndSettle();
+}
+
 void main() {
   late SharedState state;
   setUp(() async {
@@ -108,6 +115,7 @@ void main() {
       final opened = <String>[];
       await _open(t, CatalogScreen(state: state, catalog: _catalog(), onOpen: opened.add, embedded: true),
         size: const Size(320, 800));
+      await _chooseList(t);
       final start = find.byKey(const ValueKey('catalog-playlist-start'));
       final next = find.byKey(const ValueKey('catalog-playlist-next'));
       expect(find.descendant(of: start, matching: find.byType(ListTile)), findsNWidgets(4));
@@ -128,11 +136,22 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('profile playlist opens as the NZT-style grid by default', (t) async {
+      Profiles.useForTest(Profiles.parse(File('assets/profiles.json').readAsStringSync()));
+      await state.set(Profiles.activeKey, 'kids');
+      await _open(t, CatalogScreen(state: state, catalog: _catalog(), onOpen: (_) {}, embedded: true));
+      expect(find.byKey(const ValueKey('catalog-profile-playlist')), findsOneWidget);
+      expect(find.byKey(const ValueKey('catalog-playlist-item-/games/corsi')), findsOneWidget);
+      expect(find.byKey(const ValueKey('catalog-list-item-/games/corsi')), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('saved composition changes the playlist without restarting the catalog', (t) async {
       Profiles.useForTest(Profiles.parse(File('assets/profiles.json').readAsStringSync()));
       await state.set(Profiles.activeKey, 'kids');
       final opened = <String>[];
       await _open(t, CatalogScreen(state: state, catalog: _catalog(), onOpen: opened.add, embedded: true));
+      await _chooseList(t);
       expect(find.byKey(const ValueKey('catalog-list-item-/games/picture-pairs?pairsMode=levels')), findsOneWidget);
       await state.set(PlaylistFields.storageKey, jsonEncode({
         PlaylistFields.profiles: {'kids': {PlaylistFields.catalog: {
@@ -497,7 +516,7 @@ void main() {
         'hubs': {'/games/span': ['/games/digit-span', '/games/corsi']},
         'catalog': ['span_group', 'schulte_table'],
       }));
-      await state.set('psygames_schulte_table_stars_${state.activeProfile}', jsonEncode({'1': 3, '2': 1, '3': 0}));
+      await state.set('psygames_schulte_table_stars___shared__', jsonEncode({'1': 3, '2': 1, '3': 0}));
       await _open(t, CatalogScreen(state: state, embedded: true));
       final span = find.byKey(const ValueKey('catalog-tile-/games/span'));
       expect(find.descendant(of: span, matching: find.byKey(const ValueKey('tile-hubcount'))), findsOneWidget);

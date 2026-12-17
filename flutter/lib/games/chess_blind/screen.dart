@@ -91,7 +91,8 @@ class ChessAssist {
   final bool board;
   final bool coords;
 
-  static String keyFor(String profile) => 'psygames_chess_assist_$profile';
+  static String keyFor(String profile) =>
+      SharedState.gamePreferenceKey('chess_assist');
 
   static ChessAssist read(SharedState state) {
     final raw = state.get(keyFor(state.activeProfile));

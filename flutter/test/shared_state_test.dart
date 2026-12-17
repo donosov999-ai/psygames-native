@@ -62,7 +62,9 @@ void main() {
         isFalse);
     expect(await s.applyFromWeb('это не json'), isFalse);
     expect(await s.applyFromWeb(jsonEncode({'op': 'drop', 'key': 'psygames_x'})), isFalse);
-    expect(s.snapshot().keys.where((k) => k != 'psygames_unified_progress_v1'), isEmpty);
+    expect(s.snapshot().keys.where((k) =>
+        k != 'psygames_unified_progress_v1' &&
+        k != 'psygames_unified_game_preferences_v1'), isEmpty);
   });
 
   test('удаление с веб-стороны доезжает тоже', () async {
@@ -118,13 +120,32 @@ void main() {
       'psygames_one_line_level_basic': '7',
       'psygames_one_line_stars_nzt48': '{"1": 2}',
       'psygames_one_line_stars_basic': '{"1": 3, "2": 1}',
+      'psygames_one_line_best_nzt48': '12',
+      'psygames_one_line_best_basic': '18',
       'psygames_resume_one_line_nzt48': '{"v":1,"savedAt":100,"state":{"a":1}}',
       'psygames_resume_one_line_basic': '{"v":1,"savedAt":200,"state":{"a":2}}',
     });
     final s = await SharedState.open();
     expect(s.get('psygames_one_line_level___shared__'), '7');
     expect(decodeLevelStars(s.get('psygames_one_line_stars___shared__')), {1: 3, 2: 1});
+    expect(s.get('psygames_one_line_best___shared__'), '18');
     expect(s.get('psygames_resume_one_line___shared__'), contains('"a":2'));
     expect(s.get('psygames_unified_progress_v1'), '1');
+  });
+
+  test('игровые настройки мигрируют с активного профиля и не меняются при смене профиля', () async {
+    SharedPreferences.setMockInitialValues({
+      'psygames_active_profile': 'aurora',
+      'psygames_unified_progress_v1': '1',
+      'psygames_semantic_sort_mode_aurora': 'single',
+      'device_vocab_srs_settings_aurora': '{"bilingual":true}',
+      'psygames_digit_span_delivery_aurora': 'auto',
+    });
+    final s = await SharedState.open();
+    expect(s.get('psygames_semantic_sort_mode___shared__'), 'single');
+    expect(s.get('psygames_vocab_srs_settings___shared__'), '{"bilingual":true}');
+    expect(s.get('psygames_digit_span_delivery___shared__'), 'auto');
+    await s.set('psygames_active_profile', 'women');
+    expect(s.get('psygames_semantic_sort_mode___shared__'), 'single');
   });
 }

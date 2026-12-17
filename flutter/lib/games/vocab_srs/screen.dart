@@ -136,7 +136,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   late final Map<String, String> _preset;
   late final bool _autostart;
   late final _homeModeKey =
-      'psygames_vocab_srs_home_mode_${widget.state.activeProfile}';
+      SharedState.gamePreferenceKey('vocab_srs_home_mode');
   late bool _showLevels = _preset.isEmpty &&
       widget.state.get(_homeModeKey) == 'levels';
   late final bool _temporarySettings;
@@ -248,8 +248,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   @override
   void initState() {
     super.initState();
-    // Local UI preferences, not part of the WebView/cloud progress snapshot.
-    _settingsKey = 'device_vocab_srs_settings_${widget.state.activeProfile}';
+    // Shared across profiles and included in the ordinary application snapshot.
+    _settingsKey = SharedState.gamePreferenceKey('vocab_srs_settings');
     _preset = GamePreset.params;
     _autostart = GamePreset.autostart;
     _temporarySettings =

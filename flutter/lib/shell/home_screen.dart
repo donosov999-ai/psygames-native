@@ -1687,6 +1687,7 @@ class _HeroCard extends StatelessWidget {
     final cta = _map(c['cta']);
     final veil = look['veil'];
     final image = icon['image'];
+    final asset = icon['asset'];
     return Semantics(
       button: true,
       label: _s(c['label']),
@@ -1707,7 +1708,12 @@ class _HeroCard extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (image != null)
+                  if (asset != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset('$asset', width: 30, height: 30, fit: BoxFit.cover),
+                    )
+                  else if (image != null)
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: Image.network(image.toString().startsWith('http') ? '$image' : '$origin$image',
@@ -2002,6 +2008,7 @@ class _AuroraMiniTile extends StatelessWidget {
     final fg = auroraToken('text', dark: dark)!;
     final icon = _map(c['icon']);
     final image = icon['image'];
+    final asset = icon['asset'];
     // Значок игры из каталога — цветной, как на рефе 30.10, а не белый глиф: по маршруту без
     // `?calm=1`, тем же способом, что у «Продолжить». У практик (зарядка, релаксация, вызов) игры
     // нет — у них прежний глиф модели.
@@ -2034,7 +2041,12 @@ class _AuroraMiniTile extends StatelessWidget {
             child: Stack(children: [
               Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Center(
-                  child: practiceIcon != null
+                  child: asset != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset('$asset', width: 42, height: 42, fit: BoxFit.cover),
+                        )
+                      : practiceIcon != null
                       ? Image.asset('assets/aurora_game_chrome/home_icons_approved/$practiceIcon.png', width: 42, height: 42, fit: BoxFit.contain)
                       : image == null && gameIcon != null
                       ? ClipRRect(

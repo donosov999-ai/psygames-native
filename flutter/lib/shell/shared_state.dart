@@ -76,12 +76,63 @@ class SharedState extends ChangeNotifier {
         // The effective selection still falls back below, even on a full disk.
       }
     }
+    await _migrateUnifiedGamePreferences(state);
     await _migrateUnifiedProgress(state);
     return state;
   }
 
-  /// Одноразовая миграция раздельных по профилям уровней/звёзд/продолжений в
-  /// общий прогресс. Берётся максимум по каждой игре и каждому уровню, а для
+  static const _gamePreferencePrefixes = <String>[
+    'semantic_sort_mode',
+    'vocab_srs_home_mode',
+    'phonemic_fluency_study_lang',
+    'phonemic_fluency_wordlang',
+    'digit_span_delivery',
+    'pause_solo',
+    'chess_assist',
+    'anagrams_wordlang',
+    'sudoku_skin',
+    'sudoku_road',
+    'schulte_series',
+    'proofreading_series',
+    'chess_blind_series',
+    'sudoku_trail_order',
+    'attention_trail_order',
+    'language_trail_selection_v1',
+    'words_trail_selection_v1',
+    'language_learning_v1',
+    'language_trail_v1',
+    'spatial_trail',
+    'corsi_layout_v2',
+    'corsi_grid_best_span',
+    'cats_try',
+    'cats_sizes_try',
+  ];
+
+  static Future<void> _migrateUnifiedGamePreferences(SharedState state) async {
+    const flag = '${prefix}unified_game_preferences_v1';
+    if (state.get(flag) == '1') return;
+    final active = state.activeProfile;
+    final keys = state._prefs.getKeys().where(owns).toList();
+    for (final prefix in _gamePreferencePrefixes) {
+      final oldPrefix = '${SharedState.prefix}${prefix}_$active';
+      for (final key in keys.where((key) => key.startsWith(oldPrefix))) {
+        final target = '${SharedState.prefix}${prefix}_$sharedProgressProfile'
+            '${key.substring(oldPrefix.length)}';
+        if (state.get(target) != null) continue;
+        final value = state.get(key);
+        if (value != null) await state.set(target, value);
+      }
+    }
+    final legacySrs = state._prefs.getString('device_vocab_srs_settings_$active');
+    if (legacySrs != null &&
+        state.get(gamePreferenceKey('vocab_srs_settings')) == null) {
+      await state.set(gamePreferenceKey('vocab_srs_settings'), legacySrs);
+    }
+    await state.set(flag, '1');
+  }
+
+  /// Одноразовая миграция раздельных по профилям уровней/рекордов/звёзд/продолжений
+  /// в общий прогресс. Берётся максимум по каждой игре и каждому уровню, а для
   /// незаконченной партии — самая свежая запись. Решение Дениса 16.12.2026.
   static Future<void> _migrateUnifiedProgress(SharedState state) async {
     const flag = '${prefix}unified_progress_v1';
@@ -89,8 +140,10 @@ class SharedState extends ChangeNotifier {
     final keys = state._prefs.getKeys().where(owns).toList();
     final levelRe = RegExp('^$prefix(.+)_level_(.+)\$');
     final starsRe = RegExp('^$prefix(.+)_stars_(.+)\$');
+    final bestRe = RegExp('^$prefix(.+)_best_(.+)\$');
     final resumeRe = RegExp('^${prefix}resume_(.+)_(.+)\$');
     final levels = <String, int>{};
+    final bests = <String, int>{};
     final stars = <String, Map<int, int>>{};
     final resumes = <String, (int savedAt, String raw)>{};
     for (final key in keys) {
@@ -122,6 +175,17 @@ class SharedState extends ChangeNotifier {
         }
         continue;
       }
+      final bestMatch = bestRe.firstMatch(key);
+      if (bestMatch != null) {
+        final game = bestMatch.group(1)!;
+        final profile = bestMatch.group(2)!;
+        if (profile == sharedProgressProfile) continue;
+        final value = int.tryParse(state._prefs.getString(key) ?? '');
+        if (value != null) {
+          bests[game] = (bests[game] ?? 0) > value ? bests[game]! : value;
+        }
+        continue;
+      }
       final resumeMatch = resumeRe.firstMatch(key);
       if (resumeMatch != null) {
         final game = resumeMatch.group(1)!;
@@ -142,6 +206,11 @@ class SharedState extends ChangeNotifier {
     for (final entry in levels.entries) {
       final current = int.tryParse(state.get(entry.key) ?? '') ?? 0;
       if (entry.value > current) await state.set(entry.key, '${entry.value}');
+    }
+    for (final entry in bests.entries) {
+      final sharedKey = '$prefix${entry.key}_best_$sharedProgressProfile';
+      final current = int.tryParse(state.get(sharedKey) ?? '') ?? 0;
+      if (entry.value > current) await state.set(sharedKey, '${entry.value}');
     }
     for (final entry in stars.entries) {
       final sharedKey = '$prefix${entry.key}_stars_$sharedProgressProfile';
@@ -252,11 +321,14 @@ class SharedState extends ChangeNotifier {
   }
 
   /// Единый прогресс пользователя: уровни, звёзды и кредиты троп больше не
-  /// зависят от выбранного тренировочного профиля. Профиль остаётся только
-  /// для состава игр и оформления.
+  /// зависят от выбранного тренировочного профиля. Профиль остаётся для
+  /// состава хабов и оформления оболочки, но не меняет правила и вид игр.
   static const sharedProgressProfile = '__shared__';
 
   static String progressProfile(String profile) => sharedProgressProfile;
+
+  static String gamePreferenceKey(String name) =>
+      '$prefix${name}_$sharedProgressProfile';
 
 
   /// Ключ уровня ровно в том виде, в каком его пишет нынешняя веб-сборка.

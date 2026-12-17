@@ -86,8 +86,8 @@ void main() {
       'language': 'ru',
       'psygames_active_profile': 'nzt48',
       for (final (slug, _, _) in _games) ...{
-        'psygames_${slug.replaceAll('-', '_')}_level_nzt48': '2',
-        'psygames_${slug.replaceAll('-', '_')}_stars_nzt48': '{"1":2}',
+        SharedState.levelKey(slug.replaceAll('-', '_'), 'nzt48'): '2',
+        'psygames_${slug.replaceAll('-', '_')}_stars___shared__': '{"1":2}',
       },
     });
     state = await SharedState.open();
@@ -100,7 +100,7 @@ void main() {
   });
 
   for (final (slug, startKey, playingKey) in _games) {
-    final levelKey = 'psygames_${slug.replaceAll('-', '_')}_level_nzt48';
+    final levelKey = SharedState.levelKey(slug.replaceAll('-', '_'), 'nzt48');
     testWidgets('$slug: preview, saved trail, and pinned Start on a phone', (
       t,
     ) async {
@@ -216,7 +216,7 @@ void main() {
       t.view.physicalSize = const Size(312, 640);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      await state.set('psygames_chinese_tones_level_nzt48', '11');
+      await state.set(SharedState.levelKey('chinese_tones', 'nzt48'), '11');
       final voice = FakeVoice();
       final before = state.snapshot();
       await t.pumpWidget(
@@ -250,7 +250,7 @@ void main() {
       t.view.physicalSize = const Size(312, 640);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      await state.set('psygames_rhythm_pitch_level_nzt48', '4');
+      await state.set(SharedState.levelKey('rhythm_pitch', 'nzt48'), '4');
       final backend = FakeTones();
       final before = state.snapshot();
       await t.pumpWidget(

@@ -146,7 +146,7 @@ class _CatsScreenState extends State<CatsScreen> {
   /// Ключ счётчика попыток — тот же приём, что в судоку: номер попытки входит в
   /// зерно, поэтому после проигрыша приходит ДРУГАЯ доска, а не та же самая.
   String get _tryKey =>
-      '${SharedState.prefix}${_usingSizeLadder ? catsSizeLadderId : 'cats'}_try_${widget.state.activeProfile}';
+      SharedState.gamePreferenceKey('${_usingSizeLadder ? catsSizeLadderId : 'cats'}_try');
 
   int get _attempt => int.tryParse(widget.state.get(_tryKey) ?? '') ?? 0;
 

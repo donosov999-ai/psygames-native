@@ -73,8 +73,8 @@ class PicturePairsScreen extends StatefulWidget {
   State<PicturePairsScreen> createState() => _PicturePairsScreenState();
 }
 
-/// Набор картинок и рубашка под профиль — из `assets/pairs/themes.json`, который
-/// собирает `tools/embed-pairs.mjs` из веб-таблицы наборов.
+/// Общий набор картинок и рубашка NZT-48 — из `assets/pairs/themes.json`,
+/// который собирает `tools/embed-pairs.mjs` из веб-таблицы наборов.
 class PairsTheme {
   const PairsTheme({required this.sprites, required this.back, required this.icon});
   final List<String> sprites;
@@ -99,9 +99,9 @@ class PairsTheme {
     return fromJson(jsonDecode(raw) as Map<String, dynamic>, profile);
   }
 
-  /// Набор по профилю из уже прочитанного `themes.json`.
+  /// Общий набор NZT-48 из уже прочитанного `themes.json`.
   static PairsTheme fromJson(Map<String, dynamic> d, String profile) {
-    final theme = (d['profiles'] as Map<String, dynamic>)[profile] as String? ?? d['fallback'] as String;
+    final theme = (d['profiles'] as Map<String, dynamic>)['nzt48'] as String? ?? d['fallback'] as String;
     final back = (d['backs'] as Map<String, dynamic>)[theme] as Map<String, dynamic>;
     final hex = (back['color'] as String).replaceFirst('#', '');
     return PairsTheme(
