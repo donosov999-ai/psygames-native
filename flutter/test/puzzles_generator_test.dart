@@ -84,7 +84,7 @@ void main() {
       (tester) async {
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'nzt48',
-      'psygames_puzzles_solo_level_nzt48': '1',
+      'psygames_puzzles_solo_level___shared__': '1',
     });
     final state = await SharedState.open();
     final reports = <Map<String, dynamic>>[];
@@ -115,7 +115,7 @@ void main() {
     expect(find.byKey(const Key('next')), findsNothing, reason: 'просмотр не ведёт на следующую ступень');
     await tester.pump(const Duration(seconds: 5));
     expect(retry, findsOneWidget);
-    expect(state.get('psygames_puzzles_solo_level_nzt48'), '1',
+    expect(state.get('psygames_puzzles_solo_level___shared__'), '1',
         reason: 'ступень за просмотр ответа не растёт — как в вебе (puzzles.tsx, разбор)');
     expect(reports.length, 1, reason: 'партия с разбором — тоже партия, запись одна');
     final r = reports.single;
@@ -140,16 +140,16 @@ void main() {
     expect(native.status, 0, reason: 'сохранена партия, а не готовое решение');
     final touched = state.snapshot().keys.where((k) => k.contains('puzzles_solo')).toSet();
     expect(touched.difference({
-      'psygames_puzzles_solo_level_nzt48',
-      'psygames_puzzles_solo_best_nzt48',
-      'psygames_resume_puzzles_native_puzzles_solo_nzt48',
+      'psygames_puzzles_solo_level___shared__',
+      'psygames_puzzles_solo_best___shared__',
+      'psygames_resume_puzzles_native_puzzles_solo___shared__',
       store.stateKey,
       store.shadowKey,
     }), isEmpty, reason: 'генератор тронул чужие ключи');
     await tester.tap(retry);
     await tester.pumpAndSettle();
     expect(retry, findsNothing);
-    expect(state.get('psygames_puzzles_solo_level_nzt48'), '1');
+    expect(state.get('psygames_puzzles_solo_level___shared__'), '1');
     expect(ResumeStore(state, 'puzzles_native_puzzles_solo', 1).peek(), isNull);
   });
 

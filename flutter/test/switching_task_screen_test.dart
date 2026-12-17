@@ -18,7 +18,7 @@ import 'support/slow_write_state.dart';
 /// ним. Поставь экрану плашку не от той задачи, и партия покраснеет: ответ,
 /// верный по показанному правилу, окажется неверным по правилу пробы.
 /// Где лежит уровень игры после переезда: тот же ключ, что у веб-версии.
-const String _levelKey = 'psygames_switching_task_level_nzt48';
+const String _levelKey = 'psygames_switching_task_level___shared__';
 
 void main() {
   late SharedState state;
