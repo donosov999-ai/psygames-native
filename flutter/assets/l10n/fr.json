@@ -3381,6 +3381,7 @@
 "ui_template_hint":"Première étape visuelle, pas encore une refonte complète. Le mode d’affichage, le profil et la progression sont conservés.",
 "ui_template_title":"Modèle d’interface",
 "unifiedTrail":"Unified Trail",
+"unifiedTrailDesc":"Every game in one trail",
 "unitGames":"jeux",
 "unitHourShort":"h",
 "unitLevelShort":"niv.",
