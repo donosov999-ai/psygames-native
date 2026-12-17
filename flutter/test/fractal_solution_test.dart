@@ -16,8 +16,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// ходами движка; итог разбора — ПОД ответом, без выброса с доски. Всё нажатиями.
 void main() {
   setUpAll(() async => L.load('ru'));
-  const key = 'psygames_resume_sudoku_fractal_nzt48';
-  const levelKey = 'psygames_sudoku_fractal_level_nzt48';
+  const key = 'psygames_resume_sudoku_fractal___shared__';
+  const levelKey = 'psygames_sudoku_fractal_level___shared__';
   late SharedState state;
   late List<Map<String, dynamic>> reports;
 

@@ -58,8 +58,8 @@ async function открыть(путь = '@/app/games/cake-sort', уровни: 
   await AsyncStorage.clear();
   await AsyncStorage.setItem('psygames_active_profile', 'free');
   for (const [игра, номер] of Object.entries(уровни)) {
-    // Ключ ровно тот, что строит usePersistentLevel: `psygames_<игра>_level_<профиль>`.
-    await AsyncStorage.setItem(`psygames_${игра}_level_free`, номер);
+    // Общий для профилей ключ ровно тот, что строит usePersistentLevel.
+    await AsyncStorage.setItem(`psygames_${игра}_level___shared__`, номер);
   }
   const { ThemeProvider } = require('@/src/contexts/ThemeContext');  // eslint-disable-line @typescript-eslint/no-require-imports
   const { LanguageProvider } = require('@/src/contexts/LanguageContext');  // eslint-disable-line @typescript-eslint/no-require-imports

@@ -176,7 +176,7 @@ describe('«Соедини точки»: знакомство само — то�
 
   it('у кого уже пройдены уровни (обновились с прошлой версии), знакомство само не показывается', async () => {
     const профиль = новыйПрофиль();
-    await AsyncStorage.setItem(`psygames_dots_connect_level_${профиль}`, '13');
+    await AsyncStorage.setItem(`psygames_dots_connect_level___shared__`, '13');
     const д = await экранПрофиля(профиль);
     await дождаться();
     expect(текст(д)).toContain('btn_help');

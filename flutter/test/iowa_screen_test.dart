@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// нет вовсе. Поэтому сид не нужен, а числа можно проверять точно.
 ///
 /// Где лежит счётчик пройденных партий: тот же ключ, что у веб-версии.
-const String _levelKey = 'psygames_iowa_level_nzt48';
+const String _levelKey = 'psygames_iowa_level___shared__';
 
 void main() {
   late SharedState state;

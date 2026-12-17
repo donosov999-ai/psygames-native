@@ -148,7 +148,7 @@ void main() {
 
     // 🔴 После победы кнопка ведёт на поднятый уровень и сразу его начинает. «Ещё раз» здесь
     // тестировщик прочёл как повтор и решил, что игра «никуда не переходит» (отзыв ec36e399).
-    expect(state.get('${SharedState.prefix}choice_rt_level_nzt48'), '2');
+    expect(state.get('${SharedState.prefix}choice_rt_level___shared__'), '2');
     expect(find.text(L.t('retry')), findsNothing, reason: 'после победы «Ещё раз» читается как повтор');
     expect(find.text(L.t('nextLevelBtn').replaceAll('{n}', '2')), findsOneWidget);
     await tester.tap(find.byKey(const Key('level-next')));
@@ -156,7 +156,7 @@ void main() {
     await waitStimulus(tester);
     expect(neutralShown() || ChoiceDirection.values.any((d) => shown(d.name)), isTrue,
         reason: '«Дальше» обязано сразу начать партию, а не вернуть на экран «Начать»');
-    expect(state.get('${SharedState.prefix}choice_rt_level_nzt48'), '2', reason: 'начать уровень — не ещё одна победа');
+    expect(state.get('${SharedState.prefix}choice_rt_level___shared__'), '2', reason: 'начать уровень — не ещё одна победа');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -176,13 +176,13 @@ void main() {
       await playClean(tester, () => clock += 460);
       expect(find.textContaining(L.t('meanReaction')), findsOneWidget, reason: 'партия не дошла до итога');
       expect(find.byKey(const Key('level-next')), findsNothing);
-      expect(state.get('${SharedState.prefix}choice_rt_level_nzt48'), isNot('2'));
+      expect(state.get('${SharedState.prefix}choice_rt_level___shared__'), isNot('2'));
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
 
   testWidgets('a completed milestone replay earns stars without a boss or a new level', (tester) async {
-    const levelKey = '${SharedState.prefix}choice_rt_level_nzt48';
+    const levelKey = '${SharedState.prefix}choice_rt_level___shared__';
     SharedPreferences.setMockInitialValues({levelKey: '4'});
     state = await SharedState.open();
     var clock = 0;
@@ -222,7 +222,7 @@ void main() {
     expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
     expect(find.byKey(const Key('level-next')), findsNothing);
     expect(levelStarsOf(state, 'choice_rt'), isEmpty);
-    expect(state.get('${SharedState.prefix}choice_rt_level_nzt48'), isNot('2'));
+    expect(state.get('${SharedState.prefix}choice_rt_level___shared__'), isNot('2'));
   });
 
   testWidgets('🔴 нажатие на нейтраль — ложная тревога', (tester) async {
@@ -279,7 +279,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     expect(done, findsOneWidget);
-    expect(state.get('${SharedState.prefix}choice_rt_level_nzt48'), '2', reason: 'партия сдана дважды — уровень прыгнул через ступень');
+    expect(state.get('${SharedState.prefix}choice_rt_level___shared__'), '2', reason: 'партия сдана дважды — уровень прыгнул через ступень');
   });
 
   testWidgets('🔴 веха: победа на 3-м уровне открывает бой «жми / не жми», на 2-м — нет', (tester) async {
@@ -291,7 +291,7 @@ void main() {
     var opens = 0;
     var clock = 0;
     await expectBossAfterWin(tester, won: won, hudKey: 'bossHudGonogo', play: (level) async {
-      SharedPreferences.setMockInitialValues({'${SharedState.prefix}choice_rt_level_nzt48': '$level'});
+      SharedPreferences.setMockInitialValues({'${SharedState.prefix}choice_rt_level___shared__': '$level'});
       state = await SharedState.open();
       // Свежее приложение на каждую партию: всплывшее после прошлой (карточка правила
       // нового уровня) иначе осталось бы поверх «Начать» следующей.

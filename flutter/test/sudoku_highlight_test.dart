@@ -70,7 +70,7 @@ void main() {
 
   /// Решение партии — из снимка, который экран пишет сразу после раздачи.
   List<List<int>>? storedSolution() {
-    final raw = state.get('psygames_resume_sudoku_nzt48');
+    final raw = state.get('psygames_resume_sudoku___shared__');
     if (raw == null) return null;
     final s = (jsonDecode(raw) as Map)['state'] as Map;
     return [for (final row in s['solution'] as List) [for (final v in row as List) (v as num).toInt()]];
@@ -79,7 +79,7 @@ void main() {
   Color hl(Color surface, double t) => Color.lerp(surface, sudokuHighlightAccent, t)!;
 
   testWidgets('🔴 касание цифры подсвечивает все такие же цифры, её строку и столбец; остальные — без подсветки', (tester) async {
-    await boot(tester, (st) => SudokuScreen(state: st), {'psygames_sudoku_level_nzt48': '5'});   // классика 9×9 из банка
+    await boot(tester, (st) => SudokuScreen(state: st), {'psygames_sudoku_level___shared__': '5'});   // классика 9×9 из банка
     final n = sizeOf(tester);
     // Выбираем подсказку, у которой есть тёзки вне её строки и столбца.
     late int r0, c0, d;
@@ -125,7 +125,7 @@ void main() {
   });
 
   testWidgets('🔴 неверная цифра — красный фон и красная цифра; верная — без них', (tester) async {
-    await boot(tester, (st) => SudokuScreen(state: st), {'psygames_sudoku_level_nzt48': '5'});
+    await boot(tester, (st) => SudokuScreen(state: st), {'psygames_sudoku_level___shared__': '5'});
     final n = sizeOf(tester);
     final sol = storedSolution()!;
     final empties = [

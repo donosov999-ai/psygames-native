@@ -23,7 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Чужую игру босса подменяет экран-заглушка через `LevelTransition.resolve`.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const ladderKey = 'psygames_sudoku_level_nzt48';
+  const ladderKey = 'psygames_sudoku_level___shared__';
   setUpAll(() async => L.load('ru'));
 
   late SharedState state;

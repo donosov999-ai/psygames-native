@@ -140,7 +140,7 @@ void main() {
       });
 
       group('нажатиями по экрану', () {
-        const key = 'psygames_resume_sudoku_nzt48';
+        const key = 'psygames_resume_sudoku___shared__';
         late SharedState state;
 
         setUpAll(() async {
@@ -167,7 +167,7 @@ void main() {
 
         testWidgets('🔴 верная цифра — не ошибка, неверная — ошибка', (tester) async {
           // Доска приходит снимком партии: на лестнице её ещё нет (ступени ставит раздел уровней).
-          SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level_nzt48': '5'});
+          SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level___shared__': '5'});
           await tester.runAsync(() async => state = await SharedState.open());
           await mount(tester);
           await tap(tester, find.byKey(const Key('cell_0_0')));

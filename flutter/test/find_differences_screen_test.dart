@@ -31,7 +31,7 @@ void main() {
     tester.view.physicalSize = screen ?? const Size(390, 844);
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
-      if (level != 1) '${SharedState.prefix}find_differences_level_nzt48': '$level',
+      if (level != 1) '${SharedState.prefix}find_differences_level___shared__': '$level',
     });
     state = await SharedState.open();
     await tester.pumpWidget(MaterialApp(
@@ -270,7 +270,7 @@ void main() {
     }
     await tester.pump();
     await tester.pump();
-    expect(state.get('${SharedState.prefix}find_differences_level_nzt48'), '35', reason: '34-й взят тонкими отличиями');
+    expect(state.get('${SharedState.prefix}find_differences_level___shared__'), '35', reason: '34-й взят тонкими отличиями');
     expect(title, findsNothing, reason: 'the already read rule does not cover the result');
   });
 
@@ -307,7 +307,7 @@ void main() {
     }
     await tester.pump();
     await tester.pump();
-    expect(state.get('${SharedState.prefix}find_differences_level_nzt48'), '50', reason: 'пять раундов закрыты — уровень взят');
+    expect(state.get('${SharedState.prefix}find_differences_level___shared__'), '50', reason: 'пять раундов закрыты — уровень взят');
   });
 
   testWidgets('🔴 лишний раунд не прощается: на 49-м 4 из 5 закрыты, пятый истёк — уровень не взят', (tester) async {
@@ -329,7 +329,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump();
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'время последнего раунда вышло — итог');
-    expect(state.get('${SharedState.prefix}find_differences_level_nzt48'), '49', reason: '4 из 5 — уровень не взят');
+    expect(state.get('${SharedState.prefix}find_differences_level___shared__'), '49', reason: '4 из 5 — уровень не взят');
   });
 
   testWidgets('🔴 шаг зарядки задаёт число отличий сам (?diffCount=) — но не выше уровня + 1', (tester) async {

@@ -22,7 +22,7 @@ import 'support/slow_write_state.dart';
 /// принимать ответ «по флангам», и партия покраснеет ровно на них.
 ///
 /// Где лежит уровень игры после переезда: тот же ключ, что у веб-версии.
-const String _levelKey = 'psygames_ant_level_nzt48';
+const String _levelKey = 'psygames_ant_level___shared__';
 
 void main() {
   late SharedState state;

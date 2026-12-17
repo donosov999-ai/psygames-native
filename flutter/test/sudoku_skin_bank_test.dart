@@ -71,7 +71,7 @@ void main() {
   });
 
   testWidgets('🔴 нажатиями: ступень 153 — доска банка полосы 8,3, клавиши буквами', (tester) async {
-    SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level_nzt48': '153'});
+    SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level___shared__': '153'});
     late SharedState state;
     await tester.runAsync(() async => state = await SharedState.open());
     await tester.runAsync(() async {
@@ -85,7 +85,7 @@ void main() {
     await tester.pump();
     final label = tester.widget<Text>(find.descendant(of: find.byKey(const Key('digit1')), matching: find.byType(Text))).data!;
     expect(int.tryParse(label), isNull, reason: 'на ступени Wordoku клавиша — буква: «$label»');
-    final env = (jsonDecode(state.get('psygames_resume_sudoku_nzt48')!) as Map)['state'] as Map;
+    final env = (jsonDecode(state.get('psygames_resume_sudoku___shared__')!) as Map)['state'] as Map;
     expect(env['variant'], 'wordoku');
     final puzzle = [for (final row in (env['puzzle'] as List)) [for (final v in (row as List)) (v as num).toInt()]];
     expect(bankByBand[83], contains(flat(puzzle)), reason: 'на экране доска полосы 8,3 из банка');

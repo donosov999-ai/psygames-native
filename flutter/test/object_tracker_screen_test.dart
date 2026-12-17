@@ -28,7 +28,7 @@ void main() {
       addTearDown(tester.view.reset);
     }
     SharedPreferences.setMockInitialValues({
-      if (level != 1) '${SharedState.prefix}object_tracker_level_nzt48': '$level',
+      if (level != 1) '${SharedState.prefix}object_tracker_level___shared__': '$level',
     });
     state = await SharedState.open();
     // Ключ на каждое открытие: иначе повторный pumpWidget переиспользует старое
@@ -181,7 +181,7 @@ void main() {
     await tester.tap(find.byKey(const Key('готово')));
     await tester.pump();
     await tester.pump();
-    expect(state.get('${SharedState.prefix}object_tracker_level_nzt48'), '42', reason: 'уровень вырос за 41-й');
+    expect(state.get('${SharedState.prefix}object_tracker_level___shared__'), '42', reason: 'уровень вырос за 41-й');
 
     await open(tester, level: 50);
     final field = tester.getRect(find.byKey(const Key('поле')));

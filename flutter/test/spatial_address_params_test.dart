@@ -89,7 +89,7 @@ void main() {
     'hub quick start, replay and free play start the requested lab board',
     (tester) async {
       await L.load('en');
-      final profile = state.activeProfile;
+      final profile = SharedState.sharedProgressProfile;
       await state.set('psygames_spatial_lab_net_level_$profile', '3');
       for (final (extra, level) in [
         (<String, String>{}, 3),

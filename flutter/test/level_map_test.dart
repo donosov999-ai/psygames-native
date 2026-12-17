@@ -74,7 +74,7 @@ void main() {
 
   testWidgets('🔴 «Судоку»: пройденный уровень — переиграть; потолок и счётчик дороги не тронуты', (tester) async {
     await boot(tester, (s) => SudokuScreen(state: s),
-        {'psygames_sudoku_level_nzt48': '12', 'psygames_sudoku_best_nzt48': '20'}, 'cell_0_0');
+        {'psygames_sudoku_level___shared__': '12', 'psygames_sudoku_best___shared__': '20'}, 'cell_0_0');
     await openMap(tester);
     // 07.10.2026: потолок — ИЗ ЛЕСТНИЦЫ, а не литералом: #256 удлинил её 120 → 128, и литерал покраснел
     // на исправном экране (замер раздела «Поиск» на голове выпуска 2.56.15).
@@ -96,14 +96,14 @@ void main() {
 
     await pickNode(tester, 3);
     expect(find.byKey(const Key('level-map')), findsNothing);
-    expect(snapshot('psygames_resume_sudoku_nzt48')['level'], 3, reason: 'раздана доска выбранного уровня');
-    expect(state.get('psygames_sudoku_best_nzt48'), '20', reason: 'потолок не тронут');
-    expect(state.get('psygames_sudoku_level_nzt48'), '12', reason: 'счётчик дороги хранит максимум — прогресс не потерян');
+    expect(snapshot('psygames_resume_sudoku___shared__')['level'], 3, reason: 'раздана доска выбранного уровня');
+    expect(state.get('psygames_sudoku_best___shared__'), '20', reason: 'потолок не тронут');
+    expect(state.get('psygames_sudoku_level___shared__'), '12', reason: 'счётчик дороги хранит максимум — прогресс не потерян');
   });
 
   testWidgets('🔴 «Судоку»: при живой партии — сначала вопрос «Заново?», «Отмена» оставляет уровень', (tester) async {
     await boot(tester, (s) => SudokuScreen(state: s),
-        {'psygames_sudoku_level_nzt48': '12', 'psygames_sudoku_best_nzt48': '20', 'psygames_sudoku_rulehint_diagonal': '1'},
+        {'psygames_sudoku_level___shared__': '12', 'psygames_sudoku_best___shared__': '20', 'psygames_sudoku_rulehint_diagonal': '1'},
         'cell_0_0');
     // Ход — партия «живая».
     late int r0, c0;
@@ -126,14 +126,14 @@ void main() {
     expect(find.text(L.t('restartConfirmTitle')), findsOneWidget, reason: 'есть что терять — спрашиваем');
     await tester.tap(find.byKey(const Key('confirm-stay')));
     await tester.pumpAndSettle();
-    expect(snapshot('psygames_resume_sudoku_nzt48')['level'], 12, reason: '«Отмена» — партия и уровень те же');
+    expect(snapshot('psygames_resume_sudoku___shared__')['level'], 12, reason: '«Отмена» — партия и уровень те же');
   });
 
   testWidgets('🔴 звёзды пройденных уровней — из записи веба', (tester) async {
     await boot(tester, (s) => SudokuScreen(state: s), {
-      'psygames_sudoku_level_nzt48': '5',
-      'psygames_sudoku_best_nzt48': '6',
-      'psygames_sudoku_stars_nzt48': jsonEncode({'3': 2, '4': 3}),
+      'psygames_sudoku_level___shared__': '5',
+      'psygames_sudoku_best___shared__': '6',
+      'psygames_sudoku_stars___shared__': jsonEncode({'3': 2, '4': 3}),
     }, 'cell_0_0');
     await openMap(tester);
     // Дуга из трёх звёзд: заработанные — заливкой, остальные — контуром.
@@ -148,8 +148,8 @@ void main() {
 
   testWidgets('🔴 «Фрактал»: пройденная ступень — переиграть, потолок не тронут', (tester) async {
     await boot(tester, (s) => FractalScreen(state: s),
-        {'psygames_sudoku_fractal_level_nzt48': '6', 'psygames_sudoku_fractal_best_nzt48': '9'}, 'tile0');
-    const resume = 'psygames_resume_sudoku_fractal_nzt48';
+        {'psygames_sudoku_fractal_level___shared__': '6', 'psygames_sudoku_fractal_best___shared__': '9'}, 'tile0');
+    const resume = 'psygames_resume_sudoku_fractal___shared__';
     final before = snapshot(resume);
     await openMap(tester);
     await pickNode(tester, 2);
@@ -159,14 +159,14 @@ void main() {
     expect(snapshot(resume)['level'], 6, reason: 'повтор не затирает личную партию');
     expect(snapshot(resume)['play'], before['play']);
     // Переигровка живёт в памяти (c3f27cd6): личная ступень, которую берёт зарядка, не опущена.
-    expect(state.get('psygames_sudoku_fractal_level_nzt48'), '6', reason: 'личная ступень не опущена');
-    expect(state.get('psygames_sudoku_fractal_best_nzt48'), '9', reason: 'потолок не тронут');
+    expect(state.get('psygames_sudoku_fractal_level___shared__'), '6', reason: 'личная ступень не опущена');
+    expect(state.get('psygames_sudoku_fractal_best___shared__'), '9', reason: 'потолок не тронут');
   });
 
   testWidgets('🔴 «Самурай»: пройденная ступень — переиграть, потолок не тронут', (tester) async {
     await boot(tester, (s) => SamuraiScreen(state: s),
-        {'psygames_sudoku_samurai_level_nzt48': '5', 'psygames_sudoku_samurai_best_nzt48': '8'}, 'cell_0_0');
-    const resume = 'psygames_resume_sudoku_samurai_nzt48';
+        {'psygames_sudoku_samurai_level___shared__': '5', 'psygames_sudoku_samurai_best___shared__': '8'}, 'cell_0_0');
+    const resume = 'psygames_resume_sudoku_samurai___shared__';
     final before = snapshot(resume);
     await openMap(tester);
     await pickNode(tester, 2);
@@ -174,19 +174,19 @@ void main() {
         reason: 'раздана доска выбранной ступени');
     expect(snapshot(resume)['level'], 5, reason: 'повтор не затирает личную партию');
     expect(snapshot(resume)['grid'], before['grid']);
-    expect(state.get('psygames_sudoku_samurai_level_nzt48'), '5', reason: 'личная ступень не опущена (c3f27cd6)');
-    expect(state.get('psygames_sudoku_samurai_best_nzt48'), '8');
+    expect(state.get('psygames_sudoku_samurai_level___shared__'), '5', reason: 'личная ступень не опущена (c3f27cd6)');
+    expect(state.get('psygames_sudoku_samurai_best___shared__'), '8');
   });
 
   testWidgets('звёзды: держится лучший результат, формулы — как у веба', (tester) async {
-    await boot(tester, (s) => SudokuScreen(state: s), {'psygames_sudoku_stars_nzt48': jsonEncode({'3': 2})}, 'cell_0_0');
+    await boot(tester, (s) => SudokuScreen(state: s), {'psygames_sudoku_stars___shared__': jsonEncode({'3': 2})}, 'cell_0_0');
     await tester.runAsync(() => saveLevelStars(state, 'sudoku', 3, 1));
-    expect(jsonDecode(state.get('psygames_sudoku_stars_nzt48')!), {'3': 2}, reason: 'переиграл хуже — лучшее не затёрто');
+    expect(jsonDecode(state.get('psygames_sudoku_stars___shared__')!), {'3': 2}, reason: 'переиграл хуже — лучшее не затёрто');
     await tester.runAsync(() async {
       await saveLevelStars(state, 'sudoku', 4, 3);
       await saveLevelStars(state, 'sudoku', 3, 3);
     });
-    expect(jsonDecode(state.get('psygames_sudoku_stars_nzt48')!), {'3': 3, '4': 3}, reason: 'хуже — не затирает, лучше — пишет');
+    expect(jsonDecode(state.get('psygames_sudoku_stars___shared__')!), {'3': 3, '4': 3}, reason: 'хуже — не затирает, лучше — пишет');
     expect([sudokuStars(0), sudokuStars(2), sudokuStars(3)], [3, 2, 1]);
     expect([fractalStars(0), fractalStars(3), fractalStars(4)], [3, 2, 1]);
     expect([samuraiStars(0, 0), samuraiStars(0, 1), samuraiStars(2, 1), samuraiStars(0, 2), samuraiStars(3, 0)], [3, 2, 2, 1, 1]);

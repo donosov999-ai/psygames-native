@@ -306,7 +306,7 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect(done, findsOneWidget);
       expect(
-        state.get('${SharedState.prefix}flanker_level_nzt48'),
+        state.get('${SharedState.prefix}flanker_level___shared__'),
         '2',
         reason: 'партия сдана дважды — уровень прыгнул через ступень',
       );
@@ -327,7 +327,7 @@ void main() {
         hudKey: 'bossHudGonogo',
         play: (level) async {
           SharedPreferences.setMockInitialValues({
-            '${SharedState.prefix}flanker_level_nzt48': '$level',
+            '${SharedState.prefix}flanker_level___shared__': '$level',
           });
           state = await SharedState.open();
           // Свежее приложение на каждую партию: всплывшее после прошлой (карточка правила

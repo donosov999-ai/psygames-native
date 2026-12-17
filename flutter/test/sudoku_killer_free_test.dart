@@ -124,14 +124,14 @@ void main() {
   });
 
   testWidgets('🔴 «Киллер»: имя в шапке, суммы на поле, победа двигает ступень 2 → 3', (tester) async {
-    await open(tester, SideMode.killer, {'psygames_sudoku_killer_step_nzt48': '2'});
+    await open(tester, SideMode.killer, {'psygames_sudoku_killer_step___shared__': '2'});
     expect(find.text('Киллер'), findsWidgets, reason: 'имя режима в шапке');
     expect(find.text('Разбор по шагам'), findsNothing, reason: 'не заголовок разбора');
     expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('cage-sum-')),
         findsWidgets, reason: 'суммы групп нарисованы');
     await playToWin(tester);
-    expect(state.get('psygames_sudoku_killer_step_nzt48'), '3', reason: 'ступень киллера выросла — ключ веба');
-    expect(state.get('psygames_sudoku_level_nzt48'), isNull, reason: 'основная лестница не тронута');
+    expect(state.get('psygames_sudoku_killer_step___shared__'), '3', reason: 'ступень киллера выросла — ключ веба');
+    expect(state.get('psygames_sudoku_level___shared__'), isNull, reason: 'основная лестница не тронута');
   });
 
   testWidgets('🔴 «Свободно»: 6×6 по умолчанию, 9×9 · Средне из меню паузы, победа выбор не меняет', (tester) async {
@@ -146,10 +146,10 @@ void main() {
     await tester.tap(find.text('9×9 · Средне'));
     await tester.pumpAndSettle();
     expect(sideOf(tester), 9, reason: 'выбран 9×9');
-    expect(state.get('psygames_sudoku_free_step_nzt48'), '5', reason: 'выбор сохранён');
+    expect(state.get('psygames_sudoku_free_step___shared__'), '5', reason: 'выбор сохранён');
 
     await playToWin(tester);
-    expect(state.get('psygames_sudoku_free_step_nzt48'), '5', reason: 'у «Свободно» прогресса нет — выбор человека');
+    expect(state.get('psygames_sudoku_free_step___shared__'), '5', reason: 'у «Свободно» прогресса нет — выбор человека');
   });
 
   testWidgets('🔴 «Небоскрёбы» и «Неравенства»: в шапке имя режима, а не «Разбор по шагам»', (tester) async {

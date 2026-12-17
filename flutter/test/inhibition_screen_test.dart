@@ -19,7 +19,7 @@ import 'support/boss_probe.dart';
 /// В модель она не заглядывает: подмена стимула на экране её покраснит.
 ///
 /// Где лежит уровень игры после переезда: тот же ключ, что у веб-версии.
-const String _levelKey = 'psygames_inhibition_level_nzt48';
+const String _levelKey = 'psygames_inhibition_level___shared__';
 
 void main() {
   late SharedState state;

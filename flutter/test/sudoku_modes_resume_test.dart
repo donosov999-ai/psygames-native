@@ -28,9 +28,9 @@ void main() {
     modes = await SideModes.load();
   });
 
-  const ladderSlot = 'psygames_resume_sudoku_nzt48';
+  const ladderSlot = 'psygames_resume_sudoku___shared__';
   const ladderSnapshot = '{"v":4,"savedAt":1,"state":{"mode":"levels"}}';
-  String slot(SideMode m) => 'psygames_resume_sudoku_${sideModeName(m)}_nzt48';
+  String slot(SideMode m) => 'psygames_resume_sudoku_${sideModeName(m)}___shared__';
 
   Future<void> open(WidgetTester tester, SideMode? mode, {bool junior = false}) async {
     await tester.runAsync(() async {
@@ -195,7 +195,7 @@ void main() {
     await put(tester, r, c, b.solution[r][c]);
     await leave(tester);
 
-    await tester.runAsync(() => state.set('psygames_sudoku_towers_step_nzt48', '2'));
+    await tester.runAsync(() => state.set('psygames_sudoku_towers_step___shared__', '2'));
     await open(tester, SideMode.towers);
     dealt(tester, SideMode.towers, 2);   // бросит, если на экране не доска ступени 2
     final snap = (jsonDecode(state.get(slot(SideMode.towers))!) as Map)['state'] as Map;

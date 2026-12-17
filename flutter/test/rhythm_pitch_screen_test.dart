@@ -199,13 +199,13 @@ void main() {
     expect(pending.report, isNotNull);
     expect(find.byKey(const Key('level-result-next')), findsNothing);
     expect(find.byKey(const Key('level-result-stars')), findsNothing);
-    expect(state.get('psygames_rhythm_pitch_stars_nzt48'), isNull);
+    expect(state.get('psygames_rhythm_pitch_stars___shared__'), isNull);
     save.complete();
     await tester.pumpAndSettle();
 
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
     expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
-    expect(jsonDecode(state.get('psygames_rhythm_pitch_stars_nzt48')!), {'1': 3});
+    expect(jsonDecode(state.get('psygames_rhythm_pitch_stars___shared__')!), {'1': 3});
     expect(sent, hasLength(1));
     expect(sent.single['game_type'], 'rhythm_pitch');
     expect(sent.single['mode'], 'rhythm-echo');

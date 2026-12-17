@@ -18,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// мегабосса не поднимаются.
 void main() {
   setUpAll(() async => L.load('ru'));
-  const key = 'psygames_resume_sudoku_samurai_nzt48';
+  const key = 'psygames_resume_sudoku_samurai___shared__';
   late SharedState state;
 
   Future<void> boot(WidgetTester tester, {int? megaboss}) async {
@@ -86,7 +86,7 @@ void main() {
 
   group('ступень 1', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({'psygames_sudoku_samurai_level_nzt48': '1'});
+      SharedPreferences.setMockInitialValues({'psygames_sudoku_samurai_level___shared__': '1'});
       state = await SharedState.open();
     });
 
@@ -183,12 +183,12 @@ void main() {
   });
 
   testWidgets('🔴 снимок чужой ступени не поднимается', (tester) async {
-    SharedPreferences.setMockInitialValues({'psygames_sudoku_samurai_level_nzt48': '1'});
+    SharedPreferences.setMockInitialValues({'psygames_sudoku_samurai_level___shared__': '1'});
     state = await SharedState.open();
     await boot(tester);
     final cell = await put(tester, 7);
     await leave(tester);
-    state.set('psygames_sudoku_samurai_level_nzt48', '2');   // в другой сессии лестница ушла вперёд
+    state.set('psygames_sudoku_samurai_level___shared__', '2');   // в другой сессии лестница ушла вперёд
     await boot(tester);
     expect(digitAt(tester, cell.r, cell.c) == 7 && stored()['level'] == 1, isFalse,
         reason: 'партия первой ступени на второй не поднимается');

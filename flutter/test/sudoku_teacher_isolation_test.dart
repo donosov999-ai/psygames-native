@@ -44,9 +44,9 @@ void main() {
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
-      'language': 'ru', 'psygames_sudoku_level_nzt48': '$level',
-      'psygames_sudoku_skin_nzt48': 'digits',
-      if (branch == 'adaptive') 'psygames_sudoku_adaptive_on_nzt48': '1',
+      'language': 'ru', 'psygames_sudoku_level___shared__': '$level',
+      'psygames_sudoku_skin___shared__': 'digits',
+      if (branch == 'adaptive') 'psygames_sudoku_adaptive_on___shared__': '1',
     });
     state = await SharedState.open();
     reports = [];
@@ -139,11 +139,11 @@ void main() {
       await finish(t);
       expect(reports.single['score'], greaterThan(0));
       expect((reports.single['details'] as Map)['lesson'], isNot(true));
-      if (branch == 'ladder') expect(state.get('psygames_sudoku_level_nzt48'), '6');
-      if (branch == 'junior') expect(state.get('psygames_sudoku_junior_level_nzt48'), '2');
+      if (branch == 'ladder') expect(state.get('psygames_sudoku_level___shared__'), '6');
+      if (branch == 'junior') expect(state.get('psygames_sudoku_junior_level___shared__'), '2');
       if (branch == 'adaptive') expect(GeneratorStore(state).load().adaptiveWins, 1);
       if (['towers', 'unequal', 'killer'].contains(branch)) {
-        expect(state.get('psygames_sudoku_${branch}_step_nzt48'), '2');
+        expect(state.get('psygames_sudoku_${branch}_step___shared__'), '2');
       }
       await t.pumpWidget(const SizedBox());
     });
@@ -160,10 +160,10 @@ void main() {
       expect(details['hint_uses'], 1);
       expect((store.load().skillRating, store.load().adaptiveWins), ratingBefore,
           reason: 'Outcome.assisted: hints neither raise nor lower the adaptive rating');
-      if (branch == 'ladder') expect(state.get('psygames_sudoku_level_nzt48'), '6');
-      if (branch == 'junior') expect(state.get('psygames_sudoku_junior_level_nzt48'), '2');
+      if (branch == 'ladder') expect(state.get('psygames_sudoku_level___shared__'), '6');
+      if (branch == 'junior') expect(state.get('psygames_sudoku_junior_level___shared__'), '2');
       if (['towers', 'unequal', 'killer'].contains(branch)) {
-        expect(state.get('psygames_sudoku_${branch}_step_nzt48'), '2');
+        expect(state.get('psygames_sudoku_${branch}_step___shared__'), '2');
       }
       expect(find.text(L.t('sudokuPracticeOnly')), findsNothing);
       await t.pumpWidget(const SizedBox());
@@ -198,7 +198,7 @@ void main() {
     expect(details['practice_completed'], true);
     expect(reports.single['score'], 0);
     expect(store.load().encode(), before, reason: 'No adaptive or shadow rating change');
-    expect(state.get('psygames_sudoku_level_nzt48'), '5');
+    expect(state.get('psygames_sudoku_level___shared__'), '5');
     expect(find.text(L.t('sudokuPracticeOnly')), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
@@ -208,7 +208,7 @@ void main() {
     await knownAnswersReopen(t, 'towers');
     await finish(t);
     expect((reports.single['details'] as Map)['lesson'], true);
-    expect(state.get('psygames_sudoku_towers_step_nzt48'), anyOf(isNull, '1'));
+    expect(state.get('psygames_sudoku_towers_step___shared__'), anyOf(isNull, '1'));
     await t.pumpWidget(const SizedBox());
   });
 
@@ -231,7 +231,7 @@ void main() {
     await mount(t, 'ladder');
     await finish(t);
     expect((reports.single['details'] as Map)['lesson'], isNot(true));
-    expect(state.get('psygames_sudoku_level_nzt48'), '79');
+    expect(state.get('psygames_sudoku_level___shared__'), '79');
     await t.pumpWidget(const SizedBox());
   });
 
@@ -241,11 +241,11 @@ void main() {
     await boot(t, 'ladder', level: 78);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
-    final envelope = jsonDecode(state.get('psygames_resume_sudoku_nzt48')!) as Map;
+    final envelope = jsonDecode(state.get('psygames_resume_sudoku___shared__')!) as Map;
     final snap = envelope['state'] as Map;
     snap['answersRevealed'] = true;
     snap['hintUses'] = 1;
-    await state.set('psygames_resume_sudoku_nzt48', jsonEncode(envelope));
+    await state.set('psygames_resume_sudoku___shared__', jsonEncode(envelope));
     await mount(t, 'ladder');
     await SudokuRevealedBoards(state).mark(id(t));
     await t.pumpWidget(const SizedBox());
@@ -254,7 +254,7 @@ void main() {
     expect(find.text(L.t('sudokuPracticeBadge')), findsNothing);
     await finish(t);
     expect((reports.single['details'] as Map)['lesson'], isNot(true));
-    expect(state.get('psygames_sudoku_level_nzt48'), '79');
+    expect(state.get('psygames_sudoku_level___shared__'), '79');
     await t.pumpWidget(const SizedBox());
   });
 
@@ -270,7 +270,7 @@ void main() {
     final details = reports.single['details'] as Map;
     expect(details['lesson'], isNot(true));
     expect(details['hint_uses'], 1);
-    expect(state.get('psygames_sudoku_level_nzt48'), '79');
+    expect(state.get('psygames_sudoku_level___shared__'), '79');
     expect(find.text(L.t('sudokuPracticeOnly')), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
@@ -314,7 +314,7 @@ void main() {
     await boot(t, 'ladder', level: 77);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
-    final envelope = jsonDecode(state.get('psygames_resume_sudoku_nzt48')!) as Map;
+    final envelope = jsonDecode(state.get('psygames_resume_sudoku___shared__')!) as Map;
     final snapshot = envelope['state'] as Map;
     snapshot.remove('answersRevealed');
     expect(sudokuFromSnapshot(snapshot.cast<String, Object?>())!.answersRevealed, false);
@@ -329,11 +329,11 @@ void main() {
       expect(sudokuFromSnapshot(revealed)!.answersRevealed, shown,
           reason: 'legacy metadata: $evidence');
     }
-    await state.set('psygames_resume_sudoku_nzt48', jsonEncode(envelope));
+    await state.set('psygames_resume_sudoku___shared__', jsonEncode(envelope));
     await mount(t, 'ladder');
     await finish(t);
     expect((reports.single['details'] as Map)['lesson'], isNot(true));
-    expect(state.get('psygames_sudoku_level_nzt48'), '78');
+    expect(state.get('psygames_sudoku_level___shared__'), '78');
     await t.pumpWidget(const SizedBox());
   });
 
@@ -356,7 +356,7 @@ void main() {
     await finish(t);
     expect((reports.single['details'] as Map)['hint_uses'], 0);
     expect((reports.single['details'] as Map)['lesson'], isNot(true));
-    expect(state.get('psygames_sudoku_level_nzt48'), '6');
+    expect(state.get('psygames_sudoku_level___shared__'), '6');
     await t.pumpWidget(const SizedBox());
   });
 }

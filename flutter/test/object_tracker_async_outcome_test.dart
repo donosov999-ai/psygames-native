@@ -108,8 +108,8 @@ void main() {
   setUpAll(() async => L.load('ru'));
   setUp(() {
     SharedPreferences.setMockInitialValues({
-      'psygames_object_tracker_level_nzt48': '1',
-      'psygames_object_tracker_best_nzt48': '1',
+      'psygames_object_tracker_level___shared__': '1',
+      'psygames_object_tracker_best___shared__': '1',
     });
     GamePreset.clear();
   });
@@ -171,7 +171,7 @@ void main() {
           expect(after, before, reason: 'selection is frozen while saving');
           checkReport(reports.single, kind);
           expect(
-            state.get('psygames_object_tracker_level_nzt48'),
+            state.get('psygames_object_tracker_level___shared__'),
             kind == 'ordinary' && passed ? '2' : '1',
           );
           final round = generateObjectTrackerRound('object-tracker-1', 1);
@@ -265,7 +265,7 @@ void main() {
     expect(find.byKey(const Key('level-result-stars')), findsNothing);
     expect(LevelLadder.current!.lastUnlock, isNull);
     expect(await LevelLadder.current!.stars(), isEmpty);
-    expect(state.get('psygames_object_tracker_level_nzt48'), '1');
+    expect(state.get('psygames_object_tracker_level___shared__'), '1');
     expect(reports, 1);
   });
 

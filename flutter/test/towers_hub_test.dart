@@ -15,8 +15,8 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'kids',
-        'psygames_sudoku_towers_step_kids': '7',
-        'psygames_puzzles_towers_level_kids': '3',
+        'psygames_sudoku_towers_step___shared__': '7',
+        'psygames_puzzles_towers_level___shared__': '3',
       });
       final state = await SharedState.open();
       final saved = state.snapshot();

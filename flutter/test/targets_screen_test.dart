@@ -21,7 +21,7 @@ import 'helpers/setup_controls.dart';
 /// не те фигуры, и партия покраснеет.
 ///
 /// Где лежит уровень игры после переезда: тот же ключ, что у веб-версии.
-const String _levelKey = 'psygames_targets_level_nzt48';
+const String _levelKey = 'psygames_targets_level___shared__';
 
 void main() {
   late SharedState state;

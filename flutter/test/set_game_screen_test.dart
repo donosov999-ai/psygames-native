@@ -40,7 +40,7 @@ void main() {
       addTearDown(tester.view.reset);
     }
     SharedPreferences.setMockInitialValues({
-      if (level != 1) '${SharedState.prefix}set_game_level_nzt48': '$level',
+      if (level != 1) '${SharedState.prefix}set_game_level___shared__': '$level',
     });
     state = await SharedState.open();
     await tester.pumpWidget(MaterialApp(
@@ -119,13 +119,13 @@ void main() {
     await tester.pump(const Duration(seconds: 15));
     expect(retry, findsOneWidget);
     expect(find.byType(LevelResult), findsNothing);
-    expect(state.get('psygames_set_game_level_nzt48'), '11');
+    expect(state.get('psygames_set_game_level___shared__'), '11');
     expect(await store.readStars('set_game'), isEmpty);
     await tester.tap(retry);
     await tester.pump();
     expect(retry, findsNothing);
     expect(find.text('1/${levelParams(11).trials}'), findsOneWidget);
-    expect(state.get('psygames_set_game_level_nzt48'), '11');
+    expect(state.get('psygames_set_game_level___shared__'), '11');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -197,7 +197,7 @@ void main() {
     }
     await tester.pump();
     await tester.pump();
-    expect(state.get('${SharedState.prefix}set_game_level_nzt48'), '17', reason: '16-й взят');
+    expect(state.get('${SharedState.prefix}set_game_level___shared__'), '17', reason: '16-й взят');
     expect(find.text(L.t('lr_set_game_faster_title')), findsNothing);
     final next = find.byKey(const Key('level-result-next'));
     await tester.ensureVisible(next);

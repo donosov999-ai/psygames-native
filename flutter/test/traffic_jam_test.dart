@@ -125,7 +125,7 @@ void main() {
       expect(find.byKey(const Key('game-start')), findsNothing);
       expect(find.byKey(const Key('tj-board')), findsOneWidget);
       expect(find.text('0/2'), findsOneWidget);
-      expect(state.get('psygames_traffic_jam_level_kids'), isNull);
+      expect(state.get('psygames_traffic_jam_level___shared__'), isNull);
     });
 
     testWidgets('🔴 протянул красную до выезда — победа, партия записана одна, с доской и ходами',
@@ -149,7 +149,7 @@ void main() {
         of: find.byKey(const Key('level-result-stars')),
         matching: find.byIcon(Icons.star_rounded),
       ), findsNWidgets(3));
-      expect(state.get('psygames_traffic_jam_stars_kids'), '{"1":3}');
+      expect(state.get('psygames_traffic_jam_stars___shared__'), '{"1":3}');
       expect(reports.length, 1, reason: 'партия пишется в момент решения, один раз');
       expect(reports.single['game_type'], 'traffic_jam');
       final d = reports.single['details'] as Map<String, dynamic>;

@@ -27,7 +27,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({
       // Первая ступень: дырок меньше всего (155), партия проходится нажатиями за раз.
-      'psygames_sudoku_samurai_level_nzt48': '1',
+      'psygames_sudoku_samurai_level___shared__': '1',
     });
     state = await SharedState.open();
   });
@@ -206,7 +206,7 @@ void main() {
 
   testWidgets('Samurai trail recovers a move and Undo without touching the personal board', (tester) async {
     const task = '["/games/sudoku-samurai","regular",1]';
-    const personal = 'psygames_resume_sudoku_samurai_nzt48';
+    const personal = 'psygames_resume_sudoku_samurai___shared__';
     await state.set(personal, '{"kept":"personal"}');
     GamePreset.set({'ladderGame': 'sudoku', 'ladderRun': 'samurai', 'lvl': '1', 'trailTask': task});
     addTearDown(GamePreset.clear);
@@ -252,8 +252,8 @@ void main() {
     expect(find.byKey(const Key('next')), findsOneWidget, reason: 'доска сошлась — экран зовёт дальше');
     expect(find.text('Следующая ступень'), findsOneWidget);
     // Ступень записана в тот же ключ, что у веб-версии.
-    expect(state.get('psygames_sudoku_samurai_level_nzt48'), '2');
-    expect(state.get('psygames_sudoku_samurai_stars_nzt48'), '{"1":3}', reason: 'звёзды карты уровней');
+    expect(state.get('psygames_sudoku_samurai_level___shared__'), '2');
+    expect(state.get('psygames_sudoku_samurai_stars___shared__'), '{"1":3}', reason: 'звёзды карты уровней');
     // 🔴 Отчёт — как у веба (сверка 138f7818: до 02.10 `win()` уходил пустым).
     final r = reports.single;
     expect(r['game_type'], 'sudoku_samurai');

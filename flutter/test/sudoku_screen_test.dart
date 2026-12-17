@@ -23,7 +23,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({
       // Пятый уровень — классика 9×9 из банка: доска берётся данными, без генератора.
-      'psygames_sudoku_level_nzt48': '5',
+      'psygames_sudoku_level___shared__': '5',
     });
     state = await SharedState.open();
   });
@@ -151,9 +151,9 @@ void main() {
     expect(find.byKey(const Key('next')), findsOneWidget, reason: 'доска сошлась — экран зовёт дальше');
     expect(find.text('Уровень 5 пройден!'), findsOneWidget);
     // Уровень записан в ту же память, что у веб-версии.
-    expect(state.get('psygames_sudoku_level_nzt48'), '6');
+    expect(state.get('psygames_sudoku_level___shared__'), '6');
     // Звёзды карты уровней — общая запись с вебом: без ошибок — три.
-    expect(state.get('psygames_sudoku_stars_nzt48'), '{"5":3}');
+    expect(state.get('psygames_sudoku_stars___shared__'), '{"5":3}');
   });
 
   testWidgets('подсказка открывает клетку по решению и тратится', (tester) async {

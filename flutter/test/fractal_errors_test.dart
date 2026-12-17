@@ -17,11 +17,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// цифра не по решению. Решения пробы берут из снимка партии — того же, что пишет экран.
 void main() {
   setUpAll(() async => L.load('ru'));
-  const key = 'psygames_resume_sudoku_fractal_nzt48';
+  const key = 'psygames_resume_sudoku_fractal___shared__';
   late SharedState state;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'psygames_sudoku_fractal_level_nzt48': '1'});
+    SharedPreferences.setMockInitialValues({'psygames_sudoku_fractal_level___shared__': '1'});
     state = await SharedState.open();
   });
 

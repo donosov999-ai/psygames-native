@@ -81,8 +81,8 @@ async function открыть(уровень: number, семя = 0) {
   const AsyncStorage = require('@react-native-async-storage/async-storage');  // eslint-disable-line @typescript-eslint/no-require-imports
   await AsyncStorage.clear();
   await AsyncStorage.setItem('psygames_active_profile', 'free');
-  // Ключ ровно тот, что строит usePersistentLevel: `psygames_<игра>_level_<профиль>`.
-  await AsyncStorage.setItem('psygames_goods_sort_level_free', String(уровень));
+  // Общий для профилей ключ ровно тот, что строит usePersistentLevel.
+  await AsyncStorage.setItem('psygames_goods_sort_level___shared__', String(уровень));
   const { ThemeProvider } = require('@/src/contexts/ThemeContext');  // eslint-disable-line @typescript-eslint/no-require-imports
   const { LanguageProvider } = require('@/src/contexts/LanguageContext');  // eslint-disable-line @typescript-eslint/no-require-imports
   const { ProfileProvider } = require('@/src/contexts/ProfileContext');  // eslint-disable-line @typescript-eslint/no-require-imports

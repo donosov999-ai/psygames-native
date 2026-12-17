@@ -505,8 +505,8 @@ void main() {
         LevelResult.effects = oldEffects;
         SessionReport.sink = null;
       });
-      const levelKey = 'psygames_puzzles_flip_level_test';
-      const starsKey = 'psygames_puzzles_flip_stars_test';
+      const levelKey = 'psygames_puzzles_flip_level___shared__';
+      const starsKey = 'psygames_puzzles_flip_stars___shared__';
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'test',
         levelKey: '19',

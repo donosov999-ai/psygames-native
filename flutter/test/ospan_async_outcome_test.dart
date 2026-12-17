@@ -86,8 +86,8 @@ void main() {
   setUpAll(() async => L.load('ru'));
   setUp(() {
     SharedPreferences.setMockInitialValues({
-      'psygames_ospan_level_nzt48': '1',
-      'psygames_ospan_best_nzt48': '1',
+      'psygames_ospan_level___shared__': '1',
+      'psygames_ospan_best___shared__': '1',
     });
     GamePreset.clear();
   });
@@ -152,7 +152,7 @@ void main() {
           );
           checkReport(reports.single, kind);
           expect(
-            state.get('psygames_ospan_level_nzt48'),
+            state.get('psygames_ospan_level___shared__'),
             kind == 'ordinary' && passed ? '2' : '1',
           );
           expect(textOf(tester, 'правда'), truth);

@@ -114,7 +114,7 @@ void main() {
   });
 
   testWidgets('🔴 победа в режиме двигает ЕГО счётчик, а лестница судоку стоит', (tester) async {
-    SharedPreferences.setMockInitialValues({'psygames_sudoku_level_nzt48': '42'});
+    SharedPreferences.setMockInitialValues({'psygames_sudoku_level___shared__': '42'});
     state = await SharedState.open();
     await boot(tester, SideMode.towers);
 
@@ -126,9 +126,9 @@ void main() {
     final board = modes.boardAt(SideMode.towers, 1, 0);
     expect(board, isNotNull);
 
-    expect(state.get('psygames_sudoku_level_nzt48'), '42',
+    expect(state.get('psygames_sudoku_level___shared__'), '42',
         reason: 'основная лестница в режиме не двигается');
-    expect(progress.key, 'psygames_sudoku_towers_step_nzt48',
+    expect(progress.key, 'psygames_sudoku_towers_step___shared__',
         reason: 'ключ ступени — тот же, что пишет веб-половина');
   });
 

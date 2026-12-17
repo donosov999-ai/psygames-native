@@ -124,7 +124,7 @@ void main() {
     late SharedState state;
     await tester.runAsync(() async {
       state = await SharedState.open();
-      if (step > 1) await state.set('psygames_sudoku_junior_level_${state.activeProfile}', '$step');
+      if (step > 1) await state.set('psygames_sudoku_junior_level_${SharedState.sharedProgressProfile}', '$step');
       await tester.pumpWidget(MaterialApp(home: SudokuScreen(state: state, junior: true)));
       for (var i = 0; i < 80; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -172,7 +172,7 @@ void main() {
         if (grid[r][c] == 0) await put(tester, r, c, solution[r][c]);
       }
     }
-    expect(state.get('psygames_sudoku_junior_level_${state.activeProfile}'), '12');
+    expect(state.get('psygames_sudoku_junior_level_${SharedState.sharedProgressProfile}'), '12');
     await tester.tap(find.byKey(const Key('next')));
     await tester.pump();
     expect(find.text('12/12'), findsOneWidget);
@@ -197,9 +197,9 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 100));
     expect(reports.single['details']['completed'], isTrue, reason: 'доска сошлась');
-    expect(state.get('psygames_sudoku_junior_level_${state.activeProfile}'), '2', reason: 'ступень малышей выросла');
+    expect(state.get('psygames_sudoku_junior_level_${SharedState.sharedProgressProfile}'), '2', reason: 'ступень малышей выросла');
     expect(juniorLadderId, 'sudoku_junior', reason: 'карточка развилки читает ступень этим ключом');
-    expect(state.get('psygames_sudoku_level_${state.activeProfile}'), isNull, reason: 'обычная лестница не тронута');
+    expect(state.get('psygames_sudoku_level_${SharedState.sharedProgressProfile}'), isNull, reason: 'обычная лестница не тронута');
     expect(reports.single['mode'], 'junior-1');
     expect((reports.single['details'] as Map)['skin'], 'animals');
   });
@@ -230,7 +230,7 @@ void main() {
     expect(wrong, greaterThan(0));
     expect(reports.where((x) => x['details']['completed'] == true), isEmpty,
         reason: 'доска без соседства кота и мыши засчитана как решение');
-    expect(state.get('psygames_sudoku_junior_level_${state.activeProfile}'), '4', reason: 'ступень не выросла');
+    expect(state.get('psygames_sudoku_junior_level_${SharedState.sharedProgressProfile}'), '4', reason: 'ступень не выросла');
 
     // Довести до поражения: отчёт — ступенью малышей, а не уровнем обычной лестницы.
     final miss = [for (var r = 0; r < 4; r++) for (var c = 0; c < 4; c++) if (grid[r][c] == 0) (r, c)].first;
