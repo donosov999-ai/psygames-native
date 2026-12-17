@@ -17,7 +17,9 @@ import 'package:psygames_flutter/shell/asset_server.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/favorites.dart';
 import 'package:psygames_flutter/shell/game_pet.dart';
+import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/game_shell.dart';
 import 'package:psygames_flutter/shell/lesson.dart';
 import 'package:psygames_flutter/shell/level_result.dart';
@@ -1102,6 +1104,62 @@ void main() {
     await showSetting(tester, find.byKey(const Key('vocab-lang2')));
     expect(selectedLang('vocab-lang2'), 'de');
     expect(find.byKey(const Key('vocab-dir-recognize')), findsNothing);
+  });
+
+  testWidgets(
+    'сохранённое припоминание после reopen запускает билингво как узнавание',
+    (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        SharedState.gamePreferenceKey('vocab_srs_settings'),
+        jsonEncode({
+          'targetLang': 'en',
+          'lang2': 'es',
+          bilingualKey: true,
+          'direction': 'recall',
+        }),
+      );
+      await tester.pumpWidget(app(clock: () => 1000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('vocab-start')));
+      await tester.pumpAndSettle();
+      expectBilingualQuestion(tester);
+    },
+  );
+
+  testWidgets('избранное SRS сохраняет текущие настройки двух языков', (
+    tester,
+  ) async {
+    final owner = Object();
+    PetHost.bind(
+      owner,
+      state,
+      'http://127.0.0.1:1',
+      const AlwaysStoppedAnimation<int>(0),
+    );
+    GameRules.currentRoute = '/games/vocab-srs';
+    addTearDown(() {
+      PetHost.unbind(owner);
+      GameRules.currentRoute = null;
+    });
+    await tester.pumpWidget(app(clock: () => 1000));
+    await tester.pumpAndSettle();
+    final bilingual = find.byKey(const Key('vocab-bilingual'));
+    await showSetting(tester, bilingual);
+    await tester.tap(bilingual);
+    await tester.pumpAndSettle();
+    final favorite = find.byKey(const Key('game-favorite'));
+    expect(favorite, findsOneWidget);
+    await tester.tap(favorite);
+    await tester.pumpAndSettle();
+    expect(FavoritesStore(state).load().single.params, {
+      'targetLang': 'en',
+      'lang2': 'es',
+      'bilingual': '1',
+      'direction': 'recognize',
+      'newLimit': '10',
+      'auto': '1',
+    });
   });
 
   testWidgets(

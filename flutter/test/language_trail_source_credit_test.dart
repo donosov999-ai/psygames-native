@@ -66,8 +66,12 @@ void main() {
       'language-course/${sources.first.id}',
     );
     expect(
-      Uri.parse(sources.first.route).queryParameters['fixedLanguageTask'],
-      sources.first.id,
+      Uri.parse(sources.first.route).path,
+      '/games/vocab-srs',
+    );
+    expect(
+      Uri.parse(sources.first.route).queryParameters['targetLang'],
+      'en',
     );
     expect(sources.first, isNot(reversed.first));
     expect(sources.first.modeId, 'recognize');

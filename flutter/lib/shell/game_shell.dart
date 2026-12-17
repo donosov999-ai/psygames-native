@@ -11,6 +11,7 @@ import 'crystal_palette.dart';
 import 'game_clock.dart';
 import 'game_colors.dart';
 import 'feedback_fab.dart';
+import 'favorites.dart';
 import 'game_about.dart';
 import 'game_hud.dart';
 import 'game_pet.dart';
@@ -75,6 +76,8 @@ class GameShell extends StatelessWidget {
     this.suiteSwitch,
     this.toolbar,
     this.startAction,
+    this.favoriteParams,
+    this.allowFavorite = true,
     this.skipAction,
     this.setupLadder,
     this.onSetupLevelChanged,
@@ -137,6 +140,8 @@ class GameShell extends StatelessWidget {
 
   /// The game decides when it is ready to start; the shell owns the button.
   final GameStartAction? startAction;
+  final Map<String, String> Function()? favoriteParams;
+  final bool allowFavorite;
 
   /// Optional skip action for adaptive trails. The shell renders it next to the
   /// start button so the control is in one place across all trail setup screens.
@@ -454,6 +459,8 @@ class GameShell extends StatelessWidget {
                       _GameSkipTile(onTap: skip)
                     else
                       const SizedBox.shrink(),
+                    if (_favoriteAction() case final favorite?)
+                      Expanded(child: Center(child: favorite)),
                     if (startAction case final action?)
                       _GameStartTile(action: action)
                     else
@@ -488,6 +495,40 @@ class GameShell extends StatelessWidget {
           child: spot == null ? classicBody : LevelRuleWatcher(spot: spot, child: classicBody),
         ),
       )),
+    );
+  }
+
+  Widget? _favoriteAction() {
+    final state = PetHost.state;
+    final current = GameRules.currentRoute;
+    if (!allowFavorite ||
+        startAction == null ||
+        state == null ||
+        current == null ||
+        GamePreset.isWarmup ||
+        GamePreset.isTransit) {
+      return null;
+    }
+    final uri = Uri.parse(current);
+    final route = uri.path;
+    final readParams = favoriteParams;
+    final params = {
+      ...uri.queryParameters,
+      if (readParams == null) ...GamePreset.params else ...readParams(),
+    };
+    final store = FavoritesStore(state);
+    return ValueListenableBuilder<int>(
+      valueListenable: state.writes,
+      builder: (context, _, _) {
+        final saved = store.contains(route, params);
+        return AuxAction(
+          key: const Key('game-favorite'),
+          icon: saved ? Icons.star_rounded : Icons.star_outline_rounded,
+          label: saved ? L.t('favoriteRemove') : L.t('favoriteAdd'),
+          active: saved,
+          onPressed: () => store.toggle(route, params),
+        );
+      },
     );
   }
 
@@ -735,6 +776,7 @@ class GameShell extends StatelessWidget {
         showPause: allowPause,
         onSkip: skip ?? skipAction,
         aux: auxRow,
+        favorite: _favoriteAction(),
         jewelPause: auroraJewelPause,
         start: startAction,
       )),
@@ -1880,10 +1922,11 @@ class _AuroraHelpMenu extends StatelessWidget {
 /// «Пауза» занимает фиксированный левый слот; кнопки игры делят место справа.
 /// подписи под кругами. Пятивкладочной панели оболочки поверх игры нет.
 class _AuroraGameBar extends StatelessWidget {
-  const _AuroraGameBar({required this.onPause, this.onSkip, this.aux, this.jewelPause = false, this.start, this.showPause = true, this.controlsOnly = false});
+  const _AuroraGameBar({required this.onPause, this.onSkip, this.aux, this.favorite, this.jewelPause = false, this.start, this.showPause = true, this.controlsOnly = false});
   final VoidCallback onPause;
   final VoidCallback? onSkip;
   final Widget? aux;
+  final Widget? favorite;
   final bool jewelPause;
   final GameStartAction? start;
   final bool showPause;
@@ -1956,7 +1999,7 @@ class _AuroraGameBar extends StatelessWidget {
         // Pause and workout Skip keep their slots independently of game actions.
         // Only the game's auxiliary buttons share the remaining width.
         final actionWidth = m.compact ? 56.0 : 68.0;
-        if (!showPause && play != null && aux == null && skip == null) {
+        if (!showPause && play != null && aux == null && skip == null && favorite == null) {
           return Center(child: SizedBox(width: 72, child: play));
         }
         return Row(
@@ -1971,9 +2014,11 @@ class _AuroraGameBar extends StatelessWidget {
             if (skip != null) SizedBox(width: actionWidth, child: skip),
             if (items != null) ...[
               for (final c in items) Expanded(child: Center(child: c)),
+              if (favorite != null) Expanded(child: Center(child: favorite)),
               if (play != null) Expanded(child: Center(child: play)),
             ] else ...[
               Expanded(child: aux ?? const SizedBox.shrink()),
+              if (favorite != null) SizedBox(width: 72, child: favorite),
               if (play != null) SizedBox(width: 72, child: play),
             ],
           ],

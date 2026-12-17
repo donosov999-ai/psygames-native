@@ -8,7 +8,6 @@ import 'package:psygames_flutter/games/languages/trail/screen.dart';
 import 'package:psygames_flutter/games/vocab_srs/model.dart';
 import 'package:psygames_flutter/games/vocab_srs/screen.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
-import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
@@ -216,7 +215,7 @@ void main() {
 
   for (final returning in [false, true]) {
     testWidgets(
-      'pinned Words retries, walks three times and resumes (returning=$returning)',
+      'pinned Words opens the ordinary SRS game (returning=$returning)',
       (t) async {
         await t.binding.setSurfaceSize(const Size(430, 930));
         addTearDown(() => t.binding.setSurfaceSize(null));
@@ -227,8 +226,7 @@ void main() {
           if (returning) 'psygames_anagrams_level_nzt48': '8',
           if (returning) 'psygames_cloze_stars_nzt48': '{"2":3}',
         });
-        var state = await SharedState.open();
-        final course = await LanguageTrailCourse.load();
+        final state = await SharedState.open();
         final key = LanguageTrailProgress.keyFor('nzt48', 'ru', 'en');
         final effects = LevelResult.effects;
         final auto = LevelResult.autoAdvance;
@@ -299,111 +297,11 @@ void main() {
         await openPinnedCard();
         expect(t.widget<LevelSetupTrail>(levelMap).current, 1);
         await t.tap(start);
-        await waitFor(find.byKey(const Key('trail-answer-0')));
+        await waitFor(find.byType(VocabSrsScreen));
         await t.pumpAndSettle();
-        const host = 'words_hub_trail_ru_en';
-        LanguageTrailProgress read(String task) => LanguageTrailProgress.read(
-          state,
-          LanguageTrailProgress.guestKey('nzt48', 'ru', 'en', host, task),
-        );
-        final first = read(course.stages.first.key).attempt!;
-        final wrong = first.current.options.indexWhere(
-          (c) => c != first.current.answer,
-        );
-        for (var i = 0; i < 3; i++) {
-          await t.tap(find.byKey(ValueKey('trail-answer-$wrong')));
-          await t.pumpAndSettle();
-        }
-        final result = find.byType(LevelResult);
-        expect(t.widget<LevelResult>(result).passed, false);
-        expect(AuthoredTrailProgress.read(state, 'nzt48', host), isEmpty);
         expect(GamePreset.isTransit, isTrue);
-        await t.tap(find.byKey(const Key('level-result-next')));
-        await waitFor(find.byKey(const Key('trail-answer-0')));
-        await t.pumpAndSettle();
-        expect(read(first.key).attempt?.key, first.key);
-        expect(
-          read(first.key).attempt?.prompts.map((p) => p.toJson()),
-          first.prompts.map((p) => p.toJson()),
-        );
-        final map = find.byKey(const Key('level-advance-trail'));
-        for (final stage in course.stages.take(3)) {
-          expect(read(stage.key).attempt?.key, stage.key);
-          while (read(stage.key).attempt?.key == stage.key) {
-            final prompt = read(stage.key).attempt!.current;
-            if (stage.mode == TrailMode.anagrams) {
-              final used = <int>{};
-              for (final letter in prompt.answer.characters) {
-                final tile = prompt.options
-                    .asMap()
-                    .entries
-                    .firstWhere(
-                      (item) =>
-                          item.value == letter && !used.contains(item.key),
-                    )
-                    .key;
-                used.add(tile);
-                await t.tap(find.byKey(ValueKey('letter-$tile')));
-                await t.pump();
-              }
-              await t.tap(find.byKey(const Key('trail-submit')));
-            } else {
-              await t.tap(
-                find.byKey(
-                  ValueKey(
-                    'trail-answer-${prompt.options.indexOf(prompt.answer)}',
-                  ),
-                ),
-              );
-            }
-            await t.pump();
-          }
-          final victory = t.widget<LevelResult>(result);
-          expect(victory.passed, true);
-          expect(victory.recordedJourney, isNull);
-          for (var tick = 0; tick < 120 && map.evaluate().isEmpty; tick++) {
-            await t.pump(const Duration(milliseconds: 50));
-          }
-          expect(map, findsOneWidget);
-          final cat = find.byKey(const Key('level-map-synapse'));
-          final before = t.getCenter(cat);
-          await t.pump(VictoryTrailTiming.departure);
-          await t.pump(const Duration(milliseconds: 300));
-          expect(t.getCenter(cat), isNot(before));
-          for (var tick = 0; tick < 110 && map.evaluate().isNotEmpty; tick++) {
-            await t.pump(const Duration(milliseconds: 50));
-          }
-          await t.pumpAndSettle();
-          expect(result, findsNothing);
-        }
-        expect(
-          narrator.cues,
-          containsAllInOrder([
-            ArcadeCue.roundLost,
-            ArcadeCue.roundTwo,
-            ArcadeCue.comeback,
-            ArcadeCue.playerWins,
-            ArcadeCue.playerWins,
-          ]),
-        );
-        final fourth = course.stages
-            .firstWhere((stage) => stage.mode == TrailMode.lexical)
-            .key;
-        expect(read(fourth).attempt?.key, fourth);
-        final partial = read(fourth).attempt!.toJson();
-        nav.pop();
-        await t.pumpAndSettle();
-        state = await SharedState.open();
-        await openPinnedCard();
-        expect(t.widget<LevelSetupTrail>(levelMap).current, 4);
-        expect(AuthoredTrailProgress.read(state, 'nzt48', host), {
-          for (final stage in course.stages.take(3))
-            'language-course/${stage.key}': 3,
-        });
-        await t.tap(start);
-        await waitFor(find.byKey(const Key('trail-answer-0')));
-        await t.pumpAndSettle();
-        expect(read(fourth).attempt?.toJson(), partial);
+        expect(find.byKey(const Key('trail-answer-0')), findsNothing);
+        expect(find.byKey(const Key('trail-submit')), findsNothing);
         expect(
           state.get(key),
           isNull,

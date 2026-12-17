@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/games/anagrams/screen.dart';
+import 'package:psygames_flutter/games/cloze/screen.dart';
 import 'package:psygames_flutter/games/languages/trail/course.dart';
 import 'package:psygames_flutter/games/languages/trail/progress.dart';
+import 'package:psygames_flutter/games/languages/trail/words_steps.dart';
+import 'package:psygames_flutter/games/lexical_decision/screen.dart';
+import 'package:psygames_flutter/games/semantic_sort/basket_field.dart';
+import 'package:psygames_flutter/games/semantic_sort/screen.dart';
 import 'package:psygames_flutter/games/vocab_srs/model.dart' show deckKeyFor;
+import 'package:psygames_flutter/games/vocab_srs/screen.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
+import 'package:psygames_flutter/shell/game_rules.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
@@ -254,8 +264,6 @@ void main() {
       final map = t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
       expect(map.current, 3);
       expect(map.stars, {1: 2, 2: 3});
-      await _tap(t, 'language-trail-start');
-      await _until(t, 'trail-submit');
       final guest = LanguageTrailProgress.guestKey(
         _profile,
         'ru',
@@ -352,4 +360,57 @@ void main() {
       await t.pumpAndSettle();
     },
   );
+
+  testWidgets('каждый шаг курса слов открывает обычную игру с общим footer', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'language': 'ru',
+      'psygames_active_profile': _profile,
+    });
+    final state = await SharedState.open();
+    addTearDown(() {
+      GameRules.currentRoute = null;
+      GamePreset.clear();
+    });
+    final course = await LanguageTrailCourse.load();
+    final screens = <TrailMode, Type>{
+      TrailMode.vocabulary: VocabSrsScreen,
+      TrailMode.sorting: SemanticSortScreen,
+      TrailMode.anagrams: AnagramsScreen,
+      TrailMode.lexical: LexicalDecisionScreen,
+      TrailMode.cloze: ClozeScreen,
+    };
+    expect(course.stages.map((stage) => stage.mode).toSet(), screens.keys.toSet());
+    for (final stage in course.stages) {
+      final route = wordCourseGameRoute(stage, base: 'ru', target: 'en');
+      final uri = Uri.parse(route);
+      GameRules.currentRoute = route;
+      GamePreset.set({
+        ...uri.queryParameters,
+        'auto': '1',
+        'ladderGame': _words,
+        'trailTask': languageCourseTaskId(stage.key),
+      });
+      await t.pumpWidget(MaterialApp(
+        theme: applyUiTemplate(
+          classicShellTheme(Brightness.light),
+          UiTemplate.aurora,
+        ),
+        home: HybridApp.native[HybridApp.routeOf(route)]!(state),
+      ));
+      await t.pumpAndSettle();
+      expect(find.byType(screens[stage.mode]!), findsOneWidget, reason: stage.key);
+      expect(uri.path, '/games/${stage.mode.id}', reason: stage.key);
+      expect(find.byKey(const Key('trail-stimulus')), findsNothing);
+      expect(find.byKey(const Key('game-bar-aurora')), findsOneWidget);
+      expect(find.byKey(const Key('game-pause')), findsOneWidget);
+      if (stage.mode == TrailMode.sorting) {
+        expect(find.byType(SemanticBasketField), findsOneWidget);
+        expect(find.byKey(const Key('semantic-card-0')), findsOneWidget);
+        expect(find.byKey(const Key('game-favorite')), findsNothing);
+      }
+      await t.pumpWidget(const SizedBox.shrink());
+    }
+  });
 }

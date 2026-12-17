@@ -146,7 +146,7 @@ void main() {
       if (isHubRoute(e.key)) continue;
       // Trail menus hand off to their own guest games. Those games are
       // already checked individually below, not as unfinished nested routes.
-      if (GameRules.isTrailMenu(e.key) || e.key == '/games/language-trail-board') continue;
+      if (GameRules.isTrailMenu(e.key)) continue;
       // Головоломки Тэтхэма считает свой гейт: их разбор держит движок через ffi,
       // а он в `flutter test` не поднимается.
       //

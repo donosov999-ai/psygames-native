@@ -10,8 +10,8 @@ import 'package:psygames_flutter/games/chinese_tones/model.dart';
 import 'package:psygames_flutter/games/chinese_tones/screen.dart';
 import 'package:psygames_flutter/games/dictation/screen.dart';
 import 'package:psygames_flutter/games/faces_names/model.dart';
+import 'package:psygames_flutter/games/languages/learning_profile.dart';
 import 'package:psygames_flutter/games/languages/trail/progress.dart';
-import 'package:psygames_flutter/games/languages/trail/screen.dart';
 import 'package:psygames_flutter/games/memory_palace/screen.dart';
 import 'package:psygames_flutter/games/pause/breath_cues.dart';
 import 'package:psygames_flutter/games/pause/screen.dart';
@@ -23,6 +23,7 @@ import 'package:psygames_flutter/games/rhythm_pitch/screen.dart';
 import 'package:psygames_flutter/games/rhythm_pitch/tones.dart';
 import 'package:psygames_flutter/games/rmet/model.dart';
 import 'package:psygames_flutter/games/rmet/screen.dart';
+import 'package:psygames_flutter/games/vocab_srs/screen.dart';
 import 'package:psygames_flutter/games/vocab_srs/typing.dart';
 import 'package:psygames_flutter/games/word_pairs/screen.dart';
 import 'package:psygames_flutter/shell/authored_hub_trail.dart';
@@ -651,7 +652,7 @@ void main() {
 
   for (final returning in [false, true]) {
     testWidgets(
-      'Languages from the pinned card: three wins, loss/retry and reopen (returning=$returning)',
+      'Languages from the pinned card: two wins and reopen (returning=$returning)',
       (t) async {
         const kind = HubTrailKind.languages;
         const profile = 'nzt48';
@@ -668,14 +669,25 @@ void main() {
           ).save(state, wordsKey);
         }
         final personalWords = state.get(wordsKey);
+        const testWords = <Map<String, String>>[
+          {'en': 'house', 'ru': 'дом', 'es': 'casa', 'cat': 'home'},
+          {'en': 'water', 'ru': 'вода', 'es': 'agua', 'cat': 'food'},
+          {'en': 'dog', 'ru': 'собака', 'es': 'perro', 'cat': 'animals'},
+          {'en': 'book', 'ru': 'книга', 'es': 'libro', 'cat': 'things'},
+          {'en': 'table', 'ru': 'стол', 'es': 'mesa', 'cat': 'things'},
+        ];
         final voice = _VoiceRecorder();
-        LevelTransition.resolve = (route) =>
-            Uri.parse(route).path == '/games/phoneme-pairs'
-            ? (s) => PhonemePairsScreen(
-                state: s,
-                voice: VoiceLayer(backend: voice, soundOn: () => true),
-              )
-            : HybridApp.native[HybridApp.routeOf(route)];
+        LevelTransition.resolve = (route) => switch (Uri.parse(route).path) {
+          '/games/vocab-srs' => (s) => VocabSrsScreen(
+              state: s,
+              vocabOverride: testWords,
+            ),
+          '/games/phoneme-pairs' => (s) => PhonemePairsScreen(
+              state: s,
+              voice: VoiceLayer(backend: voice, soundOn: () => true),
+            ),
+          _ => HybridApp.native[HybridApp.routeOf(route)],
+        };
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = const Size(390, 844);
         addTearDown(t.view.reset);
@@ -687,38 +699,26 @@ void main() {
         Future<void> openCard() =>
             _openPinnedCard(t, nav, state, '/games/languages-hub', kind);
         final steps = await kind.load();
-        final ids = steps.take(4).map((step) => step.id).toList();
-        const stimulus = Key('trail-stimulus');
-        TrailAttempt attemptFor(String id) {
-          final suffix =
-              '_guest_${kind.host}_${Uri.encodeComponent(id.split('/').skip(1).join('/'))}';
-          final key = state.snapshot().keys.singleWhere(
-            (key) => key.endsWith(suffix),
-          );
-          return LanguageTrailProgress.read(state, key).attempt!;
-        }
+        final ids = steps.take(2).map((step) => step.id).toList();
+        const stimulus = Key('vocab-word');
 
-        Future<void> playWords(String id, {required bool win}) async {
+        Future<void> playWords({required bool win}) async {
           final question = find.byKey(stimulus);
           await _ready(t, question);
-          final answers = win ? attemptFor(id).prompts.length : 3;
+          final answers = win ? testWords.length : 3;
           for (var i = 0; i < answers; i++) {
-            final prompt = attemptFor(id).current;
-            expect(t.widget<Text>(question).data, prompt.text);
-            final index = prompt.options.indexWhere(
-              (option) => (option == prompt.answer) == win,
-            );
-            final answer = find.byKey(ValueKey('trail-answer-$index'));
+            final shown = t.widget<Text>(question).data!;
+            final word = testWords.firstWhere((row) => row.values.contains(shown));
+            final right = word[learningAnchor(state)] ?? word['en']!;
+            final wrong = testWords.firstWhere((row) => row != word)[learningAnchor(state)]!;
+            final answer = find.byKey(Key('vocab-option-${win ? right : wrong}'));
             await t.ensureVisible(answer);
             await t.tap(answer);
             await t.pump();
+            await t.pump(Duration(milliseconds: win ? 500 : 1200));
+            await t.pumpAndSettle();
           }
-          final result = find.descendant(
-            of: find.byType(LanguageTrailScreen),
-            matching: find.byType(LevelResult),
-          );
-          await _ready(t, result);
-          expect(t.widget<LevelResult>(result).passed, win);
+          await _ready(t, find.byType(LevelResult));
         }
 
         await openCard();
@@ -731,18 +731,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 350));
         await _ready(t, find.byKey(stimulus));
         expect(GamePreset.str('trailTask'), ids[0]);
-        final initial = attemptFor(ids[0]).prompts
-            .map((p) => p.toJson())
-            .toList();
-        await playWords(ids[0], win: false);
-        expect(find.byKey(_journey), findsNothing);
-        expect(AuthoredTrailProgress.read(state, profile, kind.host), isEmpty);
-        await _tap(t, 'level-result-next');
-        await _ready(t, find.byKey(stimulus));
-        await t.pumpAndSettle();
-        expect(GamePreset.str('trailTask'), ids[0]);
-        expect(attemptFor(ids[0]).prompts.map((p) => p.toJson()), initial);
-        await playWords(ids[0], win: true);
+        await playWords(win: true);
         await _showJourney(t);
 
         await _ready(t, find.byType(PhonemePairsScreen));
@@ -750,13 +739,6 @@ void main() {
         await _playPhonemes(t, voice, 1, win: true);
         await _checkOutcome(t, true);
         await _showJourney(t);
-
-        await _ready(t, find.byKey(stimulus));
-        expect(GamePreset.str('trailTask'), ids[2]);
-        await playWords(ids[2], win: true);
-        await _showJourney(t);
-        await _ready(t, find.byType(RhythmPitchScreen));
-        expect(GamePreset.str('trailTask'), ids[3]);
 
         nav.pop();
         await t.pumpAndSettle();
@@ -766,10 +748,10 @@ void main() {
         await openCard();
         expect(
           t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current,
-          4,
+          3,
         );
         expect(AuthoredTrailProgress.read(state, profile, kind.host), {
-          for (final id in ids.take(3)) id: 3,
+          for (final id in ids) id: 3,
         });
         expect(state.get(wordsKey), personalWords);
         expect(

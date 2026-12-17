@@ -254,10 +254,6 @@ class HybridApp extends StatefulWidget {
         spanTrailCard.route: (s) => SpanTrailScreen(state: s),
         attentionTrailCard.route: (s) => AttentionTrailScreen(state: s),
         wordsTrailCard.route: (s) => LanguageTrailScreen(state: s, standalone: true),
-        '/games/language-trail-board': (s) => LanguageTrailScreen(
-              state: s,
-              fixedTask: GamePreset.str('fixedLanguageTask'),
-            ),
         /*
          * 🔴 АНАГРАММЫ — ЧЕТЫРЕ РАЗНЫЕ ИГРЫ ЗА ОДНИМ АДРЕСОМ, и каждая получает
          * свой ключ. Голый `/games/anagrams` ведёт на классику: это режим по
