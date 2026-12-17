@@ -6,6 +6,7 @@ class TrailResultControl extends InheritedWidget {
   const TrailResultControl({
     super.key,
     required this.primary,
+    required this.skip,
     required super.child,
   });
 
@@ -13,10 +14,17 @@ class TrailResultControl extends InheritedWidget {
   /// board confirmation buttons still belong to the guest.
   final VoidCallback? Function() primary;
 
+  /// Optional skip action for adaptive trails. Null when the trail does not
+  /// support skipping the current task.
+  final VoidCallback? Function() skip;
+
   static VoidCallback? primaryOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<TrailResultControl>()?.primary();
 
+  static VoidCallback? skipOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<TrailResultControl>()?.skip();
+
   @override
   bool updateShouldNotify(TrailResultControl oldWidget) =>
-      primary != oldWidget.primary;
+      primary != oldWidget.primary || skip != oldWidget.skip;
 }

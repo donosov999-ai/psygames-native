@@ -227,8 +227,10 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen>
   void _choose(int i) {
     final r = _round;
     if (r == null || _over || !r.remaining.contains(i)) return;
-    setState(() => _chosen = _chosen == i ? null : i);
+    final newlyChosen = _chosen == i ? null : i;
+    setState(() => _chosen = newlyChosen);
     saveAuthoredAttempt();
+    if (newlyChosen != null) _confirm();
   }
 
   Future<void> _confirm() async {
@@ -346,12 +348,6 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen>
     backgroundColor: roles.highlight.withValues(alpha: 0.2),
     side: BorderSide(color: roles.highlight, width: 2),
   );
-  static final _compactFilled = FilledButton.styleFrom(
-    visualDensity: VisualDensity.compact,
-    minimumSize: const Size(0, 36),
-    padding: const EdgeInsets.symmetric(horizontal: 12),
-  );
-
   /// Звёзды — за выбор вопросов, а не за удачу ответов (замер 30.09 в model.dart).
   int _earnedStars(HiddenRound r) {
     if (r.mistakes == 0) return 3;
@@ -539,13 +535,7 @@ class _HiddenCharacterScreenState extends State<HiddenCharacterScreen>
                       },
                       child: Text(_orFirst == null ? L.t('hcOrMode') : eitherText(_orFirst!, null)),
                     ),
-                  FilledButton.icon(
-                    key: const ValueKey('hc-confirm'),
-                    style: _compactFilled,
-                    onPressed: _chosen == null ? null : _confirm,
-                    icon: const Icon(Icons.person_search, size: 18),
-                    label: Text(L.t('hcConfirm')),
-                  ),
+
                 ],
               ),
       ),

@@ -138,13 +138,14 @@ enum HubTrailKind {
       counting => countingCreditService,
       _ => null,
     },
+    adaptive: this == search,
   );
 
   Future<List<AuthoredTrailStep>> load() async => switch (this) {
     counting => [
       for (final step in count_plan.readTrail(await _text(count_plan.trailAsset)))
         AuthoredTrailStep(step.taskId, _label(step.route),
-            (context, state, host) => count_guest.playStep(context, state, host, step),
+            (context, state, host, {skipAction}) => count_guest.playStep(context, state, host, step),
             preview: TrailStepPreview(
               taskId: step.taskId,
               route: step.route,
@@ -156,7 +157,7 @@ enum HubTrailKind {
     search => [
       for (final step in search_plan.readTrail(await _text(search_plan.trailAsset)))
         AuthoredTrailStep(step.taskId, _label(step.route),
-            (context, state, host) => search_guest.playStep(context, state, host, step),
+            (context, state, host, {skipAction}) => search_guest.playStep(context, state, host, step, skipAction: skipAction),
             preview: TrailStepPreview(
               taskId: step.taskId,
               route: step.route,
@@ -189,7 +190,7 @@ Future<List<AuthoredTrailStep>> _sorting() async {
   final published = [
       for (final task in SortingTrailTask.decode(await _text('assets/levels/sorting-trail-candidate.json')))
         AuthoredTrailStep(task.taskId, _label(task.route),
-            (context, state, host) async {
+            (context, state, host, {skipAction}) async {
               TrailGuestCredit? credit;
               try {
                 credit = (await sortingCreditService(state))
@@ -201,6 +202,7 @@ Future<List<AuthoredTrailStep>> _sorting() async {
               return LevelTransition.play(
                 context, state: state, host: host, step: task.transit,
                 buildGuest: task.buildGuest, credit: credit,
+                skipAction: skipAction,
               );
             }, preview: TrailStepPreview(taskId: task.taskId, route: task.route)),
   ];
@@ -266,8 +268,9 @@ String _label(String route) => switch (route) {
 
 AuthoredTrailStep _practiceStep(String id, String route, int level, String label) {
   final transit = LadderTransit(game: route, gameLevel: level, taskId: id, announce: false);
-  return AuthoredTrailStep(id, label, (context, state, host) => LevelTransition.play(
+  return AuthoredTrailStep(id, label, (context, state, host, {skipAction}) => LevelTransition.play(
     context, state: state, host: host, step: transit,
+    skipAction: skipAction,
   ), preview: TrailStepPreview(taskId: id, route: route));
 }
 
@@ -288,12 +291,13 @@ Future<List<AuthoredTrailStep>> _mnemonics() async {
     final id = 'mnemonics-native/v1/${Uri.parse(route).pathSegments.last}/$level-$seed';
     return AuthoredTrailStep(
       id, label,
-      (context, state, host) => LevelTransition.play(
+      (context, state, host, {skipAction}) => LevelTransition.play(
         context, state: state, host: host,
         step: LadderTransit(
           game: '$route?mnemonicsSeed=$seed${trials == null ? '' : '&mnemonicsTrials=$trials'}',
           gameLevel: level, taskId: id,
         ),
+        skipAction: skipAction,
       ),
       preview: TrailStepPreview(taskId: id, route: route),
     );
@@ -343,11 +347,12 @@ AuthoredTrailStep _standardStep(Map<String, Object?> row) {
   return AuthoredTrailStep(
     id,
     _label(Uri.parse(route).path),
-    (context, state, host) => LevelTransition.play(
+    (context, state, host, {skipAction}) => LevelTransition.play(
       context,
       state: state,
       host: host,
       step: transit,
+      skipAction: skipAction,
     ),
     preview: TrailStepPreview(taskId: id, route: route),
   );
@@ -378,11 +383,12 @@ Future<List<AuthoredTrailStep>> _chess() async {
     final fen = first is List && first.length > 1 ? first[1] as String? : null;
     return AuthoredTrailStep(
       id, _label(route),
-      (context, state, host) => LevelTransition.play(
+      (context, state, host, {skipAction}) => LevelTransition.play(
         context, state: state, host: host,
         step: LadderTransit(game: intro ? '$route?chessAuthoredStarter=1' : route,
             gameLevel: level, taskId: id),
         buildGuest: guest,
+        skipAction: skipAction,
       ),
       preview: TrailStepPreview(
         taskId: id,
@@ -404,13 +410,14 @@ Future<List<AuthoredTrailStep>> _chess() async {
           AuthoredTrailStep(
             task.id,
             _label(chessPuzzleRoute(task.mode)),
-            (context, state, host) => LevelTransition.play(
+            (context, state, host, {skipAction}) => LevelTransition.play(
               context, state: state, host: host,
               step: LadderTransit(
                 game: chessPuzzleRoute(task.mode), taskId: task.id, gameLevel: task.level,
               ),
               buildGuest: (state) =>
                   PuzzlesScreen(state: state, mode: task.mode, fixedTask: task),
+              skipAction: skipAction,
             ),
             preview: TrailStepPreview(taskId: task.id, route: chessPuzzleRoute(task.mode)),
           ),
