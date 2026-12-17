@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/asset_json.dart';
 import 'package:psygames_flutter/shell/favorites.dart';
 import 'package:psygames_flutter/shell/home_model.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,6 +32,7 @@ void main() {
   });
 
   test('блок избранного появляется на главной и ведёт на сохранённый режим', () async {
+    await L.load('ru');
     SharedPreferences.setMockInitialValues({});
     final state = await SharedState.open();
     await FavoritesStore(state).toggle('/games/math-sprint', {'duration': '60'});
@@ -45,6 +47,7 @@ void main() {
     );
     final card = (block['cards'] as List).cast<Map>().single;
     expect(card['href'], '/games/math-sprint?duration=60');
-    expect(card['title'], isNotEmpty);
+    expect(card['title'], 'Математический спринт');
+    expect(card['label'], 'Математический спринт');
   });
 }

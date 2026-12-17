@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../aurora_glass.dart';
 import '../l10n.dart';
+import '../ui_kit/aurora_button.dart';
 
 /// Причина пропуска, которую игрок может указать после перехода.
 enum AdaptiveSkipReason {
@@ -14,24 +16,60 @@ enum AdaptiveSkipReason {
 Future<AdaptiveSkipReason?> showAdaptiveSkipReasonDialog(BuildContext context) async {
   return showDialog<AdaptiveSkipReason>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(L.t('skipReasonTitle')),
-      content: Text(L.t('skipReasonMessage')),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(AdaptiveSkipReason.tooHard),
-          child: Text(L.t('skipReasonTooHard')),
+    builder: (context) {
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      Widget action(AdaptiveSkipReason reason, IconData icon, String label) =>
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: AuroraButton(
+              key: ValueKey('skip-reason-${reason.name}'),
+              label: label,
+              icon: icon,
+              onTap: () => Navigator.of(context).pop(reason),
+            ),
+          );
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          key: const Key('adaptive-skip-panel'),
+          padding: const EdgeInsets.all(20),
+          decoration: AuroraGlass.panel(dark),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                L.t('skipReasonTitle'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                L.t('skipReasonMessage'),
+                textAlign: TextAlign.center,
+              ),
+              action(
+                AdaptiveSkipReason.tooHard,
+                Icons.trending_down_rounded,
+                L.t('skipReasonTooHard'),
+              ),
+              action(
+                AdaptiveSkipReason.didNotUnderstand,
+                Icons.help_outline_rounded,
+                L.t('skipReasonDidNotUnderstand'),
+              ),
+              action(
+                AdaptiveSkipReason.notNow,
+                Icons.schedule_rounded,
+                L.t('notNow'),
+              ),
+            ],
+          ),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(AdaptiveSkipReason.didNotUnderstand),
-          child: Text(L.t('skipReasonDidNotUnderstand')),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(AdaptiveSkipReason.notNow),
-          child: Text(L.t('notNow')),
-        ),
-      ],
-    ),
+      );
+    },
   );
 }
 

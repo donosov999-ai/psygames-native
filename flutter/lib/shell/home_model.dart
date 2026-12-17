@@ -304,7 +304,7 @@ HomeJson buildHomeModel(HomeJson i, HomeData d, {SharedState? state}) {
     for (final fav in favouriteGames) {
       final path = Uri.parse(fav.route).path;
       final id = path.split('/').last;
-      final game = d.games[id];
+      final game = d.games[id] ?? d.games.values.where((g) => g['route'] == path).firstOrNull;
       final g = pair(map(i['pause'])['gradient']! as List);
       final look = d.look(g[0], g[1]);
       cards.add({

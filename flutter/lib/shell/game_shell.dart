@@ -729,11 +729,11 @@ class GameShell extends StatelessWidget {
             width: double.infinity,
             color: transparent ? Colors.transparent : Theme.of(context).colorScheme.surface,
             child: _GameToolbarSlot(child: toolbar!)),
-      if (!intermission && (allowPause || skip != null || auxRow != null || startAction != null))
+      if (!intermission && (allowPause || skip != null || skipAction != null || auxRow != null || startAction != null))
         chrome(_AuroraGameBar(
         onPause: () => _pause(context),
         showPause: allowPause,
-        onSkip: skip,
+        onSkip: skip ?? skipAction,
         aux: auxRow,
         jewelPause: auroraJewelPause,
         start: startAction,

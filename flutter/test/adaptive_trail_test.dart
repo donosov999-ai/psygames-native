@@ -1,7 +1,12 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
+import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/adaptive_trail_controller.dart';
 import 'package:psygames_flutter/shell/trail/adaptive_trail_skip.dart';
+import 'package:psygames_flutter/shell/ui_kit/aurora_button.dart';
 
 class _FakeState implements SharedState {
   final _storage = <String, String>{};
@@ -181,5 +186,30 @@ void main() {
       expect(restored.hasAttempt, isTrue);
       expect(restored.reason, AdaptiveSkipReason.notNow);
     });
+  });
+
+  testWidgets('skip reason dialog uses the shared Aurora controls', (tester) async {
+    await L.load('ru');
+    await tester.pumpWidget(MaterialApp(
+      theme: applyUiTemplate(
+        classicShellTheme(Brightness.light),
+        UiTemplate.aurora,
+      ),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showAdaptiveSkipReasonDialog(context),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text(L.t('skipReasonTitle')), findsOneWidget);
+    expect(find.byType(AuroraButton), findsNWidgets(3));
+    await tester.tap(find.text(L.t('skipReasonTooHard')));
+    await tester.pumpAndSettle();
+    expect(find.text(L.t('skipReasonTitle')), findsNothing);
   });
 }

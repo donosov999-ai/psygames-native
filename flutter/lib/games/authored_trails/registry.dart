@@ -394,12 +394,14 @@ Future<List<AuthoredTrailStep>> _chess() async {
         taskId: id,
         route: route,
         example: fen == null ? null : CompactGameExample(
-          child: ScholarsLessonBoard(
-            frame: ScholarsLessonFrame(
-              fen: fen,
-              whiteBottom: fen.split(' ')[1] == 'w',
+          child: Center(
+            child: ScholarsLessonBoard(
+              frame: ScholarsLessonFrame(
+                fen: fen,
+                whiteBottom: fen.split(' ')[1] == 'w',
+              ),
+              side: 136,
             ),
-            side: 136,
           ),
         ),
       ),

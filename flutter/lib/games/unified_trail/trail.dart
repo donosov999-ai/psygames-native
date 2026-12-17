@@ -45,11 +45,12 @@ Future<List<AuthoredTrailStep>> loadUnifiedTrail(SharedState state) async {
     steps.add(AuthoredTrailStep(
       id,
       L.t(card.nameKey),
-      (context, shared, host) => LevelTransition.play(
+      (context, shared, host, {skipAction}) => LevelTransition.play(
         context,
         state: shared,
         host: host,
         step: LadderTransit(game: card.route, gameLevel: level, taskId: id),
+        skipAction: skipAction,
       ),
       preview: TrailStepPreview(taskId: id, route: card.route),
     ));
