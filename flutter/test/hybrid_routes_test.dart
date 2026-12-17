@@ -272,6 +272,7 @@ void main() {
         '/games/hearing-trail',
         '/games/relaxation-trail',
         '/games/languages-trail',
+        '/games/unified-trail',
       },
       '/games/attention-trail',
       '/games/spatial-trail',

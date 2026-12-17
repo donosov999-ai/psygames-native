@@ -271,6 +271,13 @@ export function buildHomeModel(i: HomeModelInput): HomeModel {
       cta: { ion: 'chevron-forward', text: t('ctaChoose'), bg: '#FFF', fg: '#185a9d' },
       label: t('relaxationGroup'),
     });
+    cards.push({
+      id: 'unified-trail', href: '/games/unified-trail', gradient: i.pause.gradient, look: pl,
+      icon: { ion: 'map-outline', size: 26 }, chip: null, chipBg: pl.scrim20,
+      title: t('unifiedTrail'), sub: t('unifiedTrailDesc'),
+      cta: { ion: 'chevron-forward', text: t('ctaChoose'), bg: pl.scrim35, fg: pl.fg },
+      label: t('unifiedTrail'),
+    });
     const cg: [string, string] = [i.challenge.game.gradient[0], i.challenge.game.gradient[i.challenge.game.gradient.length - 1]];
     const cl = onLook(cg[0], cg[1]);
     cards.push({
