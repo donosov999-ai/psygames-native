@@ -1,6 +1,18 @@
 {
  "entries": [
   {
+   "version": "2.75.3",
+   "date": "2026-12-18",
+   "en": [
+    "Word trail steps now open the standard games, with baskets, drag-and-drop and the shared pause controls in Word Sorting.",
+    "Bilingual SRS sessions correctly show both languages after reopening, and game setup screens have a working favorite button."
+   ],
+   "ru": [
+    "Шаги тропы слов открывают обычные игры: у «Сортировки слов» есть корзины, перетаскивание и общая панель паузы.",
+    "В SRS после повторного входа видны оба языка, а на экране настройки игры работает кнопка «В избранное»."
+   ]
+  },
+  {
    "version": "2.75.2",
    "date": "2026-12-17",
    "en": [
