@@ -71,9 +71,9 @@ void main() {
   setUpAll(() async => L.load('ru'));
   setUp(() {
     SharedPreferences.setMockInitialValues({
-      'psygames_goods_sort_level_nzt48': '16',
-      'psygames_goods_sort_best_nzt48': '16',
-      'psygames_goods_sort_set_nzt48': 'mix',
+      'psygames_goods_sort_level___shared__': '16',
+      'psygames_goods_sort_best___shared__': '16',
+      'psygames_goods_sort_set___shared__': 'mix',
     });
     GamePreset.clear();
   });
@@ -102,12 +102,12 @@ void main() {
       expect(reports, hasLength(1), reason: 'loss must reach statistics and the warm-up listener');
       expect(outcomes, [false], reason: 'transit must receive a terminal outcome');
       expect(reports.single['game_type'], 'goods_sort');
-      expect(state.get('psygames_goods_sort_level_nzt48'), '16');
+      expect(state.get('psygames_goods_sort_level___shared__'), '16');
       if (launch == 'transit') {
         expect(reports.single['details']['ladderGame'], 'sudoku');
       }
       if (launch == 'wu') expect(reports.single['mode'], 'mix');
-      final failBefore = state.get('psygames_goods_sort_failStreak_nzt48');
+      final failBefore = state.get('psygames_goods_sort_failStreak___shared__');
 
       await tester.tap(find.bySemanticsLabel(L.t('btn_undo')).first);
       await tester.pump();
@@ -118,14 +118,14 @@ void main() {
       expect(find.text(L.t('outOfMovesRetry')), findsOneWidget);
       expect(reports, hasLength(1));
       expect(outcomes, [false]);
-      expect(state.get('psygames_goods_sort_failStreak_nzt48'), failBefore);
+      expect(state.get('psygames_goods_sort_failStreak___shared__'), failBefore);
 
       await tester.tap(find.text(L.t('outOfMovesRetry')));
       await tester.pump();
       await exhaust(tester);
       expect(reports, hasLength(2), reason: 'explicit retry begins a new attempt');
       expect(outcomes, [false, false]);
-      expect(state.get('psygames_goods_sort_level_nzt48'), '16');
+      expect(state.get('psygames_goods_sort_level___shared__'), '16');
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
@@ -139,8 +139,8 @@ void main() {
       final state = await SharedState.open();
       LevelResult.autoAdvance = true;
       addTearDown(() => LevelResult.autoAdvance = false);
-      await state.set('psygames_goods_sort_level_nzt48', '1');
-      await state.set('psygames_goods_sort_best_nzt48', '1');
+      await state.set('psygames_goods_sort_level___shared__', '1');
+      await state.set('psygames_goods_sort_best___shared__', '1');
       final gate = Completer<void>();
       final reports = <Map<String, dynamic>>[];
       final outcomes = <bool>[];
@@ -164,7 +164,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1400));
       expect(reports, hasLength(1));
       expect(outcomes, isEmpty, reason: 'outcome waits for the existing save contract');
-      expect(state.get('psygames_goods_sort_level_nzt48'), '2');
+      expect(state.get('psygames_goods_sort_level___shared__'), '2');
       if (run.restart) {
         await tester.tap(find.bySemanticsLabel(L.t('restart')).first);
         await tester.pump();
@@ -185,7 +185,7 @@ void main() {
     LevelResult.effects = true;
     addTearDown(() => LevelResult.effects = false);
     final state = await SharedState.open();
-    await state.set('psygames_goods_sort_level_nzt48', '1');
+    await state.set('psygames_goods_sort_level___shared__', '1');
     await boot(tester, state);
     await solveRound(tester);
     await tester.tap(find.byKey(const Key('goods-confirm-win')));
@@ -196,8 +196,8 @@ void main() {
     expect(sparks, findsOneWidget);
     expect(find.byKey(const Key('level-result-stars')), findsNothing);
     await tester.pumpAndSettle();
-    expect(state.get('psygames_goods_sort_best_nzt48'), '16');
-    expect(state.get('psygames_goods_sort_level_nzt48'), '2');
+    expect(state.get('psygames_goods_sort_best___shared__'), '16');
+    expect(state.get('psygames_goods_sort_level___shared__'), '2');
     expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
     expect(sparks, findsNothing);
     expect(find.byKey(const Key('level-result-open-map')), findsNothing);
@@ -209,7 +209,7 @@ void main() {
 
   testWidgets('Undo before submission removes provisional win and writes nothing', (tester) async {
     final state = await SharedState.open();
-    await state.set('psygames_goods_sort_level_nzt48', '1');
+    await state.set('psygames_goods_sort_level___shared__', '1');
     final reports = <String>[];
     SessionReport.sink = (body) async => reports.add(body);
     await boot(tester, state);
@@ -221,8 +221,8 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(confirm, findsNothing);
     expect(reports, isEmpty);
-    expect(state.get('psygames_goods_sort_level_nzt48'), '1');
-    expect(state.get('psygames_goods_sort_stars_nzt48'), isNull);
+    expect(state.get('psygames_goods_sort_level___shared__'), '1');
+    expect(state.get('psygames_goods_sort_stars___shared__'), isNull);
 
     final move = moves.last;
     final field = tester.widget<GoodsField>(find.byType(GoodsField));
@@ -230,8 +230,8 @@ void main() {
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(reports, hasLength(1));
-    expect(state.get('psygames_goods_sort_level_nzt48'), '2');
-    expect(state.get('psygames_goods_sort_stars_nzt48'), '{"1":3}');
+    expect(state.get('psygames_goods_sort_level___shared__'), '2');
+    expect(state.get('psygames_goods_sort_stars___shared__'), '{"1":3}');
     expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
   });
 }
