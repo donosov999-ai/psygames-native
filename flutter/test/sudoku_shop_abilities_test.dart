@@ -24,8 +24,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUpAll(() async => L.load('ru'));
   const walletKey = 'psygames_abilities_v1';
-  const resumeKey = 'psygames_resume_sudoku_nzt48';
-  const levelKey = 'psygames_sudoku_level_nzt48';
+  const resumeKey = 'psygames_resume_sudoku___shared__';
+  const levelKey = 'psygames_sudoku_level___shared__';
   late SharedState state;
   final sent = <Map<String, Object?>>[];
 
@@ -289,7 +289,7 @@ void main() {
   });
 
   group('«Самурай»', () {
-    const samuraiKey = 'psygames_resume_sudoku_samurai_nzt48';
+    const samuraiKey = 'psygames_resume_sudoku_samurai___shared__';
 
     Future<void> boot(WidgetTester tester) async {
       await tester.runAsync(() async {
@@ -366,7 +366,7 @@ void main() {
     });
 
     testWidgets('Самурай: восстановленная покупка даёт обычную победу', (tester) async {
-      const samuraiLevelKey = 'psygames_sudoku_samurai_level_nzt48';
+      const samuraiLevelKey = 'psygames_sudoku_samurai_level___shared__';
       await open(tester, {'second_life': 1});
       final b = firstBlank();
       final env = (jsonDecode(state.get(samuraiKey)!) as Map).cast<String, Object?>();
@@ -394,7 +394,7 @@ void main() {
     testWidgets('🔴 купленная подсказка — помощь: последняя клетка открыта ею, ступень растёт (правило #355)', (tester) async {
       // До #355 «Самурай» морозил лестницу и за купленную подсказку (`_bought`), классика — нет:
       // одна и та же штука в двух играх значила разное.
-      const samuraiLevelKey = 'psygames_sudoku_samurai_level_nzt48';
+      const samuraiLevelKey = 'psygames_sudoku_samurai_level___shared__';
       await open(tester, {'sudoku_hint': 1});
       final b = firstBlank();
       final env = (jsonDecode(state.get(samuraiKey)!) as Map).cast<String, Object?>();

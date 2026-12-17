@@ -31,7 +31,7 @@ void main() {
   late SharedState state;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'${corsiLayoutKey}_nzt48': 'classic'});
+    SharedPreferences.setMockInitialValues({SharedState.gamePreferenceKey('corsi_layout_v2'): 'classic'});
     state = await SharedState.open();
     await L.load('ru');
   });
@@ -48,7 +48,7 @@ void main() {
 
   testWidgets('Corsi opens Quick Count at its saved level and returns to Corsi', (tester) async {
     final levelKey = SharedState.levelKey('quick_count', state.activeProfile);
-    final starsKey = '${SharedState.prefix}quick_count_stars_${state.activeProfile}';
+    final starsKey = '${SharedState.prefix}quick_count_stars_${SharedState.progressProfile(state.activeProfile)}';
     await state.set(levelKey, '8');
     await state.set(starsKey, '{"7":3}');
     final navKey = GlobalKey<NavigatorState>();
@@ -90,7 +90,7 @@ void main() {
     await tester.pumpAndSettle();
     expect((await fromQuickCount)?.route, '/games/corsi');
     expect(state.get(levelKey), '8');
-    expect(state.get('${corsiLayoutKey}_${state.activeProfile}'), 'classic');
+    expect(state.get(SharedState.gamePreferenceKey('corsi_layout_v2')), 'classic');
   });
 
   /// Какой блок горит сейчас: его плашка залита основным цветом темы.
@@ -204,8 +204,8 @@ void main() {
     await playPassedRound(tester);
     expect(find.byKey(const Key('practice-run-spent')), findsOneWidget, reason: 'на итоге — «никуда не записана»');
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'партия дошла до итога');
-    expect(state.get('psygames_corsi_grid_level_nzt48'), anyOf(isNull, '1'), reason: 'уровень не поднят');
-    expect(state.get('${corsiGridBestSpanKey}_nzt48'), isNull, reason: 'рекорд размаха не записан');
+    expect(state.get(SharedState.levelKey('corsi_grid', 'nzt48')), anyOf(isNull, '1'), reason: 'уровень не поднят');
+    expect(state.get(SharedState.gamePreferenceKey('corsi_grid_best_span')), isNull, reason: 'рекорд размаха не записан');
     expect(AbilityWallet(state).count('practice_run'), 1);
   });
 
@@ -213,7 +213,7 @@ void main() {
     await withWallet(tester, 2);
     await playPassedRound(tester);
     expect(find.byKey(const Key('practice-run-spent')), findsNothing);
-    expect(state.get('psygames_corsi_grid_level_nzt48'), '2', reason: 'уровень взят');
+    expect(state.get(SharedState.levelKey('corsi_grid', 'nzt48')), '2', reason: 'уровень взят');
     expect(AbilityWallet(state).count('practice_run'), 2);
   });
 
@@ -290,7 +290,7 @@ void main() {
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
     SharedPreferences.setMockInitialValues({
       'psygames_corsi_level_nzt48': '$level',
-      '${corsiLayoutKey}_nzt48': 'classic',
+      SharedState.gamePreferenceKey('corsi_layout_v2'): 'classic',
     });
     state = await SharedState.open();
     await LevelRules.load();
@@ -387,14 +387,14 @@ void main() {
       of: find.byKey(const Key('corsi-settings-classic')),
       matching: find.byKey(const Key('corsi-setup-6')),
     ), findsOneWidget);
-    expect(state.get('${corsiLayoutKey}_nzt48'), isNull);
+    expect(state.get(SharedState.gamePreferenceKey('corsi_layout_v2')), isNull);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('corsi-setup-1')), findsOneWidget);
     await tester.ensureVisible(find.text(L.t('start'))); await tester.pump();
     await winByTaps(tester);
-    expect(state.get('psygames_corsi_grid_level_nzt48'), '2');
-    expect(state.get('${corsiGridBestSpanKey}_nzt48'), '3');
+    expect(state.get(SharedState.levelKey('corsi_grid', 'nzt48')), '2');
+    expect(state.get(SharedState.gamePreferenceKey('corsi_grid_best_span')), '3');
     expect(state.get('psygames_corsi_level_nzt48'), '6');
     expect(state.get('psygames_corsi_best_nzt48'), '7');
     expect(state.get(corsiBestSpanKey), '8');
@@ -422,8 +422,8 @@ void main() {
     expect(find.byKey(const Key('corsi-setup-6')), findsOneWidget);
     expect(state.get(corsiBestSpanKey), '8');
     expect(state.get('psygames_corsi_level_nzt48'), '6');
-    expect(state.get('psygames_corsi_grid_level_nzt48'), '2');
-    expect(state.get('${corsiLayoutKey}_nzt48'), 'classic');
+    expect(state.get(SharedState.levelKey('corsi_grid', 'nzt48')), '2');
+    expect(state.get(SharedState.gamePreferenceKey('corsi_layout_v2')), 'classic');
     await tester.pumpWidget(const SizedBox()); await tester.pump();
     state = await SharedState.open();
     await boot(tester);
@@ -434,7 +434,7 @@ void main() {
   testWidgets('grid board and error review use the same positions on a narrow screen', (tester) async {
     tester.view.physicalSize = const Size(312, 680); tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({'${corsiLayoutKey}_nzt48': 'grid'});
+    SharedPreferences.setMockInitialValues({SharedState.gamePreferenceKey('corsi_layout_v2'): 'grid'});
     state = await SharedState.open(); await boot(tester);
     expect(tester.widget<CorsiBoardView>(find.byType(CorsiBoardView)).layout, CorsiLayout.grid);
     await tester.tap(find.text(L.t('start'))); await tester.pump();
@@ -461,7 +461,7 @@ void main() {
 
   testWidgets('grid keeps the reverse-order rule at level 10', (tester) async {
     SharedPreferences.setMockInitialValues({
-      '${corsiLayoutKey}_nzt48': 'grid',
+      SharedState.gamePreferenceKey('corsi_layout_v2'): 'grid',
       'psygames_corsi_grid_level_nzt48': '10',
       LevelRules.seenKey('corsi', 'reverse'): '1',
     });

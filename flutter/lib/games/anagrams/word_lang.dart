@@ -22,7 +22,7 @@ import 'ring.dart';
 /// Правило веба, по шагам:
 /// 1. Язык из шага зарядки (`targetLang` в адресе) сильнее хранилища и НЕ сохраняется.
 ///    Зарядка — гость: говорит, на чём играть сейчас.
-/// 2. Затем выбор человека — ключ `psygames_anagrams_wordlang_<профиль>`, общий с вебом.
+/// 2. Затем выбор человека — общий для всех профилей ключ `anagrams_wordlang`.
 /// 3. Затем язык интерфейса, если у игры есть на нём слова, иначе английский.
 /// Годность 1–3 проверяется по ИГРЕ (`wordLangsFor('anagrams')`), а не по режиму:
 /// корейский, выбранный в «Все слова», не должен сбрасываться, если зайти в классику.
@@ -58,8 +58,9 @@ List<String> anagramLangsOf(AnagramMode mode) => [
           l,
     ];
 
-/// Ключ выбора — `wordLangKey('anagrams', профиль)` веба: по игре И по профилю.
-String anagramWordLangKey(String profile) => 'psygames_anagrams_wordlang_$profile';
+/// Общий ключ выбора языка; смена профиля его не сбрасывает.
+String anagramWordLangKey(String profile) =>
+    SharedState.gamePreferenceKey('anagrams_wordlang');
 
 /// Manual choices from the mode home are committed only after play starts.
 class AnagramLanguageDraft {

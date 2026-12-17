@@ -73,7 +73,7 @@ void main() {
     bool start = true,
   }) async {
     SharedPreferences.setMockInitialValues({
-      if (level != 1) '${SharedState.prefix}mahjong_level_nzt48': '$level',
+      if (level != 1) '${SharedState.prefix}mahjong_level___shared__': '$level',
       // Со словарём каркас объявляет правило уровня карточкой поверх доски, и она
       // перехватила бы нажатия. Правила здесь не предмет пробы — помечены как показанные.
       for (final k in [
@@ -161,7 +161,7 @@ void main() {
     );
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
     expect(find.byKey(const Key('level-result-countdown')), findsOneWidget);
-    expect(state.get('psygames_mahjong_level_nzt48'), '2');
+    expect(state.get('psygames_mahjong_level___shared__'), '2');
   });
 
   testWidgets('🔴 занятую плитку снять нельзя — она остаётся на доске', (
@@ -262,7 +262,7 @@ void main() {
       expect(find.text(L.t('retry')), findsOneWidget);
       expect(strip, findsNothing);
       expect(
-        state.get('${SharedState.prefix}mahjong_level_nzt48'),
+        state.get('${SharedState.prefix}mahjong_level___shared__'),
         '29',
         reason: 'уровень не засчитан',
       );
@@ -281,7 +281,7 @@ void main() {
     );
   });
 
-  const resumeKey = 'psygames_resume_mahjong_nzt48';
+  const resumeKey = 'psygames_resume_mahjong___shared__';
   String webSave(Map<String, Object?> payload, {int version = 1}) =>
       jsonEncode({
         'v': version,
@@ -391,7 +391,7 @@ void main() {
       await open(
         t,
         level: 2,
-        saves: {resumeKey: snapshot, 'psygames_mahjong_stars_nzt48': '{"1":2}'},
+        saves: {resumeKey: snapshot, 'psygames_mahjong_stars___shared__': '{"1":2}'},
         start: false,
       );
       expect(find.text(L.t('exitConfirmStay')).hitTestable(), findsOneWidget);
@@ -411,8 +411,8 @@ void main() {
       expect(setupStart, findsOneWidget);
       expect(tilesOnScreen(t), isEmpty);
       expect(state.get(resumeKey), snapshot);
-      expect(state.get('psygames_mahjong_level_nzt48'), '2');
-      expect(state.get('psygames_mahjong_stars_nzt48'), '{"1":2}');
+      expect(state.get('psygames_mahjong_level___shared__'), '2');
+      expect(state.get('psygames_mahjong_stars___shared__'), '{"1":2}');
 
       await t.tap(setupStart);
       await t.pumpAndSettle();
@@ -425,7 +425,7 @@ void main() {
       );
       expect(backups, hasLength(1));
       expect(state.get(backups.single), snapshot);
-      expect(state.get('psygames_mahjong_level_nzt48'), '2');
+      expect(state.get('psygames_mahjong_level___shared__'), '2');
     },
   );
 
@@ -555,7 +555,7 @@ void main() {
   testWidgets(
     'снимок другого уровня восстанавливается без смены личного уровня',
     (t) async {
-      const levelKey = 'psygames_mahjong_level_nzt48';
+      const levelKey = 'psygames_mahjong_level___shared__';
       final snapshot = webSave({
         'level': 3,
         'matched': 1,
@@ -686,8 +686,8 @@ void main() {
     await open(t, saves: {resumeKey: snapshot});
     await removePair(t, [0, 1]);
     await t.pump();
-    expect(state.get('psygames_mahjong_level_nzt48'), isNull);
-    expect(state.get('psygames_mahjong_stars_nzt48'), isNull);
+    expect(state.get('psygames_mahjong_level___shared__'), isNull);
+    expect(state.get('psygames_mahjong_stars___shared__'), isNull);
     expect(state.get(resumeKey), isNull);
     expect(find.byKey(const Key('level-result-countdown')), findsNothing);
     expect(find.text(L.f('levelDone', {'n': '1'})), findsNothing);
@@ -715,15 +715,15 @@ void main() {
     await t.pump();
     expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
     expect(find.byKey(const Key('level-result-countdown')), findsNothing);
-    expect(state.get('psygames_mahjong_level_nzt48'), '2');
-    expect(state.get('psygames_mahjong_stars_nzt48'), '{"1":3}');
+    expect(state.get('psygames_mahjong_level___shared__'), '2');
+    expect(state.get('psygames_mahjong_stars___shared__'), '{"1":3}');
   });
 
   testWidgets(
     'исчерпанный тупик: одно поражение на попытку; уровень падает после пятого',
     (t) async {
-      const levelKey = 'psygames_mahjong_level_nzt48';
-      const bestKey = 'psygames_mahjong_best_nzt48';
+      const levelKey = 'psygames_mahjong_level___shared__';
+      const bestKey = 'psygames_mahjong_best___shared__';
       final reports = <Map<String, dynamic>>[];
       SessionReport.sink = (v) async =>
           reports.add(jsonDecode(v) as Map<String, dynamic>);

@@ -124,8 +124,8 @@ void main() {
     final result = tester.widget<Text>(find.byKey(const ValueKey('tol-result')));
     expect(result.data, contains('Партия взята'), reason: 'решено за минимум — партия берётся');
     expect(result.data, contains('5'), reason: 'и назван порог лишних ходов');
-    expect(state.get('psygames_tower_london_level_nzt48'), '2');
-    expect(state.get('psygames_tower_london_stars_nzt48'), '{"1":3}');
+    expect(state.get('psygames_tower_london_level___shared__'), '2');
+    expect(state.get('psygames_tower_london_stars___shared__'), '{"1":3}');
   });
 
   testWidgets('партия с разбором не объявляет победу и доступна для новой попытки', (tester) async {
@@ -134,8 +134,8 @@ void main() {
     await _solveRound(tester);
     final result = tester.widget<Text>(find.byKey(const ValueKey('tol-result')));
     expect(result.data, L.t('done'));
-    expect(state.get('psygames_tower_london_level_nzt48'), isNull);
-    expect(state.get('psygames_tower_london_stars_nzt48'), isNull);
+    expect(state.get('psygames_tower_london_level___shared__'), isNull);
+    expect(state.get('psygames_tower_london_stars___shared__'), isNull);
     expect(find.byKey(const Key('level-victory-overlay')), findsNothing);
     expect(find.byKey(const Key('level-advance-trail')), findsNothing);
     await tester.tap(find.byKey(const Key('level-result-next')));

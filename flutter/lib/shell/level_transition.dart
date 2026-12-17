@@ -142,6 +142,9 @@ enum TransitOutcome {
 
   /// Игры нет в этой сборке — ступень играется своей игрой.
   unavailable,
+
+  /// Игрок нажал «Пропустить» в адаптивной тропе.
+  skipped,
 }
 
 class LevelTransition {
@@ -171,6 +174,7 @@ class LevelTransition {
     required LadderTransit step,
     Widget Function(SharedState)? buildGuest,
     TrailGuestCredit? credit,
+    VoidCallback? skipAction,
   }) async {
     // A requested retry owns a fresh guest route and outcome token. It never
     // lets the previous attempt's delayed close pop the new round.
@@ -186,6 +190,7 @@ class LevelTransition {
         credit: credit,
         spokenAttempt: spokenAttempt,
         retry: retry,
+        skipAction: skipAction,
       );
       if (outcome != null) return outcome;
       retry = true;
@@ -203,6 +208,7 @@ class LevelTransition {
     TrailGuestCredit? credit,
     required Object spokenAttempt,
     required bool retry,
+    VoidCallback? skipAction,
   }) async {
     final build = buildGuest ?? resolve(step.game);
     if (build == null) return TransitOutcome.unavailable;
@@ -239,6 +245,7 @@ class LevelTransition {
     bool? passed;
     var lesson = false;
     var retryRequested = false;
+    var skipped = false;
     var returnedByShell = false;
     Timer? closeTimer;
     late final MaterialPageRoute<void> route;
@@ -268,6 +275,18 @@ class LevelTransition {
               handBack();
             };
           },
+          skip: skipAction == null
+              ? () => null
+              : () {
+                  if (!route.isActive || returnedByShell ||
+                      state.activeProfile != profile) {
+                    return null;
+                  }
+                  return () {
+                    skipped = true;
+                    handBack();
+                  };
+                },
           child: guest,
         );
       }
@@ -332,6 +351,7 @@ class LevelTransition {
     }
 
     if (state.activeProfile != profile) return TransitOutcome.left;
+    if (skipped) return TransitOutcome.skipped;
     final outcome = passed == null
         ? TransitOutcome.left
         : lesson

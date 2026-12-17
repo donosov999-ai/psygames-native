@@ -97,7 +97,7 @@ Future<void> recoverSudokuSupportWrites(SharedState state) async {
       final r = entry['record'] as Map;
       final profile = r['profile'] as String;
       final road = sudokuRoadOf(r['road'] as String)!;
-      final resumeKey = 'psygames_resume_sudoku_$profile';
+      final resumeKey = 'psygames_resume_sudoku_${SharedState.progressProfile(profile)}';
       final original = entry['resume'];
       final restart = entry['restart'] == true;
       final currentResume = state.get(resumeKey);
@@ -106,7 +106,7 @@ Future<void> recoverSudokuSupportWrites(SharedState state) async {
       }
       final levelKey = sudokuLevelKey(profile, road);
       final bestKey =
-          'psygames_sudoku_best_$profile${road == SudokuRoad.normal ? '' : '_${road.name}'}';
+          'psygames_sudoku_best_${SharedState.progressProfile(profile)}${road == SudokuRoad.normal ? '' : '_${road.name}'}';
       var reached = math.max(level(levelKey), r['target_level'] as int);
       for (final inherited in roadsHarderThan(road)) {
         reached = math.max(reached, level(sudokuLevelKey(profile, inherited)));

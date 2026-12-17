@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
 
-import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
 import '../cats/expert_boards.dart';
 import '../cats/ladder.dart';
@@ -388,5 +387,5 @@ class SudokuTrailSourceProgress {
   }
 
   String _starsKey(String profile, SudokuTrailBinding binding) =>
-      '${SharedState.prefix}${binding.progressId}_stars_$profile';
+      '${SharedState.prefix}${binding.progressId}_stars_${SharedState.progressProfile(profile)}';
 }

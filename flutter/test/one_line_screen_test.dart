@@ -78,7 +78,7 @@ void main() {
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget,
         reason: 'маршрут пройден по доске — экран обязан предложить следующий уровень');
     expect(find.text('${level.totalPasses}/${level.totalPasses}'), findsOneWidget);
-    expect(state.get('psygames_one_line_level_nzt48'), '2');
-    expect(state.get('psygames_one_line_stars_nzt48'), '{"1":3}');
+    expect(state.get('psygames_one_line_level___shared__'), '2');
+    expect(state.get('psygames_one_line_stars___shared__'), '{"1":3}');
   });
 }

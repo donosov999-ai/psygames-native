@@ -7,9 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const owner = '11111111-1111-4111-8111-111111111111';
 const issuer = 'https://iuvvheeocobhiothfgei.supabase.co/auth/v1';
-const levelKey = 'psygames_sudoku_level_women';
-const bestKey = 'psygames_sudoku_best_women';
-const resumeKey = 'psygames_resume_sudoku_women';
+const levelKey = 'psygames_sudoku_level___shared__';
+const bestKey = 'psygames_sudoku_best___shared__';
+const resumeKey = 'psygames_resume_sudoku___shared__';
 final journalKey =
     'psygames_cloud_support_journal_${base64Url.encode(utf8.encode('$issuer|$owner'))}';
 
@@ -145,11 +145,11 @@ void main() {
     },
   );
   test('inherited higher road is kept without changing its key', () async {
-    final s = await open(extra: {'psygames_sudoku_level_women_hard': '91'});
+    final s = await open(extra: {'psygames_sudoku_level___shared___hard': '91'});
     addTearDown(s.dispose);
     await recoverSudokuSupportWrites(s);
     expect(s.get(levelKey), '91');
-    expect(s.get('psygames_sudoku_level_women_hard'), '91');
+    expect(s.get('psygames_sudoku_level___shared___hard'), '91');
   });
   for (final bad in [
     'owner',

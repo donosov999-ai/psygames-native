@@ -1,0 +1,86 @@
+[
+  {
+    "title": "Объём памяти",
+    "hubRoute": "/games/span",
+    "trailRoute": "/games/span-trail",
+    "file": "covers/01-span-final.webp"
+  },
+  {
+    "title": "Мнемотехники",
+    "hubRoute": "/games/mnemonics-hub",
+    "trailRoute": "/games/mnemonics-trail",
+    "file": "covers/02-mnemonics-final.webp"
+  },
+  {
+    "title": "Шахматы",
+    "hubRoute": "/games/chess-hub",
+    "trailRoute": "/games/chess-trail",
+    "file": "covers/03-chess-final.webp"
+  },
+  {
+    "title": "Конфликт внимания",
+    "hubRoute": "/games/attention-conflict",
+    "trailRoute": "/games/attention-trail",
+    "file": "covers/04-conflict-final.webp"
+  },
+  {
+    "title": "Поиск глазами",
+    "hubRoute": "/games/search-hub",
+    "trailRoute": "/games/search-trail",
+    "file": "covers/05-search-final.webp"
+  },
+  {
+    "title": "Судоку и логика",
+    "hubRoute": "/games/sudoku-hub",
+    "trailRoute": "/games/sudoku",
+    "file": "covers/06-sudoku-final.webp"
+  },
+  {
+    "title": "Пространство",
+    "hubRoute": "/games/spatial-hub",
+    "trailRoute": "/games/spatial-trail",
+    "file": "covers/07-spatial-final.webp"
+  },
+  {
+    "title": "Сортировка",
+    "hubRoute": "/games/sorting-hub",
+    "trailRoute": "/games/sorting-trail",
+    "file": "covers/08-sorting-final.webp"
+  },
+  {
+    "title": "Расслабление",
+    "hubRoute": "/games/relaxation-hub",
+    "trailRoute": "/games/relaxation-trail",
+    "file": "covers/09-relaxation-final.webp"
+  },
+  {
+    "title": "Счёт",
+    "hubRoute": "/games/counting-hub",
+    "trailRoute": "/games/counting-trail",
+    "file": "covers/10-counting-final.webp"
+  },
+  {
+    "title": "Слова",
+    "hubRoute": "/games/words-hub",
+    "trailRoute": "/games/words-trail",
+    "file": "covers/11-words-final.webp"
+  },
+  {
+    "title": "Слух",
+    "hubRoute": "/games/hearing-hub",
+    "trailRoute": "/games/hearing-trail",
+    "file": "covers/12-hearing-final.webp"
+  },
+  {
+    "title": "Языки",
+    "hubRoute": "/games/languages-hub",
+    "trailRoute": "/games/languages-trail",
+    "file": "covers/13-languages-final.webp"
+  },
+  {
+    "title": "Мультитропа",
+    "hubRoute": null,
+    "trailRoute": "/games/unified-trail",
+    "file": "covers/14-multis-final.webp"
+  }
+]

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:psygames_flutter/games/corsi/screen.dart' show corsiLayoutKey;
 import 'package:psygames_flutter/shell/app_theme.dart';
 import 'package:psygames_flutter/shell/aurora_scope.dart';
 import 'package:psygames_flutter/shell/design_template.dart';
@@ -80,7 +79,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         uiTemplateKey: 'aurora_v1',
         'psygames_active_profile': 'nzt48',
-        if (gameId == 'corsi') '${corsiLayoutKey}_nzt48': 'classic',
+        if (gameId == 'corsi') SharedState.gamePreferenceKey('corsi_layout_v2'): 'classic',
         level: '3',
         stars: '{"1":3}',
       });

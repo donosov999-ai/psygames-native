@@ -105,8 +105,8 @@ void main() {
     expect(r['difficulty'], 'box');
     expect(r['mode'], '6cyc');
     expect(r['details'], {'technique': 'box', 'format': 'cycles', 'dur': 96, 'level': 1});
-    expect(state.get('psygames_breathing_level_nzt48'), '2', reason: 'счётчик подходов — тот же ключ, что у веба');
-    expect(jsonDecode(state.get('psygames_breathing_streak_nzt48')!), {'streak': 1, 'total': 1, 'last': '2026-09-30'});
+    expect(state.get('psygames_breathing_level___shared__'), '2', reason: 'счётчик подходов — тот же ключ, что у веба');
+    expect(jsonDecode(state.get('psygames_breathing_streak___shared__')!), {'streak': 1, 'total': 1, 'last': '2026-09-30'});
   });
 
   testWidgets('🔴 шаг зарядки ?tech=sigh&wu=1: сразу вздох, 6 циклов по 9 с', (tester) async {

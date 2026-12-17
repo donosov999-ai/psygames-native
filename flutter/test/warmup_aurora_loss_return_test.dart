@@ -139,7 +139,7 @@ void main() {
     expect(sound.played.last, BreathCue.win, reason: 'подход кончается звуком победы, а не тишиной');
     await tester.pump();
     expect(find.textContaining('🔥1'), findsOneWidget, reason: 'серия дней в итоге');
-    expect(jsonDecode(state.get('${SharedState.prefix}breathing_stars_${state.activeProfile}')!), {'1': 3});
+    expect(jsonDecode(state.get('${SharedState.prefix}breathing_stars___shared__')!), {'1': 3});
     final settings = find.byKey(const Key('level-result-settings'));
     await tester.ensureVisible(settings);
     await tester.tap(settings);
@@ -149,7 +149,7 @@ void main() {
 
   testWidgets('гимнастика: тропинка 15 узлов — пройденные открыты, дальше замок; итог со звёздами', (tester) async {
     SharedPreferences.setMockInitialValues({
-      'flutter.psygames_eye_gym_level_${'nzt48'}': '2',
+      'psygames_eye_gym_level___shared__': '2',
     });
     state = await SharedState.open();
     await open(tester, PauseFlavor.eyeGym);

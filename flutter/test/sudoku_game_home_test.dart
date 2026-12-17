@@ -24,9 +24,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   const profile = 'nzt48';
   const homeKey = Key('game-start');
-  const step = 'psygames_sudoku_towers_step_$profile';
-  const stars = 'psygames_sudoku_towers_stars_$profile';
-  const resume = 'psygames_resume_sudoku_towers_$profile';
+  const step = 'psygames_sudoku_towers_step___shared__';
+  const stars = 'psygames_sudoku_towers_stars___shared__';
+  const resume = 'psygames_resume_sudoku_towers___shared__';
 
   setUpAll(() => L.load('ru'));
   setUp(() {
@@ -79,17 +79,17 @@ void main() {
 
   testWidgets('Sudoku trail card ignores a saved pilot selection, not pilot progress', (t) async {
     const route = '/games/sudoku';
-    const ladderKey = 'psygames_sudoku_level_$profile';
-    const starsKey = 'psygames_sudoku_stars_$profile';
-    const resumeKey = 'psygames_resume_sudoku_$profile';
+    const ladderKey = 'psygames_sudoku_level___shared__';
+    const starsKey = 'psygames_sudoku_stars___shared__';
+    const resumeKey = 'psygames_resume_sudoku___shared__';
     final pilot = AdaptiveState(adaptiveWins: 1, skillRating: 1540).encode();
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': profile,
       ladderKey: '5',
       starsKey: '{"4":2}',
-      'psygames_sudoku_adaptive_on_$profile': '1',
-      'psygames_sudoku_adaptive_pilot_$profile': '1',
-      'psygames_sudoku_adaptive_$profile': pilot,
+      'psygames_sudoku_adaptive_on___shared__': '1',
+      'psygames_sudoku_adaptive_pilot___shared__': '1',
+      'psygames_sudoku_adaptive___shared__': pilot,
     });
     final state = await SharedState.open();
     final generator = GeneratorStore(state);
@@ -165,9 +165,9 @@ void main() {
       (t) async {
         const hub = '/games/sudoku-hub';
         const route = '/games/sudoku';
-        const levelKey = 'psygames_sudoku_level_$profile';
-        const starsKey = 'psygames_sudoku_stars_$profile';
-        const classic = 'psygames_sudoku_classic_step_$profile';
+        const levelKey = 'psygames_sudoku_level___shared__';
+        const starsKey = 'psygames_sudoku_stars___shared__';
+        const classic = 'psygames_sudoku_classic_step___shared__';
         final first = returning ? 5 : 1;
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': profile,
@@ -318,7 +318,7 @@ void main() {
     testWidgets('$url: manual native route opens the common home', (t) async {
       final state = await SharedState.open();
       if (url == '/games/cats') {
-        await state.set('psygames_cats_level_$profile', '2');
+        await state.set('psygames_cats_level___shared__', '2');
       }
       final before = state.snapshot();
       final start = url == '/games/cats'
@@ -371,9 +371,9 @@ void main() {
     });
     final state = await SharedState.open();
     const url = '/games/sudoku?mode=towers';
-    const growthStep = 'psygames_sudoku_towers_growth_step_$profile';
-    const growthStars = 'psygames_sudoku_towers_growth_stars_$profile';
-    const growthSave = 'psygames_resume_sudoku_towers_growth_$profile';
+    const growthStep = 'psygames_sudoku_towers_growth_step___shared__';
+    const growthStars = 'psygames_sudoku_towers_growth_stars___shared__';
+    const growthSave = 'psygames_resume_sudoku_towers_growth___shared__';
     await open(t, state, url, find.byKey(homeKey));
     await waitFor(t, find.byKey(const Key('setup-towers-growth')));
     expect(t.widget<ChoiceChip>(find.byKey(const Key('setup-towers-growth'))).selected, isTrue);
@@ -431,8 +431,7 @@ void main() {
   ]) {
     testWidgets('$mode size ladder loads and saves each board shape 4–9', (t) async {
       final state = await SharedState.open();
-      const profile = 'nzt48';
-      final progressKey = 'psygames_sudoku_${mode}_growth_step_$profile';
+      final progressKey = 'psygames_sudoku_${mode}_growth_step___shared__';
       final slot = ResumeStore(state, 'sudoku_${mode}_growth', sudokuResumeVersion);
       final url = '/games/sudoku?mode=$alias';
       for (var size = 4; size <= 9; size++) {
@@ -515,8 +514,8 @@ void main() {
       (t) async {
     final state = await SharedState.open();
     const level = 5;
-    const key = 'psygames_resume_sudoku_$profile';
-    await state.set('psygames_sudoku_level_$profile', '$level');
+    const key = 'psygames_resume_sudoku___shared__';
+    await state.set('psygames_sudoku_level___shared__', '$level');
     final levels = (await t.runAsync(SudokuLevels.load))!;
     final board = levels.boardFor(level, seed: 104)!;
     final grid = [for (final row in board.puzzle) [...row]];
@@ -655,7 +654,7 @@ void main() {
       expect(confirmed?.unlock, (from: 1, to: 2, stars: 3));
       expect(state.get(step), '2');
       expect(jsonDecode(state.get(stars)!), {'1': 3});
-      expect(state.get('psygames_sudoku_level_$profile'), isNull);
+      expect(state.get('psygames_sudoku_level___shared__'), isNull);
       final victory = find.byKey(const Key('level-victory-overlay'));
       await t.pump(VictoryTrailTiming.celebration + const Duration(milliseconds: 1));
       await t.pump();
@@ -678,7 +677,7 @@ void main() {
   testWidgets(
     'free settings are draft until Start and have no progression map',
     (t) async {
-      const selected = 'psygames_sudoku_free_step_$profile';
+      const selected = 'psygames_sudoku_free_step___shared__';
       final state = await SharedState.open();
       await open(t, state, '/games/sudoku?mode=free', find.byKey(homeKey));
       await tap(t, const Key('setup-free-4'));
@@ -693,8 +692,8 @@ void main() {
     'classic Sudoku can resume separate unfinished boards after changing roads',
     (t) async {
       const url = '/games/sudoku';
-      const legacy = 'psygames_resume_sudoku_$profile';
-      const easy = 'psygames_resume_sudoku_road_easy_$profile';
+      const legacy = 'psygames_resume_sudoku___shared__';
+      const easy = 'psygames_resume_sudoku_road_easy___shared__';
       final state = await SharedState.open();
       await open(t, state, url, find.byKey(homeKey));
       await tap(t, homeKey);
@@ -716,7 +715,7 @@ void main() {
       await open(t, state, url, find.byKey(homeKey));
       await tap(t, const Key('setup-road-easy'));
       expect(find.byKey(const Key('sudoku-sample-preview')), findsOneWidget);
-      expect(state.get('psygames_sudoku_road_$profile'), isNull);
+      expect(state.get('psygames_sudoku_road___shared__'), isNull);
       await tap(t, homeKey);
       await waitFor(t, board);
       expect(state.get(easy), isNotNull);

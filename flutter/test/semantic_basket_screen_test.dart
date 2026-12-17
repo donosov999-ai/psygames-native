@@ -479,7 +479,7 @@ void main() {
   testWidgets('a workout with no mode starts baskets and preserves the personal choice', (
     t,
   ) async {
-    const key = 'psygames_semantic_sort_mode_nzt48';
+    final key = SharedState.gamePreferenceKey('semantic_sort_mode');
     await state.set(key, 'single');
     GamePreset.set({
       'wu': '1',

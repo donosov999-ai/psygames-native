@@ -193,7 +193,7 @@ class _MahjongScreenState extends State<MahjongScreen>
   }
 
   String get _resumeKey =>
-      '${SharedState.prefix}resume_mahjong_${widget.state.activeProfile}';
+      '${SharedState.prefix}resume_mahjong_${SharedState.progressProfile(widget.state.activeProfile)}';
 
   Future<void> _readSetupSnapshot() async {
     final raw = widget.state.get(_resumeKey);

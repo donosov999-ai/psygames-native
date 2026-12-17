@@ -39,7 +39,7 @@ void main() {
   Future<void> open(WidgetTester tester, {int level = 1, String seed = 'тень', int seconds = 60}) async {
     SharedPreferences.setMockInitialValues({
       '${SharedState.prefix}active_profile': profile,
-      if (level != 1) '${SharedState.prefix}math_sprint_level_$profile': '$level',
+      if (level != 1) '${SharedState.prefix}math_sprint_level___shared__': '$level',
     });
     state = await SharedState.open();
     await tester.pumpWidget(MaterialApp(
@@ -118,7 +118,7 @@ void main() {
     expect(s.recentOutcomes, [Outcome.passed.name]);
     expect(s.adaptiveWins, 1, reason: 'победа — в счётчик генератора');
     expect(s.templateGames['math_sprint:plus-minus-1'], 1);
-    expect(state.get('${SharedState.prefix}math_sprint_level_$profile'), '2',
+    expect(state.get('${SharedState.prefix}math_sprint_level___shared__'), '2',
         reason: 'уровень двигает лестница, как прежде');
     // ИЗОЛЯЦИЯ: из ключей генератора записаны только состояние и журнал тени — пилот не включён.
     final prefs = await SharedPreferences.getInstance();
@@ -159,7 +159,7 @@ void main() {
     expect(s.recentOutcomes, [Outcome.failed.name]);
     expect(s.adaptiveWins, 0);
     expect(s.skillRating, lessThan(1200), reason: 'провал опускает рейтинг игрока');
-    expect(state.get('${SharedState.prefix}math_sprint_level_$profile') ?? '1', '1');
+    expect(state.get('${SharedState.prefix}math_sprint_level___shared__') ?? '1', '1');
   });
 
   testWidgets('🔴 разбор в партии — исход «с подсказкой»: рейтинг не растёт', (tester) async {

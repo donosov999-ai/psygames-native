@@ -16,6 +16,13 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.2] — 2026-12-17
+
+- Levels, stars, records and unfinished games now stay with you when you switch profiles. Existing progress is merged using your best results.
+- The new unified trail on Home brings games from every hub together. Favorites remember the current game setup.
+- Hub trails have new covers and a working Skip button in Aurora; favorite games show readable names.
+- All profiles share the same game layouts and defaults, including Word Sorting baskets and the 3×3 Corsi grid.
+
 ## [2.75.1] — 2026-12-16
 
 - All 13 hub trails let you choose which games to play and how often to switch, without moving your current challenge.

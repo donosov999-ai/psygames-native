@@ -38,8 +38,8 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': profile,
-      'psygames_goods_sort_level_$profile': '$best',
-      'psygames_goods_sort_best_$profile': '$best',
+      'psygames_goods_sort_level___shared__': '$best',
+      'psygames_goods_sort_best___shared__': '$best',
     });
     return SharedState.open();
   }
@@ -201,6 +201,6 @@ void main() {
     expect(items.where((t) => !food.pool.contains(t)), isEmpty,
         reason: 'на доске товары вне набора «Еда» — лестница осталась прежней');
     // И выбор запомнен: следующий заход откроет игру этим набором.
-    expect(state.get('psygames_goods_sort_set_nzt48'), 'food');
+    expect(state.get('psygames_goods_sort_set___shared__'), 'food');
   });
 }

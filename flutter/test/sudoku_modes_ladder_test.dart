@@ -18,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// на лестнице её ещё нет) показывается полем режимов с подсказками; классика — общим полем.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const key = 'psygames_resume_sudoku_nzt48';
+  const key = 'psygames_resume_sudoku___shared__';
   late SharedState state;
 
   final data = jsonDecode(File('test/fixtures/sudoku-rules-reference.json').readAsStringSync()) as Map<String, Object?>;
@@ -48,7 +48,7 @@ void main() {
 
   for (final variant in ['towers', 'unequal']) {
     testWidgets('🔴 $variant на лестнице — поле режимов с подсказками, а не общее поле', (tester) async {
-      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level_nzt48': '5'});
+      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level___shared__': '5'});
       await tester.runAsync(() async => state = await SharedState.open());
       await mount(tester);
       expect(find.byType(ModeBoard), findsNothing, reason: 'классика — общим полем');

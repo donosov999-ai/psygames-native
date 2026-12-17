@@ -128,7 +128,6 @@ void main() {
         await tester.tap(find.byKey(ValueKey('mt-card-$i')));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('mt-check')));
       await settle(tester);
       expect(find.byKey(const Key('level-result-next')), findsOneWidget, reason: 'итог — общий каркаса');
       expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget);
@@ -148,8 +147,6 @@ void main() {
       final round = TraitRound.deal(1, Random(5));
       final wrong = [for (var i = 0; i < round.cards.length; i++) if (!round.target.contains(i)) i].first;
       await tester.tap(find.byKey(ValueKey('mt-card-$wrong')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('mt-check')));
       await settle(tester);
       expect(reports.length, 1, reason: 'проигрыш — тоже партия');
       final d = reports.single['details'] as Map<String, dynamic>;
@@ -198,7 +195,7 @@ void main() {
       await start(tester);
       await tester.pump(const Duration(seconds: 60));
       expect(reports, isEmpty);
-      expect(find.byKey(const ValueKey('mt-check')), findsOneWidget);
+      expect(find.byKey(const ValueKey('mt-check')), findsNothing);
     });
 
     testWidgets('🔴 два признака (L8) и «но не» (L16): вывеска называет оба, победа — точным набором', (tester) async {
@@ -214,7 +211,6 @@ void main() {
           await tester.tap(find.byKey(ValueKey('mt-card-$i')));
           await tester.pump();
         }
-        await tester.tap(find.byKey(const ValueKey('mt-check')));
         await settle(tester);
         expect(find.text(L.t('levelDone').replaceAll('{n}', '$level')), findsOneWidget,
             reason: 'L$level: точный набор не засчитан');

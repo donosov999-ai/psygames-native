@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/authored_trails/registry.dart';
 import 'package:psygames_flutter/games/authored_trails/existing_cards.dart';
 import 'package:psygames_flutter/games/attention_trail/screen.dart';
+import 'package:psygames_flutter/games/chess_common/board_frame.dart';
 import 'package:psygames_flutter/games/chess_common/trail_tape.dart';
 import 'package:psygames_flutter/games/counter/screen.dart';
 import 'package:psygames_flutter/games/find_move/corpus.dart';
@@ -92,8 +93,9 @@ void main() {
     });
   });
 
-  test('all eight maps load with the expected sizes and unique IDs', () async {
-    for (final (i, trail) in HubTrailKind.values.indexed) {
+  test('all eight authored maps load with the expected sizes and unique IDs', () async {
+    final authored = HubTrailKind.values.where((t) => t != HubTrailKind.unified).toList();
+    for (final (i, trail) in authored.indexed) {
       final steps = await trail.load();
       expect(steps, hasLength([171, 311, 179, 570, 67, 91, 17, 117][i]));
       expect(steps.map((s) => s.id).toSet(), hasLength(steps.length));
@@ -848,5 +850,68 @@ void main() {
     expect(stars.keys, ['counter/intro-two']);
     expect(state.get('psygames_counter_level_nzt48'), '12');
     expect(state.get('psygames_counter_stars_nzt48'), '{"11":3}');
+  });
+
+  testWidgets('Aurora trail uses the workout skip control', (tester) async {
+    SharedPreferences.setMockInitialValues({'psygames_active_profile': 'aurora'});
+    final state = await SharedState.open();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: applyUiTemplate(
+        classicShellTheme(Brightness.light),
+        UiTemplate.aurora,
+      ),
+      home: HubTrailKind.search.screen(state),
+    ));
+    final map = find.byType(LevelSetupTrail);
+    await tester.runAsync(() async {
+      for (var i = 0; i < 100 && map.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        await tester.pump(const Duration(milliseconds: 35));
+      }
+    });
+    await tester.pumpAndSettle();
+    final skip = find.byKey(const Key('warmup-skip-step'));
+    expect(skip, findsOneWidget);
+    await tester.tap(skip);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Chess trail centers the board inside its preview', (tester) async {
+    SharedPreferences.setMockInitialValues({'psygames_active_profile': 'aurora'});
+    final state = await SharedState.open();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 930);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: applyUiTemplate(
+        classicShellTheme(Brightness.light),
+        UiTemplate.aurora,
+      ),
+      home: HubTrailKind.chess.screen(state),
+    ));
+    final board = find.byType(ChessBoardFrame);
+    await tester.runAsync(() async {
+      for (var i = 0; i < 100 && board.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        await tester.pump(const Duration(milliseconds: 35));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(board, findsOneWidget);
+    final preview = find.byType(GameSetupPreview);
+    expect(preview, findsOneWidget);
+    final left = tester.getCenter(find.byKey(const Key('sml-0'))).dx;
+    final right = tester.getCenter(find.byKey(const Key('sml-7'))).dx;
+    expect(
+      (left + right) / 2,
+      moreOrLessEquals(
+        tester.getCenter(preview).dx + ChessBoardFrame.labels / 2,
+        epsilon: 0.5,
+      ),
+    );
   });
 }

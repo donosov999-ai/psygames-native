@@ -52,13 +52,14 @@ void main() {
     // мутацией — убрал выход, проба осталась зелёной. Поэтому проба утверждает
     // ровно то, что верно: маршрут не превращается в запись хранилища, каким бы
     // путём он ни шёл.
+    final before = state.snapshot();
     for (final msg in [
       '{"op":"route","url":"http://x/games/sudoku"}',
       '{"op":"route","url":"http://x/games/sudoku","key":"psygames_x","value":"1"}',
     ]) {
       expect(await state.applyFromWeb(msg), isFalse, reason: msg);
     }
-    expect(state.snapshot(), isEmpty);
+    expect(state.snapshot(), before);
   });
 
   test('обычная запись хранилища по-прежнему доезжает', () async {

@@ -76,8 +76,8 @@ void main() {
       const level = 4;
       const route = '/games/bart';
       const profile = 'bart-trail';
-      const personal = 'psygames_bart_level_$profile';
-      const host = 'psygames_attention_trail_level_$profile';
+      const personal = 'psygames_bart_level___shared__';
+      const host = 'psygames_attention_trail_level___shared__';
       GamePreset.clear();
       LevelRules.debugSetTable({});
       final oldDelay = LevelTransition.closeDelay;

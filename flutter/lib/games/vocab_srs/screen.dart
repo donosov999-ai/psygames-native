@@ -136,7 +136,7 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   late final Map<String, String> _preset;
   late final bool _autostart;
   late final _homeModeKey =
-      'psygames_vocab_srs_home_mode_${widget.state.activeProfile}';
+      SharedState.gamePreferenceKey('vocab_srs_home_mode');
   late bool _showLevels = _preset.isEmpty &&
       widget.state.get(_homeModeKey) == 'levels';
   late final bool _temporarySettings;
@@ -248,8 +248,8 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
   @override
   void initState() {
     super.initState();
-    // Local UI preferences, not part of the WebView/cloud progress snapshot.
-    _settingsKey = 'device_vocab_srs_settings_${widget.state.activeProfile}';
+    // Shared across profiles and included in the ordinary application snapshot.
+    _settingsKey = SharedState.gamePreferenceKey('vocab_srs_settings');
     _preset = GamePreset.params;
     _autostart = GamePreset.autostart;
     _temporarySettings =
@@ -323,6 +323,10 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
         'typing' => VocabDirection.typing,
         _ => VocabDirection.recognize,
       };
+      // Билингво работает только в режиме узнавания: на экране оба иностранных
+      // слова, ответ — на родном. Другие направления при двух языках сразу
+      // не показывают пару и путают пользователя (№447).
+      if (_bilingual) _direction = VocabDirection.recognize;
       final second = _preset['lang2'] ?? saved['lang2'];
       _wantedSecond = second is String && _langs.contains(second)
           ? second
@@ -1490,8 +1494,10 @@ class _VocabSrsScreenState extends State<VocabSrsScreen> {
                 _changeSettings(() => _direction = d, affectsBank: true),
             onBilingual: _second == null
                 ? null
-                : (v) =>
-                      _changeSettings(() => _bilingual = v, affectsBank: true),
+                : (v) => _changeSettings(() {
+                      _bilingual = v;
+                      if (v) _direction = VocabDirection.recognize;
+                    }, affectsBank: true),
             onSecond: (l) =>
                 _changeSettings(() => _wantedSecond = l, affectsBank: true),
             onAutoPronounce: (v) => _changeSettings(() => _autoPronounce = v),
@@ -1746,31 +1752,40 @@ class _Config extends StatelessWidget {
             ),
             const SizedBox(height: 16),
           ],
-          Text(L.t('srsDirection')),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                key: const Key('vocab-dir-recognize'),
-                label: Text(L.t('srsRecognize')),
-                selected: direction == VocabDirection.recognize,
-                onSelected: (_) => onDirection(VocabDirection.recognize),
-              ),
-              ChoiceChip(
-                key: const Key('vocab-dir-recall'),
-                label: Text(L.t('srsRecall')),
-                selected: direction == VocabDirection.recall,
-                onSelected: (_) => onDirection(VocabDirection.recall),
-              ),
-              ChoiceChip(
-                key: const Key('vocab-dir-typing'),
-                label: Text(L.t('srsTyping')),
-                selected: direction == VocabDirection.typing,
-                onSelected: (_) => onDirection(VocabDirection.typing),
-              ),
-            ],
-          ),
+          if (bilingual) ...[
+            Text(L.t('srsDirection')),
+            const SizedBox(height: 6),
+            Text(
+              L.t('srsRecognize'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ] else ...[
+            Text(L.t('srsDirection')),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  key: const Key('vocab-dir-recognize'),
+                  label: Text(L.t('srsRecognize')),
+                  selected: direction == VocabDirection.recognize,
+                  onSelected: (_) => onDirection(VocabDirection.recognize),
+                ),
+                ChoiceChip(
+                  key: const Key('vocab-dir-recall'),
+                  label: Text(L.t('srsRecall')),
+                  selected: direction == VocabDirection.recall,
+                  onSelected: (_) => onDirection(VocabDirection.recall),
+                ),
+                ChoiceChip(
+                  key: const Key('vocab-dir-typing'),
+                  label: Text(L.t('srsTyping')),
+                  selected: direction == VocabDirection.typing,
+                  onSelected: (_) => onDirection(VocabDirection.typing),
+                ),
+              ],
+            ),
+          ],
           if (learningStatus != null)
             Text(
               L.t('pgStudyToMasterAWordType'),

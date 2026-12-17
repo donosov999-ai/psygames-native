@@ -149,6 +149,7 @@ class HubCard {
     required this.descKey,
     required this.type,
     this.levelKey,
+    this.coverAsset,
   });
 
   factory HubCard.fromJson(Map<String, dynamic> j) => HubCard(
@@ -158,6 +159,7 @@ class HubCard {
     descKey: j['descKey'] as String? ?? '',
     type: j['type'] as String?,
     levelKey: j['levelKey'] as String?,
+    coverAsset: j['coverAsset'] as String?,
   );
 
   final String route;
@@ -176,9 +178,42 @@ class HubCard {
   /// Пусто — ключ берётся из адреса; расходятся три карточки из 113
   /// (замер 23.09.2026, см. `_boot`).
   final String? levelKey;
+  final String? coverAsset;
 
   String get name => nameKey.isEmpty ? route : L.t(nameKey);
   String get desc => descKey.isEmpty ? '' : L.t(descKey);
+}
+
+const _trailCoverAssets = <String, String>{
+  '/games/span-trail': '01-span-final.webp',
+  '/games/mnemonics-trail': '02-mnemonics-final.webp',
+  '/games/chess-trail': '03-chess-final.webp',
+  '/games/attention-trail': '04-conflict-final.webp',
+  '/games/search-trail': '05-search-final.webp',
+  '/games/sudoku': '06-sudoku-final.webp',
+  '/games/spatial-trail': '07-spatial-final.webp',
+  '/games/sorting-trail': '08-sorting-final.webp',
+  '/games/relaxation-trail': '09-relaxation-final.webp',
+  '/games/counting-trail': '10-counting-final.webp',
+  '/games/words-trail': '11-words-final.webp',
+  '/games/hearing-trail': '12-hearing-final.webp',
+  '/games/languages-trail': '13-languages-final.webp',
+  '/games/unified-trail': '14-multis-final.webp',
+};
+
+HubCard _withTrailCover(HubCard card) {
+  if (card.coverAsset != null) return card;
+  final file = _trailCoverAssets[card.route];
+  if (file == null) return card;
+  return HubCard(
+    route: card.route,
+    icon: card.icon,
+    nameKey: card.nameKey,
+    descKey: card.descKey,
+    type: card.type,
+    levelKey: card.levelKey,
+    coverAsset: 'assets/trail_covers/$file',
+  );
 }
 
 /// Значки карточек: имя из веб-реестра (Ionicons) → ближайший значок Material.
@@ -326,7 +361,7 @@ class HubCardRoster {
     final overrides = {for (final card in additional) card.route: card};
     return (
       cards: [
-        ?pinned,
+        if (pinned != null) _withTrailCover(pinned),
         ...overrides.values.where((card) => card.route != pinned?.route),
         for (final card in _visibleFor(base.cards, bundle))
           if (card.route != pinned?.route && !overrides.containsKey(card.route))
@@ -939,9 +974,9 @@ class _HubScreenState extends State<HubScreen> {
           widget.state.get(regularAfterIntroKey(widget.state, intro.$2)) != '1' &&
           (intro.$2 != 'sudoku_classic' ||
               (widget.state.get(regularAfterIntroKey(widget.state, 'sudoku')) != '1' &&
-               widget.state.get('${SharedState.prefix}sudoku_classic_step_$profile') == null)) &&
-          widget.state.get('${SharedState.prefix}${intro.$2}_level_$profile') == null &&
-          widget.state.get('${SharedState.prefix}resume_${intro.$2}_$profile') == null;
+               widget.state.get('${SharedState.prefix}sudoku_classic_step_${SharedState.progressProfile(profile)}') == null)) &&
+          widget.state.get(SharedState.levelKey(intro.$2, profile)) == null &&
+          widget.state.get('${SharedState.prefix}resume_${intro.$2}_${SharedState.progressProfile(profile)}') == null;
       final defaultRoute = fresh && group.any((mode) => mode.route == intro.$1)
           ? intro.$1 : c.route;
       final matched =
@@ -1158,7 +1193,7 @@ class _HubScreenState extends State<HubScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final file = hubIconFile(_icons, c);
-    final artwork = HubArt.resolve(_hubArt, c.route, theme.brightness);
+    final artwork = c.coverAsset ?? HubArt.resolve(_hubArt, c.route, theme.brightness);
     final modes = _modeNames(c);
     final group = _groupMembers.containsKey(c.route);
     final level = '${L.t('unitLevelShort')} ${_levels[c.route] ?? 1}';

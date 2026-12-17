@@ -103,7 +103,7 @@ void main() {
     await _boot(tester, state);
     expect(strip, findsNothing, reason: 'initial levels are untimed');
     await tester.pumpWidget(const SizedBox.shrink());
-    await state.set('psygames_anagrams_level_nzt48', '7');
+    await state.set(SharedState.levelKey('anagrams', 'nzt48'), '7');
     await _boot(tester, state, start: false);
     expect(strip, findsNothing);
     await _startBoard(tester);
@@ -201,13 +201,13 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.text(L.f('levelDone', {'n': '1'})), findsOneWidget);
-    expect(state.get('psygames_anagrams_level_nzt48'), '2');
+    expect(state.get(SharedState.levelKey('anagrams', 'nzt48')), '2');
     final next = find.byKey(const Key('level-result-next'));
     await tester.tap(next);
     await tester.tap(next);
     await tester.pumpAndSettle();
     expect(find.byType(AnagramBoard), findsOneWidget);
-    expect(state.get('psygames_anagrams_level_nzt48'), '2');
+    expect(state.get(SharedState.levelKey('anagrams', 'nzt48')), '2');
   });
 
   testWidgets('🔴 «Сбросить» снимает набранное, а «Проверить» не принимает мусор', (tester) async {
@@ -333,7 +333,7 @@ void main() {
   });
 
   testWidgets('🔴 с четвёртого уровня разбора нет: приёмы уже названы', (tester) async {
-    await state.set('psygames_anagrams_level_nzt48', '4');
+    await state.set(SharedState.levelKey('anagrams', 'nzt48'), '4');
     await _boot(tester, state);
     expect(find.byKey(const Key('game-lesson')), findsNothing,
         reason: 'правило перенесено дословно: разбор до третьего уровня включительно');

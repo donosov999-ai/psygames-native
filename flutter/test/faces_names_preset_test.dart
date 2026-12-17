@@ -26,7 +26,7 @@ void main() {
   Future<int> roundLevel(WidgetTester tester, {required int personal}) async {
     SharedPreferences.setMockInitialValues({});
     final state = await SharedState.open();
-    if (personal > 1) await state.set('psygames_faces_names_level_nzt48', '$personal');
+    if (personal > 1) await state.set('psygames_faces_names_level___shared__', '$personal');
     await tester.pumpWidget(MaterialApp(
       home: FacesNamesScreen(key: ValueKey('p$personal'), state: state, library: lib),
     ));

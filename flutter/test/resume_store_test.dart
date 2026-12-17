@@ -23,13 +23,13 @@ void main() {
 
   test('🔴 ключ ровно такой же, как у веб-версии', () async {
     await store().save({'board': '123'});
-    expect(state.get('psygames_resume_sudoku_free'), isNotNull,
+    expect(state.get('psygames_resume_sudoku___shared__'), isNotNull,
         reason: 'веб пишет psygames_resume_<игра>_<профиль> — расходиться нельзя');
   });
 
   test('🔴 конверт тот же: v, savedAt, state', () async {
     await store(v: 3).save({'board': '123'});
-    final env = jsonDecode(state.get('psygames_resume_sudoku_free')!) as Map<String, dynamic>;
+    final env = jsonDecode(state.get('psygames_resume_sudoku___shared__')!) as Map<String, dynamic>;
     expect(env.keys.toSet(), {'v', 'savedAt', 'state'});
     expect(env['v'], 3);
     expect(env['savedAt'], isA<int>());
@@ -42,7 +42,7 @@ void main() {
   });
 
   test('превью не трогает ни действующий, ни просроченный, ни битый снимок', () async {
-    const key = 'psygames_resume_sudoku_free';
+    const key = 'psygames_resume_sudoku___shared__';
     await store().save({'board': '123'});
     final before = state.get(key)!;
     expect(store().peek(), {'board': '123'});
@@ -61,34 +61,32 @@ void main() {
     await store(v: 1).save({'board': '123'});
     expect(await store(v: 2).load(), isNull,
         reason: 'старая запись новым кодом дала бы доску, которой не бывает');
-    expect(state.get('psygames_resume_sudoku_free'), isNull, reason: 'и не висит вечно');
+    expect(state.get('psygames_resume_sudoku___shared__'), isNull, reason: 'и не висит вечно');
   });
 
   test('🔴 просроченная партия не воскресает — срок тот же, что у веба', () async {
     final old = DateTime.now().millisecondsSinceEpoch - ResumeStore.maxAge.inMilliseconds - 1;
-    await state.set('psygames_resume_sudoku_free',
+    await state.set('psygames_resume_sudoku___shared__',
         jsonEncode({'v': 1, 'savedAt': old, 'state': {'board': '1'}}));
     expect(await store().load(), isNull);
-    expect(state.get('psygames_resume_sudoku_free'), isNull);
+    expect(state.get('psygames_resume_sudoku___shared__'), isNull);
   });
 
   test('битая запись не роняет экран и не остаётся мусором', () async {
-    await state.set('psygames_resume_sudoku_free', 'не json вовсе');
+    await state.set('psygames_resume_sudoku___shared__', 'не json вовсе');
     expect(await store().load(), isNull);
-    expect(state.get('psygames_resume_sudoku_free'), isNull);
+    expect(state.get('psygames_resume_sudoku___shared__'), isNull);
   });
 
   test('пустое состояние не пишется — иначе «есть что продолжить», а нечего', () async {
     await store().save({});
-    expect(state.get('psygames_resume_sudoku_free'), isNull);
+    expect(state.get('psygames_resume_sudoku___shared__'), isNull);
   });
 
-  test('🔴 партия принадлежит ПРОФИЛЮ: у другого профиля её нет', () async {
+  test('🔴 партия общая: другой профиль видит ту же незаконченную доску', () async {
     await store().save({'board': '123'});
-    SharedPreferences.setMockInitialValues({'psygames_active_profile': 'nzt48'});
-    final other = await SharedState.open();
-    expect(await ResumeStore(other, 'sudoku', 1).load(), isNull,
-        reason: 'иначе доска одного человека открылась бы у другого');
+    await state.set('psygames_active_profile', 'nzt48');
+    expect(await ResumeStore(state, 'sudoku', 1).load(), {'board': '123'});
   });
 
   test('доиграл — записи нет', () async {

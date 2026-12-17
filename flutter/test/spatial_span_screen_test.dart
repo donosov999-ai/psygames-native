@@ -180,7 +180,7 @@ void main() {
     await playPassedRound(tester);
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'партия кончилась');
     expect(find.byKey(const Key('practice-run-spent')), findsOneWidget);
-    expect(state.get('psygames_spatial_span_level_nzt48'), anyOf(isNull, '1'), reason: 'уровень не поднят');
+    expect(state.get('psygames_spatial_span_level___shared__'), anyOf(isNull, '1'), reason: 'уровень не поднят');
     expect(AbilityWallet(state).count('practice_run'), 1);
   });
 
@@ -188,7 +188,7 @@ void main() {
     await reboot(tester, {AbilityWallet.key: wallet});
     await playPassedRound(tester);
     expect(find.byKey(const Key('practice-run-spent')), findsNothing);
-    expect(state.get('psygames_spatial_span_level_nzt48'), '2', reason: 'уровень взят');
+    expect(state.get('psygames_spatial_span_level___shared__'), '2', reason: 'уровень взят');
     expect(AbilityWallet(state).count('practice_run'), 2);
   });
 

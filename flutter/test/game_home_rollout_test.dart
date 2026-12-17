@@ -32,11 +32,11 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'nzt48',
-      'psygames_puzzles_same_game_level_nzt48': '3',
-      'psygames_puzzles_same game_level_nzt48': '4',
-      'psygames_water_sort_level_nzt48': '2',
-      'psygames_dots_connect_level_nzt48': '7',
-      'psygames_submarines_level_nzt48': '7',
+      'psygames_puzzles_same_game_level___shared__': '3',
+      'psygames_puzzles_same game_level___shared__': '4',
+      'psygames_water_sort_level___shared__': '2',
+      'psygames_dots_connect_level___shared__': '7',
+      'psygames_submarines_level___shared__': '7',
     });
   });
 
@@ -190,8 +190,8 @@ void main() {
         'auto': '1',
         'menuReplayLevel': '2',
       });
-      expect(state.get('psygames_puzzles_same_game_level_nzt48'), '3');
-      expect(state.get('psygames_puzzles_same game_level_nzt48'), '4');
+      expect(state.get('psygames_puzzles_same_game_level___shared__'), '3');
+      expect(state.get('psygames_puzzles_same game_level___shared__'), '4');
     },
   );
 
@@ -281,7 +281,7 @@ void main() {
         expect(t.widget<GestureDetector>(shot).onTap, isNotNull);
         expect(find.byKey(const Key('sub-ship-ship0')), findsNothing);
       }
-      expect(state.get('psygames_${levelKey}_level_nzt48'), '7');
+      expect(state.get('psygames_${levelKey}_level___shared__'), '7');
     });
   }
 
@@ -297,7 +297,7 @@ void main() {
       final route = '/games/$slug';
       final id = slug.replaceAll('-', '_');
       final state = await SharedState.open();
-      await state.set('psygames_${id}_level_nzt48', '16');
+      await state.set('psygames_${id}_level___shared__', '16');
       final before = state.snapshot();
       final nav = GlobalKey<NavigatorState>();
       await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const SizedBox()));
@@ -359,7 +359,7 @@ void main() {
       expect(live.hidden, preview.hidden);
       expect(live.skin, preview.skin);
       expect(live.onTapTube, isNotNull);
-      expect(state.get('psygames_${id}_level_nzt48'), '16');
+      expect(state.get('psygames_${id}_level___shared__'), '16');
     });
   }
 
@@ -374,7 +374,7 @@ void main() {
       final route = '/games/$slug';
       final key = slug.replaceAll('-', '_');
       final state = await SharedState.open();
-      await state.set('psygames_${key}_level_nzt48', '42');
+      await state.set('psygames_${key}_level___shared__', '42');
       final before = state.snapshot();
       await t.pumpWidget(MaterialApp(
         home: HubModeHome(
@@ -426,7 +426,7 @@ void main() {
       final path = '/games/$slug';
       final gameId = slug.replaceAll('-', '_');
       final state = await SharedState.open();
-      await state.set('psygames_${gameId}_level_nzt48', '9');
+      await state.set('psygames_${gameId}_level___shared__', '9');
       final before = state.snapshot();
       final nav = GlobalKey<NavigatorState>();
       await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const SizedBox()));
@@ -490,7 +490,7 @@ void main() {
         expect(live.goal.pegs, demo.goal.pegs);
         expect(live.onDrop, isNotNull);
       }
-      expect(state.get('psygames_${gameId}_level_nzt48'), '9');
+      expect(state.get('psygames_${gameId}_level___shared__'), '9');
     });
   }
 
@@ -506,7 +506,7 @@ void main() {
       final path = '/games/$slug';
       final gameId = slug.replaceAll('-', '_');
       final state = await SharedState.open();
-      await state.set('psygames_${gameId}_level_nzt48', '$level');
+      await state.set('psygames_${gameId}_level___shared__', '$level');
       final before = state.snapshot();
       await t.pumpWidget(MaterialApp(
         builder: (context, child) => MediaQuery(
@@ -576,7 +576,7 @@ void main() {
       addTearDown(t.view.reset);
       const path = '/games/goods-sort';
       final state = await SharedState.open();
-      await state.set('psygames_goods_sort_level_nzt48', '12');
+      await state.set('psygames_goods_sort_level___shared__', '12');
       await state.set(goodsSetKey(state), 'mix');
       final before = state.snapshot();
       final nav = GlobalKey<NavigatorState>();
@@ -647,7 +647,7 @@ void main() {
       expect(live.shelf, preview.shelf);
       expect(live.covered, preview.covered);
       expect(live.interactive, isTrue);
-      expect(state.get('psygames_goods_sort_level_nzt48'), '12');
+      expect(state.get('psygames_goods_sort_level___shared__'), '12');
     });
   }
 

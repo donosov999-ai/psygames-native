@@ -131,16 +131,16 @@ describe('модель Главной — раскладка того, что п
     expect(reco.cards[1].cta.text).toBe(t('ctaRepeat'));
     const practices = buildHomeModel(input()).blocks.find((b) => b.kind === 'practices') as any;
     // 07.10.2026 (b271f702): вместо «Паузы» — развилка «Релаксация», куда пауза, дыхание и глаза переехали.
-    expect(practices.cards.map((c: any) => c.id)).toEqual(['warmup', 'relaxation', 'challenge']);
+    expect(practices.cards.map((c: any) => c.id)).toEqual(['warmup', 'relaxation', 'unified-trail', 'challenge']);
     expect(practices.cards[1].href).toBe('/games/relaxation-hub');
     // Внизу Главной — вход во все развилки.
     const blocks = buildHomeModel(input()).blocks;
     expect(blocks[blocks.length - 1]).toEqual({ kind: 'allForks', label: `${t('allForks')} ›`, href: '/games?filter=hubs' });
-    expect(practices.cards[2].action).toBe('challenge');
+    expect(practices.cards[3].action).toBe('challenge');
     expect(practices.cards[0].sub).toBe(`${t('slotMorning')} · ${t('slotMorningDesc')}`);
     // Профиль без зарядки — карточки зарядки нет.
     const без = buildHomeModel(input({ warmup: null })).blocks.find((b) => b.kind === 'practices') as any;
-    expect(без.cards.map((c: any) => c.id)).toEqual(['relaxation', 'challenge']);
+    expect(без.cards.map((c: any) => c.id)).toEqual(['relaxation', 'unified-trail', 'challenge']);
   });
 
   it('окно цели: основание — только под предложенным и только с числом', () => {

@@ -104,8 +104,8 @@ void main() {
 
   testWidgets('три режима видны до старта, старую ступень можно переиграть', (tester) async {
     GamePreset.set({'hubLevelSetup': '1'});
-    await state.set('psygames_navigator_level_nzt48', '3');
-    await state.set('psygames_navigator_stars_nzt48', '{"1":3,"2":2}');
+    await state.set('psygames_navigator_level___shared__', '3');
+    await state.set('psygames_navigator_stars___shared__', '{"1":3,"2":2}');
     await open(tester, window: const Size(312, 650));
     expect(find.byKey(const Key('setup-level-stars-2')), findsOneWidget);
     expect(shown('nav-setup-mode-route-recall'), isTrue);
@@ -131,7 +131,7 @@ void main() {
       find.descendant(of: preview, matching: find.byType(Icon)),
       findsNWidgets(example.round.turns.length),
     );
-    expect(state.get('psygames_navigator_level_nzt48'), '3');
+    expect(state.get('psygames_navigator_level___shared__'), '3');
     await press(tester, 'nav-start');
     expect(preview, findsNothing);
     final playing = tester.widget<NavigatorTurnStudy>(
@@ -146,7 +146,7 @@ void main() {
     expect(shown('nav-swipe'), isTrue);
     expect(shown('setup-level-trail'), isFalse);
     expect(LevelLadder.current?.level, 2);
-    expect(state.get('psygames_navigator_level_nzt48'), '3');
+    expect(state.get('psygames_navigator_level___shared__'), '3');
     expect(reports, isEmpty);
   });
 

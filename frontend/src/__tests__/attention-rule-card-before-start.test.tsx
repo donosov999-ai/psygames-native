@@ -71,7 +71,7 @@ async function смонтировать(с: Случай) {
   /* eslint-enable @typescript-eslint/no-require-imports */
   // Профиль стенда по умолчанию — `free`; уровень кладётся ключом usePersistentLevel.
   await AsyncStorage.setItem('psygames_active_profile', 'free');
-  await AsyncStorage.setItem(`psygames_${с.ключУровня}_level_free`, String(с.уровень));
+  await AsyncStorage.setItem(`psygames_${с.ключУровня}_level___shared__`, String(с.уровень));
   let r: any;
   await TestRenderer.act(async () => {
     r = TestRenderer.create(React.createElement(SafeAreaProvider, {

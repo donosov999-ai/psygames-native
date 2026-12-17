@@ -26,8 +26,8 @@ void main() {
       const level = wcstMaxLevel;
       const route = '/games/wcst';
       const profile = 'wcst-trail';
-      const personal = 'psygames_wcst_level_$profile';
-      const host = 'psygames_attention_trail_level_$profile';
+      const personal = 'psygames_wcst_level___shared__';
+      const host = 'psygames_attention_trail_level___shared__';
       GamePreset.clear();
       LevelRules.debugSetTable({});
       final oldDelay = LevelTransition.closeDelay;

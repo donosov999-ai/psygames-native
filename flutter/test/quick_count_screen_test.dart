@@ -44,7 +44,7 @@ void main() {
       addTearDown(tester.view.reset);
     }
     SharedPreferences.setMockInitialValues({
-      if (level != 1) '${SharedState.prefix}quick_count_level_nzt48': '$level',
+      if (level != 1) '${SharedState.prefix}quick_count_level___shared__': '$level',
       // Карточка «Вспышки-приманки» на 42-м перехватывала бы нажатия — её проверяет своя проба.
       if (ruleSeen) LevelRules.seenKey('quick_count', 'decoys'): '1',
     });
@@ -207,7 +207,7 @@ void main() {
     trail.onPick(replay);
     await tester.pump();
     final before = state.snapshot();
-    expect(before['psygames_quick_count_level_nzt48'], '4');
+    expect(before['psygames_quick_count_level___shared__'], '4');
     expect(dotsOnScreen(tester), 0);
     await tester.tap(find.byKey(const Key('начать')));
     await tester.pump();
@@ -372,7 +372,7 @@ void main() {
       await playTrial(tester, p);
     }
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'уровень взят');
-    expect(state.get('${SharedState.prefix}quick_count_level_nzt48'), '42', reason: 'лестница не упирается в 41-й');
+    expect(state.get('${SharedState.prefix}quick_count_level___shared__'), '42', reason: 'лестница не упирается в 41-й');
     final title = find.text(L.t('lr_quick_count_decoys_title'));
     expect(title, findsNothing, reason: 'the new rule cannot cover the victory');
     await tester.tap(find.byKey(const Key('level-result-next')));
@@ -410,7 +410,7 @@ void main() {
     expect(longest, 3, reason: 'на 44-м приманок в среднем 1,25 — в части проб их две');
     expect(places.length, greaterThan(1), reason: 'своя вспышка стоит в серии на разных местах: $places');
     expect(find.textContaining(L.t('nextLabel')), findsOneWidget, reason: 'все ответы по своим — уровень взят');
-    expect(state.get('${SharedState.prefix}quick_count_level_nzt48'), '45');
+    expect(state.get('${SharedState.prefix}quick_count_level___shared__'), '45');
   });
 
   testWidgets('🔴 ответ по приманке — ошибка: так уровень не взять', (tester) async {
@@ -431,7 +431,7 @@ void main() {
     }
     expect(byLure, greaterThanOrEqualTo(3), reason: 'проба осмысленна: по приманке отвечено $byLure раз');
     expect(find.text(L.t('retry')), findsOneWidget, reason: 'ответы по приманке засчитаны ошибками');
-    expect(state.get('${SharedState.prefix}quick_count_level_nzt48'), '44', reason: 'лестница не шагнула');
+    expect(state.get('${SharedState.prefix}quick_count_level___shared__'), '44', reason: 'лестница не шагнула');
   });
 
   testWidgets('🔴 цвет приманок с уровнем ближе к своему, но не сливается с ним', (tester) async {

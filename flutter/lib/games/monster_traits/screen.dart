@@ -190,6 +190,20 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen>
       if (!_selected.remove(i)) _selected.add(i);
     });
     saveAuthoredAttempt();
+    _maybeCheck();
+  }
+
+  /// Авто-принятие: победа — когда выбран ровно правильный набор,
+  /// поражение — как только отмечен лишний монстр.
+  void _maybeCheck() {
+    final round = _round;
+    if (round == null || _checked) return;
+    final target = round.target;
+    if (_selected.length == target.length && _selected.containsAll(target)) {
+      _check();
+      return;
+    }
+    if (_selected.difference(target).isNotEmpty) _check();
   }
 
   /// Протяжка по карточкам (общий жест каркаса, `shell/swipe_select.dart`): берёт карточку, не
@@ -369,7 +383,7 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen>
       hud: [
         HudItem(label: L.t('level'), value: '$_levelNo', icon: Icons.flag_outlined),
         if (_left != null) HudItem(label: L.t('time'), value: '$_left', icon: Icons.timer_outlined),
-        HudItem(label: L.t('puzzleHudMarked'), value: '${_selected.length}', icon: Icons.touch_app_outlined),
+        HudItem(key: const ValueKey('mt-hud-marked'), label: L.t('puzzleHudMarked'), value: '${_selected.length}', icon: Icons.touch_app_outlined),
         if (g != null)
           HudItem(label: L.t('errors'), value: '${g.missed.length + g.extras.length}', icon: Icons.error_outline),
       ],
@@ -424,17 +438,7 @@ class _MonsterTraitsScreenState extends State<MonsterTraitsScreen>
           onPressed: _checked || _selected.isEmpty ? null : () => setState(_selected.clear),
         ),
       ]),
-      toolbar: _checked
-          ? null
-          : Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton.icon(
-                key: const ValueKey('mt-check'),
-                onPressed: _selected.isEmpty ? null : _check,
-                icon: const Icon(Icons.check),
-                label: Text(L.t('check')),
-              ),
-            ),
+      toolbar: null,
       pauseActions: [
         PauseAction(label: L.t('restart'), icon: Icons.refresh, onPressed: () => _restart(play: true, level: _levelNo)),
       ],

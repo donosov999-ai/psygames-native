@@ -18,8 +18,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   const deep = '/games/sudoku-fractal-deep';
-  const deepSlot = 'psygames_resume_sudoku_fractal_deep_nzt48';
-  const deepFreeSlot = 'psygames_resume_sudoku_fractal_deep_free_trek_2_nzt48';
+  const deepSlot = 'psygames_resume_sudoku_fractal_deep___shared__';
+  const deepFreeSlot = 'psygames_resume_sudoku_fractal_deep_free_trek_2___shared__';
   const deepStart = Key('deep-start');
   const trail = Key('setup-level-trail');
   const cell = Key('cell_0_0');
@@ -82,9 +82,9 @@ void main() {
     testWidgets('$slug: personal entry, replay, and direct resume', (t) async {
       final state = await SharedState.open();
       final url = '/games/$slug';
-      final slot = 'psygames_resume_${gameId}_nzt48';
-      final progress = 'psygames_${gameId}_level_nzt48';
-      final stars = 'psygames_${gameId}_stars_nzt48';
+      final slot = 'psygames_resume_${gameId}___shared__';
+      final progress = 'psygames_${gameId}_level___shared__';
+      final stars = 'psygames_${gameId}_stars___shared__';
       await state.set(progress, '3');
       await state.set(stars, '{"1":2}');
 
@@ -186,8 +186,8 @@ void main() {
     t,
   ) async {
     final state = await SharedState.open();
-    await state.set('psygames_sudoku_fractal_deep_level_nzt48', '3');
-    await state.set('psygames_sudoku_fractal_deep_stars_nzt48', '{"1":2}');
+    await state.set('psygames_sudoku_fractal_deep_level___shared__', '3');
+    await state.set('psygames_sudoku_fractal_deep_stars___shared__', '{"1":2}');
     await open(t, state, deep, deepStart);
     expect(find.byKey(trail), findsOneWidget);
     expect(find.byKey(const Key('deep-setup-sample')), findsOneWidget);
@@ -315,8 +315,8 @@ void main() {
       await tap(t, Key('cell_${r}_$c'));
       await tap(t, Key('digit${root.solution[r][c]}'));
       const overlay = Key('level-victory-overlay');
-      const levelKey = 'psygames_sudoku_fractal_deep_level_nzt48';
-      const starsKey = 'psygames_sudoku_fractal_deep_stars_nzt48';
+      const levelKey = 'psygames_sudoku_fractal_deep_level___shared__';
+      const starsKey = 'psygames_sudoku_fractal_deep_stars___shared__';
       if (usedLesson) {
         await waitFor(t, const Key('game-outcome-inline'));
         expect(find.byKey(overlay), findsNothing);

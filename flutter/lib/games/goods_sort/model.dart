@@ -651,8 +651,8 @@ class GoodsLevelSet {
   }
 }
 
-/// СТИЛЬ ШКАФА ПО ПРОФИЛЮ — перенос таблицы `SHELF_BY_PROFILE` из веба
-/// (`src/games/goods-sort/core/level.ts`).
+/// ОБЩИЙ СТИЛЬ ШКАФА — ОРЕХ NZT-48. Таблица `SHELF_BY_PROFILE`
+/// сохранена для сверки ассетов с вебом, но профиль не меняет графику.
 ///
 /// 🔴 ЗАЧЕМ ПЕРЕНОСИТЬ, А НЕ ЗАШИВАТЬ БЕРЁЗУ. Первая редакция переноса рисовала
 /// `niche-birch.webp` всегда. Профиль по умолчанию — `nzt48`, и ему в вебе
@@ -684,9 +684,9 @@ const List<String> shelfStyles = [
   'birch', 'pine', 'white', 'oak', 'mint', 'pink', 'grey', 'walnut', 'bamboo',
 ];
 
-/// Стиль шкафа для профиля. Одна дверь: экран и проба спрашивают ЕЁ.
-/// Незнакомый профиль получает берёзу — ровно как `shelfForProfile` в вебе.
-String shelfForProfile(String? id) => shelfByProfile[id ?? 'free'] ?? 'birch';
+/// Общий стиль шкафа NZT-48. Одна дверь: экран и проба спрашивают ЕЁ.
+/// Параметр профиля сохранён для совместимости вызовов.
+String shelfForProfile(String? id) => shelfByProfile['nzt48'] ?? 'walnut';
 
 /// ПОЛОЖЕНИЕ ПАРТИИ — ДОСКА ПЛЮС ВСЁ, ЧТО МЕНЯЕТ ДОСТУПНОСТЬ НИШ.
 ///

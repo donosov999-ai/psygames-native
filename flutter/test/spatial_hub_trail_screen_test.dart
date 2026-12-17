@@ -93,7 +93,7 @@ void main() {
       const first = 'mental-rotation/rotation-00';
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
-        'psygames_mental_rotation_level_nzt48': '8',
+        'psygames_mental_rotation_level___shared__': '8',
         'psygames_sound_enabled': 'false',
       });
       final state = await SharedState.open();
@@ -158,7 +158,7 @@ void main() {
       }
       expect(GamePreset.str('trailTask'), next);
       expect(SpatialTrailProgress.read(state, 'nzt48').stars[first], 3);
-      expect(state.get('psygames_mental_rotation_level_nzt48'), '8');
+      expect(state.get('psygames_mental_rotation_level___shared__'), '8');
       final schedule = TrailProfileScheduleStore(
         state,
         hub: host,
@@ -289,7 +289,7 @@ void main() {
   ) async {
     const id = 'spatial-lab/net/1';
     const profile = 'spatial-lab-return';
-    const levelKey = 'psygames_spatial_lab_net_level_$profile';
+    const levelKey = 'psygames_spatial_lab_net_level___shared__';
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': profile,
       levelKey: '8',
@@ -374,7 +374,7 @@ void main() {
     const profile = 'spatial-nav-return';
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': profile,
-      'psygames_navigator_level_$profile': '5',
+      'psygames_navigator_level___shared__': '5',
       SpatialTrailProgress.key(profile): jsonEncode({'current': id}),
     });
     final previous = LevelTransition.resolve;
@@ -450,7 +450,7 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(SpatialTrailProgress.read(state, profile).stars, contains(id));
-    expect(state.get('psygames_navigator_level_$profile'), '5');
+    expect(state.get('psygames_navigator_level___shared__'), '5');
     expect(state.get(checkpoint.key), isNull);
   });
 
@@ -461,7 +461,7 @@ void main() {
       const profile = 'spatial-trailmaking-return';
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': profile,
-        'psygames_trail_making_level_$profile': '5',
+        'psygames_trail_making_level___shared__': '5',
         SpatialTrailProgress.key(profile): jsonEncode({'current': id}),
       });
       final previous = LevelTransition.resolve;
@@ -526,7 +526,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(SpatialTrailProgress.read(state, profile).stars, contains(id));
-      expect(state.get('psygames_trail_making_level_$profile'), '5');
+      expect(state.get('psygames_trail_making_level___shared__'), '5');
       expect(state.get(checkpoint.key), isNull);
     },
   );
@@ -538,7 +538,7 @@ void main() {
     const profile = 'spatial-traffic-return';
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': profile,
-      'psygames_traffic_jam_level_$profile': '5',
+      'psygames_traffic_jam_level___shared__': '5',
       SpatialTrailProgress.key(profile): jsonEncode({'current': id}),
     });
     final previous = LevelTransition.resolve;
@@ -602,7 +602,7 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(SpatialTrailProgress.read(state, profile).stars, contains(id));
-    expect(state.get('psygames_traffic_jam_level_$profile'), '5');
+    expect(state.get('psygames_traffic_jam_level___shared__'), '5');
   });
 
   testWidgets('One Line opens the exact map board and wins through the shell', (
@@ -617,8 +617,8 @@ void main() {
         'current': id,
         'done': [earlier],
       }),
-      'psygames_one_line_level_$profile': '7',
-      'psygames_one_line_stars_$profile': '{"1":2}',
+      'psygames_one_line_level___shared__': '7',
+      'psygames_one_line_stars___shared__': '{"1":2}',
     });
     final previous = LevelTransition.resolve;
     final delay = LevelTransition.closeDelay;
@@ -694,8 +694,8 @@ void main() {
     final saved = SpatialTrailProgress.read(state, profile);
     expect(saved.stars.keys, containsAll([earlier, id]));
     expect(saved.stars[earlier], 3);
-    expect(state.get('psygames_one_line_level_$profile'), '7');
-    expect(state.get('psygames_one_line_stars_$profile'), '{"1":2}');
+    expect(state.get('psygames_one_line_level___shared__'), '7');
+    expect(state.get('psygames_one_line_stars___shared__'), '{"1":2}');
     expect(
       state.snapshot().keys.where(
         (k) => k.startsWith('psygames_resume_spatial_guest_'),
@@ -711,7 +711,7 @@ void main() {
     const profile = 'spatial-dots-return';
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': profile,
-      'psygames_dots_connect_level_$profile': '4',
+      'psygames_dots_connect_level___shared__': '4',
       SpatialTrailProgress.key(profile): jsonEncode({'current': id}),
     });
     final previous = LevelTransition.resolve;
@@ -772,6 +772,6 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(SpatialTrailProgress.read(state, profile).stars[id], 3);
-    expect(state.get('psygames_dots_connect_level_$profile'), '4');
+    expect(state.get('psygames_dots_connect_level___shared__'), '4');
   });
 }

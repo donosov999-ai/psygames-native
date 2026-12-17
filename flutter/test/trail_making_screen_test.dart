@@ -72,8 +72,8 @@ void main() {
 
   testWidgets('оба режима в настройке; закрытый режим — практика без зачёта', (tester) async {
     GamePreset.set({'hubLevelSetup': '1'});
-    await state.set('psygames_trail_making_level_nzt48', '3');
-    await state.set('psygames_trail_making_stars_nzt48', '{"1":3}');
+    await state.set('psygames_trail_making_level___shared__', '3');
+    await state.set('psygames_trail_making_stars___shared__', '{"1":3}');
     await open(tester, window: const Size(312, 650));
     expect(find.byKey(const Key('setup-level-trail')), findsOneWidget);
     expect(find.byKey(const Key('setup-level-stars-1')), findsOneWidget);
@@ -304,7 +304,7 @@ void main() {
       for (final level in const [1, 7, 15]) {
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': 'nzt48',
-          'psygames_trail_making_level_nzt48': '$level',
+          'psygames_trail_making_level___shared__': '$level',
         });
         state = await SharedState.open();
         await open(tester, window: window);

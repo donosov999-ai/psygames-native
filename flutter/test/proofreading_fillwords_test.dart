@@ -228,7 +228,7 @@ void main() {
       expect(d['hits'], p.words.length);
       expect(d['errors'], 1, reason: 'промах протянутой линией не записан');
       expect(r['difficulty'], '${p.rows}x${p.cols}');
-      expect(state.get('${SharedState.prefix}proofreading_level_nzt48'), '2', reason: 'лестница не поднялась');
+      expect(state.get(SharedState.levelKey('proofreading', 'nzt48')), '2', reason: 'лестница не поднялась');
       await tester.pumpWidget(const SizedBox());
     });
 

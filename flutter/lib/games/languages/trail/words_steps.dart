@@ -108,11 +108,12 @@ AuthoredTrailStep wordCourseStep(
   return AuthoredTrailStep(
     id,
     L.t(board.mode.title),
-    (context, state, host) => LevelTransition.play(
+    (context, state, host, {skipAction}) => LevelTransition.play(
       context,
       state: state,
       host: host,
       step: LadderTransit(game: route, taskId: id),
+      skipAction: skipAction,
     ),
     preview: TrailStepPreview(taskId: id, route: '/games/${board.mode.id}'),
   );
@@ -149,11 +150,12 @@ AuthoredTrailStep _game(String id, Uri route, int level, String target) {
   return AuthoredTrailStep(
     id,
     L.t(phonemic ? 'phonemic' : 'story'),
-    (context, state, host) => LevelTransition.play(
+    (context, state, host, {skipAction}) => LevelTransition.play(
       context,
       state: state,
       host: host,
       step: LadderTransit(game: launch, gameLevel: level, taskId: id),
+      skipAction: skipAction,
     ),
     preview: TrailStepPreview(taskId: id, route: route.path),
   );

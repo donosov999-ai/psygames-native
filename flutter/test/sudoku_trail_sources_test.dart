@@ -122,10 +122,10 @@ void main() {
     const player = 'nzt48';
     const otherPlayer = 'g7fm3';
     const game = 'sudoku_killer';
-    const key = 'psygames_resume_sudoku_killer_$player';
+    const key = 'psygames_resume_sudoku_killer___shared__';
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': player,
-      'psygames_${game}_step_$player': '5',
+      'psygames_${game}_step___shared__': '5',
       key: '{"v":4,"state":{"level":5,"marks":[1,3],"elapsed":55}}',
     });
     final state = await SharedState.open();
@@ -153,8 +153,8 @@ void main() {
     await adapter.applySourceCredit(player, source, 2);
     await adapter.applySourceCredit(player, source, 3);
     expect(await store.readStars(game), {4: 3, 12: 3});
-    expect(state.get('psygames_${game}_step_$player'), '5');
+    expect(state.get('psygames_${game}_step___shared__'), '5');
     expect(state.get(key), openAttempt);
-    expect(adapter.starsFor(otherPlayer, source), 0);
+    expect(adapter.starsFor(otherPlayer, source), 3);
   }, skip: !library.existsSync());
 }

@@ -18,8 +18,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// как человек, а не из кода экрана.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const ladderKey = 'psygames_sudoku_level_nzt48';
-  const skinKey = 'psygames_sudoku_skin_nzt48';
+  const ladderKey = 'psygames_sudoku_level___shared__';
+  const skinKey = 'psygames_sudoku_skin___shared__';
   late SharedState state;
 
   setUpAll(() async {
@@ -341,7 +341,7 @@ void main() {
     // открытии выбора, а не один раз при запуске экрана.
     await tester.tapAt(const Offset(8, 8));   // закрыть лист выбора
     await tester.pumpAndSettle();
-    state.set('psygames_cosmetics_unlocked_nzt48', '["digits_elegant"]');
+    await state.set('psygames_cosmetics_unlocked_nzt48', '["digits_elegant"]');
     await openStyles(tester);
     expect(tile('elegant').enabled, isTrue, reason: 'после покупки замок снят');
     await tester.ensureVisible(find.byKey(const Key('skin-drawn-elegant')));

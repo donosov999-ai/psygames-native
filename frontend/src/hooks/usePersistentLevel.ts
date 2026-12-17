@@ -1,10 +1,11 @@
 /**
  * usePersistentLevel — переиспользуемый ПЕРСИСТ-уровень для игр (как у судоку,
- * но универсальный). Уровень сохраняется per-profile между сессиями: игрок
- * продолжает с достигнутого, видит, как растёт.
+ * но универсальный). Уровень сохраняется между сессиями: игрок продолжает с
+ * достигнутого, видит, как растёт. С 17.12.2026 прогресс общий для всех
+ * тренировочных профилей устройства.
  *
- * Ключ AsyncStorage: `psygames_<gameId>_level_<profileId>`.
- * Ключ счётчика провалов подряд: `psygames_<gameId>_failstreak_<profileId>`.
+ * Ключ AsyncStorage: `psygames_<gameId>_level___shared__`.
+ * Ключ счётчика провалов подряд: `psygames_<gameId>_failstreak___shared__`.
  *
  * Использование:
  *   const lvl = usePersistentLevel('digit_span');           // lvl.level (число), грузится из стора
@@ -41,11 +42,10 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { завестиЛестницу } from '@/src/services/levelRegistry';
-import { useProfile } from '@/src/contexts/ProfileContext';
 import { getMaxLevelFromSessions } from '@/src/services/api';
 import { pickTarget } from '@/src/services/levelPick';
 import { IS_WEB_DEMO } from '@/src/services/buildTarget';
-import { cachedLevelValue, rememberLevelValue, warmLevelCache } from '@/src/services/levelCache';
+import { cachedLevelValue, rememberLevelValue, warmLevelCache, SHARED_PROGRESS_PROFILE } from '@/src/services/levelCache';
 import { useLocalSearchParams } from 'expo-router';
 import { isProgressiveWarmup, trainingLevelId, webOwnsLevelProgress } from '@/src/services/warmupProgression';
 
@@ -73,8 +73,9 @@ export interface PersistentLevel {
 }
 
 export function usePersistentLevel(gameId: string, initial = 1, порогПровалов = FAIL_STREAK_THRESHOLD): PersistentLevel {
-  const { profile } = useProfile();
-  const pid = (profile as any)?.id ?? 'default';
+  // Профиль влияет на состав игр и оформление, но не на прогресс: уровни и
+  // звёзды общие для всего устройства (решение Дениса 16.12.2026).
+  const pid = SHARED_PROGRESS_PROFILE;
   const progressive = isProgressiveWarmup(useLocalSearchParams<Record<string, string>>());
   const levelId = trainingLevelId(gameId, progressive);
   const key = `psygames_${levelId}_level_${pid}`;

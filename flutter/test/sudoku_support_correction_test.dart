@@ -56,7 +56,7 @@ SudokuSupportQueuedRecord _queue({
     status: status,
     keyScope:
         keyScope ??
-        'psygames_sudoku_level_${s.profile}'
+        'psygames_sudoku_level___shared__'
             '${s.road == 'normal' ? '' : '_${s.road}'}',
   );
 }
@@ -84,7 +84,7 @@ SudokuSupportCandidate _build({
 }) => buildSudokuSupportCandidate(
   localPortable:
       data ??
-      {'psygames_sudoku_level_women': '78', 'psygames_sudoku_best_women': '78'},
+      {'psygames_sudoku_level___shared__': '78', 'psygames_sudoku_best___shared__': '78'},
   expected: expected ?? _expected(),
   queued: queued ?? _queue(),
   liveGrant: grant ?? _grant(),
@@ -111,26 +111,26 @@ void main() {
     '78 -> 79 returns only reached-level patches; all other bytes unchanged',
     () {
       final data = <String, String>{
-        'psygames_sudoku_level_women': '78',
-        'psygames_sudoku_best_women': '78',
+        'psygames_sudoku_level___shared__': '78',
+        'psygames_sudoku_best___shared__': '78',
         'psygames_wallet_v1': ' { "balance": 98 } ',
         'psygames_pet_v1': '{"xp":1}',
         'psygames_purchases': '["life"]',
         'psygames_history': '[{"lesson":true}]',
-        'psygames_sudoku_stars_women': '{"77":3}',
-        'psygames_sudoku_failstreak_women': '2',
-        'psygames_sudoku_level_women_warmup': '78',
-        'psygames_sudoku_practice_women': 'true',
+        'psygames_sudoku_stars___shared__': '{"77":3}',
+        'psygames_sudoku_failstreak___shared__': '2',
+        'psygames_sudoku_level___shared___warmup': '78',
+        'psygames_sudoku_practice___shared__': 'true',
         'psygames_leaderboard_personal_best_sudoku_level': '77',
         'psygames_sessions': '[{"passed":false}]',
         'psygames_tokens_v1': '12',
-        'psygames_sudoku_road_women': 'easy',
-        'psygames_sudoku_level_women_easy': '50',
-        'psygames_sudoku_level_women_hard': '2',
-        'psygames_sudoku_level_kids': '8',
-        'psygames_resume_sudoku_kids': 'untouched',
-        'psygames_resume_sudoku_killer_women': 'opaque',
-        'psygames_resume_sudoku_women': '  null\n',
+        'psygames_sudoku_road___shared__': 'easy',
+        'psygames_sudoku_level___shared___easy': '50',
+        'psygames_sudoku_level___shared___hard': '2',
+        'psygames_sudoku_level_other': '8',
+        'psygames_resume_sudoku_other': 'untouched',
+        'psygames_resume_sudoku_killer___shared__': 'opaque',
+        'psygames_resume_sudoku___shared__': '  null\n',
         'psygames_active_profile': 'kids',
         'language': 'ru',
         'psygames.bestStreak.sudoku': '4',
@@ -138,8 +138,8 @@ void main() {
       final original = Map<String, String>.of(data);
       final result = _build(data: data);
       expect(result.patches, {
-        'psygames_sudoku_level_women': '79',
-        'psygames_sudoku_best_women': '79',
+        'psygames_sudoku_level___shared__': '79',
+        'psygames_sudoku_best___shared__': '79',
       });
       expect(data, original);
       final candidate = {
@@ -158,7 +158,7 @@ void main() {
   test(
     'duplicate preparation is deterministic; replay after merge is a no-op',
     () {
-      final data = {'psygames_sudoku_level_women': '78'};
+      final data = {'psygames_sudoku_level___shared__': '78'};
       final first = _build(data: data);
       expect(_build(data: data).patches, first.patches);
       expect(_build(data: {...data, ...first.patches}).patches, isEmpty);
@@ -171,8 +171,8 @@ void main() {
       expect(
         _build(
           data: {
-            'psygames_sudoku_level_women': '200',
-            'psygames_sudoku_best_women': '250',
+            'psygames_sudoku_level___shared__': '200',
+            'psygames_sudoku_best___shared__': '250',
           },
         ).patches,
         isEmpty,
@@ -181,8 +181,8 @@ void main() {
   );
 
   test('higher own repairs only missing best, never lowers own', () {
-    expect(_build(data: {'psygames_sudoku_level_women': '90'}).patches, {
-      'psygames_sudoku_best_women': '90',
+    expect(_build(data: {'psygames_sudoku_level___shared__': '90'}).patches, {
+      'psygames_sudoku_best___shared__': '90',
     });
   });
 
@@ -190,11 +190,11 @@ void main() {
     expect(
       _build(
         data: {
-          'psygames_sudoku_level_women': '78',
-          'psygames_sudoku_best_women': '100',
+          'psygames_sudoku_level___shared__': '78',
+          'psygames_sudoku_best___shared__': '100',
         },
       ).patches,
-      {'psygames_sudoku_level_women': '79'},
+      {'psygames_sudoku_level___shared__': '79'},
     );
   });
 
@@ -206,7 +206,7 @@ void main() {
           final scope = _scope(profile: profile, road: road.name);
           final suffix = road == SudokuRoad.normal ? '' : '_${road.name}';
           final data = <String, String>{
-            'psygames_sudoku_level_other': '100',
+            'psygames_sudoku_level_other': '1',
             sudokuRoadKey(profile): 'hard',
           };
           final result = _build(
@@ -217,7 +217,7 @@ void main() {
           );
           expect(result.patches, {
             sudokuLevelKey(profile, road): '79',
-            'psygames_sudoku_best_$profile$suffix': '79',
+            'psygames_sudoku_best___shared__$suffix': '79',
           });
           // Each saved road observes only itself and harder roads AFTER correction.
           for (final resumedRoad in SudokuRoad.values) {
@@ -225,7 +225,7 @@ void main() {
             final resumed = _build(
               data: {
                 ...data,
-                'psygames_resume_sudoku_$profile': _resume(
+                'psygames_resume_sudoku___shared__': _resume(
                   level: inherits ? 79 : 1,
                   road: resumedRoad.name,
                 ),
@@ -245,9 +245,9 @@ void main() {
   test(
     'hard inheritance raises own best to inherited level, not other counters',
     () {
-      expect(_build(data: {'psygames_sudoku_level_women_hard': '85'}).patches, {
-        'psygames_sudoku_level_women': '79',
-        'psygames_sudoku_best_women': '85',
+      expect(_build(data: {'psygames_sudoku_level___shared___hard': '85'}).patches, {
+        'psygames_sudoku_level___shared__': '79',
+        'psygames_sudoku_best___shared__': '85',
       });
     },
   );
@@ -256,14 +256,14 @@ void main() {
     'saved levels conflict returns explicit choice and preserves raw bytes',
     () {
       final raw = ' \n${_resume()}\n ';
-      final data = {'psygames_resume_sudoku_women': raw};
+      final data = {'psygames_resume_sudoku___shared__': raw};
       final result = _build(data: data);
       expect(result.choiceNeeded, isTrue);
       expect(result.resumeReasons, [SudokuSupportResumeReason.levelMismatch]);
-      expect(data['psygames_resume_sudoku_women'], raw);
+      expect(data['psygames_resume_sudoku___shared__'], raw);
       expect(
         result.patches.keys,
-        isNot(contains('psygames_resume_sudoku_women')),
+        isNot(contains('psygames_resume_sudoku___shared__')),
       );
     },
   );
@@ -271,16 +271,16 @@ void main() {
   test('inherited easy resume conflicts; untouched hard resume does not', () {
     final easy = _build(
       data: {
-        'psygames_resume_sudoku_women': _resume(road: 'easy'),
-        'psygames_sudoku_road_women': 'easy',
+        'psygames_resume_sudoku___shared__': _resume(road: 'easy'),
+        'psygames_sudoku_road___shared__': 'easy',
       },
     );
     expect(easy.resumeReasons, [SudokuSupportResumeReason.levelMismatch]);
     expect(
       _build(
         data: {
-          'psygames_resume_sudoku_women': _resume(road: 'hard', level: 1),
-          'psygames_sudoku_road_women': 'hard',
+          'psygames_resume_sudoku___shared__': _resume(road: 'hard', level: 1),
+          'psygames_sudoku_road___shared__': 'hard',
         },
       ).choiceNeeded,
       isFalse,
@@ -298,10 +298,10 @@ void main() {
         _resume(mode: mode),
     ]) {
       final data = <String, String>{
-        'psygames_resume_sudoku_women': ?raw,
+        'psygames_resume_sudoku___shared__': ?raw,
       };
       expect(_build(data: data).choiceNeeded, isFalse);
-      if (raw != null) expect(data['psygames_resume_sudoku_women'], raw);
+      if (raw != null) expect(data['psygames_resume_sudoku___shared__'], raw);
     }
   });
 
@@ -325,14 +325,14 @@ void main() {
       _resume(level: 0),
       _resume(level: 79).replaceFirst('"level":79', '"level":79.0'),
     ]) {
-      final data = {'psygames_resume_sudoku_women': raw};
+      final data = {'psygames_resume_sudoku___shared__': raw};
       final result = _build(data: data);
       expect(result.choiceNeeded, isTrue);
       expect(
         result.resumeReasons,
         contains(SudokuSupportResumeReason.uninspectableResume),
       );
-      expect(data['psygames_resume_sudoku_women'], raw);
+      expect(data['psygames_resume_sudoku___shared__'], raw);
     }
   });
 
@@ -352,7 +352,7 @@ void main() {
       ]) {
         final result = _build(
           data: {
-            'psygames_resume_sudoku_women': _resume(
+            'psygames_resume_sudoku___shared__': _resume(
               level: 79,
               savedAt: ageCase.$1,
             ),
@@ -365,10 +365,10 @@ void main() {
 
   test('resume road preference conflict is a choice, not a route patch', () {
     final result = _build(
-      data: {'psygames_resume_sudoku_women': _resume(road: 'hard', level: 1)},
+      data: {'psygames_resume_sudoku___shared__': _resume(road: 'hard', level: 1)},
     );
     expect(result.resumeReasons, [SudokuSupportResumeReason.routeMismatch]);
-    expect(result.patches.keys, isNot(contains('psygames_sudoku_road_women')));
+    expect(result.patches.keys, isNot(contains('psygames_sudoku_road___shared__')));
   });
 
   final wrongScopes = <String, SudokuSupportScope>{
@@ -456,10 +456,10 @@ void main() {
         _queue(status: 'dismissed'),
         _queue(status: ''),
         _queue(keyScope: ''),
-        _queue(keyScope: 'psygames_sudoku_level_women_normal'),
-        _queue(keyScope: 'psygames_sudoku_best_women'),
-        _queue(keyScope: 'psygames_sudoku_level_kids'),
-        _queue(keyScope: 'psygames_sudoku_level_women_hard'),
+        _queue(keyScope: 'psygames_sudoku_level___shared___normal'),
+        _queue(keyScope: 'psygames_sudoku_best___shared__'),
+        _queue(keyScope: 'psygames_sudoku_level_wrong'),
+        _queue(keyScope: 'psygames_sudoku_level___shared___hard'),
         _queue(targetLevel: 0),
         _queue(targetLevel: -1),
         _queue(targetLevel: 181),
@@ -475,8 +475,8 @@ void main() {
   test('target bounds 1 and 180 accepted; missing level defaults to 1', () {
     expect(_build(data: {}, queued: _queue(targetLevel: 1)).patches, isEmpty);
     expect(_build(data: {}, queued: _queue(targetLevel: 180)).patches, {
-      'psygames_sudoku_level_women': '180',
-      'psygames_sudoku_best_women': '180',
+      'psygames_sudoku_level___shared__': '180',
+      'psygames_sudoku_best___shared__': '180',
     });
   });
 
@@ -517,10 +517,10 @@ void main() {
     'malformed own, best and inherited/easier levels are never normalized',
     () {
       for (final key in [
-        'psygames_sudoku_level_women',
-        'psygames_sudoku_best_women',
-        'psygames_sudoku_level_women_hard',
-        'psygames_sudoku_level_women_easy',
+        'psygames_sudoku_level___shared__',
+        'psygames_sudoku_best___shared__',
+        'psygames_sudoku_level___shared___hard',
+        'psygames_sudoku_level___shared___easy',
       ]) {
         for (final raw in [
           '0',
@@ -593,16 +593,16 @@ void main() {
     'detached immutable output, immutable input supported, no retained aliases',
     () {
       final data = {
-        'psygames_sudoku_level_women': '78',
-        'psygames_resume_sudoku_women': _resume(),
+        'psygames_sudoku_level___shared__': '78',
+        'psygames_resume_sudoku___shared__': _resume(),
       };
       final result = _build(data: Map.unmodifiable(data));
-      data['psygames_sudoku_level_women'] = '100';
-      data['psygames_resume_sudoku_women'] = 'null';
-      expect(result.patches['psygames_sudoku_level_women'], '79');
+      data['psygames_sudoku_level___shared__'] = '100';
+      data['psygames_resume_sudoku___shared__'] = 'null';
+      expect(result.patches['psygames_sudoku_level___shared__'], '79');
       expect(result.choiceNeeded, isTrue);
       expect(
-        () => result.patches['psygames_sudoku_level_women'] = '1',
+        () => result.patches['psygames_sudoku_level___shared__'] = '1',
         throwsUnsupportedError,
       );
       expect(() => result.resumeReasons.clear(), throwsUnsupportedError);

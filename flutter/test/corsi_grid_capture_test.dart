@@ -35,7 +35,7 @@ void main() {
         addTearDown(tester.view.reset);
         SharedPreferences.setMockInitialValues({
           if (layout == CorsiLayout.classic)
-            '${corsiLayoutKey}_nzt48': 'classic',
+            SharedState.gamePreferenceKey('corsi_layout_v2'): 'classic',
           'psygames_sound_enabled': 'false',
         });
         final state = await SharedState.open();

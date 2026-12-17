@@ -9,6 +9,7 @@ import '../games/sudoku/roads.dart'
         sudokuRoadKey,
         sudokuRoadOf;
 import 'resume_store.dart' show ResumeStore;
+import 'shared_state.dart';
 
 /// Pure candidate preparation only: no persistence, SDK, clock reads, or ACK.
 ///
@@ -205,7 +206,7 @@ List<SudokuSupportResumeReason> _resumeReasons(
   String profile,
   DateTime now,
 ) {
-  final raw = data['psygames_resume_sudoku_$profile'];
+  final raw = data['psygames_resume_sudoku_${SharedState.progressProfile(profile)}'];
   if (raw == null) return [];
   Object? envelope;
   try {
@@ -323,7 +324,7 @@ SudokuSupportCandidate buildSudokuSupportCandidate({
       _readLevel(data, sudokuLevelKey(scope.profile, r));
     }
     final bestKey =
-        'psygames_sudoku_best_${scope.profile}'
+        'psygames_sudoku_best_${SharedState.progressProfile(scope.profile)}'
         '${road == SudokuRoad.normal ? '' : '_${road.name}'}';
     final own = _readLevel(data, levelKey);
     final best = _readLevel(data, bestKey);

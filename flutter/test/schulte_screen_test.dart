@@ -140,9 +140,9 @@ void main() {
       expect(find.textContaining(L.t('nextLabel')), findsOneWidget);
       expect(tester.widget<LevelResult>(find.byType(LevelResult)).report, isNotNull);
       expect(find.byKey(const Key('level-result-stars')), findsNothing);
-      expect(state.get('psygames_schulte_table_warmup_level_nzt48'), '2');
+      expect(state.get(SharedState.levelKey('schulte_table_warmup', 'nzt48')), '2');
       expect(
-        state.get('psygames_schulte_table_level_nzt48'),
+        state.get(SharedState.levelKey('schulte_table', 'nzt48')),
         isNull,
         reason: 'тренировка не перезаписывает личную лестницу',
       );
@@ -169,7 +169,7 @@ void main() {
         '2',
         reason: 'не только ключ сохранён: экран действительно играет следующий уровень',
       );
-      expect(state.get('psygames_schulte_table_warmup_level_nzt48'), '2');
+      expect(state.get(SharedState.levelKey('schulte_table_warmup', 'nzt48')), '2');
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     },
   );

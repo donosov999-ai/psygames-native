@@ -23,7 +23,7 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Где лежит уровень игры после переезда: тот же ключ, что у веб-версии.
-const String _levelKey = 'psygames_mnemonics_level_nzt48';
+const String _levelKey = 'psygames_mnemonics_level___shared__';
 
 void main() {
   late SharedState state;

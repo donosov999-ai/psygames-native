@@ -161,7 +161,7 @@ class _DeepScreenState extends State<DeepScreen> {
   }
 
   String get _resumeKey =>
-      '${SharedState.prefix}resume_${gameId}_${widget.state.activeProfile}';
+      '${SharedState.prefix}resume_${gameId}_${SharedState.progressProfile(widget.state.activeProfile)}';
 
   late final SessionLaunch _sessionLaunch;
 
@@ -222,8 +222,8 @@ class _DeepScreenState extends State<DeepScreen> {
   }
 
   String _selectedSaveSlot(int? level, String preset, int band) => level == null
-      ? '${SharedState.prefix}resume_${gameId}_free_${preset}_${band}_${widget.state.activeProfile}'
-      : '${SharedState.prefix}resume_${gameId}_ranked_${widget.state.activeProfile}';
+      ? '${SharedState.prefix}resume_${gameId}_free_${preset}_${band}_${SharedState.progressProfile(widget.state.activeProfile)}'
+      : '${SharedState.prefix}resume_${gameId}_ranked_${SharedState.progressProfile(widget.state.activeProfile)}';
 
   static bool _matchesChoice(Map<String, Object?> saved, int? level, String preset, int band) =>
       level == null

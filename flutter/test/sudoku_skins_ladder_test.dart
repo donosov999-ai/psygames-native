@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// клавиши подписаны буквами доски.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const key = 'psygames_resume_sudoku_nzt48';
+  const key = 'psygames_resume_sudoku___shared__';
   late SharedState state;
 
   setUpAll(() async {
@@ -67,7 +67,7 @@ void main() {
       await tester.pump();
     }
 
-    SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level_nzt48': '5'});
+    SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level___shared__': '5'});
     await tester.runAsync(() async => state = await SharedState.open());
     await mount();
     expect(tester.widget<Text>(find.descendant(of: find.byKey(const Key('digit1')), matching: find.byType(Text))).data, '1',

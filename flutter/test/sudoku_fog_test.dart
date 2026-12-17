@@ -117,7 +117,7 @@ void main() {
   });
 
   group('нажатиями по экрану', () {
-    const key = 'psygames_resume_sudoku_nzt48';
+    const key = 'psygames_resume_sudoku___shared__';
     late SharedState state;
 
     setUpAll(() async {
@@ -148,7 +148,7 @@ void main() {
     testWidgets('🔴 под туманом ни выбрать, ни поставить; неверная цифра не открывает ничего, верная — крест', (tester) async {
       // Доска тумана приходит снимком партии: на лестнице её ещё нет (ступени ставит раздел уровней).
       // Снимок берётся живой — ход на 5-й ступени, — и в нём подменяются доска и окна.
-      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level_nzt48': '5'});
+      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level___shared__': '5'});
       await tester.runAsync(() async => state = await SharedState.open());
       await mount(tester);
       await tap(tester, find.byKey(const Key('cell_0_0')));

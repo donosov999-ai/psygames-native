@@ -33,6 +33,7 @@ import '../scholars_mate/lesson.dart' show ScholarsLessonFrame;
 import '../scholars_mate/screen.dart';
 import '../schulte/screen.dart' show SchulteTrailPreview;
 import '../schulte/trail_table.dart';
+import '../unified_trail/trail.dart';
 import '../search_trail/guest.dart' as search_guest;
 import '../search_trail/plan.dart' as search_plan;
 import '../solitaire_chess/screen.dart';
@@ -56,7 +57,8 @@ enum HubTrailKind {
   mnemonics('/games/mnemonics-trail', 'mnemonics_trail', 'mnemonicsGroup'),
   hearing('/games/hearing-trail', 'hearing_trail', 'hearingGroup'),
   relaxation('/games/relaxation-trail', 'relaxation_trail', 'relaxationGroup'),
-  languages('/games/languages-trail', 'languages_hub_trail', 'languagesGroup');
+  languages('/games/languages-trail', 'languages_hub_trail', 'languagesGroup'),
+  unified('/games/unified-trail', 'unified_trail', 'unifiedTrail');
 
   const HubTrailKind(this.route, this.host, this.titleKey);
   final String route, host, titleKey;
@@ -76,7 +78,8 @@ enum HubTrailKind {
       hearing => L.t('hearingGroup'),
       relaxation => L.t('relaxationGroup'),
       languages => L.t('languagesGroup'),
-    }, load: load,
+      unified => L.t('unifiedTrail'),
+    }, load: this == HubTrailKind.unified ? () => loadUnifiedTrail(state) : load,
     composition: switch (this) {
       counting => AuthoredTrailComposition(
         hubRoute: '/games/counting-hub',
@@ -110,6 +113,10 @@ enum HubTrailKind {
         trailRoute: route,
         sourceRoute: (step) => Uri.parse(step.preview!.route).path,
       ),
+      unified => AuthoredTrailComposition(
+        hubRoute: '/games/unified-hub',
+        trailRoute: route,
+      ),
       search => AuthoredTrailComposition(
         hubRoute: '/games/search-hub',
         trailRoute: route,
@@ -131,13 +138,14 @@ enum HubTrailKind {
       counting => countingCreditService,
       _ => null,
     },
+    adaptive: this == search,
   );
 
   Future<List<AuthoredTrailStep>> load() async => switch (this) {
     counting => [
       for (final step in count_plan.readTrail(await _text(count_plan.trailAsset)))
         AuthoredTrailStep(step.taskId, _label(step.route),
-            (context, state, host) => count_guest.playStep(context, state, host, step),
+            (context, state, host, {skipAction}) => count_guest.playStep(context, state, host, step),
             preview: TrailStepPreview(
               taskId: step.taskId,
               route: step.route,
@@ -149,7 +157,7 @@ enum HubTrailKind {
     search => [
       for (final step in search_plan.readTrail(await _text(search_plan.trailAsset)))
         AuthoredTrailStep(step.taskId, _label(step.route),
-            (context, state, host) => search_guest.playStep(context, state, host, step),
+            (context, state, host, {skipAction}) => search_guest.playStep(context, state, host, step, skipAction: skipAction),
             preview: TrailStepPreview(
               taskId: step.taskId,
               route: step.route,
@@ -172,6 +180,9 @@ enum HubTrailKind {
         _practiceStep(step.id, step.route, step.level, L.t(step.titleKey)),
     ],
     languages => _languages(),
+    // Экран подменяет загрузчик на loadUnifiedTrail(state), потому что общей
+    // тропе нужен живой уровень каждой игры из единого прогресса.
+    unified => const <AuthoredTrailStep>[],
   };
 }
 
@@ -179,7 +190,7 @@ Future<List<AuthoredTrailStep>> _sorting() async {
   final published = [
       for (final task in SortingTrailTask.decode(await _text('assets/levels/sorting-trail-candidate.json')))
         AuthoredTrailStep(task.taskId, _label(task.route),
-            (context, state, host) async {
+            (context, state, host, {skipAction}) async {
               TrailGuestCredit? credit;
               try {
                 credit = (await sortingCreditService(state))
@@ -191,6 +202,7 @@ Future<List<AuthoredTrailStep>> _sorting() async {
               return LevelTransition.play(
                 context, state: state, host: host, step: task.transit,
                 buildGuest: task.buildGuest, credit: credit,
+                skipAction: skipAction,
               );
             }, preview: TrailStepPreview(taskId: task.taskId, route: task.route)),
   ];
@@ -256,8 +268,9 @@ String _label(String route) => switch (route) {
 
 AuthoredTrailStep _practiceStep(String id, String route, int level, String label) {
   final transit = LadderTransit(game: route, gameLevel: level, taskId: id, announce: false);
-  return AuthoredTrailStep(id, label, (context, state, host) => LevelTransition.play(
+  return AuthoredTrailStep(id, label, (context, state, host, {skipAction}) => LevelTransition.play(
     context, state: state, host: host, step: transit,
+    skipAction: skipAction,
   ), preview: TrailStepPreview(taskId: id, route: route));
 }
 
@@ -278,12 +291,13 @@ Future<List<AuthoredTrailStep>> _mnemonics() async {
     final id = 'mnemonics-native/v1/${Uri.parse(route).pathSegments.last}/$level-$seed';
     return AuthoredTrailStep(
       id, label,
-      (context, state, host) => LevelTransition.play(
+      (context, state, host, {skipAction}) => LevelTransition.play(
         context, state: state, host: host,
         step: LadderTransit(
           game: '$route?mnemonicsSeed=$seed${trials == null ? '' : '&mnemonicsTrials=$trials'}',
           gameLevel: level, taskId: id,
         ),
+        skipAction: skipAction,
       ),
       preview: TrailStepPreview(taskId: id, route: route),
     );
@@ -333,11 +347,12 @@ AuthoredTrailStep _standardStep(Map<String, Object?> row) {
   return AuthoredTrailStep(
     id,
     _label(Uri.parse(route).path),
-    (context, state, host) => LevelTransition.play(
+    (context, state, host, {skipAction}) => LevelTransition.play(
       context,
       state: state,
       host: host,
       step: transit,
+      skipAction: skipAction,
     ),
     preview: TrailStepPreview(taskId: id, route: route),
   );
@@ -368,22 +383,25 @@ Future<List<AuthoredTrailStep>> _chess() async {
     final fen = first is List && first.length > 1 ? first[1] as String? : null;
     return AuthoredTrailStep(
       id, _label(route),
-      (context, state, host) => LevelTransition.play(
+      (context, state, host, {skipAction}) => LevelTransition.play(
         context, state: state, host: host,
         step: LadderTransit(game: intro ? '$route?chessAuthoredStarter=1' : route,
             gameLevel: level, taskId: id),
         buildGuest: guest,
+        skipAction: skipAction,
       ),
       preview: TrailStepPreview(
         taskId: id,
         route: route,
         example: fen == null ? null : CompactGameExample(
-          child: ScholarsLessonBoard(
-            frame: ScholarsLessonFrame(
-              fen: fen,
-              whiteBottom: fen.split(' ')[1] == 'w',
+          child: Center(
+            child: ScholarsLessonBoard(
+              frame: ScholarsLessonFrame(
+                fen: fen,
+                whiteBottom: fen.split(' ')[1] == 'w',
+              ),
+              side: 136,
             ),
-            side: 136,
           ),
         ),
       ),
@@ -394,13 +412,14 @@ Future<List<AuthoredTrailStep>> _chess() async {
           AuthoredTrailStep(
             task.id,
             _label(chessPuzzleRoute(task.mode)),
-            (context, state, host) => LevelTransition.play(
+            (context, state, host, {skipAction}) => LevelTransition.play(
               context, state: state, host: host,
               step: LadderTransit(
                 game: chessPuzzleRoute(task.mode), taskId: task.id, gameLevel: task.level,
               ),
               buildGuest: (state) =>
                   PuzzlesScreen(state: state, mode: task.mode, fixedTask: task),
+              skipAction: skipAction,
             ),
             preview: TrailStepPreview(taskId: task.id, route: chessPuzzleRoute(task.mode)),
           ),

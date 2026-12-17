@@ -123,6 +123,24 @@ void main() {
     });
   }
 
+  for (final (profile, hub) in [
+    ('chess', '/games/chess-hub'),
+    ('polyglot', '/games/languages-hub'),
+    ('drivers', '/games/attention-conflict'),
+  ]) {
+    testWidgets('$profile keeps the complete roster in $hub', (tester) async {
+      final cards = await shown(tester, {
+        'psygames_active_profile': profile,
+      }, hub: hub);
+      final bundle = await HubCardRoster.loadCatalog();
+      final expected = {
+        for (final card in (bundle['hubs'] as Map)[hub] as List)
+          (card as Map)['route'] as String,
+      };
+      expect(cards, containsAll(expected));
+    });
+  }
+
   testWidgets('explicitly saved hub order wins over recommendations', (tester) async {
     const hub = '/games/span';
     final cards = await shownInOrder(tester, {

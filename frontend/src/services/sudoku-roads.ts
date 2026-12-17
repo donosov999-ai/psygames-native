@@ -57,6 +57,7 @@
  */
 import { LevelCfg, SUDOKU_TWO_LIFE_START, levelConfig } from '@/src/services/sudoku-core';
 import { targetTier } from '@/src/services/sudoku-grade';
+import { SHARED_PROGRESS_PROFILE } from '@/src/services/levelCache';
 
 /**
  * Дороги ОТ ЛЁГКОЙ К ТЯЖЁЛОЙ. Порядок здесь — не оформление: из него выводится, какие
@@ -87,13 +88,13 @@ export function isSudokuRoad(v: unknown): v is SudokuRoad {
  * открывает судоку на первом.
  */
 export function sudokuLevelKey(profileId: string, road: SudokuRoad): string {
-  const base = `psygames_sudoku_level_${profileId}`;
+  const base = `psygames_sudoku_level_${SHARED_PROGRESS_PROFILE}`;
   return road === DEFAULT_SUDOKU_ROAD ? base : `${base}_${road}`;
 }
 
 /** Ключ выбранной дороги: заход на экран возвращает человека туда, где он был. */
 export function sudokuRoadKey(profileId: string): string {
-  return `psygames_sudoku_road_${profileId}`;
+  return `psygames_sudoku_road_${SHARED_PROGRESS_PROFILE}`;
 }
 
 /** Дороги ТЯЖЕЛЕЕ этой. Из них и только из них пройденное переносится сюда. */

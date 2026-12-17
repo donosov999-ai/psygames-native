@@ -127,8 +127,6 @@ void main() {
       }
       expect(left, [r.target]);
       await tester.tap(find.byKey(ValueKey('hc-suspect-${r.target}')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('hc-confirm')));
       await settle(tester);
       expect(find.byKey(const Key('level-result-next')), findsOneWidget);
       expect(find.descendant(
@@ -151,8 +149,6 @@ void main() {
       final r = HiddenRound.deal(1, Random(21));
       final wrong = (r.target + 1) % r.suspects.length;
       await tester.tap(find.byKey(ValueKey('hc-suspect-$wrong')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('hc-confirm')));
       await settle(tester);
       expect(reports.length, 1);
       expect((reports.single['details'] as Map<String, dynamic>)['won'], false);
@@ -179,8 +175,6 @@ void main() {
       await tester.pumpAndSettle();
       final r = HiddenRound.deal(1, Random(21));
       await tester.tap(find.byKey(ValueKey('hc-suspect-${r.target}')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('hc-confirm')));
       await settle(tester);
       expect(find.byKey(const Key('level-result-stars')), findsNothing);
       expect(await SharedLevelStore(state).readStars('hidden_character'), isEmpty);

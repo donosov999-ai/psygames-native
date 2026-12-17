@@ -38,7 +38,7 @@ import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 String _attemptKey(String id) =>
-    'psygames_resume_span_timed_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}_nzt48';
+    'psygames_resume_span_timed_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}___shared__';
 
 /// The guest mechanics below deliberately replay the already reached,
 /// published campaign. The editor test exercises a fresh dynamic schedule.
@@ -152,10 +152,10 @@ void main() {
       (t) async {
         const hub = '/games/span';
         const route = '/games/span-trail';
-        const progress = 'psygames_span_grid_trail_level_nzt48';
-        const stars = 'psygames_span_grid_trail_stars_nzt48';
-        const personalLevel = 'psygames_memory_matrix_level_nzt48';
-        const personalStars = 'psygames_memory_matrix_stars_nzt48';
+        const progress = 'psygames_span_grid_trail_level___shared__';
+        const stars = 'psygames_span_grid_trail_stars___shared__';
+        const personalLevel = 'psygames_memory_matrix_level___shared__';
+        const personalStars = 'psygames_memory_matrix_stars___shared__';
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': 'nzt48',
           if (returning) personalLevel: '21',
@@ -332,8 +332,8 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      'psygames_memory_matrix_level_nzt48': '21',
-      'psygames_span_grid_trail_level_nzt48': '1',
+      'psygames_memory_matrix_level___shared__': '21',
+      'psygames_span_grid_trail_level___shared__': '1',
     });
     final state = await _openPublishedCampaign();
     final previousResolver = LevelTransition.resolve;
@@ -386,7 +386,7 @@ void main() {
         if (round == 1 && index == 0) {
           Navigator.of(tester.element(find.byType(MemoryMatrixScreen))).pop();
           await tester.pumpAndSettle();
-          expect(state.get('psygames_span_grid_trail_level_nzt48'), '1');
+          expect(state.get('psygames_span_grid_trail_level___shared__'), '1');
           await tester.pump(const Duration(seconds: 60));
           await tester.tap(find.byKey(const Key('span-trail-start')));
           await tester.pump();
@@ -405,8 +405,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MemoryMatrixScreen), findsOneWidget);
     expect(GamePreset.str('spanTrailTask'), spanTrailMap[1]);
-    expect(state.get('psygames_span_grid_trail_level_nzt48'), '2');
-    expect(state.get('psygames_memory_matrix_level_nzt48'), '21');
+    expect(state.get('psygames_span_grid_trail_level___shared__'), '2');
+    expect(state.get('psygames_memory_matrix_level___shared__'), '21');
     expect(state.get(mmBestStreakKey), isNull);
     expect(state.get(_attemptKey(spanTrailMap.first)), isNull);
   });
@@ -415,7 +415,7 @@ void main() {
     'sequential Matrix restores an active flash and the remaining sequence',
     (tester) async {
       const id = 'matrix/sequential/1';
-      const key = 'psygames_span_grid_trail_level_nzt48';
+      const key = 'psygames_span_grid_trail_level___shared__';
       final position = spanTrailMap.indexOf(id) + 1;
       SharedPreferences.setMockInitialValues({key: '$position'});
       final state = await _openPublishedCampaign();
@@ -511,7 +511,7 @@ void main() {
   ) async {
     final index = spanTrailMap.indexOf('picture-pairs/pictures/2/1');
     SharedPreferences.setMockInitialValues({
-      'psygames_span_grid_trail_level_nzt48': '${index + 1}',
+      'psygames_span_grid_trail_level___shared__': '${index + 1}',
     });
     final state = await _openPublishedCampaign();
     final step = spanTrailSteps[index];
@@ -559,15 +559,15 @@ void main() {
     expect(cards.where((card) => card.faceUp), hasLength(2));
     Navigator.of(tester.element(find.byType(PicturePairsScreen))).pop();
     await tester.pumpAndSettle();
-    expect(state.get('psygames_span_grid_trail_level_nzt48'), '${index + 1}');
+    expect(state.get('psygames_span_grid_trail_level___shared__'), '${index + 1}');
     expect(resume.peek()?['moves'], 1);
   });
 
   testWidgets(
     'Quick Count restores the flash and feedback, then advances the hub only',
     (t) async {
-      const level = 'psygames_span_grid_trail_level_nzt48';
-      const personal = 'psygames_quick_count_level_nzt48';
+      const level = 'psygames_span_grid_trail_level___shared__';
+      const personal = 'psygames_quick_count_level___shared__';
       final position = spanTrailMap.indexOf('quick-count/grid/1') + 1;
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
@@ -678,7 +678,7 @@ void main() {
       await t.pumpAndSettle();
       expect(state.get(level), '${position + 1}');
       expect(state.get(personal), '21');
-      expect(state.get('psygames_quick_count_stars_nzt48'), isNull);
+      expect(state.get('psygames_quick_count_stars___shared__'), isNull);
       expect(reports, hasLength(1));
       expect(state.get(_attemptKey(spanTrailMap[position - 1])), isNull);
       expect(GamePreset.str('spanTrailTask'), spanTrailMap[position]);
@@ -691,8 +691,8 @@ void main() {
     ) async {
       final index = spanTrailMap.indexOf('corsi/${layout.name}/1');
       SharedPreferences.setMockInitialValues({
-        'psygames_span_grid_trail_level_nzt48': '${index + 1}',
-        'psygames_corsi_layout_nzt48': layout == CorsiLayout.grid
+        'psygames_span_grid_trail_level___shared__': '${index + 1}',
+        'psygames_corsi_layout___shared__': layout == CorsiLayout.grid
             ? 'classic'
             : 'grid',
       });
@@ -722,8 +722,8 @@ void main() {
     'Corsi restores a live flash and partial recall inside the trail',
     (tester) async {
       const id = 'corsi/grid/1';
-      const level = 'psygames_span_grid_trail_level_nzt48';
-      const personal = 'psygames_corsi_grid_level_nzt48';
+      const level = 'psygames_span_grid_trail_level___shared__';
+      const personal = 'psygames_corsi_grid_level___shared__';
       final position = spanTrailMap.indexOf(id) + 1;
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
@@ -862,8 +862,8 @@ void main() {
     tester,
   ) async {
     const id = 'spatial/reverse/1';
-    const map = 'psygames_span_grid_trail_level_nzt48';
-    const personal = 'psygames_spatial_span_level_nzt48';
+    const map = 'psygames_span_grid_trail_level___shared__';
+    const personal = 'psygames_spatial_span_level___shared__';
     final position = spanTrailMap.indexOf(id) + 1;
     SharedPreferences.setMockInitialValues({map: '$position', personal: '9'});
     final state = await _openPublishedCampaign();
@@ -973,8 +973,8 @@ void main() {
     ) async {
       final id = 'n-back/main/$level';
       final position = spanTrailMap.indexOf(id) + 1;
-      const progress = 'psygames_span_grid_trail_level_nzt48';
-      const personal = 'psygames_n_back_level_nzt48';
+      const progress = 'psygames_span_grid_trail_level___shared__';
+      const personal = 'psygames_n_back_level___shared__';
       SharedPreferences.setMockInitialValues({
         progress: '$position',
         personal: '22',
@@ -1117,10 +1117,10 @@ void main() {
   testWidgets('Targets field and joker use the shared win, loss and replay', (
     t,
   ) async {
-    const level = 'psygames_span_grid_trail_level_nzt48';
-    const stars = 'psygames_span_grid_trail_stars_nzt48';
-    const mine = 'psygames_targets_level_nzt48';
-    const mineStars = 'psygames_targets_stars_nzt48';
+    const level = 'psygames_span_grid_trail_level___shared__';
+    const stars = 'psygames_span_grid_trail_stars___shared__';
+    const mine = 'psygames_targets_level___shared__';
+    const mineStars = 'psygames_targets_stars___shared__';
     const map = Key('level-advance-trail');
     final position = spanTrailMap.indexOf('targets/field/1') + 1;
     SharedPreferences.setMockInitialValues({
@@ -1271,7 +1271,7 @@ void main() {
   testWidgets(
     'Joker resumes the exact stimulus, previous circle and remaining time',
     (t) async {
-      const level = 'psygames_span_grid_trail_level_nzt48';
+      const level = 'psygames_span_grid_trail_level___shared__';
       const resumeId = 'span_grid_targets_joker_1';
       final position = spanTrailMap.indexOf('targets/joker/1') + 1;
       SharedPreferences.setMockInitialValues({
@@ -1352,7 +1352,7 @@ void main() {
   testWidgets(
     'Targets retains the exact gap and accepted feedback after leaving',
     (t) async {
-      const level = 'psygames_span_grid_trail_level_nzt48';
+      const level = 'psygames_span_grid_trail_level___shared__';
       final position = spanTrailMap.indexOf('targets/field/1') + 1;
       SharedPreferences.setMockInitialValues({level: '$position'});
       final state = await _openPublishedCampaign();

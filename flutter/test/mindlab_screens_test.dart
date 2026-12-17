@@ -82,7 +82,7 @@ void main() {
     expect(find.descendant(of: stars, matching: find.byIcon(Icons.star_rounded)),
         findsNWidgets(2), reason: 'одна ошибка — две звезды');
     expect(find.descendant(of: stars, matching: find.byIcon(Icons.star_outline_rounded)), findsOneWidget);
-    expect(state.get('psygames_animal_queue_level_kids'), '2');
+    expect(state.get('psygames_animal_queue_level___shared__'), '2');
 
     await tester.tap(find.byKey(const ValueKey('aq-next')));
     await settle(tester);
@@ -108,12 +108,12 @@ void main() {
     final result = tester.widget<LevelResult>(find.byType(LevelResult));
     expect(result.report, isNotNull);
     expect(find.byKey(const Key('level-result-stars')), findsNothing);
-    expect(state.get('psygames_animal_queue_level_kids'), isNull);
+    expect(state.get('psygames_animal_queue_level___shared__'), isNull);
     await tester.tap(find.text(L.t('retry')));
     await settle(tester);
     await solve();
     expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
-    expect(state.get('psygames_animal_queue_level_kids'), '2');
+    expect(state.get('psygames_animal_queue_level___shared__'), '2');
   });
 
   testWidgets('«Очередь зверей»: общий результат держится до дорожки с Синапсом', (tester) async {
@@ -173,7 +173,7 @@ void main() {
     expect(reports, hasLength(1));
     expect(find.byKey(const Key('aq-next')), findsNothing);
     expect(find.byKey(const Key('level-result-stars')), findsNothing);
-    expect(state.get('psygames_animal_queue_level_kids'), isNull);
+    expect(state.get('psygames_animal_queue_level___shared__'), isNull);
   });
 
   testWidgets('«Очередь зверей»: разбор открывается и называет приём', (tester) async {
@@ -205,7 +205,7 @@ void main() {
         final reports = <Map<String, dynamic>>[];
         SessionReport.sink = (body) async => reports.add(jsonDecode(body) as Map<String, dynamic>);
         addTearDown(() => SessionReport.sink = null);
-        final state = await freshState(extra: {'psygames_kids_sort_level_kids': '$level'});
+        final state = await freshState(extra: {'psygames_kids_sort_level___shared__': '$level'});
         await tester.pumpWidget(MaterialApp(home: KidsSortScreen(state: state, seed: 11)));
         await settle(tester);
         final session = KidsSortSession(Random(11), nCards: kidsCardsFor(level), phases: kidsPhasesFor(level));
@@ -228,7 +228,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('ks-next')));
         await settle(tester);
         expect(reports.length, 1);
-        expect(state.get('psygames_kids_sort_level_kids'), '${lose ? level : level + 1}');
+        expect(state.get('psygames_kids_sort_level___shared__'), '${lose ? level : level + 1}');
         expect(find.byKey(const ValueKey('ks-next')), findsNothing);
         expect(find.byKey(const ValueKey('ks-box-0')), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -248,7 +248,7 @@ void main() {
       SessionReport.sink = (body) async { reports.add(body); await saved.future; };
       addTearDown(() { LevelLadder.onOutcome = null; SessionReport.sink = null; });
       final savedLevel = transit ? 1 : 5;
-      final state = await freshState(extra: {'psygames_kids_sort_level_kids': '$savedLevel'});
+      final state = await freshState(extra: {'psygames_kids_sort_level___shared__': '$savedLevel'});
       await tester.pumpWidget(MaterialApp(home: KidsSortScreen(state: state, seed: 11)));
       await settle(tester);
       final session = KidsSortSession(Random(11), nCards: kidsCardsFor(5), phases: kidsPhasesFor(5));
@@ -269,7 +269,7 @@ void main() {
       await settle(tester);
       expect(reports.length, 1);
       expect(outcomes, [true]);
-      expect(state.get('psygames_kids_sort_level_kids'), '$savedLevel');
+      expect(state.get('psygames_kids_sort_level___shared__'), '$savedLevel');
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
@@ -351,7 +351,7 @@ void main() {
   });
 
   testWidgets('«Цвета и формы»: с пятой ступени три фазы — счётчик и разбор знают об этом', (tester) async {
-    final state = await freshState(extra: {'psygames_kids_sort_level_kids': '5'});
+    final state = await freshState(extra: {'psygames_kids_sort_level___shared__': '5'});
     await tester.pumpWidget(MaterialApp(home: KidsSortScreen(state: state, seed: 2)));
     await settle(tester);
     expect(find.text('0/${kidsPhasesFor(5) * kidsCardsFor(5)}'), findsOneWidget, reason: 'счётчик карточек не знает о третьей фазе');
@@ -364,7 +364,7 @@ void main() {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final state = await freshState(extra: {'psygames_animal_queue_level_kids': '14'});
+    final state = await freshState(extra: {'psygames_animal_queue_level___shared__': '14'});
     await tester.pumpWidget(MaterialApp(home: AnimalQueueScreen(state: state, seed: 5)));
     await settle(tester);
     expect(tester.takeException(), isNull, reason: 'раскладка переполнилась');

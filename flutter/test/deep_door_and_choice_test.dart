@@ -17,7 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// пункт паузы фрактала ведёт на адрес «Бездны».
 void main() {
   late SharedState state;
-  const resumeKey = 'psygames_resume_sudoku_fractal_deep_nzt48';
+  const resumeKey = 'psygames_resume_sudoku_fractal_deep___shared__';
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});

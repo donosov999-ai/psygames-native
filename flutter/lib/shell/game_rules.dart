@@ -127,7 +127,7 @@ class GameRules {
     '/games/attention-trail', '/games/span-trail', '/games/spatial-trail',
     '/games/counting-trail', '/games/search-trail', '/games/chess-trail',
     '/games/sorting-trail', '/games/mnemonics-trail', '/games/hearing-trail',
-    '/games/languages-trail', '/games/words-trail',
+    '/games/languages-trail', '/games/words-trail', '/games/unified-trail',
   };
   static bool isTrailMenu(String route) =>
       _nativeTrailRoutes.contains(route) || route == '/games/relaxation-trail';

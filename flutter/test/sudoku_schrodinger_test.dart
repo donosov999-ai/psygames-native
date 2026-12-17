@@ -84,7 +84,7 @@ void main() {
   });
 
   group('нажатиями по экрану', () {
-    const key = 'psygames_resume_sudoku_nzt48';
+    const key = 'psygames_resume_sudoku___shared__';
     late SharedState state;
 
     setUpAll(() async {
@@ -122,7 +122,7 @@ void main() {
 
     /// Доска Шрёдингера приходит снимком партии: на лестнице её ещё нет (ступени ставит раздел уровней).
     Future<void> boot(WidgetTester tester, List<List<int>> grid) async {
-      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level_nzt48': '5'});
+      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level___shared__': '5'});
       await tester.runAsync(() async => state = await SharedState.open());
       await mount(tester);
       expect(find.byKey(const Key('digit0')), findsNothing, reason: 'у классики клавиши «0» нет');

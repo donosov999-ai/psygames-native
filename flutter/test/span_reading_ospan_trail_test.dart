@@ -25,7 +25,7 @@ import 'package:psygames_flutter/shell/hub_screen.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _progress = 'psygames_span_grid_trail_level_nzt48';
+const _progress = 'psygames_span_grid_trail_level___shared__';
 const _task = 'spanTrailTask';
 const _start = Key('span-trail-start');
 
@@ -94,7 +94,7 @@ void main() {
       const game = '/games/mnemonics';
       const ospan = '/games/ospan';
       const listening = '/games/listening-span';
-      const personal = 'psygames_mnemonics_level_nzt48';
+      const personal = 'psygames_mnemonics_level___shared__';
       const host = 'span_grid_trail';
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
@@ -243,7 +243,7 @@ void main() {
       expect(GamePreset.str(_task), 'ospan/main/1');
       expect(state.get(personal), '12');
       expect(schedule.read('nzt48')?.protectedPrefix, [id, 'ospan/main/1']);
-      expect(state.get('psygames_span_grid_trail_stars_nzt48'), '{"1":3}');
+      expect(state.get('psygames_span_grid_trail_stars___shared__'), '{"1":3}');
       await _ready(t, 'равенство');
       await t.pumpAndSettle();
       final letters = <String>[];
@@ -270,7 +270,7 @@ void main() {
     t,
   ) async {
     const id = 'listening-span/main/1';
-    const personal = 'psygames_listening_span_level_nzt48';
+    const personal = 'psygames_listening_span_level___shared__';
     final position = spanTrailMap.indexOf(id) + 1;
     final seen = freshPoolKey('listening_span', 'nzt48');
     SharedPreferences.setMockInitialValues({
@@ -316,7 +316,7 @@ void main() {
     }
     expect(backend.words, hasLength(1));
     final storage =
-        'psygames_resume_span_timed_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}_nzt48';
+        'psygames_resume_span_timed_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}___shared__';
     final saved = (jsonDecode(state.get(storage)!) as Map)['state'] as Map;
     expect(saved['stage'], 'gap');
     expect(saved['word'], 1);
@@ -365,7 +365,7 @@ void main() {
     'Digit Span restores the row and keypad and scores only the trail',
     (t) async {
       const id = 'digit-span/all/1';
-      const personal = 'psygames_digit_span_all_level_nzt48';
+      const personal = 'psygames_digit_span_all_level___shared__';
       final position = spanTrailMap.indexOf(id) + 1;
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
@@ -411,7 +411,7 @@ void main() {
       );
       await t.pump(Duration(milliseconds: ms ~/ 2));
       final storage =
-          'psygames_resume_span_timed_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}_nzt48';
+          'psygames_resume_span_timed_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}___shared__';
       Map checkpoint() =>
           (jsonDecode(state.get(storage)!) as Map)['state'] as Map;
       Future<void> reopen(String key) async {
@@ -487,7 +487,7 @@ void main() {
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': 'nzt48',
           _progress: '$position',
-          'psygames_${game}_level_nzt48': '8',
+          'psygames_${game}_level___shared__': '8',
           seen: '["personal only"]',
         });
         state = await SharedState.open();
@@ -547,7 +547,7 @@ void main() {
       await t.pump();
       await _wonAndWalked(t);
       expect(GamePreset.str(_task), 'digit-span/all/1');
-      expect(state.get('psygames_reading_span_level_nzt48'), '8');
+      expect(state.get('psygames_reading_span_level___shared__'), '8');
       expect(state.get(seen), '["personal only"]');
       navKey.currentState!.pop();
       await t.pumpAndSettle();
@@ -568,7 +568,7 @@ void main() {
       await solve();
       await t.pump(const Duration(milliseconds: 300));
       final storage =
-          'psygames_resume_span_timed_${base64Url.encode(utf8.encode('ospan/main/1')).replaceAll('=', '')}_nzt48';
+          'psygames_resume_span_timed_${base64Url.encode(utf8.encode('ospan/main/1')).replaceAll('=', '')}___shared__';
       expect(state.get(storage), contains('"phase":"letter"'));
       navKey.currentState!.pop();
       await t.pumpAndSettle();
@@ -594,7 +594,7 @@ void main() {
       await t.pump();
       await _wonAndWalked(t);
       expect(GamePreset.str(_task), 'reading-span/main/1');
-      expect(state.get('psygames_ospan_level_nzt48'), '8');
+      expect(state.get('psygames_ospan_level___shared__'), '8');
       navKey.currentState!.pop();
       await t.pumpAndSettle();
     },

@@ -22,8 +22,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _id = 'picture-pairs/pictures/2/1';
 const _profile = 'nzt48';
-const _spanLevel = 'psygames_span_grid_trail_level_nzt48';
-const _personalLevel = 'psygames_picture_pairs_level_nzt48';
+const _spanLevel = 'psygames_span_grid_trail_level___shared__';
+const _personalLevel = 'psygames_picture_pairs_level___shared__';
 
 PicturePairsScreen _screen(SharedState state) => PicturePairsScreen(
   state: state,
@@ -98,8 +98,8 @@ void main() {
       prepare(tester);
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': _profile,
-        'psygames_picture_pairs_level_nzt48': '1',
-        'psygames_picture_pairs_map_nzt48': jsonEncode(pairsProgressionMap),
+        'psygames_picture_pairs_level___shared__': '1',
+        'psygames_picture_pairs_map___shared__': jsonEncode(pairsProgressionMap),
       });
       final state = await SharedState.open();
       await tester.pumpWidget(MaterialApp(home: _screen(state)));
@@ -143,12 +143,12 @@ void main() {
     (tester) async {
       prepare(tester);
       final position = spanTrailMap.indexOf(_id) + 1;
-      const resume = 'psygames_resume_picture_pairs_progression_nzt48';
+      const resume = 'psygames_resume_picture_pairs_progression___shared__';
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': _profile,
         _spanLevel: '$position',
         _personalLevel: '1',
-        'psygames_picture_pairs_map_nzt48': jsonEncode(pairsProgressionMap),
+        'psygames_picture_pairs_map___shared__': jsonEncode(pairsProgressionMap),
       });
       final state = await SharedState.open();
       final personalGame = PairsGame.common(1, Random(17))..moves = 1;

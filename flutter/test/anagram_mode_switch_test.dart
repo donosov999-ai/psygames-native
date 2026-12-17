@@ -126,9 +126,9 @@ void main() {
       expect(tester.widget<ListTile>(find.byKey(Key('anagram-mode-${s.mode.name}'))).selected, isTrue,
           reason: 'текущий режим не отмечен');
 
-      // Картинка — под профиль: детям пластик.
+      // Общий визуальный дефолт NZT-48 не зависит от выбранного профиля.
       final thumb = tester.widget<Image>(find.byKey(const Key('anagram-mode-thumb-square')));
-      expect((thumb.image as AssetImage).assetName, 'assets/anagram_modes/square__kids.webp');
+      expect((thumb.image as AssetImage).assetName, 'assets/anagram_modes/square__neuro.webp');
 
       // Выбор другого режима закрывает экран с маршрутом режима — оболочка его откроет.
       final other = anagramModesInOrder.firstWhere((m) => m != s.mode);
@@ -163,8 +163,9 @@ void main() {
     final block = RegExp(r'const СТИЛЬ_ПРОФИЛЯ[^{]*\{([\s\S]*?)\};').firstMatch(ts)![1]!;
     final web = {for (final m in RegExp(r"(\w+):\s*'(\w+)'").allMatches(block)) m[1]!: m[2]!};
     expect(anagramThumbProfileStyleData, web, reason: 'карта стилей разошлась с вебом — перезапусти экспортёр');
-    expect(profileThumbStyle('unknown-profile'), anagramThumbFallbackStyleData);
-    expect(anagramModeThumb(AnagramMode.cross, 'chess'), 'assets/anagram_modes/cross__chess.webp');
+    expect(profileThumbStyle('unknown-profile'), 'neuro');
+    expect(profileThumbStyle('kids'), 'neuro');
+    expect(anagramModeThumb(AnagramMode.cross, 'chess'), 'assets/anagram_modes/cross__neuro.webp');
   });
 
   test('🔴 каждый нативный ключ с хвостом достижим: развилка, набор, каталог или переключатель экрана', () async {

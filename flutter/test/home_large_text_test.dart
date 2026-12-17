@@ -59,10 +59,11 @@ void main() {
     testWidgets('🔴 $kind: ×1,0 — все в один ряд; ×1,15 и ×1,3 — не больше двух в ряду, третья под первой', (t) async {
       final one = await cards(t, 1.0, kind);
       expect(one.length, greaterThanOrEqualTo(2));
-      expect({for (final r in one) r.top.round()}, hasLength(1), reason: 'один ряд');
-      // Ширина колонки — доля ряда по числу карточек: две — по половине, три — по трети.
-      final row = one.last.right - one.first.left;
-      expect(one.first.width, closeTo((row - 10 * (one.length - 1)) / one.length, 0.5));
+      // Ширина колонки считается по фактическому первому ряду: с четырёх карточек
+      // раскладка может перейти на два ряда уже при ×1,0, и это не ошибка текста.
+      final firstRow = one.where((r) => r.top == one.first.top).toList();
+      final row = firstRow.last.right - firstRow.first.left;
+      expect(firstRow.first.width, closeTo((row - 10 * (firstRow.length - 1)) / firstRow.length, 0.5));
       for (final scale in [1.15, 1.3]) {
         final big = await cards(t, scale, kind);
         expect(big, hasLength(one.length));

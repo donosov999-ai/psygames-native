@@ -154,12 +154,12 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       final route = '/games/sudoku?mode=$alias';
-      final progress = 'psygames_sudoku_${mode}_growth_step_$_profile';
-      final stars = 'psygames_sudoku_${mode}_growth_stars_$_profile';
+      final progress = 'psygames_sudoku_${mode}_growth_step___shared__';
+      final stars = 'psygames_sudoku_${mode}_growth_stars___shared__';
       final ordinaryKey = switch (normal) {
-        null => 'psygames_sudoku_level_$_profile',
-        'junior' => 'psygames_sudoku_junior_level_$_profile',
-        _ => 'psygames_sudoku_${normal}_step_$_profile',
+        null => 'psygames_sudoku_level___shared__',
+        'junior' => 'psygames_sudoku_junior_level___shared__',
+        _ => 'psygames_sudoku_${normal}_step___shared__',
       };
       var state = await SharedState.open();
       await _open(t, state, route);
@@ -228,9 +228,9 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     const route = '/games/sudoku?mode=towers';
-    const progress = 'psygames_sudoku_towers_step_$_profile';
-    const stars = 'psygames_sudoku_towers_stars_$_profile';
-    const resume = 'psygames_resume_sudoku_towers_$_profile';
+    const progress = 'psygames_sudoku_towers_step___shared__';
+    const stars = 'psygames_sudoku_towers_stars___shared__';
+    const resume = 'psygames_resume_sudoku_towers___shared__';
     final state = await SharedState.open();
     await state.set(progress, '3');
     await state.set(stars, '{"1":3,"2":2}');
@@ -260,7 +260,7 @@ void main() {
     }
 
     final reopened = await SharedState.open();
-    await reopened.set('psygames_sudoku_towers_growth_step_$_profile', '6');
+    await reopened.set('psygames_sudoku_towers_growth_step___shared__', '6');
     await _open(t, reopened, route);
     await _tap(t, find.byKey(const Key('setup-towers-growth')));
     await _tap(t, find.byKey(const Key('game-start')));
@@ -286,7 +286,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     const route = '/games/cats?mode=sizes';
-    const progress = 'psygames_cats_sizes_level_$_profile';
+    const progress = 'psygames_cats_sizes_level___shared__';
     var state = await SharedState.open();
     await _open(t, state, '$route&auto=1');
     for (var size = 4; size <= 9; size++) {
@@ -312,7 +312,7 @@ void main() {
       } else {
         await _tap(t, find.text(L.t('sudokuRegularLevels')));
         await _waitFor(t, find.byKey(_firstCell));
-        expect(state.get('psygames_cats_level_$_profile'), anyOf(isNull, '1'));
+        expect(state.get('psygames_cats_level___shared__'), anyOf(isNull, '1'));
         final regular = t
             .widget<CatsBoardView>(find.byType(CatsBoardView))
             .board;

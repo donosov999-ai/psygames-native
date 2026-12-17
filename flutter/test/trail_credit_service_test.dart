@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/credit_service.dart';
@@ -50,7 +52,7 @@ void main() {
         applySourceCredit: (_, _, _) async => fail('Personal win was echoed'),
       );
       expect(reopened.stars('new', 'kid'), {first.id: 3});
-      expect(reopened.stars('new', 'other'), isEmpty);
+      expect(reopened.stars('new', 'other'), {first.id: 3});
       const positions = {1: 'a', 2: 'new-version', 3: 'trail-only'};
       for (final (protected, next) in [(true, 1), (false, 2)]) {
         expect(
@@ -80,7 +82,7 @@ void main() {
         hub: 'one',
         tasks: [first],
         applySourceCredit: (profile, source, stars) async {
-          expect((profile, source, stars), ('kid', board, 2));
+          expect((profile, source, stars), (SharedState.sharedProgressProfile, board, 2));
           writes++;
         },
       );
@@ -103,7 +105,7 @@ void main() {
       expect(writes, 1);
       expect(service.project('one', 'kid').stars, {first.id: 2});
       expect(service.project('two', 'kid').stars, {second.id: 2});
-      expect(service.project('two', 'other').stars, isEmpty);
+      expect(service.project('two', 'other').stars, {second.id: 2});
       expect(
         service.nextSourceLevel(
           hub: 'one',
@@ -124,4 +126,29 @@ void main() {
       );
     },
   );
+
+  test('старые записи по профилям читаются в общий прогресс', () async {
+    String legacyKey(String profile, String hub) =>
+        'psygames_trail_credit_v1_${base64Url.encode(utf8.encode(jsonEncode([profile, hub])))}';
+    SharedPreferences.setMockInitialValues({
+      legacyKey('kid', 'legacy'): jsonEncode({
+        'stars': {'a': 2},
+        'delivered': <String, int>{},
+        'pending': <String, dynamic>{},
+      }),
+      legacyKey('other', 'legacy'): jsonEncode({
+        'stars': {'a': 3, 'b': 1},
+        'delivered': <String, int>{},
+        'pending': <String, dynamic>{},
+      }),
+    });
+    final state = await SharedState.open();
+    final service = TrailCreditService.of(state);
+    service.register(
+      hub: 'legacy',
+      tasks: [first, second],
+      applySourceCredit: (_, _, _) async {},
+    );
+    expect(service.stars('legacy', 'any'), {'a': 3, 'b': 1});
+  });
 }

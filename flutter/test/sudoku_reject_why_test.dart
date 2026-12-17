@@ -66,7 +66,7 @@ void main() {
   late SharedState state;
 
   Future<void> boot(WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({'psygames_sudoku_level_nzt48': '5'});   // классика 9×9
+    SharedPreferences.setMockInitialValues({'psygames_sudoku_level___shared__': '5'});   // классика 9×9
     await tester.runAsync(() async {
       state = await SharedState.open();
       await L.load('ru');
@@ -101,7 +101,7 @@ void main() {
 
   testWidgets('🔴 неверная цифра без местного конфликта — строка «смотри строку, столбец и квадрат»; верная гасит', (tester) async {
     await boot(tester);
-    final raw = (jsonDecode(state.get('psygames_resume_sudoku_nzt48')!) as Map)['state'] as Map;
+    final raw = (jsonDecode(state.get('psygames_resume_sudoku___shared__')!) as Map)['state'] as Map;
     final sol = [for (final row in raw['solution'] as List) [for (final v in row as List) (v as num).toInt()]];
     final grid = [for (var r = 0; r < 9; r++) [for (var c = 0; c < 9; c++) valueAt(tester, r, c)]];
     // Пустая клетка и цифра не по решению, которая НЕ спорит со строкой, столбцом и квадратом.

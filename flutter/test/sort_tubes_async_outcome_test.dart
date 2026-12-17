@@ -125,7 +125,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(reports, hasLength(1));
       expect(outcomes, [true]);
-      expect(state.get('psygames_water_sort_level_nzt48'), '2');
+      expect(state.get('psygames_water_sort_level___shared__'), '2');
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -196,7 +196,7 @@ void main() {
           expect(reports, hasLength(1));
           expect(outcomes, [true]);
           expect(
-            state.get('psygames_${skin.$2}_level_nzt48'),
+            state.get('psygames_${skin.$2}_level___shared__'),
             run.mode == 'ordinary' ? '2' : isNull,
           );
           final current = tester

@@ -100,11 +100,11 @@ void main() {
     await tester.tap(row);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
-    expect(state.get('psygames_phonemic_fluency_wordlang_nzt48'), isNull);
+    expect(state.get(SharedState.gamePreferenceKey('phonemic_fluency_wordlang')), isNull);
     await tester.tap(find.byKey(const Key('pf-start')));
     await tester.pump();
     expect(tester.widget<Text>(find.byKey(const Key('pf-letter'))).data, 'F');
-    expect(state.get('psygames_phonemic_fluency_wordlang_nzt48'), 'en');
+    expect(state.get(SharedState.gamePreferenceKey('phonemic_fluency_wordlang')), 'en');
   });
 
   testWidgets('шаг зарядки: сам стартует, язык и длительность из адреса', (tester) async {

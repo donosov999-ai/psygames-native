@@ -37,11 +37,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: iowaFeedbackMs + 50));
       }
       await tester.pumpAndSettle();
-      final raw = state.get('psygames_iowa_stars_nzt48');
+      final raw = state.get('psygames_iowa_stars___shared__');
       expect(raw, isNotNull);
       final stars = jsonDecode(raw!) as Map;
       expect(stars['1'], greaterThanOrEqualTo(1));
-      expect(state.get('psygames_iowa_level_nzt48'), '2');
+      expect(state.get(SharedState.levelKey('iowa', 'nzt48')), '2');
       final plan = AttentionPlan.decode(
         await DefaultAssetBundle.of(tester.element(find.byType(IowaScreen)))
             .loadString(AttentionPlan.asset),
@@ -51,7 +51,7 @@ void main() {
       expect(task.policy, AttentionCreditPolicy.conditionalShared);
       expect(task.toJson()['legacyStarsProveEquivalence'], isFalse);
       // Reading the source mapping must never rewrite the personal stars.
-      expect(state.get('psygames_iowa_stars_nzt48'), raw);
+      expect(state.get('psygames_iowa_stars___shared__'), raw);
     },
   );
 }

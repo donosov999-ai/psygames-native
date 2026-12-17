@@ -333,8 +333,8 @@ void main() {
     late ({int r, int c, int digit}) move;
     final state = (await t.runAsync(() async {
       SharedPreferences.setMockInitialValues({
-        'psygames_sudoku_level_nzt48': '92',
-        'psygames_sudoku_best_nzt48': '92',
+        'psygames_sudoku_level___shared__': '92',
+        'psygames_sudoku_best___shared__': '92',
       });
       final state = await SharedState.open();
       final b = (await SudokuLevels.load()).boardAt(92, 0)!;
@@ -385,7 +385,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('ladderstep-game')), findsOneWidget);
     expect(find.text(L.t('catsTitle')), findsOneWidget);
-    expect(state.get('psygames_sudoku_best_nzt48'), '93');
+    expect(state.get('psygames_sudoku_best___shared__'), '93');
     expect(t.takeException(), isNull);
   });
 
@@ -439,9 +439,9 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'language': 'ru',
         uiTemplateKey: 'aurora_v1',
-        'psygames_sudoku_level_nzt48': '85',
-        'psygames_sudoku_best_nzt48': '85',
-        'psygames_sudoku_stars_nzt48': '{"83":2,"84":3}',
+        'psygames_sudoku_level___shared__': '85',
+        'psygames_sudoku_best___shared__': '85',
+        'psygames_sudoku_stars___shared__': '{"83":2,"84":3}',
       });
       final state = await SharedState.open();
       final b = (await SudokuLevels.load()).boardAt(85, 0)!;
@@ -605,7 +605,7 @@ void main() {
     expect(animation, findsNothing);
     expect(next, findsNothing);
     expect(find.byKey(const Key('digit1')), findsOneWidget);
-    expect(state.get('psygames_sudoku_level_nzt48'), '86');
+    expect(state.get('psygames_sudoku_level___shared__'), '86');
     await capture('sudoku-board-86');
     debugNetworkImageHttpClientProvider = null;
   });
@@ -618,8 +618,8 @@ void main() {
       ..physicalSize = const Size(390, 844);
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
-    const personalKey = 'psygames_sudoku_level_nzt48';
-    const resumeKey = 'psygames_resume_sudoku_nzt48';
+    const personalKey = 'psygames_sudoku_level___shared__';
+    const resumeKey = 'psygames_resume_sudoku___shared__';
     // The replay must not change or delete the saved main game. It is never
     // loaded here; its contents are not part of the replay.
     const mainGame = '{"v":4,"state":{"level":86}}';
@@ -627,7 +627,7 @@ void main() {
       uiTemplateKey: 'aurora_v1',
       personalKey: '86',
       resumeKey: mainGame,
-      'psygames_sudoku_stars_nzt48': '{"84":2,"85":3}',
+      'psygames_sudoku_stars___shared__': '{"84":2,"85":3}',
     });
     final state = await SharedState.open();
     await t.runAsync(() async {

@@ -18,7 +18,7 @@ void main() {
   setUpAll(() async => L.load('ru'));
   late SharedState state;
 
-  const resumeKey = 'psygames_resume_sudoku_fractal_deep_nzt48';
+  const resumeKey = 'psygames_resume_sudoku_fractal_deep___shared__';
 
   /// Открыть «Бездну»; без снимка первый вход — окно настройки, «Начать» берёт по умолчанию.
   Future<void> boot(WidgetTester tester) async {
@@ -166,7 +166,7 @@ void main() {
     expect(find.byKey(const Key('cell_8_8')), findsOneWidget);
     expect(find.text('1/2'), findsOneWidget, reason: 'глубина: корень из двух слоёв');
 
-    final raw = state.get('psygames_resume_sudoku_fractal_deep_nzt48');
+    final raw = state.get('psygames_resume_sudoku_fractal_deep___shared__');
     expect(raw, isNotNull, reason: 'снимок пишется сразу, а не при выходе');
     final env = jsonDecode(raw!) as Map<String, Object?>;
     expect(env['v'], 1, reason: 'версия снимка та же, что у веб-версии');
@@ -216,7 +216,7 @@ void main() {
     await tap(tester, find.byKey(const Key('digit7')));
     expect(digitAt(tester, er, ec), 7);
 
-    final saved = jsonDecode(state.get('psygames_resume_sudoku_fractal_deep_nzt48')!)
+    final saved = jsonDecode(state.get('psygames_resume_sudoku_fractal_deep___shared__')!)
         as Map<String, Object?>;
     final past = (((saved['state'] as Map)['history'] as Map)['past'] as List);
     expect(past.length, 1, reason: 'ход записан в ленту снимка');
@@ -294,7 +294,7 @@ void main() {
       (tester) async {
     const seed = 'бездна-проверка-продолжения';
     SharedPreferences.setMockInitialValues({
-      'psygames_resume_sudoku_fractal_deep_nzt48': jsonEncode({
+      'psygames_resume_sudoku_fractal_deep___shared__': jsonEncode({
         'v': 1,
         'savedAt': 1758600000000,
         'state': {
@@ -323,7 +323,7 @@ void main() {
     await tap(tester, find.byIcon(Icons.arrow_downward).first);
     expect(find.text('2/3'), findsOneWidget, reason: 'ушли вниз — снимок перезаписан');
 
-    final saved = jsonDecode(state.get('psygames_resume_sudoku_fractal_deep_nzt48')!)
+    final saved = jsonDecode(state.get('psygames_resume_sudoku_fractal_deep___shared__')!)
         as Map<String, Object?>;
     final s = (saved['state'] as Map).cast<String, Object?>();
     expect(s['seed'], seed, reason: 'зерно то же — иначе дерево пересоберётся другим');

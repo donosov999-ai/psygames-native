@@ -22,6 +22,10 @@ void main() {
   Map<dynamic, dynamic> expectedData(Map<dynamic, dynamic> raw) => {
     ...raw,
     if (raw[activeProfile] == 'odv999') activeProfile: 'free',
+    'psygames_unified_game_preferences_v1': '1',
+    if (raw['psygames_sudoku_level_odv999'] != null)
+      'psygames_sudoku_level___shared__': raw['psygames_sudoku_level_odv999'],
+    'psygames_unified_progress_v1': '1',
   };
 
   Future<SharedState> state(Map<String, Object> prefs) async {
@@ -48,7 +52,7 @@ void main() {
     final web = jsonDecode(utf8.decode(base64Decode(ref['code'] as String))) as Map;
     expect(mine.keys.toList(), ['v', 'ts', 'n', 'data'], reason: 'порядок полей как у JSON.stringify веба');
     expect(mine['v'], web['v']);
-    expect(mine['n'], web['n']);
+    expect(mine['n'], expectedData(web['data'] as Map).length);
     expect(mine['data'], expectedData(web['data'] as Map), reason: 'состав кода разошёлся с вебом');
     expect((ref['nativeStyleAccepted'] as Map)['ok'], isTrue, reason: 'веб не принял код, собранный по правилам натива');
   });

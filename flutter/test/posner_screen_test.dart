@@ -187,7 +187,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     expect(done, findsOneWidget);
-    expect(state.get('${SharedState.prefix}posner_level_nzt48'), '2', reason: 'партия сдана дважды — уровень прыгнул через ступень');
+    expect(state.get('${SharedState.prefix}posner_level___shared__'), '2', reason: 'партия сдана дважды — уровень прыгнул через ступень');
   });
 
   testWidgets('🔴 веха: победа на 3-м уровне открывает бой «жми / не жми», на 2-м — нет', (tester) async {
@@ -197,7 +197,7 @@ void main() {
     var opens = 0;
     var clock = 0;
     await expectBossAfterWin(tester, won: won, hudKey: 'bossHudGonogo', play: (level) async {
-      SharedPreferences.setMockInitialValues({'${SharedState.prefix}posner_level_nzt48': '$level'});
+      SharedPreferences.setMockInitialValues({'${SharedState.prefix}posner_level___shared__': '$level'});
       state = await SharedState.open();
       // Свежее приложение на каждую партию: всплывшее после прошлой (карточка правила
       // нового уровня) иначе осталось бы поверх «Начать» следующей.

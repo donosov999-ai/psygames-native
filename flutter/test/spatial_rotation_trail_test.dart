@@ -137,7 +137,7 @@ void main() {
         TaskKind.values.toSet(),
       );
       const id = 'mental-rotation/projection-01';
-      const progressKey = 'psygames_spatial_trail_returning';
+      final progressKey = SpatialTrailProgress.key('returning');
       final correct = tasks[id]!.build().correctIdx;
       await tester.pumpWidget(
         ArcadeAnnouncerHost(
@@ -188,7 +188,7 @@ void main() {
     const id = 'mental-rotation/net-05';
     SharedPreferences.setMockInitialValues({
       'psygames_active_profile': 'prism',
-      'psygames_spatial_trail_prism': jsonEncode({'current': id}),
+      SpatialTrailProgress.key('prism'): jsonEncode({'current': id}),
     });
     final state = await SharedState.open();
     final tasks = await loadTasks(tester);
@@ -215,7 +215,7 @@ void main() {
     await returnFromGuest(tester, won: true);
     expect(journey, findsOneWidget);
     await finishJourney(tester);
-    expect(jsonDecode(state.get('psygames_spatial_trail_prism')!)['done'], [
+    expect(jsonDecode(state.get(SpatialTrailProgress.key('prism'))!)['done'], [
       id,
     ]);
   });
@@ -320,7 +320,7 @@ void main() {
     'a failed authored task keeps the shared loss and does not advance',
     (tester) async {
       const id = 'mental-rotation/net-05';
-      const progressKey = 'psygames_spatial_trail_failure';
+      final progressKey = SpatialTrailProgress.key('failure');
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'failure',
         progressKey: jsonEncode({'current': id}),

@@ -430,6 +430,7 @@ void main() {
       home: Scaffold(
         body: TrailResultControl(
           primary: () => null,
+          skip: () => null,
           child: LevelResult.pendingBoard(
             confirmKey: key,
             confirm: () => confirmed = true,

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'sessions.dart' show Session, jsNum, jsTruthy;
-import 'shared_level_store.dart' show decodeLevelStars;
 import 'shared_state.dart';
 import 'streak_calendar_model.dart' show computeStreak, dayKey, dayOf;
 
@@ -50,7 +49,7 @@ Map<String, Object?>? _map(String? raw) {
 }
 
 int _maxStarredLevel(SharedState state, String game, String pid) {
-  final stars = decodeLevelStars(state.get('psygames_${game}_stars_$pid'));
+  final stars = decodeLevelStars(state.get('psygames_${game}_stars_${SharedState.progressProfile(pid)}'));
   return stars.entries.where((e) => e.value > 0).fold(0, (m, e) => math.max(m, e.key));
 }
 
@@ -67,7 +66,9 @@ Future<List<String>> checkAchievements(
   final currentStreak = computeStreak(warmupHistory, dayOf(local));
   final pid = profileId != null && profileId.isNotEmpty ? profileId : null;
   final challenge = pid == null ? null : (_map(state.get('psygames_daily_challenge_streak_$pid')) ?? const {});
-  final breathing = pid == null ? null : _map(state.get('psygames_breathing_streak_$pid'));
+  final breathing = pid == null
+      ? null
+      : _map(state.get('psygames_breathing_streak_${SharedState.progressProfile(pid)}'));
   final breathingStreak = breathing == null ? 0 : jsNum(breathing['streak'] ?? 0).toInt();
   final chessBlind = pid == null ? 0 : _maxStarredLevel(state, 'chess_blind', pid);
   final scholars = pid == null ? 0 : _maxStarredLevel(state, 'scholars_mate', pid);

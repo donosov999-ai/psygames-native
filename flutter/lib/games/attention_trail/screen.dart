@@ -19,7 +19,7 @@ import 'inventory.dart';
 import 'plan.dart';
 
 String attentionTrailOrderKey(String profile) =>
-    '${SharedState.prefix}attention_trail_order_$profile';
+    SharedState.gamePreferenceKey('attention_trail_order');
 
 /// The host is separate from all personal mode ladders.
 class AttentionTrailScreen extends StatefulWidget {

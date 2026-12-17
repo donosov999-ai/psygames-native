@@ -54,7 +54,7 @@ void main() {
     tester.view.physicalSize = screen;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
-      if (level != 1) '${SharedState.prefix}number_run_level_nzt48': '$level',
+      if (level != 1) '${SharedState.prefix}number_run_level___shared__': '$level',
     });
     final state = await SharedState.open();
     final game = NumberRunScreen(key: UniqueKey(), state: state, seed: seed);
@@ -234,7 +234,7 @@ void main() {
         findsOneWidget, reason: 'вердикт словами итога');
     // Лестница: засчитанный уровень ведёт на следующий.
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('${SharedState.prefix}number_run_level_nzt48'), o.passed ? '2' : '1');
+    expect(prefs.getString('${SharedState.prefix}number_run_level___shared__'), o.passed ? '2' : '1');
     expect(o.passed, isTrue, reason: 'автопилот по пути решателя обязан пробить ≥ 5 стен: ${o.walls}');
     final ladder = LevelLadder.current!;
     final savedStars = await ladder.stars();
@@ -284,11 +284,11 @@ void main() {
     final trail = tester.widget<LevelSetupTrail>(find.byType(LevelSetupTrail));
     trail.onPick(1);
     await tester.pump();
-    expect(state.get('psygames_number_run_level_nzt48'), '4');
+    expect(state.get('psygames_number_run_level___shared__'), '4');
     final course = makeLevel(1, seed, countingTasks);
     final shadow = await drive(tester, course);
     expect(numberRunOutcome(course, shadow).passed, isTrue);
-    expect(state.get('psygames_number_run_level_nzt48'), '4');
+    expect(state.get('psygames_number_run_level___shared__'), '4');
     final ladder = LevelLadder.current!;
     expect((await ladder.stars())[1], isPositive);
     expect(ladder.lastUnlock, isNull);

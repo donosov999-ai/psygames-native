@@ -229,7 +229,7 @@ List<HomeJson> visibleInCatalog(List<HomeJson> list, String profileId) {
 
 /// `useAllLevelStars`: пройдено уровней (звёзд больше нуля) — по каждой игре, у которой они есть.
 int _completedLevels(SharedState s, Object? gameId, String profileId) {
-  final m = _parse(s.get('psygames_${gameId}_stars_$profileId'));
+  final m = _parse(s.get('psygames_${gameId}_stars_${SharedState.progressProfile(profileId)}'));
   if (m is! Map) return 0;
   var n = 0;
   for (final k in m.keys) {

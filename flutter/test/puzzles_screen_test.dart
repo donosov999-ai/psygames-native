@@ -43,8 +43,8 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({
-      'psygames_puzzles_solo_level_nzt48': '1',
-      'psygames_puzzles_undead_level_nzt48': '1',
+      'psygames_puzzles_solo_level___shared__': '1',
+      'psygames_puzzles_undead_level___shared__': '1',
     });
     state = await SharedState.open();
   });
@@ -107,7 +107,7 @@ void main() {
     final reports = <Map<String, dynamic>>[];
     SessionReport.sink = (body) async => reports.add(jsonDecode(body) as Map<String, dynamic>);
     addTearDown(() => SessionReport.sink = null);
-    await state.set('psygames_puzzles_flood_level_nzt48', '2');
+    await state.set('psygames_puzzles_flood_level___shared__', '2');
     await boot(tester, 'Flood');
     await loseFlood(tester);
     await tester.pumpAndSettle();
@@ -115,7 +115,7 @@ void main() {
     expect(find.textContaining('FAILED'), findsNothing);
     expect(find.byKey(const Key('puzzle-retry')), findsOneWidget);
     expect(reports.length, 1);
-    expect(state.get('psygames_puzzles_flood_level_nzt48'), '2');
+    expect(state.get('psygames_puzzles_flood_level___shared__'), '2');
     final terminalPosition = PuzzlesScreen.debugEngine!.statePos;
     await tester.tap(find.byKey(const Key('board')));
     await tester.pump();
@@ -240,7 +240,7 @@ void main() {
     expect(find.byKey(const Key('next')), findsNothing,
         reason: 'просмотр не открывает следующий уровень');
     expect(PuzzlesScreen.debugEngine!.status, 1);
-    expect(state.get('psygames_puzzles_solo_level_nzt48'), '1',
+    expect(state.get('psygames_puzzles_solo_level___shared__'), '1',
         reason: 'ступень за просмотр ответа не растёт — как в вебе');
 
     await tester.tap(retry);

@@ -16,11 +16,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// уровни 1–5 без порталов, 6–10 по одному). Где портал — проба берёт из снимка партии.
 void main() {
   setUpAll(() async => L.load('ru'));
-  const key = 'psygames_resume_sudoku_fractal_nzt48';
+  const key = 'psygames_resume_sudoku_fractal___shared__';
   late SharedState state;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'psygames_sudoku_fractal_level_nzt48': '6'});
+    SharedPreferences.setMockInitialValues({'psygames_sudoku_fractal_level___shared__': '6'});
     state = await SharedState.open();
   });
 

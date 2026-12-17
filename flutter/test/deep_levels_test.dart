@@ -18,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// в паузе карту и «проще»; свободная партия — без лестницы.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const resumeKey = 'psygames_resume_sudoku_fractal_deep_nzt48';
+  const resumeKey = 'psygames_resume_sudoku_fractal_deep___shared__';
 
   group('расписание ступеней', () {
     test('1–3 — объём, первая ступень досок, порталы и доля — как у веба', () {
@@ -115,8 +115,8 @@ void main() {
     ) async {
       await boot(t, {
         'psygames_active_profile': 'nzt48',
-        'psygames_sudoku_fractal_deep_level_nzt48': '3',
-        'psygames_sudoku_fractal_deep_best_nzt48': '3',
+        'psygames_sudoku_fractal_deep_level___shared__': '3',
+        'psygames_sudoku_fractal_deep_best___shared__': '3',
       });
       final s = snapshot();
       expect(s['level'], 3, reason: 'уровень партии — в снимке, без него ступени 9+ собрались бы другими');
@@ -130,8 +130,8 @@ void main() {
     testWidgets('свободная партия — без лестницы: в снимке нет уровня, в паузе нет карты и «проще»', (t) async {
       await boot(t, {
         'psygames_active_profile': 'nzt48',
-        'psygames_sudoku_fractal_deep_level_nzt48': '3',
-        'psygames_sudoku_fractal_deep_best_nzt48': '3',
+        'psygames_sudoku_fractal_deep_level___shared__': '3',
+        'psygames_sudoku_fractal_deep_best___shared__': '3',
       }, free: true);
       expect(snapshot().containsKey('level'), isFalse);
       await pause(t);

@@ -51,7 +51,7 @@ it('🔴 на уровне 10 экран не зовёт minMoves ни на ст
   const AsyncStorage = require('@react-native-async-storage/async-storage');  // eslint-disable-line @typescript-eslint/no-require-imports
   await AsyncStorage.clear();
   await AsyncStorage.setItem('psygames_active_profile', 'free');
-  await AsyncStorage.setItem('psygames_cake_sort_level_free', '10');
+  await AsyncStorage.setItem('psygames_cake_sort_level___shared__', '10');
   const { minMoves } = require('@/src/games/cake-sort/core/solver');  // eslint-disable-line @typescript-eslint/no-require-imports
   const { ThemeProvider } = require('@/src/contexts/ThemeContext');  // eslint-disable-line @typescript-eslint/no-require-imports
   const { LanguageProvider } = require('@/src/contexts/LanguageContext');  // eslint-disable-line @typescript-eslint/no-require-imports

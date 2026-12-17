@@ -20,7 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// выгрузкой живого `fractal-deep.ts` (`tools/export-deep-portals.cjs`), а экран — нажатиями.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const resumeKey = 'psygames_resume_sudoku_fractal_deep_nzt48';
+  const resumeKey = 'psygames_resume_sudoku_fractal_deep___shared__';
 
   final data = jsonDecode(File('test/fixtures/deep-portals-reference.json').readAsStringSync())
       as Map<String, Object?>;

@@ -16,6 +16,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.2',
+    date: '2026-12-17',
+    en: [
+      'Levels, stars, records and unfinished games now stay with you when you switch profiles. Existing progress is merged using your best results.',
+      'The new unified trail on Home brings games from every hub together. Favorites remember the current game setup.',
+      'Hub trails have new covers and a working Skip button in Aurora; favorite games show readable names.',
+      'All profiles share the same game layouts and defaults, including Word Sorting baskets and the 3×3 Corsi grid.',
+    ],
+    ru: [
+      'Уровни, звёзды, рекорды и незавершённые партии сохраняются при смене профиля. Старый прогресс объединяется по лучшим результатам.',
+      'Единая тропа на Главной собирает игры всех хабов. Избранное сохраняет текущие настройки игры.',
+      'У троп новые обложки, в Aurora работает «Пропустить», а в избранном видны понятные названия игр.',
+      'Во всех профилях одинаковые поля и настройки по умолчанию: корзины в «Сортировке слов» и сетка 3×3 в Корси.',
+    ],
+  },
+  {
     version: '2.75.1',
     date: '2026-12-16',
     en: [

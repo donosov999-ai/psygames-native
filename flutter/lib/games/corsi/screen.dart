@@ -81,8 +81,10 @@ class _CorsiScreenState extends State<CorsiScreen> with WidgetsBindingObserver {
   bool _switchingLayout = false;
   bool get _specialLaunch => GamePreset.isWarmup || GamePreset.isTransit ||
       (GamePreset.autostart && !GamePreset.flag('hubModePicked'));
-  String get _layoutStoreKey => '${corsiLayoutKey}_${widget.state.activeProfile}';
-  String get _bestKey => _layout == CorsiLayout.classic ? corsiBestSpanKey : '${corsiGridBestSpanKey}_${widget.state.activeProfile}';
+  String get _layoutStoreKey => SharedState.gamePreferenceKey('corsi_layout_v2');
+  String get _bestKey => _layout == CorsiLayout.classic
+      ? corsiBestSpanKey
+      : SharedState.gamePreferenceKey('corsi_grid_best_span');
 
   LevelLadder _makeLadder(CorsiLayout layout) => LevelLadder(
         gameId: layout == CorsiLayout.grid ? 'corsi_grid' : 'corsi',

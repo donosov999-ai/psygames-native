@@ -9,7 +9,7 @@ import 'package:psygames_flutter/games/goods_sort/screen.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// СТИЛЬ ШКАФА БЕРЁТСЯ У ПРОФИЛЯ — и это видно НА ЭКРАНЕ, а не в таблице.
+/// ОБЩИЙ СТИЛЬ ШКАФА — ОРЕХ NZT-48, и это видно НА ЭКРАНЕ, а не в таблице.
 ///
 /// 🔴 ЧТО ЭТА ПРОБА ЛОВИТ И ПОЧЕМУ ДРУГИЕ НЕ ЛОВИЛИ. Первая редакция переноса
 /// рисовала `niche-birch.webp` строкой в виджете. Все двадцать девять проб
@@ -75,8 +75,8 @@ void main() {
     expect(strangers, isEmpty);
     // Профиль по умолчанию обязан стоять в таблице явно: его видят чаще всех.
     expect(shelfByProfile.containsKey('nzt48'), isTrue);
-    expect(shelfForProfile('такого профиля нет'), 'birch');
-    expect(shelfForProfile(null), 'birch');
+    expect(shelfForProfile('такого профиля нет'), 'walnut');
+    expect(shelfForProfile(null), 'walnut');
   });
 
   testWidgets('🔴 ЭКРАН РИСУЕТ ПЛИТКУ ПРОФИЛЯ: nzt48 — орех, а не берёза', (tester) async {
@@ -86,19 +86,19 @@ void main() {
     expect(_shelfPath(tester), 'assets/goods/niche-walnut.webp');
   });
 
-  testWidgets('🔴 СМЕНА ПРОФИЛЯ МЕНЯЕТ ШКАФ: kids — мята', (tester) async {
+  testWidgets('🔴 СМЕНА ПРОФИЛЯ НЕ МЕНЯЕТ ШКАФ: kids — тоже орех', (tester) async {
     SharedPreferences.setMockInitialValues({'psygames_active_profile': 'kids'});
     final state = await SharedState.open();
     await _boot(tester, state);
-    expect(_shelfPath(tester), 'assets/goods/niche-mint.webp');
+    expect(_shelfPath(tester), 'assets/goods/niche-walnut.webp');
   });
 
-  testWidgets('незнакомый профиль не валит экран, а даёт берёзу', (tester) async {
+  testWidgets('незнакомый профиль не валит экран и получает общий орех', (tester) async {
     SharedPreferences.setMockInitialValues({'psygames_active_profile': 'выдуманный'});
     final state = await SharedState.open();
     await _boot(tester, state);
     expect(find.byType(GoodsField), findsOneWidget);
-    expect(_shelfPath(tester), 'assets/goods/niche-birch.webp');
+    expect(_shelfPath(tester), 'assets/goods/niche-walnut.webp');
   });
 
   test('таблица стилей та же, что в вебе — сверка с живым исходником TS', () {

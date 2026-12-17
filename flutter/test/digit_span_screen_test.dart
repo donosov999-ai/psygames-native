@@ -75,7 +75,7 @@ void main() {
     // Паузы показа идут на игровых часах — им нужно поддельное время пробы.
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;
     SharedPreferences.setMockInitialValues({
-      'psygames_digit_span_level_nzt48': '$level',
+      SharedState.levelKey('digit_span', 'nzt48'): '$level',
       // Проба читает ряд по цифре с экрана — это ЯВНЫЙ выбор «по одной цифре» (без него умолчание — весь ряд сразу).
       dsDeliveryKey('nzt48'): 'screen',
       // Карточки правил уровня проба уже «видела»: они ложатся в спокойный момент и закрыли бы поле.
@@ -251,7 +251,7 @@ void main() {
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'партия дошла до конца');
     expect(find.byKey(const Key('practice-run-spent')), findsOneWidget, reason: 'на итоге — «никуда не записана»');
     expect(sent, isEmpty, reason: 'отчёта о партии нет');
-    expect(state.get('psygames_digit_span_level_nzt48'), '1', reason: 'уровень не поднят, хотя ряд пройден');
+    expect(state.get(SharedState.levelKey('digit_span', 'nzt48')), '1', reason: 'уровень не поднят, хотя ряд пройден');
     expect(state.get(dsPersonalBestKey), isNull, reason: 'рекорд не записан');
     expect(AbilityWallet(state).count('practice_run'), 1, reason: 'списана ровно одна');
   });
@@ -262,7 +262,7 @@ void main() {
     expect(find.byKey(const Key('practice-run-spent')), findsNothing);
     expect(sent, hasLength(1));
     expect(AbilityWallet(state).count('practice_run'), 2);
-    expect(state.get('psygames_digit_span_level_nzt48'), '2', reason: 'уровень взят');
+    expect(state.get(SharedState.levelKey('digit_span', 'nzt48')), '2', reason: 'уровень взят');
   });
 
   testWidgets('нет ни одной штуки — строки нет; в шаге зарядки её нет и с запасом', (tester) async {
@@ -277,8 +277,8 @@ void main() {
 
   testWidgets('the selected delivery and its level are previewed without speech or a live row', (tester) async {
     await boot(tester, level: 3, prefs: {
-      'psygames_digit_span_all_level_nzt48': '7',
-      'psygames_digit_span_voice_level_nzt48': '2',
+      SharedState.levelKey('digit_span_all', 'nzt48'): '7',
+      SharedState.levelKey('digit_span_voice', 'nzt48'): '2',
     });
     expect(find.byKey(const Key('digit-span-setup-3-screen')), findsOneWidget);
     expect(text(tester, 'ds-setup-digit').length, 1);
@@ -340,7 +340,7 @@ void main() {
   });
 
   testWidgets('🔴 «весь ряд разом»: ряд целиком, своя лестница, рекорд не пишется', (tester) async {
-    await boot(tester, level: 1, prefs: {'psygames_digit_span_all_level_nzt48': '2'});
+    await boot(tester, level: 1, prefs: {SharedState.levelKey('digit_span_all', 'nzt48'): '2'});
     await tapSetupControl(tester, find.byKey(const Key('ds-delivery-all')));
     await settle(tester);
     expect(hud('level', '2'), isTrue, reason: 'у способа подачи своя лестница');
@@ -364,8 +364,8 @@ void main() {
     await settle(tester);
     expect(sent.single['game_type'], 'digit_span', reason: 'статистика — под игрой, а не под лестницей');
     expect(sent.single['details']['delivery'], 'all');
-    expect(state.get('psygames_digit_span_all_level_nzt48'), '3', reason: 'взята своя лестница');
-    expect(state.get('psygames_digit_span_level_nzt48'), '1', reason: 'экранная лестница не тронута');
+    expect(state.get(SharedState.levelKey('digit_span_all', 'nzt48')), '3', reason: 'взята своя лестница');
+    expect(state.get(SharedState.levelKey('digit_span', 'nzt48')), '1', reason: 'экранная лестница не тронута');
     expect(state.get(dsPersonalBestKey), isNull, reason: 'рекорд — только экраном по одной');
   });
 
@@ -399,7 +399,7 @@ void main() {
     }
     await settle(tester);
     expect(sent.single['details']['delivery'], 'voice');
-    expect(state.get('psygames_digit_span_voice_level_nzt48'), '2', reason: 'взята голосовая лестница');
+    expect(state.get(SharedState.levelKey('digit_span_voice', 'nzt48')), '2', reason: 'взята голосовая лестница');
     expect(state.get(dsPersonalBestKey), isNull, reason: 'рекорд — только экраном по одной');
   });
 
@@ -486,7 +486,7 @@ void main() {
     final s = sent.single;
     expect('${s['difficulty']} / ${s['mode']}', 'medium / ascending', reason: 'метки шага «Оценки»/зарядки');
     expect(s['details']['level'], 1, reason: 'шаг играет правила первого уровня');
-    expect(state.get('psygames_digit_span_level_nzt48'), '7', reason: 'шаг личный уровень не двигает');
+    expect(state.get(SharedState.levelKey('digit_span', 'nzt48')), '7', reason: 'шаг личный уровень не двигает');
   });
 
   testWidgets('🔴 интерфейс на английском — подписи из словарей, ни одной русской буквы', (tester) async {

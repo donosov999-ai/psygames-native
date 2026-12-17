@@ -20,8 +20,8 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _seed = 42;
-const _levelKey = 'psygames_spatial_lab_twiddle_level_nzt48';
-const _bestKey = 'psygames_spatial_lab_twiddle_best_nzt48';
+const _levelKey = 'psygames_spatial_lab_twiddle_level___shared__';
+const _bestKey = 'psygames_spatial_lab_twiddle_best___shared__';
 
 final _banks = LabBanks(
   twiddle: BankEntry.parse(jsonDecode(File('assets/spatial/twiddle-bank.json').readAsStringSync()) as List),
@@ -405,7 +405,7 @@ void main() {
     await _solve(tester, 1);
     expect(state.get(_levelKey), '3');
     expect(state.get(_bestKey), '3');
-    expect(state.get('psygames_spatial_lab_twiddle_stars_nzt48'), '{"1":3}');
+    expect(state.get('psygames_spatial_lab_twiddle_stars___shared__'), '{"1":3}');
     expect(LevelLadder.current!.lastUnlock, isNull);
   });
 }

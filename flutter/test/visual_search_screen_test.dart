@@ -32,7 +32,7 @@ void main() {
       addTearDown(tester.view.reset);
     }
     SharedPreferences.setMockInitialValues({
-      if (level != 1) '${SharedState.prefix}visual_search_level_nzt48': '$level',
+      if (level != 1) '${SharedState.prefix}visual_search_level___shared__': '$level',
       // Карточки правил уровня (с 02.10.2026 экран их объявляет) — уже прочитаны: иначе окно
       // ляжет поверх доски и заберёт нажатия пробы. Сами карточки сторожит перепись правил.
       for (final k in ['multi', 'conj', 'closer']) LevelRules.seenKey('visual_search', k): '1',
@@ -367,6 +367,6 @@ void main() {
     await clearRound();
     await tester.pump();
     expect(find.byKey(const Key('level-result')), findsOneWidget, reason: 'после 10-го — итог');
-    expect(state.get('${SharedState.prefix}visual_search_level_nzt48'), '48', reason: 'все 10 без ошибок — уровень взят');
+    expect(state.get('${SharedState.prefix}visual_search_level___shared__'), '48', reason: 'все 10 без ошибок — уровень взят');
   });
 }

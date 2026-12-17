@@ -71,7 +71,7 @@ void main() {
       await solve(tester);
       expect(reports, hasLength(1));
       expect(find.byKey(const Key('level-result-stars')), findsOneWidget);
-      expect(state.get('psygames_one_line_level_nzt48'), '2');
+      expect(state.get('psygames_one_line_level___shared__'), '2');
       await tester.pumpWidget(const SizedBox.shrink());
       expect(reports, hasLength(1));
     },
@@ -134,7 +134,7 @@ void main() {
           expect(reports, hasLength(1));
           expect(outcomes, [true]);
           expect(
-            state.get('psygames_one_line_level_nzt48'),
+            state.get('psygames_one_line_level___shared__'),
             mode == 'ordinary' ? '2' : isNull,
           );
           final board = tester.widget<OneLineBoard>(find.byType(OneLineBoard));

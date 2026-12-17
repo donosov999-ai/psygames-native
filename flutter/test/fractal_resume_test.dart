@@ -17,11 +17,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// чужой ступени не поднимается.
 void main() {
   setUpAll(() async => L.load('ru'));
-  const key = 'psygames_resume_sudoku_fractal_nzt48';
+  const key = 'psygames_resume_sudoku_fractal___shared__';
   late SharedState state;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'psygames_sudoku_fractal_level_nzt48': '1'});
+    SharedPreferences.setMockInitialValues({'psygames_sudoku_fractal_level___shared__': '1'});
     state = await SharedState.open();
   });
 
@@ -111,7 +111,7 @@ void main() {
     await tap(tester, find.byKey(Key('cell_${d.r}_${d.c}')));
     await tap(tester, find.byKey(const Key('digit5')));
     await leave(tester);
-    state.set('psygames_sudoku_fractal_level_nzt48', '2');
+    state.set('psygames_sudoku_fractal_level___shared__', '2');
     await boot(tester);
     expect(stored()['level'], 2, reason: 'раздана своя доска второй ступени — снимок перезаписан');
   });

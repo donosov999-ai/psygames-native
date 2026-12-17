@@ -118,7 +118,7 @@ type Экран = {
   безУровня?: boolean;
   /** Сколько игрового времени отвести партии. По умолчанию 180 с. */
   срок?: number;
-  /** Имя игры в ключе ступени `psygames_<имя>_level_<профиль>` — им проба садится выше первого уровня. */
+  /** Имя игры в общем ключе `psygames_<имя>_level___shared__` — им проба садится выше первого уровня. */
   ступень: string;
 };
 
@@ -174,7 +174,7 @@ async function смонтировать(э: Экран) {
   await AsyncStorage.clear();
   await AsyncStorage.setItem('psygames_active_profile', 'free');
   // формат ключа — src/hooks/usePersistentLevel.ts:76
-  await AsyncStorage.setItem(`psygames_${э.ступень}_level_free`, String(СТУПЕНЬ));
+  await AsyncStorage.setItem(`psygames_${э.ступень}_level___shared__`, String(СТУПЕНЬ));
   const { ThemeProvider } = require('@/src/contexts/ThemeContext');
   const { LanguageProvider } = require('@/src/contexts/LanguageContext');
   const { ProfileProvider } = require('@/src/contexts/ProfileContext');

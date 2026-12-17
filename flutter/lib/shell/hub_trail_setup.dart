@@ -21,6 +21,7 @@ class HubTrailSetup extends StatefulWidget {
     this.allowReplay = true,
     this.canReplayAt,
     this.onTrailSettings,
+    this.skipAction,
     this.settings,
     this.status,
   });
@@ -36,6 +37,7 @@ class HubTrailSetup extends StatefulWidget {
   final bool allowReplay;
   final bool Function(int)? canReplayAt;
   final VoidCallback? onTrailSettings;
+  final VoidCallback? skipAction;
   final Widget? settings;
   final Widget? status;
 
@@ -100,6 +102,9 @@ class _HubTrailSetupState extends State<HubTrailSetup> {
                       widget.onStart(selected);
                     },
             ),
+      skipAction: widget.skipAction == null || widget.busy
+          ? null
+          : widget.skipAction,
       field: (_, height) => SizedBox(
         height: height,
         child: SingleChildScrollView(

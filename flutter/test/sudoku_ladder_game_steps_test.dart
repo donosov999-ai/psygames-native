@@ -18,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// через `LevelTransition.resolve`) сообщает исход так же, как настоящие экраны.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const ladderKey = 'psygames_sudoku_level_nzt48';
+  const ladderKey = 'psygames_sudoku_level___shared__';
   setUpAll(() async => L.load('ru'));
 
   late SharedState state;
@@ -152,7 +152,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('ladderdone-card')), findsNothing);
     expect(find.byKey(const Key('cell_0_0')), findsOneWidget, reason: 'генератор раздал доску');
-    expect(state.get('psygames_sudoku_adaptive_on_nzt48'), '1', reason: 'генератор включён той же кнопкой, что в паузе');
+    expect(state.get('psygames_sudoku_adaptive_on___shared__'), '1', reason: 'генератор включён той же кнопкой, что в паузе');
   });
 }
 

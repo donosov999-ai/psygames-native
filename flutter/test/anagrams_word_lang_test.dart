@@ -29,7 +29,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// («надо добавить выбор языка»). Английский с 01.10 — основной язык продукта.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const key = 'psygames_anagrams_wordlang_nzt48';
+  final key = SharedState.gamePreferenceKey('anagrams_wordlang');
 
   Future<SharedState> stateWith(Map<String, Object> prefs) async {
     SharedPreferences.setMockInitialValues(prefs);
@@ -215,7 +215,7 @@ void main() {
     }
 
     testWidgets('🔴 выбор в паузе: сохраняется, партия начинается на новом языке, ступень та же', (tester) async {
-      final s = await stateWith({'language': 'en', 'psygames_anagrams_level_nzt48': '3'});
+      final s = await stateWith({'language': 'en', SharedState.levelKey('anagrams', 'nzt48'): '3'});
       await tester.pumpWidget(MaterialApp(home: RestartScope(builder: (_) => AnagramsScreen(state: s))));
       await waitBoard(tester, AnagramBoard);
 
@@ -234,7 +234,7 @@ void main() {
       await waitBoard(tester, AnagramBoard);
 
       expect(s.get(key), 'de');
-      expect(s.get('psygames_anagrams_level_nzt48'), '3', reason: 'смена языка сдвинула ступень');
+      expect(s.get(SharedState.levelKey('anagrams', 'nzt48')), '3', reason: 'смена языка сдвинула ступень');
       await tester.tap(find.byTooltip(L.t('teachPause')));
       await tester.pumpAndSettle();
       expect(find.text('${L.t('wordLangLabel')} · DE'), findsOneWidget, reason: 'партия не перешла на немецкий');

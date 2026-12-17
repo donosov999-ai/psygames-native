@@ -17,6 +17,7 @@ class TrailCreditService {
     _ledger = TrailCreditLedger(
       read: state.get,
       write: state.set,
+      keys: () => state.keys,
       applySourceCredit: (profile, source, stars) async {
         final writer = _writers[source];
         if (writer == null) throw StateError('No ordinary writer for $source');

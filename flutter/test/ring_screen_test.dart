@@ -110,8 +110,8 @@ void main() {
           await tester.pumpAndSettle();
         }
         expect(_board(tester).solved, isEmpty, reason: 'настоящая новая партия, не только новое название кнопки');
-        expect(state.get('psygames_anagrams_square_level_nzt48'), preset || hintsLast ? isNull : '2');
-        expect(state.get('psygames_anagrams_square_stars_nzt48'), preset || hintsLast ? isNull : isNotNull);
+        expect(state.get(SharedState.levelKey('anagrams_square', 'nzt48')), preset || hintsLast ? isNull : '2');
+        expect(state.get('psygames_anagrams_square_stars___shared__'), preset || hintsLast ? isNull : isNotNull);
         await tester.pumpWidget(const SizedBox.shrink());
       });
     }
@@ -241,7 +241,7 @@ void main() {
 
   testWidgets('🔴 с четвёртого уровня разбора нет', (tester) async {
     // Ключ лестницы — тот, что пишет сам экран (`gameId: 'anagrams_square'`).
-    await state.set('psygames_anagrams_square_level_nzt48', '4');
+    await state.set(SharedState.levelKey('anagrams_square', 'nzt48'), '4');
     await _boot(tester, state);
     expect(find.byType(RingBoard), findsOneWidget, reason: 'партия на месте');
     expect(find.byKey(const Key('game-lesson')), findsNothing,

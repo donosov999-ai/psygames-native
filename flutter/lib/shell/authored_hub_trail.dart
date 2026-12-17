@@ -15,14 +15,18 @@ import 'trail/credit_service.dart';
 import 'trail/hub_roster.dart';
 import 'trail/profile_schedule.dart';
 import 'trail/profile_schedule_controller.dart';
+import 'trail/adaptive_trail_controller.dart';
+import 'trail/adaptive_trail_scope.dart';
+import 'trail/adaptive_trail_skip.dart';
 import 'trail/profile_schedule_store.dart';
 import 'trail/settings_sheet.dart';
 import 'trail_checkpoint.dart';
 import 'trail_step_preview.dart';
 
 typedef AuthoredTrailPlay = Future<TransitOutcome> Function(
-  BuildContext context, SharedState state, LevelLadder host,
-);
+  BuildContext context, SharedState state, LevelLadder host, {
+  VoidCallback? skipAction,
+});
 
 class AuthoredTrailStep {
   const AuthoredTrailStep(this.id, this.label, this.play, {this.preview});
@@ -163,6 +167,7 @@ class AuthoredHubTrail extends StatefulWidget {
     this.startKey = const Key('authored-trail-start'),
     this.setupOptions,
     this.hasResume,
+    this.adaptive = false,
   });
 
   final SharedState state;
@@ -174,6 +179,7 @@ class AuthoredHubTrail extends StatefulWidget {
   final Key startKey;
   final Widget? setupOptions;
   final bool Function(String taskId)? hasResume;
+  final bool adaptive;
 
   @override
   State<AuthoredHubTrail> createState() => _AuthoredHubTrailState();
@@ -184,6 +190,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
   late Future<List<AuthoredTrailStep>> _loading;
   TrailCreditService? _credit;
   TrailProfileScheduleController<AuthoredTrailStep>? _schedule;
+  AdaptiveTrailController? _adaptive;
   bool _running = false;
   bool _editing = false;
 
@@ -222,6 +229,23 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         debugPrint('Trail settings cover a different roster: ${widget.host}');
         return steps;
       }
+      if (widget.adaptive) {
+        _adaptive = AdaptiveTrailController(
+          state: widget.state,
+          profile: _profile,
+          hub: widget.host,
+          taskIds: steps.map((s) => s.id).toList(),
+          gameOf: (id) {
+            final step = steps.firstWhere((s) => s.id == id);
+            return roster.gameOf(composition.routeOf(step)) ?? 'unknown';
+          },
+        );
+        await _adaptive!.load();
+        await _adaptive!.selectLocomotive(
+          steps.map((s) => roster.gameOf(composition.routeOf(s))!).toSet(),
+          preferred: composition.preferredFirst,
+        );
+      }
       _schedule = TrailProfileScheduleController(
         store: TrailProfileScheduleStore(widget.state, hub: widget.host),
         profile: _profile,
@@ -233,6 +257,8 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         preferredFirst: composition.preferredFirst,
         defaultLevelsPerGame: composition.defaultLevelsPerGame,
         legacyReached: () => _legacyReached(steps),
+        mastery: _adaptive?.mastery,
+        locomotive: _adaptive?.locomotive,
       );
     }
     return steps;
@@ -284,6 +310,32 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
     SnackBar(content: Text(L.t('retry'))),
   );
 
+  Future<void> _skipCurrent(List<AuthoredTrailStep> steps, int currentIndex) async {
+    final adaptive = _adaptive;
+    if (adaptive == null || _running || _editing || !_ownsRoute) return;
+    final ids = steps.map((s) => s.id).toList();
+    final taskId = ids[currentIndex];
+    setState(() => _running = true);
+    try {
+      await adaptive.recordSkipped(taskId, hasAttempt: false);
+      if (!mounted || !_ownsRoute) return;
+      final pick = adaptive.pickNext(
+        stars: _stars(),
+        nextIndex: _next(ids, _stars()),
+      );
+      _running = false;
+      await _openAtPick(steps, pick);
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  Future<void> _openAtPick(List<AuthoredTrailStep> steps, AdaptivePick pick) async {
+    final index = pick.index;
+    if (index < 0 || index >= steps.length) return;
+    await _open(steps, index);
+  }
+
   Future<void> _editSchedule() async {
     final schedule = _schedule;
     if (schedule == null || _running || _editing || !_ownsRoute) return;
@@ -296,7 +348,10 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         current: schedule.saved,
         defaultLevelsPerGame: schedule.defaultLevelsPerGame,
       );
-      if (picked != null && _ownsRoute) await schedule.apply(picked);
+      if (picked != null && _ownsRoute) {
+        await schedule.apply(picked);
+        if (_adaptive != null && _ownsRoute) await _adaptive!.resetRound();
+      }
     } on StateError {
       if (_ownsRoute) _retryMessage();
     } finally {
@@ -304,7 +359,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
     }
   }
 
-  Future<void> _open(List<AuthoredTrailStep> steps, int position) async {
+  Future<void> _open(List<AuthoredTrailStep> steps, int position, {AuthoredTrailStep? overrideStep}) async {
     if (_running || _editing || !_ownsRoute) return;
     final ids = steps.map((s) => s.id).toList(growable: false);
     final stars = _stars();
@@ -341,15 +396,45 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         );
         await host.load();
         if (!mounted || !_ownsRoute) return;
-        final outcome = await steps[at].play(context, widget.state, host);
+        final step = overrideStep ?? steps[at];
+        final adaptive = _adaptive;
+        if (adaptive != null) await adaptive.recordShown(ids[at]);
+        final skipAction = adaptive != null && _ownsRoute ? () {} : null;
+        if (!mounted) return;
+        final outcome = await step.play(context, widget.state, host, skipAction: skipAction);
         if (!mounted || !_ownsRoute) return;
         if (outcome == TransitOutcome.unavailable) {
           _retryMessage();
         }
-        if (replay || outcome != TransitOutcome.passed ||
-            !_ownStars().containsKey(ids[at])) {
+        if (outcome == TransitOutcome.skipped) {
+          if (adaptive != null) {
+            if (!mounted) return;
+            final reason = await showAdaptiveSkipReasonDialog(context);
+            await adaptive.recordSkipped(ids[at], hasAttempt: true, reason: reason);
+            if (!mounted || !_ownsRoute) return;
+            final pick = adaptive.pickNext(
+              stars: _stars(),
+              nextIndex: _next(ids, _stars()),
+            );
+            _running = false;
+            await _openAtPick(steps, pick);
+          }
           break;
         }
+        if (replay || outcome != TransitOutcome.passed ||
+            !_ownStars().containsKey(ids[at])) {
+          if (adaptive != null && outcome == TransitOutcome.passed) {
+            await adaptive.recordOutcome(ids[at], passed: true, self: true);
+          } else if (adaptive != null &&
+              (outcome == TransitOutcome.failed || outcome == TransitOutcome.left)) {
+            await adaptive.recordOutcome(ids[at], passed: false, self: false);
+          }
+          break;
+        }
+        if (adaptive != null) {
+          await adaptive.recordOutcome(ids[at], passed: true, self: true);
+        }
+        overrideStep = null;
         at = _next(ids, _stars());
       }
     } finally {
@@ -366,7 +451,7 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       final next = steps == null ? -1 :
           _next(steps.map((s) => s.id).toList(), stars);
       if (steps != null) {
-        return HubTrailSetup(
+        final setup = HubTrailSetup(
           title: widget.title,
           startKey: widget.startKey,
           last: steps.length,
@@ -377,10 +462,16 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
           },
           busy: _running || _editing,
           onTrailSettings: _schedule == null ? null : _editSchedule,
+          skipAction: _adaptive == null || _running || _editing || next < 0
+              ? null
+              : () => _skipCurrent(steps, next),
           settings: widget.setupOptions,
           onStart: (number) => _open(steps, number - 1),
           previewAt: (number) => steps[number - 1].preview,
         );
+        return _adaptive == null
+            ? setup
+            : AdaptiveTrailScope(controller: _adaptive!, child: setup);
       }
       return GameShell(
         title: widget.title,

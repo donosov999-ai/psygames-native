@@ -10,7 +10,7 @@
 /// (`series_complete: false`), но БЕЗ разностей: вычитать в ней нечего.
 ///
 /// ⚠️ Серия — отдельная партия (`proofreading_series`): лестницу «Корректуры» она не двигает,
-/// у неё свой прогресс — сторона поля по блокам (`psygames_proofreading_series_<профиль>`).
+/// у неё свой прогресс — сторона поля по блокам в общем хранилище.
 library;
 
 import 'dart:math';
@@ -35,8 +35,9 @@ import 'series_field.dart';
 /// Врезка между блоками, мс — веба (`INTERLUDE_MS`).
 const int proofInterludeMs = 2500;
 
-/// Ключ прогресса серии — веба: по профилю.
-String proofSeriesKey(SharedState state) => '${SharedState.prefix}proofreading_series_${state.activeProfile}';
+/// Общий ключ выбранного блока серии для всех профилей.
+String proofSeriesKey(SharedState state) =>
+    SharedState.gamePreferenceKey('proofreading_series');
 
 enum SeriesPhase { block, interlude, result }
 

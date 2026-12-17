@@ -500,8 +500,8 @@ void main() {
         });
         final config = PuzzleModes.all[mode]!;
         final introKey =
-            'psygames_${puzzleSizeLevelKey(config.levelKey)}_level_$_profile';
-        final regularKey = 'psygames_${config.levelKey}_level_$_profile';
+            'psygames_${puzzleSizeLevelKey(config.levelKey)}_level___shared__';
+        final regularKey = 'psygames_${config.levelKey}_level___shared__';
         final steps = puzzleSizeLadder(mode);
         final oracleIndex = oracle.indexOf(mode);
         final regularParams = resolveSteps(
@@ -643,7 +643,7 @@ void main() {
       addTearDown(t.view.reset);
 
       final config = PuzzleModes.all[mode]!;
-      final levelKey = 'psygames_${config.levelKey}_level_$_profile';
+      final levelKey = 'psygames_${config.levelKey}_level___shared__';
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': _profile,
         levelKey: '11',
@@ -701,10 +701,10 @@ void main() {
         final route = _modeHome(config).route;
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': _profile,
-          'psygames_sudoku_level_$_profile': '$first',
-          '${personal}_level_$_profile': '2',
-          '${personal}_best_$_profile': '2',
-          '${personal}_stars_$_profile': stars,
+          'psygames_sudoku_level___shared__': '$first',
+          '${personal}_level___shared__': '2',
+          '${personal}_best___shared__': '2',
+          '${personal}_stars___shared__': stars,
         });
         final state = await SharedState.open();
         final bindings = [
@@ -804,9 +804,9 @@ void main() {
               isNull,
             );
           }
-          expect(state.get('${personal}_level_$_profile'), '2');
-          expect(state.get('${personal}_best_$_profile'), '2');
-          expect(state.get('${personal}_stars_$_profile'), stars);
+          expect(state.get('${personal}_level___shared__'), '2');
+          expect(state.get('${personal}_best___shared__'), '2');
+          expect(state.get('${personal}_stars___shared__'), stars);
         }
         expect(
           await SharedLevelStore(state)
@@ -827,13 +827,13 @@ void main() {
         final config = PuzzleModes.all[mode]!;
         final personal = 'psygames_${config.levelKey}';
         final intro =
-            'psygames_${puzzleSizeLevelKey(config.levelKey)}_level_$_profile';
+            'psygames_${puzzleSizeLevelKey(config.levelKey)}_level___shared__';
         const stars = '{"1":3}';
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': _profile,
-          '${personal}_level_$_profile': '2',
-          '${personal}_best_$_profile': '2',
-          '${personal}_stars_$_profile': stars,
+          '${personal}_level___shared__': '2',
+          '${personal}_best___shared__': '2',
+          '${personal}_stars___shared__': stars,
           intro: '2',
         });
         final state = await SharedState.open();
@@ -864,9 +864,9 @@ void main() {
         await _play(t, mode, regularMoves, firstOnly: true);
         expect(PuzzlesScreen.debugEngine!.statePos, greaterThan(previous));
         final reopened = await SharedState.open();
-        expect(reopened.get('${personal}_level_$_profile'), '2');
-        expect(reopened.get('${personal}_best_$_profile'), '2');
-        expect(reopened.get('${personal}_stars_$_profile'), stars);
+        expect(reopened.get('${personal}_level___shared__'), '2');
+        expect(reopened.get('${personal}_best___shared__'), '2');
+        expect(reopened.get('${personal}_stars___shared__'), stars);
         expect(
           prefersPuzzleSizeLadder(reopened, mode, config.levelKey),
           isFalse,
@@ -913,7 +913,7 @@ void main() {
         plan.steps.map((step) => step.toJson()).toList(),
       );
       await state.set(sudokuTrailOrderKey(_profile), order);
-      const level = 'psygames_sudoku_level_$_profile';
+      const level = 'psygames_sudoku_level___shared__';
       await state.set(level, '$position');
       GamePreset.clear();
       final resolve = LevelTransition.resolve;
@@ -952,7 +952,7 @@ void main() {
       final order = jsonEncode(
         plan.steps.map((step) => step.toJson()).toList(),
       );
-      const level = 'psygames_sudoku_level_$_profile';
+      const level = 'psygames_sudoku_level___shared__';
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': _profile,
         level: '$position',

@@ -31,9 +31,9 @@ const _id = 'tatham/Slant/12x10dh#36';
 const _nextId = 'mental-rotation/same-09';
 const _mode = 'Slant';
 const _profile = 'tatham-trail';
-const _personalSave = 'psygames_resume_puzzles_native_puzzles_slant_$_profile';
-const _personalLevel = 'psygames_puzzles_slant_level_$_profile';
-const _personalStars = 'psygames_puzzles_slant_stars_$_profile';
+const _personalSave = 'psygames_resume_puzzles_native_puzzles_slant___shared__';
+const _personalLevel = 'psygames_puzzles_slant_level___shared__';
+const _personalStars = 'psygames_puzzles_slant_stars___shared__';
 final _board = find.byKey(const Key('board'));
 
 Future<void> _pumpUntil(WidgetTester tester, Finder finder) async {
@@ -104,8 +104,8 @@ void main() {
         const dotsId = 'dots-connect/flutter-pilot:1';
         const slide = 'tatham/Slide/7x6m5#1';
         const following = 'trail-making/A/1';
-        const personal = 'psygames_mental_rotation_level_$profile';
-        const personalStars = 'psygames_mental_rotation_stars_$profile';
+        const personal = 'psygames_mental_rotation_level___shared__';
+        const personalStars = 'psygames_mental_rotation_stars___shared__';
         SharedPreferences.setMockInitialValues({
           'psygames_active_profile': profile,
           'psygames_sound_enabled': 'false',

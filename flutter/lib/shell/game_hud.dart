@@ -12,6 +12,7 @@ enum HudPriority { essential, normal, secondary }
 
 class HudItem {
   const HudItem({
+    this.key,
     required this.label,
     required this.value,
     this.icon,
@@ -20,6 +21,7 @@ class HudItem {
     this.displayValue,
   });
 
+  final Key? key;
   final String label;
   final String value;
   final IconData? icon;
@@ -240,6 +242,7 @@ class _GameHudState extends State<GameHud> {
             for (var i = 0; i < items.length; i++)
               if (shown.containsKey(i))
                 SizedBox(
+                  key: items[i].key,
                   width: shown[i],
                   height: height,
                   child: Semantics(

@@ -50,8 +50,8 @@ void main() {
     sent.clear();
     SessionReport.sink = (json) async => sent.add(jsonDecode(json) as Map<String, dynamic>);
     SharedPreferences.setMockInitialValues({
-      'psygames_picture_pairs_level_nzt48': '$level',
-      'psygames_picture_pairs_map_nzt48': jsonEncode(pairsProgressionMap),
+      'psygames_picture_pairs_level___shared__': '$level',
+      'psygames_picture_pairs_map___shared__': jsonEncode(pairsProgressionMap),
       ...extra,
     });
     state = await SharedState.open();
@@ -147,11 +147,11 @@ void main() {
 
   testWidgets('старый номер и звёзды сохраняются при переходе на новую карту', (tester) async {
     await boot(tester, level: 3);
-    const starsKey = 'psygames_picture_pairs_stars_nzt48';
+    const starsKey = 'psygames_picture_pairs_stars___shared__';
     await state.set(starsKey, '{"2":3}');
     expect(find.textContaining('Картинки · 4 × 2'), findsOneWidget);
     await playLevel(tester, level: 3);
-    expect(state.get('psygames_picture_pairs_level_nzt48'), '4');
+    expect(state.get('psygames_picture_pairs_level___shared__'), '4');
     expect((jsonDecode(state.get(starsKey)!) as Map)['2'], 3);
     expect((sent.single['details'] as Map)['level'], 3);
     await tester.tap(find.byKey(const Key('level-result-next')));
@@ -186,7 +186,7 @@ void main() {
     expect(sent.single['details']['source_mode'], mode);
     expect(sent.single['details']['source_difficulty_version'], version);
     expect(sent.single['details']['source_board_fingerprint'], fingerprint);
-    expect(state.get('psygames_picture_pairs_level_nzt48'), '47');
+    expect(state.get('psygames_picture_pairs_level___shared__'), '47');
   });
 
   testWidgets('an existing profile resumes the same board after a position is inserted', (tester) async {
@@ -198,12 +198,12 @@ void main() {
     prior.moves = 1;
     final snapshot = pairsSnapshot(prior, free: false, score: 0, elapsed: 3);
     snapshot['level'] = 46;
-    const levelKey = 'psygames_picture_pairs_level_nzt48';
-    const starsKey = 'psygames_picture_pairs_stars_nzt48';
+    const levelKey = 'psygames_picture_pairs_level___shared__';
+    const starsKey = 'psygames_picture_pairs_stars___shared__';
     await boot(tester, level: 46, extra: {
-      'psygames_picture_pairs_map_nzt48': jsonEncode(pairsFixedOpening),
+      'psygames_picture_pairs_map___shared__': jsonEncode(pairsFixedOpening),
       starsKey: '{"44":3,"47":2}',
-      'psygames_resume_picture_pairs_progression_nzt48': jsonEncode({
+      'psygames_resume_picture_pairs_progression___shared__': jsonEncode({
         'v': pairsResumeVersion,
         'savedAt': DateTime.now().millisecondsSinceEpoch,
         'state': snapshot,
@@ -227,7 +227,7 @@ void main() {
     await boot(tester, level: 73);
     expect(hud('level', '73'), isTrue);
     expect(find.text(L.t('lr_picture_pairs_swap_title')), findsOneWidget);
-    expect(state.get('psygames_picture_pairs_level_nzt48'), '73');
+    expect(state.get('psygames_picture_pairs_level___shared__'), '73');
   });
 
   testWidgets('🔴 время партии — по игровым часам: полминуты на паузе в отчёт не входят', (tester) async {

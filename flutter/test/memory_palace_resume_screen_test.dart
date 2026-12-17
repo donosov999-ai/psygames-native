@@ -17,7 +17,7 @@ import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _key = 'psygames_resume_memory_palace_nzt48';
+const _key = 'psygames_resume_memory_palace___shared__';
 
 void main() {
   late SharedState state;

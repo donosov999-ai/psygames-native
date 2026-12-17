@@ -137,7 +137,7 @@ void main() {
     await at(t, 120000);
     expect(events.single.source.taskId, 'relaxation/pause/pmr-groups-2min-v1');
     expect(reports.single['game_type'], 'pause');
-    expect(jsonDecode(state.get('psygames_pause_solo_nzt48')!), {
+    expect(jsonDecode(state.get(SharedState.gamePreferenceKey('pause_solo'))!), {
       'relaxation': 1,
     });
   });

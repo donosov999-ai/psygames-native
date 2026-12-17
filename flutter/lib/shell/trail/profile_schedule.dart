@@ -1,3 +1,4 @@
+import 'adaptive_trail_controller.dart' show GameMastery;
 import 'generator.dart';
 
 typedef TrailSettingsGame = ({String id, String label});
@@ -15,6 +16,10 @@ abstract final class TrailProfileSchedule {
   /// The caller must persist this prefix before applying a different schedule.
   ///
   /// A null [defaultLevelsPerGame] preserves the authored order (Sudoku).
+  ///
+  /// [mastery], [locomotive], [introLevelsPerGame] and [locomotiveBatch] enable
+  /// adaptive ordering: each game starts with its soft-intro tasks, weak games
+  /// are separated by the locomotive, and the rest continues in batches.
   static List<T> build<T>({
     required List<T> catalog,
     required String Function(T) idOf,
@@ -25,10 +30,29 @@ abstract final class TrailProfileSchedule {
     List<String> protectedPrefix = const [],
     int? levelsPerGame,
     int? defaultLevelsPerGame = TrailProfileSchedule.defaultLevelsPerGame,
+    GameMastery Function(String gameId)? mastery,
+    String? locomotive,
+    String? preferredFirst,
+    int introLevelsPerGame = 1,
+    int locomotiveBatch = 1,
   }) {
     final batch = levelsPerGame ?? defaultLevelsPerGame;
     if (batch != null && batch < 1) {
       throw ArgumentError.value(batch, 'levelsPerGame', 'Must be positive');
+    }
+    if (introLevelsPerGame < 1) {
+      throw ArgumentError.value(
+        introLevelsPerGame,
+        'introLevelsPerGame',
+        'Must be positive',
+      );
+    }
+    if (locomotiveBatch < 1) {
+      throw ArgumentError.value(
+        locomotiveBatch,
+        'locomotiveBatch',
+        'Must be positive',
+      );
     }
 
     final tasksById = {for (final task in catalog) idOf(task): task};
@@ -69,7 +93,12 @@ abstract final class TrailProfileSchedule {
     for (final task in tail) {
       queues[gameOf(task)]!.add(task);
     }
-    final order = selected.toList();
+    final order = _adaptiveOrder(
+      selected,
+      mastery: mastery,
+      locomotive: locomotive,
+      preferredFirst: preferredFirst,
+    );
     final lastGame = prefix.isEmpty ? null : gameOf(prefix.last);
     final lastIndex = lastGame == null ? -1 : order.indexOf(lastGame);
     if (lastIndex >= 0) {
@@ -86,12 +115,98 @@ abstract final class TrailProfileSchedule {
       order.addAll(order.sublist(0, lastIndex + 1));
       order.removeRange(0, lastIndex + 1);
     }
-    return List.unmodifiable([
-      ...prefix,
-      ...TrailGenerator.interleave(
-        order.map((game) => queues[game]!).toList(),
-        List.filled(order.length, batch),
-      ),
-    ]);
+
+    final tailTasks = mastery != null
+        ? _interleaveAdaptiveTail(
+            queues: queues,
+            order: order,
+            batch: batch,
+            introLevelsPerGame: introLevelsPerGame,
+            locomotive: locomotive,
+            locomotiveBatch: locomotiveBatch,
+          )
+        : TrailGenerator.interleave(
+            order.map((game) => queues[game]!).toList(),
+            List.filled(order.length, batch),
+          );
+    return List.unmodifiable([...prefix, ...tailTasks]);
+  }
+
+  /// Strongest games first, locomotive at the very front if known.
+  ///
+  /// Ties are broken by the original catalog order (so [preferredFirst]
+  /// stays first while history is empty), and [preferredFirst] is kept
+  /// at the front when no locomotive has been learned yet.
+  static List<String> _adaptiveOrder(
+    Set<String> selected, {
+    required GameMastery Function(String gameId)? mastery,
+    required String? locomotive,
+    required String? preferredFirst,
+  }) {
+    final baseOrder = selected.toList();
+    final order = baseOrder.toList();
+    if (mastery != null) {
+      order.sort((a, b) {
+        final byMastery = mastery(b).index.compareTo(mastery(a).index);
+        if (byMastery != 0) return byMastery;
+        return baseOrder.indexOf(a).compareTo(baseOrder.indexOf(b));
+      });
+    }
+    if (locomotive != null && order.remove(locomotive)) {
+      order.insert(0, locomotive);
+    }
+    if (preferredFirst != null &&
+        preferredFirst != locomotive &&
+        order.remove(preferredFirst)) {
+      order.insert(0, preferredFirst);
+    }
+    return order;
+  }
+
+  /// Soft-intro tasks are interleaved one-by-one, then the rest is interleaved
+  /// in configured batches. The locomotive gets a larger batch if requested.
+  static List<T> _interleaveAdaptiveTail<T>({
+    required Map<String, List<T>> queues,
+    required List<String> order,
+    required int batch,
+    required int introLevelsPerGame,
+    required String? locomotive,
+    required int locomotiveBatch,
+  }) {
+    final intros = <String, List<T>>{};
+    final rests = <String, List<T>>{};
+    for (final game in order) {
+      final q = queues[game]!;
+      final introCount = introLevelsPerGame.clamp(0, q.length);
+      intros[game] = q.take(introCount).toList();
+      rests[game] = q.skip(introCount).toList();
+      q.clear();
+    }
+
+    final introQueues = <List<T>>[
+      for (final game in order)
+        if (intros[game]!.isNotEmpty) intros[game]!,
+    ];
+    final result = <T>[
+      if (introQueues.isNotEmpty)
+        ...TrailGenerator.interleave(
+          introQueues,
+          List.filled(introQueues.length, introLevelsPerGame),
+        ),
+    ];
+
+    final restQueues = <List<T>>[
+      for (final game in order)
+        if (rests[game]!.isNotEmpty) rests[game]!,
+    ];
+    if (restQueues.isNotEmpty) {
+      final batches = <int>[
+        for (final game in order)
+          if (rests[game]!.isNotEmpty)
+            (game == locomotive ? locomotiveBatch : batch),
+      ];
+      result.addAll(TrailGenerator.interleave(restQueues, batches));
+    }
+    return result;
   }
 }

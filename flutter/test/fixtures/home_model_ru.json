@@ -275,6 +275,36 @@
      "label": "Релаксация"
     },
     {
+     "id": "unified-trail",
+     "href": "/games/unified-trail",
+     "gradient": [
+      "#43cea2",
+      "#185a9d"
+     ],
+     "look": {
+      "fg": "#000000",
+      "soft": "#000000",
+      "scrim20": "transparent",
+      "scrim35": "transparent",
+      "veil": "rgba(67, 206, 162, 0.31)"
+     },
+     "icon": {
+      "ion": "map-outline",
+      "size": 26
+     },
+     "chip": null,
+     "chipBg": "transparent",
+     "title": "Единая тропа",
+     "sub": "Все игры в одном маршруте",
+     "cta": {
+      "ion": "chevron-forward",
+      "text": "ВЫБРАТЬ",
+      "bg": "transparent",
+      "fg": "#000000"
+     },
+     "label": "Единая тропа"
+    },
+    {
      "id": "challenge",
      "href": null,
      "action": "challenge",

@@ -109,7 +109,7 @@ void main() {
     expect(r['mode'], 'solo');
     expect(r['difficulty'], 'desk-visible', reason: 'обстановка — в difficulty, как в вебе');
     expect(r['details']['sets'], ['breathing']);
-    expect(jsonDecode(state.get('psygames_pause_solo_nzt48')!), {'breathing': 1});
+    expect(jsonDecode(state.get(SharedState.gamePreferenceKey('pause_solo'))!), {'breathing': 1});
   });
 
   testWidgets('🔴 кнопка паузы в шапке каркаса останавливает практику', (tester) async {

@@ -79,7 +79,13 @@ void main() {
       await state.applyFromWeb(
         jsonEncode({'op': 'set', 'key': Profiles.activeKey, 'value': id}),
       );
-      expect(state.snapshot(), {...archived, Profiles.activeKey: 'free'});
+      expect(state.snapshot(), {
+        ...archived,
+        Profiles.activeKey: 'free',
+        'psygames_unified_game_preferences_v1': '1',
+        'psygames_sudoku_level___shared__': '53',
+        'psygames_unified_progress_v1': '1',
+      });
     });
   }
 }

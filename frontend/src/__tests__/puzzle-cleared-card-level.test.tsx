@@ -150,7 +150,7 @@ describe('карточка итога головоломки называет с
   });
 
   it('🔴 сохранённая третья ступень: доска третьей, карточка «3»', async () => {
-    await AsyncStorage.setItem('psygames_puzzles_keen_level_free', '3');
+    await AsyncStorage.setItem('psygames_puzzles_keen_level___shared__', '3');
     const д = await партия('Keen');
     expect(параметрыРаздачи()).toBe(лестница('Keen')[2].параметры);
     const карточка = await выиграть(д);

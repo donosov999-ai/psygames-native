@@ -72,7 +72,7 @@ async function открыть(уровень: string) {
   const AsyncStorage = require('@react-native-async-storage/async-storage');  // eslint-disable-line @typescript-eslint/no-require-imports
   await AsyncStorage.clear();
   await AsyncStorage.setItem('psygames_active_profile', 'free');
-  await AsyncStorage.setItem(`psygames_goods_sort_level_free`, уровень);
+  await AsyncStorage.setItem(`psygames_goods_sort_level___shared__`, уровень);
   const { ThemeProvider } = require('@/src/contexts/ThemeContext');  // eslint-disable-line @typescript-eslint/no-require-imports
   const { LanguageProvider } = require('@/src/contexts/LanguageContext');  // eslint-disable-line @typescript-eslint/no-require-imports
   const { ProfileProvider } = require('@/src/contexts/ProfileContext');  // eslint-disable-line @typescript-eslint/no-require-imports

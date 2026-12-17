@@ -17,7 +17,7 @@ void main() {
   late SharedState state;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'psygames_sudoku_level_nzt48': '5'});
+    SharedPreferences.setMockInitialValues({'psygames_sudoku_level___shared__': '5'});
     state = await SharedState.open();
   });
 
@@ -87,7 +87,7 @@ void main() {
     // пришла от лестницы, и это видно по её виду.
     expect(find.byKey(const Key('cell_8_8')), findsOneWidget);
     expect(find.text('5'), findsWidgets, reason: 'номер уровня прежний, из общего ключа');
-    expect(state.get('psygames_sudoku_level_nzt48'), '5',
+    expect(state.get('psygames_sudoku_level___shared__'), '5',
         reason: 'раздача не смеет двигать прописанный уровень');
   });
 
@@ -118,7 +118,7 @@ void main() {
     expect(after.adaptiveWins, 1, reason: 'победа записана в счётчик генератора');
     expect(after.skillRating, isNot(before.skillRating), reason: 'рейтинг сдвинулся');
     // А прописанный путь живёт своей жизнью: уровень вырос ровно на один, как всегда.
-    expect(state.get('psygames_sudoku_level_nzt48'), '6');
+    expect(state.get('psygames_sudoku_level___shared__'), '6');
   });
 
   testWidgets('🔴 журнал теневого выбора — это данные, а не строка в коде', (tester) async {

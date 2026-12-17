@@ -1,8 +1,7 @@
-/// КАРТИНКИ РЕЖИМОВ АНАГРАММ ПО ПРОФИЛЮ — перенос `frontend/src/games/anagrams/core/modeThumbs.ts`.
+/// КАРТИНКИ РЕЖИМОВ АНАГРАММ — общий визуальный дефолт NZT-48.
 ///
-/// Просьба Дениса 06.09.2026: «где есть картинки — делать их красивыми и разными под разные
-/// профили». Четыре режима × семь материальных стилей; тринадцать профилей сведены в семь стилей,
-/// неизвестный профиль получает запасной (светлый), а не пустоту.
+/// Четыре режима используют стиль `neuro` во всех профилях. Остальные
+/// материальные стили остаются в ассетах, но профиль их больше не выбирает.
 ///
 /// Данные — выгрузка веба (`flutter/tools/embed-anagram-modes.mjs` → `mode_thumbs.g.dart` и
 /// `assets/anagram_modes/`), второй копии карты в Dart нет. «Корректура» берёт [profileThumbStyle]
@@ -12,10 +11,10 @@ library;
 import 'mode_thumbs.g.dart';
 import 'word_lang.dart' show AnagramMode;
 
-/// Стиль картинок под профиль (`стильПрофиля`).
+/// Общий стиль картинок NZT-48; параметр сохранён для совместимости вызовов.
 String profileThumbStyle(String? profileId) =>
-    anagramThumbProfileStyleData[profileId] ?? anagramThumbFallbackStyleData;
+    anagramThumbProfileStyleData['nzt48'] ?? anagramThumbFallbackStyleData;
 
-/// Картинка режима под профиль (`превьюРежима`) — путь ассета.
+/// Картинка режима в общем стиле — путь ассета.
 String anagramModeThumb(AnagramMode mode, String? profileId) =>
     'assets/anagram_modes/${mode.name}__${profileThumbStyle(profileId)}.webp';

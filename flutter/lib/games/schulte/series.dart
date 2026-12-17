@@ -23,6 +23,8 @@ library;
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../../shell/shared_state.dart';
+
 /// Генератор случайности снаружи: экран даёт `Random().nextDouble`, проба — свой ряд.
 typedef SeriesRandom = double Function();
 
@@ -326,7 +328,8 @@ class SchulteSeriesProgress {
   static final SchulteSeriesProgress empty = SchulteSeriesProgress(_zeroed(seriesMinSize), _zeroed(0));
 
   /// Ключ хранилища — тот же, что у веба: прогресс серии общий для обеих половин.
-  static String keyFor(String profile) => 'psygames_schulte_series_$profile';
+  static String keyFor(String profile) =>
+      SharedState.gamePreferenceKey('schulte_series');
 
   /// Разбор сохранённого прогресса. Мусор и пропуски — это минимум, а не падение.
   static SchulteSeriesProgress parse(String? raw) {

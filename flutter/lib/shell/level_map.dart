@@ -33,7 +33,6 @@ import 'chrome_art.dart';
 import 'game_colors.dart';
 import 'l10n.dart';
 import 'reward_effects.dart' show reducedRewardMotion;
-import 'shared_level_store.dart' show decodeLevelStars, encodeLevelStars;
 import 'shared_state.dart';
 import 'victory_style.dart';
 
@@ -204,7 +203,8 @@ class LevelAwardStars extends StatelessWidget {
   }
 }
 
-String _starsKey(SharedState state, String gameId) => '${SharedState.prefix}${gameId}_stars_${state.activeProfile}';
+String _starsKey(SharedState state, String gameId) =>
+    '${SharedState.prefix}${gameId}_stars_${SharedState.progressProfile(state.activeProfile)}';
 
 /// Звёзды по уровням (общая запись с вебом, `levelStars.ts`); пусто — побед со звёздами не было.
 Map<int, int> levelStarsOf(SharedState state, String gameId) => decodeLevelStars(state.get(_starsKey(state, gameId)));

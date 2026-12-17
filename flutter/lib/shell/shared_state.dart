@@ -76,7 +76,168 @@ class SharedState extends ChangeNotifier {
         // The effective selection still falls back below, even on a full disk.
       }
     }
+    await _migrateUnifiedGamePreferences(state);
+    await _migrateUnifiedProgress(state);
     return state;
+  }
+
+  static const _gamePreferencePrefixes = <String>[
+    'semantic_sort_mode',
+    'vocab_srs_home_mode',
+    'phonemic_fluency_study_lang',
+    'phonemic_fluency_wordlang',
+    'digit_span_delivery',
+    'pause_solo',
+    'chess_assist',
+    'anagrams_wordlang',
+    'sudoku_skin',
+    'sudoku_road',
+    'schulte_series',
+    'proofreading_series',
+    'chess_blind_series',
+    'sudoku_trail_order',
+    'attention_trail_order',
+    'language_trail_selection_v1',
+    'words_trail_selection_v1',
+    'language_learning_v1',
+    'language_trail_v1',
+    'spatial_trail',
+    'corsi_layout_v2',
+    'corsi_grid_best_span',
+    'cats_try',
+    'cats_sizes_try',
+  ];
+
+  static Future<void> _migrateUnifiedGamePreferences(SharedState state) async {
+    const flag = '${prefix}unified_game_preferences_v1';
+    if (state.get(flag) == '1') return;
+    final active = state.activeProfile;
+    final keys = state._prefs.getKeys().where(owns).toList();
+    for (final prefix in _gamePreferencePrefixes) {
+      final oldPrefix = '${SharedState.prefix}${prefix}_$active';
+      for (final key in keys.where((key) => key.startsWith(oldPrefix))) {
+        final target = '${SharedState.prefix}${prefix}_$sharedProgressProfile'
+            '${key.substring(oldPrefix.length)}';
+        if (state.get(target) != null) continue;
+        final value = state.get(key);
+        if (value != null) await state.set(target, value);
+      }
+    }
+    final legacySrs = state._prefs.getString('device_vocab_srs_settings_$active');
+    if (legacySrs != null &&
+        state.get(gamePreferenceKey('vocab_srs_settings')) == null) {
+      await state.set(gamePreferenceKey('vocab_srs_settings'), legacySrs);
+    }
+    await state.set(flag, '1');
+  }
+
+  /// Одноразовая миграция раздельных по профилям уровней/рекордов/звёзд/продолжений
+  /// в общий прогресс. Берётся максимум по каждой игре и каждому уровню, а для
+  /// незаконченной партии — самая свежая запись. Решение Дениса 16.12.2026.
+  static Future<void> _migrateUnifiedProgress(SharedState state) async {
+    const flag = '${prefix}unified_progress_v1';
+    if (state.get(flag) == '1') return;
+    final keys = state._prefs.getKeys().where(owns).toList();
+    final levelRe = RegExp('^$prefix(.+)_level_(.+)\$');
+    final starsRe = RegExp('^$prefix(.+)_stars_(.+)\$');
+    final bestRe = RegExp('^$prefix(.+)_best_(.+)\$');
+    final resumeRe = RegExp('^${prefix}resume_(.+)_(.+)\$');
+    final levels = <String, int>{};
+    final bests = <String, int>{};
+    final stars = <String, Map<int, int>>{};
+    final resumes = <String, (int savedAt, String raw)>{};
+    for (final key in keys) {
+      final levelMatch = levelRe.firstMatch(key);
+      if (levelMatch != null) {
+        final game = levelMatch.group(1)!;
+        final profile = levelMatch.group(2)!;
+        if (profile.startsWith(sharedProgressProfile)) continue;
+        final value = int.tryParse(state._prefs.getString(key) ?? '');
+        if (value != null && value >= 1) {
+          var target = levelKey(game, sharedProgressProfile);
+          for (final road in ['_easy', '_hard']) {
+            if (profile.endsWith(road)) target = '$target$road';
+          }
+          levels[target] = (levels[target] ?? 0) > value ? levels[target]! : value;
+        }
+        continue;
+      }
+      final starsMatch = starsRe.firstMatch(key);
+      if (starsMatch != null) {
+        final game = starsMatch.group(1)!;
+        final profile = starsMatch.group(2)!;
+        if (profile == sharedProgressProfile) continue;
+        final decoded = decodeLevelStars(state._prefs.getString(key));
+        final target = stars.putIfAbsent(game, () => <int, int>{});
+        for (final entry in decoded.entries) {
+          final old = target[entry.key] ?? 0;
+          if (entry.value > old) target[entry.key] = entry.value;
+        }
+        continue;
+      }
+      final bestMatch = bestRe.firstMatch(key);
+      if (bestMatch != null) {
+        final game = bestMatch.group(1)!;
+        final profile = bestMatch.group(2)!;
+        if (profile == sharedProgressProfile) continue;
+        final value = int.tryParse(state._prefs.getString(key) ?? '');
+        if (value != null) {
+          bests[game] = (bests[game] ?? 0) > value ? bests[game]! : value;
+        }
+        continue;
+      }
+      final resumeMatch = resumeRe.firstMatch(key);
+      if (resumeMatch != null) {
+        final game = resumeMatch.group(1)!;
+        final profile = resumeMatch.group(2)!;
+        if (profile == sharedProgressProfile) continue;
+        final raw = state._prefs.getString(key);
+        if (raw == null) continue;
+        try {
+          final savedAt = (jsonDecode(raw) as Map)['savedAt'];
+          if (savedAt is! int) continue;
+          final old = resumes[game];
+          if (old == null || savedAt > old.$1) resumes[game] = (savedAt, raw);
+        } catch (_) {
+          // Битая запись не мигрирует — её и раньше отбросил бы ResumeStore.
+        }
+      }
+    }
+    for (final entry in levels.entries) {
+      final current = int.tryParse(state.get(entry.key) ?? '') ?? 0;
+      if (entry.value > current) await state.set(entry.key, '${entry.value}');
+    }
+    for (final entry in bests.entries) {
+      final sharedKey = '$prefix${entry.key}_best_$sharedProgressProfile';
+      final current = int.tryParse(state.get(sharedKey) ?? '') ?? 0;
+      if (entry.value > current) await state.set(sharedKey, '${entry.value}');
+    }
+    for (final entry in stars.entries) {
+      final sharedKey = '$prefix${entry.key}_stars_$sharedProgressProfile';
+      final current = decodeLevelStars(state.get(sharedKey));
+      final merged = {...current};
+      var changed = false;
+      for (final star in entry.value.entries) {
+        if ((merged[star.key] ?? 0) < star.value) {
+          merged[star.key] = star.value;
+          changed = true;
+        }
+      }
+      if (changed) await state.set(sharedKey, encodeLevelStars(merged));
+    }
+    for (final entry in resumes.entries) {
+      final sharedKey = '${prefix}resume_${entry.key}_$sharedProgressProfile';
+      final currentRaw = state.get(sharedKey);
+      var currentSavedAt = -1;
+      if (currentRaw != null) {
+        try {
+          final value = (jsonDecode(currentRaw) as Map)['savedAt'];
+          if (value is int) currentSavedAt = value;
+        } catch (_) {}
+      }
+      if (entry.value.$1 > currentSavedAt) await state.set(sharedKey, entry.value.$2);
+    }
+    await state.set(flag, '1');
   }
 
   /// Всё, что относится к приложению. Чужие ключи (настройки самого Flutter) не трогаем.
@@ -91,6 +252,9 @@ class SharedState extends ChangeNotifier {
   }
 
   String? get(String key) => _prefs.getString(key);
+
+  /// Все ключи приложения — для миграций и резервных копий.
+  Iterable<String> get keys => _prefs.getKeys().where(owns);
 
   /// Текущий профиль — тот, что выбран в приложении, а не придуманный нами.
   ///
@@ -156,11 +320,24 @@ class SharedState extends ChangeNotifier {
     }
   }
 
+  /// Единый прогресс пользователя: уровни, звёзды и кредиты троп больше не
+  /// зависят от выбранного тренировочного профиля. Профиль остаётся для
+  /// состава хабов и оформления оболочки, но не меняет правила и вид игр.
+  static const sharedProgressProfile = '__shared__';
+
+  static String progressProfile(String profile) => sharedProgressProfile;
+
+  static String gamePreferenceKey(String name) =>
+      '$prefix${name}_$sharedProgressProfile';
+
+
   /// Ключ уровня ровно в том виде, в каком его пишет нынешняя веб-сборка.
   /// Совпадение с `usePersistentLevel.ts` — не украшение: разойдутся имена —
   /// разойдётся и прогресс, причём молча.
-  static String levelKey(String gameId, String profile) => '$prefix${gameId}_level_$profile';
-  static String failKey(String gameId, String profile) => '$prefix${gameId}_failstreak_$profile';
+  static String levelKey(String gameId, String profile) =>
+      '$prefix${gameId}_level_${progressProfile(profile)}';
+  static String failKey(String gameId, String profile) =>
+      '$prefix${gameId}_failstreak_${progressProfile(profile)}';
 
   /// Сообщение ОТ веб-стороны: `{"op":"set","key":"…","value":"…"}` или `{"op":"remove","key":"…"}`.
   ///
@@ -266,3 +443,22 @@ class SharedState extends ChangeNotifier {
 ''';
   }
 }
+
+/// Звёзды уровней веба (`levelStars.ts`): JSON `{"уровень": звёзды}`.
+/// Живут здесь, а не в shared_level_store.dart, чтобы миграция в [SharedState.open]
+/// могла читать их без цикла импортов.
+Map<int, int> decodeLevelStars(String? raw) {
+  if (raw == null) return const {};
+  try {
+    final m = (jsonDecode(raw) as Map).cast<String, Object?>();
+    return {
+      for (final e in m.entries)
+        if (int.tryParse(e.key) != null && e.value is num) int.parse(e.key): (e.value as num).toInt(),
+    };
+  } catch (_) {
+    return const {};
+  }
+}
+
+String encodeLevelStars(Map<int, int> stars) =>
+    jsonEncode({for (final e in stars.entries) '${e.key}': e.value});

@@ -24,7 +24,7 @@ void main() {
 
   late SharedState state;
   late List<Map<String, dynamic>> reports;
-  const levelKey = '${SharedState.prefix}schulte_table_level_nzt48';
+  final levelKey = SharedState.levelKey('schulte_table', 'nzt48');
 
   Future<void> open(WidgetTester tester) async {
     gameWallMs = () => tester.binding.clock.now().millisecondsSinceEpoch;

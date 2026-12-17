@@ -24,7 +24,8 @@ class SpatialTrailProgress
   final bool replay;
   final bool scored;
 
-  static String key(String profile) => 'psygames_spatial_trail_$profile';
+  static String key(String profile) =>
+      SharedState.gamePreferenceKey('spatial_trail');
 
   static ({String? current, Map<String, int> stars}) read(
     SharedState state,

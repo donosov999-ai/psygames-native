@@ -47,8 +47,8 @@ void main() {
       addTearDown(tester.view.reset);
       LevelLadder.newScreen();
       SharedPreferences.setMockInitialValues({
-        'psygames_math_slider_level_nzt48': '55',
-        'psygames_math_slider_stars_nzt48': '{"54":3}',
+        'psygames_math_slider_level___shared__': '55',
+        'psygames_math_slider_stars___shared__': '{"54":3}',
       });
       state = await SharedState.open();
       await tester.pumpWidget(MaterialApp(
@@ -87,7 +87,7 @@ void main() {
       expect(tester.widget<Text>(preview).data, selected.text);
       final midpoint = snapValue(selected.midpoint, selected.scale);
       expect(estimateOnScreen(tester), midpoint);
-      expect(state.get('psygames_math_slider_level_nzt48'), '55');
+      expect(state.get('psygames_math_slider_level___shared__'), '55');
       expect(tester.takeException(), isNull);
 
       await tester.tap(start);
@@ -103,7 +103,7 @@ void main() {
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({
-        'psygames_math_slider_level_nzt48': '2',
+        'psygames_math_slider_level___shared__': '2',
       });
       state = await SharedState.open();
       await tester.pumpWidget(MaterialApp(
@@ -158,7 +158,7 @@ void main() {
   Future<void> open(WidgetTester tester, {int level = 1}) async {
     LevelLadder.newScreen();
     SharedPreferences.setMockInitialValues({
-      if (level != 1) '${SharedState.prefix}math_slider_level_nzt48': '$level',
+      if (level != 1) '${SharedState.prefix}math_slider_level___shared__': '$level',
     });
     state = await SharedState.open();
     await tester.pumpWidget(MaterialApp(home: MathSliderScreen(state: state)));
@@ -237,7 +237,7 @@ void main() {
     expect(find.text(L.t('levelDone').replaceAll('{n}', '1')), findsOneWidget, reason: 'точность ≥ 90% — уровень взят');
     final result = tester.widget<LevelResult>(find.byType(LevelResult));
     expect(result.advanceLadder!.lastUnlock, (from: 1, to: 2, stars: 3));
-    expect(state.get('psygames_math_slider_level_nzt48'), '2');
+    expect(state.get('psygames_math_slider_level___shared__'), '2');
     final credit = (await tester.runAsync(() => countingCreditService(state)))!;
     expect(credit.stars(countingCreditHub, state.activeProfile), {
       'math-slider/${sliderStepKey(1)}': 3,
@@ -246,8 +246,8 @@ void main() {
 
   testWidgets('a real full Math Slider trail round credits only its own personal deck', (tester) async {
     SharedPreferences.setMockInitialValues({
-      'psygames_math_slider_level_nzt48': '5',
-      'psygames_math_slider_stars_nzt48': '{"4":2}',
+      'psygames_math_slider_level___shared__': '5',
+      'psygames_math_slider_stars___shared__': '{"4":2}',
     });
     state = await SharedState.open();
     final profile = state.activeProfile;
@@ -317,8 +317,8 @@ void main() {
     }
     final result = tester.widget<LevelResult>(find.byType(LevelResult));
     expect(result.report, isNotNull);
-    expect(state.get('psygames_math_slider_level_nzt48'), '4');
-    expect(state.get('psygames_math_slider_stars_nzt48'), isNull);
+    expect(state.get('psygames_math_slider_level___shared__'), '4');
+    expect(state.get('psygames_math_slider_stars___shared__'), isNull);
     expect(find.byKey(const Key('level-advance-trail')), findsNothing);
   });
 

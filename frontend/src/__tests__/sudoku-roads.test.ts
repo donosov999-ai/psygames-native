@@ -106,25 +106,25 @@ describe('дороги сложности: ключи хранилища', () =>
    * пятидесятого уровня открывает судоку на первом — и никакой другой гейт этого не
    * увидит: код будет работать безупречно.
    */
-  it('обычная дорога читает и пишет прежний ключ судоку', () => {
-    expect(sudokuLevelKey('odv999', 'normal')).toBe('psygames_sudoku_level_odv999');
+  it('обычная дорога читает и пишет общий ключ судоку', () => {
+    expect(sudokuLevelKey('odv999', 'normal')).toBe('psygames_sudoku_level___shared__');
   });
 
   it('у каждой дороги свой ключ — три разных', () => {
     const keys = SUDOKU_ROADS.map((r) => sudokuLevelKey('odv999', r));
     expect(new Set(keys).size).toBe(3);
     expect(keys).toEqual([
-      'psygames_sudoku_level_odv999_easy',
-      'psygames_sudoku_level_odv999',
-      'psygames_sudoku_level_odv999_hard',
+      'psygames_sudoku_level___shared___easy',
+      'psygames_sudoku_level___shared__',
+      'psygames_sudoku_level___shared___hard',
     ]);
   });
 
-  it('ключи разных профилей не пересекаются — семейное устройство', () => {
+  it('ключи разных профилей совпадают — прогресс общий', () => {
     const mine = SUDOKU_ROADS.map((r) => sudokuLevelKey('odv999', r));
     const kid = SUDOKU_ROADS.map((r) => sudokuLevelKey('kids', r));
-    expect(mine.filter((k) => kid.includes(k))).toEqual([]);
-    expect(sudokuRoadKey('odv999')).not.toBe(sudokuRoadKey('kids'));
+    expect(mine).toEqual(kid);
+    expect(sudokuRoadKey('odv999')).toBe(sudokuRoadKey('kids'));
   });
 });
 

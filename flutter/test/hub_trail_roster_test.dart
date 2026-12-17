@@ -154,7 +154,8 @@ void main() {
             additional: const [classicalSudokuCard],
           )
           .cards;
-      expect(cards.first, sudokuTrailCard);
+      expect(cards.first.route, sudokuTrailCard.route);
+      expect(cards.first.coverAsset, isNotNull);
       expect(
         cards.where((card) => card.route == sudokuTrailCard.route),
         hasLength(1),

@@ -75,6 +75,7 @@ class GameShell extends StatelessWidget {
     this.suiteSwitch,
     this.toolbar,
     this.startAction,
+    this.skipAction,
     this.setupLadder,
     this.onSetupLevelChanged,
     this.onBack,
@@ -136,6 +137,10 @@ class GameShell extends StatelessWidget {
 
   /// The game decides when it is ready to start; the shell owns the button.
   final GameStartAction? startAction;
+
+  /// Optional skip action for adaptive trails. The shell renders it next to the
+  /// start button so the control is in one place across all trail setup screens.
+  final VoidCallback? skipAction;
 
   /// Only present while this game is on its genuine pre-start screen.
   final LevelLadder? setupLadder;
@@ -439,12 +444,21 @@ class GameShell extends StatelessWidget {
                 color: fieldBackground == null ? scheme.surface : Colors.transparent,
                 child: _GameToolbarSlot(child: toolbar!),
               ),
-            if (startAction case final action?)
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 10),
-                  child: _GameStartTile(action: action),
+            if (startAction != null || skipAction != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (skipAction case final skip?)
+                      _GameSkipTile(onTap: skip)
+                    else
+                      const SizedBox.shrink(),
+                    if (startAction case final action?)
+                      _GameStartTile(action: action)
+                    else
+                      const SizedBox.shrink(),
+                  ],
                 ),
               ),
             if (warmupSkip case final skip?)
@@ -715,11 +729,11 @@ class GameShell extends StatelessWidget {
             width: double.infinity,
             color: transparent ? Colors.transparent : Theme.of(context).colorScheme.surface,
             child: _GameToolbarSlot(child: toolbar!)),
-      if (!intermission && (allowPause || skip != null || auxRow != null || startAction != null))
+      if (!intermission && (allowPause || skip != null || skipAction != null || auxRow != null || startAction != null))
         chrome(_AuroraGameBar(
         onPause: () => _pause(context),
         showPause: allowPause,
-        onSkip: skip,
+        onSkip: skip ?? skipAction,
         aux: auxRow,
         jewelPause: auroraJewelPause,
         start: startAction,
@@ -1976,6 +1990,63 @@ Widget _warmupSkipTile(VoidCallback skip, double captionHeight) => AuxAction(
   onPressed: skip,
   auroraCaptionHeight: captionHeight,
 );
+
+/// A fixed-size skip jewel, visually distinct from the start and pause jewels.
+class _GameSkipTile extends StatelessWidget {
+  const _GameSkipTile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = ChromePalette.of(theme.brightness == Brightness.dark);
+    final metrics = ChromeMetrics.of(context);
+    final foreground = palette.text;
+    return Semantics(
+      key: const Key('game-skip-action'),
+      button: true,
+      label: L.t('skip'),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: LayoutBuilder(builder: (context, box) {
+            final size = GameShell.auroraFrameOf(context) != null && box.maxWidth.isFinite
+                ? metrics.circleFor(box.maxWidth)
+                : 48.0;
+            return Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                key: const Key('game-skip-face'),
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  border: Border.all(color: palette.goldSoft, width: 1.5),
+                ),
+                child: Icon(Icons.skip_next_rounded, size: size * 0.5, color: foreground),
+              ),
+              SizedBox(height: metrics.compact ? 3 : 5),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(L.t('skip'), maxLines: 1, style: TextStyle(
+                  color: foreground,
+                  fontSize: metrics.barLabel,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                )),
+              ),
+            ]);
+          }),
+        ),
+      ),
+    );
+  }
+}
 
 /// A fixed-size play jewel, visually distinct from the yellow Pause jewel.
 /// Keep the caption off the glossy surface in both themes.

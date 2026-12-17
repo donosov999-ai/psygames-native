@@ -197,7 +197,7 @@ void main() {
   ]) {
     testWidgets('🔴 «${v.name}», ступень ${v.start}: правило в шапке, линии на поле, доска доигрывается нажатиями',
         (tester) async {
-      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level_nzt48': '${v.start}'});
+      SharedPreferences.setMockInitialValues({'language': 'ru', 'psygames_sudoku_level___shared__': '${v.start}'});
       state = await SharedState.open();
       await boot(tester);
       expect(find.textContaining(v.name), findsWidgets, reason: 'имя правила видно игроку');
@@ -227,7 +227,7 @@ void main() {
       }
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byKey(const Key('next')), findsOneWidget, reason: 'доска сошлась по решению из видимых линий');
-      expect(state.get('psygames_sudoku_level_nzt48'), '${v.start + 1}', reason: 'победа двигает лестницу');
+      expect(state.get('psygames_sudoku_level___shared__'), '${v.start + 1}', reason: 'победа двигает лестницу');
       await tester.pumpWidget(const SizedBox());
     });
   }

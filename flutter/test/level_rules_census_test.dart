@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:psygames_flutter/games/corsi/screen.dart' show corsiLayoutKey;
 import 'package:psygames_flutter/shell/hybrid_app.dart';
 import 'package:psygames_flutter/shell/l10n.dart';
 import 'package:psygames_flutter/shell/level_rules.dart';
@@ -63,7 +62,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'psygames_active_profile': 'nzt48',
         'psygames_${ladder}_level_nzt48': '$level',
-        if (ladder == 'corsi') '${corsiLayoutKey}_nzt48': 'classic',
+        if (ladder == 'corsi') SharedState.gamePreferenceKey('corsi_layout_v2'): 'classic',
         // «Запомни цифры» с 13.11.2026 по умолчанию играют «весь ряд сразу» — у него своя лестница. Проба
         // ставит уровень на экранную, поэтому «по одной цифре» здесь — явный выбор игрока.
         if (e.value == 'digit_span') 'psygames_digit_span_delivery_nzt48': 'screen',

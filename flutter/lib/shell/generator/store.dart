@@ -39,7 +39,7 @@ class GeneratorStore {
 
   /// Профиль берётся КАЖДЫЙ раз, а не запоминается: человек меняет его на ходу, и
   /// запомненное имя писало бы чужой прогресс до перезапуска.
-  String get profile => _profile ?? state.activeProfile;
+  String get profile => SharedState.progressProfile(_profile ?? state.activeProfile);
 
   String get stateKey => '${SharedState.prefix}${gameId}_adaptive_$profile';
   String get flagKey => '${SharedState.prefix}${gameId}_adaptive_on_$profile';

@@ -1,6 +1,8 @@
 import 'asset_json.dart';
+import 'favorites.dart';
 import 'l10n.dart';
 import 'sessions.dart' show jsTruthy;
+import 'shared_state.dart';
 import 'stats_model.dart' show jsNumStr;
 
 /// СБОРЩИК МОДЕЛИ ГЛАВНОЙ НА DART (задача d6a60b02, вариант Б, Главная — шаг «сборщик»).
@@ -89,7 +91,7 @@ String hrefOf(String pathname, Map<String, Object?>? params) {
 }
 
 /// Модель Главной — та же, что `buildHomeModel` веба. [i] — вход в виде образца (`home_builder_input_*`).
-HomeJson buildHomeModel(HomeJson i, HomeData d) {
+HomeJson buildHomeModel(HomeJson i, HomeData d, {SharedState? state}) {
   String t(Object? k) => L.t('$k');
   String withN(String s, Object? n) => s.replaceFirst('{n}', _js(n));
   HomeJson map(Object? v) => v is Map ? v.cast<String, Object?>() : const {};
@@ -257,6 +259,27 @@ HomeJson buildHomeModel(HomeJson i, HomeData d) {
       'cta': {'ion': 'chevron-forward', 'text': L.t('ctaChoose'), 'bg': '#FFF', 'fg': '#185a9d'},
       'label': L.t('relaxationGroup'),
     });
+    // Используем уже существующий hero look, чтобы не плодить новые цвета
+    // вне генератора home.json.
+    final ug = pg;
+    final ul = pl;
+    cards.add({
+      'id': 'unified-trail',
+      'href': '/games/unified-trail',
+      'gradient': ug,
+      'look': ul,
+      'icon': {
+        'ion': 'map-outline',
+        'size': 26,
+        'asset': 'assets/trail_covers/14-multis-final.webp',
+      },
+      'chip': null,
+      'chipBg': ul['scrim20'],
+      'title': L.t('unifiedTrail'),
+      'sub': L.t('unifiedTrailDesc'),
+      'cta': {'ion': 'chevron-forward', 'text': L.t('ctaChoose'), 'bg': ul['scrim35'], 'fg': ul['fg']},
+      'label': L.t('unifiedTrail'),
+    });
     final ch = map(i['challenge']);
     final cgame = d.games[ch['gameId']]!;
     final cg = pair(cgame['gradient']! as List);
@@ -277,6 +300,34 @@ HomeJson buildHomeModel(HomeJson i, HomeData d) {
       'label': L.t('dailyChallenge'),
     });
     blocks.add({'kind': 'practices', 'title': L.t('practicesTitle'), 'cards': cards});
+  }
+
+  final favouriteGames = state == null ? const <FavoriteGame>[] : FavoritesStore(state).load();
+  if (favouriteGames.isNotEmpty) {
+    final cards = <HomeJson>[];
+    for (final fav in favouriteGames) {
+      final path = Uri.parse(fav.route).path;
+      final id = path.split('/').last;
+      final game = d.games[id] ?? d.games.values.where((g) => g['route'] == path).firstOrNull;
+      final g = pair(map(i['pause'])['gradient']! as List);
+      final look = d.look(g[0], g[1]);
+      cards.add({
+        'id': 'favourite-${fav.id}',
+        'href': hrefOf(fav.route, fav.params),
+        'gradient': g,
+        'look': look,
+        'icon': {'ion': 'star', 'size': 26},
+        'chip': null,
+        'chipBg': look['scrim20'],
+        'title': game == null ? id : t(game['nameKey']),
+        'sub': L.t('favoritesTitle'),
+        'cta': {'ion': 'play', 'text': L.t('ctaStart'), 'bg': look['scrim35'], 'fg': look['fg']},
+        'label': game == null ? id : t(game['nameKey']),
+      });
+    }
+    if (cards.isNotEmpty) {
+      blocks.add({'kind': 'favouriteGames', 'title': L.t('favoritesTitle'), 'cards': cards});
+    }
   }
 
   final favourites = (i['favourites']! as List).cast<Map>();

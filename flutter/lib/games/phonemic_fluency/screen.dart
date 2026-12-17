@@ -73,7 +73,7 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
   List<String> get _availableLanguages =>
       _study ? _names.languages.keys.toList() : _data!.wordLangs;
   String get _studyLangKey =>
-      'psygames_phonemic_fluency_study_lang_${widget.state.activeProfile}';
+      SharedState.gamePreferenceKey('phonemic_fluency_study_lang');
   PhonemicData? _data;
   LangNames _names = LangNames.empty;
   late final double Function() _rng = widget.random ?? Random().nextDouble;
@@ -92,8 +92,8 @@ class _PhonemicFluencyScreenState extends State<PhonemicFluencyScreen> {
 
   int get _now => (widget.clock ?? gameNow)();
 
-  /// Ключ выбора языка слов — тот же, что у веба (`wordLangKey`): по игре И по профилю.
-  String get _wordLangKey => 'psygames_phonemic_fluency_wordlang_${widget.state.activeProfile}';
+  /// Общий ключ выбора языка слов; смена профиля его не сбрасывает.
+  String get _wordLangKey => SharedState.gamePreferenceKey('phonemic_fluency_wordlang');
 
   List<String> get _pool => _data?.poolFor(_wordLang) ?? const [];
 

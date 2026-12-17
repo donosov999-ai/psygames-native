@@ -49,7 +49,7 @@ class ResumeStore {
       DateTime.now().millisecondsSinceEpoch - savedAt > maxAge.inMilliseconds;
 
   String get _key =>
-      '${SharedState.prefix}resume_${gameId}_${profile ?? _state.activeProfile}';
+      '${SharedState.prefix}resume_${gameId}_${SharedState.progressProfile(profile ?? _state.activeProfile)}';
 
   /// Сохранить незаконченную партию. Пустое состояние не пишем: запись без
   /// содержимого выглядит как «есть что продолжить», а продолжать нечего.

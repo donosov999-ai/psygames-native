@@ -145,7 +145,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   bool get _listView {
     if (!widget.embedded) return false;
     final chosen = widget.state.get(CatalogOptions.key(widget.state, 'view'));
-    return chosen == null ? _playlist != null : chosen == 'list';
+    return chosen == 'list';
   }
 
   Future<void> _saveOption(String key, String value) async {

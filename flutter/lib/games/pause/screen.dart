@@ -208,7 +208,8 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
   EyeGymRun? _eye;
   int _eyeStep = -1;
   String get _eyeLevelKey => SharedState.levelKey('eye_gym', widget.state.activeProfile);
-  String get _eyeBestKey => '${SharedState.prefix}eye_gym_best_${widget.state.activeProfile}';
+  String get _eyeBestKey =>
+      '${SharedState.prefix}eye_gym_best_${SharedState.progressProfile(widget.state.activeProfile)}';
 
   /// Достигнутый уровень и лучший — по ключам веба (`usePersistentLevel('eye_gym')`).
   int get eyeLevel => clampEyeLevel(int.tryParse(widget.state.get(_eyeLevelKey) ?? '') ?? 1);
@@ -220,7 +221,7 @@ class PauseScreenState extends State<PauseScreen> with SingleTickerProviderState
 
   int get _now => widget.clock?.call() ?? _watch.elapsedMilliseconds;
   String get _locale => L.locales.contains(L.locale) ? L.locale : 'en';
-  String get _masteryKey => '${SharedState.prefix}pause_solo_${widget.state.activeProfile}';
+  String get _masteryKey => SharedState.gamePreferenceKey('pause_solo');
 
   RelaxationAttempt? _trailAttempt;
   RelaxationSource? _trailSource;
