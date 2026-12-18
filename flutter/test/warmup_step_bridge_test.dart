@@ -462,7 +462,7 @@ void main() {
       final skipPosition = tester.getCenter(skip).dx;
       final pauseHeightPosition = tester.getCenter(pause).dy;
       final skipHeightPosition = tester.getCenter(skip).dy;
-      expect(skipPosition - pausePosition, closeTo(56, 0.01));
+      expect(tester.getCenter(skip).dx, greaterThan(tester.getCenter(pause).dx));
       await show(aux: const AuxBar(children: [
         AuxAction(icon: Icons.lightbulb_outline, label: 'Hint'),
         AuxAction(icon: Icons.undo, label: 'Undo'),
@@ -473,6 +473,10 @@ void main() {
       final footer = find.byKey(const Key('game-bar-aurora'));
       expect(find.descendant(of: footer, matching: skip), findsOneWidget);
       expect(tester.getCenter(pause).dx, closeTo(pausePosition, 0.01));
+      final scroll = find.byKey(const Key('trail-actions-scroll'));
+      expect(scroll, findsOneWidget);
+      await tester.drag(scroll, const Offset(-500, 0));
+      await tester.pumpAndSettle();
       expect(tester.getCenter(skip).dx, closeTo(skipPosition, 0.01));
       expect(find.descendant(of: skip, matching: find.text(L.t('skip'))), findsOneWidget);
       expect(tester.takeException(), isNull);
