@@ -56,7 +56,7 @@ export async function inspectReviewedDraft({
 }) {
   assert.equal(previous?.id, versionId, 'Different draft; no change made');
   assert.equal(previous.attributes.platform, 'IOS');
-  assert.equal(previous.attributes.releaseType, 'MANUAL');
+  assert.ok(['MANUAL', 'AFTER_APPROVAL'].includes(previous.attributes.releaseType));
   assert.ok(previous.attributes.copyright, 'Existing version has no copyright');
   assert.ok(reviewStates.has(previous.attributes.appStoreState),
     `Old iOS version is ${previous.attributes.appStoreState}; no change made`);
@@ -116,12 +116,12 @@ export async function replaceReviewedDraft({
   assert.ok(confirmed, 'Review cancellation not confirmed; did not alter version or build');
   const { data: updated } = await call('PATCH', path, { data: {
     type: 'appStoreVersions', id: versionId,
-    attributes: { versionString, releaseType: 'MANUAL' },
+    attributes: { versionString, releaseType: previous.attributes.releaseType },
     relationships: { build: { data: { type: 'builds', id: buildId } } },
   } });
   assert.equal(updated.id, versionId);
   assert.equal(updated.attributes.versionString, versionString);
-  assert.equal(updated.attributes.releaseType, 'MANUAL');
+  assert.equal(updated.attributes.releaseType, previous.attributes.releaseType);
   const build = await call('GET', path + '/relationships/build');
   assert.equal(build.data?.id, buildId, 'Incorrect attached build; did not submit');
   assert.deepEqual(await mediaSnapshot(call, versionId), before,
