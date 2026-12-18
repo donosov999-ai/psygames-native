@@ -22,6 +22,7 @@ const mockEngines = [
   { индекс: 1, имя: 'Mines', умеетТекстом: false, решаем: true, ступени: [{ индекс: 0, имя: '9x9', параметры: '9x9n10' }] },
   { индекс: 2, имя: 'Cube', умеетТекстом: false, решаем: false, ступени: [{ индекс: 0, имя: 'c4x4', параметры: 'c4x4' }] },
   { индекс: 3, имя: 'Net', умеетТекстом: false, решаем: true, ступени: [{ индекс: 0, имя: '5x5', параметры: '5x5' }] },
+  { индекс: 4, имя: 'Mosaic', умеетТекстом: false, решаем: true, ступени: [{ индекс: 0, имя: '3x3', параметры: '3x3' }] },
 ];
 
 jest.mock('@/src/games/tatham-bridge', () => ({
@@ -30,7 +31,8 @@ jest.mock('@/src/games/tatham-bridge', () => ({
 }));
 jest.mock('@/src/games/tatham-bridge/play', () => ({
   открыть: jest.fn(async () => ({ ширина: 100, высота: 100, палитра: ['rgb(255,255,255)'], примитивы: [], статус: 0, ход: null, подорвался: false, тупик: false })),
-  указатель: jest.fn(), стрелка: jest.fn(), клавиша: jest.fn(), отменить: jest.fn(), решить: jest.fn(),
+  указатель: jest.fn(), стрелка: jest.fn(), клавиша: jest.fn(), отменить: jest.fn(),
+  решить: jest.fn(async () => ({ ширина: 100, высота: 100, палитра: ['rgb(255,255,255)'], примитивы: [], статус: 1, ход: null, подорвался: false, тупик: false })),
 }));
 jest.mock('@/src/hooks/useGamePreset', () => ({
   useGamePreset: () => ({ isPreset: false, isCalm: false, autostart: true }),
@@ -45,7 +47,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
   useLocalSearchParams: () => ({ mode: mockMode }),
 }));
-jest.mock('@/src/services/api', () => ({ saveSession: jest.fn() }));
+jest.mock('@/src/services/api', () => ({ saveSession: jest.fn(async () => ({})) }));
 jest.mock('react-native-safe-area-context', () => {
   /* eslint-disable @typescript-eslint/no-require-imports */
   const React = require('react');
@@ -139,5 +141,18 @@ describe('«Показать решение» под полем головоло
     const последний = mockShellProps[mockShellProps.length - 1] ?? {};
     expect(`прокрутка: ${последний.scrollableField === true}, запас: ${последний.reserveUnderFab === true}`)
       .toBe('прокрутка: true, запас: true');
+  });
+
+  it('🔴 показанный ответ явно сообщает, что уровень не засчитан', async () => {
+    const д = await партияРежима('Mosaic');
+    const лампочка = д.root.findAll((n: any) => n.type === 'GameAuxAction' && n.props.label === 'puzzleShowSolution')[0];
+    expect(лампочка).toBeTruthy();
+    await TestRenderer.act(async () => { лампочка.props.onPress(); });
+    for (let i = 0; i < 4; i += 1) {
+      await TestRenderer.act(async () => { await Promise.resolve(); });
+    }
+    const пояснение = д.root.findAll((n: any) => typeof n.type === 'string' && n.props?.testID === 'puzzle-solution-used');
+    expect(пояснение).toHaveLength(1);
+    expect(пояснение[0].props.children).toBe('fractalSolutionUsed');
   });
 });
