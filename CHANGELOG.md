@@ -16,6 +16,10 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.5] — 2026-12-18
+
+- When you show a puzzle solution, the app now clearly says that the attempt does not count. Start over to solve it yourself.
+
 ## [2.75.4] — 2026-12-18
 
 - Skip in every hub trail now opens the next game at the same level. The skipped game returns in the next round without rewards or lost progress.
