@@ -1,6 +1,16 @@
 {
  "entries": [
   {
+   "version": "2.75.5",
+   "date": "2026-12-18",
+   "en": [
+    "When you show a puzzle solution, the app now clearly says that the attempt does not count. Start over to solve it yourself."
+   ],
+   "ru": [
+    "При показе решения головоломки теперь явно написано, что эта попытка не засчитана. Начните заново, чтобы решить самостоятельно."
+   ]
+  },
+  {
    "version": "2.75.4",
    "date": "2026-12-18",
    "en": [

@@ -7,6 +7,13 @@
  "check": "التحقق من التحديثات · v0.0.0",
  "entries": [
   {
+   "version": "v2.75.5",
+   "date": "2026-12-18",
+   "items": [
+    "When you show a puzzle solution, the app now clearly says that the attempt does not count. Start over to solve it yourself."
+   ]
+  },
+  {
    "version": "v2.75.4",
    "date": "2026-12-18",
    "items": [
