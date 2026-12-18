@@ -146,7 +146,7 @@ enum HubTrailKind {
     counting => [
       for (final step in count_plan.readTrail(await _text(count_plan.trailAsset)))
         AuthoredTrailStep(step.taskId, _label(step.route),
-            (context, state, host, {skipAction}) => count_guest.playStep(context, state, host, step),
+            (context, state, host, {skipAction}) => count_guest.playStep(context, state, host, step, skipAction: skipAction),
             preview: TrailStepPreview(
               taskId: step.taskId,
               route: step.route,

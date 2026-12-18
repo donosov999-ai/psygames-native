@@ -88,7 +88,7 @@ class AdaptiveTrailController {
   final SharedState state;
   final String profile;
   final String hub;
-  final List<String> taskIds;
+  List<String> taskIds;
   final String Function(String taskId) gameOf;
 
   /// Порог частоты показов для сводки разработчика.
@@ -96,6 +96,20 @@ class AdaptiveTrailController {
 
   static String storageKey(String profile, String hub) =>
       'psygames_${hub}_adaptive_v2_$profile';
+
+  void useTaskIds(List<String> ids) {
+    final queued = _roundQueue.toSet();
+    final deferred = _deferred.toSet();
+    taskIds = List.unmodifiable(ids);
+    _roundQueue = [
+      for (final id in taskIds)
+        if (queued.contains(id)) id,
+    ];
+    _deferred = [
+      for (final id in taskIds)
+        if (deferred.contains(id)) id,
+    ];
+  }
 
   List<AdaptiveTrailEvent> _events = [];
   List<String> _roundQueue = [];
@@ -165,10 +179,11 @@ class AdaptiveTrailController {
       GameMastery.mastered => (publishedLevel + 2).clamp(minLevel, maxLevel),
     };
 
-    // Последний исход — провал или пропуск после попытки: вернуться к мягкому
-    // входу, но не ниже minLevel.
+    // Провал или явно отмеченная чрезмерная сложность может облегчить следующий
+    // показ. Обычный пропуск оценку навыка и уровень не снижает.
     final last = _events.lastWhere(
-      (e) => gameOf(e.taskId) == gameId &&
+      (e) =>
+          gameOf(e.taskId) == gameId &&
           (e.kind == AdaptiveTrailEventKind.passed ||
               e.kind == AdaptiveTrailEventKind.failed ||
               e.kind == AdaptiveTrailEventKind.skipped),
@@ -178,7 +193,9 @@ class AdaptiveTrailController {
       ),
     );
     if (last.taskId.isNotEmpty &&
-        last.kind != AdaptiveTrailEventKind.passed) {
+        (last.kind == AdaptiveTrailEventKind.failed ||
+            (last.kind == AdaptiveTrailEventKind.skipped &&
+                last.reason == AdaptiveSkipReason.tooHard))) {
       return (base - 1).clamp(minLevel, maxLevel);
     }
     return base;
@@ -279,6 +296,27 @@ class AdaptiveTrailController {
       return AdaptivePick(index: index, reason: 'map-complete');
     }
 
+    final last = _events.isEmpty ? null : _events.last;
+    if (last?.kind == AdaptiveTrailEventKind.skipped) {
+      final queuedId = _roundQueue.first;
+      final gameId = gameOf(queuedId);
+      final level = _gameLevelOf(last!.taskId);
+      String? replacement;
+      for (final id in taskIds) {
+        if (gameOf(id) == gameId &&
+            _gameLevelOf(id) == level &&
+            (stars[id] ?? 0) == 0) {
+          replacement = id;
+          break;
+        }
+      }
+      if (replacement != null && replacement != queuedId) {
+        _roundQueue.removeAt(0);
+        _roundQueue.remove(replacement);
+        _roundQueue.insert(0, replacement);
+      }
+    }
+
     final taskId = _roundQueue.first;
     final index = taskIds.indexOf(taskId);
     if (index < 0) {
@@ -286,6 +324,16 @@ class AdaptiveTrailController {
       return pickNext(stars: stars, nextIndex: nextIndex);
     }
     return AdaptivePick(index: index, reason: 'round:$_round:$taskId');
+  }
+
+  int _gameLevelOf(String taskId) {
+    final gameId = gameOf(taskId);
+    var level = 0;
+    for (final id in taskIds) {
+      if (gameOf(id) == gameId) level++;
+      if (id == taskId) return level;
+    }
+    return 0;
   }
 
   /// Убрать зачтённые задания из текущего круга и отложенных.

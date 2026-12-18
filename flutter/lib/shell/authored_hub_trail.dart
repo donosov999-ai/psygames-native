@@ -17,14 +17,15 @@ import 'trail/profile_schedule.dart';
 import 'trail/profile_schedule_controller.dart';
 import 'trail/adaptive_trail_controller.dart';
 import 'trail/adaptive_trail_scope.dart';
-import 'trail/adaptive_trail_skip.dart';
 import 'trail/profile_schedule_store.dart';
 import 'trail/settings_sheet.dart';
 import 'trail_checkpoint.dart';
 import 'trail_step_preview.dart';
 
 typedef AuthoredTrailPlay = Future<TransitOutcome> Function(
-  BuildContext context, SharedState state, LevelLadder host, {
+  BuildContext context,
+  SharedState state,
+  LevelLadder host, {
   VoidCallback? skipAction,
 });
 
@@ -274,15 +275,18 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         mastery: _adaptive?.mastery,
         locomotive: _adaptive?.locomotive,
       );
+      _adaptive?.useTaskIds(_schedule!.route.map((step) => step.id).toList());
     }
     return steps;
   }
 
   List<String> _legacyReached(List<AuthoredTrailStep> steps) {
     final ids = steps.map((step) => step.id).toList();
-    final lastSaved = int.tryParse(widget.state.get(
-      SharedState.levelKey(widget.host, _profile),
-    ) ?? '') ?? 0;
+    final lastSaved =
+        int.tryParse(
+          widget.state.get(SharedState.levelKey(widget.host, _profile)) ?? '',
+        ) ??
+        0;
     final stars = _ownStars();
     var length = lastSaved.clamp(0, ids.length);
     for (final (index, id) in ids.indexed) {
@@ -344,10 +348,13 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
     }
   }
 
-  Future<void> _openAtPick(List<AuthoredTrailStep> steps, AdaptivePick pick) async {
+  Future<void> _openAtPick(
+    List<AuthoredTrailStep> steps,
+    AdaptivePick pick,
+  ) async {
     final index = pick.index;
     if (index < 0 || index >= steps.length) return;
-    await _open(steps, index);
+    await _open(steps, index, allowQueued: true);
   }
 
   Future<void> _editSchedule() async {
@@ -364,7 +371,10 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
       );
       if (picked != null && _ownsRoute) {
         await schedule.apply(picked);
-        if (_adaptive != null && _ownsRoute) await _adaptive!.resetRound();
+        if (_adaptive != null && _ownsRoute) {
+          _adaptive!.useTaskIds(schedule.route.map((step) => step.id).toList());
+          await _adaptive!.resetRound();
+        }
       }
     } on StateError {
       if (_ownsRoute) _retryMessage();
@@ -373,20 +383,27 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
     }
   }
 
-  Future<void> _open(List<AuthoredTrailStep> steps, int position, {AuthoredTrailStep? overrideStep}) async {
+  Future<void> _open(
+    List<AuthoredTrailStep> steps,
+    int position, {
+    AuthoredTrailStep? overrideStep,
+    bool allowQueued = false,
+  }) async {
     if (_running || _editing || !_ownsRoute) return;
     final ids = steps.map((s) => s.id).toList(growable: false);
     final stars = _stars();
     final next = _next(ids, stars);
-    if (!TrailStepAccess.canOpen(
-      ids[position],
-      nextId: next < 0 ? null : ids[next],
-      stars: stars,
-    )) {
+    if (!allowQueued &&
+        !TrailStepAccess.canOpen(
+          ids[position],
+          nextId: next < 0 ? null : ids[next],
+          stars: stars,
+        )) {
       return;
     }
     setState(() => _running = true);
-    final replay = stars.containsKey(ids[position]) && !_hasAttempt(ids[position]);
+    final replay =
+        stars.containsKey(ids[position]) && !_hasAttempt(ids[position]);
     try {
       var at = position;
       while (at >= 0 && _ownsRoute) {
@@ -415,16 +432,19 @@ class _AuthoredHubTrailState extends State<AuthoredHubTrail> {
         if (adaptive != null) await adaptive.recordShown(ids[at]);
         final skipAction = adaptive != null && _ownsRoute ? () {} : null;
         if (!mounted) return;
-        final outcome = await step.play(context, widget.state, host, skipAction: skipAction);
+        final outcome = await step.play(
+          context,
+          widget.state,
+          host,
+          skipAction: skipAction,
+        );
         if (!mounted || !_ownsRoute) return;
         if (outcome == TransitOutcome.unavailable) {
           _retryMessage();
         }
         if (outcome == TransitOutcome.skipped) {
           if (adaptive != null) {
-            if (!mounted) return;
-            final reason = await showAdaptiveSkipReasonDialog(context);
-            await adaptive.recordSkipped(ids[at], hasAttempt: true, reason: reason);
+            await adaptive.recordSkipped(ids[at], hasAttempt: true);
             if (!mounted || !_ownsRoute) return;
             final pick = adaptive.pickNext(
               stars: _stars(),

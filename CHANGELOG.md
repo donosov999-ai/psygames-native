@@ -16,6 +16,11 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.4] — 2026-12-18
+
+- Skip in every hub trail now opens the next game at the same level. The skipped game returns in the next round without rewards or lost progress.
+- Start stays centered, and Skip is the rightmost action. Crowded toolbars scroll without removing game controls.
+
 ## [2.75.3] — 2026-12-18
 
 - Word trail steps now open the standard games, with baskets, drag-and-drop and the shared pause controls in Word Sorting.

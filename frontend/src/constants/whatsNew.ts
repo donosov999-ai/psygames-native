@@ -16,6 +16,18 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.4',
+    date: '2026-12-18',
+    en: [
+      'Skip in every hub trail now opens the next game at the same level. The skipped game returns in the next round without rewards or lost progress.',
+      'Start stays centered, and Skip is the rightmost action. Crowded toolbars scroll without removing game controls.',
+    ],
+    ru: [
+      'Во всех тропах «Пропустить» открывает следующую игру на том же уровне. Пропущенная игра вернётся на следующем круге без наград и потери прогресса.',
+      '«Начать» остаётся по центру, а «Пропустить» — крайней справа. Переполненная панель прокручивается без удаления игровых кнопок.',
+    ],
+  },
+  {
     version: '2.75.3',
     date: '2026-12-18',
     en: [
