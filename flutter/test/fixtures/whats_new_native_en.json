@@ -7,6 +7,14 @@
  "check": "Check for updates · v0.0.0",
  "entries": [
   {
+   "version": "v2.75.4",
+   "date": "2026-12-18",
+   "items": [
+    "Skip in every hub trail now opens the next game at the same level. The skipped game returns in the next round without rewards or lost progress.",
+    "Start stays centered, and Skip is the rightmost action. Crowded toolbars scroll without removing game controls."
+   ]
+  },
+  {
    "version": "v2.75.3",
    "date": "2026-12-18",
    "items": [

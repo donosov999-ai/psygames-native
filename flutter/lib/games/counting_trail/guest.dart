@@ -22,8 +22,9 @@ Future<TransitOutcome> playStep(
   BuildContext context,
   SharedState state,
   LevelLadder host,
-  Step step,
-) async {
+  Step step, {
+  VoidCallback? skipAction,
+}) async {
   final Widget Function(SharedState) build = switch (step.route) {
     '/games/counter' => (state) => CounterScreen(
       state: state,
@@ -76,5 +77,6 @@ Future<TransitOutcome> playStep(
     ),
     buildGuest: build,
     credit: credit,
+    skipAction: skipAction,
   );
 }

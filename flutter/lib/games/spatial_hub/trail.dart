@@ -9,6 +9,7 @@ import '../../shell/level_access.dart';
 import '../../shell/level_ladder.dart';
 import '../../shell/level_transition.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/adaptive_trail_controller.dart';
 import '../../shell/trail/hub_roster.dart';
 import '../../shell/trail/profile_schedule_controller.dart';
 import '../../shell/trail/profile_schedule_store.dart';
@@ -182,6 +183,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
   late final _profile = widget.state.activeProfile;
   late final _entries = _loadEntries();
   TrailProfileScheduleController<_SpatialTask>? _schedule;
+  AdaptiveTrailController? _adaptive;
   late String? _group = widget.initialKind?.name;
   bool _opening = false;
   bool _editing = false;
@@ -234,6 +236,17 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
             .map((task) => task.id)
             .toList(),
       );
+      final route = _schedule!.route;
+      _adaptive = AdaptiveTrailController(
+        state: widget.state,
+        profile: profile,
+        hub: _host,
+        taskIds: route.map((task) => task.id).toList(),
+        gameOf: (id) => roster.gameOf(
+          _game(_schedule!.catalog.firstWhere((task) => task.id == id)),
+        )!,
+      );
+      await _adaptive!.load();
     }
     return tasks;
   }
@@ -254,7 +267,11 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         current: schedule.saved,
         defaultLevelsPerGame: schedule.defaultLevelsPerGame,
       );
-      if (draft != null && _ownsRoute) await schedule.apply(draft);
+      if (draft != null && _ownsRoute) {
+        await schedule.apply(draft);
+        _adaptive?.useTaskIds(schedule.route.map((task) => task.id).toList());
+        await _adaptive?.resetRound();
+      }
     } on StateError {
       if (mounted && _ownsRoute) {
         ScaffoldMessenger.maybeOf(context)
@@ -265,7 +282,27 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
     }
   }
 
-  Future<void> _open(_SpatialTask entry, List<_SpatialTask> tasks) async {
+  Future<void> _skipCurrent(List<_SpatialTask> tasks, int current) async {
+    final adaptive = _adaptive;
+    if (adaptive == null || _opening || _editing || !_ownsRoute) return;
+    setState(() => _opening = true);
+    try {
+      await adaptive.recordSkipped(tasks[current].id);
+      if (!_ownsRoute) return;
+      final stars = SpatialTrailProgress.read(widget.state, _profile).stars;
+      final pick = adaptive.pickNext(stars: stars, nextIndex: current);
+      _opening = false;
+      await _open(tasks[pick.index], tasks, allowQueued: true);
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  Future<void> _open(
+    _SpatialTask entry,
+    List<_SpatialTask> tasks, {
+    bool allowQueued = false,
+  }) async {
     if (_opening || _editing) return;
     final profile = widget.state.activeProfile;
     final saved = SpatialTrailProgress.read(widget.state, profile);
@@ -277,6 +314,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
       activeId: saved.current,
     );
     if (scored &&
+        !allowQueued &&
         !TrailStepAccess.canOpen(
           entry.id,
           nextId: next < 0 ? null : ids[next],
@@ -307,7 +345,7 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         if (_schedule case final schedule? when profile == _profile) {
           if (!await schedule.reach(tasks, index) || !_ownsRoute) return;
         }
-        await store.markCurrent();
+        if (!allowQueued) await store.markCurrent();
         await host.load();
         if (!mounted ||
             widget.state.activeProfile != profile ||
@@ -323,6 +361,8 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
               },
             )
             .toString();
+        await _adaptive?.recordShown(task.id);
+        if (!mounted) return;
         final outcome = await LevelTransition.play(
           context,
           state: widget.state,
@@ -333,16 +373,28 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
             taskId: scored ? task.id : null,
           ),
           buildGuest: task.guest == null ? task.build : null,
+          skipAction: _adaptive == null ? null : () {},
         );
+        if (outcome == TransitOutcome.skipped && _adaptive != null) {
+          await _adaptive!.recordSkipped(task.id, hasAttempt: true);
+          if (!_ownsRoute) return;
+          final stars = SpatialTrailProgress.read(widget.state, profile).stars;
+          final pick = _adaptive!.pickNext(stars: stars, nextIndex: index);
+          _opening = false;
+          await _open(tasks[pick.index], tasks, allowQueued: true);
+          return;
+        }
         if (outcome == TransitOutcome.passed ||
             outcome == TransitOutcome.passedAndPaused) {
           await store.clearIfAlreadyCompleted();
+          await _adaptive?.recordOutcome(task.id, passed: true, self: true);
         }
         final fresh = SpatialTrailProgress.read(widget.state, profile);
         if (!mounted ||
             widget.state.activeProfile != profile ||
             !scored ||
             replay ||
+            allowQueued ||
             outcome != TransitOutcome.passed ||
             !fresh.stars.containsKey(task.id)) {
           break;
@@ -400,6 +452,9 @@ class _SpatialRotationTrailState extends State<SpatialRotationTrail> {
         },
         busy: _opening || _editing,
         onTrailSettings: schedule == null ? null : _editSchedule,
+        skipAction: _adaptive == null || next < 0
+            ? null
+            : () => _skipCurrent(tasks, next),
         onStart: (number) => _open(tasks[number - 1], tasks),
         previewAt: (number) {
           final step = tasks[number - 1];

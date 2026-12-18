@@ -422,6 +422,7 @@ class _LanguageTrailScreenState extends State<LanguageTrailScreen> {
       hasResume: (id) => languageCourseHasAttempt(
         widget.state, _profile, host, id, languages: {base, target},
       ),
+      adaptive: true,
       load: () async {
         final additional = await additionalWordGames(target: target);
         await importWordsTrail(

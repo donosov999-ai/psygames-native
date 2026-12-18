@@ -921,6 +921,80 @@ void main() {
     }
   });
 
+  testWidgets('skip opens the next game at the same level and never gets stuck', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({'psygames_active_profile': 'aurora'});
+    final state = await SharedState.open();
+    const kind = HubTrailKind.sorting;
+    const prefix = [
+      'cake-sort/1', 'tower-london/1',
+      'cake-sort/2', 'tower-london/2',
+      'cake-sort/3', 'tower-london/3',
+      'cake-sort/4', 'tower-london/4',
+      'tower-london/5',
+    ];
+    final earned = {for (final id in prefix.take(8)) id: 3};
+    await state.set(
+      AuthoredTrailProgress.key('aurora', kind.host),
+      jsonEncode(earned),
+    );
+    await TrailProfileScheduleStore(state, hub: kind.host).save(
+      'aurora',
+      TrailProfileScheduleState(
+        selectedGames: const {'/games/cake-sort', '/games/tower-london'},
+        protectedPrefix: prefix,
+      ),
+    );
+    await state.set(
+      'psygames_${kind.host}_adaptive_v2_aurora',
+      jsonEncode({
+        'events': <Object?>[],
+        'queue': ['tower-london/5', 'cake-sort/6'],
+        'deferred': <String>[],
+        'round': 1,
+      }),
+    );
+    addTearDown(GamePreset.clear);
+    await t.pumpWidget(MaterialApp(
+      theme: applyUiTemplate(
+        classicShellTheme(Brightness.light), UiTemplate.aurora,
+      ),
+      home: kind.screen(state),
+    ));
+
+    Future<void> ready(bool Function() condition) async {
+      await t.runAsync(() async {
+        for (var i = 0; i < 100 && !condition(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await t.pump(const Duration(milliseconds: 35));
+        }
+      });
+      await t.pump();
+      expect(condition(), isTrue);
+    }
+
+    await ready(() => find.byType(LevelSetupTrail).evaluate().isNotEmpty);
+    expect(t.widget<LevelSetupTrail>(find.byType(LevelSetupTrail)).current, 9);
+    await t.tap(find.byKey(const Key('warmup-skip-step')));
+    await ready(() => GamePreset.str('trailTask').isNotEmpty);
+    expect(GamePreset.str('trailTask'), 'cake-sort/5');
+    expect(GamePreset.str('lvl'), '5');
+    expect(find.byKey(const Key('adaptive-skip-panel')), findsNothing);
+
+    await t.pump(const Duration(milliseconds: 400));
+    final nextSkip = find.byKey(const Key('warmup-skip-step')).hitTestable();
+    expect(nextSkip, findsOneWidget);
+    await t.tap(nextSkip);
+    await ready(() => GamePreset.str('trailTask') == 'tower-london/5');
+    expect(GamePreset.str('lvl'), '5');
+    expect(find.byKey(const Key('adaptive-skip-panel')), findsNothing);
+    expect(AuthoredTrailProgress.read(state, 'aurora', kind.host), earned);
+    await t.pumpWidget(const SizedBox());
+    await t.pump();
+  });
+
   testWidgets('Aurora trail uses the workout skip control', (tester) async {
     SharedPreferences.setMockInitialValues({'psygames_active_profile': 'aurora'});
     final state = await SharedState.open();

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
@@ -115,6 +117,58 @@ void main() {
       final second = controller.pickNext(stars: {}, nextIndex: 0);
       // Both games deferred, new round starts.
       expect(second.index, 0);
+    });
+
+    test('skip offers the next game at the same per-game level', () async {
+      final ids = [
+        for (var level = 1; level <= 5; level++) ...['A$level', 'B$level'],
+        'B6',
+      ];
+      await state.set(
+        AdaptiveTrailController.storageKey('test', 'search_hub_trail'),
+        jsonEncode({
+          'events': <Object?>[],
+          'queue': ['A5', 'B6'],
+          'deferred': <String>[],
+          'round': 1,
+        }),
+      );
+      controller = AdaptiveTrailController(
+        state: state,
+        profile: 'test',
+        hub: 'search_hub_trail',
+        taskIds: ids,
+        gameOf: (id) => id.substring(0, 1),
+      );
+      await controller.load();
+
+      await controller.recordSkipped('A5', hasAttempt: true);
+      final pick = controller.pickNext(
+        stars: {
+          for (var level = 1; level <= 4; level++) ...{
+            'A$level': 3,
+            'B$level': 3,
+          },
+        },
+        nextIndex: 8,
+      );
+
+      expect(ids[pick.index], 'B5');
+    });
+
+    test('skip without a reason does not lower the next level', () async {
+      await controller.recordShown('B1');
+      await controller.recordOutcome('B1', passed: true, self: true);
+      await controller.recordShown('B1');
+      await controller.recordOutcome('B1', passed: true, self: true);
+      await controller.recordShown('B1');
+      await controller.recordOutcome('B1', passed: true, self: true);
+      await controller.recordShown('B1');
+      await controller.recordOutcome('B1', passed: true, self: true);
+      await controller.recordSkipped('B1', hasAttempt: true);
+
+      expect(controller.mastery('B'), GameMastery.confident);
+      expect(controller.pickLevel('B', 5, minLevel: 1, maxLevel: 10), 6);
     });
 
     test('records skip reason', () async {

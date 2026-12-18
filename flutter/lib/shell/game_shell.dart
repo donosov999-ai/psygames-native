@@ -1996,11 +1996,52 @@ class _AuroraGameBar extends StatelessWidget {
       padding: m.barPadding,
       decoration: AuroraGlass.chrome(dark, radius: 24),
       child: LayoutBuilder(builder: (context, box) {
-        // Pause and workout Skip keep their slots independently of game actions.
-        // Only the game's auxiliary buttons share the remaining width.
         final actionWidth = m.compact ? 56.0 : 68.0;
-        if (!showPause && play != null && aux == null && skip == null && favorite == null) {
-          return Center(child: SizedBox(width: 72, child: play));
+        if (!showPause && play != null && aux == null) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              SizedBox(width: 72, child: favorite),
+              Expanded(child: Center(child: SizedBox(width: 72, child: play))),
+              SizedBox(width: 72, child: skip),
+            ],
+          );
+        }
+        if (skip != null) {
+          final actions = <Widget>[
+            ...?items,
+            if (items == null) ?aux,
+            ?favorite,
+          ];
+          final available = box.maxWidth - (showPause ? actionWidth : 0);
+          final scroll = (actions.length + 1) * actionWidth > available;
+          Widget tile(Widget child) => SizedBox(
+            width: actionWidth,
+            child: Center(child: child),
+          );
+          return Row(
+            key: items == null ? null : const Key('aux-bar-aurora'),
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (showPause) SizedBox(width: actionWidth, child: pause),
+              if (scroll)
+                Expanded(
+                  child: SingleChildScrollView(
+                    key: const Key('trail-actions-scroll'),
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [...actions.map(tile), tile(skip)],
+                    ),
+                  ),
+                )
+              else ...[
+                for (final action in actions)
+                  Expanded(child: Center(child: action)),
+                if (actions.isEmpty) const Spacer(),
+                tile(skip),
+              ],
+            ],
+          );
         }
         return Row(
           key: items == null ? null : const Key('aux-bar-aurora'),

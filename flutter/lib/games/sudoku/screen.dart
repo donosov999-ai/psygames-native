@@ -24,6 +24,7 @@ import '../../shell/session_report.dart';
 import '../../shell/setup_scroll.dart';
 import '../../shell/shared_level_store.dart';
 import '../../shell/shared_state.dart';
+import '../../shell/trail/adaptive_trail_controller.dart';
 import '../../shell/trail/credit_service.dart';
 import '../../shell/trail/profile_schedule_store.dart';
 import '../../shell/trail/settings_sheet.dart';
@@ -154,6 +155,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
   SudokuLevels? _levels;
   SudokuLevels? _legacyLevels;
   SudokuTrailProfile? _trailProfile;
+  AdaptiveTrailController? _adaptive;
   TrailCreditService? _trailCredit;
   bool _editingTrailSettings = false;
   bool _openingGameStep = false;
@@ -587,6 +589,28 @@ class _SudokuScreenState extends State<SudokuScreen> {
         debugPrint('Sudoku trail credit not ready: ${error.runtimeType}');
       }
     }
+    AdaptiveTrailController? adaptive;
+    final roster = trail?.roster;
+    if (trail != null && roster != null) {
+      final steps = [
+        for (var position = 1; position <= levels.lastStep; position++)
+          SudokuTrailStep.fromJson(levels.transitRow(position)!),
+      ];
+      adaptive = AdaptiveTrailController(
+        state: widget.state,
+        profile: trail.profile,
+        hub: sudokuCreditHub,
+        taskIds: steps.map((step) => step.taskId).toList(),
+        gameOf: (id) {
+          final step = steps.firstWhere((step) => step.taskId == id);
+          final route = step.route == SudokuTrailPlan.sudoku
+              ? SudokuTrailPlan.standaloneClassic
+              : step.route;
+          return roster.gameOf(route) ?? route;
+        },
+      );
+      await adaptive.load();
+    }
     _ladder = _ladderUpTo(levels.lastStep, levels);
     await _ladder.load();
     await WordokuWords.load();
@@ -599,6 +623,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       _levels = levels;
       _legacyLevels = original;
       _trailProfile = trail;
+      _adaptive = adaptive;
       _trailCredit = credit;
       final savedSkin = widget.state.get(_skinKey);
       _choice = widget.junior && savedSkin == null
@@ -1907,6 +1932,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
           return;
         }
       }
+      if (step.taskId != null) await _adaptive?.recordShown(step.taskId!);
+      if (!mounted) return;
       final outcome = await LevelTransition.play(
         context,
         state: widget.state,
@@ -1916,9 +1943,20 @@ class _SudokuScreenState extends State<SudokuScreen> {
                 trail?.profile != widget.state.activeProfile
             ? null
             : credit?.guest(sudokuCreditHub, step.taskId!),
+        skipAction: _adaptive == null ? null : () {},
       );
       if (!mounted) return;
-      if (outcome == TransitOutcome.passed) await _bossAfter(played);
+      if (outcome == TransitOutcome.skipped && _adaptive != null) {
+        _openingGameStep = false;
+        await _skipTrailCurrent(fromSetup: false);
+        return;
+      }
+      if (outcome == TransitOutcome.passed) {
+        if (step.taskId != null) {
+          await _adaptive?.recordOutcome(step.taskId!, passed: true, self: true);
+        }
+        await _bossAfter(played);
+      }
       if (outcome == TransitOutcome.passedAndPaused) _startedFromSetup = false;
       if (mounted) _deal();
     } finally {
@@ -2373,6 +2411,47 @@ class _SudokuScreenState extends State<SudokuScreen> {
     );
   }
 
+  String _trailTaskId(int position) => SudokuTrailStep.fromJson(
+    _levels!.transitRow(position)!,
+  ).taskId;
+
+  Future<void> _skipTrailCurrent({required bool fromSetup}) async {
+    final adaptive = _adaptive;
+    final levels = _levels;
+    if (adaptive == null || levels == null || _openingGameStep ||
+        _startingFromSetup || _editingTrailSettings) {
+      return;
+    }
+    final current = fromSetup ? _setupPick ?? _ladder.level : _ladder.level;
+    if (current < 1 || current > levels.lastStep) return;
+    _openingGameStep = true;
+    try {
+      await adaptive.recordSkipped(_trailTaskId(current), hasAttempt: !fromSetup);
+      if (!mounted) return;
+      final saved = await _ladder.stars();
+      final stars = {
+        for (final entry in saved.entries)
+          if (entry.key <= levels.lastStep)
+            _trailTaskId(entry.key): entry.value,
+      };
+      final pick = adaptive.pickNext(stars: stars, nextIndex: current - 1);
+      _ladder.restoreAttemptLevel(pick.index + 1);
+      _setupReplay = false;
+      _setupPick = null;
+      await adaptive.recordShown(_trailTaskId(pick.index + 1));
+      if (!mounted) return;
+      _openingGameStep = false;
+      if (fromSetup) {
+        await _startSetup();
+      } else {
+        _deal();
+        if (_gameStep != null) await _playGameStep();
+      }
+    } finally {
+      _openingGameStep = false;
+    }
+  }
+
   Future<void> _startSetup() async {
     final levels = _levels;
     if (_startingFromSetup || _editingTrailSettings || levels == null) return;
@@ -2513,6 +2592,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
               onPressed: _startingFromSetup || _editingTrailSettings ? null : _editTrailSettings,
             )
           : null,
+      skipAction: _adaptive == null
+          ? null
+          : () => _skipTrailCurrent(fromSetup: true),
       startAction: GameStartAction(onTap: _startingFromSetup || _editingTrailSettings ? null : _startSetup),
       field: (context, height) => SingleChildScrollView(
         padding: const EdgeInsets.all(18),
@@ -2635,6 +2717,9 @@ class _SudokuScreenState extends State<SudokuScreen> {
       // Карта уровней — ОБЩАЯ, каркаса; игра отдаёт только когда она есть и как раздать уровень.
       levelMap: widget.mode == null && !widget.junior && !_pilot && _levels != null,
       playLevel: _playPicked,
+      skipAction: _adaptive == null || !_startedFromSetup || _won || _lost
+          ? null
+          : () => _skipTrailCurrent(fromSetup: false),
       // Пилот Codex «стекло и камни» (31.10): поле прозрачное на фоне рамки, пауза — камень.
       auroraTransparentField: true,
       auroraJewelPause: true,
