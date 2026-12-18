@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findReviewedDraft, replaceReviewedDraft } from './appstore-replace-draft.mjs';
 
-function fixture({ extraItem = false, mediaLost = false, outdated = false, otherVersion = 'none' } = {}) {
+function fixture({ extraItem = false, mediaLost = false, outdated = false, otherVersion = 'none', releaseType = 'MANUAL' } = {}) {
   const previous = { id: 'old-draft', attributes: {
-    platform: 'IOS', versionString: '2.74.5', releaseType: 'MANUAL',
+    platform: 'IOS', versionString: '2.74.5', releaseType,
     copyright: 'PsyGames', appStoreState: outdated ? 'PENDING_DEVELOPER_RELEASE' : 'IN_REVIEW',
   } };
   const trace = [];
@@ -105,4 +105,12 @@ test('does not withdraw an already approved version', async () => {
 test('does not hand off media that disappear after updating the draft', async () => {
   const { request } = fixture({ mediaLost: true });
   await assert.rejects(replaceReviewedDraft(request), /unexpected order/);
+});
+
+test('preserves AFTER_APPROVAL when replacing the reviewed draft', async () => {
+  const { trace, request } = fixture({ releaseType: 'AFTER_APPROVAL' });
+  const result = await replaceReviewedDraft(request);
+  assert.equal(result.attributes.releaseType, 'AFTER_APPROVAL');
+  const update = trace.find(event => event.method === 'PATCH' && event.path === '/appStoreVersions/old-draft');
+  assert.equal(update?.request.data.attributes.releaseType, 'AFTER_APPROVAL');
 });
