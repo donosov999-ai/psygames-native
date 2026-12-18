@@ -797,6 +797,14 @@ export default function PuzzlesScreen() {
               const w = Math.round(e.nativeEvent.layout.width); setШиринаПодДоской((п) => (п === w ? п : w));
             }}
           >
+          {разбор ? (
+            <Text
+              testID="puzzle-solution-used"
+              style={[styles.протяжка, { color: colors.textSecondary }]}
+            >
+              {t('fractalSolutionUsed')}
+            </Text>
+          ) : null}
           {/*
             🔴 «КРАСНЫМ ОТМЕЧЕНО, ГДЕ НАРУШЕНО ПРАВИЛО» — ЧТОБЫ «РЕШИЛ, А НЕ ЗАСЧИТАНО» НЕ БЫЛО МОЛЧАНИЕМ.
             Отзывы Дениса 16.09.2026 (28a9d55c, 0b70eff2, d6dd7d66; задача 9022b6ff): решение не признано,
