@@ -63,4 +63,17 @@ void main() {
     expect(state.get('psygames_puzzles_towers_level_kids'), '3');
     expect(state.get('psygames_puzzles_towers_sizes_level_kids'), isNull);
   });
+
+  test('Dominosa teaches on five small boards before the regular ladder', () {
+    final steps = puzzleSizeLadder('Dominosa');
+    expect(steps.map((step) => step.params), ['1dt', '2dt', '3dt', '4dt', '5dt']);
+    expect(steps.map((step) => step.title), ['2×3', '3×4', '4×5', '5×6', '6×7']);
+  });
+
+  test('Dominosa soft entry previews use the actual board of each small step', () async {
+    final examples = await PuzzleSetupExamples.load('Dominosa', rootBundle);
+    for (final step in puzzleSizeLadder('Dominosa')) {
+      expect(examples.forParams(step.params), isNotNull, reason: step.params);
+    }
+  });
 }

@@ -40,6 +40,7 @@ List<PuzzleStep> puzzleSizeLadder(String? mode) {
     'Singles' => [for (var n = 4; n <= 9; n++) '${n}x${n}de'],
     'Filling' => [for (var n = 4; n <= 9; n++) '${n}x$n'],
     'Undead' => ['4x4de', '5x5de', '6x6de', '7x6de', '8x6de', '9x6de'],
+    'Dominosa' => [for (var n = 1; n <= 5; n++) '${n}dt'],
     _ => const <String>[],
   };
   return _sizeSteps(mode, params);
@@ -71,6 +72,10 @@ PuzzleStep _sizeStep(
   String? mode,
   int? seed,
 ) {
+  if (mode == 'Dominosa') {
+    final label = '${width + 1}×${width + 2}';
+    return PuzzleStep(label, params, [StepPart(text: label)], seed);
+  }
   final side = mode == 'Solo' ? width * (height ?? 1) : width;
   final other = mode == 'Solo' ? side : height ?? side;
   final label = '$side×$other';

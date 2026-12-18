@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/puzzles/engine.dart';
 import 'package:psygames_flutter/games/puzzles/frame.dart';
 import 'package:psygames_flutter/games/puzzles/ladder.dart';
+import 'package:psygames_flutter/games/puzzles/size_ladder.dart';
 import 'package:psygames_flutter/games/puzzles/screen.dart';
 import 'package:psygames_flutter/games/puzzles/sprite_atlas.dart';
 import 'package:psygames_flutter/shell/app_theme.dart';
@@ -480,9 +481,14 @@ void main() {
         LevelLadder.newScreen();
         LevelResult.effects = true;
         final config = PuzzleModes.all[mode]!;
+        final useSizeLadder = mode == 'Dominosa' && !replay &&
+            const bool.fromEnvironment('PSYGAMES_TATHAM_SIZE_TRACK');
+        if (useSizeLadder) GamePreset.set({'puzzleSizeLadder': '1'});
         final oracle = TathamEngine.open(lib.path);
         final index = oracle.indexOf(mode);
-        final steps = resolveSteps(config, oracle, index);
+        final steps = useSizeLadder
+            ? puzzleSizeLadder(mode)
+            : resolveSteps(config, oracle, index);
         expect(steps.length, greaterThan(1));
         expect(oracle.start(index, steps.first.params, _seed), isTrue);
         final initial = oracle.draw();
@@ -555,8 +561,11 @@ void main() {
         }
         expect(moves.isNotEmpty || directions.isNotEmpty, isTrue);
 
-        final levelKey = 'psygames_${config.levelKey}_level_nzt48';
-        final starsKey = 'psygames_${config.levelKey}_stars_nzt48';
+        final progressKey = useSizeLadder
+            ? puzzleSizeLevelKey(config.levelKey)
+            : config.levelKey;
+        final levelKey = 'psygames_${progressKey}_level___shared__';
+        final starsKey = 'psygames_${progressKey}_stars___shared__';
         final reports = <Map<String, dynamic>>[];
         final saved = Completer<void>();
         SessionReport.sink = (body) async {
