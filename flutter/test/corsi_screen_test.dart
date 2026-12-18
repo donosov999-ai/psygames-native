@@ -46,49 +46,40 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('Corsi opens Quick Count at its saved level and returns to Corsi', (tester) async {
+  testWidgets('Quick Count has one Memory hub card and preserves its saved level', (tester) async {
     final levelKey = SharedState.levelKey('quick_count', state.activeProfile);
     final starsKey = '${SharedState.prefix}quick_count_stars_${SharedState.progressProfile(state.activeProfile)}';
     await state.set(levelKey, '8');
     await state.set(starsKey, '{"7":3}');
+    await boot(tester);
+    expect(find.byKey(const ValueKey('hub-mode-/games/quick-count')), findsNothing);
+
     final navKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(MaterialApp(navigatorKey: navKey, home: const Scaffold()));
-    Future<HubCardTap?> open(String route) => navKey.currentState!.push<HubCardTap>(
-      MaterialPageRoute(builder: (_) => HybridApp.native[route]!(state)),
-    );
-    final fromCorsi = open('/games/corsi');
+    HubCardTap? action;
+    navKey.currentState!.push<HubCardTap>(MaterialPageRoute(
+      builder: (_) => HybridApp.native['/games/span']!(state),
+    )).then((result) => action = result);
+    final tile = find.byKey(const ValueKey('hub-card-/games/quick-count'));
+    await tester.runAsync(() async {
+      for (var i = 0; i < 40 && tile.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump(const Duration(milliseconds: 25));
+      }
+    });
     await tester.pumpAndSettle();
-    final choice = find.byKey(const ValueKey('hub-mode-/games/quick-count'));
-    final gear = find.byKey(const ValueKey('hub-mode-settings-/games/quick-count'));
-    await tester.ensureVisible(choice);
-    await tester.tap(gear);
+    expect(tile, findsOneWidget);
+    await tester.ensureVisible(tile);
+    tester.widget<InkWell>(tile).onTap!();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('corsi-settings-quick-count')), findsOneWidget);
-    expect(find.byKey(const ValueKey('quick-count-preview-8')), findsOneWidget);
-    expect(tester.widget<ListTile>(choice).selected, isFalse);
-    navKey.currentState!.pop();
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(choice);
-    await tester.tap(choice);
-    await tester.pumpAndSettle();
-    expect(tester.widget<ListTile>(choice).selected, isTrue);
-    expect(find.byKey(const ValueKey('quick-count-preview-8')), findsOneWidget);
-    expect(find.byKey(const Key('поле')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('game-start')).hitTestable());
-    await tester.pumpAndSettle();
-    final quickCountRoute = await fromCorsi;
-    expect(quickCountRoute?.route, '/games/quick-count');
-    expect(quickCountRoute?.launchParams, {'auto': '1', 'awaitQuickCountEntrance': '1'});
+    expect(action?.route, '/games/quick-count');
 
-    final fromQuickCount = open(quickCountRoute!.route);
+    navKey.currentState!.push<void>(MaterialPageRoute(
+      builder: (_) => HybridApp.native[action!.route]!(state),
+    ));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('quick-count-preview-8')), findsOneWidget);
     expect(state.get(starsKey), '{"7":3}');
-    final back = find.byKey(const Key('quick-count-back-to-corsi'));
-    await tester.ensureVisible(back);
-    await tester.tap(back);
-    await tester.pumpAndSettle();
-    expect((await fromQuickCount)?.route, '/games/corsi');
     expect(state.get(levelKey), '8');
     expect(state.get(SharedState.gamePreferenceKey('corsi_layout_v2')), 'classic');
   });

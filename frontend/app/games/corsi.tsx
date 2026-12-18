@@ -5,7 +5,6 @@ import {
   ScrollView, useWindowDimensions
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { goBackOrHome } from '@/src/utils/nav';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -114,7 +113,6 @@ function shuffle<T>(arr: T[]): T[] { const a=[...arr]; for (let i=a.length-1;i>0
 export default function CorsiGame() {
   const { colors } = useTheme();
   const { t, language } = useLanguage();
-  const router = useRouter();
   // v1.29.1 (мобайл): доска 400×420 фикс ВЫЛЕЗАЛА за экран 390px — теперь скейлится
   // под ширину (и растёт на больших экранах до ×1.5); позиции и блоки умножаются на scale
   const { width, height } = useWindowDimensions();
@@ -379,15 +377,6 @@ export default function CorsiGame() {
         <Text style={styles.configDesc}>{t('corsiDesc')}</Text>
       </LinearGradient>
       <GameAbout descriptionKey="corsiIntroDesc" benefits={CORSI_BENEFITS} accent={GRADIENT[0]} />
-      {autostart ? null : (
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={[styles.optionCard, { backgroundColor: colors.surface }]}
-          onPress={() => router.replace('/games/quick-count')}
-        >
-          <Text style={[styles.optionLabel, { color: colors.text }]}>{t('quickCount')}</Text>
-        </TouchableOpacity>
-      )}
       <LevelProgressMap bestLevel={lvl.best} gameId="corsi" currentLevel={lvl.level} onPickLevel={lvl.pick} colors={colors} language={language} />
       {/* ПРОБНЫЙ ЗАХОД — расходуемая способность (`src/services/abilities.ts`).
           ⚠️ Остаток показывается ВСЕГДА, включая ноль: до траты человек обязан видеть,

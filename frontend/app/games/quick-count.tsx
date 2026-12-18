@@ -9,7 +9,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { goBackOrHome } from '@/src/utils/nav';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -215,7 +214,6 @@ export function бросокОкна(): number {
 }
 
 export default function QuickCountGame() {
-  const router = useRouter();
   const { colors } = useTheme();
   const { t, language } = useLanguage();
   const [windowShift, setWindowShift] = useState(0);
@@ -362,15 +360,6 @@ export default function QuickCountGame() {
       <Text style={{ color: colors.text, textAlign: 'center' }}>{previewColumns}×{previewColumns}</Text>
       {renderGrid(previewColumns, [])}
       <GameAbout descriptionKey="quickCountIntroDesc" benefits={QUICKCOUNT_BENEFITS} accent={GRADIENT[0]} />
-      {autostart ? null : (
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={{ minWidth: 44, minHeight: 44, padding: 12, alignSelf: 'center', justifyContent: 'center' }}
-          onPress={() => router.replace('/games/corsi')}
-        >
-          <Text style={{ color: colors.text }}>{t('corsi')}</Text>
-        </TouchableOpacity>
-      )}
       <LevelProgressMap bestLevel={lvl.best} gameId="quick_count" currentLevel={lvl.level} maxLevel={QUICK_COUNT_LEVELS} onPickLevel={lvl.pick} colors={colors} language={language} />
     </ScrollView>
     {/* Полоса прибита книзу: «Начать» видно без прокрутки до конца (отчёт 02.09.2026: «не мотать экран вниз, чтобы запустить»). */}
