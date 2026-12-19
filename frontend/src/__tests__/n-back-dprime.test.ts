@@ -332,7 +332,7 @@ describe('подписи разбора знают все двенадцать �
     for (const m of code.matchAll(/\b\w*[Ss]trings\.(\w+)\b/g)) used.add(m[1]);
     for (const m of code.matchAll(/Strings\([^)]*\)\.(\w+)/g)) used.add(m[1]);
     // Flutter-экран (2.74.15+: практики N-back в оболочке) читает тот же словарь как strings.t('ключ').
-    for (const m of code.matchAll(/\bstrings\.t\(\s*'(\w+)'/g)) used.add(m[1]);
+    for (const m of code.matchAll(/\b_?strings\s*\.\s*t\(\s*'(\w+)'/g)) used.add(m[1]);
     return used;
   }
 
@@ -351,7 +351,7 @@ describe('подписи разбора знают все двенадцать �
     let dart = '';
     for (const f of readdirSync(flutterDir) as string[]) if (f.endsWith('.dart')) dart += stripComments(read(join(flutterDir, f)));
     // Тернарник «a ? 'k1' : 'k2'» внутри strings.t(...) — оба ключа выводятся.
-    for (const m of dart.matchAll(/strings\.t\(([^()]*)\)/g)) for (const k of m[1].matchAll(/'(\w+)'/g)) code += ` strings.t('${k[1]}')`;
+    for (const m of dart.matchAll(/\b_?strings\s*\.\s*t\(([^()]*)\)/g)) for (const k of m[1].matchAll(/'(\w+)'/g)) code += ` strings.t('${k[1]}')`;
     return code + dart + stripComments(read(SCREEN));
   }
 
@@ -427,6 +427,8 @@ describe('подписи разбора знают все двенадцать �
   it('⚠️ гейт отличает вызов от упоминания в комментарии', () => {
     expect([...usedKeys('const a = nbStrings.dPrime;')]).toContain('dPrime');
     expect([...usedKeys('getNBackStrings(language).accuracy')]).toContain('accuracy');
+    expect([...usedKeys("strings\n  .t('accuracy')")]).toContain('accuracy');
+    expect([...usedKeys("_strings\n  .t('accuracy')")]).toContain('accuracy');
     expect([...usedKeys(stripComments('/* nbStrings.dPrime живёт тут */\n// nbStrings.accuracy\n'))]).toEqual([]);
     expect(usedKeys(gameCode()).size).toBeGreaterThanOrEqual(6);
   });
