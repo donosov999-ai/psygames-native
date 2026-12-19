@@ -7,7 +7,8 @@ import '../listening_span/trail_levels.dart';
 import '../mnemonics/model.dart' show mnemonicsSequenceLevels;
 import '../quick_count/model.dart' show quickCountTrailLevels;
 import '../spatial_span/model.dart' show spatialSpanTrailLevels;
-import '../n_back/model.dart' show nBackTrailLevels;
+import '../n_back/model.dart' show nBackLevelsFor, nBackTrailLevels;
+import 'trail_map.g.dart';
 import '../ospan/model.dart' show ospanShapedLevels;
 import '../picture_pairs/board_catalog.dart';
 import '../picture_pairs/progression_map.g.dart';
@@ -31,6 +32,14 @@ const spanTrailModes = <String, (String, String, String?)>{
   ),
   'spatial/reverse': ('/games/spatial-span', 'spatialSpan', null),
   'n-back/main': ('/games/n-back', 'nBack', null),
+  'n-back/shape': ('/games/n-back', 'nBack', 'shapeMode'),
+  'n-back/color': ('/games/n-back', 'nBack', 'colorMode'),
+  'n-back/multi': ('/games/n-back', 'nBack', 'multiMode'),
+  'n-back/cross': ('/games/n-back', 'nBack', 'crossMode'),
+  'n-back/reverse': ('/games/n-back', 'nBack', 'reverseMode'),
+  'n-back/count': ('/games/n-back', 'nBack', 'countMode'),
+  'n-back/arithmetic': ('/games/n-back', 'nBack', 'arithmeticMode'),
+  'n-back/self': ('/games/n-back', 'nBack', 'selfPacedMode'),
   'targets/field': ('/games/targets', 'targets', 'field'),
   'targets/joker': ('/games/targets', 'targets', 'joker'),
   'reading-span/main': ('/games/reading-span', 'readingSpan', null),
@@ -38,7 +47,7 @@ const spanTrailModes = <String, (String, String, String?)>{
   'listening-span/main': ('/games/listening-span', 'listeningSpan', null),
 };
 
-const spanSourceLevelNumbers = <String, List<int>>{
+final spanSourceLevelNumbers = <String, List<int>>{
   'matrix/static': matrixPictureTrailLevels,
   'corsi/grid': corsiTrailLevels,
   'quick-count/grid': quickCountTrailLevels,
@@ -46,6 +55,14 @@ const spanSourceLevelNumbers = <String, List<int>>{
   'matrix/sequential': matrixOrderTrailLevels,
   'spatial/reverse': spatialSpanTrailLevels,
   'n-back/main': nBackTrailLevels,
+  'n-back/shape': nBackLevelsFor('shape'),
+  'n-back/color': nBackLevelsFor('color'),
+  'n-back/multi': nBackLevelsFor('multi'),
+  'n-back/cross': nBackLevelsFor('cross'),
+  'n-back/reverse': nBackLevelsFor('reverse'),
+  'n-back/count': nBackLevelsFor('count'),
+  'n-back/arithmetic': nBackLevelsFor('arithmetic'),
+  'n-back/self': nBackLevelsFor('self'),
   // Two initial steps after the published 110, played with ordinary L1
   // parameters. Only the guest launch makes the session single-level.
   'targets/field': [1],
@@ -84,7 +101,17 @@ Map<String, List<SpanTrailStep>> spanTrailSources() => {
               '${entry.value.$1}?spanTrail=1&mode=sequential',
             'targets/field' => '${entry.value.$1}?spanTrail=1&mode=field',
             'targets/joker' => '${entry.value.$1}?spanTrail=1&mode=joker',
-            'listening-span/main' => '${entry.value.$1}?spanTrail=1&targetLang=en',
+            'listening-span/main' =>
+              '${entry.value.$1}?spanTrail=1&targetLang=en',
+            'n-back/shape' => '${entry.value.$1}?spanTrail=1&nbMode=shape',
+            'n-back/color' => '${entry.value.$1}?spanTrail=1&nbMode=color',
+            'n-back/multi' => '${entry.value.$1}?spanTrail=1&nbMode=multi',
+            'n-back/cross' => '${entry.value.$1}?spanTrail=1&nbMode=cross',
+            'n-back/reverse' => '${entry.value.$1}?spanTrail=1&nbMode=reverse',
+            'n-back/count' => '${entry.value.$1}?spanTrail=1&nbMode=count',
+            'n-back/arithmetic' =>
+              '${entry.value.$1}?spanTrail=1&nbMode=arithmetic',
+            'n-back/self' => '${entry.value.$1}?spanTrail=1&nbMode=self',
             _ => '${entry.value.$1}?spanTrail=1',
           },
           level,
@@ -105,14 +132,23 @@ Map<String, List<SpanTrailStep>> spanTrailSources() => {
   ],
   'ospan/main': [
     for (var level = 1; level <= ospanShapedLevels; level++)
-      SpanTrailStep('ospan/main/$level', '/games/ospan?spanTrail=1', level, 'ospan', null),
+      SpanTrailStep(
+        'ospan/main/$level',
+        '/games/ospan?spanTrail=1',
+        level,
+        'ospan',
+        null,
+      ),
   ],
   for (final mode in const ['words', 'numbers'])
     'mnemonics/$mode': [
       for (var level = 1; level <= mnemonicsSequenceLevels; level++)
         SpanTrailStep(
-          'mnemonics/$mode/$level', '/games/mnemonics?spanTrail=1&mode=$mode',
-          level, 'mnemonics', mode == 'words' ? 'label_words' : 'catVocab_numbers',
+          'mnemonics/$mode/$level',
+          '/games/mnemonics?spanTrail=1&mode=$mode',
+          level,
+          'mnemonics',
+          mode == 'words' ? 'label_words' : 'catVocab_numbers',
         ),
     ],
 };
@@ -145,3 +181,17 @@ List<String> planSpanTrail(
 
 String _spanId(SpanTrailStep step) => step.id;
 Object _spanIdentity(SpanTrailStep step) => [step.route, step.level];
+
+List<SpanTrailStep> spanTrailStepsFrom(
+  Map<String, List<SpanTrailStep>> sources,
+) {
+  final current = <String, SpanTrailStep>{
+    for (final group in sources.values)
+      for (final step in group) step.id: step,
+  };
+  final ids = planSpanTrail(sources, published: spanTrailMap);
+  return List.unmodifiable([
+    for (final id in ids)
+      current[id] ?? (throw StateError('Missing published memory task: $id')),
+  ]);
+}

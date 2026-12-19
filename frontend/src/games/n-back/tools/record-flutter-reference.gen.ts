@@ -58,7 +58,7 @@ test('эталон n-back и словарь подписей для Flutter', ()
   for (let level = 1; level <= 60; level++) {
     const p = levelParams(level);
     levels.push({
-      level, n: p.N, modality: p.modality, showMs: p.showMs, gapMs: p.gapMs, lureRate: p.lureRate ?? null,
+      level, n: p.N, modality: p.modality, gridSize: p.gridSize, showMs: p.showMs, gapMs: p.gapMs, lureRate: p.lureRate ?? null,
       switchEvery: p.switchEvery ?? null,
     });
   }

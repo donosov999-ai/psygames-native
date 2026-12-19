@@ -16,6 +16,11 @@ to a GitHub Release automatically.
 
 ## [Unreleased]
 
+## [2.75.6] — 2026-12-19
+
+- N-back now offers nine modes with 60 levels each. New mode levels automatically join the Memory trail.
+- All N-back modes use the same grid width on small and large boards, with scrolling when space is limited.
+
 ## [2.75.5] — 2026-12-18
 
 - When you show a puzzle solution, the app now clearly says that the attempt does not count. Start over to solve it yourself.

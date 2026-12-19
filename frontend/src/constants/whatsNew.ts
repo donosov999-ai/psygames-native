@@ -16,6 +16,18 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.75.6',
+    date: '2026-12-19',
+    en: [
+      'N-back now offers nine modes with 60 levels each. New mode levels automatically join the Memory trail.',
+      'All N-back modes use the same grid width on small and large boards, with scrolling when space is limited.',
+    ],
+    ru: [
+      'В N-back теперь девять режимов по 60 уровней. Новые уровни режимов автоматически попадают в тропу «Объём памяти».',
+      'Во всех режимах N-back сетки имеют одинаковую ширину на малых и больших полях; при нехватке места поле прокручивается.',
+    ],
+  },
+  {
     version: '2.75.5',
     date: '2026-12-18',
     en: [

@@ -23,13 +23,7 @@ import 'trail_credit.dart';
 import 'trail_map.g.dart';
 import 'trail_sources.dart';
 
-final spanTrailSteps = <SpanTrailStep>[
-  for (final id in spanTrailMap) _stepsById[id]!,
-];
-final _stepsById = {
-  for (final group in spanTrailSources().values)
-    for (final step in group) step.id: step,
-};
+final spanTrailSteps = spanTrailStepsFrom(spanTrailSources());
 
 /// Match one checkbox per catalogue game, not per layout, delivery or seed.
 String spanTrailRosterRoute(SpanTrailStep step) {
@@ -110,7 +104,9 @@ class _SpanTrailScreenState extends State<SpanTrailScreen> {
               ) ??
               0;
           final stars = decodeLevelStars(
-            widget.state.get('${SharedState.prefix}${spanCreditHub}_stars_${SharedState.progressProfile(_profile)}'),
+            widget.state.get(
+              '${SharedState.prefix}${spanCreditHub}_stars_${SharedState.progressProfile(_profile)}',
+            ),
           );
           final last = [
             saved('level'),

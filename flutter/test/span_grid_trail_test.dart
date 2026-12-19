@@ -1,7 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psygames_flutter/games/corsi/screen.dart';
 import 'package:psygames_flutter/games/corsi/model.dart' as corsi;
@@ -23,6 +27,9 @@ import 'package:psygames_flutter/games/targets/model.dart';
 import 'package:psygames_flutter/games/targets/screen.dart';
 import 'package:psygames_flutter/shell/arcade_announcer.dart';
 import 'package:psygames_flutter/shell/answer_feedback.dart';
+import 'package:psygames_flutter/shell/app_theme.dart';
+import 'package:psygames_flutter/shell/aurora_scope.dart';
+import 'package:psygames_flutter/shell/design_template.dart';
 import 'package:psygames_flutter/shell/game_clock.dart';
 import 'package:psygames_flutter/shell/game_preset.dart';
 import 'package:psygames_flutter/shell/hub_screen.dart';
@@ -36,6 +43,8 @@ import 'package:psygames_flutter/shell/shared_state.dart';
 import 'package:psygames_flutter/shell/trail/profile_schedule_store.dart';
 import 'package:psygames_flutter/shell/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/real_fonts.dart';
 
 String _attemptKey(String id) =>
     'psygames_resume_span_timed_${base64Url.encode(utf8.encode(id)).replaceAll('=', '')}___shared__';
@@ -97,25 +106,62 @@ void main() {
     'the published map opens each selected task once and appends new tasks',
     () {
       final catalog = spanTrailSources();
+      const modes = [
+        'main',
+        'shape',
+        'color',
+        'multi',
+        'cross',
+        'reverse',
+        'count',
+        'arithmetic',
+        'self',
+      ];
+      for (final mode in modes) {
+        final steps = catalog['n-back/$mode'];
+        expect(steps, hasLength(60), reason: mode);
+        expect(
+          Uri.parse(steps!.first.route).queryParameters['nbMode'],
+          mode == 'main' ? isNull : mode,
+          reason: mode,
+        );
+      }
+      expect(
+        spanTrailStepsFrom(catalog)
+            .where((step) => step.id.startsWith('n-back/')),
+        hasLength(540),
+      );
       var sameGame = 0;
       String? lastGame;
       final remaining = <String, int>{};
       // Check the authored opening, independent of later append-only sets.
       final opening = spanTrailSteps.take(112);
       for (final step in opening) {
-        remaining.update(Uri.parse(step.route).path, (n) => n + 1, ifAbsent: () => 1);
+        remaining.update(
+          Uri.parse(step.route).path,
+          (n) => n + 1,
+          ifAbsent: () => 1,
+        );
       }
       for (final step in opening) {
         final game = Uri.parse(step.route).path;
         sameGame = game == lastGame ? sameGame + 1 : 1;
-        if (remaining.entries.any((entry) => entry.key != game && entry.value > 0)) {
+        if (remaining.entries.any(
+          (entry) => entry.key != game && entry.value > 0,
+        )) {
           expect(sameGame, lessThanOrEqualTo(3), reason: step.id);
         }
         remaining.update(game, (n) => n - 1);
         lastGame = game;
       }
-      expect(spanTrailSteps.map((step) => step.id), spanTrailMap);
-      expect(spanTrailMap.skip(110).take(2), ['targets/field/1', 'targets/joker/1']);
+      expect(
+        spanTrailSteps.map((step) => step.id).take(spanTrailMap.length),
+        spanTrailMap,
+      );
+      expect(spanTrailMap.skip(110).take(2), [
+        'targets/field/1',
+        'targets/joker/1',
+      ]);
       expect(spanTrailMap.take(6), [
         'matrix/static/1',
         'matrix/static/2',
@@ -124,7 +170,13 @@ void main() {
         'corsi/grid/2',
         'corsi/grid/3',
       ]);
-      expect(planSpanTrail(catalog, published: spanTrailMap), spanTrailMap);
+      expect(
+        planSpanTrail(
+          catalog,
+          published: spanTrailMap,
+        ).take(spanTrailMap.length),
+        spanTrailMap,
+      );
       final matrix = catalog['matrix/static']!;
       matrix.add(
         const SpanTrailStep(
@@ -136,7 +188,11 @@ void main() {
         ),
       );
       final updated = planSpanTrail(catalog, published: spanTrailMap);
-      expect(updated, [...spanTrailMap, 'matrix/static/19']);
+      expect(updated, contains('matrix/static/19'));
+      expect(
+        spanTrailStepsFrom(catalog).map((step) => step.id),
+        contains('matrix/static/19'),
+      );
       expect(planSpanTrail(catalog, published: updated), updated);
       matrix.removeAt(0);
       expect(
@@ -145,6 +201,67 @@ void main() {
       );
     },
   );
+
+  testWidgets('the expanded memory map renders on a phone', (t) async {
+    await loadRoboto();
+    final font = File(
+      '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    );
+    await (FontLoader('MaterialIcons')
+          ..addFont(Future.value(ByteData.sublistView(font.readAsBytesSync()))))
+        .load();
+    SharedPreferences.setMockInitialValues({
+      'language': 'ru',
+      'psygames_active_profile': 'nzt48',
+    });
+    final state = await SharedState.open();
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final frame = GlobalKey();
+    await t.pumpWidget(
+      RepaintBoundary(
+        key: frame,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: appShellTheme(
+            state,
+            brightness: Brightness.light,
+            templateOverride: UiTemplate.aurora,
+          ),
+          home: AuroraGameScope(
+            route: '/games/span-trail',
+            child: SpanTrailScreen(state: state),
+          ),
+        ),
+      ),
+    );
+    final start = find.byKey(const Key('span-trail-start'));
+    await t.runAsync(() async {
+      for (var i = 0; i < 100 && start.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await t.pump(const Duration(milliseconds: 30));
+      }
+    });
+    expect(start, findsOneWidget);
+    await t.pumpAndSettle();
+    expect(spanTrailSteps, hasLength(spanTrailMap.length));
+    expect(t.takeException(), isNull);
+    final dir = Platform.environment['NBACK_CAPTURE_DIR'];
+    if (dir != null) {
+      await t.runAsync(() async {
+        final boundary = frame.currentContext!.findRenderObject()!
+            as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: 2);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        File('$dir/memory-trail-723-390.png').writeAsBytesSync(
+          data!.buffer.asUint8List(),
+        );
+        image.dispose();
+      });
+    }
+    await t.pumpWidget(const SizedBox.shrink());
+  });
 
   for (final returning in [false, true]) {
     testWidgets(
@@ -559,7 +676,10 @@ void main() {
     expect(cards.where((card) => card.faceUp), hasLength(2));
     Navigator.of(tester.element(find.byType(PicturePairsScreen))).pop();
     await tester.pumpAndSettle();
-    expect(state.get('psygames_span_grid_trail_level___shared__'), '${index + 1}');
+    expect(
+      state.get('psygames_span_grid_trail_level___shared__'),
+      '${index + 1}',
+    );
     expect(resume.peek()?['moves'], 1);
   });
 
@@ -1245,16 +1365,16 @@ void main() {
     await t.pumpAndSettle();
     expect(state.get(level), '${position + 2}');
     expect(state.get(stars), contains('"${position + 1}":3'));
-    expect(find.byKey(map), findsOneWidget,
-        reason: 'Joker now unlocks the first real OSPAN board');
+    expect(
+      find.byKey(map),
+      findsOneWidget,
+      reason: 'Joker now unlocks the first real OSPAN board',
+    );
     for (var i = 0; i < 150 && find.byKey(map).evaluate().isNotEmpty; i++) {
       await t.pump(const Duration(milliseconds: 40));
     }
     await t.pumpAndSettle();
-    expect(
-      find.byKey(map),
-      findsNothing,
-    );
+    expect(find.byKey(map), findsNothing);
     expect(GamePreset.str('spanTrailTask'), 'ospan/main/1');
     expect(find.byKey(const Key('равенство')), findsOneWidget);
     expect(outcomes(), [

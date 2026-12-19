@@ -51,7 +51,7 @@ import { HELP_CORNER_SPACE } from '@/src/components/GameHelpOverlay';
 // v1.112.0: правила-по-уровням объясняются явно (аудит «молчаливых механик»)
 /** Экспортирован для гейта `level-rule-threshold`: пороги сверяются с механикой исполнением, а не разбором исходника. */
 export const NB_RULES: LevelRule[] = [
-  { key: 'dual', fromLevel: 9 },   // lr_n_back_dual_*
+  { key: 'dual', fromLevel: 8 },   // lr_n_back_dual_*
   { key: 'switch', fromLevel: 27 },   // lr_n_back_switch_* — ось 9, см. NB_SWITCH_FROM
 ];
 
@@ -106,7 +106,7 @@ type RoundReadout = { dual: boolean; visual: ChannelReadout; audio: ChannelReado
  */
 const speakLetter = (letter: string) => { void speakLetterName(letter); };
 
-// Уровень (1..15+): L1-5 single N=1→5 · L6-8 single N=5 быстрее (ISI↓) · L9-15 DUAL (визуал+звук, классика Jaeggi) N растёт.
+// L1–7: 1-back с ростом сетки · L8: добавление dual без смены доски · дальше круги размеров при N=2…6.
 /** Экспортирован для гейта `level-rule-threshold`: порог правила сверяется ИСПОЛНЕНИЕМ этой функции. */
 /**
  * 🔴 ОСЬ 3 — ЗАДЕРЖКА. Введена 07.09.2026: N упёрся в человека, а не в код.
@@ -122,25 +122,18 @@ const speakLetter = (letter: string) => { void speakLetterName(letter); };
  * ⚠️ КАК ЗАДЕРЖКА ВЫГЛЯДИТ ИМЕННО ЗДЕСЬ. В остальных четырёх играх это пауза между
  * показом и вводом. В n-back ввода-«потом» нет вовсе: человек отвечает по ходу
  * потока. Удержание здесь — интервал МЕЖДУ стимулами: чем он длиннее, тем дольше
- * держать цепочку из N элементов, не давая ей рассыпаться. Поэтому осью служит
- * растущий `gapMs`, а не отдельная пауза. ⚠️ В полосе L6…L8 `gapMs` наоборот
- * СОКРАЩАЕТСЯ — там ось 2 (скорость), и её не трогаем: две оси в одной полосе
- * дали бы обрыв вместо ступени.
- *
- * ⚠️ ПОТОЛКА У ЗАДЕРЖКИ НЕТ сознательно (правило раздела: потолков нет нигде).
- * Полосу можно будет закончить, когда начнутся оси 5 и 9 — приманки N±1 и
- * переменный N внутри партии, задача 103cd98d.
+ * держать цепочку из N элементов, не давая ей рассыпаться. Внутри размерного
+ * круга тайминг и доля приманок стоят; глубина переключается только по своей оси.
  */
-export const NB_VOLUME_TOP = 13;   // на этом уровне N упирается в 6 — дальше держит растущий интервал
+export const NB_VOLUME_TOP = 13;   // прежняя база для расчёта задержки и приманок, не уровень потолка N
 
 /**
  * 🔴 ОСЬ 9 — ГЛУБИНА МЕНЯЕТСЯ ВНУТРИ ПАРТИИ (задача 103cd98d, 02.10.2026).
  *
- * С L27 — первого уровня, где приманки уже упёрлись в 0,45 (L26), — партия чередует глубину
- * N и N − 1 отрезками по `switchEvery` проб: 10 на L27, каждый уровень на одну пробу короче,
- * до 4 на L33. После смены повтор на прежнем лаге — приманка: старое правило тянет нажать.
- * Пока растёт эта ось, удержание (ось 3) стоит на значении L26: две оси в одной полосе дали
- * бы обрыв вместо ступени. С L34 удержание снова растёт — потолка нет.
+ * С L27 партия чередует глубину N и N − 1 отрезками по `switchEvery` проб:
+ * 10 на L27, каждый уровень на одну пробу короче, до 4 на L33; позже действует
+ * отдельное учащение L41–L43. После смены повтор на прежнем лаге — приманка.
+ * Внутри каждого размерного круга тайминг стоит, между поздними кругами растёт.
  * ⚠️ Объявлено и исполняется в одном коммите: план глубины (`nPlanFor`), генератор с глубиной
  * на позицию (`buildNbackSequenceVar`) и проверка ответа по позиции, правило уровня 'switch'.
  */
@@ -148,38 +141,28 @@ export const NB_SWITCH_FROM = 27;
 export const NB_SWITCH_START = 10;
 export const NB_SWITCH_FLOOR = 4;
 
-export function levelParams(level: number): { N: number; modality: Modality; showMs: number; gapMs: number; lureRate?: number; switchEvery?: number } {
-  if (level <= 5) return { N: level, modality: 'single', showMs: 700, gapMs: 1100 };
-  if (level <= 8) { const f = level - 5; return { N: 5, modality: 'single', showMs: Math.max(450, 700 - f * 80), gapMs: Math.max(700, 1100 - f * 130) }; }
-  const dl = level - 8;
-  // Ось 3: дольше держать цепочку. В полосе оси 9 (L27…L33) стоит, дальше растёт снова.
+export function levelParams(level: number): { N: number; modality: Modality; gridSize: number; showMs: number; gapMs: number; lureRate?: number; switchEvery?: number } {
+  if (level <= 7) return { N: 1, modality: 'single', gridSize: level + 2, showMs: 700, gapMs: 1100 };
+  if (level === 8) return { N: 1, modality: 'dual', gridSize: 9, showMs: 700, gapMs: 1100 };
+  const circleStart = 9 + Math.floor((level - 9) / 7) * 7;
+  const N = Math.min(6, 2 + Math.floor((level - 9) / 7));
+  const gridSize = 3 + (level - 9) % 7;
+  // Timing and lures stay fixed within each size circle.
   const switchFloorLevel = NB_SWITCH_FROM + (NB_SWITCH_START - NB_SWITCH_FLOOR);
-  const holdLevels = level < NB_SWITCH_FROM
-    ? Math.max(0, level - NB_VOLUME_TOP)
-    : (NB_SWITCH_FROM - 1 - NB_VOLUME_TOP) + Math.max(0, level - switchFloorLevel);
+  const timingLevel = circleStart >= 45
+    ? Math.max(40, circleStart - 5)
+    : circleStart >= 41 ? Math.max(39, circleStart - 4) : circleStart;
+  const holdLevels = timingLevel < NB_SWITCH_FROM
+    ? Math.max(0, timingLevel - NB_VOLUME_TOP)
+    : (NB_SWITCH_FROM - 1 - NB_VOLUME_TOP) + Math.max(0, timingLevel - switchFloorLevel);
   const hold = holdLevels * 200;
-  const switchEvery = level >= NB_SWITCH_FROM ? Math.max(NB_SWITCH_FLOOR, NB_SWITCH_START - (level - NB_SWITCH_FROM)) : undefined;
-  /**
-   * 🔴 ОСЬ 5 — ПРИМАНКИ. Стимул, совпадающий с позицией N±1 назад: рука тянется
-   * нажать, а совпадения нет. Бьёт по d′ напрямую, не трогая глубину.
-   * ⚠️ Генератор умеет их сам (`lureRateFor(n)`), но привязан к ГЛУБИНЕ и упирается
-   * в 0.2 уже при n=4 — а глубина в игре упирается в 6. То есть штатные приманки
-   * застывают раньше, чем кончается лестница. Поэтому долю задаём от УРОВНЯ.
-   */
-/**
-   * ⚠️ ПОТОЛОК 0.45 — ЭТО ФИЗИКА ЭТОЙ ОСИ, А НЕ ПОТОЛОК СЛОЖНОСТИ. Позиции делятся
-   * между целями и приманками: доля выше половины оставила бы блок без чистых
-   * позиций, и проба перестала бы измерять. Мой же гейт это и поймал — «L27: false»,
-   * то есть выше L26 приманки переставали расти.
-   * ⚠️ И ПЛАТО ИЗ ЭТОГО НЕ ВЫХОДИТ: выше L26 лестницу продолжает ось 3 — интервал
-   * между стимулами растёт без потолка (+200 мс за уровень), уровни остаются
-   * различимыми. Ось 9 (глубина меняется ВНУТРИ партии) ещё не построена; когда
-   * будет — заберёт нагрузку у интервала. Задача 103cd98d.
-   * ⚠️ Здесь сознательно НЕ объявлен параметр под неё: объявить сложность, которая
-   * не исполняется, — это ровно тот дефект, что найден сегодня трижды.
-   */
-  const lureRate = Math.min(0.45, 0.2 + Math.max(0, level - NB_VOLUME_TOP) * 0.02);
-  return { N: Math.min(6, 1 + dl), modality: 'dual', showMs: 700, gapMs: 1100 + hold, lureRate, ...(switchEvery ? { switchEvery } : {}) };   // L9=2-back dual → растёт до 6
+  const switchEvery = level >= 41
+    ? Math.max(1, 4 - (level - 40))
+    : level >= NB_SWITCH_FROM
+      ? Math.max(NB_SWITCH_FLOOR, NB_SWITCH_START - (level - NB_SWITCH_FROM))
+      : undefined;
+  const lureRate = Math.min(0.45, 0.2 + Math.max(0, circleStart - NB_VOLUME_TOP) * 0.02);
+  return { N, modality: 'dual', gridSize, showMs: 700, gapMs: 1100 + hold, lureRate, ...(switchEvery ? { switchEvery } : {}) };
 }
 
 /**
@@ -206,8 +189,7 @@ function jitteredGap(baseMs: number): number {
 export default function NBackGame() {
   const { colors } = useTheme();
   const { t, language } = useLanguage();
-  // v1.29.3 (мобайл): сетка 3×3 была фикс 240×240 — мелкая по центру. Теперь тянется
-  // на ~80% ширины (потолок 132px/ячейка для планшетов), но не выше доступной высоты.
+  // Сетка занимает доступную ширину и не выходит за доступную высоту.
   const { width, height } = useWindowDimensions();
   /**
    * 🔴 Тот же дефект, что был в «Матрице памяти» и в сортировке: зашитый запас
@@ -217,15 +199,16 @@ export default function NBackGame() {
    * единственное, что мешал.
    */
   const nbGridSide = Math.min(width - 48, height - 300, 560);
-  const nbCell = (nbGridSide - 2 * 6) / 3; // 3 ячейки, 2 зазора по 6
   const router = useRouter();
 
   const gate = useLevelGate('n_back');
-  const lvl = usePersistentLevel('n_back');   // персист-уровень = N (1-back=L1, 2-back=L2…)
+  const lvl = usePersistentLevel('n_back');
   const { profile } = useProfile();
   const [accuracyHistory, setAccuracyHistory] = useState<number[]>([]);
   const [readout, setReadout] = useState<RoundReadout | null>(null);   // точность и d′ последней партии — для показа человеку
   const { isPreset, autostart, str, num, isCalm } = useGamePreset();
+  const gridSize = isPreset ? 3 : levelParams(lvl.level).gridSize;
+  const nbCell = (nbGridSide - (gridSize - 1) * 6) / gridSize;
   useCalmHush(isCalm);   // вечерний и ночной шаг зарядки — без писка
     // ⚠️ Ждём загрузки уровня. Без этого автостарт («Вызов дня», онбординг) играл
   // ПЕРВЫЙ уровень человеку с двенадцатым: уровень приезжает асинхронно, а
@@ -317,7 +300,7 @@ export default function NBackGame() {
 
   const startGame = () => {
     if (!isPreset) {
-      // уровень рулит: N → скорость показа → dual-режим (визуал+звук). Таймер 600мс ниже даёт стейту примениться.
+      // Уровень задаёт N, размер сетки, dual-режим и тайминг до первого стимула.
       const p = levelParams(lvl.level);
       levelRef.current = lvl.level;
       showMsRef.current = p.showMs;
@@ -355,18 +338,14 @@ export default function NBackGame() {
      * на этом же месте уже спотыкались с таймером на 600 мс. Здесь нужна
      * величина ЭТОЙ партии, а не та, что успела примениться.
      */
-    /**
-     * ⚠️ Пресет — потолок желания (см. `presetCap`). В программах стоит
-     * `nLevel: 2`, и человеку с первого уровня (1-back) выдавали сразу два:
-     * n-back — самая крутая лесенка в наборе, каждый шаг вдвое тяжелее.
-     */
+    /** Пресет ограничивает глубину уже освоенным уровнем и всегда играет на 3×3. */
     const nForBlock = isPreset
       ? capPresetByLevel({ want: nLevel, atLevel: levelParams(lvl.level).N, atTop: lvl.level >= 14 })
       : levelParams(lvl.level).N;
     nPlanRef.current = nPlanFor(trials, nForBlock, isPreset ? undefined : switchEveryRef.current);
     setNPlan(nPlanRef.current);
     setSwitchNote(null);
-    seqRef.current = buildNbackSequenceVar(trials, nPlanRef.current, 9, Math.random, lureRateRef.current);
+    seqRef.current = buildNbackSequenceVar(trials, nPlanRef.current, gridSize * gridSize, Math.random, lureRateRef.current);
     audioSeqRef.current = buildNbackSequenceVar(trials, nPlanRef.current, AUDIO_LETTERS.length, Math.random, lureRateRef.current);
     setTimeout(() => runTrial([], [], -1), 600);
   };
@@ -389,7 +368,7 @@ export default function NBackGame() {
      * экран посреди партии хуже, чем один случайный стимул. Но это именно
      * запасной путь, а не прежний способ подачи.
      */
-    const vStim = seqRef.current?.items[newIdx] ?? Math.floor(Math.random() * 9);
+    const vStim = seqRef.current?.items[newIdx] ?? Math.floor(Math.random() * gridSize * gridSize);
     let aStim = '';
     if (modality === 'dual') {
       const ai = audioSeqRef.current?.items[newIdx];
@@ -482,7 +461,7 @@ export default function NBackGame() {
     setResultBenchmark({ own: ownLeaderboardLevel, best: ownLeaderboardLevel, source: 'personal' });
     let leaderboardSubmit: Promise<unknown> = Promise.resolve();
     if (passed) {
-      lvl.reach(levelRef.current + 1);   // ≥ 80% по худшему из каналов → +уровень (N → скорость → dual)
+      lvl.reach(levelRef.current + 1);   // ≥ 80% по худшему из каналов → следующий уровень
       // В рекорд — только раунд из 20 проб (LEADERBOARD_GAMES.n_back). Найдено при
       // разборе 19.08.2026: число проб выбирается рядом одной кнопкой (15/20/30) и НЕ
       // перебивается уровнем — а на пятнадцати пробах порог 80% держать заметно легче.
@@ -744,7 +723,7 @@ export default function NBackGame() {
         >
           <View style={styles.fieldCol}>
             <View style={[styles.grid3x3, { width: nbGridSide, height: nbGridSide }]}>
-              {Array.from({ length: 9 }).map((_, i) => (
+              {Array.from({ length: gridSize * gridSize }).map((_, i) => (
                 // Клетка общая на четыре игры семейства «сетка со вспышкой»:
                 // объём, загорание и значки для дальтоников живут в `FlashCell`.
                 <FlashCell
