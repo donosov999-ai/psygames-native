@@ -19,16 +19,13 @@ void main() {
     expect(nbVolumeTop, ref['volumeTop']);
     expect(nbMatchRate, ref['matchRate']);
     final bad = <String>[];
-    for (final l in (ref['levels'] as List).cast<Map<String, dynamic>>()) {
-      final level = l['level'] as int;
-      if (level >= 41) continue; // Flutter extends the depth axis beyond the web reference.
-      final sourceLevel = [14, 20, 34, 40].contains(level) ? level - 1 : level;
-      final source = (ref['levels'] as List).cast<Map<String, dynamic>>().firstWhere((e) => e['level'] == sourceLevel);
+    for (final source in (ref['levels'] as List).cast<Map<String, dynamic>>()) {
+      final level = source['level'] as int;
       final p = NbLevelParams.of(level);
-      final got = '${p.n} ${p.modality.name} ${p.showMs} ${p.gapMs} ${p.lureRate} ${p.switchEvery}';
-      final want = '${source['n']} ${source['modality']} ${source['showMs']} ${source['gapMs']} ${(source['lureRate'] as num?)?.toDouble()} '
+      final got = '${p.n} ${p.modality.name} ${p.gridSize} ${p.showMs} ${p.gapMs} ${p.lureRate} ${p.switchEvery}';
+      final want = '${source['n']} ${source['modality']} ${source['gridSize']} ${source['showMs']} ${source['gapMs']} ${(source['lureRate'] as num?)?.toDouble()} '
           '${source['switchEvery']}';
-      if (got != want) bad.add('L${l['level']}: $got ≠ $want');
+      if (got != want) bad.add('L$level: $got ≠ $want');
     }
     expect(bad, isEmpty);
   });
@@ -43,6 +40,33 @@ void main() {
       seen[key] = level;
     }
     expect(clones, isEmpty);
+  });
+
+  test('каждый N проходит весь круг размеров без раннего скачка глубины', () {
+    for (var index = 0; index < 7; index++) {
+      final p = NbLevelParams.of(index + 1);
+      expect(p.n, 1, reason: 'L${index + 1}');
+      expect(p.gridSize, index + 3, reason: 'L${index + 1}');
+      expect(p.modality, NbModality.single, reason: 'L${index + 1}');
+      expect(p.showMs, 700, reason: 'L${index + 1}');
+      expect(p.gapMs, 1100, reason: 'L${index + 1}');
+    }
+    final voiceIntro = NbLevelParams.of(8);
+    expect(voiceIntro.n, 1);
+    expect(voiceIntro.gridSize, 9);
+    expect(voiceIntro.modality, NbModality.dual);
+    for (var n = 2; n <= 6; n++) {
+      final start = 9 + (n - 2) * 7;
+      final first = NbLevelParams.of(start);
+      for (var index = 0; index < 7; index++) {
+        final p = NbLevelParams.of(start + index);
+        expect(p.n, n, reason: 'L${start + index}');
+        expect(p.gridSize, index + 3, reason: 'L${start + index}');
+        expect(p.modality, NbModality.dual, reason: 'L${start + index}');
+        expect(p.showMs, first.showMs, reason: 'L${start + index}');
+        expect(p.gapMs, first.gapMs, reason: 'L${start + index}');
+      }
+    }
   });
 
   test('доли приманок по глубине и разбор режима шага', () {
@@ -245,13 +269,13 @@ void main() {
     expect(bad, isEmpty);
   });
   test('grid grows on its own step and generator uses every position', () {
-    for (final entry in {1: 3, 13: 3, 14: 4, 20: 5, 34: 7, 40: 9}.entries) {
+    for (final entry in {1: 3, 7: 9, 8: 9, 9: 3, 15: 9, 16: 3, 43: 9, 44: 3}.entries) {
       expect(NbLevelParams.gridSizeFor(entry.key), entry.value);
     }
-    for (final level in [14, 20, 34, 40]) {
+    for (final level in [10, 17, 24, 31, 38]) {
       final before = NbLevelParams.of(level - 1), after = NbLevelParams.of(level);
-      expect([after.n, after.showMs, after.gapMs, after.switchEvery, after.lureRate],
-          [before.n, before.showMs, before.gapMs, before.switchEvery, before.lureRate]);
+      expect([after.n, after.showMs, after.gapMs, after.lureRate],
+          [before.n, before.showMs, before.gapMs, before.lureRate]);
     }
     for (final side in [3, 4, 5, 7, 9]) {
       final seen = <int>{};
@@ -267,14 +291,17 @@ void main() {
     }
   });
 
-  test('L41–43 switch depth faster without changing timing or grid', () {
+  test('L41–43 switch depth faster without changing timing', () {
     final base = NbLevelParams.of(40);
     for (final entry in {41: 3, 42: 2, 43: 1}.entries) {
       final p = NbLevelParams.of(entry.key);
       expect(p.switchEvery, entry.value);
-      expect([p.n, p.modality, p.showMs, p.gapMs, p.gridSize, p.lureRate],
-          [base.n, base.modality, base.showMs, base.gapMs, base.gridSize, base.lureRate]);
+      expect([p.n, p.modality, p.showMs, p.gapMs, p.lureRate],
+          [base.n, base.modality, base.showMs, base.gapMs, base.lureRate]);
     }
+    expect(NbLevelParams.of(41).gridSize, 7);
+    expect(NbLevelParams.of(42).gridSize, 8);
+    expect(NbLevelParams.of(43).gridSize, 9);
     expect(nbPlanFor(8, 6, 1), [6, 5, 6, 5, 6, 5, 6, 5]);
     expect(NbLevelParams.of(44).gapMs, greaterThan(base.gapMs));
   });
@@ -473,4 +500,21 @@ void main() {
     expect(countLuresVar(g.secondVisual!.items, g.plan, true), g.secondVisual!.lureAt.length);
   });
 
+  test('shape stream keeps nine identities independent of the spatial grid', () {
+    final game = NbackGame(
+      n: 2,
+      trials: 30,
+      modality: NbModality.single,
+      gridSize: 7,
+      shapeEnabled: true,
+      rng: Random(19).nextDouble,
+    );
+    expect(game.gridSize, 7);
+    expect(game.visual.items, everyElement(inInclusiveRange(0, 8)));
+    expect(game.visual.items.toSet().length, greaterThan(1));
+    expect(
+      countMatchesVar(game.visual.items, game.plan),
+      game.visual.matchAt.length,
+    );
+  });
 }

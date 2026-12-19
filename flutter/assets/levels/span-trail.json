@@ -959,6 +959,2661 @@
       "id": "mnemonics/numbers/15",
       "route": "/games/mnemonics?spanTrail=1&mode=numbers",
       "gameLevel": 15
+    },
+    {
+      "id": "n-back/shape/1",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 1
+    },
+    {
+      "id": "n-back/shape/2",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 2
+    },
+    {
+      "id": "n-back/shape/3",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 3
+    },
+    {
+      "id": "n-back/color/1",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 1
+    },
+    {
+      "id": "n-back/color/2",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 2
+    },
+    {
+      "id": "n-back/color/3",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 3
+    },
+    {
+      "id": "n-back/multi/1",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 1
+    },
+    {
+      "id": "n-back/multi/2",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 2
+    },
+    {
+      "id": "n-back/multi/3",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 3
+    },
+    {
+      "id": "n-back/cross/1",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 1
+    },
+    {
+      "id": "n-back/cross/2",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 2
+    },
+    {
+      "id": "n-back/cross/3",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 3
+    },
+    {
+      "id": "n-back/reverse/1",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 1
+    },
+    {
+      "id": "n-back/reverse/2",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 2
+    },
+    {
+      "id": "n-back/reverse/3",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 3
+    },
+    {
+      "id": "n-back/count/1",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 1
+    },
+    {
+      "id": "n-back/count/2",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 2
+    },
+    {
+      "id": "n-back/count/3",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 3
+    },
+    {
+      "id": "n-back/arithmetic/1",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 1
+    },
+    {
+      "id": "n-back/arithmetic/2",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 2
+    },
+    {
+      "id": "n-back/arithmetic/3",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 3
+    },
+    {
+      "id": "n-back/self/1",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 1
+    },
+    {
+      "id": "n-back/self/2",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 2
+    },
+    {
+      "id": "n-back/self/3",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 3
+    },
+    {
+      "id": "n-back/shape/4",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 4
+    },
+    {
+      "id": "n-back/shape/5",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 5
+    },
+    {
+      "id": "n-back/shape/6",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 6
+    },
+    {
+      "id": "n-back/color/4",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 4
+    },
+    {
+      "id": "n-back/color/5",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 5
+    },
+    {
+      "id": "n-back/color/6",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 6
+    },
+    {
+      "id": "n-back/multi/4",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 4
+    },
+    {
+      "id": "n-back/multi/5",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 5
+    },
+    {
+      "id": "n-back/multi/6",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 6
+    },
+    {
+      "id": "n-back/cross/4",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 4
+    },
+    {
+      "id": "n-back/cross/5",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 5
+    },
+    {
+      "id": "n-back/cross/6",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 6
+    },
+    {
+      "id": "n-back/reverse/4",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 4
+    },
+    {
+      "id": "n-back/reverse/5",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 5
+    },
+    {
+      "id": "n-back/reverse/6",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 6
+    },
+    {
+      "id": "n-back/count/4",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 4
+    },
+    {
+      "id": "n-back/count/5",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 5
+    },
+    {
+      "id": "n-back/count/6",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 6
+    },
+    {
+      "id": "n-back/arithmetic/4",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 4
+    },
+    {
+      "id": "n-back/arithmetic/5",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 5
+    },
+    {
+      "id": "n-back/arithmetic/6",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 6
+    },
+    {
+      "id": "n-back/self/4",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 4
+    },
+    {
+      "id": "n-back/self/5",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 5
+    },
+    {
+      "id": "n-back/self/6",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 6
+    },
+    {
+      "id": "n-back/shape/7",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 7
+    },
+    {
+      "id": "n-back/shape/8",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 8
+    },
+    {
+      "id": "n-back/shape/9",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 9
+    },
+    {
+      "id": "n-back/color/7",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 7
+    },
+    {
+      "id": "n-back/color/8",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 8
+    },
+    {
+      "id": "n-back/color/9",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 9
+    },
+    {
+      "id": "n-back/multi/7",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 7
+    },
+    {
+      "id": "n-back/multi/8",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 8
+    },
+    {
+      "id": "n-back/multi/9",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 9
+    },
+    {
+      "id": "n-back/cross/7",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 7
+    },
+    {
+      "id": "n-back/cross/8",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 8
+    },
+    {
+      "id": "n-back/cross/9",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 9
+    },
+    {
+      "id": "n-back/reverse/7",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 7
+    },
+    {
+      "id": "n-back/reverse/8",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 8
+    },
+    {
+      "id": "n-back/reverse/9",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 9
+    },
+    {
+      "id": "n-back/count/7",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 7
+    },
+    {
+      "id": "n-back/count/8",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 8
+    },
+    {
+      "id": "n-back/count/9",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 9
+    },
+    {
+      "id": "n-back/arithmetic/7",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 7
+    },
+    {
+      "id": "n-back/arithmetic/8",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 8
+    },
+    {
+      "id": "n-back/arithmetic/9",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 9
+    },
+    {
+      "id": "n-back/self/7",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 7
+    },
+    {
+      "id": "n-back/self/8",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 8
+    },
+    {
+      "id": "n-back/self/9",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 9
+    },
+    {
+      "id": "n-back/main/7",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 7
+    },
+    {
+      "id": "n-back/main/8",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 8
+    },
+    {
+      "id": "n-back/main/10",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 10
+    },
+    {
+      "id": "n-back/shape/10",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 10
+    },
+    {
+      "id": "n-back/shape/11",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 11
+    },
+    {
+      "id": "n-back/shape/12",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 12
+    },
+    {
+      "id": "n-back/color/10",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 10
+    },
+    {
+      "id": "n-back/color/11",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 11
+    },
+    {
+      "id": "n-back/color/12",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 12
+    },
+    {
+      "id": "n-back/multi/10",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 10
+    },
+    {
+      "id": "n-back/multi/11",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 11
+    },
+    {
+      "id": "n-back/multi/12",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 12
+    },
+    {
+      "id": "n-back/cross/10",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 10
+    },
+    {
+      "id": "n-back/cross/11",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 11
+    },
+    {
+      "id": "n-back/cross/12",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 12
+    },
+    {
+      "id": "n-back/reverse/10",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 10
+    },
+    {
+      "id": "n-back/reverse/11",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 11
+    },
+    {
+      "id": "n-back/reverse/12",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 12
+    },
+    {
+      "id": "n-back/count/10",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 10
+    },
+    {
+      "id": "n-back/count/11",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 11
+    },
+    {
+      "id": "n-back/count/12",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 12
+    },
+    {
+      "id": "n-back/arithmetic/10",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 10
+    },
+    {
+      "id": "n-back/arithmetic/11",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 11
+    },
+    {
+      "id": "n-back/arithmetic/12",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 12
+    },
+    {
+      "id": "n-back/self/10",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 10
+    },
+    {
+      "id": "n-back/self/11",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 11
+    },
+    {
+      "id": "n-back/self/12",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 12
+    },
+    {
+      "id": "n-back/main/11",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 11
+    },
+    {
+      "id": "n-back/main/12",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 12
+    },
+    {
+      "id": "n-back/main/13",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 13
+    },
+    {
+      "id": "n-back/shape/13",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 13
+    },
+    {
+      "id": "n-back/shape/14",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 14
+    },
+    {
+      "id": "n-back/shape/15",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 15
+    },
+    {
+      "id": "n-back/color/13",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 13
+    },
+    {
+      "id": "n-back/color/14",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 14
+    },
+    {
+      "id": "n-back/color/15",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 15
+    },
+    {
+      "id": "n-back/multi/13",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 13
+    },
+    {
+      "id": "n-back/multi/14",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 14
+    },
+    {
+      "id": "n-back/multi/15",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 15
+    },
+    {
+      "id": "n-back/cross/13",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 13
+    },
+    {
+      "id": "n-back/cross/14",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 14
+    },
+    {
+      "id": "n-back/cross/15",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 15
+    },
+    {
+      "id": "n-back/reverse/13",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 13
+    },
+    {
+      "id": "n-back/reverse/14",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 14
+    },
+    {
+      "id": "n-back/reverse/15",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 15
+    },
+    {
+      "id": "n-back/count/13",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 13
+    },
+    {
+      "id": "n-back/count/14",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 14
+    },
+    {
+      "id": "n-back/count/15",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 15
+    },
+    {
+      "id": "n-back/arithmetic/13",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 13
+    },
+    {
+      "id": "n-back/arithmetic/14",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 14
+    },
+    {
+      "id": "n-back/arithmetic/15",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 15
+    },
+    {
+      "id": "n-back/self/13",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 13
+    },
+    {
+      "id": "n-back/self/14",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 14
+    },
+    {
+      "id": "n-back/self/15",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 15
+    },
+    {
+      "id": "n-back/main/15",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 15
+    },
+    {
+      "id": "n-back/main/16",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 16
+    },
+    {
+      "id": "n-back/main/17",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 17
+    },
+    {
+      "id": "n-back/shape/16",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 16
+    },
+    {
+      "id": "n-back/shape/17",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 17
+    },
+    {
+      "id": "n-back/shape/18",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 18
+    },
+    {
+      "id": "n-back/color/16",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 16
+    },
+    {
+      "id": "n-back/color/17",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 17
+    },
+    {
+      "id": "n-back/color/18",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 18
+    },
+    {
+      "id": "n-back/multi/16",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 16
+    },
+    {
+      "id": "n-back/multi/17",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 17
+    },
+    {
+      "id": "n-back/multi/18",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 18
+    },
+    {
+      "id": "n-back/cross/16",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 16
+    },
+    {
+      "id": "n-back/cross/17",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 17
+    },
+    {
+      "id": "n-back/cross/18",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 18
+    },
+    {
+      "id": "n-back/reverse/16",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 16
+    },
+    {
+      "id": "n-back/reverse/17",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 17
+    },
+    {
+      "id": "n-back/reverse/18",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 18
+    },
+    {
+      "id": "n-back/count/16",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 16
+    },
+    {
+      "id": "n-back/count/17",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 17
+    },
+    {
+      "id": "n-back/count/18",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 18
+    },
+    {
+      "id": "n-back/arithmetic/16",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 16
+    },
+    {
+      "id": "n-back/arithmetic/17",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 17
+    },
+    {
+      "id": "n-back/arithmetic/18",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 18
+    },
+    {
+      "id": "n-back/self/16",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 16
+    },
+    {
+      "id": "n-back/self/17",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 17
+    },
+    {
+      "id": "n-back/self/18",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 18
+    },
+    {
+      "id": "n-back/main/18",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 18
+    },
+    {
+      "id": "n-back/main/19",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 19
+    },
+    {
+      "id": "n-back/main/21",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 21
+    },
+    {
+      "id": "n-back/shape/19",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 19
+    },
+    {
+      "id": "n-back/shape/20",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 20
+    },
+    {
+      "id": "n-back/shape/21",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 21
+    },
+    {
+      "id": "n-back/color/19",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 19
+    },
+    {
+      "id": "n-back/color/20",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 20
+    },
+    {
+      "id": "n-back/color/21",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 21
+    },
+    {
+      "id": "n-back/multi/19",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 19
+    },
+    {
+      "id": "n-back/multi/20",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 20
+    },
+    {
+      "id": "n-back/multi/21",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 21
+    },
+    {
+      "id": "n-back/cross/19",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 19
+    },
+    {
+      "id": "n-back/cross/20",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 20
+    },
+    {
+      "id": "n-back/cross/21",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 21
+    },
+    {
+      "id": "n-back/reverse/19",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 19
+    },
+    {
+      "id": "n-back/reverse/20",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 20
+    },
+    {
+      "id": "n-back/reverse/21",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 21
+    },
+    {
+      "id": "n-back/count/19",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 19
+    },
+    {
+      "id": "n-back/count/20",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 20
+    },
+    {
+      "id": "n-back/count/21",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 21
+    },
+    {
+      "id": "n-back/arithmetic/19",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 19
+    },
+    {
+      "id": "n-back/arithmetic/20",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 20
+    },
+    {
+      "id": "n-back/arithmetic/21",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 21
+    },
+    {
+      "id": "n-back/self/19",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 19
+    },
+    {
+      "id": "n-back/self/20",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 20
+    },
+    {
+      "id": "n-back/self/21",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 21
+    },
+    {
+      "id": "n-back/main/22",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 22
+    },
+    {
+      "id": "n-back/main/23",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 23
+    },
+    {
+      "id": "n-back/main/24",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 24
+    },
+    {
+      "id": "n-back/shape/22",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 22
+    },
+    {
+      "id": "n-back/shape/23",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 23
+    },
+    {
+      "id": "n-back/shape/24",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 24
+    },
+    {
+      "id": "n-back/color/22",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 22
+    },
+    {
+      "id": "n-back/color/23",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 23
+    },
+    {
+      "id": "n-back/color/24",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 24
+    },
+    {
+      "id": "n-back/multi/22",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 22
+    },
+    {
+      "id": "n-back/multi/23",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 23
+    },
+    {
+      "id": "n-back/multi/24",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 24
+    },
+    {
+      "id": "n-back/cross/22",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 22
+    },
+    {
+      "id": "n-back/cross/23",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 23
+    },
+    {
+      "id": "n-back/cross/24",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 24
+    },
+    {
+      "id": "n-back/reverse/22",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 22
+    },
+    {
+      "id": "n-back/reverse/23",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 23
+    },
+    {
+      "id": "n-back/reverse/24",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 24
+    },
+    {
+      "id": "n-back/count/22",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 22
+    },
+    {
+      "id": "n-back/count/23",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 23
+    },
+    {
+      "id": "n-back/count/24",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 24
+    },
+    {
+      "id": "n-back/arithmetic/22",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 22
+    },
+    {
+      "id": "n-back/arithmetic/23",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 23
+    },
+    {
+      "id": "n-back/arithmetic/24",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 24
+    },
+    {
+      "id": "n-back/self/22",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 22
+    },
+    {
+      "id": "n-back/self/23",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 23
+    },
+    {
+      "id": "n-back/self/24",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 24
+    },
+    {
+      "id": "n-back/main/25",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 25
+    },
+    {
+      "id": "n-back/main/26",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 26
+    },
+    {
+      "id": "n-back/main/27",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 27
+    },
+    {
+      "id": "n-back/shape/25",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 25
+    },
+    {
+      "id": "n-back/shape/26",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 26
+    },
+    {
+      "id": "n-back/shape/27",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 27
+    },
+    {
+      "id": "n-back/color/25",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 25
+    },
+    {
+      "id": "n-back/color/26",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 26
+    },
+    {
+      "id": "n-back/color/27",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 27
+    },
+    {
+      "id": "n-back/multi/25",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 25
+    },
+    {
+      "id": "n-back/multi/26",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 26
+    },
+    {
+      "id": "n-back/multi/27",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 27
+    },
+    {
+      "id": "n-back/cross/25",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 25
+    },
+    {
+      "id": "n-back/cross/26",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 26
+    },
+    {
+      "id": "n-back/cross/27",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 27
+    },
+    {
+      "id": "n-back/reverse/25",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 25
+    },
+    {
+      "id": "n-back/reverse/26",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 26
+    },
+    {
+      "id": "n-back/reverse/27",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 27
+    },
+    {
+      "id": "n-back/count/25",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 25
+    },
+    {
+      "id": "n-back/count/26",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 26
+    },
+    {
+      "id": "n-back/count/27",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 27
+    },
+    {
+      "id": "n-back/arithmetic/25",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 25
+    },
+    {
+      "id": "n-back/arithmetic/26",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 26
+    },
+    {
+      "id": "n-back/arithmetic/27",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 27
+    },
+    {
+      "id": "n-back/self/25",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 25
+    },
+    {
+      "id": "n-back/self/26",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 26
+    },
+    {
+      "id": "n-back/self/27",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 27
+    },
+    {
+      "id": "n-back/main/28",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 28
+    },
+    {
+      "id": "n-back/main/29",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 29
+    },
+    {
+      "id": "n-back/main/30",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 30
+    },
+    {
+      "id": "n-back/shape/28",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 28
+    },
+    {
+      "id": "n-back/shape/29",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 29
+    },
+    {
+      "id": "n-back/shape/30",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 30
+    },
+    {
+      "id": "n-back/color/28",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 28
+    },
+    {
+      "id": "n-back/color/29",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 29
+    },
+    {
+      "id": "n-back/color/30",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 30
+    },
+    {
+      "id": "n-back/multi/28",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 28
+    },
+    {
+      "id": "n-back/multi/29",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 29
+    },
+    {
+      "id": "n-back/multi/30",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 30
+    },
+    {
+      "id": "n-back/cross/28",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 28
+    },
+    {
+      "id": "n-back/cross/29",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 29
+    },
+    {
+      "id": "n-back/cross/30",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 30
+    },
+    {
+      "id": "n-back/reverse/28",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 28
+    },
+    {
+      "id": "n-back/reverse/29",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 29
+    },
+    {
+      "id": "n-back/reverse/30",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 30
+    },
+    {
+      "id": "n-back/count/28",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 28
+    },
+    {
+      "id": "n-back/count/29",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 29
+    },
+    {
+      "id": "n-back/count/30",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 30
+    },
+    {
+      "id": "n-back/arithmetic/28",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 28
+    },
+    {
+      "id": "n-back/arithmetic/29",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 29
+    },
+    {
+      "id": "n-back/arithmetic/30",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 30
+    },
+    {
+      "id": "n-back/self/28",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 28
+    },
+    {
+      "id": "n-back/self/29",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 29
+    },
+    {
+      "id": "n-back/self/30",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 30
+    },
+    {
+      "id": "n-back/main/31",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 31
+    },
+    {
+      "id": "n-back/main/32",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 32
+    },
+    {
+      "id": "n-back/main/33",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 33
+    },
+    {
+      "id": "n-back/shape/31",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 31
+    },
+    {
+      "id": "n-back/shape/32",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 32
+    },
+    {
+      "id": "n-back/shape/33",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 33
+    },
+    {
+      "id": "n-back/color/31",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 31
+    },
+    {
+      "id": "n-back/color/32",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 32
+    },
+    {
+      "id": "n-back/color/33",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 33
+    },
+    {
+      "id": "n-back/multi/31",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 31
+    },
+    {
+      "id": "n-back/multi/32",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 32
+    },
+    {
+      "id": "n-back/multi/33",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 33
+    },
+    {
+      "id": "n-back/cross/31",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 31
+    },
+    {
+      "id": "n-back/cross/32",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 32
+    },
+    {
+      "id": "n-back/cross/33",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 33
+    },
+    {
+      "id": "n-back/reverse/31",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 31
+    },
+    {
+      "id": "n-back/reverse/32",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 32
+    },
+    {
+      "id": "n-back/reverse/33",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 33
+    },
+    {
+      "id": "n-back/count/31",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 31
+    },
+    {
+      "id": "n-back/count/32",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 32
+    },
+    {
+      "id": "n-back/count/33",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 33
+    },
+    {
+      "id": "n-back/arithmetic/31",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 31
+    },
+    {
+      "id": "n-back/arithmetic/32",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 32
+    },
+    {
+      "id": "n-back/arithmetic/33",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 33
+    },
+    {
+      "id": "n-back/self/31",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 31
+    },
+    {
+      "id": "n-back/self/32",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 32
+    },
+    {
+      "id": "n-back/self/33",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 33
+    },
+    {
+      "id": "n-back/main/34",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 34
+    },
+    {
+      "id": "n-back/main/35",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 35
+    },
+    {
+      "id": "n-back/main/36",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 36
+    },
+    {
+      "id": "n-back/shape/34",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 34
+    },
+    {
+      "id": "n-back/shape/35",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 35
+    },
+    {
+      "id": "n-back/shape/36",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 36
+    },
+    {
+      "id": "n-back/color/34",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 34
+    },
+    {
+      "id": "n-back/color/35",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 35
+    },
+    {
+      "id": "n-back/color/36",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 36
+    },
+    {
+      "id": "n-back/multi/34",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 34
+    },
+    {
+      "id": "n-back/multi/35",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 35
+    },
+    {
+      "id": "n-back/multi/36",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 36
+    },
+    {
+      "id": "n-back/cross/34",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 34
+    },
+    {
+      "id": "n-back/cross/35",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 35
+    },
+    {
+      "id": "n-back/cross/36",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 36
+    },
+    {
+      "id": "n-back/reverse/34",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 34
+    },
+    {
+      "id": "n-back/reverse/35",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 35
+    },
+    {
+      "id": "n-back/reverse/36",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 36
+    },
+    {
+      "id": "n-back/count/34",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 34
+    },
+    {
+      "id": "n-back/count/35",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 35
+    },
+    {
+      "id": "n-back/count/36",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 36
+    },
+    {
+      "id": "n-back/arithmetic/34",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 34
+    },
+    {
+      "id": "n-back/arithmetic/35",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 35
+    },
+    {
+      "id": "n-back/arithmetic/36",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 36
+    },
+    {
+      "id": "n-back/self/34",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 34
+    },
+    {
+      "id": "n-back/self/35",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 35
+    },
+    {
+      "id": "n-back/self/36",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 36
+    },
+    {
+      "id": "n-back/main/37",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 37
+    },
+    {
+      "id": "n-back/main/38",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 38
+    },
+    {
+      "id": "n-back/main/39",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 39
+    },
+    {
+      "id": "n-back/shape/37",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 37
+    },
+    {
+      "id": "n-back/shape/38",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 38
+    },
+    {
+      "id": "n-back/shape/39",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 39
+    },
+    {
+      "id": "n-back/color/37",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 37
+    },
+    {
+      "id": "n-back/color/38",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 38
+    },
+    {
+      "id": "n-back/color/39",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 39
+    },
+    {
+      "id": "n-back/multi/37",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 37
+    },
+    {
+      "id": "n-back/multi/38",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 38
+    },
+    {
+      "id": "n-back/multi/39",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 39
+    },
+    {
+      "id": "n-back/cross/37",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 37
+    },
+    {
+      "id": "n-back/cross/38",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 38
+    },
+    {
+      "id": "n-back/cross/39",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 39
+    },
+    {
+      "id": "n-back/reverse/37",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 37
+    },
+    {
+      "id": "n-back/reverse/38",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 38
+    },
+    {
+      "id": "n-back/reverse/39",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 39
+    },
+    {
+      "id": "n-back/count/37",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 37
+    },
+    {
+      "id": "n-back/count/38",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 38
+    },
+    {
+      "id": "n-back/count/39",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 39
+    },
+    {
+      "id": "n-back/arithmetic/37",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 37
+    },
+    {
+      "id": "n-back/arithmetic/38",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 38
+    },
+    {
+      "id": "n-back/arithmetic/39",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 39
+    },
+    {
+      "id": "n-back/self/37",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 37
+    },
+    {
+      "id": "n-back/self/38",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 38
+    },
+    {
+      "id": "n-back/self/39",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 39
+    },
+    {
+      "id": "n-back/main/40",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 40
+    },
+    {
+      "id": "n-back/main/41",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 41
+    },
+    {
+      "id": "n-back/main/42",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 42
+    },
+    {
+      "id": "n-back/shape/40",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 40
+    },
+    {
+      "id": "n-back/shape/41",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 41
+    },
+    {
+      "id": "n-back/shape/42",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 42
+    },
+    {
+      "id": "n-back/color/40",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 40
+    },
+    {
+      "id": "n-back/color/41",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 41
+    },
+    {
+      "id": "n-back/color/42",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 42
+    },
+    {
+      "id": "n-back/multi/40",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 40
+    },
+    {
+      "id": "n-back/multi/41",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 41
+    },
+    {
+      "id": "n-back/multi/42",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 42
+    },
+    {
+      "id": "n-back/cross/40",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 40
+    },
+    {
+      "id": "n-back/cross/41",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 41
+    },
+    {
+      "id": "n-back/cross/42",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 42
+    },
+    {
+      "id": "n-back/reverse/40",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 40
+    },
+    {
+      "id": "n-back/reverse/41",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 41
+    },
+    {
+      "id": "n-back/reverse/42",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 42
+    },
+    {
+      "id": "n-back/count/40",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 40
+    },
+    {
+      "id": "n-back/count/41",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 41
+    },
+    {
+      "id": "n-back/count/42",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 42
+    },
+    {
+      "id": "n-back/arithmetic/40",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 40
+    },
+    {
+      "id": "n-back/arithmetic/41",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 41
+    },
+    {
+      "id": "n-back/arithmetic/42",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 42
+    },
+    {
+      "id": "n-back/self/40",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 40
+    },
+    {
+      "id": "n-back/self/41",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 41
+    },
+    {
+      "id": "n-back/self/42",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 42
+    },
+    {
+      "id": "n-back/main/43",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 43
+    },
+    {
+      "id": "n-back/main/44",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 44
+    },
+    {
+      "id": "n-back/main/45",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 45
+    },
+    {
+      "id": "n-back/shape/43",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 43
+    },
+    {
+      "id": "n-back/shape/44",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 44
+    },
+    {
+      "id": "n-back/shape/45",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 45
+    },
+    {
+      "id": "n-back/color/43",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 43
+    },
+    {
+      "id": "n-back/color/44",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 44
+    },
+    {
+      "id": "n-back/color/45",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 45
+    },
+    {
+      "id": "n-back/multi/43",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 43
+    },
+    {
+      "id": "n-back/multi/44",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 44
+    },
+    {
+      "id": "n-back/multi/45",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 45
+    },
+    {
+      "id": "n-back/cross/43",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 43
+    },
+    {
+      "id": "n-back/cross/44",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 44
+    },
+    {
+      "id": "n-back/cross/45",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 45
+    },
+    {
+      "id": "n-back/reverse/43",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 43
+    },
+    {
+      "id": "n-back/reverse/44",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 44
+    },
+    {
+      "id": "n-back/reverse/45",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 45
+    },
+    {
+      "id": "n-back/count/43",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 43
+    },
+    {
+      "id": "n-back/count/44",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 44
+    },
+    {
+      "id": "n-back/count/45",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 45
+    },
+    {
+      "id": "n-back/arithmetic/43",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 43
+    },
+    {
+      "id": "n-back/arithmetic/44",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 44
+    },
+    {
+      "id": "n-back/arithmetic/45",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 45
+    },
+    {
+      "id": "n-back/self/43",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 43
+    },
+    {
+      "id": "n-back/self/44",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 44
+    },
+    {
+      "id": "n-back/self/45",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 45
+    },
+    {
+      "id": "n-back/main/46",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 46
+    },
+    {
+      "id": "n-back/main/47",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 47
+    },
+    {
+      "id": "n-back/main/48",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 48
+    },
+    {
+      "id": "n-back/shape/46",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 46
+    },
+    {
+      "id": "n-back/shape/47",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 47
+    },
+    {
+      "id": "n-back/shape/48",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 48
+    },
+    {
+      "id": "n-back/color/46",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 46
+    },
+    {
+      "id": "n-back/color/47",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 47
+    },
+    {
+      "id": "n-back/color/48",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 48
+    },
+    {
+      "id": "n-back/multi/46",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 46
+    },
+    {
+      "id": "n-back/multi/47",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 47
+    },
+    {
+      "id": "n-back/multi/48",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 48
+    },
+    {
+      "id": "n-back/cross/46",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 46
+    },
+    {
+      "id": "n-back/cross/47",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 47
+    },
+    {
+      "id": "n-back/cross/48",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 48
+    },
+    {
+      "id": "n-back/reverse/46",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 46
+    },
+    {
+      "id": "n-back/reverse/47",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 47
+    },
+    {
+      "id": "n-back/reverse/48",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 48
+    },
+    {
+      "id": "n-back/count/46",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 46
+    },
+    {
+      "id": "n-back/count/47",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 47
+    },
+    {
+      "id": "n-back/count/48",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 48
+    },
+    {
+      "id": "n-back/arithmetic/46",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 46
+    },
+    {
+      "id": "n-back/arithmetic/47",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 47
+    },
+    {
+      "id": "n-back/arithmetic/48",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 48
+    },
+    {
+      "id": "n-back/self/46",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 46
+    },
+    {
+      "id": "n-back/self/47",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 47
+    },
+    {
+      "id": "n-back/self/48",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 48
+    },
+    {
+      "id": "n-back/main/49",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 49
+    },
+    {
+      "id": "n-back/main/50",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 50
+    },
+    {
+      "id": "n-back/main/51",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 51
+    },
+    {
+      "id": "n-back/shape/49",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 49
+    },
+    {
+      "id": "n-back/shape/50",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 50
+    },
+    {
+      "id": "n-back/shape/51",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 51
+    },
+    {
+      "id": "n-back/color/49",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 49
+    },
+    {
+      "id": "n-back/color/50",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 50
+    },
+    {
+      "id": "n-back/color/51",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 51
+    },
+    {
+      "id": "n-back/multi/49",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 49
+    },
+    {
+      "id": "n-back/multi/50",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 50
+    },
+    {
+      "id": "n-back/multi/51",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 51
+    },
+    {
+      "id": "n-back/cross/49",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 49
+    },
+    {
+      "id": "n-back/cross/50",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 50
+    },
+    {
+      "id": "n-back/cross/51",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 51
+    },
+    {
+      "id": "n-back/reverse/49",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 49
+    },
+    {
+      "id": "n-back/reverse/50",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 50
+    },
+    {
+      "id": "n-back/reverse/51",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 51
+    },
+    {
+      "id": "n-back/count/49",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 49
+    },
+    {
+      "id": "n-back/count/50",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 50
+    },
+    {
+      "id": "n-back/count/51",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 51
+    },
+    {
+      "id": "n-back/arithmetic/49",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 49
+    },
+    {
+      "id": "n-back/arithmetic/50",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 50
+    },
+    {
+      "id": "n-back/arithmetic/51",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 51
+    },
+    {
+      "id": "n-back/self/49",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 49
+    },
+    {
+      "id": "n-back/self/50",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 50
+    },
+    {
+      "id": "n-back/self/51",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 51
+    },
+    {
+      "id": "n-back/main/52",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 52
+    },
+    {
+      "id": "n-back/main/53",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 53
+    },
+    {
+      "id": "n-back/main/54",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 54
+    },
+    {
+      "id": "n-back/shape/52",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 52
+    },
+    {
+      "id": "n-back/shape/53",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 53
+    },
+    {
+      "id": "n-back/shape/54",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 54
+    },
+    {
+      "id": "n-back/color/52",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 52
+    },
+    {
+      "id": "n-back/color/53",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 53
+    },
+    {
+      "id": "n-back/color/54",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 54
+    },
+    {
+      "id": "n-back/multi/52",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 52
+    },
+    {
+      "id": "n-back/multi/53",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 53
+    },
+    {
+      "id": "n-back/multi/54",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 54
+    },
+    {
+      "id": "n-back/cross/52",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 52
+    },
+    {
+      "id": "n-back/cross/53",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 53
+    },
+    {
+      "id": "n-back/cross/54",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 54
+    },
+    {
+      "id": "n-back/reverse/52",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 52
+    },
+    {
+      "id": "n-back/reverse/53",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 53
+    },
+    {
+      "id": "n-back/reverse/54",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 54
+    },
+    {
+      "id": "n-back/count/52",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 52
+    },
+    {
+      "id": "n-back/count/53",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 53
+    },
+    {
+      "id": "n-back/count/54",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 54
+    },
+    {
+      "id": "n-back/arithmetic/52",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 52
+    },
+    {
+      "id": "n-back/arithmetic/53",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 53
+    },
+    {
+      "id": "n-back/arithmetic/54",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 54
+    },
+    {
+      "id": "n-back/self/52",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 52
+    },
+    {
+      "id": "n-back/self/53",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 53
+    },
+    {
+      "id": "n-back/self/54",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 54
+    },
+    {
+      "id": "n-back/main/55",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 55
+    },
+    {
+      "id": "n-back/main/56",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 56
+    },
+    {
+      "id": "n-back/main/57",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 57
+    },
+    {
+      "id": "n-back/shape/55",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 55
+    },
+    {
+      "id": "n-back/shape/56",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 56
+    },
+    {
+      "id": "n-back/shape/57",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 57
+    },
+    {
+      "id": "n-back/color/55",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 55
+    },
+    {
+      "id": "n-back/color/56",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 56
+    },
+    {
+      "id": "n-back/color/57",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 57
+    },
+    {
+      "id": "n-back/multi/55",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 55
+    },
+    {
+      "id": "n-back/multi/56",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 56
+    },
+    {
+      "id": "n-back/multi/57",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 57
+    },
+    {
+      "id": "n-back/cross/55",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 55
+    },
+    {
+      "id": "n-back/cross/56",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 56
+    },
+    {
+      "id": "n-back/cross/57",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 57
+    },
+    {
+      "id": "n-back/reverse/55",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 55
+    },
+    {
+      "id": "n-back/reverse/56",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 56
+    },
+    {
+      "id": "n-back/reverse/57",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 57
+    },
+    {
+      "id": "n-back/count/55",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 55
+    },
+    {
+      "id": "n-back/count/56",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 56
+    },
+    {
+      "id": "n-back/count/57",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 57
+    },
+    {
+      "id": "n-back/arithmetic/55",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 55
+    },
+    {
+      "id": "n-back/arithmetic/56",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 56
+    },
+    {
+      "id": "n-back/arithmetic/57",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 57
+    },
+    {
+      "id": "n-back/self/55",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 55
+    },
+    {
+      "id": "n-back/self/56",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 56
+    },
+    {
+      "id": "n-back/self/57",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 57
+    },
+    {
+      "id": "n-back/main/58",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 58
+    },
+    {
+      "id": "n-back/main/59",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 59
+    },
+    {
+      "id": "n-back/main/60",
+      "route": "/games/n-back?spanTrail=1",
+      "gameLevel": 60
+    },
+    {
+      "id": "n-back/shape/58",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 58
+    },
+    {
+      "id": "n-back/shape/59",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 59
+    },
+    {
+      "id": "n-back/shape/60",
+      "route": "/games/n-back?spanTrail=1&nbMode=shape",
+      "gameLevel": 60
+    },
+    {
+      "id": "n-back/color/58",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 58
+    },
+    {
+      "id": "n-back/color/59",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 59
+    },
+    {
+      "id": "n-back/color/60",
+      "route": "/games/n-back?spanTrail=1&nbMode=color",
+      "gameLevel": 60
+    },
+    {
+      "id": "n-back/multi/58",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 58
+    },
+    {
+      "id": "n-back/multi/59",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 59
+    },
+    {
+      "id": "n-back/multi/60",
+      "route": "/games/n-back?spanTrail=1&nbMode=multi",
+      "gameLevel": 60
+    },
+    {
+      "id": "n-back/cross/58",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 58
+    },
+    {
+      "id": "n-back/cross/59",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 59
+    },
+    {
+      "id": "n-back/cross/60",
+      "route": "/games/n-back?spanTrail=1&nbMode=cross",
+      "gameLevel": 60
+    },
+    {
+      "id": "n-back/reverse/58",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 58
+    },
+    {
+      "id": "n-back/reverse/59",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 59
+    },
+    {
+      "id": "n-back/reverse/60",
+      "route": "/games/n-back?spanTrail=1&nbMode=reverse",
+      "gameLevel": 60
+    },
+    {
+      "id": "n-back/count/58",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 58
+    },
+    {
+      "id": "n-back/count/59",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 59
+    },
+    {
+      "id": "n-back/count/60",
+      "route": "/games/n-back?spanTrail=1&nbMode=count",
+      "gameLevel": 60
+    },
+    {
+      "id": "n-back/arithmetic/58",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 58
+    },
+    {
+      "id": "n-back/arithmetic/59",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 59
+    },
+    {
+      "id": "n-back/arithmetic/60",
+      "route": "/games/n-back?spanTrail=1&nbMode=arithmetic",
+      "gameLevel": 60
+    },
+    {
+      "id": "n-back/self/58",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 58
+    },
+    {
+      "id": "n-back/self/59",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 59
+    },
+    {
+      "id": "n-back/self/60",
+      "route": "/games/n-back?spanTrail=1&nbMode=self",
+      "gameLevel": 60
     }
   ]
 }

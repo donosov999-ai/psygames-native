@@ -1,7 +1,26 @@
 import 'dart:math';
 
-/// Standard levels selected for the shared memory trail.
-const nBackTrailLevels = [1, 2, 3, 4, 5, 6, 9, 14, 20];
+const nBackModeLevelCounts = <String, int>{
+  'main': 60,
+  'shape': 60,
+  'color': 60,
+  'multi': 60,
+  'cross': 60,
+  'reverse': 60,
+  'count': 60,
+  'arithmetic': 60,
+  'self': 60,
+};
+
+List<int> nBackLevelsFor(String mode) {
+  final count = nBackModeLevelCounts[mode];
+  if (count == null) {
+    throw ArgumentError.value(mode, 'mode', 'Unknown N-back mode');
+  }
+  return List.generate(count, (index) => index + 1, growable: false);
+}
+
+final nBackTrailLevels = nBackLevelsFor('main');
 
 /// N-BACK — ПРАВИЛА, ГЕНЕРАТОР РЯДА И МЕРА РАЗЛИЧЕНИЯ d′.
 ///
@@ -14,13 +33,12 @@ const nBackTrailLevels = [1, 2, 3, 4, 5, 6, 9, 14, 20];
 ///   · d′ и точность — `src/games/n-back/core/dprime.ts`.
 /// После правки любого из трёх веб-файлов эталон переснимается тем экспортёром.
 
-/// Уровень, на котором глубина упирается в 6: выше лестницу держит растущий интервал
-/// между стимулами (ось задержки) и доля приманок (ось 5).
+/// Прежняя база для расчёта задержки и приманок, не уровень потолка N.
 const nbVolumeTop = 13;
 
-/// 🔴 ОСЬ 9 — ГЛУБИНА МЕНЯЕТСЯ ВНУТРИ ПАРТИИ (задача 103cd98d, 02.10.2026). С L27 (приманки
-/// упёрлись в 0,45 на L26) партия чередует N и N − 1 отрезками по `switchEvery` проб: 10 на L27,
-/// на уровень короче, до 4 на L33. Пока растёт эта ось, удержание стоит; с L34 растёт снова.
+/// 🔴 ОСЬ 9 — ГЛУБИНА МЕНЯЕТСЯ ВНУТРИ ПАРТИИ (задача 103cd98d, 02.10.2026). С L27
+/// партия чередует N и N − 1 отрезками по `switchEvery` проб: 10 на L27, на уровень
+/// короче, до 4 на L33; отдельное учащение действует на L41–L43 и дальше.
 /// Порт `NB_SWITCH_*` из `app/games/n-back.tsx`.
 const nbSwitchFrom = 27;
 const nbSwitchStart = 10;
@@ -36,6 +54,7 @@ const nbAudioLetters = ['B', 'D', 'F', 'H', 'K', 'L', 'M', 'Q', 'R', 'T'];
 /// Клеток в сетке 3×3.
 const nbCells = 9;
 const nbColorCount = 6;
+const nbShapeCount = 9;
 
 /// Порог зачёта уровня: точность по ХУДШЕМУ из потоков (схема Jaeggi).
 const nbPassAccuracy = 80;
@@ -76,47 +95,63 @@ class NbLevelParams {
   /// Ось 9: глубина чередуется N и N − 1 отрезками по столько проб; `null` — постоянная N.
   final int? switchEvery;
 
-  /// L1–5: одиночный поток, N = уровень · L6–8: N = 5 быстрее · L9+: двойной поток,
-  /// N растёт до 6; выше [nbVolumeTop] — интервал +200 мс за уровень и приманки до 0,45.
-  static int gridSizeFor(int level) => level >= 40 ? 9 : level >= 34 ? 7 : level >= 20 ? 5 : level >= 14 ? 4 : 3;
+  /// L1–7: 3×3 → 9×9 при N=1. L8 добавляет звук на той же доске.
+  /// Дальше каждые семь уровней повторяют размерный круг с N=2…6.
+  static int gridSizeFor(int level) {
+    if (level <= 7) return level + 2;
+    if (level == 8) return 9;
+    return 3 + (level - 9) % 7;
+  }
 
   static NbLevelParams of(int level) {
     final gridSize = gridSizeFor(level);
-    final farLures = level >= 45;
-    if (level == 14 || level == 20 || level == 34 || level == 40) level -= 1;
-    if (level <= 5) {
-      return NbLevelParams(n: level, gridSize: gridSize, modality: NbModality.single, showMs: 700, gapMs: 1100);
-    }
-    if (level <= 8) {
-      final f = level - 5;
+    if (level <= 7) {
       return NbLevelParams(
+        n: 1,
         gridSize: gridSize,
-        n: 5,
         modality: NbModality.single,
-        showMs: max(450, 700 - f * 80),
-        gapMs: max(700, 1100 - f * 130),
+        showMs: 700,
+        gapMs: 1100,
       );
     }
-    final dl = level - 8;
-    // Удержание (ось 3): в полосе оси 9 стоит, дальше растёт снова — одна ось на ступень.
+    if (level == 8) {
+      return const NbLevelParams(
+        n: 1,
+        gridSize: 9,
+        modality: NbModality.dual,
+        showMs: 700,
+        gapMs: 1100,
+      );
+    }
+    final circleStart = 9 + ((level - 9) ~/ 7) * 7;
+    final n = min(6, 2 + (level - 9) ~/ 7);
+    final farLures = level >= 45;
+    // Тайминг и приманки не меняются внутри размерного круга.
     const switchFloorLevel = nbSwitchFrom + (nbSwitchStart - nbSwitchFloor);
-    // L41–43: only the depth-switch interval changes; retain L39 timing.
-    final timingLevel = level >= 45 ? max(40, level - 5) : level >= 41 ? max(39, level - 4) : level;
+    final timingLevel = circleStart >= 45
+        ? max(40, circleStart - 5)
+        : circleStart >= 41
+        ? max(39, circleStart - 4)
+        : circleStart;
     final int holdLevels = timingLevel < nbSwitchFrom
         ? max(0, timingLevel - nbVolumeTop)
-        : (nbSwitchFrom - 1 - nbVolumeTop) + max(0, timingLevel - switchFloorLevel);
+        : (nbSwitchFrom - 1 - nbVolumeTop) +
+              max(0, timingLevel - switchFloorLevel);
     final hold = holdLevels * 200;
-    final lureRate = min(0.45, 0.2 + max(0, level - nbVolumeTop) * 0.02);
+    final lureRate = min(0.45, 0.2 + max(0, circleStart - nbVolumeTop) * 0.02);
     return NbLevelParams(
       gridSize: gridSize,
       farLures: farLures,
-      n: min(6, 1 + dl),
+      n: n,
       modality: NbModality.dual,
       showMs: 700,
       gapMs: 1100 + hold,
       lureRate: lureRate,
-      switchEvery: level >= 41 ? max(1, 4 - (level - 40)) :
-          level >= nbSwitchFrom ? max(nbSwitchFloor, nbSwitchStart - (level - nbSwitchFrom)) : null,
+      switchEvery: level >= 41
+          ? max(1, 4 - (level - 40))
+          : level >= nbSwitchFrom
+          ? max(nbSwitchFloor, nbSwitchStart - (level - nbSwitchFrom))
+          : null,
     );
   }
 }
@@ -164,21 +199,43 @@ List<T> _shuffle<T>(NbRng rng, List<T> list) {
 
 /// Блок с ТОЧНЫМ числом целей и приманок при постоянной глубине — частный случай
 /// [buildNbackSequenceVar]; выход тот же до последней цифры. Порт `buildNbackSequence`.
-NbackSequence buildNbackSequence(int trials, int n, int alphabet, NbRng rng, [double? lureRate]) =>
-    buildNbackSequenceVar(trials, List.filled(trials, n), alphabet, rng, lureRate ?? lureRateFor(n));
+NbackSequence buildNbackSequence(
+  int trials,
+  int n,
+  int alphabet,
+  NbRng rng, [
+  double? lureRate,
+]) => buildNbackSequenceVar(
+  trials,
+  List.filled(trials, n),
+  alphabet,
+  rng,
+  lureRate ?? lureRateFor(n),
+);
 
 /// План глубины партии (ось 9): отрезками по [switchEvery] проб глубина чередуется n, n − 1, n…
 /// Без [switchEvery] — постоянная n. Порт `nPlanFor`.
 List<int> nbPlanFor(int trials, int n, [int? switchEvery]) {
-  if (switchEvery == null || switchEvery <= 0 || n < 2) return List.filled(trials, n);
-  return [for (var i = 0; i < trials; i++) (i ~/ switchEvery).isEven ? n : n - 1];
+  if (switchEvery == null || switchEvery <= 0 || n < 2) {
+    return List.filled(trials, n);
+  }
+  return [
+    for (var i = 0; i < trials; i++) (i ~/ switchEvery).isEven ? n : n - 1,
+  ];
 }
 
 /// Блок с ТОЧНЫМ числом целей и приманок для глубины на каждую позицию: сборка повторяется,
 /// пока посчитанное в готовом ряду не совпадёт с заказанным (40 попыток; не вышло — последняя
 /// сборка, а не падение посреди партии). Порт `buildNbackSequenceVar` один к одному, включая
 /// порядок вызовов ГПСЧ.
-NbackSequence buildNbackSequenceVar(int trials, List<int> nAt, int alphabet, NbRng rng, [double? lureRate, bool farLures = false]) {
+NbackSequence buildNbackSequenceVar(
+  int trials,
+  List<int> nAt,
+  int alphabet,
+  NbRng rng, [
+  double? lureRate,
+  bool farLures = false,
+]) {
   final rate = lureRate ?? lureRateFor(nAt.reduce(max));
   NbackSequence? last;
   for (var attempt = 0; attempt < 40; attempt++) {
@@ -192,18 +249,30 @@ NbackSequence buildNbackSequenceVar(int trials, List<int> nAt, int alphabet, NbR
   return last!;
 }
 
-NbackSequence _buildOnce(int trials, List<int> nAt, int alphabet, NbRng rng, double lureRate, bool farLures) {
+NbackSequence _buildOnce(
+  int trials,
+  List<int> nAt,
+  int alphabet,
+  NbRng rng,
+  double lureRate,
+  bool farLures,
+) {
   final items = List<int>.filled(trials, -1);
   // Совпадение возможно только с позиции глубины: доли считаются от них, а не от длины блока.
-  final eligible = [for (var i = 0; i < trials; i++) if (i >= nAt[i]) i];
+  final eligible = [
+    for (var i = 0; i < trials; i++)
+      if (i >= nAt[i]) i,
+  ];
   final matchCount = (eligible.length * nbMatchRate).round();
   final lureCount = (eligible.length * lureRate).round();
 
   final shuffled = _shuffle(rng, eligible);
-  int cut(int k) => min(k, shuffled.length);   // как `slice` в JS: за краем — до края
+  int cut(int k) =>
+      min(k, shuffled.length); // как `slice` в JS: за краем — до края
   final matchAt = shuffled.sublist(0, cut(matchCount))..sort();
   // Приманки — из позиций, свободных от целей: одна позиция — один ответ.
-  final lureAt = shuffled.sublist(cut(matchCount), cut(matchCount + lureCount))..sort();
+  final lureAt = shuffled.sublist(cut(matchCount), cut(matchCount + lureCount))
+    ..sort();
   final isMatch = matchAt.toSet();
   final isLure = lureAt.toSet();
 
@@ -221,11 +290,20 @@ NbackSequence _buildOnce(int trials, List<int> nAt, int alphabet, NbRng rng, dou
     if (farLures && i - 2 * n >= 0) forbidden.add(items[i - 2 * n]);
 
     if (isLure.contains(i)) {
-      final lags = _shuffle(rng, [n - 1, n + 1, if (farLures) 2 * n].where((lag) => lag > 0 && i - lag >= 0).toList());
+      final lags = _shuffle(
+        rng,
+        [
+          n - 1,
+          n + 1,
+          if (farLures) 2 * n,
+        ].where((lag) => lag > 0 && i - lag >= 0).toList(),
+      );
       var placed = false;
       for (final lag in lags) {
         final value = items[i - lag];
-        if (i - n >= 0 && items[i - n] == value) continue;   // это было бы совпадение
+        if (i - n >= 0 && items[i - n] == value) {
+          continue; // это было бы совпадение
+        }
         items[i] = value;
         placed = true;
         break;
@@ -233,17 +311,23 @@ NbackSequence _buildOnce(int trials, List<int> nAt, int alphabet, NbRng rng, dou
       if (placed) continue;
     }
 
-    final pool = [for (var v = 0; v < alphabet; v++) if (!forbidden.contains(v)) v];
+    final pool = [
+      for (var v = 0; v < alphabet; v++)
+        if (!forbidden.contains(v)) v,
+    ];
     // Запрещено максимум три значения при алфавите от девяти: пусто — значит алфавит
     // кто-то поменял не заметив, и честнее упасть, чем поставить совпадение молча.
-    if (pool.isEmpty) throw StateError('n-back: alphabet $alphabet is too small for n=$n');
+    if (pool.isEmpty) {
+      throw StateError('n-back: alphabet $alphabet is too small for n=$n');
+    }
     items[i] = pool[(rng() * pool.length).floor()];
   }
   return NbackSequence(items, matchAt, lureAt);
 }
 
 /// Настоящее число совпадений в готовом ряду.
-int countMatches(List<int> items, int n) => countMatchesVar(items, List.filled(items.length, n));
+int countMatches(List<int> items, int n) =>
+    countMatchesVar(items, List.filled(items.length, n));
 
 /// То же для глубины на каждую позицию.
 int countMatchesVar(List<int> items, List<int> nAt) {
@@ -255,15 +339,18 @@ int countMatchesVar(List<int> items, List<int> nAt) {
 }
 
 /// Настоящее число приманок: повтор на лаге n±1, не являющийся совпадением.
-int countLures(List<int> items, int n) => countLuresVar(items, List.filled(items.length, n));
+int countLures(List<int> items, int n) =>
+    countLuresVar(items, List.filled(items.length, n));
 
 /// Ложное совпадение: соседний лаг либо включённый дальний 2N.
 /// Совпадение на N имеет приоритет, даже если совпал и другой лаг.
 bool nbIsLureAt(List<int> items, int i, int n, {bool farLures = false}) {
   if (i - n >= 0 && items[i] == items[i - n]) return false;
-  return [n - 1, n + 1, if (farLures) 2 * n].any(
-    (lag) => lag > 0 && i - lag >= 0 && items[i] == items[i - lag],
-  );
+  return [
+    n - 1,
+    n + 1,
+    if (farLures) 2 * n,
+  ].any((lag) => lag > 0 && i - lag >= 0 && items[i] == items[i - lag]);
 }
 
 /// То же для глубины на каждую позицию.
@@ -284,7 +371,12 @@ int jitteredGapMs(int baseMs, NbRng rng) {
 
 /// Ответы одного потока.
 class NbCounts {
-  const NbCounts({this.hits = 0, this.misses = 0, this.falseAlarms = 0, this.correctRejections = 0});
+  const NbCounts({
+    this.hits = 0,
+    this.misses = 0,
+    this.falseAlarms = 0,
+    this.correctRejections = 0,
+  });
   final int hits;
   final int misses;
   final int falseAlarms;
@@ -295,7 +387,12 @@ class NbCounts {
 
 /// d′ потока: насколько ответы отличались от угадывания.
 class NbSignal {
-  const NbSignal({required this.answered, required this.hitRate, required this.falseAlarmRate, required this.dPrime});
+  const NbSignal({
+    required this.answered,
+    required this.hitRate,
+    required this.falseAlarmRate,
+    required this.dPrime,
+  });
   final int answered;
   final double hitRate;
   final double falseAlarmRate;
@@ -305,35 +402,71 @@ class NbSignal {
 /// Обратная функция нормального распределения (аппроксимация Акклэма), коэффициенты —
 /// байт в байт из `core/dprime.ts`: иначе сохранённые d′ прошлых партий не сравнятся.
 double nbZScore(double p) {
-  const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
-  const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
-  const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
-  const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+  const a = [
+    -3.969683028665376e+01,
+    2.209460984245205e+02,
+    -2.759285104469687e+02,
+    1.383577518672690e+02,
+    -3.066479806614716e+01,
+    2.506628277459239e+00,
+  ];
+  const b = [
+    -5.447609879822406e+01,
+    1.615858368580409e+02,
+    -1.556989798598866e+02,
+    6.680131188771972e+01,
+    -1.328068155288572e+01,
+  ];
+  const c = [
+    -7.784894002430293e-03,
+    -3.223964580411365e-01,
+    -2.400758277161838e+00,
+    -2.549732539343734e+00,
+    4.374664141464968e+00,
+    2.938163982698783e+00,
+  ];
+  const d = [
+    7.784695709041462e-03,
+    3.224671290700398e-01,
+    2.445134137142996e+00,
+    3.754408661907416e+00,
+  ];
   const pLow = 0.02425, pHigh = 1 - pLow;
   if (p < pLow) {
     final q = sqrt(-2 * log(p));
-    return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+    return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q +
+            c[5]) /
         ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
   }
   if (p <= pHigh) {
     final q = p - 0.5, r = q * q;
-    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r +
+            a[5]) *
+        q /
         (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
   }
   final q = sqrt(-2 * log(1 - p));
-  return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+  return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q +
+          c[5]) /
       ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
 }
 
 /// Compare each item with the previous complete block in reverse order.
 int? nbReverseTargetIndex(int index, int blockSize) {
-  if (blockSize < 2) throw ArgumentError.value(blockSize, 'blockSize', 'must be at least 2');
+  if (blockSize < 2) {
+    throw ArgumentError.value(blockSize, 'blockSize', 'must be at least 2');
+  }
   if (index < blockSize) return null;
   final block = index ~/ blockSize;
   return (block - 1) * blockSize + blockSize - 1 - index % blockSize;
 }
 
-NbackSequence buildReverseNbackSequence(int trials, int blockSize, int alphabet, NbRng rng) {
+NbackSequence buildReverseNbackSequence(
+  int trials,
+  int blockSize,
+  int alphabet,
+  NbRng rng,
+) {
   final eligible = [for (var i = blockSize; i < trials; i++) i];
   final count = (eligible.length * nbMatchRate).round();
   final targets = _shuffle(rng, eligible).take(count).toSet();
@@ -344,7 +477,10 @@ NbackSequence buildReverseNbackSequence(int trials, int blockSize, int alphabet,
       items.add(items[target!]);
     } else {
       final forbidden = target == null ? null : items[target];
-      final pool = [for (var j = 0; j < alphabet; j++) if (j != forbidden) j];
+      final pool = [
+        for (var j = 0; j < alphabet; j++)
+          if (j != forbidden) j,
+      ];
       items.add(pool[(rng() * pool.length).floor()]);
     }
   }
@@ -353,18 +489,28 @@ NbackSequence buildReverseNbackSequence(int trials, int blockSize, int alphabet,
 }
 
 /// Independent cross-modal targets: seen now against heard N ago and vice versa.
-({NbackSequence visual, NbackSequence audio}) buildCrossNbackSequence(List<int> plan, NbRng rng) {
+({NbackSequence visual, NbackSequence audio}) buildCrossNbackSequence(
+  List<int> plan,
+  NbRng rng,
+) {
   final trials = plan.length;
-  final eligible = [for (var i = 0; i < trials; i++) if (i >= plan[i]) i];
+  final eligible = [
+    for (var i = 0; i < trials; i++)
+      if (i >= plan[i]) i,
+  ];
   final count = (eligible.length * nbMatchRate).round();
   final visualTargets = _shuffle(rng, eligible).take(count).toSet();
   final audioTargets = _shuffle(rng, eligible).take(count).toSet();
   final visual = <int>[];
   final audio = <int>[];
   int choose(int? forbidden) {
-    final pool = [for (var i = 0; i < nbAudioLetters.length; i++) if (i != forbidden) i];
+    final pool = [
+      for (var i = 0; i < nbAudioLetters.length; i++)
+        if (i != forbidden) i,
+    ];
     return pool[(rng() * pool.length).floor()];
   }
+
   for (var i = 0; i < trials; i++) {
     final previous = i - plan[i];
     final seen = previous >= 0 ? audio[previous] : null;
@@ -374,8 +520,10 @@ NbackSequence buildReverseNbackSequence(int trials, int blockSize, int alphabet,
   }
   final visualIndices = visualTargets.toList()..sort();
   final audioIndices = audioTargets.toList()..sort();
-  return (visual: NbackSequence(visual, visualIndices, const []),
-      audio: NbackSequence(audio, audioIndices, const []));
+  return (
+    visual: NbackSequence(visual, visualIndices, const []),
+    audio: NbackSequence(audio, audioIndices, const []),
+  );
 }
 
 /// Лог-линейная поправка (Снодграсс–Корвин): доля из (yes + 0,5) / (всего + 1) — ни нуля,
@@ -392,14 +540,17 @@ NbSignal nbSignalDetection(NbCounts c) {
     answered: c.answered,
     hitRate: hitRate,
     falseAlarmRate: falseAlarmRate,
-    dPrime: double.parse((nbZScore(hitRate) - nbZScore(falseAlarmRate)).toStringAsFixed(2)),
+    dPrime: double.parse(
+      (nbZScore(hitRate) - nbZScore(falseAlarmRate)).toStringAsFixed(2),
+    ),
   );
 }
 
 /// Доля верных ответов (попадания + верные отказы) в процентах; ни одной пробы с ответом —
 /// [whenNothingAnswered].
-int nbAccuracyPercent(NbCounts c, int whenNothingAnswered) =>
-    c.answered > 0 ? ((c.hits + c.correctRejections) / c.answered * 100).round() : whenNothingAnswered;
+int nbAccuracyPercent(NbCounts c, int whenNothingAnswered) => c.answered > 0
+    ? ((c.hits + c.correctRejections) / c.answered * 100).round()
+    : whenNothingAnswered;
 
 /// Чем кончилось нажатие.
 enum NbPress { ignored, hit, falseAlarm }
@@ -418,30 +569,62 @@ class NbackGame {
     this.multiEnabled = false,
     this.crossEnabled = false,
     this.reverseEnabled = false,
+    this.shapeEnabled = false,
     double? lureRate,
     int? switchEvery,
     NbRng? rng,
-  })  : _rng = rng ?? Random().nextDouble,
-        plan = nbPlanFor(trials, n, switchEvery) {
+  }) : _rng = rng ?? Random().nextDouble,
+       plan = nbPlanFor(trials, n, switchEvery) {
     if (crossEnabled) {
-      if (modality != NbModality.dual || colorEnabled || multiEnabled || reverseEnabled) {
+      if (modality != NbModality.dual ||
+          colorEnabled ||
+          multiEnabled ||
+          reverseEnabled) {
         throw ArgumentError('Cross-modal mode requires two letter streams');
       }
       final pair = buildCrossNbackSequence(plan, _rng);
       visual = pair.visual;
       audio = pair.audio;
     } else {
-      if (reverseEnabled && (n < 2 || switchEvery != null || colorEnabled || multiEnabled || modality != NbModality.single)) {
-        throw ArgumentError('Reverse blocks require a fixed block size and one stream');
+      if (reverseEnabled &&
+          (n < 2 ||
+              switchEvery != null ||
+              colorEnabled ||
+              multiEnabled ||
+              modality != NbModality.single)) {
+        throw ArgumentError(
+          'Reverse blocks require a fixed block size and one stream',
+        );
       }
       visual = reverseEnabled
           ? buildReverseNbackSequence(trials, n, gridSize * gridSize, _rng)
-          : buildNbackSequenceVar(trials, plan, gridSize * gridSize, _rng, lureRate ?? lureRateFor(n), farLures);
+          : buildNbackSequenceVar(
+              trials,
+              plan,
+              shapeEnabled ? nbShapeCount : gridSize * gridSize,
+              _rng,
+              lureRate ?? lureRateFor(n),
+              farLures,
+            );
       // Preserve the original RNG order for standard and assessment sessions.
-      audio = buildNbackSequenceVar(trials, plan, nbAudioLetters.length, _rng, lureRate ?? lureRateFor(n), farLures);
+      audio = buildNbackSequenceVar(
+        trials,
+        plan,
+        nbAudioLetters.length,
+        _rng,
+        lureRate ?? lureRateFor(n),
+        farLures,
+      );
     }
     if (colorEnabled) {
-      color = buildNbackSequenceVar(trials, plan, nbColorCount, _rng, lureRate ?? lureRateFor(n), farLures);
+      color = buildNbackSequenceVar(
+        trials,
+        plan,
+        nbColorCount,
+        _rng,
+        lureRate ?? lureRateFor(n),
+        farLures,
+      );
     }
     if (multiEnabled) {
       // Generate an independent sequence first. A uniform cyclic relabelling
@@ -449,24 +632,42 @@ class NbackGame {
       // with the other object; try fresh sequences if all shifts are occupied.
       final alphabet = gridSize * gridSize;
       for (var attempt = 0; attempt < 4000; attempt++) {
-        final candidate = buildNbackSequenceVar(trials, plan, alphabet, _rng, lureRate ?? lureRateFor(n), farLures);
-        if (countMatchesVar(candidate.items, plan) != candidate.matchAt.length ||
-            countLuresVar(candidate.items, plan, farLures) != candidate.lureAt.length) {
+        final candidate = buildNbackSequenceVar(
+          trials,
+          plan,
+          alphabet,
+          _rng,
+          lureRate ?? lureRateFor(n),
+          farLures,
+        );
+        if (countMatchesVar(candidate.items, plan) !=
+                candidate.matchAt.length ||
+            countLuresVar(candidate.items, plan, farLures) !=
+                candidate.lureAt.length) {
           continue;
         }
         final forbiddenShifts = <int>{
-          for (var i = 0; i < trials; i++) (visual.items[i] - candidate.items[i]) % alphabet,
+          for (var i = 0; i < trials; i++)
+            (visual.items[i] - candidate.items[i]) % alphabet,
         };
-        final available = [for (var shift = 0; shift < alphabet; shift++) if (!forbiddenShifts.contains(shift)) shift];
+        final available = [
+          for (var shift = 0; shift < alphabet; shift++)
+            if (!forbiddenShifts.contains(shift)) shift,
+        ];
         if (available.isEmpty) continue;
         final shift = available[(_rng() * available.length).floor()];
         secondVisual = NbackSequence(
           [for (final value in candidate.items) (value + shift) % alphabet],
-          candidate.matchAt, candidate.lureAt,
+          candidate.matchAt,
+          candidate.lureAt,
         );
         break;
       }
-      if (secondVisual == null) throw StateError('n-back: unable to generate two non-overlapping streams');
+      if (secondVisual == null) {
+        throw StateError(
+          'n-back: unable to generate two non-overlapping streams',
+        );
+      }
     }
   }
 
@@ -480,7 +681,8 @@ class NbackGame {
   int get nHere => index >= 0 && index < plan.length ? plan[index] : n;
 
   /// На этой пробе глубина сменилась — экран объявляет «Теперь N-back».
-  bool get switchedHere => index > 0 && index < plan.length && plan[index] != plan[index - 1];
+  bool get switchedHere =>
+      index > 0 && index < plan.length && plan[index] != plan[index - 1];
   final int trials;
   final int gridSize;
   final bool farLures;
@@ -488,6 +690,7 @@ class NbackGame {
   final bool multiEnabled;
   final bool crossEnabled;
   final bool reverseEnabled;
+  final bool shapeEnabled;
   final NbModality modality;
   final NbRng _rng;
   late final NbackSequence visual;
@@ -516,17 +719,38 @@ class NbackGame {
 
   /// Горящая клетка и названная буква текущей пробы; вне пробы — пусто.
   int? get cell => started && !finished ? visual.items[index] : null;
-  String? get letter => dual && started && !finished ? nbAudioLetters[audio.items[index]] : null;
-  int? get colorValue => colorEnabled && started && !finished ? color!.items[index] : null;
-  int? get secondCell => multiEnabled && started && !finished ? secondVisual!.items[index] : null;
-  String? get visualLetter => crossEnabled && started && !finished ? nbAudioLetters[visual.items[index]] : null;
+  String? get letter =>
+      dual && started && !finished ? nbAudioLetters[audio.items[index]] : null;
+  int? get colorValue =>
+      colorEnabled && started && !finished ? color!.items[index] : null;
+  int? get secondCell =>
+      multiEnabled && started && !finished ? secondVisual!.items[index] : null;
+  String? get visualLetter => crossEnabled && started && !finished
+      ? nbAudioLetters[visual.items[index]]
+      : null;
 
-  bool get isSecondMatch => multiEnabled && canMatch && secondVisual!.items[index] == secondVisual!.items[index - nHere];
-  bool get isColorMatch => colorEnabled && canMatch && color!.items[index] == color!.items[index - nHere];
-  bool get isVisualMatch => canMatch && visual.items[index] == (crossEnabled
-      ? audio.items[index - nHere]
-      : visual.items[reverseEnabled ? nbReverseTargetIndex(index, n)! : index - nHere]);
-  bool get isAudioMatch => canMatch && audio.items[index] == (crossEnabled ? visual.items[index - nHere] : audio.items[index - nHere]);
+  bool get isSecondMatch =>
+      multiEnabled &&
+      canMatch &&
+      secondVisual!.items[index] == secondVisual!.items[index - nHere];
+  bool get isColorMatch =>
+      colorEnabled &&
+      canMatch &&
+      color!.items[index] == color!.items[index - nHere];
+  bool get isVisualMatch =>
+      canMatch &&
+      visual.items[index] ==
+          (crossEnabled
+              ? audio.items[index - nHere]
+              : visual.items[reverseEnabled
+                    ? nbReverseTargetIndex(index, n)!
+                    : index - nHere]);
+  bool get isAudioMatch =>
+      canMatch &&
+      audio.items[index] ==
+          (crossEnabled
+              ? visual.items[index - nHere]
+              : audio.items[index - nHere]);
 
   /// Следующая проба. `false` — проб больше нет, партия кончилась.
   bool next() {
@@ -539,7 +763,9 @@ class NbackGame {
   }
 
   NbPress pressVisual() {
-    if (!started || finished || !canMatch || visualAnswered) return NbPress.ignored;
+    if (!started || finished || !canMatch || visualAnswered) {
+      return NbPress.ignored;
+    }
     visualAnswered = true;
     if (isVisualMatch) {
       hits += 1;
@@ -550,7 +776,9 @@ class NbackGame {
   }
 
   NbPress pressAudio() {
-    if (!dual || !started || finished || !canMatch || audioAnswered) return NbPress.ignored;
+    if (!dual || !started || finished || !canMatch || audioAnswered) {
+      return NbPress.ignored;
+    }
     audioAnswered = true;
     if (isAudioMatch) {
       aHits += 1;
@@ -561,17 +789,27 @@ class NbackGame {
   }
 
   NbPress pressSecond() {
-    if (!multiEnabled || !started || finished || !canMatch || secondAnswered) return NbPress.ignored;
+    if (!multiEnabled || !started || finished || !canMatch || secondAnswered) {
+      return NbPress.ignored;
+    }
     secondAnswered = true;
-    if (isSecondMatch) { bHits += 1; return NbPress.hit; }
+    if (isSecondMatch) {
+      bHits += 1;
+      return NbPress.hit;
+    }
     bFalseAlarms += 1;
     return NbPress.falseAlarm;
   }
 
   NbPress pressColor() {
-    if (!colorEnabled || !started || finished || !canMatch || colorAnswered) return NbPress.ignored;
+    if (!colorEnabled || !started || finished || !canMatch || colorAnswered) {
+      return NbPress.ignored;
+    }
     colorAnswered = true;
-    if (isColorMatch) { cHits += 1; return NbPress.hit; }
+    if (isColorMatch) {
+      cHits += 1;
+      return NbPress.hit;
+    }
     cFalseAlarms += 1;
     return NbPress.falseAlarm;
   }
@@ -587,10 +825,18 @@ class NbackGame {
       }
     }
     if (multiEnabled && !secondAnswered) {
-      if (isSecondMatch) { bMisses += 1; } else { bCorrectRejections += 1; }
+      if (isSecondMatch) {
+        bMisses += 1;
+      } else {
+        bCorrectRejections += 1;
+      }
     }
     if (colorEnabled && !colorAnswered) {
-      if (isColorMatch) { cMisses += 1; } else { cCorrectRejections += 1; }
+      if (isColorMatch) {
+        cMisses += 1;
+      } else {
+        cCorrectRejections += 1;
+      }
     }
     if (dual && !audioAnswered) {
       if (isAudioMatch) {
@@ -601,16 +847,32 @@ class NbackGame {
     }
   }
 
-  NbCounts get visualCounts =>
-      NbCounts(hits: hits, misses: misses, falseAlarms: falseAlarms, correctRejections: correctRejections);
-  NbCounts get audioCounts =>
-      NbCounts(hits: aHits, misses: aMisses, falseAlarms: aFalseAlarms, correctRejections: aCorrectRejections);
+  NbCounts get visualCounts => NbCounts(
+    hits: hits,
+    misses: misses,
+    falseAlarms: falseAlarms,
+    correctRejections: correctRejections,
+  );
+  NbCounts get audioCounts => NbCounts(
+    hits: aHits,
+    misses: aMisses,
+    falseAlarms: aFalseAlarms,
+    correctRejections: aCorrectRejections,
+  );
 
-  NbCounts get secondCounts =>
-      NbCounts(hits: bHits, misses: bMisses, falseAlarms: bFalseAlarms, correctRejections: bCorrectRejections);
+  NbCounts get secondCounts => NbCounts(
+    hits: bHits,
+    misses: bMisses,
+    falseAlarms: bFalseAlarms,
+    correctRejections: bCorrectRejections,
+  );
   int get secondAccuracy => nbAccuracyPercent(secondCounts, 0);
-  NbCounts get colorCounts =>
-      NbCounts(hits: cHits, misses: cMisses, falseAlarms: cFalseAlarms, correctRejections: cCorrectRejections);
+  NbCounts get colorCounts => NbCounts(
+    hits: cHits,
+    misses: cMisses,
+    falseAlarms: cFalseAlarms,
+    correctRejections: cCorrectRejections,
+  );
   int get colorAccuracy => nbAccuracyPercent(colorCounts, 0);
   int get accuracy => nbAccuracyPercent(visualCounts, 0);
 
@@ -626,28 +888,49 @@ class NbackGame {
 
   bool get passed => combinedAccuracy >= nbPassAccuracy;
 
-  int get score => hits * 10 - falseAlarms * 5 + (dual ? aHits * 10 - aFalseAlarms * 5 : 0) + (colorEnabled ? cHits * 10 - cFalseAlarms * 5 : 0) + (multiEnabled ? bHits * 10 - bFalseAlarms * 5 : 0);
+  int get score =>
+      hits * 10 -
+      falseAlarms * 5 +
+      (dual ? aHits * 10 - aFalseAlarms * 5 : 0) +
+      (colorEnabled ? cHits * 10 - cFalseAlarms * 5 : 0) +
+      (multiEnabled ? bHits * 10 - bFalseAlarms * 5 : 0);
 
-  int get errors => misses + falseAlarms + (dual ? aMisses + aFalseAlarms : 0) + (colorEnabled ? cMisses + cFalseAlarms : 0) + (multiEnabled ? bMisses + bFalseAlarms : 0);
+  int get errors =>
+      misses +
+      falseAlarms +
+      (dual ? aMisses + aFalseAlarms : 0) +
+      (colorEnabled ? cMisses + cFalseAlarms : 0) +
+      (multiEnabled ? bMisses + bFalseAlarms : 0);
 }
 
 /// Separate self-paced number stream; the earlier operand is never displayed
 /// during a question. The operations alternate so both are exercised in a block.
 class NbArithmeticGame {
   NbArithmeticGame({required this.n, required this.trials, required NbRng rng})
-      : values = List.generate(trials, (_) => (rng() * 10).floor().clamp(0, 9)) {
-    if (n < 1 || trials <= n) throw ArgumentError('Arithmetic requires trials greater than N');
+    : values = List.generate(trials, (_) => (rng() * 10).floor().clamp(0, 9)) {
+    if (n < 1 || trials <= n) {
+      throw ArgumentError('Arithmetic requires trials greater than N');
+    }
     for (var i = n; i < trials; i++) {
-      final expected = (i - n).isEven ? values[i - n] + values[i] : values[i - n] - values[i];
+      final expected = (i - n).isEven
+          ? values[i - n] + values[i]
+          : values[i - n] - values[i];
       final offsets = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5];
       for (var j = offsets.length - 1; j > 0; j--) {
         final k = (rng() * (j + 1)).floor().clamp(0, j);
-        final t = offsets[j]; offsets[j] = offsets[k]; offsets[k] = t;
+        final t = offsets[j];
+        offsets[j] = offsets[k];
+        offsets[k] = t;
       }
-      final options = [expected, for (final offset in offsets.take(3)) expected + offset];
+      final options = [
+        expected,
+        for (final offset in offsets.take(3)) expected + offset,
+      ];
       for (var j = options.length - 1; j > 0; j--) {
         final k = (rng() * (j + 1)).floor().clamp(0, j);
-        final t = options[j]; options[j] = options[k]; options[k] = t;
+        final t = options[j];
+        options[j] = options[k];
+        options[k] = t;
       }
       _choices.add(options);
     }
@@ -663,7 +946,9 @@ class NbArithmeticGame {
   bool get canAnswer => index >= n && index < trials;
   bool get finished => index >= trials;
   bool get addition => (index - n).isEven;
-  int get correct => addition ? values[index - n] + values[index] : values[index - n] - values[index];
+  int get correct => addition
+      ? values[index - n] + values[index]
+      : values[index - n] - values[index];
   int get correctCount => answers.entries.where((e) {
     final old = values[e.key - n], current = values[e.key];
     final expected = (e.key - n).isEven ? old + current : old - current;
@@ -672,7 +957,10 @@ class NbArithmeticGame {
 
   List<int> get choices => List.unmodifiable(_choices[index - n]);
 
-  void next() { if (!finished) index++; }
+  void next() {
+    if (!finished) index++;
+  }
+
   void answer(int value) {
     if (!canAnswer || answers.containsKey(index) || !choices.contains(value)) {
       throw StateError('Invalid arithmetic answer');
