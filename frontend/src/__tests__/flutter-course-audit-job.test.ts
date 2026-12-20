@@ -14,7 +14,10 @@ test('the full anagram audit runs in a fresh CI job and is not dropped from the 
   );
 
   expect(audit).toContain("tags: ['course-audit']");
-  expect(workflow).toContain('--exclude-tags course-audit');
+  expect(workflow).toContain("--exclude-tags 'course-audit || course-ui'");
+  expect(workflow).not.toContain(
+    '--exclude-tags course-audit --exclude-tags course-ui',
+  );
   expect(workflow).toContain('  course_audit:');
   expect(workflow).toContain(
     'flutter test --no-pub --tags course-audit',
@@ -42,10 +45,10 @@ test('course UI probes run in a fresh job and remain tagged in both files', () =
     expect(workflow).toContain(file.replace('flutter/', ''));
   }
   expect(workflow).toContain('  course_ui:');
-  expect(workflow).toContain('--exclude-tags course-ui');
   expect(workflow).toContain('--tags course-ui');
 
   const courseUi = workflow.split('  course_ui:')[1].split('  probes:')[0];
+  expect(courseUi).toContain('runs-on: macos-latest');
   expect(
     courseUi.match(/flutter test --no-pub --tags course-ui/g),
   ).toHaveLength(2);
