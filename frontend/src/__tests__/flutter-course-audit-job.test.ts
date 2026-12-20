@@ -63,3 +63,14 @@ test('transition audit does not depend on the optional remote AI service', () =>
   expect(audit).toContain("ctx.route('**/functions/v1/ai-insight'");
   expect(audit).toContain('route.abort()');
 });
+
+test('Play release does not rerun the separately verified heavy course suites', () => {
+  const workflow = readFileSync(
+    join(root, '.github/workflows/flutter-play.yml'),
+    'utf8',
+  );
+
+  expect(workflow).toContain(
+    "flutter test --reporter compact --exclude-tags 'course-audit || course-ui'",
+  );
+});

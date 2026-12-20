@@ -200,7 +200,7 @@ jobs:
         run: |
           flutter pub get
           flutter analyze
-          flutter test --reporter compact
+          flutter test --reporter compact --exclude-tags 'course-audit || course-ui'
 
       - name: Версия из frontend/app.json — одна линия на все сборки
         run: |
