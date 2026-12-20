@@ -53,7 +53,12 @@ void main() {
       final manifest = jsonDecode(
         await rootBundle.loadString('assets/anagram_course/manifest.json'),
       ) as Map<String, dynamic>;
-      final languages = (manifest['languages'] as List).cast<String>();
+      final available = (manifest['languages'] as List).cast<String>();
+      const selected = String.fromEnvironment('COURSE_AUDIT_LOCALES');
+      final languages = selected.isEmpty
+          ? available
+          : selected.split(',').where(available.contains).toList();
+      expect(languages, isNotEmpty);
       final failures = <String>[];
       for (final language in languages) {
         for (final kind in AnagramCourseKind.values) {

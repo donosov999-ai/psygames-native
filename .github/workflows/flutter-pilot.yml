@@ -67,6 +67,10 @@ jobs:
     name: Анаграммы — полный аудит всех уровней
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ar, de, en, es, fr, it, ja, ko, pt, ru]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -76,8 +80,8 @@ jobs:
           cache: true
       - name: Зависимости
         run: flutter pub get
-      - name: Все уровни и языки — отдельный чистый процесс
-        run: flutter test --no-pub --tags course-audit test/anagram_course_audit_test.dart
+      - name: Все уровни языка — отдельный чистый процесс
+        run: flutter test --no-pub --tags course-audit --dart-define=COURSE_AUDIT_LOCALES=${{ matrix.language }} test/anagram_course_audit_test.dart
 
   probes:
     name: Пробы и анализатор
