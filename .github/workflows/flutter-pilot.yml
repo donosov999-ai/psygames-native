@@ -96,8 +96,10 @@ jobs:
           cache: true
       - name: Зависимости
         run: flutter pub get
-      - name: Переводы и кадры — отдельный чистый процесс
-        run: flutter test --no-pub --tags course-ui test/anagram_course_translations_test.dart test/design/anagram_course_capture_test.dart
+      - name: Переводы — отдельный чистый процесс
+        run: flutter test --no-pub --tags course-ui test/anagram_course_translations_test.dart
+      - name: Кадры — отдельный чистый процесс
+        run: flutter test --no-pub --tags course-ui test/design/anagram_course_capture_test.dart
 
   probes:
     name: Пробы и анализатор

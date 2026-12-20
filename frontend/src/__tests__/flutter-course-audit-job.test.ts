@@ -44,4 +44,19 @@ test('course UI probes run in a fresh job and remain tagged in both files', () =
   expect(workflow).toContain('  course_ui:');
   expect(workflow).toContain('--exclude-tags course-ui');
   expect(workflow).toContain('--tags course-ui');
+
+  const courseUi = workflow.split('  course_ui:')[1].split('  probes:')[0];
+  expect(
+    courseUi.match(/flutter test --no-pub --tags course-ui/g),
+  ).toHaveLength(2);
+});
+
+test('transition audit does not depend on the optional remote AI service', () => {
+  const audit = readFileSync(
+    join(root, 'frontend/scripts/transition-audit.mjs'),
+    'utf8',
+  );
+
+  expect(audit).toContain("ctx.route('**/functions/v1/ai-insight'");
+  expect(audit).toContain('route.abort()');
 });

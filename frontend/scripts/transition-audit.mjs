@@ -68,6 +68,8 @@ const ЦЕПОЧКИ = [
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+// Необязательный ИИ-разбор не должен делать результат обхода зависимым от доступности внешнего сервиса.
+await ctx.route('**/functions/v1/ai-insight', (route) => route.abort());
 await ctx.addInitScript((p) => {
   try { localStorage.setItem('psygames_active_profile', p); localStorage.setItem('psygames_first_run_done', 'true'); } catch {}
 }, ПРОФИЛЬ);
