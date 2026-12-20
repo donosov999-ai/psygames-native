@@ -26,3 +26,22 @@ test('the full anagram audit runs in a fresh CI job and is not dropped from the 
     "String.fromEnvironment('COURSE_AUDIT_LOCALES')",
   );
 });
+
+test('course UI probes run in a fresh job and remain tagged in both files', () => {
+  const workflow = readFileSync(
+    join(root, '.github/workflows/flutter-pilot.yml'),
+    'utf8',
+  );
+  for (const file of [
+    'flutter/test/anagram_course_translations_test.dart',
+    'flutter/test/design/anagram_course_capture_test.dart',
+  ]) {
+    expect(readFileSync(join(root, file), 'utf8')).toContain(
+      "@Tags(['course-ui'])",
+    );
+    expect(workflow).toContain(file.replace('flutter/', ''));
+  }
+  expect(workflow).toContain('  course_ui:');
+  expect(workflow).toContain('--exclude-tags course-ui');
+  expect(workflow).toContain('--tags course-ui');
+});

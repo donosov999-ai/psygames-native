@@ -38,7 +38,7 @@ echo "▶ база: $(git log -1 --format='%h %s' "$BASE" | cut -c1-70)"
 echo "▶ изменено файлов: $(wc -l < "$CHANGED" | tr -d ' ')"
 
 # ── Нагрузка Мака: на перегруженной машине пробы падают по таймауту ложно ─────
-CORES="$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+CORES="${CORES:-$(sysctl -n hw.ncpu 2>/dev/null || nproc)}"
 LOAD="$(sysctl -n vm.loadavg 2>/dev/null | awk '{print int($2)}')"
 if [ -n "$LOAD" ] && [ "$LOAD" -gt "$CORES" ]; then
   echo "⚠️  нагрузка $LOAD при $CORES ядрах — закрой симулятор/сборки, иначе будут ложные таймауты"

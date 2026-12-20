@@ -1,3 +1,6 @@
+@Tags(['course-ui'])
+library;
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
